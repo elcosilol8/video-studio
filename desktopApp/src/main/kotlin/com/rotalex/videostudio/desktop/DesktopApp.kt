@@ -34,6 +34,7 @@ import com.rotalex.videostudio.shared.StudioState
 import com.rotalex.videostudio.shared.StudioTheme
 import com.rotalex.videostudio.shared.createStudioApiClient
 import com.rotalex.videostudio.shared.validateStudioConnection
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -156,9 +157,10 @@ private fun DesktopEditor(
 private fun DesktopConnectionSettings(
     initial: StudioConnection,
     onSave: (StudioConnection) -> Unit,
+    ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     var serverDraft by remember(initial) { mutableStateOf(initial.serverUrl) }
-    var tokenDraft by remember(initial) { mutableStateOf(initial.token ?: "") }
+    var tokenDraft by remember(initial) { mutableStateOf(initial.token.orEmpty()) }
     var status by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -186,7 +188,7 @@ private fun DesktopConnectionSettings(
                         scope.launch {
                             status = "Probing ${validation.connection.serverUrl}..."
                             status =
-                                withContext(Dispatchers.IO) {
+                                withContext(ioDispatcher) {
                                     probeStudioServer(validation.connection)
                                 }
                         }
