@@ -47,3 +47,7 @@ tasks.withType<io.gitlab.arturbosch.detekt.Detekt>().configureEach {
 tasks.named<io.gitlab.arturbosch.detekt.Detekt>("detektTest") {
     exclude("**/qa/DeterminismTest.kt")
 }
+
+tasks.named<io.gitlab.arturbosch.detekt.Detekt>("detektBaselineTest") {
+    exclude("**/qa/DeterminismTest.kt")
+}
