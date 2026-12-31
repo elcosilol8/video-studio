@@ -1,4 +1,5 @@
 package com.rotalex.videostudio.androidapp
+
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.os.Build
@@ -6,17 +7,24 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
@@ -24,23 +32,26 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.rotalex.videostudio.shared.StudioDarkColorScheme
 import com.rotalex.videostudio.shared.StudioLightColorScheme
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executors
 
+/** Default API server address shown in configuration. */
+const val DEFAULT_API_BASE_URL: String = "http://127.0.0.1:8080"
 
 /**
- * Android entry point.
- *
- * Backend coordinates come from secure in-app storage (URL in
- * private preferences, token encrypted in [SecureTokenStore]). The
- * historical intent extras (`api_url`/`token`) are honored only in
- * debuggable builds, where they also seed the stored configuration;
- * release builds ignore extras entirely and, without stored
- * configuration, show [EndpointConfigScreen] instead of connecting
- * anywhere (in particular, never to the emulator-host default).
+ * Android entry point. The app is a client of the studio API
+ * server: configuration (server URL + access token) is always
+ * reachable from the top bar, persists on device (URL in
+ * private preferences, token encrypted in [SecureTokenStore]),
+ * and can be tested against the server before saving. Debug
+ * intent extras still seed stored configuration.
  */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -61,8 +72,6 @@ class MainActivity : ComponentActivity() {
                 intentToken = intentToken,
             )
 
-        // Debug migration path: extras supplied once via adb are
-        // persisted so later launches use stored configuration.
         val initial = resolve()
         if (
             shouldPersistIntentEndpoint(
@@ -78,7 +87,8 @@ class MainActivity : ComponentActivity() {
             tokenStore.save(configured.config.token)
         }
 
-        var resolution by mutableStateOf(initial)
+        var resolution by mutableStateOf(resolve())
+        var showConfig by mutableStateOf(resolution is EndpointResolution.Missing)
         setContent {
             val dark = isSystemInDarkTheme()
             val scheme =
@@ -91,21 +101,53 @@ class MainActivity : ComponentActivity() {
                     StudioLightColorScheme
                 }
             MaterialTheme(colorScheme = scheme) {
-                Surface {
-                    when (val current = resolution) {
-                        is EndpointResolution.Configured ->
-                            AndroidStudioApp(
-                                baseUrl = current.config.baseUrl,
-                                token = current.config.token,
-                            )
-                        EndpointResolution.Missing ->
-                            EndpointConfigScreen(
-                                onSave = { baseUrl, token ->
-                                    prefs.edit().putString(KEY_BASE_URL, baseUrl).apply()
-                                    tokenStore.save(token)
-                                    resolution = resolve()
-                                },
-                            )
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    val current = resolution
+                    if (showConfig || current is EndpointResolution.Missing) {
+                        val configured = (current as? EndpointResolution.Configured)?.config
+                        EndpointConfigScreen(
+                            initialBaseUrl = configured?.baseUrl ?: DEFAULT_API_BASE_URL,
+                            initialToken = configured?.token ?: "",
+                            canCancel = current is EndpointResolution.Configured,
+                            onCancel = { showConfig = false },
+                            onSave = { baseUrl, token ->
+                                prefs.edit().putString(KEY_BASE_URL, baseUrl).apply()
+                                tokenStore.save(token)
+                                resolution = resolve()
+                                showConfig = false
+                            },
+                        )
+                    } else if (current is EndpointResolution.Configured) {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        "Video Studio",
+                                        style = MaterialTheme.typography.titleMedium,
+                                    )
+                                    Text(
+                                        current.config.baseUrl,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                TextButton(onClick = { showConfig = true }) {
+                                    Text("Configuración")
+                                }
+                            }
+                            Box(modifier = Modifier.weight(1f)) {
+                                AndroidStudioApp(
+                                    baseUrl = current.config.baseUrl,
+                                    token = current.config.token,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -119,64 +161,132 @@ class MainActivity : ComponentActivity() {
 }
 
 /**
- * Shown when no endpoint is configured (the release-build state on
- * first launch). Saving persists the URL in private preferences and
- * the token encrypted via [SecureTokenStore]; neither value is ever
- * written to logs, and the token never enters a URL.
+ * Result of probing the API server with the entered token:
+ * health first, then an authenticated projects request so a
+ * wrong token reports unauthorized instead of a false success.
+ */
+internal fun probeStudioServer(baseUrl: String, token: String?): String {
+    val root = baseUrl.trim().trimEnd('/')
+    return try {
+        val health = getStatus("$root/api/health", token)
+        if (health != 200) {
+            return "El servidor respondió $health en /api/health. Revisá la URL."
+        }
+        when (val projects = getStatus("$root/api/projects", token)) {
+            200 -> "Conexión correcta: el servidor aceptó el token."
+            401 -> "Unauthorized: el servidor rechazó el token. Revisá el token de serve --token."
+            else -> "El servidor respondió $projects en /api/projects."
+        }
+    } catch (error: Exception) {
+        "No se pudo conectar con $root (${error.message ?: error.javaClass.simpleName}). " +
+            "En el celular, 127.0.0.1 es el propio celular: usá la IP local de tu máquina."
+    }
+}
+
+private fun getStatus(url: String, token: String?): Int {
+    val connection = URL(url).openConnection() as HttpURLConnection
+    connection.connectTimeout = 5000
+    connection.readTimeout = 5000
+    token?.trim()?.takeIf { it.isNotEmpty() }?.let {
+        connection.setRequestProperty("X-Studio-Token", it)
+    }
+    return try {
+        connection.responseCode
+    } finally {
+        connection.disconnect()
+    }
+}
+
+/**
+ * Server configuration: one primary action (save), connection
+ * test as secondary, clear status line. Values persist only
+ * on this device; the token is stored encrypted.
  */
 @Composable
-private fun EndpointConfigScreen(onSave: (baseUrl: String, token: String?) -> Unit) {
-    var baseUrl by remember { mutableStateOf("") }
-    var token by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
+private fun EndpointConfigScreen(
+    initialBaseUrl: String,
+    initialToken: String,
+    canCancel: Boolean,
+    onCancel: () -> Unit,
+    onSave: (baseUrl: String, token: String?) -> Unit,
+) {
+    var baseUrl by remember { mutableStateOf(initialBaseUrl) }
+    var token by remember { mutableStateOf(initialToken) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var testing by remember { mutableStateOf(false) }
+    val executor = remember { Executors.newSingleThreadExecutor() }
 
     Column(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .padding(16.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(24.dp),
     ) {
-        Text("Video Studio", style = MaterialTheme.typography.headlineSmall)
-        Spacer(modifier = Modifier.height(12.dp))
+        Text("Video Studio", style = MaterialTheme.typography.headlineMedium)
+        Spacer(modifier = Modifier.height(8.dp))
         Text(
-            "No studio endpoint is configured on this device. Enter the " +
-                "address of a running studio backend (for example " +
-                "\"https://studio.example.com\") and its access token. " +
-                "Both are stored only on this device.",
+            "La app consume el API server de video-studio. Ingresá su dirección " +
+                "y el token de acceso (el de serve --token). En el celular, " +
+                "127.0.0.1 es el propio celular: para tu máquina usá su IP local, " +
+                "por ejemplo http://192.168.1.10:8080.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(24.dp))
         OutlinedTextField(
             value = baseUrl,
             onValueChange = { baseUrl = it },
-            label = { Text("Studio URL") },
+            label = { Text("URL del API server") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         OutlinedTextField(
             value = token,
             onValueChange = { token = it },
-            label = { Text("Access token") },
+            label = { Text("Token de acceso") },
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             modifier = Modifier.fillMaxWidth(),
         )
-        error?.let { message ->
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(message, color = MaterialTheme.colorScheme.error)
+        status?.let { message ->
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(message, style = MaterialTheme.typography.bodyMedium)
         }
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(24.dp))
         Button(
             onClick = {
                 when (val validation = validateEndpointInput(baseUrl, token)) {
-                    is EndpointInputValidation.Invalid ->
-                        error = validation.message
+                    is EndpointInputValidation.Invalid -> status = validation.message
+                    is EndpointInputValidation.Valid -> onSave(validation.baseUrl, validation.token)
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("Guardar y conectar") }
+        Spacer(modifier = Modifier.height(12.dp))
+        OutlinedButton(
+            onClick = {
+                when (val validation = validateEndpointInput(baseUrl, token)) {
+                    is EndpointInputValidation.Invalid -> status = validation.message
                     is EndpointInputValidation.Valid -> {
-                        error = null
-                        onSave(validation.baseUrl, validation.token)
+                        testing = true
+                        status = "Probando conexión…"
+                        executor.execute {
+                            val result = probeStudioServer(validation.baseUrl, validation.token)
+                            testing = false
+                            status = result
+                        }
                     }
                 }
             },
-        ) { Text("Save configuration") }
+            enabled = !testing,
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text(if (testing) "Probando…" else "Probar conexión") }
+        if (canCancel) {
+            Spacer(modifier = Modifier.height(8.dp))
+            TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
+                Text("Cancelar")
+            }
+        }
     }
 }

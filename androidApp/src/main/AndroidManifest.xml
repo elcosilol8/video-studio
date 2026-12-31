@@ -6,7 +6,8 @@
 
     <application
         android:label="Video Studio"
-        android:theme="@android:style/Theme.Material.NoActionBar">
+        android:theme="@android:style/Theme.Material.NoActionBar"
+        android:usesCleartextTraffic="true">
         <activity
             android:name="com.rotalex.videostudio.androidapp.MainActivity"
             android:exported="true">
