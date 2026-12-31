@@ -48,9 +48,27 @@ class DesktopAppRenderTest {
         assertTrue(captureMeanBrightness(zoomed) > 5.0, "zoomed capture stayed blank")
     }
 
-    private fun captureMeanBrightness(state: StudioState): Double {
+    @Test
+    fun `placeholder shell renders compact without a server`() {
+        val brightness = captureMeanBrightness(StudioState(), width = 400, height = 800)
+
+        assertTrue(brightness > 5.0, "compact placeholder capture stayed blank")
+    }
+
+    @Test
+    fun `placeholder shell renders expanded without a server`() {
+        val brightness = captureMeanBrightness(StudioState(), width = 1440, height = 900)
+
+        assertTrue(brightness > 5.0, "expanded placeholder capture stayed blank")
+    }
+
+    private fun captureMeanBrightness(
+        state: StudioState,
+        width: Int = 1280,
+        height: Int = 860,
+    ): Double {
         val scene =
-            ImageComposeScene(width = 1280, height = 860) {
+            ImageComposeScene(width = width, height = height) {
                 DesktopStudioApp(initialState = state, loadOnStart = false)
             }
         var brightness = 0.0
