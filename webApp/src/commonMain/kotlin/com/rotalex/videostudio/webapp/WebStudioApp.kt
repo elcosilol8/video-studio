@@ -90,7 +90,8 @@ fun WebStudioApp(
         }
         Box(modifier = Modifier.weight(1f)) {
             key(connection) {
-                StudioEditorShell(apiClient = clientFactory(connection))
+                val client = remember(connection) { clientFactory(connection) }
+                StudioEditorShell(apiClient = client)
             }
         }
     }
