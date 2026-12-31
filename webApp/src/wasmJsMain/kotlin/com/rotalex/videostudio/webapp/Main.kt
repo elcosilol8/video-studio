@@ -2,6 +2,7 @@ package com.rotalex.videostudio.webapp
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.ComposeViewport
 import com.rotalex.videostudio.shared.StudioApiClient
+import com.rotalex.videostudio.shared.StudioConnection
 import com.rotalex.videostudio.shared.StudioTheme
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.js.Js
@@ -15,23 +16,32 @@ private external fun studioConfigToken(): String?
 
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
-    val apiBase = studioConfigApiBase() ?: ""
-    val configToken = studioConfigToken()
-    val client =
-        StudioApiClient(
-            baseUrl = apiBase,
-            tokenProvider = { configToken ?: window.localStorage.getItem("studio.token") },
-            client = HttpClient(Js),
-        )
+    val initial =
+        StudioConnection(
+            serverUrl =
+                window.localStorage.getItem("studio.apiBase")
+                    ?: studioConfigApiBase()
+                    ?: StudioConnection.DEFAULT_SERVER_URL,
+            token = window.localStorage.getItem("studio.token") ?: studioConfigToken(),
+        ).normalized()
     ComposeViewport(
         viewportContainerId = "composeApplication",
         configure = { isA11YEnabled = true },
     ) {
         StudioTheme {
             WebStudioApp(
-                apiClient = client,
-                initialToken = configToken ?: window.localStorage.getItem("studio.token") ?: "",
-                onSaveToken = { token -> window.localStorage.setItem("studio.token", token) },
+                initialConnection = initial,
+                onSaveConnection = { connection ->
+                    window.localStorage.setItem("studio.apiBase", connection.serverUrl)
+                    window.localStorage.setItem("studio.token", connection.token ?: "")
+                },
+                clientFactory = { connection ->
+                    StudioApiClient(
+                        baseUrl = connection.serverUrl,
+                        tokenProvider = { connection.token },
+                        client = HttpClient(Js),
+                    )
+                },
             )
         }
     }

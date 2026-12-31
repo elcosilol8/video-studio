@@ -43,6 +43,7 @@ class CommandTreeTest {
                 "covers",
                 "posters",
                 "serve",
+                "web",
                 "studio",
                 "remote",
                 "job",
@@ -113,7 +114,7 @@ class CommandTreeTest {
     @Test
     fun `every command in the tree declares help text`() {
         val all = walk(root)
-        assertEquals(127, all.size, "tree size changed; update the help inventory")
+        assertEquals(128, all.size, "tree size changed; update the help inventory")
 
         val listings = mutableMapOf<String, Map<String, String>>()
 

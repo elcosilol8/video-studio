@@ -69,7 +69,7 @@ jobs:
           printf 'RIFF' > "$WS/audio/demo.wav"
           JAR=$(ls cli/build/libs/*-all.jar | head -n 1)
           test -f webApp/build/dist/wasmJs/productionExecutable/index.html
-          (cd "$WS" && nohup java -jar "$GITHUB_WORKSPACE/$JAR" serve --port 18080 --token e2e-token --web-assets "$GITHUB_WORKSPACE/webApp/build/dist/wasmJs/productionExecutable" > "$RUNNER_TEMP/server.log" 2>&1 &)
+          (cd "$WS" && nohup java -jar "$GITHUB_WORKSPACE/$JAR" web --with-server --port 18081 --server-port 18080 --token e2e-token --web-assets "$GITHUB_WORKSPACE/webApp/build/dist/wasmJs/productionExecutable" > "$RUNNER_TEMP/server.log" 2>&1 &)
           for i in $(seq 1 30); do
             curl -fs http://127.0.0.1:18080/api/health >/dev/null 2>&1 && break
             sleep 2
@@ -87,7 +87,7 @@ jobs:
       - name: Run web e2e
         working-directory: e2e/web
         env:
-          BASE_URL: "http://127.0.0.1:18080"
+          BASE_URL: "http://127.0.0.1:18081"
           STUDIO_TOKEN: "e2e-token"
         run: node run.mjs
       - name: Upload screenshots
@@ -168,7 +168,7 @@ jobs:
           # run that passed started it with nohup in a step shell).
           # cleanup runs explicitly at the success end and via the
           # failure path below.
-          (cd "$WS"; nohup java -Djava.net.preferIPv4Stack=true -jar "$GITHUB_WORKSPACE/$JAR" serve --port 8080 --token e2e-token --web-assets "$GITHUB_WORKSPACE/webApp/build/dist/wasmJs/productionExecutable" > "$RUNNER_TEMP/server.log" 2>&1 & echo $! > "$RUNNER_TEMP/backend.pid")
+          (cd "$WS"; nohup java -Djava.net.preferIPv4Stack=true -jar "$GITHUB_WORKSPACE/$JAR" serve --port 8080 --token e2e-token > "$RUNNER_TEMP/server.log" 2>&1 & echo $! > "$RUNNER_TEMP/backend.pid")
           for i in $(seq 1 30); do
             curl -fs http://127.0.0.1:8080/api/health >/dev/null 2>&1 && break
             sleep 2
