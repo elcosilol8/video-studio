@@ -167,8 +167,8 @@ private data class Health(
 data class StudioRouteOptions(
     val rateLimit: RateLimitConfig = RateLimitConfig(),
     val limiter: StudioRateLimiter? = null,
-    /** Origin of the sibling web server allowed to call this API (CORS). */
-    val webOrigin: String? = null,
+    /** Web client origins allowed to call this API (CORS). */
+    val webOrigins: Set<String> = emptySet(),
 )
 
 /**
@@ -204,7 +204,7 @@ private fun Application.registerStudioRoutesImpl(
     audio: StudioAudioServices?,
     options: StudioRouteOptions,
 ) {
-    options.webOrigin?.let { installStudioWebCors(it) }
+    if (options.webOrigins.isNotEmpty()) installStudioWebCors(options.webOrigins)
     installStudioRateLimit(options.rateLimit, authToken, options.limiter)
     val json =
         Json {
@@ -666,11 +666,16 @@ private fun isSpaFallbackPath(relative: String): Boolean {
 }
 
 /**
- * Blocking Ktor CIO server for the studio API, bound to localhost
- * by default (§14.6). [authToken] protects the API routes when set.
- * Projects persist under `[workspaceRoot]/projects`, jobs under
- * `[workspaceRoot]/jobs`; the tunnel mechanism lands in a later
- * unit.
+ * Blocking Ktor CIO API server, bound to localhost by default
+ * (§14.6). This is the server every client (Android, desktop,
+ * web) connects to; it serves no client by itself. The web
+ * client runs separately (`video-studio web`) unless [withWeb]
+ * also starts it in this execution on [webPort]. [authToken]
+ * protects the API routes when set. Projects persist under
+ * `[workspaceRoot]/projects`, jobs under `[workspaceRoot]/jobs`.
+ * [webOrigins] are the browser origins allowed by CORS; the
+ * default loopback web origin is always included so a separate
+ * local `video-studio web` works without extra configuration.
  */
 @Suppress("LongParameterList") // pre-existing knobs plus the queue admission cap
 class StudioServer(
@@ -684,6 +689,8 @@ class StudioServer(
     private val maxQueuedJobs: Int = DEFAULT_MAX_QUEUED_JOBS,
     private val rateLimit: RateLimitConfig = RateLimitConfig(),
     private val webPort: Int = DEFAULT_WEB_PORT,
+    private val withWeb: Boolean = false,
+    private val webOrigins: Set<String> = emptySet(),
 ) {
     fun start() {
         requireTokenForHost(host, authToken)
@@ -708,7 +715,7 @@ class StudioServer(
         val audio = StudioAudioServices.defaults(workspaceRoot.resolve("cache").resolve("audio"))
         val loopback = host == DEFAULT_HOST || host.equals("localhost", ignoreCase = true)
         val webServer =
-            if (assetsDir != null && webPort != port) {
+            if (withWeb && assetsDir != null && webPort != port) {
                 startStudioWebServer(
                     assetsDir = assetsDir,
                     host = host,
@@ -724,7 +731,7 @@ class StudioServer(
             registerStudioRoutes(
                 store,
                 authToken,
-                assetsDir,
+                if (withWeb) assetsDir else null,
                 jobs,
                 workspaceRoot,
                 accounts,
@@ -732,12 +739,7 @@ class StudioServer(
                 options =
                     StudioRouteOptions(
                         rateLimit = rateLimit,
-                        webOrigin =
-                            if (assetsDir != null && webPort != port) {
-                                "http://127.0.0.1:$webPort"
-                            } else {
-                                null
-                            },
+                        webOrigins = webOrigins + "http://127.0.0.1:$webPort",
                     ),
             )
         }.start(wait = true)

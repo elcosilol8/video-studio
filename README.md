@@ -386,8 +386,21 @@ directory. Missing or malformed scripts and unknown theme accounts
 exit with code `5`; a missing or failing fast-compose binary exits
 with code `4`.
 
-Start the studio server (Ktor API on localhost; projects persist as
-`projects/<id>.json` under the workspace root):
+Clients and server are separate. The API server is one process;
+Android, desktop and web are clients that connect to it manually
+from their settings, whether it runs locally or public:
+
+| Piece | Command / app | Default |
+|---|---|---|
+| API server | `video-studio serve` | `http://127.0.0.1:8080` |
+| Web client (Compose Wasm) | `video-studio web` | `http://127.0.0.1:8081`, connects to `--api-url` |
+| Web + API in one execution | `video-studio web --with-server` | web 8081 + API 8080, same token |
+| API + web in one execution | `video-studio serve --with-web` | API 8080 + web 8081, same token |
+| Android / desktop clients | app settings | server URL + token, persisted on device |
+
+Start the API server (Ktor API on localhost; projects persist as
+`projects/<id>.json` under the workspace root). It serves no
+client by itself:
 
 ```bash
 ./gradlew :cli:run --args="serve --port 8080"
@@ -451,27 +464,35 @@ curl -X POST -H 'X-Studio-Token: <token>' \
   'http://127.0.0.1:8080/api/accounts/import?force=true'
 ```
 
-Serve the studio (the webApp is downloaded from the matching
-GitHub Release and cached on first launch — see "Releases"):
+Serve the web client (the Compose Wasm bundle is downloaded from
+the matching GitHub Release and cached on first launch — see
+"Releases"). It is only a client: by default it connects to a
+separately started API server at `http://127.0.0.1:8080`, and
+server URL + token can be changed in its connection bar. A
+public API server is passed at launch (`--api-url https://...`)
+so the page CSP allows connecting to it; loopback servers can
+be changed in the UI. `--with-server` also starts the API
+server in the same execution, with the same token:
 
 ```bash
-./gradlew :cli:run --args="serve --port 8080"
-./gradlew :cli:run --args="studio serve --port 8080"
+./gradlew :cli:run --args="web"
+./gradlew :cli:run --args="web --with-server"
+./gradlew :cli:run --args="web --api-url https://studio.example.com"
+./gradlew :cli:run --args="serve --with-web"
 ```
 
-`serve` (or `studio serve`) ensures the webApp bundle — a local
-developer build wins, then the per-version cache, then the
-verified Release download — and serves the shell at `GET /` with
-its static assets under `GET /assets/*`; without any bundle, `/`
-answers a JSON 404 and the API still works. Developers build the
-bundle from source with `./gradlew :studio:web:build` (there is no
-dedicated build command).
+`web` ensures the webApp bundle — a local developer build wins
+(`webApp/build/dist/wasmJs/productionExecutable`), then the
+per-version cache, then the verified Release download.
+Developers build the bundle from source with
+`./gradlew :webApp:wasmJsBrowserDistribution`. The API server
+answers CORS for the default loopback web origin and for any
+`serve --web-origin <origin>` added; the token is still
+required on every protected route.
 
 Web app (Compose Multiplatform, js + wasmJs): the `:webApp` module
 builds the CMP browser client on the shared state/API client with
-the native card preview. It is compile/link-proven in CI; the
-served shell remains the Kotlin/JS distribution until the webApp
-reaches parity and the release asset switches.
+the native card preview.
 
 Multiplatform scope today: six product modules use the Kotlin
 Multiplatform plugin (`:core:domain`, `:render:cards`,
@@ -500,9 +521,11 @@ Desktop app (Compose Desktop, native card preview):
 ./gradlew :desktopApp:run --args="--url=http://127.0.0.1:8080 --token=<token>"
 ```
 
-It consumes the same studio API (projects/cues via `:shared`), with
-backend URL/token from `--url`/`--token` args or the
-`VIDEO_STUDIO_API_URL` / `VIDEO_STUDIO_TOKEN` env vars.
+It is only a client of the API server (projects/cues via
+`:shared`): server URL + token are edited, probed and persisted
+in its Settings, local or public. `--url`/`--token` args and the
+`VIDEO_STUDIO_API_URL` / `VIDEO_STUDIO_TOKEN` env vars override
+the stored settings for one launch.
 
 The shell loads the vendored legacy visual engines (`cuelib`,
 `captionkit`, `posterkit`, `m3kit`, `guionstyles`) plus the 35

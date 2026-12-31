@@ -45,7 +45,7 @@ class StudioWebServerTest {
                 registerStudioRoutes(
                     ProjectStore(temp.resolve("projects")),
                     authToken = "s3cret-token",
-                    options = StudioRouteOptions(webOrigin = "http://127.0.0.1:8081"),
+                    options = StudioRouteOptions(webOrigins = setOf("http://127.0.0.1:8081")),
                 )
             }
 

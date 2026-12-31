@@ -169,6 +169,7 @@ fun videoStudioRoot(): CliktCommand {
         covers,
         posters,
         ServeCommand(),
+        WebCommand(),
         studio,
         remoteCommand(),
         jobCommand(),
