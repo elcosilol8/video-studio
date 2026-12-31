@@ -28,7 +28,9 @@ import com.rotalex.videostudio.studio.server.generateStudioToken
  * into a publicly served page.
  */
 class WebCommand : CliktCommand(name = "web") {
-    override fun help(context: Context): String = "Serve the web client (Compose Wasm); --with-server also starts the API."
+    override fun help(context: Context): String =
+        "Serve the web client (Compose Wasm); " +
+            "--with-server also starts the API."
 
     private val port by option("--port")
         .int()
@@ -52,36 +54,17 @@ class WebCommand : CliktCommand(name = "web") {
     private val colab by option("--colab").flag()
 
     override fun run() {
-        if (withServer && serverPort == port) {
-            echo("--server-port must differ from --port: $port")
-            throw ProgramResult(5)
-        }
-        if (concurrency < 1) {
-            echo("--concurrency must be >= 1: $concurrency")
-            throw ProgramResult(5)
-        }
-        if (maxQueuedJobs < 1) {
-            echo("--max-queued-jobs must be >= 1: $maxQueuedJobs")
-            throw ProgramResult(5)
-        }
-        val resolvedApiUrl =
-            (apiUrl ?: "http://127.0.0.1:$serverPort").trim().trimEnd('/')
-        if (!resolvedApiUrl.startsWith("http://") && !resolvedApiUrl.startsWith("https://")) {
-            echo("--api-url must start with http:// or https://: $resolvedApiUrl")
-            throw ProgramResult(5)
-        }
-        if (withServer && apiUrl != null && resolvedApiUrl != "http://127.0.0.1:$serverPort") {
-            echo("--api-url must match the API server started by --with-server, or drop --with-server")
-            throw ProgramResult(5)
-        }
+        val resolvedApiUrl = validate()
         val workspaceRoot = Workspace.detect().root
         val host = if (public) "0.0.0.0" else StudioServer.DEFAULT_HOST
         val assetsDir = ensureWebAssets(workspaceRoot, webAssets) { echo(it) }
         if (assetsDir == null) {
             echo("web client bundle unavailable; build it with :webApp:wasmJsBrowserDistribution or pass --web-assets")
-            throw ProgramResult(5)
+            throw ProgramResult(EXIT_CONFIG_ERROR)
         }
-        if (!withServer) {
+        if (withServer) {
+            runWithServer(workspaceRoot, host, assetsDir)
+        } else {
             echo("studio web client: http://127.0.0.1:$port (API server: $resolvedApiUrl)")
             echo("start the API server separately with: video-studio serve")
             StudioWebServer(
@@ -91,8 +74,40 @@ class WebCommand : CliktCommand(name = "web") {
                 apiBase = resolvedApiUrl,
                 token = token,
             ).start()
-            return
         }
+    }
+
+    private fun validate(): String {
+        if (withServer && serverPort == port) {
+            echo("--server-port must differ from --port: $port")
+            throw ProgramResult(EXIT_CONFIG_ERROR)
+        }
+        if (concurrency < 1) {
+            echo("--concurrency must be >= 1: $concurrency")
+            throw ProgramResult(EXIT_CONFIG_ERROR)
+        }
+        if (maxQueuedJobs < 1) {
+            echo("--max-queued-jobs must be >= 1: $maxQueuedJobs")
+            throw ProgramResult(EXIT_CONFIG_ERROR)
+        }
+        val resolvedApiUrl =
+            (apiUrl ?: "http://127.0.0.1:$serverPort").trim().trimEnd('/')
+        if (!resolvedApiUrl.startsWith("http://") && !resolvedApiUrl.startsWith("https://")) {
+            echo("--api-url must start with http:// or https://: $resolvedApiUrl")
+            throw ProgramResult(EXIT_CONFIG_ERROR)
+        }
+        if (withServer && apiUrl != null && resolvedApiUrl != "http://127.0.0.1:$serverPort") {
+            echo("--api-url must match the API server started by --with-server, or drop --with-server")
+            throw ProgramResult(EXIT_CONFIG_ERROR)
+        }
+        return resolvedApiUrl
+    }
+
+    private fun runWithServer(
+        workspaceRoot: java.nio.file.Path,
+        host: String,
+        assetsDir: java.nio.file.Path,
+    ) {
         val generated = token == null
         val resolvedToken = token ?: generateStudioToken()
         echo("studio API server: http://127.0.0.1:$serverPort")

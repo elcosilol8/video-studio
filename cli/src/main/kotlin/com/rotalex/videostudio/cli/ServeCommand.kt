@@ -21,11 +21,16 @@ import com.rotalex.videostudio.studio.server.generateStudioToken
 import kotlinx.coroutines.runBlocking
 import java.nio.file.Path
 
+/** Exit code for configuration errors (CLI contract). */
+internal const val EXIT_CONFIG_ERROR: Int = 5
+
 /**
  * Ensures the web client bundle (local developer build, then
  * per-version cache, then verified Release download) and
  * returns its directory, or null with the reason echoed.
+ * Delivery failures are reported, never fatal to the API.
  */
+@Suppress("TooGenericExceptionCaught")
 internal fun ensureWebAssets(
     workspaceRoot: Path,
     webAssets: Path?,
@@ -91,31 +96,31 @@ open class ServeCommand(
     override fun run() {
         if (concurrency < 1) {
             echo("--concurrency must be >= 1: $concurrency")
-            throw ProgramResult(5)
+            throw ProgramResult(EXIT_CONFIG_ERROR)
         }
         if (maxQueuedJobs < 1) {
             echo("--max-queued-jobs must be >= 1: $maxQueuedJobs")
-            throw ProgramResult(5)
+            throw ProgramResult(EXIT_CONFIG_ERROR)
         }
         if (rateLimitIp < 1 || rateLimitToken < 1 || rateLimitAuth < 1) {
             echo(
                 "--rate-limit-ip/--rate-limit-token/--rate-limit-auth must be >= 1: " +
                     "ip=$rateLimitIp token=$rateLimitToken auth=$rateLimitAuth",
             )
-            throw ProgramResult(5)
+            throw ProgramResult(EXIT_CONFIG_ERROR)
         }
         if (tunnel != null && tunnel !in setOf("quick", "named")) {
             echo("--tunnel must be quick or named: $tunnel")
-            throw ProgramResult(5)
+            throw ProgramResult(EXIT_CONFIG_ERROR)
         }
         if (tunnel == "named" && tunnelName.isNullOrBlank()) {
             echo("--tunnel named requires --tunnel-name")
-            throw ProgramResult(5)
+            throw ProgramResult(EXIT_CONFIG_ERROR)
         }
         val serveWeb = withWeb || webAssets != null
         if (serveWeb && webPort == port) {
             echo("--web-port must differ from --port: $port")
-            throw ProgramResult(5)
+            throw ProgramResult(EXIT_CONFIG_ERROR)
         }
         val workspaceRoot = Workspace.detect().root
         val projectsDir = workspaceRoot.resolve("projects")
