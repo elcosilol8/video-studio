@@ -37,7 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.rotalex.videostudio.core.domain.StudioProject
 
 private const val CARD_MIN_WIDTH_DP: Int = 260
-private const val CONTENT_MAX_WIDTH_DP: Int = 960
+private const val SECTION_CONTENT_MAX_WIDTH_DP: Int = 960
 
 /**
  * Projects grid: sample cards badged as example data while
@@ -55,7 +55,7 @@ internal fun ProjectsSection(state: StudioAppState) {
         modifier =
             Modifier
                 .fillMaxSize()
-                .widthIn(max = CONTENT_MAX_WIDTH_DP.dp)
+                .widthIn(max = SECTION_CONTENT_MAX_WIDTH_DP.dp)
                 .padding(16.dp)
                 .testTag("projects-section"),
     ) {
@@ -197,7 +197,7 @@ internal fun JobsSection(state: StudioAppState) {
         modifier =
             Modifier
                 .fillMaxSize()
-                .widthIn(max = CONTENT_MAX_WIDTH_DP.dp)
+                .widthIn(max = SECTION_CONTENT_MAX_WIDTH_DP.dp)
                 .padding(16.dp)
                 .testTag("jobs-section"),
     ) {
