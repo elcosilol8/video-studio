@@ -57,7 +57,7 @@ class StudioAppStateTest {
                                 clientReturning(HttpStatusCode.OK, real)
                             },
                         ),
-                    scope = this,
+                    scope = backgroundScope,
                 )
             assertTrue(state.phase.showsPlaceholder)
             assertEquals(StudioSampleData.projects, state.projects)
@@ -84,7 +84,7 @@ class StudioAppStateTest {
                                 )
                             },
                         ),
-                    scope = this,
+                    scope = backgroundScope,
                 )
 
             state.refresh()
@@ -108,7 +108,7 @@ class StudioAppStateTest {
                             },
                             onSaveConnection = { saved = it },
                         ),
-                    scope = this,
+                    scope = backgroundScope,
                 )
 
             state.saveAndConnect(
@@ -132,7 +132,7 @@ class StudioAppStateTest {
                             },
                             loadOnStart = false,
                         ),
-                    scope = this,
+                    scope = backgroundScope,
                 )
 
             state.openProject(StudioSampleData.editorProject)
