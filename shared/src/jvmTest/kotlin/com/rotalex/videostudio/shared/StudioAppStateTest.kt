@@ -6,15 +6,15 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class StudioAppStateTest {
     private fun clientReturning(
         status: HttpStatusCode,
@@ -46,7 +46,7 @@ class StudioAppStateTest {
 
     @Test
     fun `placeholder shows until the probe succeeds then real data replaces it`() =
-        runTest {
+        runBlocking {
             val real =
                 """[{"id":"real","name":"Real","account":"estoico_diario","cues":[]}]"""
             val state =
@@ -57,13 +57,13 @@ class StudioAppStateTest {
                                 clientReturning(HttpStatusCode.OK, real)
                             },
                         ),
-                    scope = backgroundScope,
+                    scope = CoroutineScope(SupervisorJob()),
                 )
             assertTrue(state.phase.showsPlaceholder)
             assertEquals(StudioSampleData.projects, state.projects)
 
             state.refresh()
-            advanceUntilIdle()
+            awaitPhase(state)
 
             assertIs<StudioConnectionPhase.Connected>(state.phase)
             assertEquals(listOf("real"), state.projects.map { it.id })
@@ -72,7 +72,7 @@ class StudioAppStateTest {
 
     @Test
     fun `unauthorized probe keeps the full placeholder`() =
-        runTest {
+        runBlocking {
             val state =
                 StudioAppState(
                     config =
@@ -84,11 +84,11 @@ class StudioAppStateTest {
                                 )
                             },
                         ),
-                    scope = backgroundScope,
+                    scope = CoroutineScope(SupervisorJob()),
                 )
 
             state.refresh()
-            advanceUntilIdle()
+            awaitPhase(state)
 
             assertIs<StudioConnectionPhase.Unauthorized>(state.phase)
             assertEquals(StudioSampleData.projects, state.projects)
@@ -97,7 +97,7 @@ class StudioAppStateTest {
 
     @Test
     fun `save and connect persists through the host and reprobes`() =
-        runTest {
+        runBlocking {
             var saved: StudioConnection? = null
             val state =
                 StudioAppState(
@@ -108,13 +108,13 @@ class StudioAppStateTest {
                             },
                             onSaveConnection = { saved = it },
                         ),
-                    scope = backgroundScope,
+                    scope = CoroutineScope(SupervisorJob()),
                 )
 
             state.saveAndConnect(
                 StudioConnection("https://studio.example.com/", "tok"),
             )
-            advanceUntilIdle()
+            awaitPhase(state)
 
             assertEquals("https://studio.example.com", saved?.serverUrl)
             assertIs<StudioConnectionPhase.Connected>(state.phase)
@@ -122,7 +122,7 @@ class StudioAppStateTest {
 
     @Test
     fun `opening a sample project lands in the editor section`() =
-        runTest {
+        runBlocking {
             val state =
                 StudioAppState(
                     config =
@@ -132,7 +132,7 @@ class StudioAppStateTest {
                             },
                             loadOnStart = false,
                         ),
-                    scope = backgroundScope,
+                    scope = CoroutineScope(SupervisorJob()),
                 )
 
             state.openProject(StudioSampleData.editorProject)
@@ -143,4 +143,12 @@ class StudioAppStateTest {
                 state.openedProject?.id,
             )
         }
+}
+
+private suspend fun awaitPhase(state: StudioAppState) {
+    var waited = 0
+    while (state.phase is StudioConnectionPhase.Checking && waited < 200) {
+        delay(25)
+        waited++
+    }
 }
