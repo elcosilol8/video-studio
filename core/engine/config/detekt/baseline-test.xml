@@ -69,6 +69,47 @@
     <ID>LongParameterList:TestSupport.kt$Fixtures$( durationMs: Long = 120_000, sizeBytes: Long = 120_000_000, dimensions: Dimensions = Dimensions.FHD, fps: Rational = Rational.FPS_30, videoBitrate: Long = 8_000_000, audioBitrate: Long = 128_000, codec: String = "h264", )</ID>
     <ID>LongParameterList:TestSupport.kt$Fixtures$( id: String = "asset-1", name: String = "sunset.mp4", kind: MediaKind = MediaKind.VIDEO, mime: String = "video/mp4", sizeBytes: Long = 50_000_000, hashSeed: Int = 1, status: AssetStatus = AssetStatus.ACTIVE, accountId: String = "acc-1", tags: Set&lt;String&gt; = emptySet(), durationMs: Long? = 60_000, dimensions: Dimensions? = Dimensions.FHD, createdAtMs: Long = NOW - 10 * DAY, lastAccessedAtMs: Long = NOW - DAY, accessCount: Long = 5, licenseId: LicenseId? = null, parentId: AssetId? = null, role: AssetRole = AssetRole.ORIGINAL, projectIds: Set&lt;String&gt; = emptySet(), pinned: Boolean = false, legalHold: Boolean = false, ownerId: String = "jessica", description: String = "", )</ID>
     <ID>LongParameterList:UsageTrackerTest.kt$UsageTrackerTest$( name: String, manifest: String, cacheEntries: Int? = null, audioFiles: List&lt;Int&gt; = emptyList(), renderBytes: Int? = null, covers: List&lt;Int&gt; = emptyList(), posters: List&lt;Int&gt; = emptyList(), publish: List&lt;Int&gt; = emptyList(), )</ID>
+    <ID>MapGetWithNotNullAssertionOperator:BreakdownShotsTest.kt$BreakdownShotsTest$starts[shots.shots.first().id]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:CalendarTransferAssetsTest.kt$CalendarTransferAssetsTest$families["Archivo"]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:CalendarTransferAssetsTest.kt$CalendarTransferAssetsTest$families["Inter"]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:CatalogSearchTest.kt$CatalogSearchTest$facets["kind"]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:CharacterAssetsTest.kt$SkinsTest$filled.attachments["torso"]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:CharacterTest.kt$CharacterTest$clip.sample(0.5).anglesDegrees["head"]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:CollabExtraTest.kt$PanelsExtraTest$ColorGradeState.PRESETS["noir"]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:CollabExtraTest.kt$PanelsExtraTest$ColorGradeState.PRESETS["warm"]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:ComposePostersServiceTest.kt$ComposePostersServiceTest$fields["label"]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:ContinuityGraphTest.kt$ContinuityGraphTest$presence["ANA"]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:ContinuityGraphTest.kt$ContinuityGraphTest$spans["ANA"]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:DraftsAssignTranscriptTest.kt$DraftsAssignTranscriptTest$transcript.speakingFramesBySpeaker()["host"]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:ParserTimingTest.kt$ParserTimingTest$starts[1]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:ParserTimingTest.kt$ParserTimingTest$starts[2]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:ParserTimingTest.kt$ParserTimingTest$starts[3]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:PresetGalleryTest.kt$PresetGalleryTest$sections["kinetic"]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:RigIkTest.kt$BlendTest$clip.sample(-0.5).angles["a"]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:RigIkTest.kt$BlendTest$clip.sample(0.5).angles["a"]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:RigIkTest.kt$BlendTest$clip.sample(2.5).angles["a"]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:RigIkTest.kt$BlendTest$once.sample(99.0).angles["a"]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:RigIkTest.kt$BlendTest$pp.sample(1.5).angles["a"]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:RigIkTest.kt$BlendTest$pp.sample(2.0).angles["a"]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:RigIkTest.kt$BlendTest$sm.sample(0.0).angles["a"]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:RigIkTest.kt$BlendTest$sm.sample(1.2).angles["a"]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:RigIkTest.kt$BlendTest$sm.sample(2.0).angles["a"]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:SchedulerEdgeTest.kt$SchedulerEdgeTest$shares["paid"]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:SchedulerEdgeTest.kt$SchedulerEdgeTest$utilization["cpu_slots"]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:SchedulerTest.kt$SchedulerTest$lengths["render"]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:TimelineTest.kt$EditorStateTest$LayoutState.PRESETS["captions"]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:TimelineTest.kt$EditorStateTest$LayoutState.PRESETS["focus"]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:UiPanelsTest.kt$PreviewPanelsTest$SafeAreas.PRESETS["reels"]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:UiPanelsTest.kt$PreviewPanelsTest$rects["action"]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:UiPanelsTest.kt$PreviewPanelsTest$rects["title"]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:ValidationCodecTimelineHistoryTest.kt$ValidationCodecTimelineHistoryTest$SceneValidator.summarize(diagnostics)[Severity.Error]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:VariableFontTest.kt$VariableFontTest$coords["opsz"]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:VariableFontTest.kt$VariableFontTest$coords["wdth"]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:VariableFontTest.kt$VariableFontTest$coords["wght"]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:VariableFontTest.kt$VariableFontTest$font.interpolateCoordinates(from, to, 0.0)["wght"]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:VariableFontTest.kt$VariableFontTest$font.interpolateCoordinates(from, to, 0.5)["wght"]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:VariableFontTest.kt$VariableFontTest$font.interpolateCoordinates(from, to, 1.0)["wght"]!!</ID>
+    <ID>MapGetWithNotNullAssertionOperator:VariableFontTest.kt$VariableFontTest$font.interpolateCoordinates(from, to, 2.0)["wght"]!!</ID>
     <ID>MatchingDeclarationName:CollabTestSupport.kt$Fixtures</ID>
     <ID>MatchingDeclarationName:TestFixtures.kt$Fixtures</ID>
     <ID>MatchingDeclarationName:TestSupport.kt$Fixture</ID>
@@ -154,7 +195,11 @@
     <ID>UseCheckOrError:AudioBenchTest.kt$AudioBenchTest.FixedProvider$throw IllegalStateException("provider down")</ID>
     <ID>UseCheckOrError:PreviewTest.kt$PreviewCoordinatorTest.FakeRenderer$throw IllegalStateException("boom")</ID>
     <ID>UseCheckOrError:PropertyTest.kt$PropertyTest$throw IllegalStateException("found ZZZ")</ID>
+    <ID>UseOrEmpty:ExecutorTest.kt$ExecutorTest$applied.failureOrNull()?.message ?: ""</ID>
+    <ID>UseOrEmpty:ExecutorTest.kt$ExecutorTest$scheduled.failureOrNull()?.message ?: ""</ID>
+    <ID>UseOrEmpty:ProtocolAuditTest.kt$ProtocolAuditTest$(contents!!.items.first() as JsonObject).string("text") ?: ""</ID>
     <ID>UseRequire:PropertyTest.kt$PropertyTest$throw IllegalArgumentException("too long")</ID>
+    <ID>VarCouldBeVal:LogicalClockTest.kt$LogicalClockTest$var wall = 1000L</ID>
     <ID>WildcardImport:AccessControlTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
     <ID>WildcardImport:AdminNavTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
     <ID>WildcardImport:AnchorResolutionTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
