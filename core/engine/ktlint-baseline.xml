@@ -3956,6 +3956,7 @@
     </file>
     <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/distributed/CoordinatorProtocolTest.kt">
         <error line="9" column="50" source="standard:no-wildcard-imports" />
+        <error line="8" column="1" source="standard:no-wildcard-imports" />
     </file>
     <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/distributed/FailureRecoveryTest.kt">
         <error line="2" column="1" source="standard:no-wildcard-imports" />
@@ -3965,9 +3966,11 @@
     </file>
     <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/distributed/RemoteCasPartitionRetryTest.kt">
         <error line="8" column="50" source="standard:no-wildcard-imports" />
+        <error line="7" column="1" source="standard:no-wildcard-imports" />
     </file>
     <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/distributed/WorkQueueTest.kt">
         <error line="7" column="53" source="standard:no-wildcard-imports" />
+        <error line="6" column="1" source="standard:no-wildcard-imports" />
     </file>
     <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/encode/CicpTest.kt">
         <error line="6" column="15" source="standard:function-naming" />
