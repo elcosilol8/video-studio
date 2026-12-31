@@ -2,20 +2,116 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
+    <ID>ComplexCondition:WasmTest.kt$WasmBuilder.Companion$(v == 0L &amp;&amp; !signBit) || (v == -1L &amp;&amp; signBit)</ID>
+    <ID>LargeClass:CatalogContractTest.kt$CatalogContractTest</ID>
+    <ID>LargeClass:RulesDeclaredTest.kt$RulesDeclaredTest</ID>
+    <ID>LongMethod:AdjustTest.kt$AdjustTest$@Test public fun `distill removes kicker gradient text extra accent and nested cards`()</ID>
+    <ID>LongMethod:AudioPublishTest.kt$TimelinePropertyTest$@Test fun randomEditsKeepInvariants()</ID>
+    <ID>LongMethod:BatchAdaptersTest.kt$BatchAdaptersTest$@Test fun dynamicCompletion()</ID>
+    <ID>LongMethod:BatchMetricsTest.kt$ImportExportTest$@org.junit.jupiter.api.Test fun `bundle export import round trip with conflict modes`()</ID>
+    <ID>LongMethod:CalendarTransferAssetsTest.kt$CalendarTransferAssetsTest$@Test fun `project transfer between accounts`()</ID>
+    <ID>LongMethod:ChangePresenceTest.kt$ChangePresenceTest$@Test fun `change request lifecycle with guards`()</ID>
+    <ID>LongMethod:CollabExtraTest.kt$CollabApiTest$@Test fun commentsThreadsResolveDelete()</ID>
+    <ID>LongMethod:CollabOpsTest.kt$CollabOpsTest$@Test fun applyOps()</ID>
+    <ID>LongMethod:CollabServiceTest.kt$CollabServiceTest$@Test fun `full review flow end to end`()</ID>
+    <ID>LongMethod:DeltaETest.kt$DeltaETest$@Test fun `ciede2000 reference pairs from Sharma Wu Dalal`()</ID>
+    <ID>LongMethod:EndToEndPublishFlowTest.kt$EndToEndPublishFlowTest$@Test fun `full pipeline from slot to decision`()</ID>
+    <ID>LongMethod:ExecutorTest.kt$ExecutorTest$@Test fun `full creator flow create scenes validate render publish`()</ID>
+    <ID>LongMethod:FactoryApiTest.kt$FactoryApiProjectsTest$@Test fun membersInviteAcceptAndRoles()</ID>
+    <ID>LongMethod:FactoryClientTest.kt$FactoryClientTest$@Test fun clientPathsMatchServerRoutes()</ID>
+    <ID>LongMethod:FactoryFacadeTest.kt$FactoryFacadeTest$@Test fun `end to end factory flow`()</ID>
+    <ID>LongMethod:FactoryMediaTest.kt$FactoryAssetsTest$@Test fun staticAssetsServing()</ID>
     <ID>LongMethod:IdentityCheckerTest.kt$IdentityCheckerTest$@Test fun `sheet renders every section with graceful empties`()</ID>
+    <ID>LongMethod:ImportExportAnalyticsTest.kt$ImportExportAnalyticsTest$@Test fun `catalog export import round trip`()</ID>
+    <ID>LongMethod:IntegrationFlowTest.kt$IntegrationFlowTest$@Test fun `render lifecycle with constraints notifications and badge`()</ID>
+    <ID>LongMethod:IntegrationScenariosTest.kt$IntegrationScenariosTest$@Test fun `client review across two versions`()</ID>
+    <ID>LongMethod:IntegrationScenariosTest.kt$IntegrationScenariosTest$@Test fun `moderation flow with guest reports`()</ID>
+    <ID>LongMethod:LibraryRegistryTest.kt$LibraryRegistryTest$private fun zipOf( entries: List&lt;Pair&lt;String, ByteArray&gt;&gt;, deflate: Boolean, ): ByteArray</ID>
+    <ID>LongMethod:LicenseTest.kt$LicenseTest$@Test fun `compliance expiry territory medium and limits`()</ID>
+    <ID>LongMethod:MediaAdaptersTest.kt$ImageAdapterTest$@Test fun `sniff png jpeg gif webp bmp svg`()</ID>
+    <ID>LongMethod:MediaAdaptersTest.kt$TestFontBuilder$fun build( family: String = "Test Sans", weight: Int = 700, italic: Boolean = false, advances: Map&lt;Int, Int&gt; = mapOf(0x41 to 700, 0x42 to 650, 0x20 to 250, 0xE9 to 550), ): ByteArray</ID>
+    <ID>LongMethod:ProbeTest.kt$ProbeTest$@Test fun `ffprobe json parsing`()</ID>
+    <ID>LongMethod:RecipesImportTest.kt$RecipesImportTest$@Test fun recipeApplyThroughCli()</ID>
+    <ID>LongMethod:RecipesTest.kt$RecipesTest$@Test fun `failure triggers compensation in reverse order`()</ID>
+    <ID>LongMethod:RecipesTest.kt$RecipesTest$@Test fun `runner executes steps binds outputs and respects conditions`()</ID>
+    <ID>LongMethod:RecipesTest.kt$RecipesTest$@Test fun `runner loops over items with bound outputs`()</ID>
+    <ID>LongMethod:RenderTest.kt$RenderQueueTest$@Test fun `job lifecycle progress pause resume complete`()</ID>
+    <ID>LongMethod:RoutingMiddlewareTest.kt$MiddlewareTest$@Test fun idempotencyReplayAndConflict()</ID>
+    <ID>LongMethod:ServiceDispatchTest.kt$ServiceDispatchTest$@Test fun fullFactoryFlow()</ID>
+    <ID>LongMethod:TimelineTest.kt$TimelineOpsTest$@Test fun trimRippleRollSlipSlide()</ID>
     <ID>LongMethod:UsageTrackerTest.kt$UsageTrackerTest$@Test fun `package stock and platform totals derive from disk`()</ID>
+    <ID>LongMethod:WasmTest.kt$WasmInterpreterTest$@Test fun `loop sums with br_if`()</ID>
+    <ID>LongParameterList:CasEdgeTest.kt$CasEdgeTest$( account: String = "cuenta-a", project: String = "proyecto-1", start: Long = 0, kind: ChunkKind = ChunkKind.FRAMES, density: Density = Density.X1, tags: Set&lt;String&gt; = emptySet(), )</ID>
+    <ID>LongParameterList:CollabTestSupport.kt$Fixtures$( id: String = "thread-1", title: String = "Fix the audio dip", kind: CommentKind = CommentKind.ISSUE, status: ThreadStatus = ThreadStatus.OPEN, anchor: Anchor = Anchor.RangeAnchor(FrameRange(100, 160)), createdBy: UserId = reviewer, createdAt: Long = T0, assignee: UserId? = editor, body: String = "Audio dips here, please check @editor", tags: Set&lt;String&gt; = setOf("audio"), priority: Priority = Priority.NORMAL, dueAt: Long? = null, roundId: RoundId? = null, )</ID>
     <ID>LongParameterList:CollisionCheckerTest.kt$CollisionCheckerTest$( slug: String, account: String, topic: String, hookVoice: String, hookOnText: String = "", body: String = "", )</ID>
+    <ID>LongParameterList:DirectorTest.kt$DirectorTest$( beat: Int, preset: String, score: Double, flash: Double = 0.0, cost: Int = 1, cat: String = "default", safe: Boolean = true, energy: Double = 0.5, tags: Set&lt;String&gt; = emptySet(), dur: Double = 1.0, text: Int = 0, motion: Double = 0.0, variant: String = "", )</ID>
+    <ID>LongParameterList:ExecutorTest.kt$ExecutorTest$( f: Fixture, tool: String, args: JsonObject = JsonObject.EMPTY, grant: Grant = f.agent, dryRun: Boolean = false, planToken: String? = null, approvalId: String? = null, idempotencyKey: String? = null, atMs: Long = now, )</ID>
+    <ID>LongParameterList:ExecutorTest.kt$ExecutorTest$( f: Fixture, tool: String, args: JsonObject, grant: Grant = f.agent, approvalId: String? = null, atMs: Long = now, )</ID>
+    <ID>LongParameterList:Fixtures.kt$Fixtures$( id: String = "s1", idea: String? = "Empezar cuesta menos que seguir postergando", proofBeat: String? = "El contador pasa de cero a tres minutos", hookText: String? = "Hacé esto hoy", texts: List&lt;TextElement&gt; = listOf(displayText(), supportText()), containers: ContainerNode = ContainerNode( id = "root", kind = ContainerKind.SCENE_ROOT, children = listOf( ContainerNode( id = "card-1", kind = ContainerKind.CARD, textIds = listOf("title", "support"), titleId = "title", cornerRadiusPx = 24, ), ), ), motion: MotionSpec = MotionSpec( easings = listOf( EasingUse(EasingKind.EXPONENTIAL_OUT, targetId = "title", declaredInRecipe = true), ), authoredMoments = 1, hasReducedMotionVariant = true, ), background: BackgroundSpec = BackgroundSpec(kind = BackgroundKind.SOLID), captions: CaptionSpec? = captions(), palette: Palette? = null, typography: Typography? = null, durationMs: Int = 4500, )</ID>
+    <ID>LongParameterList:Fixtures.kt$Fixtures$( id: String = "sc001-s01", sceneNumber: Int = 1, index: Int = 1, size: ShotSize = ShotSize.MEDIUM, duration: Double = 3.0, subject: String = "ANA", dialogue: String = "", location: String = "COCINA", direction: ScreenDirection = ScreenDirection.UNKNOWN, lensMm: Int = 35, movement: CameraMovement = CameraMovement.STATIC, characters: List&lt;String&gt; = listOf("ANA"), )</ID>
+    <ID>LongParameterList:Fixtures.kt$Fixtures$( id: String = "title", text: String = "Hacé esto hoy", color: RgbColor = ink, sizePx: Int = 100, fontFamily: String = "Archivo", gradient: GradientSpec? = null, )</ID>
     <ID>LongParameterList:FramePlannerTest.kt$FramePlannerTest$( id: String, tIn: Double, tOut: Double, onScreen: String? = "text/keyword-pop", onText: String = id.uppercase(), stack: List&lt;String&gt; = emptyList(), )</ID>
+    <ID>LongParameterList:ImportPipelineTest.kt$ImportPipelineTest$( name: String = "clip.mp4", sizeBytes: Long = 10_000_000, declared: String? = "video/mp4", header: ByteArray = Fixtures.mp4Header(), hash: ContentHash? = Fixtures.hash(1), probe: MediaProbe? = Fixtures.videoProbe(sizeBytes = 10_000_000), licenseId: LicenseId? = LicenseId("lic-1"), )</ID>
+    <ID>LongParameterList:LibraryCacheSettingsTest.kt$CacheStorageTest$( key: String, sizeMb: Long, category: CacheCategory = CacheCategory.THUMBNAILS, accessedAtMs: Long = Fixtures.NOW, pinned: Boolean = false, accessCount: Int = 0, )</ID>
+    <ID>LongParameterList:LibraryCacheSettingsTest.kt$MediaImportTest$( name: String = "clip.mp4", mime: String? = "video/mp4", size: Long = 50 * Bytes.MB, durationMs: Long? = 30_000, width: Int? = 1080, height: Int? = 1920, hash: String? = null, )</ID>
+    <ID>LongParameterList:NotificationsEditorTest.kt$NotificationsTest$( spec: NotificationSpec, permission: NotificationPermission = NotificationPermission.GRANTED, prefs: NotificationPreferences = NotificationPreferences(), minuteOfDay: Int = 12 * 60, foreground: Boolean = false, dedup: Map&lt;String, Long&gt; = emptyMap(), nowMs: Long = Fixtures.NOW, )</ID>
+    <ID>LongParameterList:NotificationsTest.kt$NotificationsTest$( id: String, kind: NotificationKind = NotificationKind.REPLY, at: Long = Fixtures.T0, actor: UserId? = Fixtures.editor, recipient: UserId = Fixtures.reviewer, thread: String? = "thread-1", )</ID>
     <ID>LongParameterList:RenderGestorCheckerTest.kt$RenderGestorCheckerTest$( slug: String, scriptFile: String, scriptSha: String, timelineFrames: Int? = null, perBeatFrames: Map&lt;String, Int&gt; = emptyMap(), mp4: Boolean = true, report: String? = null, )</ID>
     <ID>LongParameterList:ScriptValidationTest.kt$ScriptValidationTest$( id: String, tIn: Double, tOut: Double, voice: String, onScreen: String?, brollCue: String? = null, )</ID>
+    <ID>LongParameterList:SessionsMarketplaceTest.kt$SessionsMarketplaceTest$( ids: IdFactory, name: String, category: TemplateCategory, useCount: Int, ratingSum: Int, ratingCount: Int, createdAt: Long = now - 86_400L, )</ID>
+    <ID>LongParameterList:SyncConflictTest.kt$ConflictResolutionTest$( title: String = "Base", favorite: Boolean = false, tags: List&lt;String&gt; = listOf("a"), deleted: Boolean = false, atMs: Long = Fixtures.NOW, device: DeviceId = Fixtures.deviceId, )</ID>
+    <ID>LongParameterList:TeamAssetsExportTest.kt$AssetLibraryTest$( id: String, kind: MediaKind = MediaKind.VIDEO, sizeMb: Long = 10, downloaded: Boolean = true, useCount: Int = 0, lastUsedAtMs: Long? = null, )</ID>
+    <ID>LongParameterList:TestFixtures.kt$Fixtures$( id: ProjectId = projectId, title: String = "Launch teaser", updatedAtMs: Long = NOW, favorite: Boolean = false, archived: Boolean = false, trashed: Boolean = false, tags: List&lt;String&gt; = emptyList(), )</ID>
+    <ID>LongParameterList:TestFixtures.kt$Fixtures$( id: RenderJobId = jobId, phase: RenderPhase = RenderPhase.QUEUED, priority: RenderPriority = RenderPriority.NORMAL, target: RenderTarget = RenderTarget.LOCAL_DEVICE, createdAtMs: Long = NOW, title: String = "Launch teaser", )</ID>
+    <ID>LongParameterList:TestFixtures.kt$Fixtures$( id: String = "op-1", kind: MutationKind = MutationKind.UPDATE_PROJECT, entityId: String = projectId.value, createdAtMs: Long = NOW, payload: String = """{"title":"New"}""", dependsOn: Set&lt;OperationId&gt; = emptySet(), )</ID>
+    <ID>LongParameterList:TestFixtures.kt$TestFixtures$( accountId: String, userId: String, role: Role, grants: List&lt;PermissionGrant&gt; = emptyList(), customRole: CustomRole? = null, elevated: Boolean = false, apiKeyScopes: Set&lt;Permission&gt;? = null, )</ID>
+    <ID>LongParameterList:TestFixtures.kt$TestFixtures$( ids: IdFactory, accountId: String, userId: String, role: Role, status: MembershipStatus = MembershipStatus.ACTIVE, grants: List&lt;PermissionGrant&gt; = emptyList(), )</ID>
+    <ID>LongParameterList:TestSupport.kt$Fixtures$( durationMs: Long = 120_000, sizeBytes: Long = 120_000_000, dimensions: Dimensions = Dimensions.FHD, fps: Rational = Rational.FPS_30, videoBitrate: Long = 8_000_000, audioBitrate: Long = 128_000, codec: String = "h264", )</ID>
+    <ID>LongParameterList:TestSupport.kt$Fixtures$( id: String = "asset-1", name: String = "sunset.mp4", kind: MediaKind = MediaKind.VIDEO, mime: String = "video/mp4", sizeBytes: Long = 50_000_000, hashSeed: Int = 1, status: AssetStatus = AssetStatus.ACTIVE, accountId: String = "acc-1", tags: Set&lt;String&gt; = emptySet(), durationMs: Long? = 60_000, dimensions: Dimensions? = Dimensions.FHD, createdAtMs: Long = NOW - 10 * DAY, lastAccessedAtMs: Long = NOW - DAY, accessCount: Long = 5, licenseId: LicenseId? = null, parentId: AssetId? = null, role: AssetRole = AssetRole.ORIGINAL, projectIds: Set&lt;String&gt; = emptySet(), pinned: Boolean = false, legalHold: Boolean = false, ownerId: String = "jessica", description: String = "", )</ID>
     <ID>LongParameterList:UsageTrackerTest.kt$UsageTrackerTest$( name: String, manifest: String, cacheEntries: Int? = null, audioFiles: List&lt;Int&gt; = emptyList(), renderBytes: Int? = null, covers: List&lt;Int&gt; = emptyList(), posters: List&lt;Int&gt; = emptyList(), publish: List&lt;Int&gt; = emptyList(), )</ID>
-    <ID>MapGetWithNotNullAssertionOperator:ComposePostersServiceTest.kt$ComposePostersServiceTest$fields["label"]!!</ID>
+    <ID>MatchingDeclarationName:CollabTestSupport.kt$Fixtures</ID>
+    <ID>MatchingDeclarationName:TestFixtures.kt$Fixtures</ID>
+    <ID>MatchingDeclarationName:TestSupport.kt$Fixture</ID>
+    <ID>MatchingDeclarationName:TestSupport.kt$Fixtures</ID>
+    <ID>MaxLineLength:AccessibilityTest.kt$AccessibilityTest$MotionSegment("s2", TimeRange(2000, 4000), peakVelocityPxPerSec = 100.0, peakAccelerationPxPerSec2 = 200.0)</ID>
+    <ID>MaxLineLength:AdapterExtrasTest.kt$AdapterExtrasTest$JsValue.Obj(mapOf("color" to JsValue.Arr(listOf(JsValue.Num(255.0), JsValue.Num(0.0), JsValue.Num(0.0)))))</ID>
+    <ID>MaxLineLength:BackupTest.kt$BackupTest$val policy = RetentionPolicy(keepDaily = 7, keepWeekly = 4, keepMonthly = 6, keepYearly = 2, minKeep = 3, maxAgeDays = null)</ID>
     <ID>MaxLineLength:BibleLintTest.kt$BibleLintTest$store.create(AccountBundle(account = Account(id = "demo", label = "Demo", seed = "1", variant = "v", voiceId = "em_alex"), bible = validBible()))</ID>
+    <ID>MaxLineLength:BiquadDynamicsTest.kt$BiquadDynamicsTest$val eq = ParametricEq(listOf(EqBand(BiquadType.PEAKING, 1000.0, 1.0, 3.0), EqBand(BiquadType.PEAKING, 1000.0, 1.0, 3.0)))</ID>
     <ID>MaxLineLength:BrollAdvisorTest.kt$BrollAdvisorTest$"""{"guion": {"file": "guion-uno_acc-a.yaml"}, "audio": {"per_beat": {"b1": {"duracion_s": 2.26}, "b2": {"duracion_s": 1.0}}}}"""</ID>
+    <ID>MaxLineLength:CatalogContractTest.kt$CatalogContractTest$assertTrue(angleDeltaDegrees(bone.restAngleDegrees, clamped) in (bone.minOffsetDegrees - 1e-9)..(bone.maxOffsetDegrees + 1e-9))</ID>
+    <ID>MaxLineLength:CatalogContractTest.kt$CatalogContractTest$val entry = chain.append("account.ownership.transferred", "tester", PrincipalKind.USER, "acc", "resource", "r1", 1000L)</ID>
+    <ID>MaxLineLength:CatalogContractTest.kt$CatalogContractTest$val entry = chain.append("auth.password.reset_requested", "tester", PrincipalKind.USER, "acc", "resource", "r1", 1000L)</ID>
+    <ID>MaxLineLength:CatalogContractTest.kt$CatalogContractTest$val entry = chain.append("auth.token.reuse_detected", "tester", PrincipalKind.USER, "acc", "resource", "r1", 1000L)</ID>
+    <ID>MaxLineLength:CatalogContractTest.kt$CatalogContractTest$val entry = chain.append("backup.verification_failed", "tester", PrincipalKind.USER, "acc", "resource", "r1", 1000L)</ID>
+    <ID>MaxLineLength:CatalogContractTest.kt$CatalogContractTest$val entry = chain.append("design.check_overridden", "tester", PrincipalKind.USER, "acc", "resource", "r1", 1000L)</ID>
+    <ID>MaxLineLength:CatalogContractTest.kt$CatalogContractTest$val entry = chain.append("security.policy.changed", "tester", PrincipalKind.USER, "acc", "resource", "r1", 1000L)</ID>
+    <ID>MaxLineLength:CatalogContractTest.kt$CatalogContractTest$val entry = chain.append("update.signature_rejected", "tester", PrincipalKind.USER, "acc", "resource", "r1", 1000L)</ID>
+    <ID>MaxLineLength:CatalogContractTest.kt$CatalogContractTest$val entry = chain.append("webhook.delivery_failed", "tester", PrincipalKind.USER, "acc", "resource", "r1", 1000L)</ID>
+    <ID>MaxLineLength:DirectorDesignTest.kt$DirectorDesignTest$DesignElement("b1", "button-primary", 16.0, 200.0, 30.0, 30.0, "#FFFFFF", "#4CC9F0", 14.0, 600, "OK", 8.0, true)</ID>
+    <ID>MaxLineLength:DirectorDesignTest.kt$DirectorDesignTest$DesignElement("b2", "button-primary", 16.0, 260.0, 120.0, 48.0, "#FFFFFF", "#4CC9F0", 14.0, 600, "Otro", 8.0, true)</ID>
+    <ID>MaxLineLength:DirectorDesignTest.kt$DirectorDesignTest$DesignElement("cta", "button-primary", 16.0, 400.0, 160.0, 52.0, "#06202E", "#4CC9F0", 16.0, 600, "Empezar", 16.0, true)</ID>
+    <ID>MaxLineLength:DirectorDesignTest.kt$DirectorDesignTest$DesignElement("t1", "text", 16.0, 100.0, 200.0, 40.0, "#334155", "#0A1128", 10.0, 400, "texto ilegible", null, false)</ID>
+    <ID>MaxLineLength:DirectorDesignTest.kt$DirectorDesignTest$DesignElement("title", "text", 16.0, 80.0, 280.0, 48.0, "#F5F7FA", "#0A1128", 32.0, 700, "Titulo claro", null, false)</ID>
+    <ID>MaxLineLength:DraftVerificationEtcTest.kt$DraftVerificationEtcTest$CasEntryInfo(CasKeys.contentKey(CasObjectKind.ENCODED_SEGMENT, "b".encodeToByteArray()), 600L, 2L, pinned = true)</ID>
+    <ID>MaxLineLength:DraftVerificationEtcTest.kt$DraftVerificationEtcTest$private fun expectation(): SegmentExpectation</ID>
     <ID>MaxLineLength:DubBuilderTest.kt$DubBuilderTest$Beat(id = "b2", role = "dato", tIn = 2.0, tOut = 5.0, onText = "dato", voice = "voz base dos", brollCue = "grafico")</ID>
     <ID>MaxLineLength:FramesGeneratorTest.kt$FramesGeneratorTest$"""onText = "NO ES CAPACIDAD", stack = listOf("emphasis/hand-circle"), startFrame = 75, endFrame = 119)"""</ID>
     <ID>MaxLineLength:FramesGeneratorTest.kt$FramesGeneratorTest$assertTrue(content.contains("SceneRenderer.render(scene = chunkScene, frameIndex = frameIndex, registry = CardRegistry)"))</ID>
+    <ID>MaxLineLength:GoldenFramesTest.kt$GoldenFramesTest$val solid = ArgbFrame.of(64, 64) { x, y -&gt; ArgbFrame.packArgb(255, 255 - x * 255 / 64, 255 - y * 255 / 64, 128) }</ID>
     <ID>MaxLineLength:HandleCheckerTest.kt$HandleCheckerTest$FetchOutcome.Responded(200, "https://www.instagram.com/x/", body = "Sorry, this page isn't available right now")</ID>
+    <ID>MaxLineLength:HistoryDashboardTest.kt$HistoryDashboardTest$history.record(QaRunRecord.of("r3", report(QaVerdict.FAIL, listOf("audio", "palette"), 3000), "input-b", "sha3"))</ID>
+    <ID>MaxLineLength:ImportExportTest.kt$ImportExportTest$assertEquals(ImportAction.CREATE, planImport(bundle, existing, ConflictStrategy.SKIP).steps.first { it.entity.id == "p2" }.action)</ID>
+    <ID>MaxLineLength:ImportExportTest.kt$ImportExportTest$assertEquals(ImportAction.SKIP, planImport(bundle, existing, ConflictStrategy.SKIP).steps.first { it.entity.id == "p1" }.action)</ID>
+    <ID>MaxLineLength:ImportExportTest.kt$ImportExportTest$assertEquals(parsed.value, (JsonParser().parse(JsonValue.Text(parsed.value).toJsonString()) as JsonValue.Text).value)</ID>
+    <ID>MaxLineLength:ImportExportTest.kt$ImportExportTest$val bad = listOf("{", "[1,]", "{'a':1}", "{\"a\":1,\"a\":2}", "01", "1.", "+1", "tru", "\"unterminated", "[1] extra")</ID>
+    <ID>MaxLineLength:JsonLexerConfigTest.kt$JsonLexerConfigTest$"""video create "día 7" --project 'my proj' -a ${'$'}ACCOUNT --x=${'$'}{MISSING:-fallback} --y=${'$'}{EMPTY:-def}"""</ID>
+    <ID>MaxLineLength:JsonSchemaTest.kt$JsonSchemaTest$jObj("title" to jStr("this is far too long"), "count" to jNum(99), "kind" to jStr("z"), "extra" to jNum(1))</ID>
+    <ID>MaxLineLength:LibraryCacheSettingsTest.kt$ProjectLibraryTest$Fixtures.project(ProjectId("prj-1"), "Launch teaser", Fixtures.NOW, favorite = true, tags = listOf("promo"))</ID>
+    <ID>MaxLineLength:LibraryCacheSettingsTest.kt$ProjectLibraryTest$dateGroupFor(Fixtures.NOW, Fixtures.NOW - 1_000, Fixtures.NOW - day, Fixtures.NOW - 7 * day, Fixtures.NOW - 30 * day)</ID>
+    <ID>MaxLineLength:McpServerTest.kt$McpServerTest$"""{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","clientInfo":{"name":"test"}}}"""</ID>
+    <ID>MaxLineLength:McpServerTest.kt$McpServerTest$private fun errorCode(reply: JsonValue.Obj): Int</ID>
+    <ID>MaxLineLength:MediaAdaptersTest.kt$ImageAdapterTest$val checker = PixelBuffer.checkerboard(4, 4, 2, PixelBuffer.argb(255, 255, 0, 0), PixelBuffer.argb(255, 0, 0, 255))</ID>
     <ID>MaxLineLength:MediaKitGeneratorTest.kt$MediaKitGeneratorTest$val first = generator.render(account(), bible(), tokens, series(), MediaKitMetrics(3, 12500, 55.5), "2026-12-12")</ID>
     <ID>MaxLineLength:MediaKitGeneratorTest.kt$MediaKitGeneratorTest$val second = generator.render(account(), bible(), tokens, series(), MediaKitMetrics(3, 12500, 55.5), "2026-12-12")</ID>
     <ID>MaxLineLength:MetricsRadarTest.kt$MetricsRadarTest$RadarMetricRow(slug = "myth-tear-feroz", views = 12400, likes = 980, comments = 64, shares = 122, retentionPct = 61.0)</ID>
@@ -23,14 +119,145 @@
     <ID>MaxLineLength:MetricsRadarTest.kt$MetricsRadarTest$RadarMetricRow(slug = "stat-rush-feroz", views = 2100, likes = 130, comments = 6, shares = 9, retentionPct = 33.0)</ID>
     <ID>MaxLineLength:MetricsRadarTest.kt$MetricsRadarTest$RadarMetricRow(slug = "story-turn-diario", views = 8200, likes = 890, comments = 71, shares = 96, retentionPct = 72.0)</ID>
     <ID>MaxLineLength:MetricsRadarTest.kt$MetricsRadarTest$assertEquals("myth-tear × mentalidad_feroz", "${report.combos.first().format} × ${report.combos.first().account}")</ID>
+    <ID>MaxLineLength:MigrationsTest.kt$MigrationsTest$MigrationStep("x-drop", 1, 2, "drop", listOf(DropField("t", "f")), reversible = false, requiresBackup = false)</ID>
+    <ID>MaxLineLength:MigrationsTest.kt$MigrationsTest$assertEquals("acc-1", RenameField("projects", "owner", "owner_account_id").apply(record).field("owner_account_id"))</ID>
+    <ID>MaxLineLength:MigrationsTest.kt$MigrationsTest$assertEquals("professional", MapFieldValues("accounts", "plan", mapOf("pro" to "professional")).apply(record).field("plan"))</ID>
+    <ID>MaxLineLength:NoiseWorkerUsageTest.kt$NoiseWorkerUsageTest$return CasEntryMeta(key, Hashing.sha256Hex("b$start"), size, LogicalTime(0), LogicalTime(0), 0, 0, 0, emptySet())</ID>
+    <ID>MaxLineLength:PathBrushBlendTest.kt$PathBrushBlendTest$assertEquals(Vec2(50.0, 75.0).y, cubicAt(Vec2(0.0, 0.0), Vec2(0.0, 100.0), Vec2(100.0, 100.0), Vec2(100.0, 0.0), 0.5).y, 1e-9)</ID>
+    <ID>MaxLineLength:PipeAndDecisionTest.kt$PipeAndDecisionTest$private fun plan(frames: Long = 900L): RawVideoPipePlan</ID>
+    <ID>MaxLineLength:PlatformProfilesTest.kt$PlatformProfilesTest$assertFalse(vertical.any { it.platform == Platform.YOUTUBE_VIDEO &amp;&amp; it.acceptedAspectRatios.none { r -&gt; r.isVertical } })</ID>
+    <ID>MaxLineLength:PresetAudioReplicationTest.kt$PresetContractTest$ParamSpec("estilo", ParamType.ENUM, defaultValue = "neon", allowedValues = listOf("neon", "poster"))</ID>
+    <ID>MaxLineLength:PropertyTest.kt$PropertyTest$easingOut = CubicBezierEasing(rng.nextDouble(), rng.nextDouble(), rng.nextDouble(), rng.nextDouble())</ID>
+    <ID>MaxLineLength:RemoteCasPartitionRetryTest.kt$RemoteCasPartitionRetryTest$val workers = listOf(WorkerCapacity("fast", 4, relativeSpeed = 4.0), WorkerCapacity("slow", 1, relativeSpeed = 1.0))</ID>
     <ID>MaxLineLength:RenderGestorCheckerTest.kt$RenderGestorCheckerTest$report = """{"qa": [{"name": "audio", "ok": false}, {"name": "frames", "ok": true}], "frames_rendered": 10, "fps": 30}"""</ID>
+    <ID>MaxLineLength:RulesMeasuredTest.kt$RulesMeasuredTest$TextRegionSample("title", "s1", foreground, Fixtures.background, sizePx = 100, bold = true)</ID>
+    <ID>MaxLineLength:SegmentPlannerTest.kt$SegmentPlannerTest$val config = SegmentPlannerConfig(gopSize = 120, gopsPerSegment = 2, minSegmentFrames = 120L, maxSegmentFrames = 3600L)</ID>
+    <ID>MaxLineLength:SegmentPlannerTest.kt$SegmentPlannerTest$val config = SegmentPlannerConfig(gopSize = 30, gopsPerSegment = 5, minSegmentFrames = 30L, maxSegmentFrames = 1800L)</ID>
+    <ID>MaxLineLength:SegmentPlannerTest.kt$SegmentPlannerTest$val config = SegmentPlannerConfig(gopSize = 60, gopsPerSegment = 10, minSegmentFrames = 60L, maxSegmentFrames = 1800L)</ID>
+    <ID>MaxLineLength:SegmentPlannerTest.kt$SegmentPlannerTest$val config = SegmentPlannerConfig(gopSize = 60, gopsPerSegment = 3, minSegmentFrames = 60L, maxSegmentFrames = 1800L)</ID>
+    <ID>MaxLineLength:SegmentPlannerTest.kt$SegmentPlannerTest$val config = SegmentPlannerConfig(gopSize = 60, gopsPerSegment = 5, minSegmentFrames = 60L, maxSegmentFrames = 1800L)</ID>
+    <ID>MaxLineLength:SessionsAuditTest.kt$SessionsAuditTest$chain.append("auth.login.success", "u", PrincipalKind.USER, "acc", "account", "acc", now + 1, mapOf("password" to "x"))</ID>
+    <ID>MaxLineLength:SessionsAuditTest.kt$SessionsAuditTest$val pair = manager.startSession("u", "acc", PrincipalKind.USER, setOf("project.view"), "sess", "fam", "a1", "r1", now)</ID>
     <ID>MaxLineLength:TopicRadarTest.kt$TopicRadarTest$SearchResult(title = "¿Por qué el 92% abandona en 2026?", url = "https://a.example/2", snippet = "estudio con datos")</ID>
     <ID>MaxLineLength:TopicRadarTest.kt$TopicRadarTest$val withBriefs = radar.renderReport("2026-12-12", ideas, 3, queries, mapOf("estoico_diario" to "calmo"), includeBriefs = true)</ID>
+    <ID>MaxLineLength:UpdatesTest.kt$UpdatesTest$decideUpdate(SemVer.parse("1.0.0"), manifest(rollout = percent), install, "linux", "x64", prefs(), key).shouldUpdate</ID>
     <ID>MaxLineLength:VaultBuilderTest.kt$VaultBuilderTest$script("dos-acc-a", "acc-a", hook = "hook compartido aqui", cta = "guarda este video", extraVoice = "el 90% de las personas falla? Otro dato sin numero.")</ID>
+    <ID>MaxLineLength:WasmAdapterTest.kt$WasmAdapterTest$fun fibOf(n: Int): Int</ID>
     <ID>MaxLineLength:WordFilterTest.kt$WordFilterTest$WordEntry(category = "apuestas", severity = "blocking", term = "apuestas deportivas", replacement = "(fuera de la matriz)")</ID>
+    <ID>MaxLineLength:WorkQueueTest.kt$WorkQueueTest$)</ID>
+    <ID>MaxLineLength:WorkQueueTest.kt$WorkQueueTest$private fun key(index: Int): CasKey</ID>
     <ID>ReturnCount:HttpProvidersTest.kt$HttpProvidersTest$private fun ByteArray.containsSubsequence(needle: ByteArray): Boolean</ID>
+    <ID>UnusedParameter:CasEdgeTest.kt$CasEdgeTest$tags: Set&lt;String&gt; = emptySet()</ID>
     <ID>UnusedParameter:DubPlannerTest.kt$DubPlannerTest$slug: String</ID>
+    <ID>UnusedParameter:HistoryDashboardTest.kt$HistoryDashboardTest$verdict: QaVerdict</ID>
     <ID>UnusedPrivateProperty:AudioQaTest.kt$AudioQaTest$val reportes = Files.createDirectories(dir.resolve("reportes"))</ID>
     <ID>UseCheckOrError:AudioBenchTest.kt$AudioBenchTest.FixedProvider$throw IllegalStateException("provider down")</ID>
+    <ID>UseCheckOrError:PreviewTest.kt$PreviewCoordinatorTest.FakeRenderer$throw IllegalStateException("boom")</ID>
+    <ID>UseCheckOrError:PropertyTest.kt$PropertyTest$throw IllegalStateException("found ZZZ")</ID>
+    <ID>UseRequire:PropertyTest.kt$PropertyTest$throw IllegalArgumentException("too long")</ID>
+    <ID>WildcardImport:AccessControlTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:AdminNavTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:AnchorResolutionTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:AnimatedConstraintsTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:AudioPublishTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:AuthSseTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:BackupTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:BiquadDynamicsTest.kt$import kotlin.math.*</ID>
+    <ID>WildcardImport:BiquadDynamicsTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:BulkGateSnapshotTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:CasKeysManifestTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:CasTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:CatalogContractTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:ChangePresenceTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:CharacterTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:CicpTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:ClientCatalogTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:CodecPresetsGeneratedTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:CollabExtraTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:CollabOpsTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:CollabServiceTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:CommentModelTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:CompilerTest.kt$import com.rotalex.videostudio.core.engine.scene.ir.*</ID>
+    <ID>WildcardImport:CompilerTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:CompositionOrderCompositingTest.kt$import com.rotalex.videostudio.core.engine.raster.*</ID>
+    <ID>WildcardImport:CompositionOrderCompositingTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:ConcatInvalidationTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:ConflictAuditTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:CoordinatorProtocolTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:CryptoTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:DirectorDesignTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:DirectorTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:DisplayListRasterizerTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:DraftVerificationEtcTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:DraftsAssignTranscriptTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:EasingTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:EditorCommandsTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:EmailTemplatesTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:ExportPlanTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:ExpressionTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:FaceDeformTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:FactoryApiTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:FactoryClientTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:FactoryMediaTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:FailureRecoveryTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:GeneratedCoverageTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:GeometryColorTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:GraphTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:HardeningTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:HttpJsonTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:ImportExportTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:IntegrationScenariosTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:JsonTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:LadderGeneratedTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:LadderTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:LayerTaxonomyModelTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:LogicalClockTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:LoudnessDuckSfxTest.kt$import kotlin.math.*</ID>
+    <ID>WildcardImport:LoudnessDuckSfxTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:MigrationsTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:MixerWavTest.kt$import kotlin.math.*</ID>
+    <ID>WildcardImport:MixerWavTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:NotificationsTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:PathBrushBlendTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:PipeAndDecisionTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:PixelBufferSamplingEffectsTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:PixelFormatsTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:PlatformCoreTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:PlatformPresetsGeneratedTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:PolicyPlaybackImportTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:PropertyTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:PullTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:QueryTimelineEdgeTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:RemoteCasPartitionRetryTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:RenderTest.kt$import com.rotalex.videostudio.core.engine.scene.pull.*</ID>
+    <ID>WildcardImport:RenderTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:ReviewUiModelTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:RigIkTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:RoiHashTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:RoundsGatesTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:RoutingMiddlewareTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:SceneGraphInvalidationTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:SceneJsonTest.kt$import com.rotalex.videostudio.core.engine.scene.ir.*</ID>
+    <ID>WildcardImport:SceneJsonTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:ScheduleDslTest.kt$import com.rotalex.videostudio.core.engine.scene.ir.*</ID>
+    <ID>WildcardImport:ScheduleDslTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:SearchMetricsTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:SegmentPlannerTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:SerializationMergeTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:SessionsAuditTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:Sha256Test.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:StoreValidationTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:TemplatesEscalationTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:TextBenchAnalysisTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:ThreadLinkingTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:TimeModelTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:TimelineGeometryTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:TimelineTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:TypesHashTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:UiPanelsTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:UpdatesTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:ValidationCodecTimelineHistoryTest.kt$import com.rotalex.videostudio.core.engine.raster.*</ID>
+    <ID>WildcardImport:ValidationCodecTimelineHistoryTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
+    <ID>WildcardImport:WorkQueueTest.kt$import org.junit.jupiter.api.Assertions.*</ID>
   </CurrentIssues>
 </SmellBaseline>
