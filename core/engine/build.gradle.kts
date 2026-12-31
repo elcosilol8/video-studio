@@ -48,6 +48,6 @@ tasks.named<io.gitlab.arturbosch.detekt.Detekt>("detektTest") {
     exclude("**/qa/DeterminismTest.kt")
 }
 
-tasks.named<io.gitlab.arturbosch.detekt.Detekt>("detektBaselineTest") {
+tasks.named<io.gitlab.arturbosch.detekt.DetektCreateBaselineTask>("detektBaselineTest") {
     exclude("**/qa/DeterminismTest.kt")
 }
