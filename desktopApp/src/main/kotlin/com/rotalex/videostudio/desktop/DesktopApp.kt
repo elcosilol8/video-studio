@@ -63,23 +63,11 @@ fun DesktopStudioApp(
     StudioTheme {
         Surface(modifier = Modifier.fillMaxSize()) {
             Column(modifier = Modifier.fillMaxSize()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Video Studio", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            connection.serverUrl,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    TextButton(onClick = { showSettings = !showSettings }) {
-                        Text(if (showSettings) "Close settings" else "Settings")
-                    }
-                }
+                DesktopTopBar(
+                    serverUrl = connection.serverUrl,
+                    showSettings = showSettings,
+                    onToggleSettings = { showSettings = !showSettings },
+                )
                 if (showSettings) {
                     DesktopConnectionSettings(
                         initial = connection,
@@ -92,32 +80,74 @@ fun DesktopStudioApp(
                 }
                 Box(modifier = Modifier.weight(1f)) {
                     key(connection) {
-                        val client =
-                            remember(apiClient, connection) {
-                                apiClient ?: createStudioApiClient(
-                                    baseUrl = connection.serverUrl,
-                                    tokenProvider = { connection.token },
-                                )
-                            }
-                        StudioEditorShell(
-                            apiClient = client,
-                            config =
-                                StudioEditorShellConfig(
-                                    initialState = initialState,
-                                    loadOnStart = loadOnStart,
-                                    bundledAccounts = ThemeTokensLoader.bundledAccounts(),
-                                    localThemeRoles = { account ->
-                                        ThemeTokensLoader.paletteRoles(
-                                            ThemeTokensLoader().loadBundled(account),
-                                        )
-                                    },
-                                ),
+                        DesktopEditor(
+                            initialState = initialState,
+                            loadOnStart = loadOnStart,
+                            apiClient = apiClient,
+                            connection = connection,
                         )
                     }
                 }
             }
         }
     }
+}
+
+/** Top bar: connected server identity and settings entry. */
+@Composable
+private fun DesktopTopBar(
+    serverUrl: String,
+    showSettings: Boolean,
+    onToggleSettings: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text("Video Studio", style = MaterialTheme.typography.titleMedium)
+            Text(
+                serverUrl,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        TextButton(onClick = onToggleSettings) {
+            Text(if (showSettings) "Close settings" else "Settings")
+        }
+    }
+}
+
+/** Shared editor bound to the current server connection. */
+@Composable
+private fun DesktopEditor(
+    initialState: StudioState,
+    loadOnStart: Boolean,
+    apiClient: StudioApiClient?,
+    connection: StudioConnection,
+) {
+    val client =
+        remember(apiClient, connection) {
+            apiClient ?: createStudioApiClient(
+                baseUrl = connection.serverUrl,
+                tokenProvider = { connection.token },
+            )
+        }
+    StudioEditorShell(
+        apiClient = client,
+        config =
+            StudioEditorShellConfig(
+                initialState = initialState,
+                loadOnStart = loadOnStart,
+                bundledAccounts = ThemeTokensLoader.bundledAccounts(),
+                localThemeRoles = { account ->
+                    ThemeTokensLoader.paletteRoles(
+                        ThemeTokensLoader().loadBundled(account),
+                    )
+                },
+            ),
+    )
 }
 
 /** Manual connection form: server URL + token, probe, save. */
