@@ -44,26 +44,17 @@ fun WebStudioApp(
     clientFactory: (StudioConnection) -> StudioApiClient,
 ) {
     var connection by remember { mutableStateOf(initialConnection.normalized()) }
-    var serverDraft by remember { mutableStateOf(connection.serverUrl) }
-    var tokenDraft by remember { mutableStateOf(connection.token ?: "") }
     var error by remember { mutableStateOf<String?>(null) }
     Column(modifier = Modifier.fillMaxSize()) {
         WebConnectionBar(
-            serverDraft = serverDraft,
-            tokenDraft = tokenDraft,
+            initial = connection,
             status = error ?: "Connected to ${connection.serverUrl}",
-            onServerChange = { serverDraft = it },
-            onTokenChange = { tokenDraft = it },
-            onConnect = {
-                when (val validation = validateStudioConnection(serverDraft, tokenDraft)) {
-                    is StudioConnectionValidation.Valid -> {
-                        error = null
-                        connection = validation.connection
-                        onSaveConnection(validation.connection)
-                    }
-                    is StudioConnectionValidation.Invalid -> error = validation.message
-                }
+            onConnect = { saved ->
+                error = null
+                connection = saved
+                onSaveConnection(saved)
             },
+            onError = { error = it },
         )
         Box(modifier = Modifier.weight(1f)) {
             key(connection) {
@@ -77,33 +68,38 @@ fun WebStudioApp(
 /** Connection settings bar: server URL, token, connect. */
 @Composable
 private fun WebConnectionBar(
-    serverDraft: String,
-    tokenDraft: String,
+    initial: StudioConnection,
     status: String,
-    onServerChange: (String) -> Unit,
-    onTokenChange: (String) -> Unit,
-    onConnect: () -> Unit,
+    onConnect: (StudioConnection) -> Unit,
+    onError: (String) -> Unit,
 ) {
+    var serverDraft by remember(initial) { mutableStateOf(initial.serverUrl) }
+    var tokenDraft by remember(initial) { mutableStateOf(initial.token ?: "") }
     Surface(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = serverDraft,
-                    onValueChange = onServerChange,
+                    onValueChange = { serverDraft = it },
                     label = { Text("Server URL") },
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                 )
                 OutlinedTextField(
                     value = tokenDraft,
-                    onValueChange = onTokenChange,
+                    onValueChange = { tokenDraft = it },
                     label = { Text("Access token") },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.weight(1f).padding(start = 12.dp),
                 )
                 Button(
-                    onClick = onConnect,
+                    onClick = {
+                        when (val validation = validateStudioConnection(serverDraft, tokenDraft)) {
+                            is StudioConnectionValidation.Valid -> onConnect(validation.connection)
+                            is StudioConnectionValidation.Invalid -> onError(validation.message)
+                        }
+                    },
                     modifier = Modifier.padding(start = 12.dp),
                 ) {
                     Text("Connect")

@@ -59,8 +59,10 @@ class WebCommand : CliktCommand(name = "web") {
         val host = if (public) "0.0.0.0" else StudioServer.DEFAULT_HOST
         val assetsDir = ensureWebAssets(workspaceRoot, webAssets) { echo(it) }
         if (assetsDir == null) {
-            echo("web client bundle unavailable; build it with :webApp:wasmJsBrowserDistribution or pass --web-assets")
-            throw ProgramResult(EXIT_CONFIG_ERROR)
+            configError(
+                "web client bundle unavailable; build it with " +
+                    ":webApp:wasmJsBrowserDistribution or pass --web-assets",
+            )
         }
         if (withServer) {
             runWithServer(workspaceRoot, host, assetsDir)
@@ -77,28 +79,28 @@ class WebCommand : CliktCommand(name = "web") {
         }
     }
 
+    private fun configError(message: String): Nothing {
+        echo(message)
+        throw ProgramResult(EXIT_CONFIG_ERROR)
+    }
+
     private fun validate(): String {
         if (withServer && serverPort == port) {
-            echo("--server-port must differ from --port: $port")
-            throw ProgramResult(EXIT_CONFIG_ERROR)
+            configError("--server-port must differ from --port: $port")
         }
         if (concurrency < 1) {
-            echo("--concurrency must be >= 1: $concurrency")
-            throw ProgramResult(EXIT_CONFIG_ERROR)
+            configError("--concurrency must be >= 1: $concurrency")
         }
         if (maxQueuedJobs < 1) {
-            echo("--max-queued-jobs must be >= 1: $maxQueuedJobs")
-            throw ProgramResult(EXIT_CONFIG_ERROR)
+            configError("--max-queued-jobs must be >= 1: $maxQueuedJobs")
         }
         val resolvedApiUrl =
             (apiUrl ?: "http://127.0.0.1:$serverPort").trim().trimEnd('/')
         if (!resolvedApiUrl.startsWith("http://") && !resolvedApiUrl.startsWith("https://")) {
-            echo("--api-url must start with http:// or https://: $resolvedApiUrl")
-            throw ProgramResult(EXIT_CONFIG_ERROR)
+            configError("--api-url must start with http:// or https://: $resolvedApiUrl")
         }
         if (withServer && apiUrl != null && resolvedApiUrl != "http://127.0.0.1:$serverPort") {
-            echo("--api-url must match the API server started by --with-server, or drop --with-server")
-            throw ProgramResult(EXIT_CONFIG_ERROR)
+            configError("--api-url must match the API server started by --with-server, or drop --with-server")
         }
         return resolvedApiUrl
     }

@@ -47,6 +47,7 @@ import kotlinx.coroutines.withContext
  * packs on disk instead of the API (the engine loader is
  * JVM-only, so it is injected as a lambda from here).
  */
+@Suppress("LongParameterList")
 @Composable
 fun DesktopStudioApp(
     initialState: StudioState = StudioState(),
@@ -178,45 +179,55 @@ private fun DesktopConnectionSettings(
                 modifier = Modifier.weight(1f).padding(start = 12.dp),
             )
         }
-        Row(
-            modifier = Modifier.padding(top = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            OutlinedButton(
-                onClick = {
-                    when (val validation = validateStudioConnection(serverDraft, tokenDraft)) {
-                        is StudioConnectionValidation.Valid ->
-                            scope.launch {
-                                status = "Probing ${validation.connection.serverUrl}..."
-                                status =
-                                    withContext(Dispatchers.IO) {
-                                        probeStudioServer(validation.connection)
-                                    }
-                            }
-                        is StudioConnectionValidation.Invalid -> status = validation.message
-                    }
-                },
-            ) {
-                Text("Test connection")
-            }
-            Button(
-                onClick = {
-                    when (val validation = validateStudioConnection(serverDraft, tokenDraft)) {
-                        is StudioConnectionValidation.Valid -> onSave(validation.connection)
-                        is StudioConnectionValidation.Invalid -> status = validation.message
-                    }
-                },
-                modifier = Modifier.padding(start = 12.dp),
-            ) {
-                Text("Save and connect")
-            }
-        }
+        DesktopConnectionActions(
+            onTest = {
+                when (val validation = validateStudioConnection(serverDraft, tokenDraft)) {
+                    is StudioConnectionValidation.Valid ->
+                        scope.launch {
+                            status = "Probing ${validation.connection.serverUrl}..."
+                            status =
+                                withContext(Dispatchers.IO) {
+                                    probeStudioServer(validation.connection)
+                                }
+                        }
+                    is StudioConnectionValidation.Invalid -> status = validation.message
+                }
+            },
+            onSave = {
+                when (val validation = validateStudioConnection(serverDraft, tokenDraft)) {
+                    is StudioConnectionValidation.Valid -> onSave(validation.connection)
+                    is StudioConnectionValidation.Invalid -> status = validation.message
+                }
+            },
+        )
         Text(
             status ?: "Local example: http://127.0.0.1:8080 (video-studio serve). " +
                 "A public server works the same with its https URL.",
             modifier = Modifier.padding(top = 4.dp),
             style = MaterialTheme.typography.bodySmall,
         )
+    }
+}
+
+/** Settings actions: probe as secondary, save as primary. */
+@Composable
+private fun DesktopConnectionActions(
+    onTest: () -> Unit,
+    onSave: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.padding(top = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        OutlinedButton(onClick = onTest) {
+            Text("Test connection")
+        }
+        Button(
+            onClick = onSave,
+            modifier = Modifier.padding(start = 12.dp),
+        ) {
+            Text("Save and connect")
+        }
     }
 }
 

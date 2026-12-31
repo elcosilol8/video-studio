@@ -1,3 +1,5 @@
+@file:Suppress("MatchingDeclarationName")
+
 package com.rotalex.videostudio.desktop
 
 import com.rotalex.videostudio.shared.StudioConnection
