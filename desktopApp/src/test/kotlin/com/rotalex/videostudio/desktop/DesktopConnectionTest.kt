@@ -1,10 +1,13 @@
 package com.rotalex.videostudio.desktop
 
 import com.rotalex.videostudio.shared.StudioConnection
+import com.sun.net.httpserver.HttpServer
+import java.net.InetSocketAddress
 import java.util.prefs.Preferences
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class DesktopConnectionTest {
     @Test
@@ -44,5 +47,40 @@ class DesktopConnectionTest {
             StudioConnection.DEFAULT_SERVER_URL,
             resolveDesktopConnection(null, null, null, null, null).serverUrl,
         )
+    }
+
+    @Test
+    fun `probe reports connected unauthorized and server errors`() {
+        var projectsStatus = 200
+        var healthStatus = 200
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/api/health") { exchange ->
+            exchange.sendResponseHeaders(healthStatus, -1)
+            exchange.close()
+        }
+        server.createContext("/api/projects") { exchange ->
+            exchange.sendResponseHeaders(projectsStatus, -1)
+            exchange.close()
+        }
+        server.start()
+        try {
+            val connection = StudioConnection("http://127.0.0.1:${server.address.port}", "tok")
+            assertTrue(probeStudioServer(connection).startsWith("Connected"))
+            projectsStatus = 401
+            assertTrue(probeStudioServer(connection).startsWith("Unauthorized"))
+            projectsStatus = 500
+            assertTrue(probeStudioServer(connection).contains("500"))
+            healthStatus = 404
+            assertTrue(probeStudioServer(connection).contains("/api/health"))
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun `probe reports unreachable server with the serve hint`() {
+        val message = probeStudioServer(StudioConnection("http://127.0.0.1:1", null))
+        assertTrue(message.startsWith("Could not connect"), message)
+        assertTrue(message.contains("video-studio serve"), message)
     }
 }
