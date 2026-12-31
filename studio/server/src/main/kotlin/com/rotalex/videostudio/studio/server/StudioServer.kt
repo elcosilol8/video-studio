@@ -39,6 +39,9 @@ import java.util.concurrent.atomic.AtomicReference
 
 const val STUDIO_TOKEN_HEADER = "X-Studio-Token"
 
+private const val WEB_STOP_GRACE_MS: Long = 500
+private const val WEB_STOP_TIMEOUT_MS: Long = 1000
+
 /**
  * Generates a per-session studio token: 32 random bytes from
  * [SecureRandom], hex-encoded (64 chars). Printed once by `serve`
@@ -61,23 +64,6 @@ private fun tokenMatches(
         )
 
 /**
- * The studio token presented by a request: the `X-Studio-Token`
- * header the web client sends, or `Authorization: Bearer <token>`
- * for curl and generic HTTP clients. Both carry the same
- * `--token` value; surrounding whitespace is ignored so a token
- * pasted with a trailing newline still authenticates.
- */
-internal fun ApplicationCall.presentedStudioToken(): String? {
-    request.headers[STUDIO_TOKEN_HEADER]
-        ?.trim()
-        ?.takeIf { it.isNotEmpty() }
-        ?.let { return it }
-    val authorization = request.headers[HttpHeaders.Authorization]?.trim() ?: return null
-    if (!authorization.startsWith("Bearer ", ignoreCase = true)) return null
-    return authorization.substring(7).trim().takeIf { it.isNotEmpty() }
-}
-
-/**
  * Constant-time studio token guard shared by every protected route
  * group, including the accounts API.
  */
@@ -94,35 +80,6 @@ internal suspend fun ApplicationCall.checkStudioToken(
         return false
     }
     return true
-}
-
-/**
- * CORS for the sibling web server (two-server studio): only
- * [webOrigin] (and its localhost twin) may call the API from
- * the browser, with the studio token headers. Preflight
- * answers before auth; actual requests still require the token.
- */
-internal fun Application.installStudioWebCors(webOrigin: String) {
-    val allowed = setOf(webOrigin, webOrigin.replace("127.0.0.1", "localhost"))
-    intercept(io.ktor.server.application.ApplicationCallPipeline.Call) {
-        val origin = call.request.headers[HttpHeaders.Origin]
-        if (origin != null && origin in allowed) {
-            call.response.header(HttpHeaders.AccessControlAllowOrigin, origin)
-            call.response.header(HttpHeaders.Vary, HttpHeaders.Origin)
-            if (call.request.local.method.value == "OPTIONS") {
-                call.response.header(
-                    HttpHeaders.AccessControlAllowMethods,
-                    "GET, POST, PUT, DELETE, OPTIONS",
-                )
-                call.response.header(
-                    HttpHeaders.AccessControlAllowHeaders,
-                    "Content-Type, Authorization, $STUDIO_TOKEN_HEADER",
-                )
-                call.respondText("", ContentType.Text.Plain, HttpStatusCode.NoContent)
-                finish()
-            }
-        }
-    }
 }
 
 @Serializable
@@ -762,7 +719,7 @@ class StudioServer(
             } else {
                 null
             }
-        Runtime.getRuntime().addShutdownHook(Thread { webServer?.stop(500, 1000) })
+        Runtime.getRuntime().addShutdownHook(Thread { webServer?.stop(WEB_STOP_GRACE_MS, WEB_STOP_TIMEOUT_MS) })
         embeddedServer(CIO, port = port, host = host) {
             registerStudioRoutes(
                 store,
