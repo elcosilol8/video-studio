@@ -38,3 +38,7 @@ kover {
 detekt {
     parallel = false
 }
+
+tasks.withType<io.gitlab.arturbosch.detekt.Detekt>().configureEach {
+    parallel = false
+}
