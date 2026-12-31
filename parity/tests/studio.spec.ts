@@ -62,7 +62,12 @@ function byText(page: Page, text: string) {
 test('boots the webApp shell', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText('Video Studio').first()).toBeAttached();
-  await expect(page.getByText('Playhead frame 0')).toBeAttached();
+  // No token seeded: the shell opens on the complete placeholder
+  // UI (sample projects badged Ejemplo), never an empty error.
+  await expect(page.getByText('Proyectos').first()).toBeAttached();
+  await expect(page.getByText('Ejemplo').first()).toBeAttached({
+    timeout: 15_000,
+  });
 });
 
 test('seeded project is served by the API the shell uses', async ({ page }) => {
@@ -75,11 +80,10 @@ test('seeded project is served by the API the shell uses', async ({ page }) => {
   // documented in odd/tasks/skiko-paragraph-fix.md, so this
   // batch asserts the load path at the API level the shell
   // consumes; interaction checks return with that fix.
-  // The canvas-first shell keeps the project list behind the
-  // Projects destination on compact widths; at the harness
-  // viewport (1280px, expanded) it is always visible, but open
-  // the destination either way so the assertion holds at any width.
-  await page.getByText('Projects').first().click({ timeout: 3_000, force: true }).catch(() => {});
+  // The adaptive shell lands on Proyectos; once connected the
+  // real project replaces the sample grid. Open the destination
+  // either way so the assertion holds at any width.
+  await page.getByText('Proyectos').first().click({ timeout: 3_000, force: true }).catch(() => {});
   await expect(byText(page, 'Parity Demo')).toBeAttached({ timeout: 15_000 });
 
   const res = await page.request.get(`${API_BASE}/api/projects/demo`, {
