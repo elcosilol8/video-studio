@@ -86,6 +86,35 @@ internal suspend fun ApplicationCall.checkStudioToken(authToken: String?, json: 
     return true
 }
 
+/**
+ * CORS for the sibling web server (two-server studio): only
+ * [webOrigin] (and its localhost twin) may call the API from
+ * the browser, with the studio token headers. Preflight
+ * answers before auth; actual requests still require the token.
+ */
+internal fun Application.installStudioWebCors(webOrigin: String) {
+    val allowed = setOf(webOrigin, webOrigin.replace("127.0.0.1", "localhost"))
+    intercept(io.ktor.server.application.ApplicationCallPipeline.Call) {
+        val origin = call.request.headers[HttpHeaders.Origin]
+        if (origin != null && origin in allowed) {
+            call.response.header(HttpHeaders.AccessControlAllowOrigin, origin)
+            call.response.header(HttpHeaders.Vary, HttpHeaders.Origin)
+            if (call.request.local.method.value == "OPTIONS") {
+                call.response.header(
+                    HttpHeaders.AccessControlAllowMethods,
+                    "GET, POST, PUT, DELETE, OPTIONS",
+                )
+                call.response.header(
+                    HttpHeaders.AccessControlAllowHeaders,
+                    "Content-Type, Authorization, $STUDIO_TOKEN_HEADER",
+                )
+                call.respondText("", ContentType.Text.Plain, HttpStatusCode.NoContent)
+                finish()
+            }
+        }
+    }
+}
+
 @Serializable
 internal data class ApiError(val error: String)
 
@@ -163,6 +192,8 @@ private data class Health(val status: String = "ok")
 data class StudioRouteOptions(
     val rateLimit: RateLimitConfig = RateLimitConfig(),
     val limiter: StudioRateLimiter? = null,
+    /** Origin of the sibling web server allowed to call this API (CORS). */
+    val webOrigin: String? = null,
 )
 
 /**
@@ -198,6 +229,7 @@ private fun Application.registerStudioRoutesImpl(
     audio: StudioAudioServices?,
     options: StudioRouteOptions,
 ) {
+    options.webOrigin?.let { installStudioWebCors(it) }
     installStudioRateLimit(options.rateLimit, authToken, options.limiter)
     val json = Json {
         ignoreUnknownKeys = true
@@ -597,6 +629,7 @@ class StudioServer(
     private val colabEnabled: Boolean = false,
     private val maxQueuedJobs: Int = DEFAULT_MAX_QUEUED_JOBS,
     private val rateLimit: RateLimitConfig = RateLimitConfig(),
+    private val webPort: Int = DEFAULT_WEB_PORT,
 ) {
     fun start() {
         requireTokenForHost(host, authToken)
@@ -619,6 +652,19 @@ class StudioServer(
             )
         jobsRef.set(jobs)
         val audio = StudioAudioServices.defaults(workspaceRoot.resolve("cache").resolve("audio"))
+        val loopback = host == DEFAULT_HOST || host.equals("localhost", ignoreCase = true)
+        val webServer = if (assetsDir != null && webPort != port) {
+            startStudioWebServer(
+                assetsDir = assetsDir,
+                host = host,
+                webPort = webPort,
+                apiBase = "http://127.0.0.1:$port",
+                token = if (loopback) authToken else null,
+            )
+        } else {
+            null
+        }
+        Runtime.getRuntime().addShutdownHook(Thread { webServer?.stop(500, 1000) })
         embeddedServer(CIO, port = port, host = host) {
             registerStudioRoutes(
                 store,
@@ -628,13 +674,21 @@ class StudioServer(
                 workspaceRoot,
                 accounts,
                 audio,
-                options = StudioRouteOptions(rateLimit = rateLimit),
+                options = StudioRouteOptions(
+                    rateLimit = rateLimit,
+                    webOrigin = if (assetsDir != null && webPort != port) {
+                        "http://127.0.0.1:$webPort"
+                    } else {
+                        null
+                    },
+                ),
             )
         }.start(wait = true)
     }
 
     companion object {
         const val DEFAULT_PORT = 8080
+        const val DEFAULT_WEB_PORT = 8081
         const val DEFAULT_HOST = "127.0.0.1"
     }
 }

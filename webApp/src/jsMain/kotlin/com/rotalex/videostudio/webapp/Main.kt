@@ -9,10 +9,13 @@ import kotlinx.browser.window
 
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
+    val config = window.asDynamic().__STUDIO_CONFIG__
+    val apiBase = (config?.apiBase as? String) ?: ""
+    val configToken = config?.token as? String
     val client =
         StudioApiClient(
-            baseUrl = "",
-            tokenProvider = { window.localStorage.getItem("studio.token") },
+            baseUrl = apiBase,
+            tokenProvider = { configToken ?: window.localStorage.getItem("studio.token") },
             client = HttpClient(Js),
         )
     ComposeViewport(
@@ -22,7 +25,7 @@ fun main() {
         StudioTheme {
             WebStudioApp(
                 apiClient = client,
-                initialToken = window.localStorage.getItem("studio.token") ?: "",
+                initialToken = configToken ?: window.localStorage.getItem("studio.token") ?: "",
                 onSaveToken = { token -> window.localStorage.setItem("studio.token", token) },
             )
         }

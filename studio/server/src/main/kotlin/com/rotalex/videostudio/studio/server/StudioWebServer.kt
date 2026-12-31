@@ -1,0 +1,127 @@
+package com.rotalex.videostudio.studio.server
+
+import io.ktor.http.ContentType
+import io.ktor.server.application.Application
+import io.ktor.server.application.call
+import io.ktor.server.application.install
+import io.ktor.server.cio.CIO
+import io.ktor.server.engine.EmbeddedServer
+import io.ktor.server.engine.embeddedServer
+import io.ktor.server.plugins.defaultheaders.DefaultHeaders
+import io.ktor.server.response.respondFile
+import io.ktor.server.response.respondText
+import io.ktor.server.routing.get
+import io.ktor.server.routing.routing
+import java.nio.file.Files
+import java.nio.file.Path
+
+/**
+ * Runtime config injected into the web bundle by the web
+ * server: where the backend API lives and, on loopback only,
+ * the session token so the web client authenticates without
+ * manual entry. Served as `/config.js` and loaded before
+ * `webApp.js`; never cached.
+ */
+internal fun studioWebConfigJs(apiBase: String, token: String?): String {
+    val tokenField = if (token.isNullOrEmpty()) {
+        ""
+    } else {
+        ",\"token\":\"${escapeJsString(token)}\""
+    }
+    return "window.__STUDIO_CONFIG__={\"apiBase\":\"${escapeJsString(apiBase)}\"$tokenField};"
+}
+
+private fun escapeJsString(value: String): String =
+    value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r")
+
+/**
+ * Injects the `config.js` script tag into the bundle shell
+ * when the built index.html does not reference it yet, so
+ * older bundles also pick up the runtime config.
+ */
+internal fun injectStudioConfigScript(indexHtml: String): String =
+    if (indexHtml.contains("config.js")) {
+        indexHtml
+    } else {
+        indexHtml.replace(
+            "<script src=\"webApp.js\"></script>",
+            "<script src=\"config.js\"></script>\n<script src=\"webApp.js\"></script>",
+        )
+    }
+
+/**
+ * The web half of the two-server studio: one `serve` execution
+ * runs the backend API on its port and this static web server
+ * on [webPort]. The page CSP allows connecting to the backend
+ * origin; the backend answers CORS for this origin only.
+ */
+internal fun Application.registerStudioWebRoutes(
+    assetsDir: Path,
+    apiBase: String,
+    token: String?,
+) {
+    install(DefaultHeaders) {
+        header(
+            "Content-Security-Policy",
+            "default-src 'self'; " +
+                "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:; " +
+                "style-src 'self' 'unsafe-inline'; " +
+                "img-src 'self' data: blob:; " +
+                "font-src 'self' data:; " +
+                "connect-src 'self' $apiBase; " +
+                "object-src 'none'; " +
+                "base-uri 'self'; " +
+                "frame-ancestors 'none'",
+        )
+        header("X-Content-Type-Options", "nosniff")
+    }
+    routing {
+        get("/config.js") {
+            call.response.headers.append("Cache-Control", "no-store")
+            call.respondText(
+                studioWebConfigJs(apiBase, token),
+                ContentType("application", "javascript"),
+            )
+        }
+        get("/") {
+            val index = assetsDir.resolve("index.html")
+            if (Files.isRegularFile(index)) {
+                call.respondText(
+                    injectStudioConfigScript(Files.readString(index)),
+                    ContentType.Text.Html,
+                )
+            } else {
+                call.respondText("studio web shell not built yet", ContentType.Text.Plain)
+            }
+        }
+        get("/{path...}") {
+            val relative = call.parameters.getAll("path")?.joinToString("/").orEmpty()
+            val root = assetsDir.toAbsolutePath().normalize()
+            val target = root.resolve(relative).normalize()
+            val index = assetsDir.resolve("index.html")
+            when {
+                relative.isNotEmpty() && target.startsWith(root) && Files.isRegularFile(target) ->
+                    call.respondFile(target.toFile())
+                target.startsWith(root) && Files.isRegularFile(index) ->
+                    call.respondText(
+                        injectStudioConfigScript(Files.readString(index)),
+                        ContentType.Text.Html,
+                    )
+                else ->
+                    call.respondText("asset not found: $relative", ContentType.Text.Plain)
+            }
+        }
+    }
+}
+
+/** Starts the web server without blocking; caller owns shutdown. */
+internal fun startStudioWebServer(
+    assetsDir: Path,
+    host: String,
+    webPort: Int,
+    apiBase: String,
+    token: String?,
+): EmbeddedServer<*, *> =
+    embeddedServer(CIO, port = webPort, host = host) {
+        registerStudioWebRoutes(assetsDir, apiBase, token)
+    }.start(wait = false)

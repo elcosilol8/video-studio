@@ -45,6 +45,8 @@ open class ServeCommand(name: String = "serve") : CliktCommand(name = name) {
     private val tunnel by option("--tunnel").help("Cloudflare tunnel mode: quick or named.")
     private val tunnelName by option("--tunnel-name").help("Name of the named Cloudflare tunnel.")
     private val webAssets by option("--web-assets").path().help("Web shell assets directory.")
+    private val webPort by option("--web-port").int().default(StudioServer.DEFAULT_WEB_PORT)
+        .help("Port of the web server started alongside the backend API.")
     private val colab by option("--colab").flag()
 
     override fun run() {
@@ -83,9 +85,10 @@ open class ServeCommand(name: String = "serve") : CliktCommand(name = name) {
         val generated = token == null
         val resolvedToken = token ?: generateStudioToken()
         echo(
-            "studio: http://$host:$port (projects: $projectsDir, " +
+            "studio backend API: http://127.0.0.1:$port (projects: $projectsDir, " +
                 "concurrency: $concurrency, max queued jobs: $maxQueuedJobs)",
         )
+        echo("studio web: http://127.0.0.1:$webPort (consumes the backend API above)")
         echo(
             "studio rate limits per minute: ip=$rateLimitIp token=$rateLimitToken " +
                 "failedAuth=$rateLimitAuth trustProxy=$trustProxy",
@@ -132,6 +135,7 @@ open class ServeCommand(name: String = "serve") : CliktCommand(name = name) {
                 jobConcurrency = concurrency,
                 colabEnabled = colab,
                 maxQueuedJobs = maxQueuedJobs,
+                webPort = webPort,
                 rateLimit =
                     RateLimitConfig(
                         perIpPerMinute = rateLimitIp,
