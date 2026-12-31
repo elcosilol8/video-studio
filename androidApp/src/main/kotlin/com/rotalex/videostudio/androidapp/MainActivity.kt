@@ -38,12 +38,17 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.rotalex.videostudio.shared.StudioDarkColorScheme
 import com.rotalex.videostudio.shared.StudioLightColorScheme
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
 
 /** Default API server address shown in configuration. */
 const val DEFAULT_API_BASE_URL: String = "http://127.0.0.1:8080"
+
+private const val HTTP_OK: Int = 200
+private const val HTTP_UNAUTHORIZED: Int = 401
+private const val PROBE_TIMEOUT_MS: Int = 5000
 
 /**
  * Android entry point. The app is a client of the studio API
@@ -118,36 +123,10 @@ class MainActivity : ComponentActivity() {
                             },
                         )
                     } else if (current is EndpointResolution.Configured) {
-                        Column(modifier = Modifier.fillMaxSize()) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        "Video Studio",
-                                        style = MaterialTheme.typography.titleMedium,
-                                    )
-                                    Text(
-                                        current.config.baseUrl,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                                TextButton(onClick = { showConfig = true }) {
-                                    Text("Configuración")
-                                }
-                            }
-                            Box(modifier = Modifier.weight(1f)) {
-                                AndroidStudioApp(
-                                    baseUrl = current.config.baseUrl,
-                                    token = current.config.token,
-                                )
-                            }
-                        }
+                        ConnectedShell(
+                            config = current.config,
+                            onOpenConfig = { showConfig = true },
+                        )
                     }
                 }
             }
@@ -160,6 +139,36 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** Connected state: server identity, configuration entry, editor. */
+@Composable
+private fun ConnectedShell(
+    config: EndpointConfig,
+    onOpenConfig: () -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Video Studio", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    config.baseUrl,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            TextButton(onClick = onOpenConfig) { Text("Configuración") }
+        }
+        Box(modifier = Modifier.weight(1f)) {
+            AndroidStudioApp(baseUrl = config.baseUrl, token = config.token)
+        }
+    }
+}
+
 /**
  * Result of probing the API server with the entered token:
  * health first, then an authenticated projects request so a
@@ -169,15 +178,15 @@ internal fun probeStudioServer(baseUrl: String, token: String?): String {
     val root = baseUrl.trim().trimEnd('/')
     return try {
         val health = getStatus("$root/api/health", token)
-        if (health != 200) {
+        if (health != HTTP_OK) {
             return "El servidor respondió $health en /api/health. Revisá la URL."
         }
         when (val projects = getStatus("$root/api/projects", token)) {
-            200 -> "Conexión correcta: el servidor aceptó el token."
-            401 -> "Unauthorized: el servidor rechazó el token. Revisá el token de serve --token."
+            HTTP_OK -> "Conexión correcta: el servidor aceptó el token."
+            HTTP_UNAUTHORIZED -> "Unauthorized: el servidor rechazó el token. Revisá el token de serve --token."
             else -> "El servidor respondió $projects en /api/projects."
         }
-    } catch (error: Exception) {
+    } catch (error: IOException) {
         "No se pudo conectar con $root (${error.message ?: error.javaClass.simpleName}). " +
             "En el celular, 127.0.0.1 es el propio celular: usá la IP local de tu máquina."
     }
@@ -185,8 +194,8 @@ internal fun probeStudioServer(baseUrl: String, token: String?): String {
 
 private fun getStatus(url: String, token: String?): Int {
     val connection = URL(url).openConnection() as HttpURLConnection
-    connection.connectTimeout = 5000
-    connection.readTimeout = 5000
+    connection.connectTimeout = PROBE_TIMEOUT_MS
+    connection.readTimeout = PROBE_TIMEOUT_MS
     token?.trim()?.takeIf { it.isNotEmpty() }?.let {
         connection.setRequestProperty("X-Studio-Token", it)
     }
@@ -254,18 +263,17 @@ private fun EndpointConfigScreen(
             Text(message, style = MaterialTheme.typography.bodyMedium)
         }
         Spacer(modifier = Modifier.height(24.dp))
-        Button(
-            onClick = {
+        ConfigActions(
+            testing = testing,
+            canCancel = canCancel,
+            onCancel = onCancel,
+            onSaveClick = {
                 when (val validation = validateEndpointInput(baseUrl, token)) {
                     is EndpointInputValidation.Invalid -> status = validation.message
                     is EndpointInputValidation.Valid -> onSave(validation.baseUrl, validation.token)
                 }
             },
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text("Guardar y conectar") }
-        Spacer(modifier = Modifier.height(12.dp))
-        OutlinedButton(
-            onClick = {
+            onTestClick = {
                 when (val validation = validateEndpointInput(baseUrl, token)) {
                     is EndpointInputValidation.Invalid -> status = validation.message
                     is EndpointInputValidation.Valid -> {
@@ -279,6 +287,26 @@ private fun EndpointConfigScreen(
                     }
                 }
             },
+        )
+    }
+}
+
+/** Configuration actions: one primary, test secondary, cancel tertiary. */
+@Composable
+private fun ConfigActions(
+    testing: Boolean,
+    canCancel: Boolean,
+    onCancel: () -> Unit,
+    onSaveClick: () -> Unit,
+    onTestClick: () -> Unit,
+) {
+    Column {
+        Button(onClick = onSaveClick, modifier = Modifier.fillMaxWidth()) {
+            Text("Guardar y conectar")
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        OutlinedButton(
+            onClick = onTestClick,
             enabled = !testing,
             modifier = Modifier.fillMaxWidth(),
         ) { Text(if (testing) "Probando…" else "Probar conexión") }
