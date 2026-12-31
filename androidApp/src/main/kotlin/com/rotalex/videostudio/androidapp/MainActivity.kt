@@ -152,9 +152,10 @@ private fun ConnectedShell(
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -179,7 +180,10 @@ private fun ConnectedShell(
  * health first, then an authenticated projects request so a
  * wrong token reports unauthorized instead of a false success.
  */
-internal fun probeStudioServer(baseUrl: String, token: String?): String {
+internal fun probeStudioServer(
+    baseUrl: String,
+    token: String?,
+): String {
     val root = baseUrl.trim().trimEnd('/')
     return try {
         val health = getStatus("$root/api/health", token)
@@ -197,7 +201,10 @@ internal fun probeStudioServer(baseUrl: String, token: String?): String {
     }
 }
 
-private fun getStatus(url: String, token: String?): Int {
+private fun getStatus(
+    url: String,
+    token: String?,
+): Int {
     val connection = URL(url).openConnection() as HttpURLConnection
     connection.connectTimeout = PROBE_TIMEOUT_MS
     connection.readTimeout = PROBE_TIMEOUT_MS
@@ -231,10 +238,11 @@ private fun EndpointConfigScreen(
     val executor = remember { Executors.newSingleThreadExecutor() }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp),
     ) {
         ConfigHeader()
         Spacer(modifier = Modifier.height(24.dp))

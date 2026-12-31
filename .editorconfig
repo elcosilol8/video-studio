@@ -1,6 +1,6 @@
 root = true
 
-[*]
+[*.{kt,kts}]
 # Composable functions follow the Compose PascalCase convention;
 # ktlint's function-naming rule otherwise flags every screen and
 # section composable. (Previously tolerated via ktlint baselines,
