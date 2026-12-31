@@ -3887,6 +3887,7 @@
     <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/character/RenderTest.kt">
         <error line="3" column="1" source="standard:no-wildcard-imports" />
         <error line="4" column="15" source="standard:no-wildcard-imports" />
+        <error line="4" column="1" source="standard:no-wildcard-imports" />
     </file>
     <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/character/RigIkTest.kt">
         <error line="3" column="1" source="standard:no-wildcard-imports" />
@@ -4025,12 +4026,15 @@
     </file>
     <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/encode/LadderGeneratedTest.kt">
         <error line="3" column="29" source="standard:no-wildcard-imports" />
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
     </file>
     <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/encode/LadderTest.kt">
         <error line="3" column="29" source="standard:no-wildcard-imports" />
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
     </file>
     <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/encode/PipeAndDecisionTest.kt">
         <error line="3" column="29" source="standard:no-wildcard-imports" />
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
     </file>
     <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/encode/PixelFormatsTest.kt">
         <error line="2" column="1" source="standard:no-wildcard-imports" />
