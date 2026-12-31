@@ -24,11 +24,17 @@ import com.rotalex.videostudio.core.engine.engine2.scheduler.TaskState
 
 fun interface ChunkRenderer {
     /** Render one chunk range; returns encoded chunk bytes. */
-    fun render(request: RenderRequest, range: FrameRange): Outcome<ByteArray>
+    fun render(
+        request: RenderRequest,
+        range: FrameRange,
+    ): Outcome<ByteArray>
 }
 
 fun interface SegmentEncoder {
-    fun encode(segment: EncodeSegment, chunkKeys: List<CasKeyV2>): Outcome<SegmentOutput>
+    fun encode(
+        segment: EncodeSegment,
+        chunkKeys: List<CasKeyV2>,
+    ): Outcome<SegmentOutput>
 }
 
 data class SessionResult(
@@ -43,13 +49,14 @@ data class SessionResult(
 ) {
     val succeeded: Boolean get() = manifest != null && concatPlan != null
 
-    fun render(): String = buildString {
-        append(plan.render())
-        appendLine(
-            "session rendered=$framesRendered reused=$framesReused chunks=${chunkKeys.size} " +
-                "manifest=${manifest?.id} concat=${concatPlan?.strategy}"
-        )
-    }
+    fun render(): String =
+        buildString {
+            append(plan.render())
+            appendLine(
+                "session rendered=$framesRendered reused=$framesReused chunks=${chunkKeys.size} " +
+                    "manifest=${manifest?.id} concat=${concatPlan?.strategy}",
+            )
+        }
 }
 
 class RenderSession(
@@ -57,7 +64,6 @@ class RenderSession(
     private val chunkRenderer: ChunkRenderer,
     private val segmentEncoder: SegmentEncoder,
 ) {
-
     /**
      * Run a render to completion (synchronous model). [now] advances by
      * [tickMillis] per scheduler round; all time is logical.
@@ -71,26 +77,28 @@ class RenderSession(
     ): Outcome<SessionResult> {
         val plan = pipeline.plan(request)
         val templateDigest = Hashing.sha256Hex(request.template.canonical())
-        var checkpoint = Checkpoint(
-            jobLabel = request.label,
-            account = request.account,
-            project = request.project,
-            templateDigest = templateDigest,
-            totalRange = request.range,
-            completedChunks = emptyMap(),
-            createdAt = startAt,
-            updatedAt = startAt,
-        )
+        var checkpoint =
+            Checkpoint(
+                jobLabel = request.label,
+                account = request.account,
+                project = request.project,
+                templateDigest = templateDigest,
+                totalRange = request.range,
+                completedChunks = emptyMap(),
+                createdAt = startAt,
+                updatedAt = startAt,
+            )
         // Already-cached ranges count as completed from the start.
         for (range in plan.coveredRanges) {
             val key = pipeline.chunkKey(request, range)
             checkpoint = checkpoint.withChunk(key.digest, range, startAt)
         }
 
-        val jobIds = when (val submitted = pipeline.submit(plan, startAt)) {
-            is Outcome.Ok -> submitted.value
-            is Outcome.Err -> return Outcome.err(submitted.error)
-        }
+        val jobIds =
+            when (val submitted = pipeline.submit(plan, startAt)) {
+                is Outcome.Ok -> submitted.value
+                is Outcome.Err -> return Outcome.err(submitted.error)
+            }
 
         var now = startAt
         var framesRendered = 0L
@@ -124,15 +132,18 @@ class RenderSession(
             }
             now += tickMillis
         }
-        val failedJobs = jobIds.filter {
-            pipeline.scheduler.job(it)?.state ==
-                com.rotalex.videostudio.core.engine.engine2.scheduler.JobState.FAILED
-        }
+        val failedJobs =
+            jobIds.filter {
+                pipeline.scheduler.job(it)?.state ==
+                    com.rotalex.videostudio.core.engine.engine2.scheduler.JobState.FAILED
+            }
         if (failedJobs.isNotEmpty()) {
             return Outcome.err(
                 com.rotalex.videostudio.core.engine.engine2.core.StateConflict(
-                    "render_session", "jobs done", "failed jobs $failedJobs",
-                )
+                    "render_session",
+                    "jobs done",
+                    "failed jobs $failedJobs",
+                ),
             )
         }
 
@@ -149,16 +160,18 @@ class RenderSession(
                 is Outcome.Err -> return Outcome.err(encoded.error)
             }
         }
-        val concatPlan = when (val planned = ConcatPlanner.plan(segmentOutputs, request.range)) {
-            is Outcome.Ok -> planned.value
-            is Outcome.Err -> return Outcome.err(planned.error)
-        }
-        val manifest = when (
-            val registered = pipeline.registerManifest(manifestId, request, chunkRanges, now)
-        ) {
-            is Outcome.Ok -> registered.value
-            is Outcome.Err -> return Outcome.err(registered.error)
-        }
+        val concatPlan =
+            when (val planned = ConcatPlanner.plan(segmentOutputs, request.range)) {
+                is Outcome.Ok -> planned.value
+                is Outcome.Err -> return Outcome.err(planned.error)
+            }
+        val manifest =
+            when (
+                val registered = pipeline.registerManifest(manifestId, request, chunkRanges, now)
+            ) {
+                is Outcome.Ok -> registered.value
+                is Outcome.Err -> return Outcome.err(registered.error)
+            }
         return Outcome.ok(
             SessionResult(
                 request = request,
@@ -169,7 +182,7 @@ class RenderSession(
                 framesRendered = framesRendered,
                 framesReused = plan.framesReused,
                 checkpoint = checkpoint,
-            )
+            ),
         )
     }
 }

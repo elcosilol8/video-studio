@@ -29,14 +29,17 @@ public data class TransportMeasurements(
         }
         require(pngBytesPerFrame >= 0L && totalFrames >= 0L && freeDiskBytes >= 0L) { "sizes must not be negative" }
     }
+
     /** PNG handling share of the measured pipeline wall time, in [0,1]. */
     public val pngTimeFraction: Double
         get() {
             val total = renderMillis + pngWriteMillis + pngReadDecodeMillis + encodeMillis
             return if (total == 0L) 0.0 else (pngWriteMillis + pngReadDecodeMillis).toDouble() / total.toDouble()
         }
+
     /** Projected PNG sequence size for the whole render. */
     public val projectedPngBytes: Long get() = pngBytesPerFrame * totalFrames
+
     /** True when the PNG sequence cannot fit the free disk. */
     public val pngExceedsDisk: Boolean get() = projectedPngBytes > freeDiskBytes
 }
@@ -68,25 +71,38 @@ public object PipeDecision {
         require(threshold in 0.0..1.0) { "threshold must be in [0,1]" }
         val fraction = measurements.pngTimeFraction
         return when {
-            forcePngForDebugging -> TransportDecision(
-                FrameTransport.PNG_SEQUENCE, fraction, threshold,
-                "forced PNG sequence for frame inspection", measurements.projectedPngBytes,
-            )
-            measurements.pngExceedsDisk -> TransportDecision(
-                FrameTransport.RAWVIDEO_PIPE, fraction, threshold,
-                "PNG sequence (${measurements.projectedPngBytes} B) exceeds free disk (${measurements.freeDiskBytes} B)",
-                measurements.projectedPngBytes,
-            )
-            fraction >= threshold -> TransportDecision(
-                FrameTransport.RAWVIDEO_PIPE, fraction, threshold,
-                "measured PNG handling fraction $fraction >= threshold $threshold",
-                measurements.projectedPngBytes,
-            )
-            else -> TransportDecision(
-                FrameTransport.PNG_SEQUENCE, fraction, threshold,
-                "measured PNG handling fraction $fraction below threshold $threshold; PNG keeps frames inspectable",
-                measurements.projectedPngBytes,
-            )
+            forcePngForDebugging ->
+                TransportDecision(
+                    FrameTransport.PNG_SEQUENCE,
+                    fraction,
+                    threshold,
+                    "forced PNG sequence for frame inspection",
+                    measurements.projectedPngBytes,
+                )
+            measurements.pngExceedsDisk ->
+                TransportDecision(
+                    FrameTransport.RAWVIDEO_PIPE,
+                    fraction,
+                    threshold,
+                    "PNG sequence (${measurements.projectedPngBytes} B) exceeds free disk (${measurements.freeDiskBytes} B)",
+                    measurements.projectedPngBytes,
+                )
+            fraction >= threshold ->
+                TransportDecision(
+                    FrameTransport.RAWVIDEO_PIPE,
+                    fraction,
+                    threshold,
+                    "measured PNG handling fraction $fraction >= threshold $threshold",
+                    measurements.projectedPngBytes,
+                )
+            else ->
+                TransportDecision(
+                    FrameTransport.PNG_SEQUENCE,
+                    fraction,
+                    threshold,
+                    "measured PNG handling fraction $fraction below threshold $threshold; PNG keeps frames inspectable",
+                    measurements.projectedPngBytes,
+                )
         }
     }
 

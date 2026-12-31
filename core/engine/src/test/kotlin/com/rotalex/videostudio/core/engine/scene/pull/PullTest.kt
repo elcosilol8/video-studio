@@ -11,26 +11,42 @@ class PullTest {
     private val ctx = EvalContext("cuenta-1", density = 2.0)
 
     /** Grafo fondo -> blur(halo 8) -> titulo(composite). */
-    private fun graph(blurParams: Map<String, String> = mapOf("radius" to "8")) = Graph(listOf(
-        NodeDef(NodeId("fondo"), "card"),
-        NodeDef(NodeId("suave"), "blur", mapOf("in" to NodeId("fondo")), blurParams,
-            inputPolicies = mapOf("in" to RoiPolicy.Expand(8))),
-        NodeDef(NodeId("titulo"), "text"),
-        NodeDef(NodeId("salida"), "composite",
-            mapOf("bg" to NodeId("suave"), "fg" to NodeId("titulo"))),
-    ))
+    private fun graph(blurParams: Map<String, String> = mapOf("radius" to "8")) =
+        Graph(
+            listOf(
+                NodeDef(NodeId("fondo"), "card"),
+                NodeDef(
+                    NodeId("suave"),
+                    "blur",
+                    mapOf("in" to NodeId("fondo")),
+                    blurParams,
+                    inputPolicies = mapOf("in" to RoiPolicy.Expand(8)),
+                ),
+                NodeDef(NodeId("titulo"), "text"),
+                NodeDef(
+                    NodeId("salida"),
+                    "composite",
+                    mapOf("bg" to NodeId("suave"), "fg" to NodeId("titulo")),
+                ),
+            ),
+        )
 
     private fun evaluator(
         g: Graph = graph(),
         cache: ImageCache = MemoryImageCache(imageCas(64_000_000)),
         counter: AtomicInteger? = null,
-    ): PullEvaluator = PullEvaluator(g, cache, canvas) { node, inputs, frame, roi, _ ->
-        counter?.incrementAndGet()
-        val base = inputs.values.firstOrNull()?.argb?.firstOrNull() ?: frame * 100
-        // El color depende de kind+params+input+frame: determinista y sensible.
-        val seed = base + node.kind.hashCode() + node.params.values.sumOf { it.hashCode() }
-        ImageBuffer(roi.w, roi.h, IntArray(roi.w * roi.h) { seed + (it % 7) })
-    }
+    ): PullEvaluator =
+        PullEvaluator(g, cache, canvas) { node, inputs, frame, roi, _ ->
+            counter?.incrementAndGet()
+            val base =
+                inputs.values
+                    .firstOrNull()
+                    ?.argb
+                    ?.firstOrNull() ?: frame * 100
+            // El color depende de kind+params+input+frame: determinista y sensible.
+            val seed = base + node.kind.hashCode() + node.params.values.sumOf { it.hashCode() }
+            ImageBuffer(roi.w, roi.h, IntArray(roi.w * roi.h) { seed + (it % 7) })
+        }
 
     @Test fun `segundo pull identico es todo hit`() {
         val ev = evaluator()
@@ -48,10 +64,15 @@ class PullTest {
         val ev = evaluator()
         ev.pull(NodeId("titulo"), 0, Roi(0, 0, 32, 32), ctx)
         assertEquals(setOf(NodeId("titulo")), ev.stats.computedByNode.keys)
-        assertEquals(listOf("fondo", "suave", "titulo", "salida").map(::NodeId),
-            ev.plan(NodeId("salida")).sortedBy { it.v }.let { ev.plan(NodeId("salida")) }
+        assertEquals(
+            listOf("fondo", "suave", "titulo", "salida").map(::NodeId),
+            ev
+                .plan(NodeId("salida"))
+                .sortedBy { it.v }
+                .let { ev.plan(NodeId("salida")) }
                 .also { assertEquals(4, it.size) }
-                .let { listOf(NodeId("fondo"), NodeId("suave"), NodeId("titulo"), NodeId("salida")) })
+                .let { listOf(NodeId("fondo"), NodeId("suave"), NodeId("titulo"), NodeId("salida")) },
+        )
         val plan = ev.plan(NodeId("salida"))
         assertTrue(plan.indexOf(NodeId("fondo")) < plan.indexOf(NodeId("suave")))
         assertTrue(plan.indexOf(NodeId("suave")) < plan.indexOf(NodeId("salida")))
@@ -59,16 +80,24 @@ class PullTest {
 
     @Test fun `early cutoff - ancestro recalculado igual no recalcula descendiente`() {
         // fondo depende del frame pero satura: frames >=10 dan el mismo color.
-        val g = Graph(listOf(
-            NodeDef(NodeId("fondo"), "card"),
-            NodeDef(NodeId("salida"), "composite", mapOf("bg" to NodeId("fondo"))),
-        ))
+        val g =
+            Graph(
+                listOf(
+                    NodeDef(NodeId("fondo"), "card"),
+                    NodeDef(NodeId("salida"), "composite", mapOf("bg" to NodeId("fondo"))),
+                ),
+            )
         val cache = MemoryImageCache(imageCas(64_000_000))
-        val ev = PullEvaluator(g, cache, canvas) { node, inputs, frame, roi, _ ->
-            val color = if (node.kind == "card") minOf(frame, 10) * 1000
-                        else inputs.getValue("bg").argb[0] + 1
-            ImageBuffer.solid(roi.w, roi.h, color)
-        }
+        val ev =
+            PullEvaluator(g, cache, canvas) { node, inputs, frame, roi, _ ->
+                val color =
+                    if (node.kind == "card") {
+                        minOf(frame, 10) * 1000
+                    } else {
+                        inputs.getValue("bg").argb[0] + 1
+                    }
+                ImageBuffer.solid(roi.w, roi.h, color)
+            }
         val roi = Roi(0, 0, 64, 64)
         ev.pull(NodeId("salida"), 10, roi, ctx)
         val computedAfterFirst = ev.stats.computed
@@ -87,11 +116,12 @@ class PullTest {
         val cache = MemoryImageCache(imageCas(64_000_000))
         val roi = Roi(0, 0, 64, 64)
         val fn: NodeFn = { node, inputs, _, r, _ ->
-            val color = when (node.kind) {
-                "card" -> 5000
-                "blur" -> inputs.getValue("in").argb[0] + (node.params.getValue("radius").toInt() / 10)
-                else -> inputs.values.sumOf { it.argb[0] }
-            }
+            val color =
+                when (node.kind) {
+                    "card" -> 5000
+                    "blur" -> inputs.getValue("in").argb[0] + (node.params.getValue("radius").toInt() / 10)
+                    else -> inputs.values.sumOf { it.argb[0] }
+                }
             ImageBuffer.solid(r.w, r.h, color)
         }
         val ev1 = PullEvaluator(graph(mapOf("radius" to "8")), cache, canvas, fn)
@@ -108,11 +138,12 @@ class PullTest {
         val cache = MemoryImageCache(imageCas(64_000_000))
         val roi = Roi(0, 0, 64, 64)
         val fn: NodeFn = { node, inputs, _, r, _ ->
-            val color = when (node.kind) {
-                "card" -> 5000
-                "blur" -> inputs.getValue("in").argb[0] + node.params.getValue("radius").toInt()
-                else -> inputs.values.sumOf { it.argb[0] }
-            }
+            val color =
+                when (node.kind) {
+                    "card" -> 5000
+                    "blur" -> inputs.getValue("in").argb[0] + node.params.getValue("radius").toInt()
+                    else -> inputs.values.sumOf { it.argb[0] }
+                }
             ImageBuffer.solid(r.w, r.h, color)
         }
         PullEvaluator(graph(mapOf("radius" to "8")), cache, canvas, fn)
@@ -152,17 +183,29 @@ class PullTest {
 
     @Test fun `politica expand pide halo y fullcanvas pide todo`() {
         val seen = HashMap<String, Roi>()
-        val g = Graph(listOf(
-            NodeDef(NodeId("fondo"), "card"),
-            NodeDef(NodeId("suave"), "blur", mapOf("in" to NodeId("fondo")),
-                inputPolicies = mapOf("in" to RoiPolicy.Expand(8))),
-            NodeDef(NodeId("global"), "normalize", mapOf("in" to NodeId("fondo")),
-                inputPolicies = mapOf("in" to RoiPolicy.FullCanvas)),
-        ))
-        val ev = PullEvaluator(g, MemoryImageCache(imageCas(64_000_000)), canvas) { node, _, _, roi, _ ->
-            seen[node.id.v] = roi
-            ImageBuffer.solid(roi.w, roi.h, 1)
-        }
+        val g =
+            Graph(
+                listOf(
+                    NodeDef(NodeId("fondo"), "card"),
+                    NodeDef(
+                        NodeId("suave"),
+                        "blur",
+                        mapOf("in" to NodeId("fondo")),
+                        inputPolicies = mapOf("in" to RoiPolicy.Expand(8)),
+                    ),
+                    NodeDef(
+                        NodeId("global"),
+                        "normalize",
+                        mapOf("in" to NodeId("fondo")),
+                        inputPolicies = mapOf("in" to RoiPolicy.FullCanvas),
+                    ),
+                ),
+            )
+        val ev =
+            PullEvaluator(g, MemoryImageCache(imageCas(64_000_000)), canvas) { node, _, _, roi, _ ->
+                seen[node.id.v] = roi
+                ImageBuffer.solid(roi.w, roi.h, 1)
+            }
         ev.pull(NodeId("suave"), 0, Roi(64, 64, 64, 64), ctx)
         assertEquals(Roi(56, 56, 80, 80), seen["fondo"]) // 64+2*8
         ev.pull(NodeId("global"), 0, Roi(64, 64, 64, 64), ctx)
@@ -171,32 +214,45 @@ class PullTest {
 
     @Test fun `diamante calcula ancestro compartido una vez por sesion`() {
         val counter = AtomicInteger(0)
-        val g = Graph(listOf(
-            NodeDef(NodeId("a"), "card"),
-            NodeDef(NodeId("b"), "blur", mapOf("in" to NodeId("a"))),
-            NodeDef(NodeId("c"), "blur", mapOf("in" to NodeId("a"))),
-            NodeDef(NodeId("d"), "composite", mapOf("x" to NodeId("b"), "y" to NodeId("c"))),
-        ))
+        val g =
+            Graph(
+                listOf(
+                    NodeDef(NodeId("a"), "card"),
+                    NodeDef(NodeId("b"), "blur", mapOf("in" to NodeId("a"))),
+                    NodeDef(NodeId("c"), "blur", mapOf("in" to NodeId("a"))),
+                    NodeDef(NodeId("d"), "composite", mapOf("x" to NodeId("b"), "y" to NodeId("c"))),
+                ),
+            )
         // Cache que siempre rechaza: sin memo de sesión, a se calcularía 2 veces.
-        val rejecting = object : ImageCache {
-            override fun get(key: String): ImageBuffer? = null
-            override fun put(key: String, img: ImageBuffer) = PutResult.REJECTED_TOO_LARGE
-        }
-        val ev = PullEvaluator(g, rejecting, canvas) { node, _, _, roi, _ ->
-            if (node.id == NodeId("a")) counter.incrementAndGet()
-            ImageBuffer.solid(roi.w, roi.h, node.kind.length)
-        }
+        val rejecting =
+            object : ImageCache {
+                override fun get(key: String): ImageBuffer? = null
+
+                override fun put(
+                    key: String,
+                    img: ImageBuffer,
+                ) = PutResult.REJECTED_TOO_LARGE
+            }
+        val ev =
+            PullEvaluator(g, rejecting, canvas) { node, _, _, roi, _ ->
+                if (node.id == NodeId("a")) counter.incrementAndGet()
+                ImageBuffer.solid(roi.w, roi.h, node.kind.length)
+            }
         ev.pull(NodeId("d"), 0, Roi(0, 0, 16, 16), ctx)
         assertEquals(1, counter.get())
     }
 
     @Test fun `tiled equivale a pull directo y reusa tiles al desplazar`() {
         // Fn invariante a traslación (color sólido por nodo): tiled == directo.
-        val ev = PullEvaluator(graph(), MemoryImageCache(imageCas(64_000_000)), canvas) {
-            node, inputs, frame, roi, _ ->
-            val base = inputs.values.firstOrNull()?.argb?.firstOrNull() ?: frame * 100
-            ImageBuffer.solid(roi.w, roi.h, base + node.kind.hashCode())
-        }
+        val ev =
+            PullEvaluator(graph(), MemoryImageCache(imageCas(64_000_000)), canvas) { node, inputs, frame, roi, _ ->
+                val base =
+                    inputs.values
+                        .firstOrNull()
+                        ?.argb
+                        ?.firstOrNull() ?: frame * 100
+                ImageBuffer.solid(roi.w, roi.h, base + node.kind.hashCode())
+            }
         val roi = Roi(0, 0, 200, 130)
         val direct = ev.pull(NodeId("salida"), 3, roi, ctx)
         val tiled = ev.pullTiled(NodeId("salida"), 3, Roi(0, 0, 192, 128), 64, ctx)
@@ -230,10 +286,12 @@ class PullTest {
             Graph(listOf(NodeDef(NodeId("a"), "x", mapOf("in" to NodeId("b")))))
         }
         assertThrows(IllegalArgumentException::class.java) {
-            Graph(listOf(
-                NodeDef(NodeId("a"), "x", mapOf("in" to NodeId("b"))),
-                NodeDef(NodeId("b"), "x", mapOf("in" to NodeId("a"))),
-            ))
+            Graph(
+                listOf(
+                    NodeDef(NodeId("a"), "x", mapOf("in" to NodeId("b"))),
+                    NodeDef(NodeId("b"), "x", mapOf("in" to NodeId("a"))),
+                ),
+            )
         }
         assertThrows(IllegalArgumentException::class.java) {
             Graph(listOf(NodeDef(NodeId("a"), "x"), NodeDef(NodeId("a"), "y")))
@@ -242,16 +300,20 @@ class PullTest {
 
     @Test fun `fn que devuelve tamano equivocado falla con contexto`() {
         val g = Graph(listOf(NodeDef(NodeId("a"), "card")))
-        val ev = PullEvaluator(g, MemoryImageCache(imageCas(1_000_000)), canvas) { _, _, _, _, _ ->
-            ImageBuffer.solid(4, 4, 0)
-        }
-        val e = assertThrows(IllegalArgumentException::class.java) {
-            ev.pull(NodeId("a"), 0, Roi(0, 0, 64, 64), ctx)
-        }
+        val ev =
+            PullEvaluator(g, MemoryImageCache(imageCas(1_000_000)), canvas) { _, _, _, _, _ ->
+                ImageBuffer.solid(4, 4, 0)
+            }
+        val e =
+            assertThrows(IllegalArgumentException::class.java) {
+                ev.pull(NodeId("a"), 0, Roi(0, 0, 64, 64), ctx)
+            }
         assertTrue(e.message!!.contains("a"))
     }
 
-    @Test fun `evaluador sobre CAS en disco persiste entre sesiones`(@TempDir tmp: File) {
+    @Test fun `evaluador sobre CAS en disco persiste entre sesiones`(
+        @TempDir tmp: File,
+    ) {
         val dir = File(tmp, "cas")
         val roi = Roi(0, 0, 64, 64)
         val ev1 = evaluator(cache = DiskImageCache(DiskCas(dir, 64_000_000)))

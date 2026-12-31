@@ -1,6 +1,6 @@
 package com.rotalex.videostudio.core.engine.encode
-import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Test
 
 class CicpTest {
     @Test fun CicpPrimaries_RESERVED() {
@@ -282,11 +282,13 @@ class CicpTest {
         assertFalse(ColorDescription.SRGB_FULL.hasUnspecified)
         assertFalse(ColorDescription.SRGB_FULL.isHdr)
     }
+
     @Test fun hdrDescriptions() {
         assertTrue(ColorDescription.BT2020_PQ.isHdr)
         assertTrue(ColorDescription.BT2020_HLG.isHdr)
         assertTrue(ColorDescription.BT2020_PQ.ffmpegArguments().contains("smpte2084"))
     }
+
     @Test fun unspecifiedFlaggedAndOmitted() {
         val color = ColorDescription(CicpPrimaries.UNSPECIFIED, CicpTransfer.UNSPECIFIED, CicpMatrix.UNSPECIFIED, false)
         assertTrue(color.hasUnspecified)

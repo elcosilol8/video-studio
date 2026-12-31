@@ -23,12 +23,14 @@ public data class WorkerLiveness(
         require(lastHeartbeatCounter >= 0L) { "counter must not be negative" }
         require(completedTasks >= 0 && failedTasks >= 0) { "task counts must not be negative" }
     }
+
     /** Failure rate in [0,1]; 0 when no task finished. */
     public val failureRate: Double
         get() {
             val total = completedTasks + failedTasks
             return if (total == 0) 0.0 else failedTasks.toDouble() / total
         }
+
     /** True when this worker should stop receiving new leases. */
     public val shouldDrain: Boolean
         get() = health == WorkerHealth.DEAD || (health == WorkerHealth.SUSPECT && failureRate > 0.5)
@@ -48,7 +50,12 @@ public data class RecoveryPlan(
 /** Pure recovery planning over queue statistics and worker liveness. */
 public object FailureRecovery {
     /** Classifies worker health from heartbeat age in logical counters. */
-    public fun classifyHealth(lastHeartbeatCounter: Long, nowCounter: Long, suspectAfter: Long, deadAfter: Long): WorkerHealth {
+    public fun classifyHealth(
+        lastHeartbeatCounter: Long,
+        nowCounter: Long,
+        suspectAfter: Long,
+        deadAfter: Long,
+    ): WorkerHealth {
         require(suspectAfter > 0L && deadAfter > suspectAfter) { "bad heartbeat thresholds" }
         val age = nowCounter - lastHeartbeatCounter
         return when {
@@ -71,12 +78,13 @@ public object FailureRecovery {
         val healthy = workers.count { it.health == WorkerHealth.HEALTHY && !it.shouldDrain }
         val remaining = stats.queued + stats.leased
         val canFinish = deadTaskIds.isEmpty() && (remaining == 0 || healthy > 0)
-        val reason = when {
-            deadTaskIds.isNotEmpty() -> "dead tasks need intervention: $deadTaskIds"
-            remaining > 0 && healthy == 0 -> "work remains but no healthy worker"
-            remaining == 0 && stats.completed == stats.total -> "render complete"
-            else -> "requeue expired leases and continue"
-        }
+        val reason =
+            when {
+                deadTaskIds.isNotEmpty() -> "dead tasks need intervention: $deadTaskIds"
+                remaining > 0 && healthy == 0 -> "work remains but no healthy worker"
+                remaining == 0 && stats.completed == stats.total -> "render complete"
+                else -> "requeue expired leases and continue"
+            }
         return RecoveryPlan(
             requeueTaskIds = expiredLeaseTaskIds.sorted(),
             deadTaskIds = deadTaskIds.sorted(),
@@ -107,6 +115,5 @@ public object FailureRecovery {
     }
 
     /** Workers to drain before the next lease round. */
-    public fun workersToDrain(workers: List<WorkerLiveness>): List<String> =
-        workers.filter { it.shouldDrain }.map { it.workerId }.sorted()
+    public fun workersToDrain(workers: List<WorkerLiveness>): List<String> = workers.filter { it.shouldDrain }.map { it.workerId }.sorted()
 }

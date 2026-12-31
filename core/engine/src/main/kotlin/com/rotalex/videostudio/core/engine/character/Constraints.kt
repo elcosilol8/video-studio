@@ -8,13 +8,26 @@ import kotlin.math.*
  */
 
 sealed interface Constraint {
-    fun apply(rig: Rig, pose: Pose): Pose
+    fun apply(
+        rig: Rig,
+        pose: Pose,
+    ): Pose
 }
 
 /** Limita el ángulo local de un hueso (tope anatómico duro). */
-data class AngleLimit(val bone: String, val min: Double, val max: Double) : Constraint {
-    init { require(min <= max) { "límites invertidos en $bone" } }
-    override fun apply(rig: Rig, pose: Pose): Pose {
+data class AngleLimit(
+    val bone: String,
+    val min: Double,
+    val max: Double,
+) : Constraint {
+    init {
+        require(min <= max) { "límites invertidos en $bone" }
+    }
+
+    override fun apply(
+        rig: Rig,
+        pose: Pose,
+    ): Pose {
         val rest = rig.bone(bone).restAngle
         return pose.withAngle(bone, clamp(pose.angle(bone, rest), min, max))
     }
@@ -30,11 +43,15 @@ data class AimConstraint(
     val weight: Double = 1.0,
     val offset: Double = 0.0,
 ) : Constraint {
-    override fun apply(rig: Rig, pose: Pose): Pose {
+    override fun apply(
+        rig: Rig,
+        pose: Pose,
+    ): Pose {
         val joints = rig.fk(pose)
         val j = joints.getValue(bone)
-        val parentAngle = rig.bone(bone).parent?.let { joints.getValue(it).worldAngle }
-            ?: pose.rootAngle
+        val parentAngle =
+            rig.bone(bone).parent?.let { joints.getValue(it).worldAngle }
+                ?: pose.rootAngle
         val desiredWorld = (target - j.start).angle() + offset
         val desiredLocal = wrapPi(desiredWorld - parentAngle)
         val current = pose.angle(bone, rig.bone(bone).restAngle)
@@ -43,8 +60,15 @@ data class AimConstraint(
 }
 
 /** Copia rotación de otro hueso (local) con peso — párpados, accesorios. */
-data class CopyRotation(val bone: String, val source: String, val weight: Double = 1.0) : Constraint {
-    override fun apply(rig: Rig, pose: Pose): Pose {
+data class CopyRotation(
+    val bone: String,
+    val source: String,
+    val weight: Double = 1.0,
+) : Constraint {
+    override fun apply(
+        rig: Rig,
+        pose: Pose,
+    ): Pose {
         val cur = pose.angle(bone, rig.bone(bone).restAngle)
         val src = pose.angle(source, rig.bone(source).restAngle)
         return pose.withAngle(bone, lerpAngle(cur, src, weight.coerceIn(0.0, 1.0)))
@@ -56,9 +80,15 @@ data class CopyRotation(val bone: String, val source: String, val weight: Double
  * la raíz de la pose (pies plantados / mano apoyada sin IK completa).
  */
 data class RootDistanceConstraint(
-    val bone: String, val target: Vec2, val distance: Double, val weight: Double = 1.0,
+    val bone: String,
+    val target: Vec2,
+    val distance: Double,
+    val weight: Double = 1.0,
 ) : Constraint {
-    override fun apply(rig: Rig, pose: Pose): Pose {
+    override fun apply(
+        rig: Rig,
+        pose: Pose,
+    ): Pose {
         val end = rig.fk(pose).getValue(bone).end
         val delta = end - target
         val d = delta.len
@@ -70,7 +100,9 @@ data class RootDistanceConstraint(
 
 /** Aplica constraints en orden y recorta a límites del rig al final. */
 fun Rig.applyConstraints(
-    pose: Pose, constraints: List<Constraint>, clampToRigLimits: Boolean = true,
+    pose: Pose,
+    constraints: List<Constraint>,
+    clampToRigLimits: Boolean = true,
 ): Pose {
     var out = pose
     for (c in constraints) out = c.apply(this, out)

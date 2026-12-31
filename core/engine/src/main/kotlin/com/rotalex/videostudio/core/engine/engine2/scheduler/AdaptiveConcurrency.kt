@@ -30,6 +30,7 @@ class AdaptiveConcurrency(
     private var rejections: Long = 0
 
     fun currentLimit(): Int = limit.toInt().coerceIn(minLimit, maxLimit)
+
     fun inFlight(): Int = inFlight
 
     /** Try to enter; false means caller must queue/backpressure. */
@@ -64,8 +65,11 @@ class AdaptiveConcurrency(
     }
 
     data class Stats(
-        val limit: Int, val inFlight: Int,
-        val successes: Long, val failures: Long, val rejections: Long,
+        val limit: Int,
+        val inFlight: Int,
+        val successes: Long,
+        val failures: Long,
+        val rejections: Long,
     )
 
     fun stats(): Stats = Stats(currentLimit(), inFlight, successes, failures, rejections)
@@ -104,8 +108,9 @@ class CircuitBreaker(
             CircuitState.CLOSED -> true
             CircuitState.OPEN -> false
             CircuitState.HALF_OPEN -> {
-                if (halfOpenInFlight) false
-                else {
+                if (halfOpenInFlight) {
+                    false
+                } else {
                     halfOpenInFlight = true
                     true
                 }
@@ -161,6 +166,7 @@ class CircuitBreaker(
     }
 
     fun timesOpened(): Long = totalOpened
+
     fun consecutiveFailures(): Int = consecutiveFailures
 
     fun millisUntilHalfOpen(now: LogicalTime): Long {

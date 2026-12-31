@@ -1,6 +1,6 @@
 package com.rotalex.videostudio.core.engine.encode
-import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Test
 
 class PixelFormatsTest {
     @Test fun format0_yuv420p() {
@@ -489,15 +489,18 @@ class PixelFormatsTest {
         assertThrows(IllegalArgumentException::class.java) { PixelFormats.require("nope") }
         assertTrue(PixelFormats.ALL.size >= 40)
     }
+
     @Test fun cheapestChoice() {
         assertEquals("yuv420p", PixelFormats.cheapest("4:2:0", needsAlpha = false)?.ffmpegName)
         assertTrue(PixelFormats.withAlpha().all { it.hasAlpha })
         assertTrue(PixelFormats.atMostBitsPerPixel(12).all { it.bitsPerPixel <= 12 })
     }
+
     @Test fun evenDimensionRequirement() {
         assertThrows(IllegalArgumentException::class.java) { PixelFormats.YUV420P.frameBytes(1079, 1920) }
         assertTrue(PixelFormats.RGB24.frameBytes(1079, 1919) > 0L)
     }
+
     @Test fun reelFrameSizes() {
         assertEquals(3110400L, PixelFormats.YUV420P.frameBytes(1080, 1920))
         assertEquals(8294400L, PixelFormats.RGBA.frameBytes(1080, 1920))

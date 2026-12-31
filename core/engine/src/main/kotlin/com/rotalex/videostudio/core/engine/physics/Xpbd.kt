@@ -28,11 +28,20 @@ public data class BendConstraint(
 /** Static collision shape particles cannot penetrate. */
 public sealed interface Collider {
     /** Pushes [position] out of penetration; returns corrected position. */
-    public fun resolve(position: Vec2, radius: Double): Vec2
+    public fun resolve(
+        position: Vec2,
+        radius: Double,
+    ): Vec2
 
     /** Half-plane: keeps particles on the normal side. */
-    public data class Plane(val normal: Vec2, val offset: Double) : Collider {
-        override fun resolve(position: Vec2, radius: Double): Vec2 {
+    public data class Plane(
+        val normal: Vec2,
+        val offset: Double,
+    ) : Collider {
+        override fun resolve(
+            position: Vec2,
+            radius: Double,
+        ): Vec2 {
             val n = normal.normalized()
             val d = position.dot(n) - offset
             return if (d < radius) position + n * (radius - d) else position
@@ -40,8 +49,14 @@ public sealed interface Collider {
     }
 
     /** Solid circle obstacle. */
-    public data class Circle(val center: Vec2, val radius: Double) : Collider {
-        override fun resolve(position: Vec2, radius: Double): Vec2 {
+    public data class Circle(
+        val center: Vec2,
+        val radius: Double,
+    ) : Collider {
+        override fun resolve(
+            position: Vec2,
+            radius: Double,
+        ): Vec2 {
             val delta = position - this.center
             val minDist = this.radius + radius
             val dist = delta.length
@@ -54,13 +69,20 @@ public sealed interface Collider {
     }
 
     /** Axis-aligned box obstacle. */
-    public data class Box(val center: Vec2, val halfExtents: Vec2) : Collider {
-        override fun resolve(position: Vec2, radius: Double): Vec2 {
+    public data class Box(
+        val center: Vec2,
+        val halfExtents: Vec2,
+    ) : Collider {
+        override fun resolve(
+            position: Vec2,
+            radius: Double,
+        ): Vec2 {
             val local = position - center
-            val clamped = Vec2(
-                local.x.coerceIn(-halfExtents.x, halfExtents.x),
-                local.y.coerceIn(-halfExtents.y, halfExtents.y),
-            )
+            val clamped =
+                Vec2(
+                    local.x.coerceIn(-halfExtents.x, halfExtents.x),
+                    local.y.coerceIn(-halfExtents.y, halfExtents.y),
+                )
             val delta = local - clamped
             val dist = delta.length
             return when {
@@ -81,8 +103,13 @@ public sealed interface Collider {
     }
 
     /** Arbitrary SDF obstacle (solid where distance < 0). */
-    public class SdfShape(public val sdf: Sdf2) : Collider {
-        override fun resolve(position: Vec2, radius: Double): Vec2 {
+    public class SdfShape(
+        public val sdf: Sdf2,
+    ) : Collider {
+        override fun resolve(
+            position: Vec2,
+            radius: Double,
+        ): Vec2 {
             val d = sdf.distance(position)
             if (d >= radius) return position
             val normal = Sdf2D.normal(sdf, position)
@@ -152,7 +179,12 @@ public class XpbdSolver(
     }
 
     /** Adds a bending constraint over a triple. */
-    public fun addBend(a: Int, center: Int, b: Int, compliance: Double = 0.0) {
+    public fun addBend(
+        a: Int,
+        center: Int,
+        b: Int,
+        compliance: Double = 0.0,
+    ) {
         checkIndex(a)
         checkIndex(center)
         checkIndex(b)
@@ -165,7 +197,11 @@ public class XpbdSolver(
     }
 
     /** Pins/unpins a particle (inverse mass 0 = pinned). */
-    public fun setPinned(index: Int, pinned: Boolean, mass: Double = 1.0) {
+    public fun setPinned(
+        index: Int,
+        pinned: Boolean,
+        mass: Double = 1.0,
+    ) {
         checkIndex(index)
         inverseMasses[index] = if (pinned) 0.0 else 1.0 / mass
         if (pinned) velocities[index] = Vec2.ZERO
@@ -175,14 +211,20 @@ public class XpbdSolver(
     public fun isPinned(index: Int): Boolean = inverseMasses[index] == 0.0
 
     /** Teleports a particle (and its previous position). */
-    public fun setPosition(index: Int, position: Vec2) {
+    public fun setPosition(
+        index: Int,
+        position: Vec2,
+    ) {
         checkIndex(index)
         positions[index] = position
         previous[index] = position
     }
 
     /** Sets a particle velocity. */
-    public fun setVelocity(index: Int, velocity: Vec2) {
+    public fun setVelocity(
+        index: Int,
+        velocity: Vec2,
+    ) {
         checkIndex(index)
         velocities[index] = velocity
     }
@@ -224,9 +266,10 @@ public class XpbdSolver(
     public fun maxConstraintError(): Double {
         var worst = 0.0
         for (c in distanceConstraints) {
-            val error = kotlin.math.abs(
-                positions[c.a].distanceTo(positions[c.b]) - c.restLength,
-            )
+            val error =
+                kotlin.math.abs(
+                    positions[c.a].distanceTo(positions[c.b]) - c.restLength,
+                )
             worst = max(worst, error)
         }
         return worst
@@ -237,7 +280,11 @@ public class XpbdSolver(
      * substeps. External acceleration [externalField] is sampled per
      * particle per substep (curl fields, wind, ...).
      */
-    public fun step(dt: Double, externalField: Vec2Field? = null, timeSeconds: Double = 0.0) {
+    public fun step(
+        dt: Double,
+        externalField: Vec2Field? = null,
+        timeSeconds: Double = 0.0,
+    ) {
         require(dt > 0.0) { "dt must be positive" }
         val h = dt / substeps
         if (lambdas.size != distanceConstraints.size) {
@@ -258,7 +305,11 @@ public class XpbdSolver(
         }
     }
 
-    private fun integrate(h: Double, field: Vec2Field?, timeSeconds: Double) {
+    private fun integrate(
+        h: Double,
+        field: Vec2Field?,
+        timeSeconds: Double,
+    ) {
         val dampFactor = max(0.0, 1.0 - damping * h)
         for (i in positions.indices) {
             if (inverseMasses[i] == 0.0) continue
@@ -282,8 +333,9 @@ public class XpbdSolver(
             val normal = delta / dist
             val constraint = dist - c.restLength
             val alphaTilde = c.compliance / hSq
-            val deltaLambda = (-constraint - alphaTilde * lambdas[index]) /
-                (wa + wb + alphaTilde)
+            val deltaLambda =
+                (-constraint - alphaTilde * lambdas[index]) /
+                    (wa + wb + alphaTilde)
             lambdas[index] += deltaLambda
             positions[c.a] += normal * (wa * deltaLambda)
             positions[c.b] -= normal * (wb * deltaLambda)
@@ -363,7 +415,11 @@ public class XpbdSolver(
         return resolved
     }
 
-    private fun resolvePair(i: Int, j: Int, restitution: Double): Boolean {
+    private fun resolvePair(
+        i: Int,
+        j: Int,
+        restitution: Double,
+    ): Boolean {
         val wi = inverseMasses[i]
         val wj = inverseMasses[j]
         if (wi + wj == 0.0) return false
@@ -389,10 +445,11 @@ public class XpbdSolver(
     }
 
     /** Snapshot of positions+velocities for checkpoints. */
-    public fun snapshot(): XpbdSnapshot = XpbdSnapshot(
-        positions.toList(),
-        velocities.toList(),
-    )
+    public fun snapshot(): XpbdSnapshot =
+        XpbdSnapshot(
+            positions.toList(),
+            velocities.toList(),
+        )
 
     /** Restores a snapshot (particle count must match). */
     public fun restore(snapshot: XpbdSnapshot) {
@@ -408,11 +465,15 @@ public class XpbdSolver(
         require(index in positions.indices) { "particle index $index out of range" }
     }
 
-    private fun floorDiv(value: Double, cell: Double): Int =
-        kotlin.math.floor(value / cell).toInt()
+    private fun floorDiv(
+        value: Double,
+        cell: Double,
+    ): Int = kotlin.math.floor(value / cell).toInt()
 
-    private fun cellKey(position: Vec2, cell: Double): Long =
-        SeededRng.hash2(floorDiv(position.x, cell), floorDiv(position.y, cell))
+    private fun cellKey(
+        position: Vec2,
+        cell: Double,
+    ): Long = SeededRng.hash2(floorDiv(position.x, cell), floorDiv(position.y, cell))
 
     /** Builds common structures: rope, cloth grid. */
     public companion object {
@@ -430,10 +491,11 @@ public class XpbdSolver(
             val dir = direction.normalized()
             val indices = ArrayList<Int>()
             for (i in 0..segments) {
-                val index = solver.addParticle(
-                    start + dir * (segmentLength * i),
-                    mass = if (i == 0 && pinFirst) 0.0 else mass,
-                )
+                val index =
+                    solver.addParticle(
+                        start + dir * (segmentLength * i),
+                        mass = if (i == 0 && pinFirst) 0.0 else mass,
+                    )
                 if (i > 0) {
                     solver.addDistance(indices[i - 1], index, segmentLength, compliance)
                 }
@@ -496,6 +558,7 @@ public data class XpbdSnapshot(
     /** FNV hash of the state, for determinism checks. */
     public fun stateHash(): Long {
         var h = -3750763034362895579L
+
         fun mix(value: Double) {
             var bits = value.toRawBits()
             repeat(8) {
@@ -516,5 +579,8 @@ public data class XpbdSnapshot(
 }
 
 /** Clamps a timestep into a stable range for the solver. */
-public fun stableDt(requested: Double, minDt: Double = 1.0 / 240.0, maxDt: Double = 1.0 / 30.0): Double =
-    min(max(requested, minDt), maxDt)
+public fun stableDt(
+    requested: Double,
+    minDt: Double = 1.0 / 240.0,
+    maxDt: Double = 1.0 / 30.0,
+): Double = min(max(requested, minDt), maxDt)

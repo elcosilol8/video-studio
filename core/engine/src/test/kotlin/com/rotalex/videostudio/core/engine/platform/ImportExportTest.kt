@@ -2,7 +2,6 @@ package com.rotalex.videostudio.core.engine.platform
 
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
-import kotlin.math.abs
 
 class ImportExportTest {
     @Test
@@ -36,15 +35,21 @@ class ImportExportTest {
 
     @Test
     fun bundleRoundTripAndValidation() {
-        val project = BundleEntity.of(
-            "project", "p1", 1000,
-            JsonValue.Object(mapOf("name" to JsonValue.Text("Demo"))),
-            references = listOf("c1"),
-        )
-        val character = BundleEntity.of(
-            "character", "c1", 900,
-            JsonValue.Object(mapOf("name" to JsonValue.Text("Hache"))),
-        )
+        val project =
+            BundleEntity.of(
+                "project",
+                "p1",
+                1000,
+                JsonValue.Object(mapOf("name" to JsonValue.Text("Demo"))),
+                references = listOf("c1"),
+            )
+        val character =
+            BundleEntity.of(
+                "character",
+                "c1",
+                900,
+                JsonValue.Object(mapOf("name" to JsonValue.Text("Hache"))),
+            )
         val bundle = ExportBundle.build("bundle-1", 20, 2000, "acc-1", "1.0.0", listOf(project, character))
         assertTrue(bundle.hashMatches())
         val parsed = ExportBundle.fromJson(bundle.toJson())
@@ -72,8 +77,14 @@ class ImportExportTest {
         val bundle = ExportBundle.build("b1", 20, 1, "acc", "1.0", listOf(entity, fresh))
         val existing = mapOf(("project" to "p1") to 1000L)
         assertEquals(ImportAction.SKIP, planImport(bundle, existing, ConflictStrategy.SKIP).steps.first { it.entity.id == "p1" }.action)
-        assertEquals(ImportAction.UPDATE, planImport(bundle, existing, ConflictStrategy.OVERWRITE).steps.first { it.entity.id == "p1" }.action)
-        assertEquals(ImportAction.UPDATE, planImport(bundle, existing, ConflictStrategy.NEWER_WINS).steps.first { it.entity.id == "p1" }.action)
+        assertEquals(
+            ImportAction.UPDATE,
+            planImport(bundle, existing, ConflictStrategy.OVERWRITE).steps.first { it.entity.id == "p1" }.action,
+        )
+        assertEquals(
+            ImportAction.UPDATE,
+            planImport(bundle, existing, ConflictStrategy.NEWER_WINS).steps.first { it.entity.id == "p1" }.action,
+        )
         assertEquals(ImportAction.CREATE, planImport(bundle, existing, ConflictStrategy.SKIP).steps.first { it.entity.id == "p2" }.action)
         val duplicate = planImport(bundle, existing, ConflictStrategy.DUPLICATE)
         val duplicatedStep = duplicate.steps.first { it.entity.id == "p1" }
@@ -93,5 +104,4 @@ class ImportExportTest {
         val cyclicB = BundleEntity.of("project", "b", 1, JsonValue.Object(emptyMap()), references = listOf("a"))
         assertThrows(PlatformException::class.java) { importOrder(listOf(cyclicA, cyclicB)) }
     }
-
 }

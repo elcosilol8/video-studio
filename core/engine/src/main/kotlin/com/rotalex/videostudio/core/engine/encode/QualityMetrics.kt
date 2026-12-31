@@ -24,6 +24,7 @@ public data class QualityMeasurement(
         require(videoBytes >= 0L && frames > 0L) { "bad size/frames" }
         require(width > 0 && height > 0) { "dimensions must be positive" }
     }
+
     /** Bits per pixel actually spent. */
     public val bitsPerPixel: Double
         get() = videoBytes * 8.0 / (frames.toDouble() * width * height)
@@ -38,6 +39,7 @@ public data class QualityFloor(
     init {
         require(minPsnrDb >= 0.0 && minSsim in 0.0..1.0 && minVmaf in 0.0..100.0) { "bad quality floor" }
     }
+
     /** Metrics below the floor, named. */
     public fun violations(measurement: QualityMeasurement): List<String> {
         val result = mutableListOf<String>()
@@ -46,6 +48,7 @@ public data class QualityFloor(
         if (measurement.vmaf < minVmaf) result.add("vmaf ${measurement.vmaf} < $minVmaf")
         return result
     }
+
     /** True when the measurement meets every floor. */
     public fun accepts(measurement: QualityMeasurement): Boolean = violations(measurement).isEmpty()
 }
@@ -53,12 +56,14 @@ public data class QualityFloor(
 /** Per-rung floors and regression comparison. */
 public object QualityMetrics {
     /** Floor for a ladder rung; proxy is judged leniently, master strictly. */
-    public fun floorFor(rung: LadderRung): QualityFloor = when (rung) {
-        LadderRung.PROXY -> QualityFloor(28.0, 0.90, 65.0)
-        LadderRung.DRAFT -> QualityFloor(32.0, 0.94, 78.0)
-        LadderRung.FINAL -> QualityFloor(38.0, 0.97, 90.0)
-        LadderRung.MASTER -> QualityFloor(42.0, 0.985, 95.0)
-    }
+    public fun floorFor(rung: LadderRung): QualityFloor =
+        when (rung) {
+            LadderRung.PROXY -> QualityFloor(28.0, 0.90, 65.0)
+            LadderRung.DRAFT -> QualityFloor(32.0, 0.94, 78.0)
+            LadderRung.FINAL -> QualityFloor(38.0, 0.97, 90.0)
+            LadderRung.MASTER -> QualityFloor(42.0, 0.985, 95.0)
+        }
+
     /**
      * Regression verdict versus a reference measurement: quality drop
      * beyond tolerance at equal-or-higher bitrate is a regression; a drop
@@ -71,8 +76,12 @@ public object QualityMetrics {
     ): String {
         require(vmafTolerance >= 0.0) { "vmafTolerance must not be negative" }
         val vmafDelta = candidate.vmaf - reference.vmaf
-        val sizeRatio = if (reference.videoBytes == 0L) 1.0
-            else candidate.videoBytes.toDouble() / reference.videoBytes.toDouble()
+        val sizeRatio =
+            if (reference.videoBytes == 0L) {
+                1.0
+            } else {
+                candidate.videoBytes.toDouble() / reference.videoBytes.toDouble()
+            }
         return when {
             vmafDelta >= -vmafTolerance && sizeRatio <= 1.05 -> "ok"
             vmafDelta >= -vmafTolerance && sizeRatio > 1.05 -> "bigger without quality gain"
@@ -80,8 +89,12 @@ public object QualityMetrics {
             else -> "regression"
         }
     }
+
     /** PSNR from mean squared error; infinite PSNR capped at 60 dB. */
-    public fun psnrFromMse(mse: Double, maxSample: Double = 255.0): Double {
+    public fun psnrFromMse(
+        mse: Double,
+        maxSample: Double = 255.0,
+    ): Double {
         require(mse >= 0.0 && maxSample > 0.0) { "bad mse/maxSample" }
         if (mse == 0.0) return 60.0
         val psnr = 20.0 * kotlin.math.log10(maxSample) - 10.0 * kotlin.math.log10(mse)

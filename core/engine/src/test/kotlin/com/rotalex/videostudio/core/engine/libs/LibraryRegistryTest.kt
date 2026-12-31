@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class LibraryRegistryTest {
-
     @Test
     fun `catalog entries are complete and unique`() {
         val ids = LibraryCatalog.ALL.map { it.id }
@@ -34,11 +33,17 @@ class LibraryRegistryTest {
 
     @Test
     fun `selector ranking per role is sane`() {
-        val lottie = LibrarySelector.rank(
-            LibraryCatalog.byRole(LibraryRole.LOTTIE_RENDERER),
-            allowMissingTargets = setOf(LibTarget.LINUX_X64, LibTarget.MINGW_X64),
+        val lottie =
+            LibrarySelector.rank(
+                LibraryCatalog.byRole(LibraryRole.LOTTIE_RENDERER),
+                allowMissingTargets = setOf(LibTarget.LINUX_X64, LibTarget.MINGW_X64),
+            )
+        assertTrue(
+            lottie
+                .first()
+                .library.id
+                .startsWith("compottie"),
         )
-        assertTrue(lottie.first().library.id.startsWith("compottie"))
         assertTrue(lottie.first().acceptable)
         val androidOnly = lottie.first { it.library.id == "lottie-android" }
         assertFalse(androidOnly.acceptable)
@@ -138,39 +143,56 @@ class LibraryRegistryTest {
         assertTrue(fallbackResult.value.isFake)
         assertTrue(fallbackResult.value.note.contains("degraded"))
 
-        val withReal = AdapterResolver(BackendPreference.REAL_IF_AVAILABLE)
-            .registerReal(LibraryRole.LOTTIE_RENDERER, FakeLottieRenderer())
+        val withReal =
+            AdapterResolver(BackendPreference.REAL_IF_AVAILABLE)
+                .registerReal(LibraryRole.LOTTIE_RENDERER, FakeLottieRenderer())
         val realResult = withReal.resolve(LibraryRole.LOTTIE_RENDERER) { FakeLottieRenderer() } as LibResult.Ok
         assertFalse(realResult.value.isFake)
     }
 
     /** Minimal zip writer (stored + deflate) for reader tests. */
-    private fun zipOf(entries: List<Pair<String, ByteArray>>, deflate: Boolean): ByteArray {
+    private fun zipOf(
+        entries: List<Pair<String, ByteArray>>,
+        deflate: Boolean,
+    ): ByteArray {
         val writer = ByteWriter()
-        data class Central(val name: String, val method: Int, val crc: Long, val compressed: Int, val size: Int, val offset: Int)
+
+        data class Central(
+            val name: String,
+            val method: Int,
+            val crc: Long,
+            val compressed: Int,
+            val size: Int,
+            val offset: Int,
+        )
         val centrals = mutableListOf<Central>()
         for ((name, data) in entries) {
             val offset = writer.size
             val crc = Deterministic.crc32(data).toLong() and 0xFFFFFFFFL
-            val compressed = if (deflate) {
-                val deflater = java.util.zip.Deflater(java.util.zip.Deflater.DEFAULT_COMPRESSION, true)
-                deflater.setInput(data)
-                deflater.finish()
-                val buffer = ByteArray(data.size + 64)
-                val count = deflater.deflate(buffer)
-                deflater.end()
-                buffer.copyOf(count)
-            } else {
-                data
-            }
+            val compressed =
+                if (deflate) {
+                    val deflater = java.util.zip.Deflater(java.util.zip.Deflater.DEFAULT_COMPRESSION, true)
+                    deflater.setInput(data)
+                    deflater.finish()
+                    val buffer = ByteArray(data.size + 64)
+                    val count = deflater.deflate(buffer)
+                    deflater.end()
+                    buffer.copyOf(count)
+                } else {
+                    data
+                }
             val method = if (deflate) 8 else 0
             writer.u32le(0x04034b50)
-            writer.u16le(20); writer.u16le(0); writer.u16le(method)
-            writer.u16le(0); writer.u16le(0)
+            writer.u16le(20)
+            writer.u16le(0)
+            writer.u16le(method)
+            writer.u16le(0)
+            writer.u16le(0)
             writer.u32le(crc)
             writer.u32le(compressed.size.toLong())
             writer.u32le(data.size.toLong())
-            writer.u16le(name.length); writer.u16le(0)
+            writer.u16le(name.length)
+            writer.u16le(0)
             writer.ascii(name)
             writer.bytes(compressed)
             centrals += Central(name, method, crc, compressed.size, data.size, offset)
@@ -178,21 +200,30 @@ class LibraryRegistryTest {
         val directoryOffset = writer.size
         for (central in centrals) {
             writer.u32le(0x02014b50)
-            writer.u16le(20); writer.u16le(20); writer.u16le(0); writer.u16le(central.method)
-            writer.u16le(0); writer.u16le(0)
+            writer.u16le(20)
+            writer.u16le(20)
+            writer.u16le(0)
+            writer.u16le(central.method)
+            writer.u16le(0)
+            writer.u16le(0)
             writer.u32le(central.crc)
             writer.u32le(central.compressed.toLong())
             writer.u32le(central.size.toLong())
             writer.u16le(central.name.length)
-            writer.u16le(0); writer.u16le(0); writer.u16le(0); writer.u16le(0)
+            writer.u16le(0)
+            writer.u16le(0)
+            writer.u16le(0)
+            writer.u16le(0)
             writer.u32le(0)
             writer.u32le(central.offset.toLong())
             writer.ascii(central.name)
         }
         val directorySize = writer.size - directoryOffset
         writer.u32le(0x06054b50)
-        writer.u16le(0); writer.u16le(0)
-        writer.u16le(centrals.size); writer.u16le(centrals.size)
+        writer.u16le(0)
+        writer.u16le(0)
+        writer.u16le(centrals.size)
+        writer.u16le(centrals.size)
         writer.u32le(directorySize.toLong())
         writer.u32le(directoryOffset.toLong())
         writer.u16le(0)
@@ -202,15 +233,17 @@ class LibraryRegistryTest {
     @Test
     fun `zip reader stored and deflated with crc`() {
         for (deflate in listOf(false, true)) {
-            val zip = zipOf(
-                listOf(
-                    "manifest.json" to """{"version":"1.0","animations":[{"id":"main"}]}""".encodeToByteArray(),
-                    "animations/main.json" to """{"v":"5.7","fr":30,"ip":0,"op":30,"w":100,"h":100,"layers":[]}"""
-                        .encodeToByteArray(),
-                    "images/logo.png" to ByteArray(64) { it.toByte() },
-                ),
-                deflate = deflate,
-            )
+            val zip =
+                zipOf(
+                    listOf(
+                        "manifest.json" to """{"version":"1.0","animations":[{"id":"main"}]}""".encodeToByteArray(),
+                        "animations/main.json" to
+                            """{"v":"5.7","fr":30,"ip":0,"op":30,"w":100,"h":100,"layers":[]}"""
+                                .encodeToByteArray(),
+                        "images/logo.png" to ByteArray(64) { it.toByte() },
+                    ),
+                    deflate = deflate,
+                )
             val entries = (ZipReader.listEntries(zip) as LibResult.Ok).value
             assertEquals(3, entries.size)
             val manifest = (ZipReader.readEntry(zip, "manifest.json") as LibResult.Ok).value
@@ -236,18 +269,22 @@ class LibraryRegistryTest {
         // The factory flow in miniature: JS computes progress, Lottie
         // samples at that frame, image/audio fakes probe assets.
         val adapters = AdapterSet.fakes(seed = 3, timeSeconds = 1.0, frame = 30)
-        val progress = adapters.js.evaluate(
-            JsEvalRequest("host.easeInOut(host.clamp(host.time() / 2, 0, 1))"),
-        ) as LibResult.Ok
+        val progress =
+            adapters.js.evaluate(
+                JsEvalRequest("host.easeInOut(host.clamp(host.time() / 2, 0, 1))"),
+            ) as LibResult.Ok
         val progressValue = (progress.value.value as JsValue.Num).value
         assertEquals(0.5, progressValue, 1e-9)
 
-        val comp = (adapters.lottie.load(
-            """{"v":"5.7","fr":30,"ip":0,"op":60,"w":100,"h":100,"layers":[
+        val comp =
+            (
+                adapters.lottie.load(
+                    """{"v":"5.7","fr":30,"ip":0,"op":60,"w":100,"h":100,"layers":[
               {"ind":1,"nm":"bg","ty":1,"ip":0,"op":60,"sc":"#112233","sw":100,"sh":100,
                "ks":{"o":{"a":0,"k":100},"r":{"a":0,"k":0},"p":{"a":0,"k":[50,50,0]},
                      "a":{"a":0,"k":[50,50,0]},"s":{"a":0,"k":[100,100,100]}}}]}""",
-        ) as LibResult.Ok).value
+                ) as LibResult.Ok
+            ).value
         val frame = comp.frameAt(progressValue)
         assertEquals(30.0, frame, 1e-9)
         val rendered = adapters.lottie.render(LottieRenderRequest(comp, frame, 100, 100)) as LibResult.Ok

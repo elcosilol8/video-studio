@@ -46,21 +46,24 @@ data class RasterCapabilities(
  * text all antialias uniformly. Fill uses scanline winding; stroke uses
  * exact distance-to-segment coverage; brushes sample in user space.
  */
-class SoftwareRasterizer(val supersample: Int = 2) : Rasterizer {
+class SoftwareRasterizer(
+    val supersample: Int = 2,
+) : Rasterizer {
     init {
         require(supersample in 1..4) { "supersample must be 1..4, got $supersample" }
     }
 
     override val name: String = "software-ss$supersample"
 
-    override val capabilities: RasterCapabilities = RasterCapabilities(
-        maxSupersample = 4,
-        supportsBackdropEffects = true,
-        supportsBicubic = true,
-        supportsMipmaps = true,
-        deterministic = true,
-        maxCanvasPixels = 3840L * 2160L,
-    )
+    override val capabilities: RasterCapabilities =
+        RasterCapabilities(
+            maxSupersample = 4,
+            supportsBackdropEffects = true,
+            supportsBicubic = true,
+            supportsMipmaps = true,
+            deterministic = true,
+            maxCanvasPixels = 3840L * 2160L,
+        )
 
     override fun rasterize(
         list: DisplayList,
@@ -117,9 +120,12 @@ class SoftwareRasterizer(val supersample: Int = 2) : Rasterizer {
                 }
                 is DrawOp.ConcatTransform -> transform = transform * op.transform
                 is DrawOp.ClipRect -> applyClip(Path.rect(op.rect), FillRule.NonZero, op.op)
-                is DrawOp.ClipRRect -> applyClip(
-                    Path.roundedRect(op.rect, op.radiusX, op.radiusY), FillRule.NonZero, op.op,
-                )
+                is DrawOp.ClipRRect ->
+                    applyClip(
+                        Path.roundedRect(op.rect, op.radiusX, op.radiusY),
+                        FillRule.NonZero,
+                        op.op,
+                    )
                 is DrawOp.ClipPath -> applyClip(op.path, op.rule, op.op)
                 is DrawOp.FillPath -> {
                     drawShadow(op.shadow) { fillPath(op.path, op.rule, shadowPaint(it)) }
@@ -136,9 +142,11 @@ class SoftwareRasterizer(val supersample: Int = 2) : Rasterizer {
                     drawShadow(op.shadow) { fillPath(path, FillRule.NonZero, shadowPaint(it)) }
                     fillPath(path, FillRule.NonZero, op.paint)
                 }
-                is DrawOp.StrokeRRect -> strokePath(
-                    Path.roundedRect(op.rect, op.radiusX, op.radiusY), op.paint,
-                )
+                is DrawOp.StrokeRRect ->
+                    strokePath(
+                        Path.roundedRect(op.rect, op.radiusX, op.radiusY),
+                        op.paint,
+                    )
                 is DrawOp.FillCircle -> {
                     val path = Path.circle(op.center, op.radius)
                     drawShadow(op.shadow) { fillPath(path, FillRule.NonZero, shadowPaint(it)) }
@@ -150,9 +158,11 @@ class SoftwareRasterizer(val supersample: Int = 2) : Rasterizer {
                     drawShadow(op.shadow) { fillPath(path, FillRule.NonZero, shadowPaint(it)) }
                     fillPath(path, FillRule.NonZero, op.paint)
                 }
-                is DrawOp.StrokeEllipse -> strokePath(
-                    Path.ellipse(op.center, op.radiusX, op.radiusY), op.paint,
-                )
+                is DrawOp.StrokeEllipse ->
+                    strokePath(
+                        Path.ellipse(op.center, op.radiusX, op.radiusY),
+                        op.paint,
+                    )
                 is DrawOp.DrawLine -> strokePath(Path.line(op.from, op.to), op.paint)
                 is DrawOp.DrawPolyline -> {
                     val builder = PathBuilder()
@@ -188,9 +198,13 @@ class SoftwareRasterizer(val supersample: Int = 2) : Rasterizer {
                     val coverage = clip[x, y] * frame.alpha
                     if (coverage <= 0.0) continue
                     val index = y * deviceW + x
-                    buffer.pixels[index] = BlendMath.compositePacked(
-                        frame.blendMode, src, buffer.pixels[index], coverage,
-                    )
+                    buffer.pixels[index] =
+                        BlendMath.compositePacked(
+                            frame.blendMode,
+                            src,
+                            buffer.pixels[index],
+                            coverage,
+                        )
                 }
             }
         }
@@ -203,7 +217,10 @@ class SoftwareRasterizer(val supersample: Int = 2) : Rasterizer {
          * must draw the shape with [shadowPaint] into the current buffer;
          * here we redirect it to scratch by swapping buffers.
          */
-        private fun drawShadow(shadow: Shadow?, drawSilhouette: (Shadow) -> Unit) {
+        private fun drawShadow(
+            shadow: Shadow?,
+            drawSilhouette: (Shadow) -> Unit,
+        ) {
             if (shadow == null) return
             val savedBuffer = buffer
             val savedTransform = transform
@@ -213,13 +230,15 @@ class SoftwareRasterizer(val supersample: Int = 2) : Rasterizer {
             drawSilhouette(shadow)
             transform = savedTransform
             buffer = savedBuffer
-            val blurred = if (shadow.blurRadius > 0.0) {
-                BufferEffects.gaussianBlur(
-                    scratch, shadow.blurRadius * supersample / 2.0,
-                )
-            } else {
-                scratch
-            }
+            val blurred =
+                if (shadow.blurRadius > 0.0) {
+                    BufferEffects.gaussianBlur(
+                        scratch,
+                        shadow.blurRadius * supersample / 2.0,
+                    )
+                } else {
+                    scratch
+                }
             for (y in 0 until deviceH) {
                 for (x in 0 until deviceW) {
                     val src = ArgbColor(blurred.pixels[y * deviceW + x])
@@ -227,14 +246,22 @@ class SoftwareRasterizer(val supersample: Int = 2) : Rasterizer {
                     val coverage = clip[x, y]
                     if (coverage <= 0.0) continue
                     val index = y * deviceW + x
-                    buffer.pixels[index] = BlendMath.compositePacked(
-                        BlendMode.Normal, src, buffer.pixels[index], coverage,
-                    )
+                    buffer.pixels[index] =
+                        BlendMath.compositePacked(
+                            BlendMode.Normal,
+                            src,
+                            buffer.pixels[index],
+                            coverage,
+                        )
                 }
             }
         }
 
-        private fun applyClip(path: Path, rule: FillRule, clipOp: ClipOp) {
+        private fun applyClip(
+            path: Path,
+            rule: FillRule,
+            clipOp: ClipOp,
+        ) {
             val mask = AlphaMask(deviceW, deviceH)
             val flat = deviceFlatten(path)
             fillPolygons(flat, rule) { x, y ->
@@ -258,7 +285,11 @@ class SoftwareRasterizer(val supersample: Int = 2) : Rasterizer {
             }
         }
 
-        private fun fillPath(path: Path, rule: FillRule, paint: Paint) {
+        private fun fillPath(
+            path: Path,
+            rule: FillRule,
+            paint: Paint,
+        ) {
             if (!paint.fills() && paint.style != PaintStyle.Fill) {
                 // FillPath with a stroke-only paint still fills: the op decides.
             }
@@ -273,9 +304,13 @@ class SoftwareRasterizer(val supersample: Int = 2) : Rasterizer {
                     return@fillPolygons
                 }
                 val index = y * deviceW + x
-                buffer.pixels[index] = BlendMath.compositePacked(
-                    paint.blendMode, color, buffer.pixels[index], coverage,
-                )
+                buffer.pixels[index] =
+                    BlendMath.compositePacked(
+                        paint.blendMode,
+                        color,
+                        buffer.pixels[index],
+                        coverage,
+                    )
             }
         }
 
@@ -323,10 +358,11 @@ class SoftwareRasterizer(val supersample: Int = 2) : Rasterizer {
                 var winding = 0
                 for (i in 0 until crossings.size - 1) {
                     winding += crossings[i].second
-                    val inside = when (rule) {
-                        FillRule.NonZero -> winding != 0
-                        FillRule.EvenOdd -> (i % 2 == 0)
-                    }
+                    val inside =
+                        when (rule) {
+                            FillRule.NonZero -> winding != 0
+                            FillRule.EvenOdd -> (i % 2 == 0)
+                        }
                     if (!inside) continue
                     val spanLeft = crossings[i].first
                     val spanRight = crossings[i + 1].first
@@ -340,25 +376,34 @@ class SoftwareRasterizer(val supersample: Int = 2) : Rasterizer {
             }
         }
 
-        private fun strokePath(path: Path, paint: Paint) {
+        private fun strokePath(
+            path: Path,
+            paint: Paint,
+        ) {
             val stroke = paint.stroke
-            val effectivePath = if (stroke.isDashed()) {
-                val pattern = if (stroke.dashPattern.size % 2 == 1) {
-                    stroke.dashPattern + stroke.dashPattern
+            val effectivePath =
+                if (stroke.isDashed()) {
+                    val pattern =
+                        if (stroke.dashPattern.size % 2 == 1) {
+                            stroke.dashPattern + stroke.dashPattern
+                        } else {
+                            stroke.dashPattern
+                        }
+                    path.dashed(pattern, stroke.dashPhase)
                 } else {
-                    stroke.dashPattern
+                    path
                 }
-                path.dashed(pattern, stroke.dashPhase)
-            } else {
-                path
-            }
             val flat = deviceFlatten(effectivePath)
             val scale = transform.averageScale()
             val halfWidth = stroke.halfWidth() * scale
             if (halfWidth <= 0.0) return
             val inverse = transform.inverseOrNull() ?: return
+
             // Segments in device space with cap extensions applied.
-            data class Segment(val a: Vec2, val b: Vec2)
+            data class Segment(
+                val a: Vec2,
+                val b: Vec2,
+            )
             val segments = mutableListOf<Segment>()
             for (i in flat.subpaths.indices) {
                 val pts = flat.subpaths[i]
@@ -401,9 +446,13 @@ class SoftwareRasterizer(val supersample: Int = 2) : Rasterizer {
                     val user = inverse.map(point)
                     val color = paint.brush.sample(user.x, user.y)
                     val index = y * deviceW + x
-                    buffer.pixels[index] = BlendMath.compositePacked(
-                        paint.blendMode, color, buffer.pixels[index], coverage,
-                    )
+                    buffer.pixels[index] =
+                        BlendMath.compositePacked(
+                            paint.blendMode,
+                            color,
+                            buffer.pixels[index],
+                            coverage,
+                        )
                 }
             }
         }
@@ -419,20 +468,26 @@ class SoftwareRasterizer(val supersample: Int = 2) : Rasterizer {
             val x1 = min(deviceW - 1, ceil(deviceDest.right).toInt())
             val y0 = max(0, floor(deviceDest.top).toInt())
             val y1 = min(deviceH - 1, ceil(deviceDest.bottom).toInt())
-            val src = op.srcRect ?: Rect(
-                0.0, 0.0, op.image.width.toDouble(), op.image.height.toDouble(),
-            )
-            val mipChain = if (op.filterQuality == FilterQuality.High) {
-                MipChain.build(op.image)
-            } else {
-                null
-            }
+            val src =
+                op.srcRect ?: Rect(
+                    0.0,
+                    0.0,
+                    op.image.width.toDouble(),
+                    op.image.height.toDouble(),
+                )
+            val mipChain =
+                if (op.filterQuality == FilterQuality.High) {
+                    MipChain.build(op.image)
+                } else {
+                    null
+                }
             val destScaleX = op.destRect.width / src.width
-            val lod = if (destScaleX > 0.0) {
-                MipChain.lodForScale(1.0 / destScaleX / supersample)
-            } else {
-                0.0
-            }
+            val lod =
+                if (destScaleX > 0.0) {
+                    MipChain.lodForScale(1.0 / destScaleX / supersample)
+                } else {
+                    0.0
+                }
             for (y in y0..y1) {
                 for (x in x0..x1) {
                     val user = inverse.map(Vec2(x + 0.5, y + 0.5))
@@ -441,18 +496,23 @@ class SoftwareRasterizer(val supersample: Int = 2) : Rasterizer {
                     val v = (user.y - op.destRect.top) / op.destRect.height
                     val srcX = src.left + u * src.width - 0.5
                     val srcY = src.top + v * src.height - 0.5
-                    val color = if (mipChain != null && lod > 0.0) {
-                        mipChain.sample(srcX, srcY, lod)
-                    } else {
-                        ImageSampler.sample(op.image, srcX, srcY, op.filterQuality)
-                    }
+                    val color =
+                        if (mipChain != null && lod > 0.0) {
+                            mipChain.sample(srcX, srcY, lod)
+                        } else {
+                            ImageSampler.sample(op.image, srcX, srcY, op.filterQuality)
+                        }
                     if (color.isTransparent() && op.blendMode == BlendMode.Normal) continue
                     val coverage = clip[x, y] * op.alpha
                     if (coverage <= 0.0) continue
                     val index = y * deviceW + x
-                    buffer.pixels[index] = BlendMath.compositePacked(
-                        op.blendMode, color, buffer.pixels[index], coverage,
-                    )
+                    buffer.pixels[index] =
+                        BlendMath.compositePacked(
+                            op.blendMode,
+                            color,
+                            buffer.pixels[index],
+                            coverage,
+                        )
                 }
             }
         }
@@ -460,11 +520,12 @@ class SoftwareRasterizer(val supersample: Int = 2) : Rasterizer {
         private fun drawText(op: DrawOp.DrawText) {
             val layout = TextLayout.layout(op.text, op.style, op.maxWidth, op.maxLines)
             val boxWidth = op.maxWidth ?: layout.width
-            val boxLeft = when (op.style.align) {
-                TextAlign.Left, TextAlign.Justify -> op.origin.x
-                TextAlign.Center -> op.origin.x - boxWidth / 2.0
-                TextAlign.Right -> op.origin.x - boxWidth
-            }
+            val boxLeft =
+                when (op.style.align) {
+                    TextAlign.Left, TextAlign.Justify -> op.origin.x
+                    TextAlign.Center -> op.origin.x - boxWidth / 2.0
+                    TextAlign.Right -> op.origin.x - boxWidth
+                }
             layout.lines.forEachIndexed { index, line ->
                 if (line.text.isEmpty()) return@forEachIndexed
                 val lineX = boxLeft + TextLayout.alignOffset(op.style.align, line.width, boxWidth)
@@ -482,32 +543,40 @@ class SoftwareRasterizer(val supersample: Int = 2) : Rasterizer {
                     val coverage = clip[x, y]
                     if (coverage <= 0.0) continue
                     val index = y * deviceW + x
-                    buffer.pixels[index] = BlendMath.compositePacked(
-                        op.blendMode, op.color, buffer.pixels[index], coverage,
-                    )
+                    buffer.pixels[index] =
+                        BlendMath.compositePacked(
+                            op.blendMode,
+                            op.color,
+                            buffer.pixels[index],
+                            coverage,
+                        )
                 }
             }
         }
 
         private fun applyBackdrop(op: DrawOp.ApplyBackdropEffect) {
-            val region = op.bounds?.let { transform.mapRect(it) }
-                ?: Rect(0.0, 0.0, deviceW.toDouble(), deviceH.toDouble())
-            val effected = when (op.kind) {
-                BackdropEffectKind.Blur -> BufferEffects.gaussianBlur(
-                    buffer, abs(op.amount) * supersample / 2.0,
-                )
-                BackdropEffectKind.Sharpen -> BufferEffects.sharpen(buffer, op.amount)
-                BackdropEffectKind.ColorMatrix -> {
-                    val matrix = op.colorMatrix ?: return
-                    BufferEffects.colorMatrix(buffer, matrix)
+            val region =
+                op.bounds?.let { transform.mapRect(it) }
+                    ?: Rect(0.0, 0.0, deviceW.toDouble(), deviceH.toDouble())
+            val effected =
+                when (op.kind) {
+                    BackdropEffectKind.Blur ->
+                        BufferEffects.gaussianBlur(
+                            buffer,
+                            abs(op.amount) * supersample / 2.0,
+                        )
+                    BackdropEffectKind.Sharpen -> BufferEffects.sharpen(buffer, op.amount)
+                    BackdropEffectKind.ColorMatrix -> {
+                        val matrix = op.colorMatrix ?: return
+                        BufferEffects.colorMatrix(buffer, matrix)
+                    }
+                    BackdropEffectKind.BrightnessContrast ->
+                        BufferEffects.brightnessContrast(buffer, op.amount, 1.0)
+                    BackdropEffectKind.Saturation ->
+                        BufferEffects.saturation(buffer, op.amount)
+                    BackdropEffectKind.Vignette ->
+                        BufferEffects.vignette(buffer, op.amount)
                 }
-                BackdropEffectKind.BrightnessContrast ->
-                    BufferEffects.brightnessContrast(buffer, op.amount, 1.0)
-                BackdropEffectKind.Saturation ->
-                    BufferEffects.saturation(buffer, op.amount)
-                BackdropEffectKind.Vignette ->
-                    BufferEffects.vignette(buffer, op.amount)
-            }
             val x0 = max(0, floor(region.left).toInt())
             val x1 = min(deviceW - 1, ceil(region.right).toInt())
             val y0 = max(0, floor(region.top).toInt())
@@ -518,12 +587,14 @@ class SoftwareRasterizer(val supersample: Int = 2) : Rasterizer {
                     if (coverage <= 0.0) continue
                     val index = y * deviceW + x
                     val src = ArgbColor(effected.pixels[index])
-                    buffer.pixels[index] = if (coverage >= 1.0) {
-                        src.argb
-                    } else {
-                        ArgbColor(buffer.pixels[index])
-                            .lerpPremultiplied(src, coverage).argb
-                    }
+                    buffer.pixels[index] =
+                        if (coverage >= 1.0) {
+                            src.argb
+                        } else {
+                            ArgbColor(buffer.pixels[index])
+                                .lerpPremultiplied(src, coverage)
+                                .argb
+                        }
                 }
             }
         }
@@ -531,7 +602,9 @@ class SoftwareRasterizer(val supersample: Int = 2) : Rasterizer {
 }
 
 /** Wrapper counting renders and pixels; used by bench and cache tests. */
-class CountingRasterizer(private val delegate: Rasterizer) : Rasterizer {
+class CountingRasterizer(
+    private val delegate: Rasterizer,
+) : Rasterizer {
     /** Renders performed. */
     var renderCount: Int = 0
         private set
@@ -573,7 +646,12 @@ class CachingRasterizer(
         require(capacity > 0) { "capacity must be positive" }
     }
 
-    private data class Key(val hash: Long, val width: Int, val height: Int, val background: Int)
+    private data class Key(
+        val hash: Long,
+        val width: Int,
+        val height: Int,
+        val background: Int,
+    )
 
     private val cache = LinkedHashMap<Key, PixelBuffer>()
 

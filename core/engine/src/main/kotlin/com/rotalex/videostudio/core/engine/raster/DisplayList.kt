@@ -24,30 +24,42 @@ sealed interface DrawOp {
     /** Pushes transform+clip state. */
     data object Save : DrawOp {
         override fun bounds(): Rect? = null
+
         override fun opName(): String = "save"
     }
 
     /** Pops state pushed by [Save]. */
     data object Restore : DrawOp {
         override fun bounds(): Rect? = null
+
         override fun opName(): String = "restore"
     }
 
     /** Replaces the current transform. */
-    data class SetTransform(val transform: Transform) : DrawOp {
+    data class SetTransform(
+        val transform: Transform,
+    ) : DrawOp {
         override fun bounds(): Rect? = null
+
         override fun opName(): String = "setTransform"
     }
 
     /** Concatenates: current = current * [transform]. */
-    data class ConcatTransform(val transform: Transform) : DrawOp {
+    data class ConcatTransform(
+        val transform: Transform,
+    ) : DrawOp {
         override fun bounds(): Rect? = null
+
         override fun opName(): String = "concatTransform"
     }
 
     /** Clips to a rect. */
-    data class ClipRect(val rect: Rect, val op: ClipOp = ClipOp.Intersect) : DrawOp {
+    data class ClipRect(
+        val rect: Rect,
+        val op: ClipOp = ClipOp.Intersect,
+    ) : DrawOp {
         override fun bounds(): Rect = rect
+
         override fun opName(): String = "clipRect"
     }
 
@@ -59,6 +71,7 @@ sealed interface DrawOp {
         val op: ClipOp = ClipOp.Intersect,
     ) : DrawOp {
         override fun bounds(): Rect = rect
+
         override fun opName(): String = "clipRRect"
     }
 
@@ -69,6 +82,7 @@ sealed interface DrawOp {
         val op: ClipOp = ClipOp.Intersect,
     ) : DrawOp {
         override fun bounds(): Rect = path.bounds()
+
         override fun opName(): String = "clipPath"
     }
 
@@ -80,12 +94,17 @@ sealed interface DrawOp {
         val shadow: Shadow? = null,
     ) : DrawOp {
         override fun bounds(): Rect = inflateForShadow(path.bounds(), shadow)
+
         override fun opName(): String = "fillPath"
     }
 
     /** Strokes a path. */
-    data class StrokePath(val path: Path, val paint: Paint) : DrawOp {
+    data class StrokePath(
+        val path: Path,
+        val paint: Paint,
+    ) : DrawOp {
         override fun bounds(): Rect = path.bounds().inflate(paint.stroke.width)
+
         override fun opName(): String = "strokePath"
     }
 
@@ -96,12 +115,17 @@ sealed interface DrawOp {
         val shadow: Shadow? = null,
     ) : DrawOp {
         override fun bounds(): Rect = inflateForShadow(rect, shadow)
+
         override fun opName(): String = "fillRect"
     }
 
     /** Strokes a rect. */
-    data class StrokeRect(val rect: Rect, val paint: Paint) : DrawOp {
+    data class StrokeRect(
+        val rect: Rect,
+        val paint: Paint,
+    ) : DrawOp {
         override fun bounds(): Rect = rect.inflate(paint.stroke.width)
+
         override fun opName(): String = "strokeRect"
     }
 
@@ -114,6 +138,7 @@ sealed interface DrawOp {
         val shadow: Shadow? = null,
     ) : DrawOp {
         override fun bounds(): Rect = inflateForShadow(rect, shadow)
+
         override fun opName(): String = "fillRRect"
     }
 
@@ -125,6 +150,7 @@ sealed interface DrawOp {
         val paint: Paint,
     ) : DrawOp {
         override fun bounds(): Rect = rect.inflate(paint.stroke.width)
+
         override fun opName(): String = "strokeRRect"
     }
 
@@ -135,18 +161,29 @@ sealed interface DrawOp {
         val paint: Paint,
         val shadow: Shadow? = null,
     ) : DrawOp {
-        override fun bounds(): Rect = inflateForShadow(
-            Rect(center.x - radius, center.y - radius, center.x + radius, center.y + radius),
-            shadow,
-        )
+        override fun bounds(): Rect =
+            inflateForShadow(
+                Rect(center.x - radius, center.y - radius, center.x + radius, center.y + radius),
+                shadow,
+            )
+
         override fun opName(): String = "fillCircle"
     }
 
     /** Strokes a circle. */
-    data class StrokeCircle(val center: Vec2, val radius: Double, val paint: Paint) : DrawOp {
-        override fun bounds(): Rect = Rect(
-            center.x - radius, center.y - radius, center.x + radius, center.y + radius,
-        ).inflate(paint.stroke.width)
+    data class StrokeCircle(
+        val center: Vec2,
+        val radius: Double,
+        val paint: Paint,
+    ) : DrawOp {
+        override fun bounds(): Rect =
+            Rect(
+                center.x - radius,
+                center.y - radius,
+                center.x + radius,
+                center.y + radius,
+            ).inflate(paint.stroke.width)
+
         override fun opName(): String = "strokeCircle"
     }
 
@@ -157,9 +194,14 @@ sealed interface DrawOp {
         val radiusY: Double,
         val paint: Paint,
     ) : DrawOp {
-        override fun bounds(): Rect = Rect(
-            center.x - radiusX, center.y - radiusY, center.x + radiusX, center.y + radiusY,
-        ).inflate(paint.stroke.width)
+        override fun bounds(): Rect =
+            Rect(
+                center.x - radiusX,
+                center.y - radiusY,
+                center.x + radiusX,
+                center.y + radiusY,
+            ).inflate(paint.stroke.width)
+
         override fun opName(): String = "strokeEllipse"
     }
 
@@ -171,17 +213,23 @@ sealed interface DrawOp {
         val paint: Paint,
         val shadow: Shadow? = null,
     ) : DrawOp {
-        override fun bounds(): Rect = inflateForShadow(
-            Rect(center.x - radiusX, center.y - radiusY, center.x + radiusX, center.y + radiusY),
-            shadow,
-        )
+        override fun bounds(): Rect =
+            inflateForShadow(
+                Rect(center.x - radiusX, center.y - radiusY, center.x + radiusX, center.y + radiusY),
+                shadow,
+            )
+
         override fun opName(): String = "fillEllipse"
     }
 
     /** Draws a straight segment with stroke paint. */
-    data class DrawLine(val from: Vec2, val to: Vec2, val paint: Paint) : DrawOp {
-        override fun bounds(): Rect =
-            Rect.bounding(listOf(from, to)).inflate(paint.stroke.width)
+    data class DrawLine(
+        val from: Vec2,
+        val to: Vec2,
+        val paint: Paint,
+    ) : DrawOp {
+        override fun bounds(): Rect = Rect.bounding(listOf(from, to)).inflate(paint.stroke.width)
+
         override fun opName(): String = "drawLine"
     }
 
@@ -191,8 +239,8 @@ sealed interface DrawOp {
         val paint: Paint,
         val closed: Boolean = false,
     ) : DrawOp {
-        override fun bounds(): Rect =
-            Rect.bounding(points).inflate(paint.stroke.width)
+        override fun bounds(): Rect = Rect.bounding(points).inflate(paint.stroke.width)
+
         override fun opName(): String = "drawPolyline"
     }
 
@@ -210,13 +258,18 @@ sealed interface DrawOp {
         val shadow: Shadow? = null,
     ) : DrawOp {
         override fun bounds(): Rect = inflateForShadow(destRect, shadow)
+
         override fun opName(): String = "drawImage"
 
         override fun equals(other: Any?): Boolean =
-            other is DrawImage && image.contentEquals(other.image) &&
-                destRect == other.destRect && srcRect == other.srcRect &&
-                alpha == other.alpha && blendMode == other.blendMode &&
-                filterQuality == other.filterQuality && shadow == other.shadow
+            other is DrawImage &&
+                image.contentEquals(other.image) &&
+                destRect == other.destRect &&
+                srcRect == other.srcRect &&
+                alpha == other.alpha &&
+                blendMode == other.blendMode &&
+                filterQuality == other.filterQuality &&
+                shadow == other.shadow
 
         override fun hashCode(): Int {
             var result = image.checksum().hashCode()
@@ -244,11 +297,12 @@ sealed interface DrawOp {
         override fun bounds(): Rect {
             val layout = TextLayout.layout(text, style, maxWidth, maxLines)
             val width = maxWidth ?: layout.width
-            val left = when (style.align) {
-                TextAlign.Left, TextAlign.Justify -> origin.x
-                TextAlign.Center -> origin.x - width / 2.0
-                TextAlign.Right -> origin.x - width
-            }
+            val left =
+                when (style.align) {
+                    TextAlign.Left, TextAlign.Justify -> origin.x
+                    TextAlign.Center -> origin.x - width / 2.0
+                    TextAlign.Right -> origin.x - width
+                }
             return Rect(
                 left,
                 origin.y - style.fontSize,
@@ -256,6 +310,7 @@ sealed interface DrawOp {
                 origin.y - style.fontSize + layout.height,
             )
         }
+
         override fun opName(): String = "drawText"
     }
 
@@ -265,6 +320,7 @@ sealed interface DrawOp {
         val blendMode: BlendMode = BlendMode.Normal,
     ) : DrawOp {
         override fun bounds(): Rect? = null
+
         override fun opName(): String = "drawColor"
     }
 
@@ -279,12 +335,14 @@ sealed interface DrawOp {
         val blendMode: BlendMode = BlendMode.Normal,
     ) : DrawOp {
         override fun bounds(): Rect? = bounds
+
         override fun opName(): String = "beginAlphaLayer"
     }
 
     /** Ends the innermost [BeginAlphaLayer]. */
     data object EndAlphaLayer : DrawOp {
         override fun bounds(): Rect? = null
+
         override fun opName(): String = "endAlphaLayer"
     }
 
@@ -300,11 +358,14 @@ sealed interface DrawOp {
         val colorMatrix: ColorMatrix? = null,
     ) : DrawOp {
         override fun bounds(): Rect? = bounds
+
         override fun opName(): String = "applyBackdropEffect"
 
         override fun equals(other: Any?): Boolean =
-            other is ApplyBackdropEffect && kind == other.kind &&
-                amount == other.amount && bounds == other.bounds &&
+            other is ApplyBackdropEffect &&
+                kind == other.kind &&
+                amount == other.amount &&
+                bounds == other.bounds &&
                 colorMatrix == other.colorMatrix
 
         override fun hashCode(): Int {
@@ -316,21 +377,29 @@ sealed interface DrawOp {
     }
 }
 
-private fun inflateForShadow(rect: Rect, shadow: Shadow?): Rect {
+private fun inflateForShadow(
+    rect: Rect,
+    shadow: Shadow?,
+): Rect {
     if (shadow == null || rect.isEmpty()) return rect
     val shadowRect = rect.offset(shadow.offset).inflate(shadow.spread())
     return rect.union(shadowRect)
 }
 
 /** A validation problem in a display list, located by op index. */
-data class DisplayListError(val opIndex: Int, val message: String)
+data class DisplayListError(
+    val opIndex: Int,
+    val message: String,
+)
 
 /**
  * Immutable ordered op list. The unit of caching, hashing, benching and
  * tile partitioning; two lists with equal canonical form render identically
  * on any conforming rasterizer.
  */
-class DisplayList(val ops: List<DrawOp>) {
+class DisplayList(
+    val ops: List<DrawOp>,
+) {
     /** Number of ops. */
     val size: Int get() = ops.size
 
@@ -427,8 +496,13 @@ class DisplayList(val ops: List<DrawOp>) {
                     if (op.destRect.isEmpty()) err("drawImage destRect is empty")
                     if (op.alpha !in 0.0..1.0) err("drawImage alpha out of range")
                     val src = op.srcRect
-                    if (src != null && (src.left < 0.0 || src.top < 0.0 ||
-                            src.right > op.image.width || src.bottom > op.image.height)
+                    if (src != null &&
+                        (
+                            src.left < 0.0 ||
+                                src.top < 0.0 ||
+                                src.right > op.image.width ||
+                                src.bottom > op.image.height
+                        )
                     ) {
                         err("drawImage srcRect outside image")
                     }
@@ -499,12 +573,18 @@ class DisplayList(val ops: List<DrawOp>) {
         val kept = mutableListOf<DrawOp>()
         for (op in ops) {
             val b = op.bounds()
-            val isDrawing = op !is DrawOp.Save && op !is DrawOp.Restore &&
-                op !is DrawOp.SetTransform && op !is DrawOp.ConcatTransform &&
-                op !is DrawOp.ClipRect && op !is DrawOp.ClipRRect &&
-                op !is DrawOp.ClipPath && op !is DrawOp.BeginAlphaLayer &&
-                op !is DrawOp.EndAlphaLayer && op !is DrawOp.DrawColor &&
-                op !is DrawOp.ApplyBackdropEffect
+            val isDrawing =
+                op !is DrawOp.Save &&
+                    op !is DrawOp.Restore &&
+                    op !is DrawOp.SetTransform &&
+                    op !is DrawOp.ConcatTransform &&
+                    op !is DrawOp.ClipRect &&
+                    op !is DrawOp.ClipRRect &&
+                    op !is DrawOp.ClipPath &&
+                    op !is DrawOp.BeginAlphaLayer &&
+                    op !is DrawOp.EndAlphaLayer &&
+                    op !is DrawOp.DrawColor &&
+                    op !is DrawOp.ApplyBackdropEffect
             if (viewport != null && isDrawing && b != null && !b.intersects(viewport)) {
                 continue
             }
@@ -526,8 +606,7 @@ class DisplayList(val ops: List<DrawOp>) {
     /** This list followed by [other]. */
     operator fun plus(other: DisplayList): DisplayList = DisplayList(ops + other.ops)
 
-    override fun equals(other: Any?): Boolean =
-        other is DisplayList && ops == other.ops
+    override fun equals(other: Any?): Boolean = other is DisplayList && ops == other.ops
 
     override fun hashCode(): Int = ops.hashCode()
 
@@ -550,28 +629,30 @@ private fun fmt(value: Double): String {
     return scaled.toString()
 }
 
-private fun fmtRect(rect: Rect): String =
-    "[${fmt(rect.left)},${fmt(rect.top)},${fmt(rect.right)},${fmt(rect.bottom)}]"
+private fun fmtRect(rect: Rect): String = "[${fmt(rect.left)},${fmt(rect.top)},${fmt(rect.right)},${fmt(rect.bottom)}]"
 
 private fun fmtVec(v: Vec2): String = "(${fmt(v.x)},${fmt(v.y)})"
 
-private fun fmtBrush(brush: Brush): String = when (brush) {
-    is Brush.Solid -> "solid${brush.color.toHexString()}"
-    is Brush.LinearGradient -> "linear${fmtVec(brush.start)}->${fmtVec(brush.end)}" +
-        brush.stops.joinToString(",", "[", "]") { "${fmt(it.offset)}:${it.color.toHexString()}" } +
-        brush.tileMode.name
-    is Brush.RadialGradient -> "radial${fmtVec(brush.center)}r=${fmt(brush.radius)}" +
-        brush.stops.joinToString(",", "[", "]") { "${fmt(it.offset)}:${it.color.toHexString()}" } +
-        brush.tileMode.name
-    is Brush.SweepGradient -> "sweep${fmtVec(brush.center)}a=${fmt(brush.startAngle)}" +
-        brush.stops.joinToString(",", "[", "]") { "${fmt(it.offset)}:${it.color.toHexString()}" }
-    is Brush.Pattern -> "pattern${brush.image.width}x${brush.image.height}#${brush.image.checksum()}"
-    is Brush.AlphaBrush -> "alpha(${fmt(brush.factor)},${fmtBrush(brush.inner)})"
-    is Brush.TransformedBrush -> "xform(${fmtTransform(brush.transform)},${fmtBrush(brush.inner)})"
-}
+private fun fmtBrush(brush: Brush): String =
+    when (brush) {
+        is Brush.Solid -> "solid${brush.color.toHexString()}"
+        is Brush.LinearGradient ->
+            "linear${fmtVec(brush.start)}->${fmtVec(brush.end)}" +
+                brush.stops.joinToString(",", "[", "]") { "${fmt(it.offset)}:${it.color.toHexString()}" } +
+                brush.tileMode.name
+        is Brush.RadialGradient ->
+            "radial${fmtVec(brush.center)}r=${fmt(brush.radius)}" +
+                brush.stops.joinToString(",", "[", "]") { "${fmt(it.offset)}:${it.color.toHexString()}" } +
+                brush.tileMode.name
+        is Brush.SweepGradient ->
+            "sweep${fmtVec(brush.center)}a=${fmt(brush.startAngle)}" +
+                brush.stops.joinToString(",", "[", "]") { "${fmt(it.offset)}:${it.color.toHexString()}" }
+        is Brush.Pattern -> "pattern${brush.image.width}x${brush.image.height}#${brush.image.checksum()}"
+        is Brush.AlphaBrush -> "alpha(${fmt(brush.factor)},${fmtBrush(brush.inner)})"
+        is Brush.TransformedBrush -> "xform(${fmtTransform(brush.transform)},${fmtBrush(brush.inner)})"
+    }
 
-private fun fmtTransform(t: Transform): String =
-    "(${fmt(t.a)},${fmt(t.b)},${fmt(t.c)},${fmt(t.d)},${fmt(t.e)},${fmt(t.f)})"
+private fun fmtTransform(t: Transform): String = "(${fmt(t.a)},${fmt(t.b)},${fmt(t.c)},${fmt(t.d)},${fmt(t.e)},${fmt(t.f)})"
 
 private fun fmtPaint(paint: Paint): String =
     "${fmtBrush(paint.brush)} style=${paint.style} alpha=${fmt(paint.alpha)} " +
@@ -579,62 +660,64 @@ private fun fmtPaint(paint: Paint): String =
         "cap=${paint.stroke.cap} join=${paint.stroke.join} " +
         "dash=${paint.stroke.dashPattern.joinToString(",") { fmt(it) }}"
 
-private fun fmtPath(path: Path): String = path.commands.joinToString(";") { cmd ->
-    when (cmd) {
-        is PathCommand.MoveTo -> "M${fmtVec(cmd.point)}"
-        is PathCommand.LineTo -> "L${fmtVec(cmd.point)}"
-        is PathCommand.QuadTo -> "Q${fmtVec(cmd.control)}${fmtVec(cmd.end)}"
-        is PathCommand.CubicTo -> "C${fmtVec(cmd.control1)}${fmtVec(cmd.control2)}${fmtVec(cmd.end)}"
-        is PathCommand.ArcTo ->
-            "A${fmtVec(cmd.center)}r=${fmt(cmd.radius)}a=${fmt(cmd.startAngle)}s=${fmt(cmd.sweepAngle)}"
-        PathCommand.Close -> "Z"
+private fun fmtPath(path: Path): String =
+    path.commands.joinToString(";") { cmd ->
+        when (cmd) {
+            is PathCommand.MoveTo -> "M${fmtVec(cmd.point)}"
+            is PathCommand.LineTo -> "L${fmtVec(cmd.point)}"
+            is PathCommand.QuadTo -> "Q${fmtVec(cmd.control)}${fmtVec(cmd.end)}"
+            is PathCommand.CubicTo -> "C${fmtVec(cmd.control1)}${fmtVec(cmd.control2)}${fmtVec(cmd.end)}"
+            is PathCommand.ArcTo ->
+                "A${fmtVec(cmd.center)}r=${fmt(cmd.radius)}a=${fmt(cmd.startAngle)}s=${fmt(cmd.sweepAngle)}"
+            PathCommand.Close -> "Z"
+        }
     }
-}
 
 private fun fmtShadow(shadow: Shadow?): String =
     if (shadow == null) "" else " shadow=${fmtVec(shadow.offset)} blur=${fmt(shadow.blurRadius)} ${shadow.color.toHexString()}"
 
-private fun describeOp(op: DrawOp): String = when (op) {
-    DrawOp.Save -> ""
-    DrawOp.Restore -> ""
-    DrawOp.EndAlphaLayer -> ""
-    is DrawOp.SetTransform -> fmtTransform(op.transform)
-    is DrawOp.ConcatTransform -> fmtTransform(op.transform)
-    is DrawOp.ClipRect -> "${fmtRect(op.rect)} ${op.op}"
-    is DrawOp.ClipRRect -> "${fmtRect(op.rect)} r=(${fmt(op.radiusX)},${fmt(op.radiusY)}) ${op.op}"
-    is DrawOp.ClipPath -> "${fmtPath(op.path)} ${op.rule} ${op.op}"
-    is DrawOp.FillPath -> "${fmtPath(op.path)} ${op.rule} ${fmtPaint(op.paint)}${fmtShadow(op.shadow)}"
-    is DrawOp.StrokePath -> "${fmtPath(op.path)} ${fmtPaint(op.paint)}"
-    is DrawOp.FillRect -> "${fmtRect(op.rect)} ${fmtPaint(op.paint)}${fmtShadow(op.shadow)}"
-    is DrawOp.StrokeRect -> "${fmtRect(op.rect)} ${fmtPaint(op.paint)}"
-    is DrawOp.FillRRect ->
-        "${fmtRect(op.rect)} r=(${fmt(op.radiusX)},${fmt(op.radiusY)}) ${fmtPaint(op.paint)}${fmtShadow(op.shadow)}"
-    is DrawOp.StrokeRRect ->
-        "${fmtRect(op.rect)} r=(${fmt(op.radiusX)},${fmt(op.radiusY)}) ${fmtPaint(op.paint)}"
-    is DrawOp.FillCircle ->
-        "${fmtVec(op.center)} r=${fmt(op.radius)} ${fmtPaint(op.paint)}${fmtShadow(op.shadow)}"
-    is DrawOp.StrokeCircle -> "${fmtVec(op.center)} r=${fmt(op.radius)} ${fmtPaint(op.paint)}"
-    is DrawOp.FillEllipse ->
-        "${fmtVec(op.center)} r=(${fmt(op.radiusX)},${fmt(op.radiusY)}) ${fmtPaint(op.paint)}${fmtShadow(op.shadow)}"
-    is DrawOp.StrokeEllipse ->
-        "${fmtVec(op.center)} r=(${fmt(op.radiusX)},${fmt(op.radiusY)}) ${fmtPaint(op.paint)}"
-    is DrawOp.DrawLine -> "${fmtVec(op.from)}->${fmtVec(op.to)} ${fmtPaint(op.paint)}"
-    is DrawOp.DrawPolyline ->
-        op.points.joinToString(",") { fmtVec(it) } + " closed=${op.closed} " + fmtPaint(op.paint)
-    is DrawOp.DrawImage ->
-        "img${op.image.width}x${op.image.height}#${op.image.checksum()} dst=${fmtRect(op.destRect)} " +
-            "src=${op.srcRect?.let { fmtRect(it) } ?: "all"} alpha=${fmt(op.alpha)} " +
-            "blend=${op.blendMode} filter=${op.filterQuality}${fmtShadow(op.shadow)}"
-    is DrawOp.DrawText ->
-        "\"${op.text.replace("\n", "\\n")}\" at=${fmtVec(op.origin)} size=${fmt(op.style.fontSize)} " +
-            "family=${op.style.fontFamily} weight=${op.style.weight} align=${op.style.align} " +
-            "maxW=${op.maxWidth?.let { fmt(it) } ?: "-"} maxLines=${op.maxLines} ${fmtPaint(op.paint)}"
-    is DrawOp.DrawColor -> "${op.color.toHexString()} ${op.blendMode}"
-    is DrawOp.BeginAlphaLayer ->
-        "bounds=${op.bounds?.let { fmtRect(it) } ?: "full"} alpha=${fmt(op.alpha)} blend=${op.blendMode}"
-    is DrawOp.ApplyBackdropEffect ->
-        "${op.kind} amount=${fmt(op.amount)} bounds=${op.bounds?.let { fmtRect(it) } ?: "clip"}"
-}
+private fun describeOp(op: DrawOp): String =
+    when (op) {
+        DrawOp.Save -> ""
+        DrawOp.Restore -> ""
+        DrawOp.EndAlphaLayer -> ""
+        is DrawOp.SetTransform -> fmtTransform(op.transform)
+        is DrawOp.ConcatTransform -> fmtTransform(op.transform)
+        is DrawOp.ClipRect -> "${fmtRect(op.rect)} ${op.op}"
+        is DrawOp.ClipRRect -> "${fmtRect(op.rect)} r=(${fmt(op.radiusX)},${fmt(op.radiusY)}) ${op.op}"
+        is DrawOp.ClipPath -> "${fmtPath(op.path)} ${op.rule} ${op.op}"
+        is DrawOp.FillPath -> "${fmtPath(op.path)} ${op.rule} ${fmtPaint(op.paint)}${fmtShadow(op.shadow)}"
+        is DrawOp.StrokePath -> "${fmtPath(op.path)} ${fmtPaint(op.paint)}"
+        is DrawOp.FillRect -> "${fmtRect(op.rect)} ${fmtPaint(op.paint)}${fmtShadow(op.shadow)}"
+        is DrawOp.StrokeRect -> "${fmtRect(op.rect)} ${fmtPaint(op.paint)}"
+        is DrawOp.FillRRect ->
+            "${fmtRect(op.rect)} r=(${fmt(op.radiusX)},${fmt(op.radiusY)}) ${fmtPaint(op.paint)}${fmtShadow(op.shadow)}"
+        is DrawOp.StrokeRRect ->
+            "${fmtRect(op.rect)} r=(${fmt(op.radiusX)},${fmt(op.radiusY)}) ${fmtPaint(op.paint)}"
+        is DrawOp.FillCircle ->
+            "${fmtVec(op.center)} r=${fmt(op.radius)} ${fmtPaint(op.paint)}${fmtShadow(op.shadow)}"
+        is DrawOp.StrokeCircle -> "${fmtVec(op.center)} r=${fmt(op.radius)} ${fmtPaint(op.paint)}"
+        is DrawOp.FillEllipse ->
+            "${fmtVec(op.center)} r=(${fmt(op.radiusX)},${fmt(op.radiusY)}) ${fmtPaint(op.paint)}${fmtShadow(op.shadow)}"
+        is DrawOp.StrokeEllipse ->
+            "${fmtVec(op.center)} r=(${fmt(op.radiusX)},${fmt(op.radiusY)}) ${fmtPaint(op.paint)}"
+        is DrawOp.DrawLine -> "${fmtVec(op.from)}->${fmtVec(op.to)} ${fmtPaint(op.paint)}"
+        is DrawOp.DrawPolyline ->
+            op.points.joinToString(",") { fmtVec(it) } + " closed=${op.closed} " + fmtPaint(op.paint)
+        is DrawOp.DrawImage ->
+            "img${op.image.width}x${op.image.height}#${op.image.checksum()} dst=${fmtRect(op.destRect)} " +
+                "src=${op.srcRect?.let { fmtRect(it) } ?: "all"} alpha=${fmt(op.alpha)} " +
+                "blend=${op.blendMode} filter=${op.filterQuality}${fmtShadow(op.shadow)}"
+        is DrawOp.DrawText ->
+            "\"${op.text.replace("\n", "\\n")}\" at=${fmtVec(op.origin)} size=${fmt(op.style.fontSize)} " +
+                "family=${op.style.fontFamily} weight=${op.style.weight} align=${op.style.align} " +
+                "maxW=${op.maxWidth?.let { fmt(it) } ?: "-"} maxLines=${op.maxLines} ${fmtPaint(op.paint)}"
+        is DrawOp.DrawColor -> "${op.color.toHexString()} ${op.blendMode}"
+        is DrawOp.BeginAlphaLayer ->
+            "bounds=${op.bounds?.let { fmtRect(it) } ?: "full"} alpha=${fmt(op.alpha)} blend=${op.blendMode}"
+        is DrawOp.ApplyBackdropEffect ->
+            "${op.kind} amount=${fmt(op.amount)} bounds=${op.bounds?.let { fmtRect(it) } ?: "clip"}"
+    }
 
 /** DSL builder mirroring the op set; tracks nesting for early errors. */
 class DisplayListBuilder {
@@ -650,82 +733,121 @@ class DisplayListBuilder {
     fun restore(): DisplayListBuilder = op(DrawOp.Restore)
 
     /** Runs [block] inside save/restore. */
-    fun withSave(block: DisplayListBuilder.() -> Unit): DisplayListBuilder = apply {
-        save()
-        block()
-        restore()
-    }
+    fun withSave(block: DisplayListBuilder.() -> Unit): DisplayListBuilder =
+        apply {
+            save()
+            block()
+            restore()
+        }
 
     /** Sets the transform. */
-    fun setTransform(transform: Transform): DisplayListBuilder =
-        op(DrawOp.SetTransform(transform))
+    fun setTransform(transform: Transform): DisplayListBuilder = op(DrawOp.SetTransform(transform))
 
     /** Concatenates a transform. */
-    fun concat(transform: Transform): DisplayListBuilder =
-        op(DrawOp.ConcatTransform(transform))
+    fun concat(transform: Transform): DisplayListBuilder = op(DrawOp.ConcatTransform(transform))
 
     /** Translates. */
-    fun translate(dx: Double, dy: Double): DisplayListBuilder =
-        concat(Transform.translate(dx, dy))
+    fun translate(
+        dx: Double,
+        dy: Double,
+    ): DisplayListBuilder = concat(Transform.translate(dx, dy))
 
     /** Scales. */
-    fun scale(sx: Double, sy: Double): DisplayListBuilder =
-        concat(Transform.scale(sx, sy))
+    fun scale(
+        sx: Double,
+        sy: Double,
+    ): DisplayListBuilder = concat(Transform.scale(sx, sy))
 
     /** Rotates (radians). */
     fun rotate(radians: Double): DisplayListBuilder = concat(Transform.rotate(radians))
 
     /** Clips to a rect. */
-    fun clipRect(rect: Rect, op: ClipOp = ClipOp.Intersect): DisplayListBuilder =
-        op(DrawOp.ClipRect(rect, op))
+    fun clipRect(
+        rect: Rect,
+        op: ClipOp = ClipOp.Intersect,
+    ): DisplayListBuilder = op(DrawOp.ClipRect(rect, op))
 
     /** Clips to a path. */
-    fun clipPath(path: Path, rule: FillRule = FillRule.NonZero): DisplayListBuilder =
-        op(DrawOp.ClipPath(path, rule))
+    fun clipPath(
+        path: Path,
+        rule: FillRule = FillRule.NonZero,
+    ): DisplayListBuilder = op(DrawOp.ClipPath(path, rule))
 
     /** Fills a path. */
-    fun fillPath(path: Path, paint: Paint, shadow: Shadow? = null): DisplayListBuilder =
-        op(DrawOp.FillPath(path, paint, shadow = shadow))
+    fun fillPath(
+        path: Path,
+        paint: Paint,
+        shadow: Shadow? = null,
+    ): DisplayListBuilder = op(DrawOp.FillPath(path, paint, shadow = shadow))
 
     /** Strokes a path. */
-    fun strokePath(path: Path, paint: Paint): DisplayListBuilder =
-        op(DrawOp.StrokePath(path, paint))
+    fun strokePath(
+        path: Path,
+        paint: Paint,
+    ): DisplayListBuilder = op(DrawOp.StrokePath(path, paint))
 
     /** Fills a rect with a color. */
-    fun fillRect(rect: Rect, color: ArgbColor): DisplayListBuilder =
-        op(DrawOp.FillRect(rect, Paint.fill(color)))
+    fun fillRect(
+        rect: Rect,
+        color: ArgbColor,
+    ): DisplayListBuilder = op(DrawOp.FillRect(rect, Paint.fill(color)))
 
     /** Fills a rect with a paint. */
-    fun fillRect(rect: Rect, paint: Paint, shadow: Shadow? = null): DisplayListBuilder =
-        op(DrawOp.FillRect(rect, paint, shadow))
+    fun fillRect(
+        rect: Rect,
+        paint: Paint,
+        shadow: Shadow? = null,
+    ): DisplayListBuilder = op(DrawOp.FillRect(rect, paint, shadow))
 
     /** Fills a rounded rect. */
-    fun fillRRect(rect: Rect, radius: Double, paint: Paint, shadow: Shadow? = null): DisplayListBuilder =
-        op(DrawOp.FillRRect(rect, radius, radius, paint, shadow))
+    fun fillRRect(
+        rect: Rect,
+        radius: Double,
+        paint: Paint,
+        shadow: Shadow? = null,
+    ): DisplayListBuilder = op(DrawOp.FillRRect(rect, radius, radius, paint, shadow))
 
     /** Strokes a rounded rect. */
-    fun strokeRRect(rect: Rect, radius: Double, paint: Paint): DisplayListBuilder =
-        op(DrawOp.StrokeRRect(rect, radius, radius, paint))
+    fun strokeRRect(
+        rect: Rect,
+        radius: Double,
+        paint: Paint,
+    ): DisplayListBuilder = op(DrawOp.StrokeRRect(rect, radius, radius, paint))
 
     /** Fills a circle. */
-    fun fillCircle(center: Vec2, radius: Double, paint: Paint): DisplayListBuilder =
-        op(DrawOp.FillCircle(center, radius, paint))
+    fun fillCircle(
+        center: Vec2,
+        radius: Double,
+        paint: Paint,
+    ): DisplayListBuilder = op(DrawOp.FillCircle(center, radius, paint))
 
     /** Draws a line. */
-    fun line(from: Vec2, to: Vec2, paint: Paint): DisplayListBuilder =
-        op(DrawOp.DrawLine(from, to, paint))
+    fun line(
+        from: Vec2,
+        to: Vec2,
+        paint: Paint,
+    ): DisplayListBuilder = op(DrawOp.DrawLine(from, to, paint))
 
     /** Draws an image into [dest]. */
-    fun image(image: PixelBuffer, dest: Rect, alpha: Double = 1.0): DisplayListBuilder =
-        op(DrawOp.DrawImage(image, dest, alpha = alpha))
+    fun image(
+        image: PixelBuffer,
+        dest: Rect,
+        alpha: Double = 1.0,
+    ): DisplayListBuilder = op(DrawOp.DrawImage(image, dest, alpha = alpha))
 
     /** Draws text at a baseline origin. */
-    fun text(text: String, origin: Vec2, style: TextStyle, paint: Paint): DisplayListBuilder =
-        op(DrawOp.DrawText(text, origin, style, paint))
+    fun text(
+        text: String,
+        origin: Vec2,
+        style: TextStyle,
+        paint: Paint,
+    ): DisplayListBuilder = op(DrawOp.DrawText(text, origin, style, paint))
 
     /** Fills the clip with a color. */
-    fun drawColor(color: ArgbColor, blendMode: BlendMode = BlendMode.Normal): DisplayListBuilder =
-        op(DrawOp.DrawColor(color, blendMode))
+    fun drawColor(
+        color: ArgbColor,
+        blendMode: BlendMode = BlendMode.Normal,
+    ): DisplayListBuilder = op(DrawOp.DrawColor(color, blendMode))
 
     /** Runs [block] inside an alpha layer. */
     fun alphaLayer(
@@ -733,11 +855,12 @@ class DisplayListBuilder {
         blendMode: BlendMode = BlendMode.Normal,
         bounds: Rect? = null,
         block: DisplayListBuilder.() -> Unit,
-    ): DisplayListBuilder = apply {
-        op(DrawOp.BeginAlphaLayer(bounds, alpha, blendMode))
-        block()
-        op(DrawOp.EndAlphaLayer)
-    }
+    ): DisplayListBuilder =
+        apply {
+            op(DrawOp.BeginAlphaLayer(bounds, alpha, blendMode))
+            block()
+            op(DrawOp.EndAlphaLayer)
+        }
 
     /** Number of ops so far. */
     fun opCount(): Int = ops.size

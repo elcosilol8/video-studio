@@ -12,9 +12,10 @@ package com.rotalex.videostudio.core.engine.assets2
  * fit in a Long are returned as Long so timestamps survive round-trips.
  */
 object MiniJson {
-
-    class ParseException(message: String, val position: Int) :
-        Exception("$message at position $position")
+    class ParseException(
+        message: String,
+        val position: Int,
+    ) : Exception("$message at position $position")
 
     fun parse(text: String): Any? {
         val parser = Parser(text)
@@ -25,11 +26,12 @@ object MiniJson {
         return value
     }
 
-    fun parseOrNull(text: String): Any? = try {
-        parse(text)
-    } catch (e: ParseException) {
-        null
-    }
+    fun parseOrNull(text: String): Any? =
+        try {
+            parse(text)
+        } catch (e: ParseException) {
+            null
+        }
 
     /** Deterministic writer: object keys sorted, no insignificant spaces. */
     fun write(value: Any?): String {
@@ -39,13 +41,19 @@ object MiniJson {
     }
 
     /** Pretty writer with two-space indent, keys sorted. */
-    fun writePretty(value: Any?, indent: String = "  "): String {
+    fun writePretty(
+        value: Any?,
+        indent: String = "  ",
+    ): String {
         val sb = StringBuilder()
         writePrettyValue(sb, value, indent, 0)
         return sb.toString()
     }
 
-    private fun writeValue(sb: StringBuilder, value: Any?) {
+    private fun writeValue(
+        sb: StringBuilder,
+        value: Any?,
+    ) {
         when (value) {
             null -> sb.append("null")
             is Boolean -> sb.append(if (value) "true" else "false")
@@ -77,7 +85,12 @@ object MiniJson {
         }
     }
 
-    private fun writePrettyValue(sb: StringBuilder, value: Any?, indent: String, depth: Int) {
+    private fun writePrettyValue(
+        sb: StringBuilder,
+        value: Any?,
+        indent: String,
+        depth: Int,
+    ) {
         when (value) {
             is Map<*, *> -> {
                 if (value.isEmpty()) {
@@ -120,7 +133,10 @@ object MiniJson {
         }
     }
 
-    private fun writeDouble(sb: StringBuilder, value: Double) {
+    private fun writeDouble(
+        sb: StringBuilder,
+        value: Double,
+    ) {
         require(value.isFinite()) { "cannot write non-finite number to JSON" }
         if (value == value.toLong().toDouble() && kotlin.math.abs(value) < 1e15) {
             sb.append(value.toLong().toString())
@@ -129,7 +145,10 @@ object MiniJson {
         }
     }
 
-    private fun writeString(sb: StringBuilder, text: String) {
+    private fun writeString(
+        sb: StringBuilder,
+        text: String,
+    ) {
         sb.append('"')
         for (ch in text) {
             when (ch) {
@@ -153,7 +172,9 @@ object MiniJson {
         sb.append('"')
     }
 
-    private class Parser(private val text: String) {
+    private class Parser(
+        private val text: String,
+    ) {
         var pos: Int = 0
             private set
 
@@ -181,7 +202,10 @@ object MiniJson {
             }
         }
 
-        private fun parseLiteral(word: String, value: Any?): Any? {
+        private fun parseLiteral(
+            word: String,
+            value: Any?,
+        ): Any? {
             if (!text.startsWith(word, pos)) fail("invalid literal")
             pos += word.length
             return value
@@ -272,8 +296,10 @@ object MiniJson {
         private fun parseUnicodeEscape(): String {
             val first = parseHex4()
             // Surrogate pair: high surrogate followed by \uDC00-\uDFFF.
-            if (first in 0xD800..0xDBFF && pos + 1 < text.length &&
-                text[pos] == '\\' && text[pos + 1] == 'u'
+            if (first in 0xD800..0xDBFF &&
+                pos + 1 < text.length &&
+                text[pos] == '\\' &&
+                text[pos + 1] == 'u'
             ) {
                 val saved = pos
                 pos += 2
@@ -338,26 +364,27 @@ fun Any?.asJsonObject(): Map<String, Any?>? = this as? Map<String, Any?>
 
 fun Map<String, Any?>.jsonString(key: String): String? = this[key] as? String
 
-fun Map<String, Any?>.jsonLong(key: String): Long? = when (val v = this[key]) {
-    is Long -> v
-    is Int -> v.toLong()
-    is Double -> v.toLong()
-    is String -> v.toLongOrNull()
-    else -> null
-}
+fun Map<String, Any?>.jsonLong(key: String): Long? =
+    when (val v = this[key]) {
+        is Long -> v
+        is Int -> v.toLong()
+        is Double -> v.toLong()
+        is String -> v.toLongOrNull()
+        else -> null
+    }
 
-fun Map<String, Any?>.jsonDouble(key: String): Double? = when (val v = this[key]) {
-    is Double -> v
-    is Long -> v.toDouble()
-    is Int -> v.toDouble()
-    is String -> v.toDoubleOrNull()
-    else -> null
-}
+fun Map<String, Any?>.jsonDouble(key: String): Double? =
+    when (val v = this[key]) {
+        is Double -> v
+        is Long -> v.toDouble()
+        is Int -> v.toDouble()
+        is String -> v.toDoubleOrNull()
+        else -> null
+    }
 
 fun Map<String, Any?>.jsonBoolean(key: String): Boolean? = this[key] as? Boolean
 
-fun Map<String, Any?>.jsonStringList(key: String): List<String> =
-    (this[key] as? List<*>)?.mapNotNull { it as? String } ?: emptyList()
+fun Map<String, Any?>.jsonStringList(key: String): List<String> = (this[key] as? List<*>)?.mapNotNull { it as? String } ?: emptyList()
 
 fun Map<String, Any?>.jsonObjectList(key: String): List<Map<String, Any?>> =
     (this[key] as? List<*>)?.mapNotNull { it.asJsonObject() } ?: emptyList()
@@ -370,37 +397,38 @@ fun Map<String, Any?>.jsonObjectList(key: String): List<Map<String, Any?>> =
 object AssetSnapshotCodec {
     const val SCHEMA_VERSION: Int = 1
 
-    fun assetToJson(asset: AssetRecord): Map<String, Any?> = linkedMapOf(
-        "id" to asset.id.value,
-        "accountId" to asset.accountId,
-        "name" to asset.name,
-        "kind" to asset.kind.name,
-        "mime" to asset.mime.toString(),
-        "sizeBytes" to asset.sizeBytes,
-        "hash" to asset.hash.hex,
-        "status" to asset.status.name,
-        "source" to asset.source.name,
-        "visibility" to asset.visibility.name,
-        "role" to asset.role.name,
-        "parentId" to asset.parentId?.value,
-        "ownerId" to asset.ownerId,
-        "description" to asset.description,
-        "tags" to asset.tags.sorted(),
-        "collectionIds" to asset.collectionIds.map { it.value }.sorted(),
-        "projectIds" to asset.projectIds.sorted(),
-        "licenseId" to asset.licenseId?.value,
-        "durationMs" to asset.durationMs,
-        "width" to asset.dimensions?.width,
-        "height" to asset.dimensions?.height,
-        "createdAtMs" to asset.createdAtMs,
-        "updatedAtMs" to asset.updatedAtMs,
-        "lastAccessedAtMs" to asset.lastAccessedAtMs,
-        "accessCount" to asset.accessCount,
-        "pinned" to asset.pinned,
-        "legalHold" to asset.legalHold,
-        "metadata" to asset.metadata,
-        "version" to asset.version
-    )
+    fun assetToJson(asset: AssetRecord): Map<String, Any?> =
+        linkedMapOf(
+            "id" to asset.id.value,
+            "accountId" to asset.accountId,
+            "name" to asset.name,
+            "kind" to asset.kind.name,
+            "mime" to asset.mime.toString(),
+            "sizeBytes" to asset.sizeBytes,
+            "hash" to asset.hash.hex,
+            "status" to asset.status.name,
+            "source" to asset.source.name,
+            "visibility" to asset.visibility.name,
+            "role" to asset.role.name,
+            "parentId" to asset.parentId?.value,
+            "ownerId" to asset.ownerId,
+            "description" to asset.description,
+            "tags" to asset.tags.sorted(),
+            "collectionIds" to asset.collectionIds.map { it.value }.sorted(),
+            "projectIds" to asset.projectIds.sorted(),
+            "licenseId" to asset.licenseId?.value,
+            "durationMs" to asset.durationMs,
+            "width" to asset.dimensions?.width,
+            "height" to asset.dimensions?.height,
+            "createdAtMs" to asset.createdAtMs,
+            "updatedAtMs" to asset.updatedAtMs,
+            "lastAccessedAtMs" to asset.lastAccessedAtMs,
+            "accessCount" to asset.accessCount,
+            "pinned" to asset.pinned,
+            "legalHold" to asset.legalHold,
+            "metadata" to asset.metadata,
+            "version" to asset.version,
+        )
 
     fun assetFromJson(json: Map<String, Any?>): AssetResult<AssetRecord> {
         fun missing(field: String): AssetResult<AssetRecord> =
@@ -409,21 +437,26 @@ object AssetSnapshotCodec {
         val id = json.jsonString("id")?.takeIf { AssetId.isValid(it) } ?: return missing("id")
         val accountId = json.jsonString("accountId") ?: return missing("accountId")
         val name = json.jsonString("name") ?: return missing("name")
-        val kind = json.jsonString("kind")?.let {
-            runCatching { MediaKind.valueOf(it) }.getOrNull()
-        } ?: return missing("kind")
+        val kind =
+            json.jsonString("kind")?.let {
+                runCatching { MediaKind.valueOf(it) }.getOrNull()
+            } ?: return missing("kind")
         val mime = json.jsonString("mime")?.let { MimeType.parse(it) } ?: return missing("mime")
         val sizeBytes = json.jsonLong("sizeBytes") ?: return missing("sizeBytes")
-        val hash = json.jsonString("hash")?.takeIf { ContentHash.isValid(it) }
-            ?.let { ContentHash(it) } ?: return missing("hash")
+        val hash =
+            json
+                .jsonString("hash")
+                ?.takeIf { ContentHash.isValid(it) }
+                ?.let { ContentHash(it) } ?: return missing("hash")
         val createdAtMs = json.jsonLong("createdAtMs") ?: return missing("createdAtMs")
         val width = json.jsonLong("width")?.toInt()
         val height = json.jsonLong("height")?.toInt()
-        val dimensions = if (width != null && height != null && width > 0 && height > 0) {
-            Dimensions(width, height)
-        } else {
-            null
-        }
+        val dimensions =
+            if (width != null && height != null && width > 0 && height > 0) {
+                Dimensions(width, height)
+            } else {
+                null
+            }
         val metadata = LinkedHashMap<String, String>()
         json["metadata"].asJsonObject()?.forEach { (k, v) ->
             if (v is String) metadata[k] = v
@@ -441,16 +474,26 @@ object AssetSnapshotCodec {
                 source = enumOrDefault(json.jsonString("source"), AssetSource.UPLOAD),
                 visibility = enumOrDefault(json.jsonString("visibility"), AssetVisibility.TEAM),
                 role = enumOrDefault(json.jsonString("role"), AssetRole.ORIGINAL),
-                parentId = json.jsonString("parentId")?.takeIf { AssetId.isValid(it) }
-                    ?.let { AssetId(it) },
+                parentId =
+                    json
+                        .jsonString("parentId")
+                        ?.takeIf { AssetId.isValid(it) }
+                        ?.let { AssetId(it) },
                 ownerId = json.jsonString("ownerId") ?: "",
                 description = json.jsonString("description") ?: "",
                 tags = normalizeTags(json.jsonStringList("tags")),
-                collectionIds = json.jsonStringList("collectionIds")
-                    .filter { AssetId.isValid(it) }.map { CollectionId(it) }.toSet(),
+                collectionIds =
+                    json
+                        .jsonStringList("collectionIds")
+                        .filter { AssetId.isValid(it) }
+                        .map { CollectionId(it) }
+                        .toSet(),
                 projectIds = json.jsonStringList("projectIds").toSet(),
-                licenseId = json.jsonString("licenseId")?.takeIf { AssetId.isValid(it) }
-                    ?.let { LicenseId(it) },
+                licenseId =
+                    json
+                        .jsonString("licenseId")
+                        ?.takeIf { AssetId.isValid(it) }
+                        ?.let { LicenseId(it) },
                 durationMs = json.jsonLong("durationMs"),
                 dimensions = dimensions,
                 createdAtMs = createdAtMs,
@@ -460,77 +503,93 @@ object AssetSnapshotCodec {
                 pinned = json.jsonBoolean("pinned") ?: false,
                 legalHold = json.jsonBoolean("legalHold") ?: false,
                 metadata = metadata,
-                version = json.jsonLong("version") ?: 1
-            )
+                version = json.jsonLong("version") ?: 1,
+            ),
         )
     }
 
-    fun collectionToJson(collection: AssetCollection): Map<String, Any?> = linkedMapOf(
-        "id" to collection.id.value,
-        "accountId" to collection.accountId,
-        "name" to collection.name,
-        "parentId" to collection.parentId?.value,
-        "description" to collection.description,
-        "colorHex" to collection.colorHex,
-        "createdAtMs" to collection.createdAtMs,
-        "updatedAtMs" to collection.updatedAtMs,
-        "version" to collection.version
-    )
+    fun collectionToJson(collection: AssetCollection): Map<String, Any?> =
+        linkedMapOf(
+            "id" to collection.id.value,
+            "accountId" to collection.accountId,
+            "name" to collection.name,
+            "parentId" to collection.parentId?.value,
+            "description" to collection.description,
+            "colorHex" to collection.colorHex,
+            "createdAtMs" to collection.createdAtMs,
+            "updatedAtMs" to collection.updatedAtMs,
+            "version" to collection.version,
+        )
 
     fun collectionFromJson(json: Map<String, Any?>): AssetResult<AssetCollection> {
-        val id = json.jsonString("id")?.takeIf { AssetId.isValid(it) }
-            ?: return AssetResult.err(AssetErrorCode.PARSE_ERROR, "collection id missing")
-        val createdAtMs = json.jsonLong("createdAtMs")
-            ?: return AssetResult.err(AssetErrorCode.PARSE_ERROR, "collection createdAtMs missing")
+        val id =
+            json.jsonString("id")?.takeIf { AssetId.isValid(it) }
+                ?: return AssetResult.err(AssetErrorCode.PARSE_ERROR, "collection id missing")
+        val createdAtMs =
+            json.jsonLong("createdAtMs")
+                ?: return AssetResult.err(AssetErrorCode.PARSE_ERROR, "collection createdAtMs missing")
         return AssetResult.ok(
             AssetCollection(
                 id = CollectionId(id),
                 accountId = json.jsonString("accountId") ?: "",
                 name = json.jsonString("name") ?: "",
-                parentId = json.jsonString("parentId")?.takeIf { AssetId.isValid(it) }
-                    ?.let { CollectionId(it) },
+                parentId =
+                    json
+                        .jsonString("parentId")
+                        ?.takeIf { AssetId.isValid(it) }
+                        ?.let { CollectionId(it) },
                 description = json.jsonString("description") ?: "",
                 colorHex = json.jsonString("colorHex"),
                 createdAtMs = createdAtMs,
                 updatedAtMs = json.jsonLong("updatedAtMs") ?: createdAtMs,
-                version = json.jsonLong("version") ?: 1
-            )
+                version = json.jsonLong("version") ?: 1,
+            ),
         )
     }
 
     /** Exports a snapshot as a checksummed JSON document. */
-    fun export(snapshot: AssetCatalog.Snapshot, exportedAtMs: Long): String {
-        val payload: Map<String, Any?> = linkedMapOf(
-            "assets" to snapshot.assets.sortedBy { it.id.value }.map { assetToJson(it) },
-            "collections" to snapshot.collections.sortedBy { it.id.value }
-                .map { collectionToJson(it) }
-        )
+    fun export(
+        snapshot: AssetCatalog.Snapshot,
+        exportedAtMs: Long,
+    ): String {
+        val payload: Map<String, Any?> =
+            linkedMapOf(
+                "assets" to snapshot.assets.sortedBy { it.id.value }.map { assetToJson(it) },
+                "collections" to
+                    snapshot.collections
+                        .sortedBy { it.id.value }
+                        .map { collectionToJson(it) },
+            )
         val payloadJson = MiniJson.write(payload)
-        val document: Map<String, Any?> = linkedMapOf(
-            "schemaVersion" to SCHEMA_VERSION,
-            "exportedAtMs" to exportedAtMs,
-            "assetCount" to snapshot.assets.size,
-            "collectionCount" to snapshot.collections.size,
-            "checksumSha256" to Hashing.sha256Hex(payloadJson.toByteArray(Charsets.UTF_8)),
-            "payload" to payload
-        )
+        val document: Map<String, Any?> =
+            linkedMapOf(
+                "schemaVersion" to SCHEMA_VERSION,
+                "exportedAtMs" to exportedAtMs,
+                "assetCount" to snapshot.assets.size,
+                "collectionCount" to snapshot.collections.size,
+                "checksumSha256" to Hashing.sha256Hex(payloadJson.toByteArray(Charsets.UTF_8)),
+                "payload" to payload,
+            )
         return MiniJson.writePretty(document)
     }
 
     /** Imports a document produced by [export], verifying the checksum. */
     fun import(text: String): AssetResult<AssetCatalog.Snapshot> {
-        val root = MiniJson.parseOrNull(text).asJsonObject()
-            ?: return AssetResult.err(AssetErrorCode.PARSE_ERROR, "document is not a JSON object")
-        val schema = root.jsonLong("schemaVersion")
-            ?: return AssetResult.err(AssetErrorCode.PARSE_ERROR, "schemaVersion missing")
+        val root =
+            MiniJson.parseOrNull(text).asJsonObject()
+                ?: return AssetResult.err(AssetErrorCode.PARSE_ERROR, "document is not a JSON object")
+        val schema =
+            root.jsonLong("schemaVersion")
+                ?: return AssetResult.err(AssetErrorCode.PARSE_ERROR, "schemaVersion missing")
         if (schema != SCHEMA_VERSION.toLong()) {
             return AssetResult.err(
                 AssetErrorCode.PARSE_ERROR,
-                "unsupported schema version $schema (expected $SCHEMA_VERSION)"
+                "unsupported schema version $schema (expected $SCHEMA_VERSION)",
             )
         }
-        val payload = root["payload"].asJsonObject()
-            ?: return AssetResult.err(AssetErrorCode.PARSE_ERROR, "payload missing")
+        val payload =
+            root["payload"].asJsonObject()
+                ?: return AssetResult.err(AssetErrorCode.PARSE_ERROR, "payload missing")
         val expectedChecksum = root.jsonString("checksumSha256")
         if (expectedChecksum != null) {
             val actual = Hashing.sha256Hex(MiniJson.write(payload).toByteArray(Charsets.UTF_8))
@@ -557,13 +616,16 @@ object AssetSnapshotCodec {
             return AssetResult.err(
                 AssetErrorCode.CORRUPT_DATA,
                 "duplicate asset ids in snapshot",
-                duplicateIds.map { it.value }
+                duplicateIds.map { it.value },
             )
         }
         return AssetResult.ok(AssetCatalog.Snapshot(assets, collections))
     }
 
-    private inline fun <reified T : Enum<T>> enumOrDefault(name: String?, default: T): T {
+    private inline fun <reified T : Enum<T>> enumOrDefault(
+        name: String?,
+        default: T,
+    ): T {
         if (name == null) return default
         return runCatching { enumValueOf<T>(name) }.getOrDefault(default)
     }

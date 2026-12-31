@@ -7,7 +7,6 @@ import org.junit.jupiter.api.Test
 import kotlin.math.abs
 
 class CoreEdgeTest {
-
     @Test
     fun rationalArithmeticExact() {
         assertEquals(Rational(1, 2), Rational(2, 4))

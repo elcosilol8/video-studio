@@ -5,27 +5,82 @@ import org.junit.jupiter.api.Test
 
 class AdminOpsTest {
     @Test fun healthAggregation() {
-        assertEquals("ok", HealthReport.aggregate(
-            mapOf("database" to true, "storage" to true, "queue" to true), 0).status)
-        assertEquals("down", HealthReport.aggregate(
-            mapOf("database" to false, "queue" to true), 0).status)
-        assertEquals("degraded", HealthReport.aggregate(
-            mapOf("database" to true, "queue" to false), 0).status)
-        assertTrue(HealthReport.aggregate(mapOf("database" to true), 5)
-            .toJson().render().contains("\"status\":\"ok\""))
+        assertEquals(
+            "ok",
+            HealthReport
+                .aggregate(
+                    mapOf("database" to true, "storage" to true, "queue" to true),
+                    0,
+                ).status,
+        )
+        assertEquals(
+            "down",
+            HealthReport
+                .aggregate(
+                    mapOf("database" to false, "queue" to true),
+                    0,
+                ).status,
+        )
+        assertEquals(
+            "degraded",
+            HealthReport
+                .aggregate(
+                    mapOf("database" to true, "queue" to false),
+                    0,
+                ).status,
+        )
+        assertTrue(
+            HealthReport
+                .aggregate(mapOf("database" to true), 5)
+                .toJson()
+                .render()
+                .contains("\"status\":\"ok\""),
+        )
     }
+
     @Test fun queueStats() {
         val now = 10_000_000L
-        val jobs = listOf(
-            RenderJobDto("j1", "a1", "v1", RenderStatus.DONE, 0, 1080, 1920, 30,
-                createdAtMs = now - 600_000, startedAtMs = now - 590_000,
-                finishedAtMs = now - 530_000),
-            RenderJobDto("j2", "a1", "v1", RenderStatus.QUEUED, 0, 1080, 1920, 30,
-                createdAtMs = now - 120_000),
-            RenderJobDto("j3", "a1", "v1", RenderStatus.FAILED, 0, 1080, 1920, 30,
-                createdAtMs = now - 300_000, startedAtMs = now - 290_000,
-                finishedAtMs = now - 200_000, errorMessage = "boom"),
-        )
+        val jobs =
+            listOf(
+                RenderJobDto(
+                    "j1",
+                    "a1",
+                    "v1",
+                    RenderStatus.DONE,
+                    0,
+                    1080,
+                    1920,
+                    30,
+                    createdAtMs = now - 600_000,
+                    startedAtMs = now - 590_000,
+                    finishedAtMs = now - 530_000,
+                ),
+                RenderJobDto(
+                    "j2",
+                    "a1",
+                    "v1",
+                    RenderStatus.QUEUED,
+                    0,
+                    1080,
+                    1920,
+                    30,
+                    createdAtMs = now - 120_000,
+                ),
+                RenderJobDto(
+                    "j3",
+                    "a1",
+                    "v1",
+                    RenderStatus.FAILED,
+                    0,
+                    1080,
+                    1920,
+                    30,
+                    createdAtMs = now - 300_000,
+                    startedAtMs = now - 290_000,
+                    finishedAtMs = now - 200_000,
+                    errorMessage = "boom",
+                ),
+            )
         val stats = QueueStats.fromJobs(jobs, now)
         assertEquals(1, stats.queued)
         assertEquals(1, stats.doneLastHour)
@@ -33,34 +88,56 @@ class AdminOpsTest {
         assertEquals(120_000, stats.oldestQueuedAgeMs)
         assertTrue(stats.avgRenderMs > 0)
     }
+
     @Test fun abuseGuard() {
         val guard = AbuseLimits.Guard(AbuseLimits.Limits(maxCommentsPerMinute = 2))
         guard.check("acc_1", "comment.create", 0)
         guard.check("acc_1", "comment.create", 1000)
-        val ex = assertThrows(ApiException::class.java) {
-            guard.check("acc_1", "comment.create", 2000)
-        }
+        val ex =
+            assertThrows(ApiException::class.java) {
+                guard.check("acc_1", "comment.create", 2000)
+            }
         assertEquals(429, ex.status.code)
         guard.check("acc_2", "comment.create", 2000) // other account unaffected
         guard.check("acc_1", "comment.create", 70_000) // window passed
         guard.check("acc_1", "unknown.action", 70_000) // no-op
     }
+
     @Test fun retention() {
         val day = 24 * 3600_000L
         assertFalse(RetentionPolicy.shouldPurgeTrash(0, 29 * day))
         assertTrue(RetentionPolicy.shouldPurgeTrash(0, 31 * day))
-        val audit = listOf(
-            AuditEntryDto("e1", "a1", "u1", "project.create", "project", "p1", 0),
-            AuditEntryDto("e2", "a1", "u1", "project.create", "project", "p2",
-                400 * day),
+        val audit =
+            listOf(
+                AuditEntryDto("e1", "a1", "u1", "project.create", "project", "p1", 0),
+                AuditEntryDto(
+                    "e2",
+                    "a1",
+                    "u1",
+                    "project.create",
+                    "project",
+                    "p2",
+                    400 * day,
+                ),
+            )
+        assertEquals(
+            listOf("e2"),
+            RetentionPolicy.auditToKeep(audit, 400 * day).map { it.id },
         )
-        assertEquals(listOf("e2"),
-            RetentionPolicy.auditToKeep(audit, 400 * day).map { it.id })
     }
+
     @Test fun dataExportManifest() {
         val account = AccountDto("acc_1", "estudio", "Estudio", PlanTier.FREE, 0, "u1")
-        val manifest = DataExport.manifest(account, emptyList(), emptyList(),
-            emptyList(), emptyList(), emptyList(), 123)
+        val manifest =
+            DataExport.manifest(
+                account,
+                emptyList(),
+                emptyList(),
+                emptyList(),
+                emptyList(),
+                emptyList(),
+                123,
+            )
         assertEquals(1, manifest.long("formatVersion"))
         assertEquals(123, manifest.long("exportedAt"))
         assertEquals(0, manifest.obj("counts")!!.long("projects"))
@@ -69,18 +146,34 @@ class AdminOpsTest {
 
 class NavigationUiTest {
     @Test fun routeRoundTrip() {
-        val routes = listOf(AppRoute.Dashboard, AppRoute.Projects,
-            AppRoute.Project("prj_1"), AppRoute.Editor("vid_1"),
-            AppRoute.Calendar, AppRoute.Assets, AppRoute.Templates,
-            AppRoute.Settings("security"), AppRoute.Members, AppRoute.Billing,
-            AppRoute.Trash, AppRoute.Share("tok123"))
-        for (route in routes) assertEquals(route, AppRoute.parse(route.path()),
-            route.path())
+        val routes =
+            listOf(
+                AppRoute.Dashboard,
+                AppRoute.Projects,
+                AppRoute.Project("prj_1"),
+                AppRoute.Editor("vid_1"),
+                AppRoute.Calendar,
+                AppRoute.Assets,
+                AppRoute.Templates,
+                AppRoute.Settings("security"),
+                AppRoute.Members,
+                AppRoute.Billing,
+                AppRoute.Trash,
+                AppRoute.Share("tok123"),
+            )
+        for (route in routes) {
+            assertEquals(
+                route,
+                AppRoute.parse(route.path()),
+                route.path(),
+            )
+        }
         assertNull(AppRoute.parse("/nope/deep/path"))
         assertEquals(AppRoute.Projects, AppRoute.parse("/projects?sort=name"))
         assertFalse(AppRoute.Share("t").requiresAuth)
         assertTrue(AppRoute.Editor("v").requiresAuth)
     }
+
     @Test fun navHistory() {
         var nav = NavState()
         nav = nav.navigate(AppRoute.Projects)
@@ -96,6 +189,7 @@ class NavigationUiTest {
         assertTrue(nav.history.isEmpty())
         assertEquals(2, NavState(route = AppRoute.Project("p")).breadcrumbs().size)
     }
+
     @Test fun listState() {
         var list = ListState<String>()
         list = list.toggleSelect("a").toggleSelect("b").toggleSelect("a")
@@ -104,10 +198,12 @@ class NavigationUiTest {
         assertEquals(2, list.selectedIds.size)
         assertTrue(list.clearSelection().selectedIds.isEmpty())
         val sorted = list.toggleSort("name")
-        assertEquals("name", sorted.sortKey); assertTrue(sorted.ascending)
+        assertEquals("name", sorted.sortKey)
+        assertTrue(sorted.ascending)
         assertFalse(sorted.toggleSort("name").ascending)
         assertTrue(ListState<String>().isEmpty)
     }
+
     @Test fun settingsValidationAndJson() {
         val settings = UserSettings(locale = "en", theme = "dark", defaultFps = 60)
         assertTrue(settings.validate().isEmpty())
@@ -117,6 +213,7 @@ class NavigationUiTest {
         assertTrue(UserSettings(defaultFps = 17).validate().isNotEmpty())
         assertTrue(UserSettings(autosaveSeconds = 1).validate().isNotEmpty())
     }
+
     @Test fun dashboardAndUpload() {
         assertEquals("Buen día", DashboardModel.greeting(9))
         assertEquals("Buenas noches", DashboardModel.greeting(23))
@@ -147,28 +244,36 @@ class ToastsDialogsTest {
         assertEquals("alert", queue.toasts.last().ariaRole)
         assertTrue(queue.dismiss("t3").toasts.none { it.id == "t3" })
     }
+
     @Test fun dialogs() {
         val dialog = DialogState.deleteProject("Mi proyecto")
         assertFalse(dialog.confirmEnabled)
         assertTrue(dialog.type("Mi proyecto").confirmEnabled)
         assertFalse(dialog.type("Mi proyecto").setBusy(true).confirmEnabled)
-        var stack = DialogStack().open(dialog)
-            .open(DialogState.unsavedChanges())
+        var stack =
+            DialogStack()
+                .open(dialog)
+                .open(DialogState.unsavedChanges())
         assertEquals("unsaved", stack.top?.id)
         stack = stack.escape()
         assertEquals("delete-project", stack.top?.id)
         val busy = stack.updateTop { it.setBusy(true) }
         assertEquals(stack.dialogs.size, busy.escape().dialogs.size)
     }
+
     @Test fun focusTrapAndBanners() {
         assertEquals(0, FocusTrap.next(2, 3, backwards = false))
         assertEquals(2, FocusTrap.next(0, 3, backwards = true))
         assertEquals(-1, FocusTrap.next(0, 0, backwards = false))
-        val banners = Banners.forSummary(
-            DashboardModel.Summary(1, 1, 0, 1000, 1000, 2, 0), "es")
+        val banners =
+            Banners.forSummary(
+                DashboardModel.Summary(1, 1, 0, 1000, 1000, 2, 0),
+                "es",
+            )
         assertTrue(banners.any { it.id == "storage-full" && !it.dismissible })
         assertTrue(banners.any { it.id == "renders-pending" })
     }
+
     @Test fun relativeTime() {
         assertEquals("ahora", RelativeTime.format(1000, 2000))
         assertEquals("hace 5 min", RelativeTime.format(0, 5 * 60_000))
@@ -179,4 +284,3 @@ class ToastsDialogsTest {
         assertEquals("500 B", RelativeTime.bytes(500))
     }
 }
-

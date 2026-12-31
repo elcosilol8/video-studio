@@ -30,27 +30,38 @@ data class ScrubReport(
     val okCount: Int get() = findings.count { it.status == ScrubFinding.Status.OK }
     val corrupt: List<ScrubFinding> get() = findings.filter { it.status == ScrubFinding.Status.CORRUPT }
     val missing: List<ScrubFinding> get() = findings.filter { it.status == ScrubFinding.Status.MISSING }
-    val healthy: Boolean get() = corrupt.isEmpty() && missing.isEmpty() &&
-        findings.none { it.status == ScrubFinding.Status.SIZE_MISMATCH }
+    val healthy: Boolean get() =
+        corrupt.isEmpty() &&
+            missing.isEmpty() &&
+            findings.none { it.status == ScrubFinding.Status.SIZE_MISMATCH }
 
-    fun render(): String = buildString {
-        appendLine("scrub at=${at.millis} checked=${findings.size} ok=$okCount bytes=$bytesChecked healthy=$healthy")
-        findings.filter { it.status != ScrubFinding.Status.OK }
-            .forEach { appendLine("  ${it.status} ${it.shortRef} ${it.detail}") }
-    }
+    fun render(): String =
+        buildString {
+            appendLine("scrub at=${at.millis} checked=${findings.size} ok=$okCount bytes=$bytesChecked healthy=$healthy")
+            findings
+                .filter { it.status != ScrubFinding.Status.OK }
+                .forEach { appendLine("  ${it.status} ${it.shortRef} ${it.detail}") }
+        }
 }
 
-class CasScrubber(private val store: CasStore) {
-
+class CasScrubber(
+    private val store: CasStore,
+) {
     /**
      * Verify up to [maxEntries] entries, oldest-accessed first (they are
      * the ones nobody would notice rotting). [now] is used for access
      * bookkeeping; verification reads through the store so integrity
      * failures surface as typed errors.
      */
-    fun scrub(now: LogicalTime, maxEntries: Int = Int.MAX_VALUE): ScrubReport {
-        val metas = store.list().sortedWith(compareBy({ it.lastAccessAt.millis }, { it.key.digest }))
-            .take(maxEntries)
+    fun scrub(
+        now: LogicalTime,
+        maxEntries: Int = Int.MAX_VALUE,
+    ): ScrubReport {
+        val metas =
+            store
+                .list()
+                .sortedWith(compareBy({ it.lastAccessAt.millis }, { it.key.digest }))
+                .take(maxEntries)
         val findings = mutableListOf<ScrubFinding>()
         var bytesChecked = 0L
         for (meta in metas) {
@@ -58,21 +69,24 @@ class CasScrubber(private val store: CasStore) {
                 is com.rotalex.videostudio.core.engine.engine2.core.Outcome.Ok -> {
                     bytesChecked += outcome.value.size
                     if (outcome.value.size.toLong() != meta.sizeBytes) {
-                        findings += ScrubFinding(
-                            meta.key.digest, meta.key.shortRef(),
-                            ScrubFinding.Status.SIZE_MISMATCH,
-                            "expected ${meta.sizeBytes} bytes, got ${outcome.value.size}",
-                        )
+                        findings +=
+                            ScrubFinding(
+                                meta.key.digest,
+                                meta.key.shortRef(),
+                                ScrubFinding.Status.SIZE_MISMATCH,
+                                "expected ${meta.sizeBytes} bytes, got ${outcome.value.size}",
+                            )
                     } else {
                         findings += ScrubFinding(meta.key.digest, meta.key.shortRef(), ScrubFinding.Status.OK, "")
                     }
                 }
                 is com.rotalex.videostudio.core.engine.engine2.core.Outcome.Err -> {
-                    val status = when (outcome.error.code) {
-                        "cas_corrupt" -> ScrubFinding.Status.CORRUPT
-                        "cas_miss" -> ScrubFinding.Status.MISSING
-                        else -> ScrubFinding.Status.CORRUPT
-                    }
+                    val status =
+                        when (outcome.error.code) {
+                            "cas_corrupt" -> ScrubFinding.Status.CORRUPT
+                            "cas_miss" -> ScrubFinding.Status.MISSING
+                            else -> ScrubFinding.Status.CORRUPT
+                        }
                     findings += ScrubFinding(meta.key.digest, meta.key.shortRef(), status, outcome.error.message)
                 }
             }
@@ -100,19 +114,20 @@ data class MigrationPlan(
     val purgeCount: Int get() = items.count { it.action == MigrationItem.Action.PURGE_ONLY }
     val blockedCount: Int get() = items.count { it.action == MigrationItem.Action.NEEDS_IDENTITY }
 
-    fun render(): String = buildString {
-        appendLine(
-            "migration plan items=${items.size} rerender=$rerenderCount purge=$purgeCount " +
-                "blocked=$blockedCount legacyBytes=$totalLegacyBytes"
-        )
-        for (item in items) {
+    fun render(): String =
+        buildString {
             appendLine(
-                "  ${item.action} shape=${item.shape.code} size=${item.sizeBytes} " +
-                    "legacy=${item.legacyKey.take(60)}" +
-                    (item.targetKey?.let { " -> ${it.shortRef()}" } ?: "")
+                "migration plan items=${items.size} rerender=$rerenderCount purge=$purgeCount " +
+                    "blocked=$blockedCount legacyBytes=$totalLegacyBytes",
             )
+            for (item in items) {
+                appendLine(
+                    "  ${item.action} shape=${item.shape.code} size=${item.sizeBytes} " +
+                        "legacy=${item.legacyKey.take(60)}" +
+                        (item.targetKey?.let { " -> ${it.shortRef()}" } ?: ""),
+                )
+            }
         }
-    }
 }
 
 object MigrationPlanner {
@@ -128,15 +143,18 @@ object MigrationPlanner {
         identityFor: (String) -> CasKeyV2?,
         purgeUnreferenced: Boolean,
     ): MigrationPlan {
-        val items = legacyEntries.map { (rawKey, size) ->
-            val target = identityFor(rawKey)
-            val action = when {
-                target != null -> MigrationItem.Action.RERENDER
-                purgeUnreferenced -> MigrationItem.Action.PURGE_ONLY
-                else -> MigrationItem.Action.NEEDS_IDENTITY
-            }
-            MigrationItem(rawKey, classifyLegacy(rawKey), size, target, action)
-        }.sortedWith(compareBy({ it.action.ordinal }, { it.legacyKey }))
+        val items =
+            legacyEntries
+                .map { (rawKey, size) ->
+                    val target = identityFor(rawKey)
+                    val action =
+                        when {
+                            target != null -> MigrationItem.Action.RERENDER
+                            purgeUnreferenced -> MigrationItem.Action.PURGE_ONLY
+                            else -> MigrationItem.Action.NEEDS_IDENTITY
+                        }
+                    MigrationItem(rawKey, classifyLegacy(rawKey), size, target, action)
+                }.sortedWith(compareBy({ it.action.ordinal }, { it.legacyKey }))
         return MigrationPlan(items, legacyEntries.sumOf { it.second })
     }
 }
@@ -147,25 +165,35 @@ object MigrationPlanner {
  */
 object ManifestCodec {
     fun encode(manifest: RenderManifest): String {
-        val w = com.rotalex.videostudio.core.engine.engine2.core.CanonicalWriter()
-            .field("id", manifest.id)
-            .field("account", manifest.account.value)
-            .field("project", manifest.project.value)
-            .field("created", manifest.createdAt.millis)
-            .list("chunk", manifest.chunkDigests)
+        val w =
+            com.rotalex.videostudio.core.engine.engine2.core
+                .CanonicalWriter()
+                .field("id", manifest.id)
+                .field("account", manifest.account.value)
+                .field("project", manifest.project.value)
+                .field("created", manifest.createdAt.millis)
+                .list("chunk", manifest.chunkDigests)
         val body = w.build()
-        val digest = com.rotalex.videostudio.core.engine.engine2.core.Hashing.sha256Hex(body)
+        val digest =
+            com.rotalex.videostudio.core.engine.engine2.core.Hashing
+                .sha256Hex(body)
         return body + "digest=64:" + digest + ";"
     }
 
     fun decode(text: String): RenderManifest? {
-        val parsed = com.rotalex.videostudio.core.engine.engine2.core.CanonicalReader.parse(text.trim())
-            ?: return null
+        val parsed =
+            com.rotalex.videostudio.core.engine.engine2.core.CanonicalReader
+                .parse(text.trim())
+                ?: return null
         val f = parsed.fields
         val digest = f["digest"] ?: return null
         // Re-encode without digest and compare.
         val body = text.trim().removeSuffix("digest=64:$digest;")
-        if (com.rotalex.videostudio.core.engine.engine2.core.Hashing.sha256Hex(body) != digest) return null
+        if (com.rotalex.videostudio.core.engine.engine2.core.Hashing
+                .sha256Hex(body) != digest
+        ) {
+            return null
+        }
         val id = f["id"] ?: return null
         val account = f["account"]?.let { AccountId.parse(it).valueOrNull() } ?: return null
         val project = f["project"]?.let { ProjectId.parse(it).valueOrNull() } ?: return null

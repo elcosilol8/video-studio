@@ -9,7 +9,10 @@ import kotlin.math.sqrt
 enum class Interpolation { STEP, LINEAR, SMOOTHSTEP, CATMULL_ROM }
 
 /** One sample of a data series. */
-data class DataPoint(val timeMs: Long, val value: Double)
+data class DataPoint(
+    val timeMs: Long,
+    val value: Double,
+)
 
 /** Summary statistics of a series. */
 data class SeriesStats(
@@ -32,7 +35,10 @@ data class SeriesStats(
  * be scrubbed. Normalisation helpers map data into design space without
  * mutating the source.
  */
-class DataSeries(points: List<DataPoint>, val name: String = "") {
+class DataSeries(
+    points: List<DataPoint>,
+    val name: String = "",
+) {
     /** Points sorted by time; duplicate times keep the last value. */
     val points: List<DataPoint>
 
@@ -47,17 +53,24 @@ class DataSeries(points: List<DataPoint>, val name: String = "") {
 
     /** True when the series has no points. */
     val isEmpty: Boolean get() = points.isEmpty()
+
     /** Number of points. */
     val size: Int get() = points.size
+
     /** First timestamp, or null when empty. */
     val startMs: Long? get() = points.firstOrNull()?.timeMs
+
     /** Last timestamp, or null when empty. */
     val endMs: Long? get() = points.lastOrNull()?.timeMs
+
     /** Covered duration in ms. */
     val durationMs: Long get() = if (points.size < 2) 0L else points.last().timeMs - points.first().timeMs
 
     /** Value at [timeMs] with [interpolation]; clamps outside the range. */
-    fun sample(timeMs: Long, interpolation: Interpolation = Interpolation.LINEAR): Double {
+    fun sample(
+        timeMs: Long,
+        interpolation: Interpolation = Interpolation.LINEAR,
+    ): Double {
         if (points.isEmpty()) return 0.0
         if (points.size == 1) return points.first().value
         if (timeMs <= points.first().timeMs) return points.first().value
@@ -83,7 +96,13 @@ class DataSeries(points: List<DataPoint>, val name: String = "") {
         }
     }
 
-    private fun catmullRom(p0: Double, p1: Double, p2: Double, p3: Double, t: Double): Double {
+    private fun catmullRom(
+        p0: Double,
+        p1: Double,
+        p2: Double,
+        p3: Double,
+        t: Double,
+    ): Double {
         val t2 = t * t
         val t3 = t2 * t
         return 0.5 * (
@@ -91,7 +110,7 @@ class DataSeries(points: List<DataPoint>, val name: String = "") {
                 (-p0 + p2) * t +
                 (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 +
                 (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3
-            )
+        )
     }
 
     private fun segmentIndex(timeMs: Long): Int {
@@ -110,8 +129,12 @@ class DataSeries(points: List<DataPoint>, val name: String = "") {
         val values = points.map { it.value }
         val mean = values.average()
         val sorted = values.sorted()
-        val median = if (sorted.size % 2 == 1) sorted[sorted.size / 2]
-            else (sorted[sorted.size / 2 - 1] + sorted[sorted.size / 2]) / 2.0
+        val median =
+            if (sorted.size % 2 == 1) {
+                sorted[sorted.size / 2]
+            } else {
+                (sorted[sorted.size / 2 - 1] + sorted[sorted.size / 2]) / 2.0
+            }
         val variance = values.sumOf { (it - mean) * (it - mean) } / values.size
         val first = values.first()
         val last = values.last()
@@ -130,14 +153,20 @@ class DataSeries(points: List<DataPoint>, val name: String = "") {
     }
 
     /** New series with values mapped into [outMin, outMax] by data min/max. */
-    fun normalized(outMin: Double = 0.0, outMax: Double = 1.0): DataSeries {
+    fun normalized(
+        outMin: Double = 0.0,
+        outMax: Double = 1.0,
+    ): DataSeries {
         if (points.isEmpty()) return this
         val stats = stats()
         val span = stats.max - stats.min
-        return DataSeries(points.map { point ->
-            val fraction = if (span == 0.0) 0.5 else (point.value - stats.min) / span
-            DataPoint(point.timeMs, outMin + fraction * (outMax - outMin))
-        }, name)
+        return DataSeries(
+            points.map { point ->
+                val fraction = if (span == 0.0) 0.5 else (point.value - stats.min) / span
+                DataPoint(point.timeMs, outMin + fraction * (outMax - outMin))
+            },
+            name,
+        )
     }
 
     /** New series with values z-scored (mean 0, stdDev 1). */
@@ -150,32 +179,44 @@ class DataSeries(points: List<DataPoint>, val name: String = "") {
     /** Moving average over a centred time window. */
     fun movingAverage(windowMs: Long): DataSeries {
         require(windowMs >= 0L) { "window must be >= 0" }
-        return DataSeries(points.map { point ->
-            val inWindow = points.filter { abs(it.timeMs - point.timeMs) <= windowMs / 2 }
-            DataPoint(point.timeMs, inWindow.map { it.value }.average())
-        }, name)
+        return DataSeries(
+            points.map { point ->
+                val inWindow = points.filter { abs(it.timeMs - point.timeMs) <= windowMs / 2 }
+                DataPoint(point.timeMs, inWindow.map { it.value }.average())
+            },
+            name,
+        )
     }
 
     /** Derivative series: value change per second between samples. */
     fun derivative(): DataSeries {
         if (points.size < 2) return DataSeries(emptyList(), name)
-        return DataSeries(points.zipWithNext().map { (a, b) ->
-            val dtSec = (b.timeMs - a.timeMs) / 1000.0
-            DataPoint(b.timeMs, if (dtSec == 0.0) 0.0 else (b.value - a.value) / dtSec)
-        }, name)
+        return DataSeries(
+            points.zipWithNext().map { (a, b) ->
+                val dtSec = (b.timeMs - a.timeMs) / 1000.0
+                DataPoint(b.timeMs, if (dtSec == 0.0) 0.0 else (b.value - a.value) / dtSec)
+            },
+            name,
+        )
     }
 
     /** Cumulative sum series (running total). */
     fun cumulative(): DataSeries {
         var sum = 0.0
-        return DataSeries(points.map { point ->
-            sum += point.value
-            DataPoint(point.timeMs, sum)
-        }, name)
+        return DataSeries(
+            points.map { point ->
+                sum += point.value
+                DataPoint(point.timeMs, sum)
+            },
+            name,
+        )
     }
 
     /** Resamples onto a regular grid. */
-    fun resample(stepMs: Long, interpolation: Interpolation = Interpolation.LINEAR): DataSeries {
+    fun resample(
+        stepMs: Long,
+        interpolation: Interpolation = Interpolation.LINEAR,
+    ): DataSeries {
         require(stepMs > 0L) { "step must be positive" }
         if (points.isEmpty()) return this
         val start = points.first().timeMs
@@ -223,10 +264,11 @@ class DataSeries(points: List<DataPoint>, val name: String = "") {
             if (aSide == 0.0) continue
             if ((aSide < 0 && bSide >= 0) || (aSide > 0 && bSide <= 0)) {
                 val t = abs(aSide) / (abs(aSide) + abs(bSide))
-                out += DataPoint(
-                    a.timeMs + ((b.timeMs - a.timeMs) * t).toLong(),
-                    threshold,
-                )
+                out +=
+                    DataPoint(
+                        a.timeMs + ((b.timeMs - a.timeMs) * t).toLong(),
+                        threshold,
+                    )
             }
         }
         return out
@@ -253,15 +295,23 @@ class DataSeries(points: List<DataPoint>, val name: String = "") {
 
     companion object {
         /** Builds from equally spaced values. */
-        fun fromValues(values: List<Double>, startMs: Long = 0L, stepMs: Long = 1000L, name: String = ""): DataSeries =
-            DataSeries(values.mapIndexed { index, value -> DataPoint(startMs + index * stepMs, value) }, name)
+        fun fromValues(
+            values: List<Double>,
+            startMs: Long = 0L,
+            stepMs: Long = 1000L,
+            name: String = "",
+        ): DataSeries = DataSeries(values.mapIndexed { index, value -> DataPoint(startMs + index * stepMs, value) }, name)
 
         /**
          * Parses simple CSV: one "timeMs,value" (or just "value") per line.
          * Header lines and blanks are skipped; bad lines are reported by
          * throwing with the line number, never silently dropped.
          */
-        fun parseCsv(text: String, name: String = "", stepMs: Long = 1000L): DataSeries {
+        fun parseCsv(
+            text: String,
+            name: String = "",
+            stepMs: Long = 1000L,
+        ): DataSeries {
             val points = mutableListOf<DataPoint>()
             var autoTime = 0L
             for ((index, rawLine) in text.lines().withIndex()) {

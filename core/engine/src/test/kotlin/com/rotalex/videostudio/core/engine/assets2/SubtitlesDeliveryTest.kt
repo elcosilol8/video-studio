@@ -8,8 +8,8 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class SubtitlesDeliveryTest {
-
-    private val srt = """
+    private val srt =
+        """
         1
         00:00:01,000 --> 00:00:03,500
         Hola, bienvenidos
@@ -22,7 +22,7 @@ class SubtitlesDeliveryTest {
         3
         00:00:07,250 --> 00:00:09,000
         Empecemos
-    """.trimIndent()
+        """.trimIndent()
 
     @Test
     fun `parse srt and export round trip`() {
@@ -44,7 +44,8 @@ class SubtitlesDeliveryTest {
 
     @Test
     fun `parse vtt with speaker and settings`() {
-        val vtt = """
+        val vtt =
+            """
             WEBVTT - Mi video
 
             NOTE esto es un comentario
@@ -55,7 +56,7 @@ class SubtitlesDeliveryTest {
 
             00:00:04.000 --> 00:00:05.500
             Segunda linea
-        """.trimIndent()
+            """.trimIndent()
         val track = SubtitleParser.parseVtt(vtt, language = "es").getOrNull()!!
         assertEquals(2, track.cueCount)
         assertEquals("Jessica", track.cues[0].speaker)
@@ -82,20 +83,24 @@ class SubtitlesDeliveryTest {
 
     @Test
     fun `cue metrics and track validation`() {
-        val fast = SubtitleCue(
-            1, 0, 1000,
-            "Esta linea es demasiado larga para leerse en un segundo solamente"
-        )
+        val fast =
+            SubtitleCue(
+                1,
+                0,
+                1000,
+                "Esta linea es demasiado larga para leerse en un segundo solamente",
+            )
         assertTrue(fast.charsPerSecond() > 21)
         assertTrue(fast.wordsPerMinute() > 200)
-        val track = SubtitleTrack(
-            "es",
-            listOf(
-                SubtitleCue(1, 0, 3000, "Primera linea"),
-                SubtitleCue(2, 2500, 5000, "Se solapa"),
-                fast.copy(index = 3, startMs = 6000, endMs = 7000)
+        val track =
+            SubtitleTrack(
+                "es",
+                listOf(
+                    SubtitleCue(1, 0, 3000, "Primera linea"),
+                    SubtitleCue(2, 2500, 5000, "Se solapa"),
+                    fast.copy(index = 3, startMs = 6000, endMs = 7000),
+                ),
             )
-        )
         val codes = track.validate().codes()
         assertTrue(codes.contains("subtitle.overlap"))
         assertTrue(codes.contains("subtitle.reading-speed"))
@@ -121,14 +126,15 @@ class SubtitlesDeliveryTest {
 
     @Test
     fun `merge short gaps`() {
-        val track = SubtitleTrack(
-            "es",
-            listOf(
-                SubtitleCue(1, 0, 1000, "Hola"),
-                SubtitleCue(2, 1100, 2000, "mundo"),
-                SubtitleCue(3, 5000, 6000, "Lejos")
+        val track =
+            SubtitleTrack(
+                "es",
+                listOf(
+                    SubtitleCue(1, 0, 1000, "Hola"),
+                    SubtitleCue(2, 1100, 2000, "mundo"),
+                    SubtitleCue(3, 5000, 6000, "Lejos"),
+                ),
             )
-        )
         val merged = track.mergeShortGaps(gapMs = 200)
         assertEquals(2, merged.cueCount)
         assertEquals("Hola\nmundo", merged.cues[0].text)
@@ -136,34 +142,48 @@ class SubtitlesDeliveryTest {
     }
 
     private fun manifest(): DeliveryManifest {
-        val ladder = LadderPlanner.ladder(
-            Dimensions.FHD, Rational.FPS_30, VideoCodec.H264
-        )
+        val ladder =
+            LadderPlanner.ladder(
+                Dimensions.FHD,
+                Rational.FPS_30,
+                VideoCodec.H264,
+            )
         return DeliveryManifest(
-            variants = ladder.mapIndexed { index, rung ->
-                DeliveryVariant(
-                    uri = "v$index/playlist.m3u8",
-                    rung = rung,
-                    videoCodec = VideoCodec.H264,
-                    audioCodec = AudioCodec.AAC,
-                    audioGroupId = "audio",
-                    subtitleGroupId = "subs"
-                )
-            },
-            audioRenditions = listOf(
-                AudioRendition(
-                    uri = "audio/es/playlist.m3u8", groupId = "audio",
-                    name = "Espanol", language = "es", codec = AudioCodec.AAC,
-                    bitrateBps = 128_000, channels = 2, isDefault = true
-                )
-            ),
-            subtitleRenditions = listOf(
-                SubtitleRendition(
-                    uri = "subs/es.vtt", groupId = "subs",
-                    name = "Espanol", language = "es", isDefault = true
-                )
-            ),
-            durationMs = 120_000
+            variants =
+                ladder.mapIndexed { index, rung ->
+                    DeliveryVariant(
+                        uri = "v$index/playlist.m3u8",
+                        rung = rung,
+                        videoCodec = VideoCodec.H264,
+                        audioCodec = AudioCodec.AAC,
+                        audioGroupId = "audio",
+                        subtitleGroupId = "subs",
+                    )
+                },
+            audioRenditions =
+                listOf(
+                    AudioRendition(
+                        uri = "audio/es/playlist.m3u8",
+                        groupId = "audio",
+                        name = "Espanol",
+                        language = "es",
+                        codec = AudioCodec.AAC,
+                        bitrateBps = 128_000,
+                        channels = 2,
+                        isDefault = true,
+                    ),
+                ),
+            subtitleRenditions =
+                listOf(
+                    SubtitleRendition(
+                        uri = "subs/es.vtt",
+                        groupId = "subs",
+                        name = "Espanol",
+                        language = "es",
+                        isDefault = true,
+                    ),
+                ),
+            durationMs = 120_000,
         )
     }
 
@@ -222,11 +242,13 @@ class SubtitlesDeliveryTest {
         val bitrates = manifest.variants.map { it.rung.totalBitrateBps }
         assertEquals(bitrates.sortedDescending(), bitrates)
 
-        val hevc = DeliveryVariant(
-            uri = "v/playlist.m3u8",
-            rung = LadderRung(Dimensions.UHD_4K, 20_000_000, 128_000, Rational.FPS_60),
-            videoCodec = VideoCodec.HEVC, audioCodec = AudioCodec.AAC
-        )
+        val hevc =
+            DeliveryVariant(
+                uri = "v/playlist.m3u8",
+                rung = LadderRung(Dimensions.UHD_4K, 20_000_000, 128_000, Rational.FPS_60),
+                videoCodec = VideoCodec.HEVC,
+                audioCodec = AudioCodec.AAC,
+            )
         assertTrue(hevc.videoCodecString().startsWith("hvc1."))
         val av1 = hevc.copy(videoCodec = VideoCodec.AV1)
         assertTrue(av1.videoCodecString().startsWith("av01."))
@@ -237,20 +259,23 @@ class SubtitlesDeliveryTest {
 
     @Test
     fun `manifest validation catches broken groups`() {
-        val broken = DeliveryManifest(
-            variants = listOf(
-                DeliveryVariant(
-                    uri = "v/playlist.m3u8",
-                    rung = LadderRung(Dimensions.HD, 1_000_000, 0, Rational.FPS_30),
-                    videoCodec = VideoCodec.H264, audioCodec = null,
-                    audioGroupId = "missing-group"
-                )
-            ),
-            durationMs = 60_000
-        )
+        val broken =
+            DeliveryManifest(
+                variants =
+                    listOf(
+                        DeliveryVariant(
+                            uri = "v/playlist.m3u8",
+                            rung = LadderRung(Dimensions.HD, 1_000_000, 0, Rational.FPS_30),
+                            videoCodec = VideoCodec.H264,
+                            audioCodec = null,
+                            audioGroupId = "missing-group",
+                        ),
+                    ),
+                durationMs = 60_000,
+            )
         assertTrue(broken.validate().codes().contains("manifest.audio.group"))
         assertTrue(
-            DeliveryManifest(emptyList()).validate().codes().contains("manifest.empty")
+            DeliveryManifest(emptyList()).validate().codes().contains("manifest.empty"),
         )
     }
 }

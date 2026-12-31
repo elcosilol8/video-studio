@@ -10,14 +10,15 @@ import org.junit.jupiter.api.Test
 class ObservabilityTest {
     @Test
     fun logRecordJsonAndLogfmt() {
-        val record = LogRecord(
-            timestampEpochMs = 1000,
-            level = LogLevel.INFO,
-            logger = "render.chunk",
-            message = "chunk done",
-            fields = mapOf("chunk" to logNum(3), "account" to logText("acc-1")),
-            traceId = "abc123",
-        )
+        val record =
+            LogRecord(
+                timestampEpochMs = 1000,
+                level = LogLevel.INFO,
+                logger = "render.chunk",
+                message = "chunk done",
+                fields = mapOf("chunk" to logNum(3), "account" to logText("acc-1")),
+                traceId = "abc123",
+            )
         val json = record.toJsonLine()
         assertTrue(json.contains("\"level\":\"INFO\""), json)
         assertTrue(json.contains("\"chunk\":3"), json)
@@ -28,10 +29,15 @@ class ObservabilityTest {
 
     @Test
     fun logLineParserRoundTrips() {
-        val record = LogRecord(
-            123456, LogLevel.WARN, "encode", "slow \"quoted\" message",
-            traceId = "trace-1", sequence = 7,
-        )
+        val record =
+            LogRecord(
+                123456,
+                LogLevel.WARN,
+                "encode",
+                "slow \"quoted\" message",
+                traceId = "trace-1",
+                sequence = 7,
+            )
         val parsed = LogLineParser.parseLine(record.toJsonLine())
         assertNotNull(parsed)
         assertEquals(123456L, parsed!!.timestampEpochMs)
@@ -48,16 +54,21 @@ class ObservabilityTest {
         val redactor = Redactor()
         assertTrue(redactor.isSensitiveField("api_token"))
         assertFalse(redactor.isSensitiveField("chunk_index"))
-        val text = redactor.redactText(
-            "auth Bearer abcdefgh12345678 for jessica@example.com at /home/jessica/project",
-        )
+        val text =
+            redactor.redactText(
+                "auth Bearer abcdefgh12345678 for jessica@example.com at /home/jessica/project",
+            )
         assertFalse(text.contains("abcdefgh12345678"), text)
         assertFalse(text.contains("jessica@example.com"), text)
         assertFalse(text.contains("/home/jessica"), text)
-        val record = LogRecord(
-            0, LogLevel.INFO, "x", "login",
-            fields = mapOf("password" to logText("hunter2"), "user" to logText("jessica")),
-        ).redacted(redactor)
+        val record =
+            LogRecord(
+                0,
+                LogLevel.INFO,
+                "x",
+                "login",
+                fields = mapOf("password" to logText("hunter2"), "user" to logText("jessica")),
+            ).redacted(redactor)
         assertEquals("***", record.fields.getValue("password").renderText())
         assertEquals("jessica", record.fields.getValue("user").renderText())
     }
@@ -102,10 +113,12 @@ class ObservabilityTest {
     @Test
     fun structuredLoggerAppliesContextAndRedaction() {
         val sink = ListSink()
-        val logger = StructuredLogger(
-            "render", sink,
-            contextFields = mapOf("account" to logText("acc-1")),
-        )
+        val logger =
+            StructuredLogger(
+                "render",
+                sink,
+                contextFields = mapOf("account" to logText("acc-1")),
+            )
         logger.info("started", 1000, mapOf("token" to logText("secret-value")))
         logger.debug("hidden by level", 1000)
         assertEquals(1, sink.records.size)
@@ -156,10 +169,13 @@ class ObservabilityTest {
 
     @Test
     fun traceValidationCatchesOrphans() {
-        val orphan = Span(
-            TraceContext("a".repeat(32), "b".repeat(16), parentSpanId = "c".repeat(16)),
-            "orphan", startEpochMs = 0, endEpochMs = 10,
-        )
+        val orphan =
+            Span(
+                TraceContext("a".repeat(32), "b".repeat(16), parentSpanId = "c".repeat(16)),
+                "orphan",
+                startEpochMs = 0,
+                endEpochMs = 10,
+            )
         val problems = TraceAnalysis.validate(listOf(orphan))
         assertTrue(problems.any { it.contains("missing") }, problems.toString())
     }
@@ -167,10 +183,18 @@ class ObservabilityTest {
     @Test
     fun spanStoreEvictsNonErrorsFirst() {
         val store = SpanStore(maxTraces = 2)
-        fun span(trace: String, status: SpanStatus): Span = Span(
-            TraceContext(trace.repeat(32).take(32), "1".repeat(16)),
-            "op", startEpochMs = 0, endEpochMs = 10, status = status,
-        )
+
+        fun span(
+            trace: String,
+            status: SpanStatus,
+        ): Span =
+            Span(
+                TraceContext(trace.repeat(32).take(32), "1".repeat(16)),
+                "op",
+                startEpochMs = 0,
+                endEpochMs = 10,
+                status = status,
+            )
         store.add(span("a", SpanStatus.ERROR))
         store.add(span("b", SpanStatus.OK))
         store.add(span("c", SpanStatus.OK))

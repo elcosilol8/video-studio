@@ -9,15 +9,28 @@ package com.rotalex.videostudio.core.engine.design
 
 /** A JSON value. Objects preserve insertion order. */
 public sealed interface JsonValue {
-    public data class Obj(public val entries: List<Pair<String, JsonValue>>) : JsonValue {
-        public operator fun get(key: String): JsonValue? =
-            entries.firstOrNull { it.first == key }?.second
+    public data class Obj(
+        public val entries: List<Pair<String, JsonValue>>,
+    ) : JsonValue {
+        public operator fun get(key: String): JsonValue? = entries.firstOrNull { it.first == key }?.second
     }
 
-    public data class Arr(public val items: List<JsonValue>) : JsonValue
-    public data class Str(public val value: String) : JsonValue
-    public data class Num(public val value: Double) : JsonValue
-    public data class Bool(public val value: Boolean) : JsonValue
+    public data class Arr(
+        public val items: List<JsonValue>,
+    ) : JsonValue
+
+    public data class Str(
+        public val value: String,
+    ) : JsonValue
+
+    public data class Num(
+        public val value: Double,
+    ) : JsonValue
+
+    public data class Bool(
+        public val value: Boolean,
+    ) : JsonValue
+
     public data object Null : JsonValue
 }
 
@@ -29,8 +42,11 @@ public fun jsonObject(vararg entries: Pair<String, JsonValue?>): JsonValue.Obj =
 public fun jsonArray(items: List<JsonValue>): JsonValue.Arr = JsonValue.Arr(items)
 
 public fun String.json(): JsonValue.Str = JsonValue.Str(this)
+
 public fun Int.json(): JsonValue.Num = JsonValue.Num(toDouble())
+
 public fun Double.json(): JsonValue.Num = JsonValue.Num(this)
+
 public fun Boolean.json(): JsonValue.Bool = JsonValue.Bool(this)
 
 /**
@@ -38,13 +54,21 @@ public fun Boolean.json(): JsonValue.Bool = JsonValue.Bool(this)
  * ends without a trailing newline; compact mode emits no optional spaces.
  * Numbers that are integral print without a decimal point.
  */
-public fun writeJson(value: JsonValue, pretty: Boolean = true): String {
+public fun writeJson(
+    value: JsonValue,
+    pretty: Boolean = true,
+): String {
     val builder = StringBuilder()
     writeValue(builder, value, pretty, depth = 0)
     return builder.toString()
 }
 
-private fun writeValue(builder: StringBuilder, value: JsonValue, pretty: Boolean, depth: Int) {
+private fun writeValue(
+    builder: StringBuilder,
+    value: JsonValue,
+    pretty: Boolean,
+    depth: Int,
+) {
     when (value) {
         is JsonValue.Null -> builder.append("null")
         is JsonValue.Bool -> builder.append(if (value.value) "true" else "false")
@@ -111,7 +135,10 @@ private fun formatJsonNumber(value: Double): String {
     }
 }
 
-private fun writeJsonString(builder: StringBuilder, value: String) {
+private fun writeJsonString(
+    builder: StringBuilder,
+    value: String,
+) {
     builder.append('"')
     for (char in value) {
         when (char) {
@@ -122,20 +149,23 @@ private fun writeJsonString(builder: StringBuilder, value: String) {
             '\t' -> builder.append("\\t")
             '\b' -> builder.append("\\b")
             '\u000C' -> builder.append("\\f")
-            else -> if (char.code < 0x20) {
-                builder.append("\\u")
-                builder.append(char.code.toString(16).padStart(4, '0'))
-            } else {
-                builder.append(char)
-            }
+            else ->
+                if (char.code < 0x20) {
+                    builder.append("\\u")
+                    builder.append(char.code.toString(16).padStart(4, '0'))
+                } else {
+                    builder.append(char)
+                }
         }
     }
     builder.append('"')
 }
 
 /** Thrown by [parseJson] with the character offset of the problem. */
-public class JsonParseException(message: String, public val offset: Int) :
-    IllegalArgumentException("$message at offset $offset")
+public class JsonParseException(
+    message: String,
+    public val offset: Int,
+) : IllegalArgumentException("$message at offset $offset")
 
 /**
  * Parses JSON text into the value model. Supports the full JSON grammar
@@ -151,7 +181,9 @@ public fun parseJson(text: String): JsonValue {
     return value
 }
 
-private class JsonParser(private val text: String) {
+private class JsonParser(
+    private val text: String,
+) {
     var position: Int = 0
         private set
 
@@ -175,7 +207,10 @@ private class JsonParser(private val text: String) {
         }
     }
 
-    private fun parseLiteral(literal: String, value: JsonValue): JsonValue {
+    private fun parseLiteral(
+        literal: String,
+        value: JsonValue,
+    ): JsonValue {
         if (!text.startsWith(literal, position)) {
             throw JsonParseException("expected '$literal'", position)
         }
@@ -265,8 +300,9 @@ private class JsonParser(private val text: String) {
                                 throw JsonParseException("truncated unicode escape", position)
                             }
                             val hex = text.substring(position, position + 4)
-                            val code = hex.toIntOrNull(16)
-                                ?: throw JsonParseException("bad unicode escape '$hex'", position)
+                            val code =
+                                hex.toIntOrNull(16)
+                                    ?: throw JsonParseException("bad unicode escape '$hex'", position)
                             builder.append(code.toChar())
                             position += 4
                         }
@@ -292,8 +328,9 @@ private class JsonParser(private val text: String) {
             while (!atEnd() && text[position].isDigit()) position++
         }
         val token = text.substring(start, position)
-        val value = token.toDoubleOrNull()
-            ?: throw JsonParseException("bad number '$token'", start)
+        val value =
+            token.toDoubleOrNull()
+                ?: throw JsonParseException("bad number '$token'", start)
         return JsonValue.Num(value)
     }
 }

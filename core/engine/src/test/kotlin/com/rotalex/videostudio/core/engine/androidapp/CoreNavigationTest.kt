@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class CoreTypesTest {
-
     @Test
     fun `id validation rejects path tricks and accepts normal ids`() {
         assertTrue(isValidId("prj-abc_123.v2"))
@@ -137,11 +136,12 @@ class CoreTypesTest {
 
     @Test
     fun `line codec round trips maps with escapes`() {
-        val map = mapOf(
-            "key=with" to "value\nwith\ttabs\\and",
-            "plain" to "simple",
-            "empty" to "",
-        )
+        val map =
+            mapOf(
+                "key=with" to "value\nwith\ttabs\\and",
+                "plain" to "simple",
+                "empty" to "",
+            )
         assertEquals(map, LineCodec.decodeMap(LineCodec.encodeMap(map)))
         assertEquals(emptyMap<String, String>(), LineCodec.decodeMap(""))
         assertNull(LineCodec.decodeMap("no-equals-here"))
@@ -167,12 +167,14 @@ class CoreTypesTest {
 }
 
 class NavigationTest {
-
     @Test
     fun `navigate pushes and back pops within tab`() {
         var state = Fixtures.navSignedIn()
-        state = (state.navigate(Destination.ProjectDetail(Fixtures.projectId))
-            as NavResult.Applied).state
+        state =
+            (
+                state.navigate(Destination.ProjectDetail(Fixtures.projectId))
+                    as NavResult.Applied
+            ).state
         assertEquals(Tab.PROJECTS, state.selectedTab)
         assertEquals(2, state.depth)
         state = (state.goBack() as NavResult.Applied).state
@@ -206,10 +208,13 @@ class NavigationTest {
         var state = Fixtures.navSignedIn()
         state = (state.navigate(Destination.RenderQueue()) as NavResult.Applied).state
         val depth = state.depth
-        state = (state.navigate(
-            Destination.RenderQueue(Fixtures.jobId),
-            LaunchMode.SINGLE_TOP,
-        ) as NavResult.Applied).state
+        state =
+            (
+                state.navigate(
+                    Destination.RenderQueue(Fixtures.jobId),
+                    LaunchMode.SINGLE_TOP,
+                ) as NavResult.Applied
+            ).state
         assertEquals(depth, state.depth)
         assertEquals(
             Fixtures.jobId,
@@ -220,16 +225,25 @@ class NavigationTest {
     @Test
     fun `single task pops to existing route`() {
         var state = Fixtures.navSignedIn()
-        state = (state.navigate(Destination.ProjectDetail(Fixtures.projectId))
-            as NavResult.Applied).state
-        state = (state.navigate(
-            Destination.Editor(Fixtures.projectId, Fixtures.videoId),
-        ) as NavResult.Applied).state
+        state =
+            (
+                state.navigate(Destination.ProjectDetail(Fixtures.projectId))
+                    as NavResult.Applied
+            ).state
+        state =
+            (
+                state.navigate(
+                    Destination.Editor(Fixtures.projectId, Fixtures.videoId),
+                ) as NavResult.Applied
+            ).state
         assertEquals(3, state.depth)
-        state = (state.navigate(
-            Destination.ProjectDetail(Fixtures.projectId2),
-            LaunchMode.SINGLE_TASK,
-        ) as NavResult.Applied).state
+        state =
+            (
+                state.navigate(
+                    Destination.ProjectDetail(Fixtures.projectId2),
+                    LaunchMode.SINGLE_TASK,
+                ) as NavResult.Applied
+            ).state
         assertEquals(2, state.depth)
         assertEquals(
             Fixtures.projectId2,
@@ -240,8 +254,11 @@ class NavigationTest {
     @Test
     fun `reselecting tab pops to root, other tabs keep stacks`() {
         var state = Fixtures.navSignedIn()
-        state = (state.navigate(Destination.ProjectDetail(Fixtures.projectId))
-            as NavResult.Applied).state
+        state =
+            (
+                state.navigate(Destination.ProjectDetail(Fixtures.projectId))
+                    as NavResult.Applied
+            ).state
         state = state.selectTab(Tab.HOME, Fixtures.accountId)
         state = state.selectTab(Tab.PROJECTS, Fixtures.accountId)
         assertEquals(2, state.depth) // stack preserved
@@ -252,8 +269,11 @@ class NavigationTest {
     @Test
     fun `sign out clears account stacks`() {
         var state = Fixtures.navSignedIn()
-        state = (state.navigate(Destination.ProjectDetail(Fixtures.projectId))
-            as NavResult.Applied).state
+        state =
+            (
+                state.navigate(Destination.ProjectDetail(Fixtures.projectId))
+                    as NavResult.Applied
+            ).state
         val signedOut = state.onSignedOut()
         assertFalse(signedOut.signedIn)
         assertFalse(signedOut.containsRoute("project"))
@@ -263,11 +283,17 @@ class NavigationTest {
     @Test
     fun `popTo respects inclusive flag and missing routes`() {
         var state = Fixtures.navSignedIn()
-        state = (state.navigate(Destination.ProjectDetail(Fixtures.projectId))
-            as NavResult.Applied).state
-        state = (state.navigate(
-            Destination.Editor(Fixtures.projectId, Fixtures.videoId),
-        ) as NavResult.Applied).state
+        state =
+            (
+                state.navigate(Destination.ProjectDetail(Fixtures.projectId))
+                    as NavResult.Applied
+            ).state
+        state =
+            (
+                state.navigate(
+                    Destination.Editor(Fixtures.projectId, Fixtures.videoId),
+                ) as NavResult.Applied
+            ).state
         val popped = (state.popTo("project") as NavResult.Applied).state
         assertTrue(popped.current is Destination.ProjectDetail)
         assertTrue(state.popTo("nope") is NavResult.Blocked)
@@ -276,22 +302,23 @@ class NavigationTest {
 
     @Test
     fun `route codec round trips every destination kind`() {
-        val destinations: List<Destination> = listOf(
-            Destination.Home,
-            Destination.ProjectList(Fixtures.accountId, ProjectFilter.FAVORITES, "launch"),
-            Destination.ProjectDetail(Fixtures.projectId, ProjectSection.ACTIVITY),
-            Destination.Editor(Fixtures.projectId, Fixtures.videoId, 12_000),
-            Destination.PresetGallery(Fixtures.projectId, "kinetic"),
-            Destination.RenderQueue(Fixtures.jobId),
-            Destination.RenderDetail(Fixtures.jobId),
-            Destination.VideoPlayer(Fixtures.videoId, 5_000, autoplay = false),
-            Destination.AssetLibrary(Fixtures.accountId, AssetKindFilter.AUDIO),
-            Destination.SettingsSection(SettingsSectionId.RENDER),
-            Destination.PublishComposer(Fixtures.videoId, "tiktok"),
-            Destination.ShareSheet(Fixtures.videoId),
-            Destination.PermissionRationale(AppPermission.NOTIFICATIONS),
-            Destination.WebView("https://example.com/help", "Help"),
-        )
+        val destinations: List<Destination> =
+            listOf(
+                Destination.Home,
+                Destination.ProjectList(Fixtures.accountId, ProjectFilter.FAVORITES, "launch"),
+                Destination.ProjectDetail(Fixtures.projectId, ProjectSection.ACTIVITY),
+                Destination.Editor(Fixtures.projectId, Fixtures.videoId, 12_000),
+                Destination.PresetGallery(Fixtures.projectId, "kinetic"),
+                Destination.RenderQueue(Fixtures.jobId),
+                Destination.RenderDetail(Fixtures.jobId),
+                Destination.VideoPlayer(Fixtures.videoId, 5_000, autoplay = false),
+                Destination.AssetLibrary(Fixtures.accountId, AssetKindFilter.AUDIO),
+                Destination.SettingsSection(SettingsSectionId.RENDER),
+                Destination.PublishComposer(Fixtures.videoId, "tiktok"),
+                Destination.ShareSheet(Fixtures.videoId),
+                Destination.PermissionRationale(AppPermission.NOTIFICATIONS),
+                Destination.WebView("https://example.com/help", "Help"),
+            )
         for (destination in destinations) {
             assertEquals(
                 destination,
@@ -307,8 +334,11 @@ class NavigationTest {
     @Test
     fun `nav state codec round trips stacks and pending`() {
         var state = Fixtures.navSignedIn()
-        state = (state.navigate(Destination.ProjectDetail(Fixtures.projectId))
-            as NavResult.Applied).state
+        state =
+            (
+                state.navigate(Destination.ProjectDetail(Fixtures.projectId))
+                    as NavResult.Applied
+            ).state
         state = state.selectTab(Tab.RENDERS, Fixtures.accountId)
         val restored = NavStateCodec.decode(NavStateCodec.encode(state))
         assertEquals(state, restored)
@@ -337,7 +367,6 @@ class NavigationTest {
 }
 
 class DeepLinksTest {
-
     @Test
     fun `parses project, editor and player links`() {
         val project = DeepLinks.parse("https://videostudio.app/p/prj-1")
@@ -345,9 +374,10 @@ class DeepLinksTest {
             Destination.ProjectDetail(Fixtures.projectId),
             (project as DeepLinkResult.Navigate).destination,
         )
-        val editor = DeepLinks.parse(
-            "https://videostudio.app/p/prj-1/v/vid-1/edit?t=12000",
-        )
+        val editor =
+            DeepLinks.parse(
+                "https://videostudio.app/p/prj-1/v/vid-1/edit?t=12000",
+            )
         assertEquals(
             Destination.Editor(Fixtures.projectId, Fixtures.videoId, 12_000),
             (editor as DeepLinkResult.Navigate).destination,
@@ -383,9 +413,10 @@ class DeepLinksTest {
 
     @Test
     fun `custom scheme links route through route codec`() {
-        val result = DeepLinks.parse(
-            "videostudio://editor?projectId=prj-1&videoId=vid-1",
-        )
+        val result =
+            DeepLinks.parse(
+                "videostudio://editor?projectId=prj-1&videoId=vid-1",
+            )
         assertTrue(result is DeepLinkResult.Navigate)
         assertTrue(
             (result as DeepLinkResult.Navigate).destination is Destination.Editor,
@@ -394,13 +425,14 @@ class DeepLinksTest {
 
     @Test
     fun `build and parse are inverses for shareable destinations`() {
-        val destinations = listOf(
-            Destination.ProjectDetail(Fixtures.projectId),
-            Destination.Editor(Fixtures.projectId, Fixtures.videoId, 3_000),
-            Destination.VideoPlayer(Fixtures.videoId),
-            Destination.RenderDetail(Fixtures.jobId),
-            Destination.RenderQueue(),
-        )
+        val destinations =
+            listOf(
+                Destination.ProjectDetail(Fixtures.projectId),
+                Destination.Editor(Fixtures.projectId, Fixtures.videoId, 3_000),
+                Destination.VideoPlayer(Fixtures.videoId),
+                Destination.RenderDetail(Fixtures.jobId),
+                Destination.RenderQueue(),
+            )
         for (destination in destinations) {
             val url = DeepLinks.build(destination)
             assertTrue(url != null, "no url for $destination")

@@ -8,13 +8,19 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class LibsCoreTest {
-
     @Test
     fun `semver ordering follows spec`() {
-        val ordered = listOf(
-            "1.0.0-alpha", "1.0.0-alpha.1", "1.0.0-alpha.beta", "1.0.0-beta",
-            "1.0.0-beta.2", "1.0.0-beta.11", "1.0.0-rc.1", "1.0.0",
-        ).map { SemVer.parseOrThrow(it) }
+        val ordered =
+            listOf(
+                "1.0.0-alpha",
+                "1.0.0-alpha.1",
+                "1.0.0-alpha.beta",
+                "1.0.0-beta",
+                "1.0.0-beta.2",
+                "1.0.0-beta.11",
+                "1.0.0-rc.1",
+                "1.0.0",
+            ).map { SemVer.parseOrThrow(it) }
         assertEquals(ordered, ordered.reversed().sorted())
         assertTrue(SemVer.parseOrThrow("2.1.1") > SemVer.parseOrThrow("2.1.0"))
         assertTrue(SemVer.parseOrThrow("0.2.0").isCompatibleWith(SemVer.parseOrThrow("0.2.9")))
@@ -58,7 +64,11 @@ class LibsCoreTest {
         assertTrue(LicenseExpression.parse("(MIT OR BSD-3-Clause) AND Apache-2.0").shippableInClosedApp())
         assertEquals(
             setOf("MIT", "Apache-2.0"),
-            LicenseExpression.parse("MIT OR Apache-2.0").licenses().map { it.spdxId }.toSet(),
+            LicenseExpression
+                .parse("MIT OR Apache-2.0")
+                .licenses()
+                .map { it.spdxId }
+                .toSet(),
         )
     }
 
@@ -129,11 +139,19 @@ class LibsCoreTest {
             targets: Set<LibTarget>,
             lastRelease: String = "2026-12-01",
         ) = LibraryDescriptor(
-            id = id, displayName = id, role = LibraryRole.JSON,
-            group = "g", artifact = id, version = SemVer(1, 0, 0),
-            license = LicenseExpression.Single(license), targets = targets,
-            maintenance = maintenance, lastReleaseIso = lastRelease,
-            investigatedOnIso = "2026-12-30", approxSizeKb = 100, nativeCode = false,
+            id = id,
+            displayName = id,
+            role = LibraryRole.JSON,
+            group = "g",
+            artifact = id,
+            version = SemVer(1, 0, 0),
+            license = LicenseExpression.Single(license),
+            targets = targets,
+            maintenance = maintenance,
+            lastReleaseIso = lastRelease,
+            investigatedOnIso = "2026-12-30",
+            approxSizeKb = 100,
+            nativeCode = false,
         )
         val good = lib("good", License.MIT, MaintenanceStatus.ACTIVE, VIDEO_STUDIO_TARGETS)
         val copyleft = lib("gpl", License.GPL_3, MaintenanceStatus.ACTIVE, VIDEO_STUDIO_TARGETS)
@@ -148,10 +166,11 @@ class LibsCoreTest {
         assertEquals("good", LibrarySelector.choose(listOf(copyleft, good))?.library?.id)
         assertNull(LibrarySelector.choose(listOf(copyleft, archived)))
 
-        val allowedPartial = LibrarySelector.score(
-            partial,
-            allowMissingTargets = VIDEO_STUDIO_TARGETS - LibTarget.JVM,
-        )
+        val allowedPartial =
+            LibrarySelector.score(
+                partial,
+                allowMissingTargets = VIDEO_STUDIO_TARGETS - LibTarget.JVM,
+            )
         assertTrue(allowedPartial.acceptable)
         assertTrue(allowedPartial.reasons.isNotEmpty())
     }
@@ -171,8 +190,16 @@ class LibsCoreTest {
     @Test
     fun `byte reader writer round trip`() {
         val writer = ByteWriter()
-        writer.u8(0xAB).u16le(0x1234).u16be(0x5678).u32le(0xDEADBEEFL).u32be(0x01020304L)
-            .u64le(-42L).f32le(1.5f).f64le(-2.25).ascii("hi")
+        writer
+            .u8(0xAB)
+            .u16le(0x1234)
+            .u16be(0x5678)
+            .u32le(0xDEADBEEFL)
+            .u32be(0x01020304L)
+            .u64le(-42L)
+            .f32le(1.5f)
+            .f64le(-2.25)
+            .ascii("hi")
         val reader = ByteReader(writer.toByteArray())
         assertEquals(0xAB, reader.u8())
         assertEquals(0x1234, reader.u16le())
@@ -188,7 +215,6 @@ class LibsCoreTest {
 }
 
 class JsonMiniTest {
-
     @Test
     fun `parse and render round trip preserves numbers and order`() {
         val text = """{"b":1e2,"a":[true,null,"x\ny",-0.5],"c":{"nested":{}}}"""
@@ -208,9 +234,17 @@ class JsonMiniTest {
     @Test
     fun `parser rejects invalid json`() {
         for (bad in listOf(
-            """{"a":1,}""", """[1,2,]""", """{"a":01}""", """{"a":NaN}""",
-            """{'a':1}""", """{"a":1} extra""", "\"unterminated", """[1 2]""",
-            "\"bad\\xescape\"", "\"lone\\ud800surrogate\"", """{"a":1,"a":2}""",
+            """{"a":1,}""",
+            """[1,2,]""",
+            """{"a":01}""",
+            """{"a":NaN}""",
+            """{'a':1}""",
+            """{"a":1} extra""",
+            "\"unterminated",
+            """[1 2]""",
+            "\"bad\\xescape\"",
+            "\"lone\\ud800surrogate\"",
+            """{"a":1,"a":2}""",
         )) {
             assertTrue(JsonParser.parse(bad) is LibResult.Err, "should reject: $bad")
         }
@@ -225,14 +259,15 @@ class JsonMiniTest {
 
     @Test
     fun `pretty printing and builder`() {
-        val value = jsonObj {
-            put("name", "test")
-            put("count", 3)
-            put("ratio", 0.5)
-            put("enabled", true)
-            putStrings("tags", listOf("a", "b"))
-            put("missing", null as String?)
-        }
+        val value =
+            jsonObj {
+                put("name", "test")
+                put("count", 3)
+                put("ratio", 0.5)
+                put("enabled", true)
+                putStrings("tags", listOf("a", "b"))
+                put("missing", null as String?)
+            }
         val pretty = value.render(pretty = true)
         assertTrue(pretty.contains("\n  \"name\": \"test\""))
         assertFalse(pretty.contains("missing"))

@@ -10,7 +10,11 @@ public enum class Transport { WIFI, CELLULAR, ETHERNET, VPN, BLUETOOTH, NONE }
 
 public sealed interface ConnectivityState {
     public data object Unknown : ConnectivityState
-    public data class Offline(public val sinceMs: EpochMs = 0) : ConnectivityState
+
+    public data class Offline(
+        public val sinceMs: EpochMs = 0,
+    ) : ConnectivityState
+
     public data class Online(
         public val transport: Transport,
         public val metered: Boolean,
@@ -20,8 +24,11 @@ public sealed interface ConnectivityState {
         public val upstreamKbps: Int? = null,
         public val sinceMs: EpochMs = 0,
     ) : ConnectivityState
+
     /** Captive portal: associated but not actually reaching the internet. */
-    public data class CaptivePortal(public val transport: Transport) : ConnectivityState
+    public data class CaptivePortal(
+        public val transport: Transport,
+    ) : ConnectivityState
 }
 
 public val ConnectivityState.isOnline: Boolean
@@ -41,14 +48,26 @@ public data class NetworkPreferences(
 )
 
 public enum class NetworkWorkKind {
-    API_CALL, SYNC_PUSH, SYNC_PULL, ASSET_UPLOAD, ASSET_DOWNLOAD,
-    RENDER_RESULT_UPLOAD, THUMBNAIL_FETCH, ANALYTICS,
+    API_CALL,
+    SYNC_PUSH,
+    SYNC_PULL,
+    ASSET_UPLOAD,
+    ASSET_DOWNLOAD,
+    RENDER_RESULT_UPLOAD,
+    THUMBNAIL_FETCH,
+    ANALYTICS,
 }
 
 public sealed interface NetworkDecision {
     public data object Allowed : NetworkDecision
-    public data class Deferred(public val reason: String) : NetworkDecision
-    public data class Blocked(public val reason: String) : NetworkDecision
+
+    public data class Deferred(
+        public val reason: String,
+    ) : NetworkDecision
+
+    public data class Blocked(
+        public val reason: String,
+    ) : NetworkDecision
 }
 
 /**
@@ -62,8 +81,9 @@ public fun networkDecision(
     work: NetworkWorkKind,
     dataSaverOn: Boolean = false,
 ): NetworkDecision {
-    val online = state as? ConnectivityState.Online
-        ?: return NetworkDecision.Deferred("offline")
+    val online =
+        state as? ConnectivityState.Online
+            ?: return NetworkDecision.Deferred("offline")
     if (!online.validated) return NetworkDecision.Deferred("network not validated")
     if (online.roaming && !prefs.allowRoaming && work != NetworkWorkKind.API_CALL) {
         return NetworkDecision.Deferred("roaming")
@@ -75,21 +95,29 @@ public fun networkDecision(
         }
     }
     if (!online.metered) return NetworkDecision.Allowed
-    val allowedOnMetered = when (work) {
-        NetworkWorkKind.API_CALL -> true
-        NetworkWorkKind.SYNC_PUSH, NetworkWorkKind.SYNC_PULL -> prefs.syncOnMetered
-        NetworkWorkKind.ASSET_UPLOAD -> prefs.uploadOnMetered
-        NetworkWorkKind.ASSET_DOWNLOAD -> prefs.downloadAssetsOnMetered
-        NetworkWorkKind.RENDER_RESULT_UPLOAD -> prefs.renderUploadOnMetered
-        NetworkWorkKind.THUMBNAIL_FETCH -> true
-        NetworkWorkKind.ANALYTICS -> false
+    val allowedOnMetered =
+        when (work) {
+            NetworkWorkKind.API_CALL -> true
+            NetworkWorkKind.SYNC_PUSH, NetworkWorkKind.SYNC_PULL -> prefs.syncOnMetered
+            NetworkWorkKind.ASSET_UPLOAD -> prefs.uploadOnMetered
+            NetworkWorkKind.ASSET_DOWNLOAD -> prefs.downloadAssetsOnMetered
+            NetworkWorkKind.RENDER_RESULT_UPLOAD -> prefs.renderUploadOnMetered
+            NetworkWorkKind.THUMBNAIL_FETCH -> true
+            NetworkWorkKind.ANALYTICS -> false
+        }
+    return if (allowedOnMetered) {
+        NetworkDecision.Allowed
+    } else {
+        NetworkDecision.Deferred("metered connection")
     }
-    return if (allowedOnMetered) NetworkDecision.Allowed
-    else NetworkDecision.Deferred("metered connection")
 }
 
 /** Estimated transfer time; null when bandwidth is unknown. */
-public fun estimateTransferMs(state: ConnectivityState, bytes: Long, upload: Boolean): Long? {
+public fun estimateTransferMs(
+    state: ConnectivityState,
+    bytes: Long,
+    upload: Boolean,
+): Long? {
     val online = state as? ConnectivityState.Online ?: return null
     val kbps = if (upload) online.upstreamKbps else online.downstreamKbps
     if (kbps == null || kbps <= 0) return null
@@ -104,11 +132,12 @@ public enum class NetworkQuality { OFFLINE, POOR, FAIR, GOOD, EXCELLENT }
 public fun networkQuality(state: ConnectivityState): NetworkQuality {
     val online = state as? ConnectivityState.Online ?: return NetworkQuality.OFFLINE
     if (!online.validated) return NetworkQuality.OFFLINE
-    val down = online.downstreamKbps ?: return when (online.transport) {
-        Transport.WIFI, Transport.ETHERNET -> NetworkQuality.GOOD
-        Transport.CELLULAR -> NetworkQuality.FAIR
-        else -> NetworkQuality.FAIR
-    }
+    val down =
+        online.downstreamKbps ?: return when (online.transport) {
+            Transport.WIFI, Transport.ETHERNET -> NetworkQuality.GOOD
+            Transport.CELLULAR -> NetworkQuality.FAIR
+            else -> NetworkQuality.FAIR
+        }
     return when {
         down < 400 -> NetworkQuality.POOR
         down < 2_000 -> NetworkQuality.FAIR
@@ -132,7 +161,10 @@ public class ConnectivityDebouncer(
     private var candidateSinceMs: EpochMs = 0
 
     /** Returns the effective state after observing [state] at [atMs]. */
-    public fun observe(state: ConnectivityState, atMs: EpochMs): ConnectivityState {
+    public fun observe(
+        state: ConnectivityState,
+        atMs: EpochMs,
+    ): ConnectivityState {
         if (sameKind(state, effective)) {
             effective = state
             candidate = null
@@ -158,11 +190,15 @@ public class ConnectivityDebouncer(
 
     public fun hasPendingCandidate(): Boolean = candidate != null
 
-    private fun sameKind(a: ConnectivityState, b: ConnectivityState): Boolean = when {
-        a is ConnectivityState.Online && b is ConnectivityState.Online ->
-            a.transport == b.transport && a.metered == b.metered && a.validated == b.validated
-        else -> a::class == b::class
-    }
+    private fun sameKind(
+        a: ConnectivityState,
+        b: ConnectivityState,
+    ): Boolean =
+        when {
+            a is ConnectivityState.Online && b is ConnectivityState.Online ->
+                a.transport == b.transport && a.metered == b.metered && a.validated == b.validated
+            else -> a::class == b::class
+        }
 }
 
 /** Tracks online/offline periods for diagnostics and sync scheduling. */
@@ -176,7 +212,10 @@ public data class ConnectivityHistory(
         public val transport: Transport,
     )
 
-    public fun record(state: ConnectivityState, atMs: EpochMs): ConnectivityHistory {
+    public fun record(
+        state: ConnectivityState,
+        atMs: EpochMs,
+    ): ConnectivityHistory {
         val online = state.isOnline
         val transport = (state as? ConnectivityState.Online)?.transport ?: Transport.NONE
         val last = transitions.lastOrNull()
@@ -202,18 +241,22 @@ public data class ConnectivityHistory(
         return onlineMs.toDouble() / window.durationMs
     }
 
-    public fun flapCount(window: TimeWindow): Int =
-        transitions.count { it.atMs in window.startMs until window.endMs }
+    public fun flapCount(window: TimeWindow): Int = transitions.count { it.atMs in window.startMs until window.endMs }
 
-    public fun isFlapping(window: TimeWindow, threshold: Int = 6): Boolean =
-        flapCount(window) >= threshold
+    public fun isFlapping(
+        window: TimeWindow,
+        threshold: Int = 6,
+    ): Boolean = flapCount(window) >= threshold
 }
 
 /**
  * Retry-After / rate-limit handling for API responses: parses the header
  * value (delta-seconds form) and combines it with local backoff.
  */
-public fun retryAfterMs(headerValue: String?, nowMs: EpochMs): Long? {
+public fun retryAfterMs(
+    headerValue: String?,
+    nowMs: EpochMs,
+): Long? {
     if (headerValue.isNullOrBlank()) return null
     val seconds = headerValue.trim().toLongOrNull()
     if (seconds != null) return (seconds * 1_000).coerceAtLeast(0)

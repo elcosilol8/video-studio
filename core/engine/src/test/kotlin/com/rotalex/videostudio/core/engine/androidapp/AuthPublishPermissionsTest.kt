@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class AuthFlowsTest {
-
     @Test
     fun `email validation`() {
         assertEquals("user@example.com", validateEmail(" User@Example.COM ").valueOrNull())
@@ -48,12 +47,13 @@ class AuthFlowsTest {
 
     @Test
     fun `sign up requires terms and acceptable password`() {
-        val form = SignUpForm(
-            displayName = "Jessica",
-            email = "a@b.com",
-            password = "correct horse battery",
-            acceptedTerms = false,
-        )
+        val form =
+            SignUpForm(
+                displayName = "Jessica",
+                email = "a@b.com",
+                password = "correct horse battery",
+                acceptedTerms = false,
+            )
         assertFalse(form.canSubmit)
         assertTrue(form.copy(acceptedTerms = true).canSubmit)
     }
@@ -61,7 +61,12 @@ class AuthFlowsTest {
     @Test
     fun `otp entry paste backspace and resend cooldown`() {
         var otp = OtpState(sentAtMs = Fixtures.NOW, expiresAtMs = Fixtures.NOW + 600_000)
-        otp = otp.input('1').input('2').input('x').input('3')
+        otp =
+            otp
+                .input('1')
+                .input('2')
+                .input('x')
+                .input('3')
         assertEquals("123", otp.code)
         otp = otp.backspace()
         assertEquals("12", otp.code)
@@ -104,57 +109,65 @@ class AuthFlowsTest {
 }
 
 class PublishShareTest {
-
     @Test
     fun `caption assembly and remaining count`() {
-        val draft = PublishDraft(
-            videoId = Fixtures.videoId,
-            platform = PublishPlatform.THREADS,
-            caption = "New video",
-            hashtags = listOf("kotlin", "#android"),
-        )
+        val draft =
+            PublishDraft(
+                videoId = Fixtures.videoId,
+                platform = PublishPlatform.THREADS,
+                caption = "New video",
+                hashtags = listOf("kotlin", "#android"),
+            )
         assertEquals("New video\n\n#kotlin #android", draft.fullCaption)
         assertEquals(500 - draft.fullCaption.length, draft.captionRemaining)
     }
 
     @Test
     fun `validation catches limits and scheduling errors`() {
-        val draft = PublishDraft(
-            videoId = Fixtures.videoId,
-            platform = PublishPlatform.X,
-            caption = "x".repeat(300),
-            scheduledAtMs = Fixtures.NOW - 1_000,
-        )
-        val validation = validatePublishDraft(
-            draft, Fixtures.video(), Fixtures.NOW, AccountRole.OWNER,
-        )
+        val draft =
+            PublishDraft(
+                videoId = Fixtures.videoId,
+                platform = PublishPlatform.X,
+                caption = "x".repeat(300),
+                scheduledAtMs = Fixtures.NOW - 1_000,
+            )
+        val validation =
+            validatePublishDraft(
+                draft,
+                Fixtures.video(),
+                Fixtures.NOW,
+                AccountRole.OWNER,
+            )
         assertFalse(validation.canPublish)
         assertTrue(validation.errors.any { it.contains("over") })
         assertTrue(validation.errors.any { it.contains("past") })
 
-        val viewerValidation = validatePublishDraft(
-            draft.copy(caption = "ok", scheduledAtMs = null),
-            Fixtures.video(),
-            Fixtures.NOW,
-            AccountRole.VIEWER,
-        )
+        val viewerValidation =
+            validatePublishDraft(
+                draft.copy(caption = "ok", scheduledAtMs = null),
+                Fixtures.video(),
+                Fixtures.NOW,
+                AccountRole.VIEWER,
+            )
         assertFalse(viewerValidation.canPublish)
     }
 
     @Test
     fun `validation warns on aspect mismatch and duplicates`() {
-        val draft = PublishDraft(
-            videoId = Fixtures.videoId,
-            platform = PublishPlatform.YOUTUBE,
-            caption = "hello",
-            hashtags = listOf("kotlin", "Kotlin"),
-        )
-        val validation = validatePublishDraft(
-            draft,
-            Fixtures.video(widthPx = 1080, heightPx = 1920),
-            Fixtures.NOW,
-            AccountRole.OWNER,
-        )
+        val draft =
+            PublishDraft(
+                videoId = Fixtures.videoId,
+                platform = PublishPlatform.YOUTUBE,
+                caption = "hello",
+                hashtags = listOf("kotlin", "Kotlin"),
+            )
+        val validation =
+            validatePublishDraft(
+                draft,
+                Fixtures.video(widthPx = 1080, heightPx = 1920),
+                Fixtures.NOW,
+                AccountRole.OWNER,
+            )
         assertTrue(validation.canPublish)
         assertTrue(validation.warnings.any { it.contains("prefers") })
         assertTrue(validation.warnings.any { it.contains("Duplicate") })
@@ -180,14 +193,22 @@ class PublishShareTest {
 
     @Test
     fun `share payload targets depend on file and link`() {
-        val withFile = SharePayload(
-            Fixtures.videoId, "Teaser", "content://media/1", null,
-        )
+        val withFile =
+            SharePayload(
+                Fixtures.videoId,
+                "Teaser",
+                "content://media/1",
+                null,
+            )
         assertTrue(withFile.availableTargets().contains(ShareTarget.SYSTEM_SHARE))
         assertFalse(withFile.availableTargets().contains(ShareTarget.COPY_LINK))
-        val withLink = SharePayload(
-            Fixtures.videoId, "Teaser", null, "https://videostudio.app/v/vid-1",
-        )
+        val withLink =
+            SharePayload(
+                Fixtures.videoId,
+                "Teaser",
+                null,
+                "https://videostudio.app/v/vid-1",
+            )
         assertTrue(withLink.availableTargets().contains(ShareTarget.COPY_LINK))
         val spec = withFile.intentSpec(ShareTarget.SYSTEM_SHARE)
         assertEquals("video/mp4", spec["type"])
@@ -195,37 +216,40 @@ class PublishShareTest {
 
     @Test
     fun `scheduled posts due and next`() {
-        val posts = listOf(
-            ScheduledPost(
-                "p1",
-                PublishDraft(
-                    Fixtures.videoId, PublishPlatform.TIKTOK,
-                    scheduledAtMs = Fixtures.NOW - 1_000,
+        val posts =
+            listOf(
+                ScheduledPost(
+                    "p1",
+                    PublishDraft(
+                        Fixtures.videoId,
+                        PublishPlatform.TIKTOK,
+                        scheduledAtMs = Fixtures.NOW - 1_000,
+                    ),
                 ),
-            ),
-            ScheduledPost(
-                "p2",
-                PublishDraft(
-                    Fixtures.videoId, PublishPlatform.TIKTOK,
-                    scheduledAtMs = Fixtures.NOW + 3_600_000,
+                ScheduledPost(
+                    "p2",
+                    PublishDraft(
+                        Fixtures.videoId,
+                        PublishPlatform.TIKTOK,
+                        scheduledAtMs = Fixtures.NOW + 3_600_000,
+                    ),
                 ),
-            ),
-            ScheduledPost(
-                "p3",
-                PublishDraft(
-                    Fixtures.videoId, PublishPlatform.TIKTOK,
-                    scheduledAtMs = Fixtures.NOW - 2_000,
+                ScheduledPost(
+                    "p3",
+                    PublishDraft(
+                        Fixtures.videoId,
+                        PublishPlatform.TIKTOK,
+                        scheduledAtMs = Fixtures.NOW - 2_000,
+                    ),
+                    state = ScheduledPostState.PUBLISHED,
                 ),
-                state = ScheduledPostState.PUBLISHED,
-            ),
-        )
+            )
         assertEquals(listOf("p1"), dueScheduledPosts(posts, Fixtures.NOW).map { it.id })
         assertEquals("p2", nextScheduledPost(posts, Fixtures.NOW)?.id)
     }
 }
 
 class PermissionsTest {
-
     @Test
     fun `permission state by api level`() {
         val oldDevice = PermissionTracker(apiLevel = 32)
@@ -274,9 +298,12 @@ class PermissionsTest {
         assertEquals(AppPermission.MEDIA_VIDEO, gallery.missingPermission)
         assertTrue(gallery.alternative!!.contains("picker", ignoreCase = true))
 
-        val granted = tracker.onResult(
-            AppPermission.MEDIA_VIDEO, granted = true, shouldShowRationale = false,
-        )
+        val granted =
+            tracker.onResult(
+                AppPermission.MEDIA_VIDEO,
+                granted = true,
+                shouldShowRationale = false,
+            )
         assertTrue(featureAvailability(GatedFeature.IN_APP_GALLERY, granted).available)
     }
 
@@ -296,7 +323,6 @@ class PermissionsTest {
 }
 
 class ErrorsTelemetryTest {
-
     @Test
     fun `error presentation maps to actions`() {
         assertEquals(
@@ -317,23 +343,34 @@ class ErrorsTelemetryTest {
     fun `telemetry queue honours opt out and batching`() {
         val queue = TelemetryQueue(capacity = 10, batchSize = 2)
         queue.enqueue(
-            AnalyticsEvent.ScreenViewed("home"), Fixtures.NOW, "s1", enabled = false,
+            AnalyticsEvent.ScreenViewed("home"),
+            Fixtures.NOW,
+            "s1",
+            enabled = false,
         )
         assertEquals(0, queue.size)
         assertEquals(1, queue.droppedCount)
         queue.enqueue(
-            AnalyticsEvent.ScreenViewed("home"), Fixtures.NOW, "s1", enabled = true,
+            AnalyticsEvent.ScreenViewed("home"),
+            Fixtures.NOW,
+            "s1",
+            enabled = true,
         )
         assertFalse(queue.flushDue(Fixtures.NOW))
         assertTrue(queue.flushDue(Fixtures.NOW + 10 * 60_000))
         queue.enqueue(
             AnalyticsEvent.ProjectCreated(fromTemplate = true),
-            Fixtures.NOW, "s1", enabled = true,
+            Fixtures.NOW,
+            "s1",
+            enabled = true,
         )
         assertTrue(queue.flushDue(Fixtures.NOW))
         assertEquals(2, queue.drainBatch().size)
         queue.enqueue(
-            AnalyticsEvent.FeatureUsed("export"), Fixtures.NOW, "s1", enabled = true,
+            AnalyticsEvent.FeatureUsed("export"),
+            Fixtures.NOW,
+            "s1",
+            enabled = true,
         )
         queue.purge()
         assertEquals(0, queue.size)
@@ -341,9 +378,10 @@ class ErrorsTelemetryTest {
 
     @Test
     fun `log scrubber removes emails tokens and paths`() {
-        val scrubbed = LogScrubber.scrub(
-            "user jessica@example.com token Bearer abc.def-123 path /storage/emulated/0/secret.mp4",
-        )
+        val scrubbed =
+            LogScrubber.scrub(
+                "user jessica@example.com token Bearer abc.def-123 path /storage/emulated/0/secret.mp4",
+            )
         assertFalse(scrubbed.contains("jessica@example.com"))
         assertFalse(scrubbed.contains("abc.def-123"))
         assertFalse(scrubbed.contains("/storage"))

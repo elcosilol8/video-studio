@@ -4,35 +4,50 @@ package com.rotalex.videostudio.core.engine.assets2
 enum class AssetStatus {
     /** Freshly imported, not yet validated. */
     PENDING,
+
     /** Validated and usable in projects. */
     ACTIVE,
+
     /** Held back by import validation or a license problem. */
     QUARANTINED,
+
     /** Moved to cold storage; restorable. */
     ARCHIVED,
+
     /** Soft-deleted, inside the trash grace window. */
     TRASHED,
+
     /** Permanently deleted; only the tombstone record remains. */
-    PURGED;
+    PURGED,
+
+    ;
 
     val isUsable: Boolean get() = this == ACTIVE
     val isTerminal: Boolean get() = this == PURGED
 
     /** Legal status transitions; anything else is rejected by the catalog. */
-    fun canTransitionTo(next: AssetStatus): Boolean = when (this) {
-        PENDING -> next in setOf(ACTIVE, QUARANTINED, TRASHED)
-        ACTIVE -> next in setOf(QUARANTINED, ARCHIVED, TRASHED)
-        QUARANTINED -> next in setOf(ACTIVE, TRASHED)
-        ARCHIVED -> next in setOf(ACTIVE, TRASHED)
-        TRASHED -> next in setOf(ACTIVE, PURGED)
-        PURGED -> false
-    }
+    fun canTransitionTo(next: AssetStatus): Boolean =
+        when (this) {
+            PENDING -> next in setOf(ACTIVE, QUARANTINED, TRASHED)
+            ACTIVE -> next in setOf(QUARANTINED, ARCHIVED, TRASHED)
+            QUARANTINED -> next in setOf(ACTIVE, TRASHED)
+            ARCHIVED -> next in setOf(ACTIVE, TRASHED)
+            TRASHED -> next in setOf(ACTIVE, PURGED)
+            PURGED -> false
+        }
 }
 
 /** Where an asset came from. */
 enum class AssetSource {
-    UPLOAD, IMPORT_URL, IMPORT_FOLDER, GENERATED, STOCK_PROVIDER,
-    DERIVED_VARIANT, RECORDED, SHARED_BY_TEAM, MIGRATED
+    UPLOAD,
+    IMPORT_URL,
+    IMPORT_FOLDER,
+    GENERATED,
+    STOCK_PROVIDER,
+    DERIVED_VARIANT,
+    RECORDED,
+    SHARED_BY_TEAM,
+    MIGRATED,
 }
 
 /** Visibility of an asset inside an account. */
@@ -40,8 +55,18 @@ enum class AssetVisibility { PRIVATE, TEAM, ACCOUNT, PUBLIC_LINK }
 
 /** Role an asset plays relative to its parent asset, if any. */
 enum class AssetRole {
-    ORIGINAL, PROXY, THUMBNAIL, POSTER, WAVEFORM, SPRITE, TRANSCODE,
-    CAPTION_TRACK, AUDIO_STEM, COLOR_LUT, MASK, PREVIEW
+    ORIGINAL,
+    PROXY,
+    THUMBNAIL,
+    POSTER,
+    WAVEFORM,
+    SPRITE,
+    TRANSCODE,
+    CAPTION_TRACK,
+    AUDIO_STEM,
+    COLOR_LUT,
+    MASK,
+    PREVIEW,
 }
 
 /**
@@ -76,7 +101,7 @@ data class AssetRecord(
     val pinned: Boolean = false,
     val legalHold: Boolean = false,
     val metadata: Map<String, String> = emptyMap(),
-    val version: Long = 1
+    val version: Long = 1,
 ) {
     val size: ByteSize get() = ByteSize(sizeBytes)
     val extension: String get() = MimeRegistry.extensionOf(name)
@@ -156,7 +181,8 @@ data class AssetRecord(
             }
         }
         val expectedKind = MediaKind.fromMime(mime)
-        if (expectedKind != MediaKind.OTHER && expectedKind != kind &&
+        if (expectedKind != MediaKind.OTHER &&
+            expectedKind != kind &&
             !(kind == MediaKind.ANIMATION && expectedKind == MediaKind.IMAGE)
         ) {
             issues.warning("kind.mime", "kind", "kind $kind disagrees with mime $mime")
@@ -175,7 +201,7 @@ data class AssetCollection(
     val colorHex: String? = null,
     val createdAtMs: Long,
     val updatedAtMs: Long,
-    val version: Long = 1
+    val version: Long = 1,
 ) {
     fun validate(): ValidationReport {
         val issues = IssueCollector()
@@ -191,21 +217,31 @@ data class AssetCollection(
 
 /** Sort orders supported by catalog queries. */
 enum class AssetSort {
-    NAME_ASC, NAME_DESC, CREATED_DESC, CREATED_ASC, UPDATED_DESC,
-    SIZE_DESC, SIZE_ASC, DURATION_DESC, LAST_ACCESSED_DESC, ACCESS_COUNT_DESC;
+    NAME_ASC,
+    NAME_DESC,
+    CREATED_DESC,
+    CREATED_ASC,
+    UPDATED_DESC,
+    SIZE_DESC,
+    SIZE_ASC,
+    DURATION_DESC,
+    LAST_ACCESSED_DESC,
+    ACCESS_COUNT_DESC,
+    ;
 
-    fun comparator(): Comparator<AssetRecord> = when (this) {
-        NAME_ASC -> compareBy({ foldAccents(it.name) }, { it.id.value })
-        NAME_DESC -> compareByDescending<AssetRecord> { foldAccents(it.name) }.thenBy { it.id.value }
-        CREATED_DESC -> compareByDescending<AssetRecord> { it.createdAtMs }.thenBy { it.id.value }
-        CREATED_ASC -> compareBy({ it.createdAtMs }, { it.id.value })
-        UPDATED_DESC -> compareByDescending<AssetRecord> { it.updatedAtMs }.thenBy { it.id.value }
-        SIZE_DESC -> compareByDescending<AssetRecord> { it.sizeBytes }.thenBy { it.id.value }
-        SIZE_ASC -> compareBy({ it.sizeBytes }, { it.id.value })
-        DURATION_DESC -> compareByDescending<AssetRecord> { it.durationMs ?: -1L }.thenBy { it.id.value }
-        LAST_ACCESSED_DESC -> compareByDescending<AssetRecord> { it.lastAccessedAtMs }.thenBy { it.id.value }
-        ACCESS_COUNT_DESC -> compareByDescending<AssetRecord> { it.accessCount }.thenBy { it.id.value }
-    }
+    fun comparator(): Comparator<AssetRecord> =
+        when (this) {
+            NAME_ASC -> compareBy({ foldAccents(it.name) }, { it.id.value })
+            NAME_DESC -> compareByDescending<AssetRecord> { foldAccents(it.name) }.thenBy { it.id.value }
+            CREATED_DESC -> compareByDescending<AssetRecord> { it.createdAtMs }.thenBy { it.id.value }
+            CREATED_ASC -> compareBy({ it.createdAtMs }, { it.id.value })
+            UPDATED_DESC -> compareByDescending<AssetRecord> { it.updatedAtMs }.thenBy { it.id.value }
+            SIZE_DESC -> compareByDescending<AssetRecord> { it.sizeBytes }.thenBy { it.id.value }
+            SIZE_ASC -> compareBy({ it.sizeBytes }, { it.id.value })
+            DURATION_DESC -> compareByDescending<AssetRecord> { it.durationMs ?: -1L }.thenBy { it.id.value }
+            LAST_ACCESSED_DESC -> compareByDescending<AssetRecord> { it.lastAccessedAtMs }.thenBy { it.id.value }
+            ACCESS_COUNT_DESC -> compareByDescending<AssetRecord> { it.accessCount }.thenBy { it.id.value }
+        }
 }
 
 /** Declarative filter for catalog queries; null fields match everything. */
@@ -235,7 +271,7 @@ data class AssetQuery(
     val withoutLicense: Boolean = false,
     val sort: AssetSort = AssetSort.CREATED_DESC,
     val offset: Int = 0,
-    val limit: Int = 100
+    val limit: Int = 100,
 ) {
     init {
         require(offset >= 0) { "negative offset" }
@@ -258,7 +294,9 @@ data class AssetQuery(
         if (onlyOriginals && !asset.isOriginal) return false
         if (nameContains != null &&
             !foldAccents(asset.name).contains(foldAccents(nameContains))
-        ) return false
+        ) {
+            return false
+        }
         if (minSizeBytes != null && asset.sizeBytes < minSizeBytes) return false
         if (maxSizeBytes != null && asset.sizeBytes > maxSizeBytes) return false
         if (minDurationMs != null && (asset.durationMs ?: -1) < minDurationMs) return false
@@ -277,7 +315,7 @@ data class AssetPage(
     val items: List<AssetRecord>,
     val total: Int,
     val offset: Int,
-    val limit: Int
+    val limit: Int,
 ) {
     val hasMore: Boolean get() = offset + items.size < total
     val pageIndex: Int get() = if (limit == 0) 0 else offset / limit
@@ -291,7 +329,7 @@ data class CatalogAuditEntry(
     val actorId: String,
     val action: String,
     val assetId: AssetId?,
-    val detail: String
+    val detail: String,
 )
 
 /** Aggregate statistics over a set of assets. */
@@ -305,7 +343,7 @@ data class CatalogStats(
     val uniqueHashes: Int,
     val duplicateBytes: Long,
     val taggedCount: Int,
-    val licensedCount: Int
+    val licensedCount: Int,
 ) {
     val averageBytes: Long get() = if (assetCount == 0) 0 else totalBytes / assetCount
     val dedupRatio: Double
@@ -316,10 +354,12 @@ data class CatalogStats(
 enum class DuplicatePolicy {
     /** Reject the new asset. */
     REJECT,
+
     /** Keep both records (same bytes, two catalog entries). */
     ALLOW,
+
     /** Return the existing record instead of inserting. */
-    RETURN_EXISTING
+    RETURN_EXISTING,
 }
 
 /**
@@ -339,7 +379,13 @@ class AssetCatalog {
     val size: Int get() = assets.size
     val collectionCount: Int get() = collections.size
 
-    private fun log(atMs: Long, actorId: String, action: String, assetId: AssetId?, detail: String) {
+    private fun log(
+        atMs: Long,
+        actorId: String,
+        action: String,
+        assetId: AssetId?,
+        detail: String,
+    ) {
         auditSequence++
         audit.add(CatalogAuditEntry(auditSequence, atMs, actorId, action, assetId, detail))
     }
@@ -355,7 +401,7 @@ class AssetCatalog {
     fun add(
         asset: AssetRecord,
         actorId: String = "",
-        duplicatePolicy: DuplicatePolicy = DuplicatePolicy.ALLOW
+        duplicatePolicy: DuplicatePolicy = DuplicatePolicy.ALLOW,
     ): AssetResult<AssetRecord> {
         if (assets.containsKey(asset.id)) {
             return AssetResult.err(AssetErrorCode.ALREADY_EXISTS, "asset id already exists: ${asset.id}")
@@ -363,8 +409,9 @@ class AssetCatalog {
         val report = asset.validate()
         if (report.hasErrors) {
             return AssetResult.err(
-                AssetErrorCode.VALIDATION_FAILED, "asset failed validation",
-                report.errors.map { "${it.field}: ${it.message}" }
+                AssetErrorCode.VALIDATION_FAILED,
+                "asset failed validation",
+                report.errors.map { "${it.field}: ${it.message}" },
             )
         }
         val sameHash = findByHash(asset.hash).filter { it.accountId == asset.accountId }
@@ -372,7 +419,7 @@ class AssetCatalog {
             when (duplicatePolicy) {
                 DuplicatePolicy.REJECT -> return AssetResult.err(
                     AssetErrorCode.DUPLICATE_CONTENT,
-                    "content already catalogued as ${sameHash.first().id}"
+                    "content already catalogued as ${sameHash.first().id}",
                 )
                 DuplicatePolicy.RETURN_EXISTING -> return AssetResult.ok(sameHash.first())
                 DuplicatePolicy.ALLOW -> Unit
@@ -397,7 +444,8 @@ class AssetCatalog {
 
     /** Assets sharing a content hash, oldest first. */
     fun findByHash(hash: ContentHash): List<AssetRecord> =
-        (hashIndex[hash] ?: emptySet()).mapNotNull { assets[it] }
+        (hashIndex[hash] ?: emptySet())
+            .mapNotNull { assets[it] }
             .sortedWith(compareBy({ it.createdAtMs }, { it.id.value }))
 
     /**
@@ -408,39 +456,43 @@ class AssetCatalog {
         updated: AssetRecord,
         expectedVersion: Long,
         nowMs: Long,
-        actorId: String = ""
+        actorId: String = "",
     ): AssetResult<AssetRecord> {
-        val current = assets[updated.id]
-            ?: return AssetResult.err(AssetErrorCode.NOT_FOUND, "asset not found: ${updated.id}")
+        val current =
+            assets[updated.id]
+                ?: return AssetResult.err(AssetErrorCode.NOT_FOUND, "asset not found: ${updated.id}")
         if (current.version != expectedVersion) {
             return AssetResult.err(
                 AssetErrorCode.VERSION_CONFLICT,
-                "expected version $expectedVersion but found ${current.version}"
+                "expected version $expectedVersion but found ${current.version}",
             )
         }
         if (current.status == AssetStatus.PURGED) {
             return AssetResult.err(AssetErrorCode.ILLEGAL_STATE, "purged asset cannot be updated")
         }
-        if (updated.hash != current.hash || updated.accountId != current.accountId ||
+        if (updated.hash != current.hash ||
+            updated.accountId != current.accountId ||
             updated.createdAtMs != current.createdAtMs
         ) {
             return AssetResult.err(
                 AssetErrorCode.VALIDATION_FAILED,
-                "hash, account and creation time are immutable"
+                "hash, account and creation time are immutable",
             )
         }
         val report = updated.validate()
         if (report.hasErrors) {
             return AssetResult.err(
-                AssetErrorCode.VALIDATION_FAILED, "asset failed validation",
-                report.errors.map { "${it.field}: ${it.message}" }
+                AssetErrorCode.VALIDATION_FAILED,
+                "asset failed validation",
+                report.errors.map { "${it.field}: ${it.message}" },
             )
         }
-        val stored = updated.copy(
-            tags = normalizeTags(updated.tags),
-            updatedAtMs = nowMs,
-            version = current.version + 1
-        )
+        val stored =
+            updated.copy(
+                tags = normalizeTags(updated.tags),
+                updatedAtMs = nowMs,
+                version = current.version + 1,
+            )
         assets[stored.id] = stored
         log(nowMs, actorId, "update", stored.id, "version ${stored.version}")
         return AssetResult.ok(stored)
@@ -451,10 +503,11 @@ class AssetCatalog {
         id: AssetId,
         nowMs: Long,
         actorId: String = "",
-        change: (AssetRecord) -> AssetRecord
+        change: (AssetRecord) -> AssetRecord,
     ): AssetResult<AssetRecord> {
-        val current = assets[id]
-            ?: return AssetResult.err(AssetErrorCode.NOT_FOUND, "asset not found: $id")
+        val current =
+            assets[id]
+                ?: return AssetResult.err(AssetErrorCode.NOT_FOUND, "asset not found: $id")
         return update(change(current), current.version, nowMs, actorId)
     }
 
@@ -464,15 +517,16 @@ class AssetCatalog {
         next: AssetStatus,
         nowMs: Long,
         actorId: String = "",
-        reason: String = ""
+        reason: String = "",
     ): AssetResult<AssetRecord> {
-        val current = assets[id]
-            ?: return AssetResult.err(AssetErrorCode.NOT_FOUND, "asset not found: $id")
+        val current =
+            assets[id]
+                ?: return AssetResult.err(AssetErrorCode.NOT_FOUND, "asset not found: $id")
         if (current.status == next) return AssetResult.ok(current)
         if (!current.status.canTransitionTo(next)) {
             return AssetResult.err(
                 AssetErrorCode.ILLEGAL_STATE,
-                "cannot move ${current.status} -> $next"
+                "cannot move ${current.status} -> $next",
             )
         }
         if (next == AssetStatus.TRASHED && current.legalHold) {
@@ -485,12 +539,16 @@ class AssetCatalog {
     }
 
     /** Records an access, bumping count and last-access time (no version bump). */
-    fun touch(id: AssetId, nowMs: Long): AssetRecord? {
+    fun touch(
+        id: AssetId,
+        nowMs: Long,
+    ): AssetRecord? {
         val current = assets[id] ?: return null
-        val stored = current.copy(
-            lastAccessedAtMs = maxOf(current.lastAccessedAtMs, nowMs),
-            accessCount = current.accessCount + 1
-        )
+        val stored =
+            current.copy(
+                lastAccessedAtMs = maxOf(current.lastAccessedAtMs, nowMs),
+                accessCount = current.accessCount + 1,
+            )
         assets[id] = stored
         return stored
     }
@@ -499,9 +557,15 @@ class AssetCatalog {
      * Hard-removes a record. Refuses when other assets derive from it or it
      * is under legal hold, unless [force] is set.
      */
-    fun remove(id: AssetId, nowMs: Long, actorId: String = "", force: Boolean = false): AssetResult<AssetRecord> {
-        val current = assets[id]
-            ?: return AssetResult.err(AssetErrorCode.NOT_FOUND, "asset not found: $id")
+    fun remove(
+        id: AssetId,
+        nowMs: Long,
+        actorId: String = "",
+        force: Boolean = false,
+    ): AssetResult<AssetRecord> {
+        val current =
+            assets[id]
+                ?: return AssetResult.err(AssetErrorCode.NOT_FOUND, "asset not found: $id")
         if (current.legalHold && !force) {
             return AssetResult.err(AssetErrorCode.ILLEGAL_STATE, "asset is under legal hold")
         }
@@ -510,7 +574,7 @@ class AssetCatalog {
             return AssetResult.err(
                 AssetErrorCode.REFERENCED,
                 "asset has ${children.size} derived asset(s)",
-                children.map { it.id.value }
+                children.map { it.id.value },
             )
         }
         assets.remove(id)
@@ -522,8 +586,10 @@ class AssetCatalog {
 
     /** Runs a declarative query with sorting and paging. */
     fun query(query: AssetQuery): AssetPage {
-        val matched = assets.values.filter { query.matches(it) }
-            .sortedWith(query.sort.comparator())
+        val matched =
+            assets.values
+                .filter { query.matches(it) }
+                .sortedWith(query.sort.comparator())
         val page = matched.drop(query.offset).take(query.limit)
         return AssetPage(page, matched.size, query.offset, query.limit)
     }
@@ -532,7 +598,8 @@ class AssetCatalog {
 
     /** Children (variants, thumbnails, ...) of an asset, oldest first. */
     fun childrenOf(id: AssetId): List<AssetRecord> =
-        assets.values.filter { it.parentId == id }
+        assets.values
+            .filter { it.parentId == id }
             .sortedWith(compareBy({ it.createdAtMs }, { it.id.value }))
 
     /** Ancestor chain from the asset up to its root original. Cycle-safe. */
@@ -552,15 +619,19 @@ class AssetCatalog {
 
     // -- collections -------------------------------------------------------
 
-    fun addCollection(collection: AssetCollection, actorId: String = ""): AssetResult<AssetCollection> {
+    fun addCollection(
+        collection: AssetCollection,
+        actorId: String = "",
+    ): AssetResult<AssetCollection> {
         if (collections.containsKey(collection.id)) {
             return AssetResult.err(AssetErrorCode.ALREADY_EXISTS, "collection exists: ${collection.id}")
         }
         val report = collection.validate()
         if (report.hasErrors) {
             return AssetResult.err(
-                AssetErrorCode.VALIDATION_FAILED, "collection failed validation",
-                report.errors.map { "${it.field}: ${it.message}" }
+                AssetErrorCode.VALIDATION_FAILED,
+                "collection failed validation",
+                report.errors.map { "${it.field}: ${it.message}" },
             )
         }
         if (collection.parentId != null && !collections.containsKey(collection.parentId)) {
@@ -580,10 +651,11 @@ class AssetCatalog {
         id: CollectionId,
         newParentId: CollectionId?,
         nowMs: Long,
-        actorId: String = ""
+        actorId: String = "",
     ): AssetResult<AssetCollection> {
-        val current = collections[id]
-            ?: return AssetResult.err(AssetErrorCode.NOT_FOUND, "collection not found: $id")
+        val current =
+            collections[id]
+                ?: return AssetResult.err(AssetErrorCode.NOT_FOUND, "collection not found: $id")
         if (newParentId != null) {
             if (!collections.containsKey(newParentId)) {
                 return AssetResult.err(AssetErrorCode.NOT_FOUND, "parent collection not found")
@@ -604,14 +676,19 @@ class AssetCatalog {
     }
 
     /** Removes a collection; assets keep existing, membership is stripped. */
-    fun removeCollection(id: CollectionId, nowMs: Long, actorId: String = ""): AssetResult<AssetCollection> {
-        val current = collections[id]
-            ?: return AssetResult.err(AssetErrorCode.NOT_FOUND, "collection not found: $id")
+    fun removeCollection(
+        id: CollectionId,
+        nowMs: Long,
+        actorId: String = "",
+    ): AssetResult<AssetCollection> {
+        val current =
+            collections[id]
+                ?: return AssetResult.err(AssetErrorCode.NOT_FOUND, "collection not found: $id")
         val childCollections = collections.values.filter { it.parentId == id }
         if (childCollections.isNotEmpty()) {
             return AssetResult.err(
                 AssetErrorCode.REFERENCED,
-                "collection has ${childCollections.size} child collection(s)"
+                "collection has ${childCollections.size} child collection(s)",
             )
         }
         collections.remove(id)
@@ -638,7 +715,8 @@ class AssetCatalog {
 
     /** Assets directly in a collection (not descendants). */
     fun assetsInCollection(id: CollectionId): List<AssetRecord> =
-        assets.values.filter { id in it.collectionIds }
+        assets.values
+            .filter { id in it.collectionIds }
             .sortedWith(AssetSort.NAME_ASC.comparator())
 
     /** Collection ids of a subtree including the root itself. */
@@ -665,25 +743,34 @@ class AssetCatalog {
             if (accountId != null && asset.accountId != accountId) continue
             for (tag in asset.tags) counts[tag] = (counts[tag] ?: 0) + 1
         }
-        return counts.entries.map { it.key to it.value }
+        return counts.entries
+            .map { it.key to it.value }
             .sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first })
     }
 
     /** Renames a tag everywhere; merges when the target already exists. Returns affected count. */
-    fun renameTag(from: String, to: String, nowMs: Long, actorId: String = ""): AssetResult<Int> {
-        val source = normalizeTag(from)
-            ?: return AssetResult.err(AssetErrorCode.INVALID_NAME, "invalid source tag")
-        val target = normalizeTag(to)
-            ?: return AssetResult.err(AssetErrorCode.INVALID_NAME, "invalid target tag")
+    fun renameTag(
+        from: String,
+        to: String,
+        nowMs: Long,
+        actorId: String = "",
+    ): AssetResult<Int> {
+        val source =
+            normalizeTag(from)
+                ?: return AssetResult.err(AssetErrorCode.INVALID_NAME, "invalid source tag")
+        val target =
+            normalizeTag(to)
+                ?: return AssetResult.err(AssetErrorCode.INVALID_NAME, "invalid target tag")
         if (source == target) return AssetResult.ok(0)
         var affected = 0
         for ((id, asset) in assets.entries.toList()) {
             if (source in asset.tags) {
-                assets[id] = asset.copy(
-                    tags = (asset.tags - source) + target,
-                    updatedAtMs = nowMs,
-                    version = asset.version + 1
-                )
+                assets[id] =
+                    asset.copy(
+                        tags = (asset.tags - source) + target,
+                        updatedAtMs = nowMs,
+                        version = asset.version + 1,
+                    )
                 affected++
             }
         }
@@ -692,7 +779,12 @@ class AssetCatalog {
     }
 
     /** Adds tags to many assets at once. Returns how many actually changed. */
-    fun bulkTag(ids: Collection<AssetId>, tags: Collection<String>, nowMs: Long, actorId: String = ""): Int {
+    fun bulkTag(
+        ids: Collection<AssetId>,
+        tags: Collection<String>,
+        nowMs: Long,
+        actorId: String = "",
+    ): Int {
         val normalized = normalizeTags(tags)
         if (normalized.isEmpty()) return 0
         var changed = 0
@@ -709,11 +801,15 @@ class AssetCatalog {
     }
 
     /** Suggests a unique display name inside an account by appending ` (n)`. */
-    fun uniqueName(accountId: String, desiredName: String): String {
-        val existing = assets.values
-            .filter { it.accountId == accountId }
-            .map { foldAccents(it.name) }
-            .toSet()
+    fun uniqueName(
+        accountId: String,
+        desiredName: String,
+    ): String {
+        val existing =
+            assets.values
+                .filter { it.accountId == accountId }
+                .map { foldAccents(it.name) }
+                .toSet()
         if (foldAccents(desiredName) !in existing) return desiredName
         val stem = MimeRegistry.stemOf(desiredName)
         val ext = MimeRegistry.extensionOf(desiredName)
@@ -752,31 +848,43 @@ class AssetCatalog {
             uniqueHashes = hashGroups.size,
             duplicateBytes = duplicateBytes,
             taggedCount = scope.count { it.tags.isNotEmpty() },
-            licensedCount = scope.count { it.licenseId != null }
+            licensedCount = scope.count { it.licenseId != null },
         )
     }
 
     /** Largest assets, for quota triage. */
-    fun largest(limit: Int, accountId: String? = null): List<AssetRecord> =
-        assets.values.filter { accountId == null || it.accountId == accountId }
-            .sortedWith(AssetSort.SIZE_DESC.comparator()).take(limit)
+    fun largest(
+        limit: Int,
+        accountId: String? = null,
+    ): List<AssetRecord> =
+        assets.values
+            .filter { accountId == null || it.accountId == accountId }
+            .sortedWith(AssetSort.SIZE_DESC.comparator())
+            .take(limit)
 
     /** Assets idle since before [beforeMs] and not pinned/held. */
     fun idleAssets(beforeMs: Long): List<AssetRecord> =
-        assets.values.filter {
-            it.lastAccessedAtMs < beforeMs && !it.pinned && !it.legalHold &&
-                it.status == AssetStatus.ACTIVE
-        }.sortedBy { it.lastAccessedAtMs }
+        assets.values
+            .filter {
+                it.lastAccessedAtMs < beforeMs &&
+                    !it.pinned &&
+                    !it.legalHold &&
+                    it.status == AssetStatus.ACTIVE
+            }.sortedBy { it.lastAccessedAtMs }
 
     data class Snapshot(
         val assets: List<AssetRecord>,
-        val collections: List<AssetCollection>
+        val collections: List<AssetCollection>,
     )
 
     fun snapshot(): Snapshot = Snapshot(all(), allCollections())
 
     /** Replaces all content; used by import/restore paths. */
-    fun restore(snapshot: Snapshot, nowMs: Long, actorId: String = "") {
+    fun restore(
+        snapshot: Snapshot,
+        nowMs: Long,
+        actorId: String = "",
+    ) {
         assets.clear()
         collections.clear()
         hashIndex.clear()

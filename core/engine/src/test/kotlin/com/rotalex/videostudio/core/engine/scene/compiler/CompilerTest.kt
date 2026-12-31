@@ -5,18 +5,18 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class CompilerTest {
-
-    private fun basicScene(): SceneDoc = scene("intro") {
-        fps = Fps.FPS_30
-        durationFrames = 90
-        solid("bg", 0x0A1128)
-        card("title", preset = "kinetic-title") { range(0, 90) }
-        track("title", "opacity") {
-            key(0, 0.0, Easing.EASE_OUT)
-            key(15, 1.0)
+    private fun basicScene(): SceneDoc =
+        scene("intro") {
+            fps = Fps.FPS_30
+            durationFrames = 90
+            solid("bg", 0x0A1128)
+            card("title", preset = "kinetic-title") { range(0, 90) }
+            track("title", "opacity") {
+                key(0, 0.0, Easing.EASE_OUT)
+                key(15, 1.0)
+            }
+            cue("hit", frame = 15, label = "entra título", kind = CueKind.AUDIO_HIT)
         }
-        cue("hit", frame = 15, label = "entra título", kind = CueKind.AUDIO_HIT)
-    }
 
     @Test fun `escena basica compila con cadena z y compuertas`() {
         val result = SceneCompiler.compile(basicScene())
@@ -55,12 +55,16 @@ class CompilerTest {
     }
 
     @Test fun `cambiar un keyframe cambia el hash de composicion`() {
-        val changed = scene("intro") {
-            durationFrames = 90
-            solid("bg", 0x0A1128)
-            card("title", preset = "kinetic-title")
-            track("title", "opacity") { key(0, 0.0); key(20, 1.0) }
-        }
+        val changed =
+            scene("intro") {
+                durationFrames = 90
+                solid("bg", 0x0A1128)
+                card("title", preset = "kinetic-title")
+                track("title", "opacity") {
+                    key(0, 0.0)
+                    key(20, 1.0)
+                }
+            }
         val a = SceneCompiler.compile(basicScene()).requireCompiled()
         val b = SceneCompiler.compile(changed).requireCompiled()
         assertNotEquals(a.compositionHash, b.compositionHash)
@@ -69,11 +73,12 @@ class CompilerTest {
     }
 
     @Test fun `layer consumido explicitamente no entra en cadena z`() {
-        val doc = scene("fx") {
-            durationFrames = 60
-            image("foto", asset = "foto.png")
-            blur("fotoBlur", fromLayer = "foto") { property("radius", 8.0) }
-        }
+        val doc =
+            scene("fx") {
+                durationFrames = 60
+                image("foto", asset = "foto.png")
+                blur("fotoBlur", fromLayer = "foto") { property("radius", 8.0) }
+            }
         val c = SceneCompiler.compile(doc).requireCompiled()
         // foto, foto#gate, fotoBlur, fotoBlur#gate; sin composite
         assertEquals(4, c.graph.size)
@@ -83,31 +88,35 @@ class CompilerTest {
     }
 
     @Test fun `audio se mezcla aparte`() {
-        val doc = scene("conAudio") {
-            durationFrames = 90
-            solid("bg", 0x000000)
-            audio("musica", asset = "tema.mp3")
-            audio("voz", asset = "voz.wav") { range(10, 80) }
-        }
+        val doc =
+            scene("conAudio") {
+                durationFrames = 90
+                solid("bg", 0x000000)
+                audio("musica", asset = "tema.mp3")
+                audio("voz", asset = "voz.wav") { range(10, 80) }
+            }
         val result = SceneCompiler.compile(doc)
         assertTrue(result.isSuccess, result.diagnostics.render())
-        assertFalse(result.diagnostics.has(DiagnosticCode.UNREACHABLE_NODE),
-            "el audio cuelga de su salida, no es inalcanzable")
+        assertFalse(
+            result.diagnostics.has(DiagnosticCode.UNREACHABLE_NODE),
+            "el audio cuelga de su salida, no es inalcanzable",
+        )
         val c = result.requireCompiled()
         assertEquals(NodeId("voz#mix"), c.audioOutput)
         assertEquals(NodeId("bg#gate"), c.videoOutput)
     }
 
     @Test fun `errores acumulados no lanzan`() {
-        val doc = scene("roto") {
-            durationFrames = 90
-            layer("x", "kindInventado")
-            card("title", preset = "p")
-            card("title", preset = "p") // duplicado
-            track("fantasma", "opacity") { key(0, 0.0) }
-            track("title", "propiedadInventada") { key(0, 0.0) }
-            cue("tarde", frame = 500, label = "fuera")
-        }
+        val doc =
+            scene("roto") {
+                durationFrames = 90
+                layer("x", "kindInventado")
+                card("title", preset = "p")
+                card("title", preset = "p") // duplicado
+                track("fantasma", "opacity") { key(0, 0.0) }
+                track("title", "propiedadInventada") { key(0, 0.0) }
+                cue("tarde", frame = 500, label = "fuera")
+            }
         val result = SceneCompiler.compile(doc)
         assertFalse(result.isSuccess)
         assertNull(result.compiled)
@@ -120,39 +129,48 @@ class CompilerTest {
     }
 
     @Test fun `tipo de track incompatible`() {
-        val doc = scene("tipos") {
-            durationFrames = 30
-            card("c", preset = "p")
-            vec2Track("c", "opacity") { key(0, 0.0, 0.0) } // opacity es escalar
-        }
+        val doc =
+            scene("tipos") {
+                durationFrames = 30
+                card("c", preset = "p")
+                vec2Track("c", "opacity") { key(0, 0.0, 0.0) } // opacity es escalar
+            }
         val result = SceneCompiler.compile(doc)
-        assertTrue(result.diagnostics.has(DiagnosticCode.TRACK_TYPE_MISMATCH),
-            result.diagnostics.render())
+        assertTrue(
+            result.diagnostics.has(DiagnosticCode.TRACK_TYPE_MISMATCH),
+            result.diagnostics.render(),
+        )
     }
 
     @Test fun `expresion con variable desconocida y sintaxis rota`() {
-        val doc = scene("expr") {
-            durationFrames = 30
-            variable("beat", 15.0)
-            card("c", preset = "p")
-            expressionTrack("c", "opacity", "frame / beat")
-            expressionTrack("c", "scale", "frame / otra")
-            expressionTrack("c", "rotation", "frame +")
-        }
+        val doc =
+            scene("expr") {
+                durationFrames = 30
+                variable("beat", 15.0)
+                card("c", preset = "p")
+                expressionTrack("c", "opacity", "frame / beat")
+                expressionTrack("c", "scale", "frame / otra")
+                expressionTrack("c", "rotation", "frame +")
+            }
         val result = SceneCompiler.compile(doc)
-        assertTrue(result.diagnostics.has(DiagnosticCode.UNKNOWN_VARIABLE),
-            result.diagnostics.render())
-        assertTrue(result.diagnostics.has(DiagnosticCode.EXPRESSION_PARSE),
-            result.diagnostics.render())
+        assertTrue(
+            result.diagnostics.has(DiagnosticCode.UNKNOWN_VARIABLE),
+            result.diagnostics.render(),
+        )
+        assertTrue(
+            result.diagnostics.has(DiagnosticCode.EXPRESSION_PARSE),
+            result.diagnostics.render(),
+        )
     }
 
     @Test fun `expresion valida evalua con variables de escena`() {
-        val doc = scene("expr2") {
-            durationFrames = 90
-            variable("beat", 15.0)
-            card("c", preset = "p")
-            expressionTrack("c", "opacity", "clamp(frame / beat, 0, 1)")
-        }
+        val doc =
+            scene("expr2") {
+                durationFrames = 90
+                variable("beat", 15.0)
+                card("c", preset = "p")
+                expressionTrack("c", "opacity", "clamp(frame / beat, 0, 1)")
+            }
         val c = SceneCompiler.compile(doc).requireCompiled()
         val registry = BuiltinKinds.registry()
         val v = c.propertyAt(LayerId("c"), "opacity", Frame(30), registry) as Value.Scalar
@@ -162,16 +180,19 @@ class CompilerTest {
     }
 
     @Test fun `tracks disjuntos se fusionan, solapados no`() {
-        val ok = scene("fusion") {
-            durationFrames = 90
-            card("c", preset = "p")
-            track("c", "opacity", range = FrameRange.of(0, 30)) {
-                key(0, 0.0); key(15, 1.0)
+        val ok =
+            scene("fusion") {
+                durationFrames = 90
+                card("c", preset = "p")
+                track("c", "opacity", range = FrameRange.of(0, 30)) {
+                    key(0, 0.0)
+                    key(15, 1.0)
+                }
+                track("c", "opacity", range = FrameRange.of(60, 30)) {
+                    key(60, 1.0)
+                    key(75, 0.0)
+                }
             }
-            track("c", "opacity", range = FrameRange.of(60, 30)) {
-                key(60, 1.0); key(75, 0.0)
-            }
-        }
         val c = SceneCompiler.compile(ok)
         assertTrue(c.isSuccess, c.diagnostics.render())
         val registry = BuiltinKinds.registry()
@@ -179,59 +200,75 @@ class CompilerTest {
         val mid = compiled.propertyAt(LayerId("c"), "opacity", Frame(45), registry) as Value.Scalar
         assertEquals(1.0, mid.x, 1e-12, "entre tracks vale el último keyframe")
 
-        val bad = scene("solape") {
-            durationFrames = 90
-            card("c", preset = "p")
-            track("c", "opacity") { key(0, 0.0) }
-            track("c", "opacity") { key(10, 1.0) }
-        }
+        val bad =
+            scene("solape") {
+                durationFrames = 90
+                card("c", preset = "p")
+                track("c", "opacity") { key(0, 0.0) }
+                track("c", "opacity") { key(10, 1.0) }
+            }
         val result = SceneCompiler.compile(bad)
-        assertTrue(result.diagnostics.has(DiagnosticCode.TRACK_OVERLAP),
-            result.diagnostics.render())
+        assertTrue(
+            result.diagnostics.has(DiagnosticCode.TRACK_OVERLAP),
+            result.diagnostics.render(),
+        )
     }
 
     @Test fun `entrada requerida y tipo de puerto en layers`() {
-        val doc = scene("puertos") {
-            durationFrames = 30
-            solid("bg", 0x000000)
-            layer("b", "blur") // sin input
-            audio("a", asset = "x.mp3")
-            layer("m", "matte") { from("bg"); matte("a") } // audio como máscara
-        }
+        val doc =
+            scene("puertos") {
+                durationFrames = 30
+                solid("bg", 0x000000)
+                layer("b", "blur") // sin input
+                audio("a", asset = "x.mp3")
+                layer("m", "matte") {
+                    from("bg")
+                    matte("a")
+                } // audio como máscara
+            }
         val result = SceneCompiler.compile(doc)
-        assertTrue(result.diagnostics.has(DiagnosticCode.MISSING_REQUIRED_INPUT),
-            result.diagnostics.render())
-        assertTrue(result.diagnostics.has(DiagnosticCode.TYPE_MISMATCH),
-            result.diagnostics.render())
+        assertTrue(
+            result.diagnostics.has(DiagnosticCode.MISSING_REQUIRED_INPUT),
+            result.diagnostics.render(),
+        )
+        assertTrue(
+            result.diagnostics.has(DiagnosticCode.TYPE_MISMATCH),
+            result.diagnostics.render(),
+        )
     }
 
     @Test fun `parametro fuera de rango y enum invalido`() {
-        val doc = scene("params") {
-            durationFrames = 30
-            text("t", "hola", fontSize = 5000.0) { param("align", "diagonal") }
-        }
+        val doc =
+            scene("params") {
+                durationFrames = 30
+                text("t", "hola", fontSize = 5000.0) { param("align", "diagonal") }
+            }
         val result = SceneCompiler.compile(doc)
-        assertTrue(result.diagnostics.has(DiagnosticCode.PARAM_OUT_OF_RANGE),
-            result.diagnostics.render())
+        assertTrue(
+            result.diagnostics.has(DiagnosticCode.PARAM_OUT_OF_RANGE),
+            result.diagnostics.render(),
+        )
     }
 
     @Test fun `escena vacia y sin visuales`() {
         val empty = scene("vacia") { durationFrames = 30 }
         assertTrue(SceneCompiler.compile(empty).diagnostics.has(DiagnosticCode.EMPTY_SCENE))
-        val onlyAudio = scene("soloAudio") {
-            durationFrames = 30
-            audio("a", asset = "x.mp3")
-        }
+        val onlyAudio =
+            scene("soloAudio") {
+                durationFrames = 30
+                audio("a", asset = "x.mp3")
+            }
         assertTrue(SceneCompiler.compile(onlyAudio).diagnostics.has(DiagnosticCode.EMPTY_SCENE))
     }
 
     @Test fun `layer deshabilitado se excluye y track avisa`() {
-        val doc = scene("disabled") {
-            durationFrames = 30
-            solid("bg", 0x000000)
-            card("off", preset = "p") { enabled = false }
-            track("off", "opacity") { key(0, 0.0) }
-        }
+        val doc =
+            scene("disabled") {
+                durationFrames = 30
+                solid("bg", 0x000000)
+                card("off", preset = "p") { enabled = false }
+                track("off", "opacity") { key(0, 0.0) }
+            }
         val result = SceneCompiler.compile(doc)
         assertTrue(result.isSuccess, result.diagnostics.render())
         assertTrue(result.diagnostics.has(DiagnosticCode.TRACK_TARGET_MISSING))
@@ -239,11 +276,12 @@ class CompilerTest {
     }
 
     @Test fun `nodos necesarios por frame excluyen inactivos`() {
-        val doc = scene("rangos") {
-            durationFrames = 90
-            solid("bg", 0x000000)
-            card("tarde", preset = "p") { range(60, 90) }
-        }
+        val doc =
+            scene("rangos") {
+                durationFrames = 90
+                solid("bg", 0x000000)
+                card("tarde", preset = "p") { range(60, 90) }
+            }
         val c = SceneCompiler.compile(doc).requireCompiled()
         val early = c.nodesNeededAt(Frame(0)).map { it.value }
         assertFalse("tarde" in early, "el subárbol inactivo no se evalúa: $early")
@@ -267,23 +305,25 @@ class CompilerTest {
     }
 
     @Test fun `matte con mascara de alfa`() {
-        val doc = scene("matte") {
-            durationFrames = 30
-            solid("bg", 0x111111)
-            image("foto", asset = "f.png")
-            layer("mascara", "maskFromAlpha") { from("foto") }
-            matte("recorte", fromLayer = "foto", matteLayer = "mascara")
-        }
+        val doc =
+            scene("matte") {
+                durationFrames = 30
+                solid("bg", 0x111111)
+                image("foto", asset = "f.png")
+                layer("mascara", "maskFromAlpha") { from("foto") }
+                matte("recorte", fromLayer = "foto", matteLayer = "mascara")
+            }
         val result = SceneCompiler.compile(doc)
         assertTrue(result.isSuccess, result.diagnostics.render())
     }
 
     @Test fun `ciclo entre layers detectado`() {
-        val doc = scene("ciclo") {
-            durationFrames = 30
-            layer("a", "blur") { from("b") }
-            layer("b", "blur") { from("a") }
-        }
+        val doc =
+            scene("ciclo") {
+                durationFrames = 30
+                layer("a", "blur") { from("b") }
+                layer("b", "blur") { from("a") }
+            }
         val result = SceneCompiler.compile(doc)
         assertFalse(result.isSuccess)
         assertTrue(

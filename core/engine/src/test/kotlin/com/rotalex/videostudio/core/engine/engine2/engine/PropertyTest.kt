@@ -1,11 +1,11 @@
 package com.rotalex.videostudio.core.engine.engine2.engine
 
 import com.rotalex.videostudio.core.engine.engine2.cas.AccountId
+import com.rotalex.videostudio.core.engine.engine2.cas.AlphaMode
 import com.rotalex.videostudio.core.engine.engine2.cas.Canvas
 import com.rotalex.videostudio.core.engine.engine2.cas.CasKeyComponents
 import com.rotalex.videostudio.core.engine.engine2.cas.CasKeyV2
 import com.rotalex.videostudio.core.engine.engine2.cas.ChunkKind
-import com.rotalex.videostudio.core.engine.engine2.cas.AlphaMode
 import com.rotalex.videostudio.core.engine.engine2.cas.ColorSpace
 import com.rotalex.videostudio.core.engine.engine2.cas.Density
 import com.rotalex.videostudio.core.engine.engine2.cas.FrameRate
@@ -35,7 +35,6 @@ import org.junit.jupiter.api.Test
  * failures reproduce exactly.
  */
 class PropertyTest {
-
     @Test
     fun splitAlwaysValidForRandomRangesAndPolicies() {
         val rng = SeededRng(1234)
@@ -58,24 +57,25 @@ class PropertyTest {
         val densities = listOf(Density.of(1, 3), Density.of(1, 2), Density.X1, Density.of(3, 2), Density.X2)
         repeat(100) {
             val start = rng.nextInt(0, 10000).toLong()
-            val components = CasKeyComponents(
-                account = AccountId("cuenta-" + rng.nextInt(5)),
-                project = ProjectId("proyecto-" + rng.nextInt(5)),
-                kind = ChunkKind.entries[rng.nextInt(ChunkKind.entries.size)],
-                density = densities[rng.nextInt(densities.size)],
-                canvas = Canvas(1080, 1920),
-                frameStart = start,
-                frameEndExclusive = start + rng.nextInt(1, 600),
-                frameRate = FrameRate.FPS_30,
-                colorSpace = ColorSpace.entries[rng.nextInt(ColorSpace.entries.size)],
-                alpha = AlphaMode.entries[rng.nextInt(AlphaMode.entries.size)],
-                presetId = "preset-" + rng.nextInt(10),
-                presetVersion = rng.nextInt(1, 5),
-                paramsDigest = Hashing.sha256Hex("params-" + rng.nextInt(100)),
-                assetsDigest = Hashing.sha256Hex("assets-" + rng.nextInt(100)),
-                engineVersion = "2.0." + rng.nextInt(5),
-                encoderProfile = "h264-reel-v1",
-            )
+            val components =
+                CasKeyComponents(
+                    account = AccountId("cuenta-" + rng.nextInt(5)),
+                    project = ProjectId("proyecto-" + rng.nextInt(5)),
+                    kind = ChunkKind.entries[rng.nextInt(ChunkKind.entries.size)],
+                    density = densities[rng.nextInt(densities.size)],
+                    canvas = Canvas(1080, 1920),
+                    frameStart = start,
+                    frameEndExclusive = start + rng.nextInt(1, 600),
+                    frameRate = FrameRate.FPS_30,
+                    colorSpace = ColorSpace.entries[rng.nextInt(ColorSpace.entries.size)],
+                    alpha = AlphaMode.entries[rng.nextInt(AlphaMode.entries.size)],
+                    presetId = "preset-" + rng.nextInt(10),
+                    presetVersion = rng.nextInt(1, 5),
+                    paramsDigest = Hashing.sha256Hex("params-" + rng.nextInt(100)),
+                    assetsDigest = Hashing.sha256Hex("assets-" + rng.nextInt(100)),
+                    engineVersion = "2.0." + rng.nextInt(5),
+                    encoderProfile = "h264-reel-v1",
+                )
             val key = CasKeyV2(components)
             val parsed = CasKeyV2.parse(key.toTransportString())
             assertTrue(parsed.isOk)
@@ -126,25 +126,37 @@ class PropertyTest {
             val pinnedDigests = mutableSetOf<String>()
             val count = rng.nextInt(1, 30)
             for (i in 0 until count) {
-                val key = CasKeyV2(
-                    CasKeyComponents(
-                        AccountId("cuenta-" + rng.nextInt(3)), ProjectId("p1"),
-                        ChunkKind.FRAMES, Density.X1, Canvas.VERTICAL_1080,
-                        i * 60L, i * 60L + 60, FrameRate.FPS_30, ColorSpace.SRGB,
-                        AlphaMode.OPAQUE, "preset-x", 1,
-                        Hashing.sha256Hex("params-$trial"), Hashing.sha256Hex("assets"),
-                        "2.0.0", "h264-reel-v1",
+                val key =
+                    CasKeyV2(
+                        CasKeyComponents(
+                            AccountId("cuenta-" + rng.nextInt(3)),
+                            ProjectId("p1"),
+                            ChunkKind.FRAMES,
+                            Density.X1,
+                            Canvas.VERTICAL_1080,
+                            i * 60L,
+                            i * 60L + 60,
+                            FrameRate.FPS_30,
+                            ColorSpace.SRGB,
+                            AlphaMode.OPAQUE,
+                            "preset-x",
+                            1,
+                            Hashing.sha256Hex("params-$trial"),
+                            Hashing.sha256Hex("assets"),
+                            "2.0.0",
+                            "h264-reel-v1",
+                        ),
                     )
-                )
                 store.put(key, ByteArray(rng.nextInt(1, 500)), LogicalTime(rng.nextInt(0, 1000).toLong()))
                 if (rng.nextBoolean(0.3)) {
                     store.pin(key)
                     pinnedDigests += key.digest
                 }
             }
-            val gc = GarbageCollector(
-                GcPolicy(graceMillis = 0, byteBudget = rng.nextInt(0, 2000).toLong())
-            )
+            val gc =
+                GarbageCollector(
+                    GcPolicy(graceMillis = 0, byteBudget = rng.nextInt(0, 2000).toLong()),
+                )
             gc.run(store, emptyList(), LogicalTime(1_000_000), dryRun = false)
             val remaining = store.list().map { it.key.digest }.toSet()
             assertTrue(
@@ -171,10 +183,11 @@ class PropertyTest {
     fun frameRangeCoalesceIdempotent() {
         val rng = SeededRng(77)
         repeat(200) {
-            val ranges = (0 until rng.nextInt(1, 20)).map {
-                val start = rng.nextInt(0, 1000).toLong()
-                FrameRange(start, start + rng.nextInt(0, 200))
-            }
+            val ranges =
+                (0 until rng.nextInt(1, 20)).map {
+                    val start = rng.nextInt(0, 1000).toLong()
+                    FrameRange(start, start + rng.nextInt(0, 200))
+                }
             val once = FrameRange.coalesce(ranges)
             val twice = FrameRange.coalesce(once)
             assertEquals(once, twice)

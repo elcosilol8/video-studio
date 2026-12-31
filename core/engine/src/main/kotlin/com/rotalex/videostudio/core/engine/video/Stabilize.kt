@@ -22,7 +22,10 @@ import kotlin.math.sqrt
  */
 
 /** 2D point in pixel coordinates. */
-public data class Point2(public val x: Double, public val y: Double) {
+public data class Point2(
+    public val x: Double,
+    public val y: Double,
+) {
     /** Euclidean distance to [other]. */
     public fun distanceTo(other: Point2): Double {
         val dx = x - other.x
@@ -30,14 +33,11 @@ public data class Point2(public val x: Double, public val y: Double) {
         return sqrt(dx * dx + dy * dy)
     }
 
-    public operator fun plus(other: Point2): Point2 =
-        Point2(x + other.x, y + other.y)
+    public operator fun plus(other: Point2): Point2 = Point2(x + other.x, y + other.y)
 
-    public operator fun minus(other: Point2): Point2 =
-        Point2(x - other.x, y - other.y)
+    public operator fun minus(other: Point2): Point2 = Point2(x - other.x, y - other.y)
 
-    public operator fun times(scale: Double): Point2 =
-        Point2(x * scale, y * scale)
+    public operator fun times(scale: Double): Point2 = Point2(x * scale, y * scale)
 }
 
 /**
@@ -61,10 +61,11 @@ public data class SimilarityTransform(
         get() = rotationRad * 180.0 / Math.PI
 
     /** Applies the transform to [p]. */
-    public fun apply(p: Point2): Point2 = Point2(
-        a * p.x - b * p.y + tx,
-        b * p.x + a * p.y + ty,
-    )
+    public fun apply(p: Point2): Point2 =
+        Point2(
+            a * p.x - b * p.y + tx,
+            b * p.x + a * p.y + ty,
+        )
 
     /** Composition: this ∘ [other] (apply [other] first). */
     public fun compose(other: SimilarityTransform): SimilarityTransform =
@@ -90,7 +91,10 @@ public data class SimilarityTransform(
     }
 
     /** Linear interpolation towards [other] (angle-aware via a/b lerp). */
-    public fun lerp(other: SimilarityTransform, t: Double): SimilarityTransform {
+    public fun lerp(
+        other: SimilarityTransform,
+        t: Double,
+    ): SimilarityTransform {
         val c = t.coerceIn(0.0, 1.0)
         return SimilarityTransform(
             a + (other.a - a) * c,
@@ -102,8 +106,10 @@ public data class SimilarityTransform(
 
     /** True when close to identity within [epsilon]. */
     public fun isIdentity(epsilon: Double = 1e-9): Boolean =
-        abs(a - 1.0) < epsilon && abs(b) < epsilon &&
-            abs(tx) < epsilon && abs(ty) < epsilon
+        abs(a - 1.0) < epsilon &&
+            abs(b) < epsilon &&
+            abs(tx) < epsilon &&
+            abs(ty) < epsilon
 
     public companion object {
         /** Identity transform. */
@@ -111,8 +117,10 @@ public data class SimilarityTransform(
             SimilarityTransform(1.0, 0.0, 0.0, 0.0)
 
         /** Pure translation. */
-        public fun translation(dx: Double, dy: Double): SimilarityTransform =
-            SimilarityTransform(1.0, 0.0, dx, dy)
+        public fun translation(
+            dx: Double,
+            dy: Double,
+        ): SimilarityTransform = SimilarityTransform(1.0, 0.0, dx, dy)
 
         /** Rotation about the origin by [degrees]. */
         public fun rotation(degrees: Double): SimilarityTransform {
@@ -128,7 +136,10 @@ public data class SimilarityTransform(
             val r = rotation(degrees)
             val rotated = r.apply(center)
             return SimilarityTransform(
-                r.a, r.b, center.x - rotated.x, center.y - rotated.y,
+                r.a,
+                r.b,
+                center.x - rotated.x,
+                center.y - rotated.y,
             )
         }
 
@@ -136,11 +147,13 @@ public data class SimilarityTransform(
         public fun scaleAbout(
             center: Point2,
             scale: Double,
-        ): SimilarityTransform = SimilarityTransform(
-            scale, 0.0,
-            center.x * (1.0 - scale),
-            center.y * (1.0 - scale),
-        )
+        ): SimilarityTransform =
+            SimilarityTransform(
+                scale,
+                0.0,
+                center.x * (1.0 - scale),
+                center.y * (1.0 - scale),
+            )
 
         /**
          * Least-squares similarity mapping [from] points onto [to]
@@ -157,9 +170,11 @@ public data class SimilarityTransform(
                 return translation(to[0].x - from[0].x, to[0].y - from[0].y)
             }
             val n = from.size.toDouble()
-            val meanFrom = Point2(
-                from.sumOf { it.x } / n, from.sumOf { it.y } / n,
-            )
+            val meanFrom =
+                Point2(
+                    from.sumOf { it.x } / n,
+                    from.sumOf { it.y } / n,
+                )
             val meanTo = Point2(to.sumOf { it.x } / n, to.sumOf { it.y } / n)
             var sxx = 0.0
             var sxy = 0.0
@@ -175,7 +190,8 @@ public data class SimilarityTransform(
             }
             if (variance < 1e-12) {
                 return translation(
-                    meanTo.x - meanFrom.x, meanTo.y - meanFrom.y,
+                    meanTo.x - meanFrom.x,
+                    meanTo.y - meanFrom.y,
                 )
             }
             val a = sxx / variance
@@ -209,6 +225,7 @@ public data class SimilarityTransform(
             if (from.size < 3) {
                 return estimate(from, to) to from.size
             }
+
             fun inliersOf(transform: SimilarityTransform): List<Int> =
                 from.indices.filter { i ->
                     transform.apply(from[i]).distanceTo(to[i]) <=
@@ -218,9 +235,10 @@ public data class SimilarityTransform(
             fun residualSum(
                 transform: SimilarityTransform,
                 inliers: List<Int>,
-            ): Double = inliers.sumOf { i ->
-                transform.apply(from[i]).distanceTo(to[i])
-            }
+            ): Double =
+                inliers.sumOf { i ->
+                    transform.apply(from[i]).distanceTo(to[i])
+                }
 
             // Seed pairs: all combinations, stride-sampled past ~4000.
             val seeds = ArrayList<Pair<Int, Int>>()
@@ -235,10 +253,11 @@ public data class SimilarityTransform(
             while (s < seeds.size) {
                 val (i, j) = seeds[s]
                 if (from[i].distanceTo(from[j]) > 1e-9) {
-                    val hypothesis = estimate(
-                        listOf(from[i], from[j]),
-                        listOf(to[i], to[j]),
-                    )
+                    val hypothesis =
+                        estimate(
+                            listOf(from[i], from[j]),
+                            listOf(to[i], to[j]),
+                        )
                     val inliers = inliersOf(hypothesis)
                     val residual = residualSum(hypothesis, inliers)
                     if (inliers.size > bestInliers.size ||
@@ -256,10 +275,11 @@ public data class SimilarityTransform(
             var inliers = bestInliers
             repeat(iterations) {
                 if (inliers.size < 2) return transform to inliers.size
-                val refined = estimate(
-                    inliers.map { from[it] },
-                    inliers.map { to[it] },
-                )
+                val refined =
+                    estimate(
+                        inliers.map { from[it] },
+                        inliers.map { to[it] },
+                    )
                 val refinedInliers = inliersOf(refined)
                 transform = refined
                 if (refinedInliers == inliers) return transform to inliers.size
@@ -333,14 +353,16 @@ public data class StabilizationResult(
 
     /** Mean correction translation magnitude in pixels. */
     public fun meanCorrectionPx(): Double =
-        if (corrections.isEmpty()) 0.0
-        else corrections.sumOf { sqrt(it.tx * it.tx + it.ty * it.ty) } /
-            corrections.size
+        if (corrections.isEmpty()) {
+            0.0
+        } else {
+            corrections.sumOf { sqrt(it.tx * it.tx + it.ty * it.ty) } /
+                corrections.size
+        }
 }
 
 /** Trajectory estimation, smoothing and correction. Stateless. */
 public object Stabilize {
-
     /**
      * Frame-to-frame transforms from feature tracks: entry i maps frame
      * i coordinates to frame i+1. Frames with too few inliers fall back
@@ -369,9 +391,12 @@ public object Stabilize {
                 transforms += SimilarityTransform.IDENTITY
                 inliers += 0
             } else {
-                val (transform, count) = SimilarityTransform.estimateRobust(
-                    from, to, options.maxResidualPx,
-                )
+                val (transform, count) =
+                    SimilarityTransform.estimateRobust(
+                        from,
+                        to,
+                        options.maxResidualPx,
+                    )
                 if (count >= options.minInliers || from.size < options.minInliers) {
                     transforms += transform
                     inliers += count
@@ -385,9 +410,7 @@ public object Stabilize {
     }
 
     /** Accumulates frame-to-frame transforms into a camera path. */
-    public fun accumulate(
-        frameToFrame: List<SimilarityTransform>,
-    ): List<SimilarityTransform> {
+    public fun accumulate(frameToFrame: List<SimilarityTransform>): List<SimilarityTransform> {
         val path = ArrayList<SimilarityTransform>(frameToFrame.size + 1)
         var current = SimilarityTransform.IDENTITY
         path += current
@@ -409,10 +432,11 @@ public object Stabilize {
         require(radius >= 0) { "radius must be >= 0" }
         if (radius == 0 || path.size < 3) return path
         val sigma = max(1.0, radius / 2.0)
-        val weights = DoubleArray(2 * radius + 1) { i ->
-            val d = (i - radius).toDouble()
-            kotlin.math.exp(-d * d / (2 * sigma * sigma))
-        }
+        val weights =
+            DoubleArray(2 * radius + 1) { i ->
+                val d = (i - radius).toDouble()
+                kotlin.math.exp(-d * d / (2 * sigma * sigma))
+            }
         return path.indices.map { i ->
             var wSum = 0.0
             var a = 0.0
@@ -433,7 +457,10 @@ public object Stabilize {
     }
 
     /** Moving-average smoothing (box filter) of a scalar series. */
-    public fun smoothSeries(values: DoubleArray, radius: Int): DoubleArray {
+    public fun smoothSeries(
+        values: DoubleArray,
+        radius: Int,
+    ): DoubleArray {
         require(radius >= 0) { "radius must be >= 0" }
         if (radius == 0 || values.isEmpty()) return values.copyOf()
         val prefix = DoubleArray(values.size + 1)
@@ -459,13 +486,17 @@ public object Stabilize {
         val (steps, inliers) = frameToFrame(tracks, frameCount, options)
         val path = accumulate(steps)
         val smoothed = smoothPath(path, options.smoothingRadius)
-        val corrections = path.indices.map { i ->
-            val full = smoothed[i].compose(path[i].inverse())
-            SimilarityTransform.IDENTITY.lerp(full, options.strength)
-        }
-        val zoom = requiredZoom(
-            corrections, frameWidth, frameHeight,
-        ) * options.extraZoom
+        val corrections =
+            path.indices.map { i ->
+                val full = smoothed[i].compose(path[i].inverse())
+                SimilarityTransform.IDENTITY.lerp(full, options.strength)
+            }
+        val zoom =
+            requiredZoom(
+                corrections,
+                frameWidth,
+                frameHeight,
+            ) * options.extraZoom
         return StabilizationResult(
             corrections = corrections,
             cameraPath = path,
@@ -489,12 +520,13 @@ public object Stabilize {
         if (corrections.isEmpty()) return 1.0
         val center = Point2(frameWidth / 2.0, frameHeight / 2.0)
         var zoom = 1.0
-        val corners = listOf(
-            Point2(0.0, 0.0),
-            Point2(frameWidth.toDouble(), 0.0),
-            Point2(0.0, frameHeight.toDouble()),
-            Point2(frameWidth.toDouble(), frameHeight.toDouble()),
-        )
+        val corners =
+            listOf(
+                Point2(0.0, 0.0),
+                Point2(frameWidth.toDouble(), 0.0),
+                Point2(0.0, frameHeight.toDouble()),
+                Point2(frameWidth.toDouble(), frameHeight.toDouble()),
+            )
         for (correction in corrections) {
             // Source area sampled by the output corners after correction.
             val inverse = correction.inverse()

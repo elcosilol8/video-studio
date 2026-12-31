@@ -8,13 +8,13 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class VoiceScriptTest {
-
     @Test
     fun `sentence splitting respects abbreviations`() {
-        val sentences = VoiceScript.splitSentences(
-            "El Dr. Pérez llegó tarde. Trajo los documentos, etc. y se sentó. ¿Todo bien?",
-            Locales.ES_AR,
-        )
+        val sentences =
+            VoiceScript.splitSentences(
+                "El Dr. Pérez llegó tarde. Trajo los documentos, etc. y se sentó. ¿Todo bien?",
+                Locales.ES_AR,
+            )
         assertEquals(3, sentences.size)
         assertTrue(sentences[0].startsWith("El Dr. Pérez"))
         assertEquals("¿Todo bien?", sentences[2])
@@ -22,10 +22,11 @@ class VoiceScriptTest {
 
     @Test
     fun `sentence splitting decimals initials ellipses`() {
-        val sentences = VoiceScript.splitSentences(
-            "El valor es 3.5 millones. J. R. R. Tolkien lo escribió... Nadie lo creyó.",
-            Locales.ES_AR,
-        )
+        val sentences =
+            VoiceScript.splitSentences(
+                "El valor es 3.5 millones. J. R. R. Tolkien lo escribió... Nadie lo creyó.",
+                Locales.ES_AR,
+            )
         assertEquals(3, sentences.size)
         assertTrue(sentences[0].contains("3.5"))
         assertTrue(sentences[1].contains("Tolkien"))
@@ -33,17 +34,19 @@ class VoiceScriptTest {
 
     @Test
     fun `paragraph breaks split`() {
-        val sentences = VoiceScript.splitSentences(
-            "Primera parte sin punto\n\nSegunda parte",
-            Locales.ES_AR,
-        )
+        val sentences =
+            VoiceScript.splitSentences(
+                "Primera parte sin punto\n\nSegunda parte",
+                Locales.ES_AR,
+            )
         assertEquals(2, sentences.size)
     }
 
     @Test
     fun `segmentation packs and respects limit`() {
-        val text = "Hola mundo. Esto es una prueba de segmentación para voz. " +
-            "Cada segmento debe entrar en el límite del motor de síntesis."
+        val text =
+            "Hola mundo. Esto es una prueba de segmentación para voz. " +
+                "Cada segmento debe entrar en el límite del motor de síntesis."
         val segments = VoiceScript.segment(text, Locales.ES_AR, maxChars = 60)
         assertTrue(segments.isNotEmpty())
         assertTrue(
@@ -56,8 +59,9 @@ class VoiceScriptTest {
 
     @Test
     fun `long sentence breath groups`() {
-        val sentence = "Primero hacemos una cosa muy importante, después hacemos " +
-            "otra cosa también importante; finalmente cerramos con una conclusión clara."
+        val sentence =
+            "Primero hacemos una cosa muy importante, después hacemos " +
+                "otra cosa también importante; finalmente cerramos con una conclusión clara."
         val groups = VoiceScript.breathGroups(sentence, maxChars = 50)
         assertTrue(groups.size >= 2, groups.toString())
         val segments = VoiceScript.segment(sentence, Locales.ES_AR, maxChars = 50)
@@ -66,13 +70,14 @@ class VoiceScriptTest {
 
     @Test
     fun `dialogue parsing with speakers and pauses`() {
-        val script = """
+        val script =
+            """
             # guion de prueba
             ANA: Hola a todos, bienvenidos.
             [pause 500]
             BETO: Gracias, Ana. Empecemos.
             Una línea sin etiqueta sigue con Beto.
-        """.trimIndent()
+            """.trimIndent()
         val document = VoiceScript.parseDialogue(script, Locales.ES_AR)
         assertEquals(listOf("Ana", "Beto"), document.speakers())
         assertEquals(3, document.segments.size)
@@ -83,10 +88,11 @@ class VoiceScriptTest {
 
     @Test
     fun `expand for speech`() {
-        val expanded = VoiceScript.expandForSpeech(
-            "El Dr. ganó \$5 con un 50% de descuento, ver https://example.com/x",
-            Locales.ES_AR,
-        )
+        val expanded =
+            VoiceScript.expandForSpeech(
+                "El Dr. ganó \$5 con un 50% de descuento, ver https://example.com/x",
+                Locales.ES_AR,
+            )
         assertTrue(expanded.contains("Doctor"), expanded)
         assertTrue(expanded.contains("5 dólares"), expanded)
         assertTrue(expanded.contains("50 por ciento"), expanded)
@@ -133,13 +139,14 @@ class VoiceScriptTest {
 
     @Test
     fun `ssml generation and stripping`() {
-        val segment = VoiceSegment(
-            text = "Hola <mundo> & todos",
-            locale = Locales.ES_AR,
-            prosody = Prosody(rate = 1.1, pitchSemitones = 2.0),
-            pauseAfterMs = 400,
-            emphasis = listOf(EmphasisSpan(0, 4, EmphasisSpan.Level.STRONG)),
-        )
+        val segment =
+            VoiceSegment(
+                text = "Hola <mundo> & todos",
+                locale = Locales.ES_AR,
+                prosody = Prosody(rate = 1.1, pitchSemitones = 2.0),
+                pauseAfterMs = 400,
+                emphasis = listOf(EmphasisSpan(0, 4, EmphasisSpan.Level.STRONG)),
+            )
         val ssml = VoiceScript.toSsml(segment)
         assertTrue(ssml.startsWith("<speak xml:lang=\"es-AR\">"))
         assertTrue(ssml.contains("<prosody rate=\"110%\" pitch=\"+2.0st\">"))
@@ -175,10 +182,11 @@ class VoiceScriptTest {
 
     @Test
     fun `voice timeline to subtitles`() {
-        val document = VoiceScript.parseDialogue(
-            "ANA: Hola a todos.\nBETO: Bienvenidos al canal.",
-            Locales.ES_AR,
-        )
+        val document =
+            VoiceScript.parseDialogue(
+                "ANA: Hola a todos.\nBETO: Bienvenidos al canal.",
+                Locales.ES_AR,
+            )
         val layout = VoiceTimeline.layout(document)
         assertEquals(2, layout.size)
         assertEquals(0, layout[0].startMs)
@@ -192,15 +200,15 @@ class VoiceScriptTest {
 }
 
 class TranslationMemoryTest {
-
-    private fun memory(): TranslationMemory = TranslationMemory(
-        listOf(
-            TmUnit("Hola mundo", "Hello world", Locales.ES, Locales.EN),
-            TmUnit("Hola mundo cruel", "Hello cruel world", Locales.ES, Locales.EN),
-            TmUnit("Gracias por ver el video", "Thanks for watching", Locales.ES, Locales.EN),
-            TmUnit("Bonjour le monde", "Hello world", Locales.FR, Locales.EN),
-        ),
-    )
+    private fun memory(): TranslationMemory =
+        TranslationMemory(
+            listOf(
+                TmUnit("Hola mundo", "Hello world", Locales.ES, Locales.EN),
+                TmUnit("Hola mundo cruel", "Hello cruel world", Locales.ES, Locales.EN),
+                TmUnit("Gracias por ver el video", "Thanks for watching", Locales.ES, Locales.EN),
+                TmUnit("Bonjour le monde", "Hello world", Locales.FR, Locales.EN),
+            ),
+        )
 
     @Test
     fun `edit distance primitives`() {
@@ -255,10 +263,12 @@ class TranslationMemoryTest {
         memory.add(TmUnit("Hola mundo", "Hi world", Locales.ES, Locales.EN))
         assertEquals(4, memory.size)
         assertEquals("Hi world", memory.exact("Hola mundo", Locales.ES, Locales.EN)?.target)
-        val leverage = memory.leverage(
-            listOf("Hola mundo", "Texto completamente nuevo sin relación"),
-            Locales.ES, Locales.EN,
-        )
+        val leverage =
+            memory.leverage(
+                listOf("Hola mundo", "Texto completamente nuevo sin relación"),
+                Locales.ES,
+                Locales.EN,
+            )
         assertEquals(1, leverage.getValue("100"))
         assertEquals(2, leverage.values.sum())
         assertEquals(listOf("es->en", "fr->en"), memory.pairs())
@@ -281,12 +291,13 @@ class TranslationMemoryTest {
     @Test
     fun `merge keeps existing translations`() {
         val base = memory()
-        val other = TranslationMemory(
-            listOf(
-                TmUnit("Hola mundo", "Hey world", Locales.ES, Locales.EN),
-                TmUnit("Nuevo texto", "New text", Locales.ES, Locales.EN),
-            ),
-        )
+        val other =
+            TranslationMemory(
+                listOf(
+                    TmUnit("Hola mundo", "Hey world", Locales.ES, Locales.EN),
+                    TmUnit("Nuevo texto", "New text", Locales.ES, Locales.EN),
+                ),
+            )
         val merged = base.merge(other)
         assertEquals(5, merged.size)
         assertEquals(
@@ -297,17 +308,19 @@ class TranslationMemoryTest {
 }
 
 class GlossaryQaTest {
-
-    private fun glossary(): Glossary = Glossary(
-        Locales.ES, Locales.EN,
-        listOf(
-            GlossaryTerm(
-                "subtítulos", "subtitles",
-                forbiddenTargets = listOf("captions", "subs"),
+    private fun glossary(): Glossary =
+        Glossary(
+            Locales.ES,
+            Locales.EN,
+            listOf(
+                GlossaryTerm(
+                    "subtítulos",
+                    "subtitles",
+                    forbiddenTargets = listOf("captions", "subs"),
+                ),
+                GlossaryTerm("video-studio", "video-studio", caseSensitive = true),
             ),
-            GlossaryTerm("video-studio", "video-studio", caseSensitive = true),
-        ),
-    )
+        )
 
     @Test
     fun `glossary checks`() {
@@ -341,47 +354,60 @@ class GlossaryQaTest {
 
     @Test
     fun `translation qa catches defects`() {
-        val issues = TranslationQa.check(
-            "Tenés {count} videos nuevos.",
-            "You have videos",
-            Locales.ES, Locales.EN,
-        )
+        val issues =
+            TranslationQa.check(
+                "Tenés {count} videos nuevos.",
+                "You have videos",
+                Locales.ES,
+                Locales.EN,
+            )
         val codes = issues.map { it.code }
         assertTrue("placeholder-mismatch" in codes, codes.toString())
         assertTrue("terminal-punctuation" in codes, codes.toString())
 
-        val numbers = TranslationQa.check(
-            "Hay 3 videos de 2026",
-            "There are 5 videos from 2026",
-            Locales.ES, Locales.EN,
-        )
+        val numbers =
+            TranslationQa.check(
+                "Hay 3 videos de 2026",
+                "There are 5 videos from 2026",
+                Locales.ES,
+                Locales.EN,
+            )
         assertTrue(numbers.any { it.code == "number-mismatch" })
 
         // Reformatted numbers are not a defect.
-        val reformatted = TranslationQa.check(
-            "Son 1.000 videos",
-            "There are 1,000 videos",
-            Locales.ES, Locales.EN,
-        )
+        val reformatted =
+            TranslationQa.check(
+                "Son 1.000 videos",
+                "There are 1,000 videos",
+                Locales.ES,
+                Locales.EN,
+            )
         assertFalse(reformatted.any { it.code == "number-mismatch" })
 
-        val identical = TranslationQa.check(
-            "Este texto no fue traducido todavía",
-            "Este texto no fue traducido todavía",
-            Locales.ES, Locales.EN,
-        )
+        val identical =
+            TranslationQa.check(
+                "Este texto no fue traducido todavía",
+                "Este texto no fue traducido todavía",
+                Locales.ES,
+                Locales.EN,
+            )
         assertTrue(identical.any { it.code == "identical-to-source" })
 
-        val repeated = TranslationQa.check(
-            "El video nuevo",
-            "The the new video",
-            Locales.ES, Locales.EN,
-        )
+        val repeated =
+            TranslationQa.check(
+                "El video nuevo",
+                "The the new video",
+                Locales.ES,
+                Locales.EN,
+            )
         assertTrue(repeated.any { it.code == "repeated-word" })
 
         assertTrue(
             TranslationQa.passes(
-                "Hola mundo.", "Hello world.", Locales.ES, Locales.EN,
+                "Hola mundo.",
+                "Hello world.",
+                Locales.ES,
+                Locales.EN,
             ),
         )
         assertFalse(
@@ -396,17 +422,18 @@ class GlossaryQaTest {
         val jaEn = TranslationQa.expectedRatioRange(Locales.JA, Locales.EN)
         assertTrue(enJa.endInclusive < esEn.endInclusive)
         assertTrue(jaEn.start > 1.0)
-        val truncated = TranslationQa.check(
-            "Este es un texto bastante largo que explica muchas cosas importantes",
-            "Short",
-            Locales.ES, Locales.EN,
-        )
+        val truncated =
+            TranslationQa.check(
+                "Este es un texto bastante largo que explica muchas cosas importantes",
+                "Short",
+                Locales.ES,
+                Locales.EN,
+            )
         assertTrue(truncated.any { it.code == "length-ratio" })
     }
 }
 
 class AdaptersTest {
-
     @Test
     fun `fake tts is deterministic with word timings`() {
         val engine = FakeTtsEngine()
@@ -422,23 +449,27 @@ class AdaptersTest {
         assertEquals(result.durationMs, result.words.last().endMs)
         val again = engine.synthesize(TtsRequest(segment, voices.first().id))
         assertEquals(result, again)
-        val picked = VoiceSelector.select(
-            engine, Locales.ES_AR,
-            preferredGender = GrammaticalGender.FEMININE,
-            preferOffline = true,
-        )
+        val picked =
+            VoiceSelector.select(
+                engine,
+                Locales.ES_AR,
+                preferredGender = GrammaticalGender.FEMININE,
+                preferOffline = true,
+            )
         assertEquals("fake-es-ar-f", picked?.id)
         assertNull(VoiceSelector.select(engine, Locales.JA.copy(language = "tlh")))
     }
 
     @Test
     fun `dictionary mt fake`() {
-        val provider = DictionaryMtProvider(
-            mapOf("hola" to "hello", "mundo" to "world"),
-        )
-        val result = provider.translate(
-            MtRequest("Hola mundo desconocido", Locales.ES, Locales.EN),
-        )
+        val provider =
+            DictionaryMtProvider(
+                mapOf("hola" to "hello", "mundo" to "world"),
+            )
+        val result =
+            provider.translate(
+                MtRequest("Hola mundo desconocido", Locales.ES, Locales.EN),
+            )
         assertEquals("Hello world desconocido", result.text)
         assertTrue((result.confidence ?: 0.0) in 0.6..0.7)
         assertEquals(2, provider.supportedPairs().size)
@@ -446,12 +477,13 @@ class AdaptersTest {
 
     @Test
     fun `pipeline prefers tm then fuzzy then mt`() {
-        val memory = TranslationMemory(
-            listOf(
-                TmUnit("Hola mundo", "Hello world", Locales.ES, Locales.EN),
-                TmUnit("Gracias por ver el video", "Thanks for watching", Locales.ES, Locales.EN),
-            ),
-        )
+        val memory =
+            TranslationMemory(
+                listOf(
+                    TmUnit("Hola mundo", "Hello world", Locales.ES, Locales.EN),
+                    TmUnit("Gracias por ver el video", "Thanks for watching", Locales.ES, Locales.EN),
+                ),
+            )
         val mt = DictionaryMtProvider(mapOf("chau" to "bye"))
         val pipeline = TranslationPipeline(memory, mt)
 
@@ -474,23 +506,27 @@ class AdaptersTest {
 
     @Test
     fun `pipeline translates track and catalog`() {
-        val memory = TranslationMemory(
-            listOf(TmUnit("Hola mundo", "Hello world", Locales.ES, Locales.EN)),
-        )
+        val memory =
+            TranslationMemory(
+                listOf(TmUnit("Hola mundo", "Hello world", Locales.ES, Locales.EN)),
+            )
         val pipeline = TranslationPipeline(memory)
-        val track = SubtitleTrack(
-            Locales.ES,
-            listOf(SubtitleCue(0, 2000, "Hola mundo")),
-        )
+        val track =
+            SubtitleTrack(
+                Locales.ES,
+                listOf(SubtitleCue(0, 2000, "Hola mundo")),
+            )
         val translated = pipeline.translateTrack(track, Locales.EN)
         assertEquals(Locales.EN, translated.locale)
         assertEquals("Hello world", translated.cues[0].text)
         assertEquals(2000, translated.cues[0].endMs)
 
-        val catalog = StringCatalog.Builder(Locales.ES)
-            .entry("home.title", "es" to "Hola mundo")
-            .entry("other.key", "es" to "Sin traducción", "en" to "Existing")
-            .build()
+        val catalog =
+            StringCatalog
+                .Builder(Locales.ES)
+                .entry("home.title", "es" to "Hola mundo")
+                .entry("other.key", "es" to "Sin traducción", "en" to "Existing")
+                .build()
         val filled = pipeline.translateCatalog(catalog, Locales.EN)
         assertEquals("Hello world", filled.format("home.title", Locales.EN))
         // Existing translations are never overwritten.

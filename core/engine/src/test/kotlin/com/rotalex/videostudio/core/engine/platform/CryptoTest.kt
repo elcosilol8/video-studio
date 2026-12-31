@@ -2,7 +2,6 @@ package com.rotalex.videostudio.core.engine.platform
 
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
-import kotlin.math.abs
 
 class CryptoTest {
     @Test
@@ -105,14 +104,15 @@ class CryptoTest {
     @Test
     fun envelopeEncryption() {
         val provider = InMemoryKeyProvider(mapOf("kek" to ByteArray(32) { 9 }), "kek")
-        val envelope = envelopeSeal(
-            provider,
-            dataKey = ByteArray(32) { 5 },
-            wrapNonce = ByteArray(12) { 1 },
-            payloadNonce = ByteArray(12) { 2 },
-            plaintext = "payload".encodeToByteArray(),
-            associatedData = "project-1".encodeToByteArray(),
-        )
+        val envelope =
+            envelopeSeal(
+                provider,
+                dataKey = ByteArray(32) { 5 },
+                wrapNonce = ByteArray(12) { 1 },
+                payloadNonce = ByteArray(12) { 2 },
+                plaintext = "payload".encodeToByteArray(),
+                associatedData = "project-1".encodeToByteArray(),
+            )
         assertEquals("payload", envelopeOpen(provider, envelope).decodeToString())
     }
 
@@ -133,5 +133,4 @@ class CryptoTest {
         assertEquals(4, fingerprint(key).split('-').size)
         assertNotEquals(fingerprint(key), fingerprint(ByteArray(32) { 5 }))
     }
-
 }

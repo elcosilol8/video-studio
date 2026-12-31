@@ -14,99 +14,125 @@ public data class UserError(
 )
 
 public enum class ErrorAction {
-    RETRY, SIGN_IN, GO_OFFLINE_MODE, FREE_STORAGE, UPGRADE, DISMISS, CONTACT_SUPPORT, REVIEW_CONFLICT,
+    RETRY,
+    SIGN_IN,
+    GO_OFFLINE_MODE,
+    FREE_STORAGE,
+    UPGRADE,
+    DISMISS,
+    CONTACT_SUPPORT,
+    REVIEW_CONFLICT,
 }
 
 public enum class ErrorSurface { SNACKBAR, DIALOG, INLINE, BANNER, SILENT }
 
-public fun presentError(error: AppError, context: String = ""): UserError = when (error) {
-    is AppError.Validation -> UserError(
-        title = "Check the highlighted fields",
-        message = error.reason,
-        primaryAction = ErrorAction.DISMISS,
-        showAs = ErrorSurface.INLINE,
-    )
-    is AppError.NotFound -> UserError(
-        title = "Not found",
-        message = "This ${error.what} may have been deleted.",
-        primaryAction = ErrorAction.DISMISS,
-        showAs = ErrorSurface.DIALOG,
-    )
-    is AppError.Unauthorized -> UserError(
-        title = "Session expired",
-        message = "Sign in again to continue. Your local work is safe.",
-        primaryAction = ErrorAction.SIGN_IN,
-        showAs = ErrorSurface.DIALOG,
-    )
-    is AppError.Forbidden -> UserError(
-        title = "Not allowed",
-        message = "Your role does not allow this action.",
-        primaryAction = ErrorAction.DISMISS,
-        showAs = ErrorSurface.DIALOG,
-    )
-    is AppError.Conflict -> UserError(
-        title = "Sync conflict",
-        message = "This changed on another device. Review both versions.",
-        primaryAction = ErrorAction.REVIEW_CONFLICT,
-        secondaryAction = ErrorAction.DISMISS,
-        showAs = ErrorSurface.DIALOG,
-    )
-    is AppError.Offline -> UserError(
-        title = "You're offline",
-        message = if (error.queued) {
-            "Saved on this device; it will sync when you reconnect."
-        } else {
-            "This needs a connection."
-        },
-        primaryAction = ErrorAction.GO_OFFLINE_MODE,
-        showAs = ErrorSurface.SNACKBAR,
-    )
-    is AppError.Network -> UserError(
-        title = "Connection problem",
-        message = when (error.status) {
-            429 -> "Too many requests. Wait a moment and retry."
-            in 500..599 -> "The server had a problem. Retry in a moment."
-            else -> "Could not reach the server."
-        },
-        primaryAction = ErrorAction.RETRY,
-        secondaryAction = ErrorAction.DISMISS,
-        showAs = ErrorSurface.SNACKBAR,
-    )
-    is AppError.StorageFull -> UserError(
-        title = "Not enough storage",
-        message = "Needs ${Bytes.format(error.neededBytes)}, " +
-            "${Bytes.format(error.availableBytes)} free.",
-        primaryAction = ErrorAction.FREE_STORAGE,
-        secondaryAction = ErrorAction.DISMISS,
-        showAs = ErrorSurface.DIALOG,
-    )
-    is AppError.QuotaExceeded -> UserError(
-        title = "Plan limit reached",
-        message = "Your plan allows ${error.limit} ${error.quota}.",
-        primaryAction = ErrorAction.UPGRADE,
-        secondaryAction = ErrorAction.DISMISS,
-        showAs = ErrorSurface.DIALOG,
-    )
-    is AppError.Cancelled -> UserError(
-        title = "Cancelled",
-        message = "",
-        primaryAction = ErrorAction.DISMISS,
-        showAs = ErrorSurface.SILENT,
-    )
-    is AppError.Unsupported -> UserError(
-        title = "Not supported on this device",
-        message = "${error.feature} needs Android API ${error.minSdk} or newer.",
-        primaryAction = ErrorAction.DISMISS,
-        showAs = ErrorSurface.DIALOG,
-    )
-    is AppError.Internal -> UserError(
-        title = "Something went wrong",
-        message = "Retry, and contact support if it keeps happening.",
-        primaryAction = ErrorAction.RETRY,
-        secondaryAction = ErrorAction.CONTACT_SUPPORT,
-        showAs = ErrorSurface.SNACKBAR,
-    )
-}
+public fun presentError(
+    error: AppError,
+    context: String = "",
+): UserError =
+    when (error) {
+        is AppError.Validation ->
+            UserError(
+                title = "Check the highlighted fields",
+                message = error.reason,
+                primaryAction = ErrorAction.DISMISS,
+                showAs = ErrorSurface.INLINE,
+            )
+        is AppError.NotFound ->
+            UserError(
+                title = "Not found",
+                message = "This ${error.what} may have been deleted.",
+                primaryAction = ErrorAction.DISMISS,
+                showAs = ErrorSurface.DIALOG,
+            )
+        is AppError.Unauthorized ->
+            UserError(
+                title = "Session expired",
+                message = "Sign in again to continue. Your local work is safe.",
+                primaryAction = ErrorAction.SIGN_IN,
+                showAs = ErrorSurface.DIALOG,
+            )
+        is AppError.Forbidden ->
+            UserError(
+                title = "Not allowed",
+                message = "Your role does not allow this action.",
+                primaryAction = ErrorAction.DISMISS,
+                showAs = ErrorSurface.DIALOG,
+            )
+        is AppError.Conflict ->
+            UserError(
+                title = "Sync conflict",
+                message = "This changed on another device. Review both versions.",
+                primaryAction = ErrorAction.REVIEW_CONFLICT,
+                secondaryAction = ErrorAction.DISMISS,
+                showAs = ErrorSurface.DIALOG,
+            )
+        is AppError.Offline ->
+            UserError(
+                title = "You're offline",
+                message =
+                    if (error.queued) {
+                        "Saved on this device; it will sync when you reconnect."
+                    } else {
+                        "This needs a connection."
+                    },
+                primaryAction = ErrorAction.GO_OFFLINE_MODE,
+                showAs = ErrorSurface.SNACKBAR,
+            )
+        is AppError.Network ->
+            UserError(
+                title = "Connection problem",
+                message =
+                    when (error.status) {
+                        429 -> "Too many requests. Wait a moment and retry."
+                        in 500..599 -> "The server had a problem. Retry in a moment."
+                        else -> "Could not reach the server."
+                    },
+                primaryAction = ErrorAction.RETRY,
+                secondaryAction = ErrorAction.DISMISS,
+                showAs = ErrorSurface.SNACKBAR,
+            )
+        is AppError.StorageFull ->
+            UserError(
+                title = "Not enough storage",
+                message =
+                    "Needs ${Bytes.format(error.neededBytes)}, " +
+                        "${Bytes.format(error.availableBytes)} free.",
+                primaryAction = ErrorAction.FREE_STORAGE,
+                secondaryAction = ErrorAction.DISMISS,
+                showAs = ErrorSurface.DIALOG,
+            )
+        is AppError.QuotaExceeded ->
+            UserError(
+                title = "Plan limit reached",
+                message = "Your plan allows ${error.limit} ${error.quota}.",
+                primaryAction = ErrorAction.UPGRADE,
+                secondaryAction = ErrorAction.DISMISS,
+                showAs = ErrorSurface.DIALOG,
+            )
+        is AppError.Cancelled ->
+            UserError(
+                title = "Cancelled",
+                message = "",
+                primaryAction = ErrorAction.DISMISS,
+                showAs = ErrorSurface.SILENT,
+            )
+        is AppError.Unsupported ->
+            UserError(
+                title = "Not supported on this device",
+                message = "${error.feature} needs Android API ${error.minSdk} or newer.",
+                primaryAction = ErrorAction.DISMISS,
+                showAs = ErrorSurface.DIALOG,
+            )
+        is AppError.Internal ->
+            UserError(
+                title = "Something went wrong",
+                message = "Retry, and contact support if it keeps happening.",
+                primaryAction = ErrorAction.RETRY,
+                secondaryAction = ErrorAction.CONTACT_SUPPORT,
+                showAs = ErrorSurface.SNACKBAR,
+            )
+    }
 
 /**
  * Analytics events: a closed taxonomy. Property values are enums/numbers/
@@ -115,17 +141,23 @@ public fun presentError(error: AppError, context: String = ""): UserError = when
  */
 public sealed interface AnalyticsEvent {
     public val name: String
+
     public fun properties(): Map<String, String>
 
-    public data class ScreenViewed(public val route: String) : AnalyticsEvent {
+    public data class ScreenViewed(
+        public val route: String,
+    ) : AnalyticsEvent {
         override val name: String = "screen_viewed"
+
         override fun properties(): Map<String, String> = mapOf("route" to route)
     }
 
-    public data class ProjectCreated(public val fromTemplate: Boolean) : AnalyticsEvent {
+    public data class ProjectCreated(
+        public val fromTemplate: Boolean,
+    ) : AnalyticsEvent {
         override val name: String = "project_created"
-        override fun properties(): Map<String, String> =
-            mapOf("from_template" to fromTemplate.toString())
+
+        override fun properties(): Map<String, String> = mapOf("from_template" to fromTemplate.toString())
     }
 
     public data class RenderQueued(
@@ -134,11 +166,13 @@ public sealed interface AnalyticsEvent {
         public val durationSeconds: Long,
     ) : AnalyticsEvent {
         override val name: String = "render_queued"
-        override fun properties(): Map<String, String> = mapOf(
-            "target" to target.name,
-            "height_px" to heightPx.toString(),
-            "duration_s" to durationSeconds.toString(),
-        )
+
+        override fun properties(): Map<String, String> =
+            mapOf(
+                "target" to target.name,
+                "height_px" to heightPx.toString(),
+                "duration_s" to durationSeconds.toString(),
+            )
     }
 
     public data class RenderFinished(
@@ -147,11 +181,13 @@ public sealed interface AnalyticsEvent {
         public val attempts: Int,
     ) : AnalyticsEvent {
         override val name: String = "render_finished"
-        override fun properties(): Map<String, String> = mapOf(
-            "success" to success.toString(),
-            "elapsed_s" to elapsedSeconds.toString(),
-            "attempts" to attempts.toString(),
-        )
+
+        override fun properties(): Map<String, String> =
+            mapOf(
+                "success" to success.toString(),
+                "elapsed_s" to elapsedSeconds.toString(),
+                "attempts" to attempts.toString(),
+            )
     }
 
     public data class SyncCompleted(
@@ -159,30 +195,41 @@ public sealed interface AnalyticsEvent {
         public val conflictCount: Int,
     ) : AnalyticsEvent {
         override val name: String = "sync_completed"
-        override fun properties(): Map<String, String> = mapOf(
-            "pushed" to pushedCount.toString(),
-            "conflicts" to conflictCount.toString(),
-        )
-    }
 
-    public data class OfflinePeriodEnded(public val durationSeconds: Long) : AnalyticsEvent {
-        override val name: String = "offline_period_ended"
         override fun properties(): Map<String, String> =
-            mapOf("duration_s" to durationSeconds.toString())
+            mapOf(
+                "pushed" to pushedCount.toString(),
+                "conflicts" to conflictCount.toString(),
+            )
     }
 
-    public data class FeatureUsed(public val feature: String) : AnalyticsEvent {
+    public data class OfflinePeriodEnded(
+        public val durationSeconds: Long,
+    ) : AnalyticsEvent {
+        override val name: String = "offline_period_ended"
+
+        override fun properties(): Map<String, String> = mapOf("duration_s" to durationSeconds.toString())
+    }
+
+    public data class FeatureUsed(
+        public val feature: String,
+    ) : AnalyticsEvent {
         override val name: String = "feature_used"
+
         override fun properties(): Map<String, String> = mapOf("feature" to feature)
     }
 
-    public data class ErrorShown(public val errorCode: String, public val surface: ErrorSurface) :
-        AnalyticsEvent {
+    public data class ErrorShown(
+        public val errorCode: String,
+        public val surface: ErrorSurface,
+    ) : AnalyticsEvent {
         override val name: String = "error_shown"
-        override fun properties(): Map<String, String> = mapOf(
-            "code" to errorCode,
-            "surface" to surface.name,
-        )
+
+        override fun properties(): Map<String, String> =
+            mapOf(
+                "code" to errorCode,
+                "surface" to surface.name,
+            )
     }
 }
 
@@ -206,7 +253,12 @@ public class TelemetryQueue(
 
     public val size: Int get() = queue.size
 
-    public fun enqueue(event: AnalyticsEvent, atMs: EpochMs, sessionId: String, enabled: Boolean) {
+    public fun enqueue(
+        event: AnalyticsEvent,
+        atMs: EpochMs,
+        sessionId: String,
+        enabled: Boolean,
+    ) {
         if (!enabled) {
             droppedCount++
             return
@@ -219,7 +271,10 @@ public class TelemetryQueue(
     }
 
     /** Whether a flush is due: full batch or oldest event too old. */
-    public fun flushDue(nowMs: EpochMs, maxAgeMs: Long = 5 * 60_000): Boolean {
+    public fun flushDue(
+        nowMs: EpochMs,
+        maxAgeMs: Long = 5 * 60_000,
+    ): Boolean {
         if (queue.isEmpty()) return false
         if (queue.size >= batchSize) return true
         return nowMs - queue.first().atMs >= maxAgeMs
@@ -250,11 +305,12 @@ public object LogScrubber {
     private val pathPattern = Regex("(/storage|/data|/sdcard)[^\\s\"']*")
     private val longTokenPattern = Regex("\\b[A-Za-z0-9_-]{40,}\\b")
 
-    public fun scrub(text: String): String = text
-        .replace(emailPattern, "<email>")
-        .replace(bearerPattern, "Bearer <token>")
-        .replace(pathPattern, "<path>")
-        .replace(longTokenPattern, "<token>")
+    public fun scrub(text: String): String =
+        text
+            .replace(emailPattern, "<email>")
+            .replace(bearerPattern, "Bearer <token>")
+            .replace(pathPattern, "<path>")
+            .replace(longTokenPattern, "<token>")
 }
 
 /** Structured log line model (the shell writes via Logcat/file). */
@@ -266,20 +322,25 @@ public data class LogEntry(
     public val message: String,
     public val atMs: EpochMs,
 ) {
-    public fun render(): String =
-        "${level.name.first()}/$tag: ${LogScrubber.scrub(message)}"
+    public fun render(): String = "${level.name.first()}/$tag: ${LogScrubber.scrub(message)}"
 }
 
-public class RingLog(private val capacity: Int = 1_000) {
+public class RingLog(
+    private val capacity: Int = 1_000,
+) {
     private val entries = ArrayDeque<LogEntry>()
 
-    public fun log(level: LogLevel, tag: String, message: String, atMs: EpochMs) {
+    public fun log(
+        level: LogLevel,
+        tag: String,
+        message: String,
+        atMs: EpochMs,
+    ) {
         entries.addLast(LogEntry(level, tag, message, atMs))
         while (entries.size > capacity) entries.removeFirst()
     }
 
-    public fun entries(minLevel: LogLevel = LogLevel.DEBUG): List<LogEntry> =
-        entries.filter { it.level.ordinal >= minLevel.ordinal }
+    public fun entries(minLevel: LogLevel = LogLevel.DEBUG): List<LogEntry> = entries.filter { it.level.ordinal >= minLevel.ordinal }
 
     /** Export for a support bundle, already scrubbed. */
     public fun export(): String = entries.joinToString("\n") { it.render() }

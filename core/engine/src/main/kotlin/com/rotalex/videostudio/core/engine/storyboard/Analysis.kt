@@ -57,7 +57,6 @@ data class ScriptAnalysis(
 )
 
 object ScriptAnalysisEngine {
-
     /** Full analysis under a narration [profile]. */
     fun analyze(
         script: Script,
@@ -73,9 +72,11 @@ object ScriptAnalysisEngine {
             locationCount = script.locations.size,
             dialogueWords = script.dialogueWordCount,
             actionWords = script.actionWordCount,
-            dialogueRatio = StoryboardMath.roundTo(
-                script.dialogueWordCount.toDouble() / totalWords, 4,
-            ),
+            dialogueRatio =
+                StoryboardMath.roundTo(
+                    script.dialogueWordCount.toDouble() / totalWords,
+                    4,
+                ),
             estimatedSeconds = timing.totalSeconds,
             characters = characterStats(script, profile),
             locations = locationStats(script, timing),
@@ -90,53 +91,63 @@ object ScriptAnalysisEngine {
         profile: VoiceProfile = VoiceProfile.ES_DEFAULT,
     ): List<CharacterStats> {
         val totalDialogue = max(1, script.dialogueWordCount)
-        return script.characters.map { name ->
-            var lines = 0
-            var words = 0
-            var seconds = 0.0
-            var longest = 0
-            var questions = 0
-            var exclamations = 0
-            val scenes = mutableListOf<Int>()
-            for (scene in script.scenes) {
-                var spokeHere = false
-                for (element in scene.elements) {
-                    if (!element.isSpoken || element.character != name) {
-                        continue
+        return script.characters
+            .map { name ->
+                var lines = 0
+                var words = 0
+                var seconds = 0.0
+                var longest = 0
+                var questions = 0
+                var exclamations = 0
+                val scenes = mutableListOf<Int>()
+                for (scene in script.scenes) {
+                    var spokeHere = false
+                    for (element in scene.elements) {
+                        if (!element.isSpoken || element.character != name) {
+                            continue
+                        }
+                        spokeHere = true
+                        lines++
+                        words += element.wordCount
+                        longest = max(longest, element.wordCount)
+                        seconds +=
+                            NarrationTiming
+                                .estimate(
+                                    element.text,
+                                    profile,
+                                ).totalSeconds
+                        questions += element.text.count { it == '?' }
+                        exclamations += element.text.count { it == '!' }
                     }
-                    spokeHere = true
-                    lines++
-                    words += element.wordCount
-                    longest = max(longest, element.wordCount)
-                    seconds += NarrationTiming.estimate(
-                        element.text, profile,
-                    ).totalSeconds
-                    questions += element.text.count { it == '?' }
-                    exclamations += element.text.count { it == '!' }
+                    if (spokeHere) scenes.add(scene.number)
                 }
-                if (spokeHere) scenes.add(scene.number)
-            }
-            CharacterStats(
-                name = name,
-                lines = lines,
-                words = words,
-                scenes = scenes,
-                firstScene = scenes.firstOrNull() ?: 0,
-                lastScene = scenes.lastOrNull() ?: 0,
-                estimatedSeconds = StoryboardMath.seconds3(seconds),
-                shareOfDialogue = StoryboardMath.roundTo(
-                    words.toDouble() / totalDialogue, 4,
-                ),
-                averageLineWords = if (lines == 0) 0.0
-                else StoryboardMath.roundTo(words.toDouble() / lines, 2),
-                longestLineWords = longest,
-                questions = questions,
-                exclamations = exclamations,
+                CharacterStats(
+                    name = name,
+                    lines = lines,
+                    words = words,
+                    scenes = scenes,
+                    firstScene = scenes.firstOrNull() ?: 0,
+                    lastScene = scenes.lastOrNull() ?: 0,
+                    estimatedSeconds = StoryboardMath.seconds3(seconds),
+                    shareOfDialogue =
+                        StoryboardMath.roundTo(
+                            words.toDouble() / totalDialogue,
+                            4,
+                        ),
+                    averageLineWords =
+                        if (lines == 0) {
+                            0.0
+                        } else {
+                            StoryboardMath.roundTo(words.toDouble() / lines, 2)
+                        },
+                    longestLineWords = longest,
+                    questions = questions,
+                    exclamations = exclamations,
+                )
+            }.sortedWith(
+                compareByDescending<CharacterStats> { it.words }
+                    .thenBy { it.name },
             )
-        }.sortedWith(
-            compareByDescending<CharacterStats> { it.words }
-                .thenBy { it.name },
-        )
     }
 
     /** Per-location stats sorted by screen time descending. */
@@ -145,73 +156,85 @@ object ScriptAnalysisEngine {
         timing: ScriptTiming,
     ): List<LocationStats> {
         val timingByScene = timing.scenes.associateBy { it.sceneNumber }
-        return script.locations.map { key ->
-            val scenes = script.scenesAt(key)
-            LocationStats(
-                locationKey = key,
-                scenes = scenes.map { it.number },
-                estimatedSeconds = StoryboardMath.seconds3(
-                    scenes.sumOf {
-                        timingByScene[it.number]?.totalSeconds ?: 0.0
-                    },
-                ),
-                dayScenes = scenes.count {
-                    it.heading.timeOfDay == TimeOfDay.DAY ||
-                        it.heading.timeOfDay == TimeOfDay.MORNING
-                },
-                nightScenes = scenes.count { it.heading.timeOfDay.isNightLike },
-                interiorScenes = scenes.count {
-                    it.heading.kind == SceneHeadingKind.INT
-                },
-                exteriorScenes = scenes.count {
-                    it.heading.kind == SceneHeadingKind.EXT
-                },
+        return script.locations
+            .map { key ->
+                val scenes = script.scenesAt(key)
+                LocationStats(
+                    locationKey = key,
+                    scenes = scenes.map { it.number },
+                    estimatedSeconds =
+                        StoryboardMath.seconds3(
+                            scenes.sumOf {
+                                timingByScene[it.number]?.totalSeconds ?: 0.0
+                            },
+                        ),
+                    dayScenes =
+                        scenes.count {
+                            it.heading.timeOfDay == TimeOfDay.DAY ||
+                                it.heading.timeOfDay == TimeOfDay.MORNING
+                        },
+                    nightScenes = scenes.count { it.heading.timeOfDay.isNightLike },
+                    interiorScenes =
+                        scenes.count {
+                            it.heading.kind == SceneHeadingKind.INT
+                        },
+                    exteriorScenes =
+                        scenes.count {
+                            it.heading.kind == SceneHeadingKind.EXT
+                        },
+                )
+            }.sortedWith(
+                compareByDescending<LocationStats> { it.estimatedSeconds }
+                    .thenBy { it.locationKey },
             )
-        }.sortedWith(
-            compareByDescending<LocationStats> { it.estimatedSeconds }
-                .thenBy { it.locationKey },
-        )
     }
 
     /**
      * Readability score 0..100 (higher = easier).
      * Spanish: Fernández-Huerta. English: Flesch Reading Ease.
      */
-    fun readability(text: String, language: NarrationLanguage): Double {
+    fun readability(
+        text: String,
+        language: NarrationLanguage,
+    ): Double {
         val words = TextMetrics.words(text)
         if (words.isEmpty()) return 0.0
         val sentences = max(1, TextMetrics.sentenceCount(text))
-        val syllables = words.sumOf {
-            NarrationTiming.countSyllables(it, language)
-        }
+        val syllables =
+            words.sumOf {
+                NarrationTiming.countSyllables(it, language)
+            }
         val syllablesPer100Words = syllables.toDouble() / words.size * 100
         val sentencesPer100Words = sentences.toDouble() / words.size * 100
-        val score = when (language) {
-            NarrationLanguage.SPANISH ->
-                206.84 - 0.60 * syllablesPer100Words -
-                    1.02 * sentencesPer100Words
-            NarrationLanguage.ENGLISH -> {
-                val wordsPerSentence = words.size.toDouble() / sentences
-                val syllablesPerWord = syllables.toDouble() / words.size
-                206.835 - 1.015 * wordsPerSentence -
-                    84.6 * syllablesPerWord
+        val score =
+            when (language) {
+                NarrationLanguage.SPANISH ->
+                    206.84 - 0.60 * syllablesPer100Words -
+                        1.02 * sentencesPer100Words
+                NarrationLanguage.ENGLISH -> {
+                    val wordsPerSentence = words.size.toDouble() / sentences
+                    val syllablesPerWord = syllables.toDouble() / words.size
+                    206.835 - 1.015 * wordsPerSentence -
+                        84.6 * syllablesPerWord
+                }
             }
-        }
         return StoryboardMath.roundTo(
-            StoryboardMath.clamp(score, 0.0, 100.0), 1,
+            StoryboardMath.clamp(score, 0.0, 100.0),
+            1,
         )
     }
 
     /** Qualitative band for a readability score (Spanish labels). */
-    fun readabilityBand(score: Double): String = when {
-        score >= 90 -> "muy fácil"
-        score >= 80 -> "fácil"
-        score >= 70 -> "bastante fácil"
-        score >= 60 -> "normal"
-        score >= 50 -> "bastante difícil"
-        score >= 30 -> "difícil"
-        else -> "muy difícil"
-    }
+    fun readabilityBand(score: Double): String =
+        when {
+            score >= 90 -> "muy fácil"
+            score >= 80 -> "fácil"
+            score >= 70 -> "bastante fácil"
+            score >= 60 -> "normal"
+            score >= 50 -> "bastante difícil"
+            score >= 30 -> "difícil"
+            else -> "muy difícil"
+        }
 
     fun averageSentenceWords(text: String): Double {
         val sentences = TextMetrics.sentences(text)
@@ -221,7 +244,10 @@ object ScriptAnalysisEngine {
     }
 
     /** Longest spoken lines in the script (character, scene, words). */
-    fun longestLines(script: Script, limit: Int = 5): List<LongLine> {
+    fun longestLines(
+        script: Script,
+        limit: Int = 5,
+    ): List<LongLine> {
         val lines = mutableListOf<LongLine>()
         for (scene in script.scenes) {
             for (element in scene.elements) {
@@ -237,10 +263,11 @@ object ScriptAnalysisEngine {
                 }
             }
         }
-        return lines.sortedWith(
-            compareByDescending<LongLine> { it.words }
-                .thenBy { it.sceneNumber },
-        ).take(limit)
+        return lines
+            .sortedWith(
+                compareByDescending<LongLine> { it.words }
+                    .thenBy { it.sceneNumber },
+            ).take(limit)
     }
 
     /**
@@ -274,37 +301,44 @@ object ScriptAnalysisEngine {
         val timing = NarrationTiming.timeScript(script, profile)
         val drift = NarrationTiming.driftRatio(timing.totalSeconds, targetSeconds)
         when {
-            drift > 0.25 -> findings.add(
-                Finding(
-                    "over-target-duration", Severity.WARNING,
-                    "Estimated ${StoryboardMath.formatTimecode(timing.totalSeconds)} " +
-                        "is ${(drift * 100).toInt()}% over the " +
-                        "${StoryboardMath.formatTimecode(targetSeconds)} target; " +
-                        "cut about " +
-                        NarrationTiming.wordDeltaForTarget(
-                            script.scenes.joinToString(" ") { it.spokenText() },
-                            targetSeconds, profile,
-                        ) + " spoken words",
-                    0,
-                ),
-            )
-            drift < -0.35 -> findings.add(
-                Finding(
-                    "under-target-duration", Severity.INFO,
-                    "Estimated ${StoryboardMath.formatTimecode(timing.totalSeconds)} " +
-                        "is ${(-drift * 100).toInt()}% under the " +
-                        "${StoryboardMath.formatTimecode(targetSeconds)} target",
-                    0,
-                ),
-            )
+            drift > 0.25 ->
+                findings.add(
+                    Finding(
+                        "over-target-duration",
+                        Severity.WARNING,
+                        "Estimated ${StoryboardMath.formatTimecode(timing.totalSeconds)} " +
+                            "is ${(drift * 100).toInt()}% over the " +
+                            "${StoryboardMath.formatTimecode(targetSeconds)} target; " +
+                            "cut about " +
+                            NarrationTiming.wordDeltaForTarget(
+                                script.scenes.joinToString(" ") { it.spokenText() },
+                                targetSeconds,
+                                profile,
+                            ) + " spoken words",
+                        0,
+                    ),
+                )
+            drift < -0.35 ->
+                findings.add(
+                    Finding(
+                        "under-target-duration",
+                        Severity.INFO,
+                        "Estimated ${StoryboardMath.formatTimecode(timing.totalSeconds)} " +
+                            "is ${(-drift * 100).toInt()}% under the " +
+                            "${StoryboardMath.formatTimecode(targetSeconds)} target",
+                        0,
+                    ),
+                )
         }
         val firstScene = script.scenes.firstOrNull()
-        if (firstScene != null && firstScene.dialogueWordCount == 0 &&
+        if (firstScene != null &&
+            firstScene.dialogueWordCount == 0 &&
             script.sceneCount > 1
         ) {
             findings.add(
                 Finding(
-                    "silent-opening", Severity.WARNING,
+                    "silent-opening",
+                    Severity.WARNING,
                     "First scene has no dialogue; the hook is purely visual",
                     firstScene.number,
                 ),
@@ -314,7 +348,8 @@ object ScriptAnalysisEngine {
             if (line.words > 45) {
                 findings.add(
                     Finding(
-                        "very-long-line", Severity.INFO,
+                        "very-long-line",
+                        Severity.INFO,
                         "${line.character} has a ${line.words}-word line in " +
                             "scene ${line.sceneNumber}; consider splitting",
                         line.sceneNumber,
@@ -328,7 +363,8 @@ object ScriptAnalysisEngine {
         ) {
             findings.add(
                 Finding(
-                    "hard-to-follow", Severity.INFO,
+                    "hard-to-follow",
+                    Severity.INFO,
                     "Narration readability is ${analysis.readability} " +
                         "(${readabilityBand(analysis.readability)}); " +
                         "shorter sentences will land better spoken",
@@ -339,7 +375,8 @@ object ScriptAnalysisEngine {
         if (script.characters.size > 4 && timing.totalSeconds <= 90.0) {
             findings.add(
                 Finding(
-                    "many-voices-short-piece", Severity.INFO,
+                    "many-voices-short-piece",
+                    Severity.INFO,
                     "${script.characters.size} speaking characters in a " +
                         "${StoryboardMath.formatTimecode(timing.totalSeconds)} piece",
                     0,
@@ -355,10 +392,11 @@ object ScriptAnalysisEngine {
         language: NarrationLanguage = NarrationLanguage.SPANISH,
         limit: Int = 20,
     ): List<Pair<String, Int>> {
-        val stopwords = when (language) {
-            NarrationLanguage.SPANISH -> spanishStopwords
-            NarrationLanguage.ENGLISH -> englishStopwords
-        }
+        val stopwords =
+            when (language) {
+                NarrationLanguage.SPANISH -> spanishStopwords
+                NarrationLanguage.ENGLISH -> englishStopwords
+            }
         val counts = mutableMapOf<String, Int>()
         for (scene in script.scenes) {
             for (word in TextMetrics.words(scene.spokenText())) {
@@ -372,31 +410,141 @@ object ScriptAnalysisEngine {
             .sortedWith(
                 compareByDescending<Pair<String, Int>> { it.second }
                     .thenBy { it.first },
-            )
-            .take(limit)
+            ).take(limit)
     }
 
-    private val spanishStopwords = setOf(
-        "que", "los", "las", "una", "uno", "por", "con", "del", "para",
-        "como", "pero", "más", "mas", "muy", "sin", "sobre", "también",
-        "tambien", "esto", "esta", "este", "eso", "esa", "ese", "hay",
-        "son", "era", "fue", "han", "sus", "nos", "les", "cuando",
-        "donde", "porque", "entre", "hasta", "desde", "todo", "toda",
-        "todos", "todas", "otro", "otra", "mismo", "misma", "cada",
-        "solo", "sólo", "bien", "puede", "hace", "hacer", "tiene",
-        "tienen", "está", "estan", "están",
-    )
+    private val spanishStopwords =
+        setOf(
+            "que",
+            "los",
+            "las",
+            "una",
+            "uno",
+            "por",
+            "con",
+            "del",
+            "para",
+            "como",
+            "pero",
+            "más",
+            "mas",
+            "muy",
+            "sin",
+            "sobre",
+            "también",
+            "tambien",
+            "esto",
+            "esta",
+            "este",
+            "eso",
+            "esa",
+            "ese",
+            "hay",
+            "son",
+            "era",
+            "fue",
+            "han",
+            "sus",
+            "nos",
+            "les",
+            "cuando",
+            "donde",
+            "porque",
+            "entre",
+            "hasta",
+            "desde",
+            "todo",
+            "toda",
+            "todos",
+            "todas",
+            "otro",
+            "otra",
+            "mismo",
+            "misma",
+            "cada",
+            "solo",
+            "sólo",
+            "bien",
+            "puede",
+            "hace",
+            "hacer",
+            "tiene",
+            "tienen",
+            "está",
+            "estan",
+            "están",
+        )
 
-    private val englishStopwords = setOf(
-        "the", "and", "but", "not", "you", "all", "can", "her", "was",
-        "one", "our", "out", "day", "get", "has", "him", "his", "how",
-        "man", "new", "now", "old", "see", "two", "way", "who", "did",
-        "its", "let", "put", "say", "she", "too", "use", "that", "with",
-        "have", "this", "will", "your", "from", "they", "know", "want",
-        "been", "good", "much", "some", "time", "very", "when", "come",
-        "here", "just", "like", "long", "make", "many", "more", "only",
-        "over", "such", "take", "than", "them", "well", "were",
-    )
+    private val englishStopwords =
+        setOf(
+            "the",
+            "and",
+            "but",
+            "not",
+            "you",
+            "all",
+            "can",
+            "her",
+            "was",
+            "one",
+            "our",
+            "out",
+            "day",
+            "get",
+            "has",
+            "him",
+            "his",
+            "how",
+            "man",
+            "new",
+            "now",
+            "old",
+            "see",
+            "two",
+            "way",
+            "who",
+            "did",
+            "its",
+            "let",
+            "put",
+            "say",
+            "she",
+            "too",
+            "use",
+            "that",
+            "with",
+            "have",
+            "this",
+            "will",
+            "your",
+            "from",
+            "they",
+            "know",
+            "want",
+            "been",
+            "good",
+            "much",
+            "some",
+            "time",
+            "very",
+            "when",
+            "come",
+            "here",
+            "just",
+            "like",
+            "long",
+            "make",
+            "many",
+            "more",
+            "only",
+            "over",
+            "such",
+            "take",
+            "than",
+            "them",
+            "well",
+            "were",
+        )
 
     /** Scene-length distribution summary for pacing decisions. */
     fun sceneLengthStats(timing: ScriptTiming): SceneLengthStats {
@@ -406,14 +554,16 @@ object ScriptAnalysisEngine {
         }
         return SceneLengthStats(
             meanSeconds = StoryboardMath.seconds3(StoryboardMath.mean(lengths)),
-            medianSeconds = StoryboardMath.seconds3(
-                StoryboardMath.median(lengths),
-            ),
+            medianSeconds =
+                StoryboardMath.seconds3(
+                    StoryboardMath.median(lengths),
+                ),
             minSeconds = StoryboardMath.seconds3(lengths.min()),
             maxSeconds = StoryboardMath.seconds3(lengths.max()),
-            p90Seconds = StoryboardMath.seconds3(
-                StoryboardMath.percentile(lengths, 90.0),
-            ),
+            p90Seconds =
+                StoryboardMath.seconds3(
+                    StoryboardMath.percentile(lengths, 90.0),
+                ),
         )
     }
 
@@ -422,7 +572,8 @@ object ScriptAnalysisEngine {
         if (script.sceneCount == 0) return 0.0
         val night = script.scenes.count { it.heading.timeOfDay.isNightLike }
         return StoryboardMath.roundTo(
-            night.toDouble() / script.sceneCount, 4,
+            night.toDouble() / script.sceneCount,
+            4,
         )
     }
 

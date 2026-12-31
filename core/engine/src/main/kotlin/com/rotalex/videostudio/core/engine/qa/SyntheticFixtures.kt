@@ -11,12 +11,20 @@ import kotlin.math.sqrt
  */
 public object SyntheticFrames {
     /** SMPTE-style colour bars (75% intensity). */
-    public fun colorBars(width: Int, height: Int): ArgbFrame {
-        val bars = listOf(
-            Triple(192, 192, 192), Triple(192, 192, 0), Triple(0, 192, 192),
-            Triple(0, 192, 0), Triple(192, 0, 192), Triple(192, 0, 0),
-            Triple(0, 0, 192),
-        )
+    public fun colorBars(
+        width: Int,
+        height: Int,
+    ): ArgbFrame {
+        val bars =
+            listOf(
+                Triple(192, 192, 192),
+                Triple(192, 192, 0),
+                Triple(0, 192, 192),
+                Triple(0, 192, 0),
+                Triple(192, 0, 192),
+                Triple(192, 0, 0),
+                Triple(0, 0, 192),
+            )
         return ArgbFrame.of(width, height) { x, _ ->
             val bar = bars[minOf(bars.size - 1, x * bars.size / width)]
             ArgbFrame.packArgb(255, bar.first, bar.second, bar.third)
@@ -24,14 +32,21 @@ public object SyntheticFrames {
     }
 
     /** Horizontal luma ramp 0..255: banding/quantisation detector. */
-    public fun lumaRamp(width: Int, height: Int): ArgbFrame =
+    public fun lumaRamp(
+        width: Int,
+        height: Int,
+    ): ArgbFrame =
         ArgbFrame.of(width, height) { x, _ ->
             val v = if (width <= 1) 0 else x * 255 / (width - 1)
             ArgbFrame.packArgb(255, v, v, v)
         }
 
     /** Checkerboard with [cell] pixel squares: sharpness/scaling probe. */
-    public fun checkerboard(width: Int, height: Int, cell: Int = 8): ArgbFrame {
+    public fun checkerboard(
+        width: Int,
+        height: Int,
+        cell: Int = 8,
+    ): ArgbFrame {
         require(cell > 0) { "cell must be positive" }
         return ArgbFrame.of(width, height) { x, y ->
             if ((x / cell + y / cell) % 2 == 0) {
@@ -43,7 +58,11 @@ public object SyntheticFrames {
     }
 
     /** Concentric circles: aliasing probe. */
-    public fun concentricCircles(width: Int, height: Int, periodPx: Double = 16.0): ArgbFrame {
+    public fun concentricCircles(
+        width: Int,
+        height: Int,
+        periodPx: Double = 16.0,
+    ): ArgbFrame {
         val cx = width / 2.0
         val cy = height / 2.0
         return ArgbFrame.of(width, height) { x, y ->
@@ -68,13 +87,14 @@ public object SyntheticFrames {
         boxSize: Int = 24,
     ): ArgbFrame {
         require(total > 1 && index in 0 until total) { "bad frame index" }
-        val progress = if (loop) {
-            // Triangle wave: out and back, seam-free.
-            val phase = index.toDouble() / (total - 1)
-            if (phase < 0.5) phase * 2 else 2 - phase * 2
-        } else {
-            index.toDouble() / (total - 1)
-        }
+        val progress =
+            if (loop) {
+                // Triangle wave: out and back, seam-free.
+                val phase = index.toDouble() / (total - 1)
+                if (phase < 0.5) phase * 2 else 2 - phase * 2
+            } else {
+                index.toDouble() / (total - 1)
+            }
         val boxX = ((width - boxSize) * progress).toInt()
         val boxY = height / 2 - boxSize / 2
         return ArgbFrame.of(width, height) { x, y ->
@@ -121,7 +141,12 @@ public object SyntheticFrames {
     }
 
     /** Seeded noise frame (deterministic): entropy/dither probe. */
-    public fun noise(width: Int, height: Int, seed: Long = 1L, monochrome: Boolean = true): ArgbFrame {
+    public fun noise(
+        width: Int,
+        height: Int,
+        seed: Long = 1L,
+        monochrome: Boolean = true,
+    ): ArgbFrame {
         val rng = Xoshiro256StarStar(seed)
         return ArgbFrame.of(width, height) { _, _ ->
             if (monochrome) {
@@ -134,9 +159,15 @@ public object SyntheticFrames {
     }
 
     /** Vertical gradient between two colours (brand background stand-in). */
-    public fun verticalGradient(width: Int, height: Int, topArgb: Int, bottomArgb: Int): ArgbFrame =
+    public fun verticalGradient(
+        width: Int,
+        height: Int,
+        topArgb: Int,
+        bottomArgb: Int,
+    ): ArgbFrame =
         ArgbFrame.of(width, height) { _, y ->
             val t = if (height <= 1) 0.0 else y.toDouble() / (height - 1)
+
             fun mix(shift: Int): Int {
                 val a = (topArgb ushr shift) and 0xFF
                 val b = (bottomArgb ushr shift) and 0xFF
@@ -194,12 +225,19 @@ public object SyntheticAudio {
     }
 
     /** Pink-ish noise via filtered white noise (seeded): loudness fixture. */
-    public fun pinkNoise(sampleRateHz: Int, durationMs: Long, seed: Long = 1L, amplitude: Double = 0.3): PcmAudio {
+    public fun pinkNoise(
+        sampleRateHz: Int,
+        durationMs: Long,
+        seed: Long = 1L,
+        amplitude: Double = 0.3,
+    ): PcmAudio {
         val rng = Xoshiro256StarStar(seed)
         val frames = (durationMs * sampleRateHz / 1000).toInt()
         val out = FloatArray(frames)
         // Paul Kellet filter bank approximation.
-        var b0 = 0.0; var b1 = 0.0; var b2 = 0.0
+        var b0 = 0.0
+        var b1 = 0.0
+        var b2 = 0.0
         for (i in 0 until frames) {
             val white = rng.nextDouble() * 2 - 1
             b0 = 0.99765 * b0 + white * 0.0990460
@@ -230,9 +268,10 @@ public object SyntheticAudio {
             for (j in 0 until burstFrames) {
                 val t = j.toDouble() / sampleRateHz
                 val envelope = sin(Math.PI * j / maxOf(1, burstFrames))
-                val voice = sin(2.0 * Math.PI * fundamental * t) * 0.6 +
-                    sin(2.0 * Math.PI * fundamental * 2.7 * t) * 0.3 +
-                    sin(2.0 * Math.PI * fundamental * 5.1 * t) * 0.1
+                val voice =
+                    sin(2.0 * Math.PI * fundamental * t) * 0.6 +
+                        sin(2.0 * Math.PI * fundamental * 2.7 * t) * 0.3 +
+                        sin(2.0 * Math.PI * fundamental * 5.1 * t) * 0.1
                 out[i + j] = (amplitude * envelope * voice).toFloat()
             }
             i += burstFrames + pauseMs * sampleRateHz / 1000
@@ -260,7 +299,11 @@ public object SyntheticAudio {
     }
 
     /** Applies a linear fade in/out (click-free fixture edges). */
-    public fun withFades(audio: PcmAudio, fadeInMs: Long, fadeOutMs: Long): PcmAudio {
+    public fun withFades(
+        audio: PcmAudio,
+        fadeInMs: Long,
+        fadeOutMs: Long,
+    ): PcmAudio {
         val samples = audio.samplesCopy()
         val fadeInFrames = (fadeInMs * audio.sampleRateHz / 1000).toInt()
         val fadeOutFrames = (fadeOutMs * audio.sampleRateHz / 1000).toInt()
@@ -290,16 +333,19 @@ public object QaSelfCheck {
     public fun suite(): QaSuite {
         val suite = QaSuite("qa-self-check")
         suite.check("frozen-detection", "frozen detection ground truth") {
-            val frames = (0 until 30).map {
-                FrameSummary.of(it, it * 33L, SyntheticFrames.movingBoxFrame(64, 64, 0, 30))
-            }
+            val frames =
+                (0 until 30).map {
+                    FrameSummary.of(it, it * 33L, SyntheticFrames.movingBoxFrame(64, 64, 0, 30))
+                }
             val issues = FrameSequenceQa.frozenRuns(frames, minRun = 15)
             if (issues.size == 1) {
                 CheckResult.pass("frozen-detection", "frozen detection ground truth")
             } else {
                 CheckResult.fail(
-                    "frozen-detection", "frozen detection ground truth",
-                    "expected 1 frozen run, got ${issues.size}", Severity.CRITICAL,
+                    "frozen-detection",
+                    "frozen detection ground truth",
+                    "expected 1 frozen run, got ${issues.size}",
+                    Severity.CRITICAL,
                 )
             }
         }
@@ -310,8 +356,10 @@ public object QaSelfCheck {
                 CheckResult.pass("motion-detection", "motion ground truth")
             } else {
                 CheckResult.fail(
-                    "motion-detection", "motion ground truth",
-                    "moving box reported still frames", Severity.CRITICAL,
+                    "motion-detection",
+                    "motion ground truth",
+                    "moving box reported still frames",
+                    Severity.CRITICAL,
                 )
             }
         }

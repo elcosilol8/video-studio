@@ -23,23 +23,37 @@ object Fixtures {
         tags: Set<String> = setOf("audio"),
         priority: Priority = Priority.NORMAL,
         dueAt: Long? = null,
-        roundId: RoundId? = null
+        roundId: RoundId? = null,
     ): CommentThread {
         val threadId = ThreadId(id)
         val resolved = status == ThreadStatus.RESOLVED
         return CommentThread(
-            id = threadId, videoId = video, anchor = anchor, title = title,
-            kind = kind, priority = priority, status = status,
-            createdBy = createdBy, createdAtMicros = createdAt,
-            assigneeId = assignee, dueAtMicros = dueAt, tags = tags,
-            comments = listOf(Comment(
-                id = CommentId("$id-c1"), threadId = threadId, authorId = createdBy,
-                body = body, createdAtMicros = createdAt,
-                mentions = CommentText.extractMentions(body)
-            )),
+            id = threadId,
+            videoId = video,
+            anchor = anchor,
+            title = title,
+            kind = kind,
+            priority = priority,
+            status = status,
+            createdBy = createdBy,
+            createdAtMicros = createdAt,
+            assigneeId = assignee,
+            dueAtMicros = dueAt,
+            tags = tags,
+            comments =
+                listOf(
+                    Comment(
+                        id = CommentId("$id-c1"),
+                        threadId = threadId,
+                        authorId = createdBy,
+                        body = body,
+                        createdAtMicros = createdAt,
+                        mentions = CommentText.extractMentions(body),
+                    ),
+                ),
             resolvedBy = if (resolved) editor else null,
             resolvedAtMicros = if (resolved) createdAt + TimeUnits.hours(2) else null,
-            roundId = roundId
+            roundId = roundId,
         )
     }
 
@@ -48,18 +62,26 @@ object Fixtures {
         status: RoundStatus = RoundStatus.OPEN,
         versionHash: String = "hash-v1",
         deadline: Long? = T0 + TimeUnits.days(2),
-        gateId: GateId? = null
-    ): ReviewRound = ReviewRound(
-        id = RoundId(id), videoId = video, versionLabel = "v1", versionHash = versionHash,
-        title = "First cut review", status = status, createdBy = editor,
-        createdAtMicros = T0, openedAtMicros = if (status == RoundStatus.DRAFT) null else T0,
-        deadlineMicros = deadline,
-        participants = listOf(
-            RoundParticipant(reviewer, Role.REVIEWER, required = true, invitedAtMicros = T0),
-            RoundParticipant(client, Role.REVIEWER, required = true, invitedAtMicros = T0)
-        ),
-        gateId = gateId
-    )
+        gateId: GateId? = null,
+    ): ReviewRound =
+        ReviewRound(
+            id = RoundId(id),
+            videoId = video,
+            versionLabel = "v1",
+            versionHash = versionHash,
+            title = "First cut review",
+            status = status,
+            createdBy = editor,
+            createdAtMicros = T0,
+            openedAtMicros = if (status == RoundStatus.DRAFT) null else T0,
+            deadlineMicros = deadline,
+            participants =
+                listOf(
+                    RoundParticipant(reviewer, Role.REVIEWER, required = true, invitedAtMicros = T0),
+                    RoundParticipant(client, Role.REVIEWER, required = true, invitedAtMicros = T0),
+                ),
+            gateId = gateId,
+        )
 
     fun service(clock: ManualClock = ManualClock(T0)): CollabService {
         val store = InMemoryCollabStore()

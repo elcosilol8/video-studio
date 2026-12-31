@@ -4,7 +4,11 @@ package com.rotalex.videostudio.core.engine.a11y
 enum class SubtitleFormat { WEBVTT, SRT }
 
 /** A parsed subtitle file: cues plus any header metadata. */
-data class SubtitleFile(val format: SubtitleFormat, val cues: List<CaptionCue>, val metadata: Map<String, String>)
+data class SubtitleFile(
+    val format: SubtitleFormat,
+    val cues: List<CaptionCue>,
+    val metadata: Map<String, String>,
+)
 
 /**
  * WebVTT and SRT serialisation for caption tracks.
@@ -15,14 +19,16 @@ data class SubtitleFile(val format: SubtitleFormat, val cues: List<CaptionCue>, 
  * settings, NOTE/STYLE blocks, and comma or dot millisecond separators.
  */
 object SubtitleExport {
-
     /** Formats milliseconds as a WebVTT timestamp `HH:MM:SS.mmm`. */
     fun vttTimestamp(ms: Long): String = timestamp(ms, '.')
 
     /** Formats milliseconds as an SRT timestamp `HH:MM:SS,mmm`. */
     fun srtTimestamp(ms: Long): String = timestamp(ms, ',')
 
-    private fun timestamp(ms: Long, separator: Char): String {
+    private fun timestamp(
+        ms: Long,
+        separator: Char,
+    ): String {
         require(ms >= 0L) { "timestamp must be >= 0" }
         val hours = ms / 3_600_000L
         val minutes = (ms % 3_600_000L) / 60_000L
@@ -47,7 +53,10 @@ object SubtitleExport {
     }
 
     /** Serialises cues as WebVTT, with optional header metadata. */
-    fun toWebVtt(cues: List<CaptionCue>, metadata: Map<String, String> = emptyMap()): String {
+    fun toWebVtt(
+        cues: List<CaptionCue>,
+        metadata: Map<String, String> = emptyMap(),
+    ): String {
         val out = StringBuilder("WEBVTT")
         for ((key, value) in metadata.toSortedMap()) out.append("\n$key: $value")
         out.append("\n")
@@ -71,11 +80,13 @@ object SubtitleExport {
         return out.toString()
     }
 
-    private fun escapeVtt(text: String): String =
-        text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    private fun escapeVtt(text: String): String = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
     private fun unescapeVtt(text: String): String =
-        text.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+        text
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&amp;", "&")
             .replace(Regex("<[^>]+>"), "")
 
     /** Detects format from content and parses it. */
@@ -141,9 +152,11 @@ object SubtitleExport {
         val start = runCatching { parseTimestamp(startText) }.getOrNull() ?: return null
         val end = runCatching { parseTimestamp(endText) }.getOrNull() ?: return null
         if (end < start) return null
-        val textLines = lines.drop(timingIndex + 1)
-            .map { if (vtt) unescapeVtt(it) else it.replace(Regex("<[^>]+>"), "") }
-            .filter { it.isNotBlank() }
+        val textLines =
+            lines
+                .drop(timingIndex + 1)
+                .map { if (vtt) unescapeVtt(it) else it.replace(Regex("<[^>]+>"), "") }
+                .filter { it.isNotBlank() }
         if (textLines.isEmpty()) return null
         return CaptionCue(index, TimeRange(start, end), textLines)
     }
@@ -152,7 +165,10 @@ object SubtitleExport {
      * Shifts every cue by [deltaMs] (negative shifts clamp at zero and may
      * shorten the first cues). Used to sync tracks to a trimmed master.
      */
-    fun shift(cues: List<CaptionCue>, deltaMs: Long): List<CaptionCue> =
+    fun shift(
+        cues: List<CaptionCue>,
+        deltaMs: Long,
+    ): List<CaptionCue> =
         cues.map { cue ->
             val start = maxOf(0L, cue.range.startMs + deltaMs)
             val end = maxOf(start, cue.range.endMs + deltaMs)
@@ -160,20 +176,27 @@ object SubtitleExport {
         }
 
     /** Scales cue timings by [factor] (e.g. 25fps to 23.976fps conversion). */
-    fun scale(cues: List<CaptionCue>, factor: Double): List<CaptionCue> {
+    fun scale(
+        cues: List<CaptionCue>,
+        factor: Double,
+    ): List<CaptionCue> {
         require(factor > 0.0) { "factor must be positive" }
         return cues.map { cue ->
             cue.copy(
-                range = TimeRange(
-                    (cue.range.startMs * factor).toLong(),
-                    (cue.range.endMs * factor).toLong(),
-                )
+                range =
+                    TimeRange(
+                        (cue.range.startMs * factor).toLong(),
+                        (cue.range.endMs * factor).toLong(),
+                    ),
             )
         }
     }
 
     /** Frame-rate conversion factor between two frame rates. */
-    fun frameRateFactor(fromFps: Double, toFps: Double): Double {
+    fun frameRateFactor(
+        fromFps: Double,
+        toFps: Double,
+    ): Double {
         require(fromFps > 0 && toFps > 0) { "fps must be positive" }
         return fromFps / toFps
     }
@@ -182,7 +205,10 @@ object SubtitleExport {
      * Validates a track for export: monotonic starts, no overlaps beyond
      * [allowedOverlapMs], positive durations, non-empty text.
      */
-    fun validate(cues: List<CaptionCue>, allowedOverlapMs: Long = 0L): List<String> {
+    fun validate(
+        cues: List<CaptionCue>,
+        allowedOverlapMs: Long = 0L,
+    ): List<String> {
         val problems = mutableListOf<String>()
         val sorted = cues.sortedBy { it.range.startMs }
         for ((position, cue) in sorted.withIndex()) {

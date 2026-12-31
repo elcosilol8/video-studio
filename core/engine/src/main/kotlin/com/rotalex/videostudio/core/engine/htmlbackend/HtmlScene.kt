@@ -15,7 +15,9 @@ import com.rotalex.videostudio.core.engine.script.ScriptColor
  */
 
 /** Easing curves available to keyframe tracks; names are stable wire values. */
-public enum class HtmlEasing(public val wireName: String) {
+public enum class HtmlEasing(
+    public val wireName: String,
+) {
     LINEAR("linear"),
     EASE_IN("easeIn"),
     EASE_OUT("easeOut"),
@@ -48,15 +50,21 @@ public enum class HtmlEasing(public val wireName: String) {
 }
 
 /** Animatable element properties. */
-public enum class HtmlProperty(public val wireName: String) {
-    X("x"), Y("y"), WIDTH("width"), HEIGHT("height"),
-    OPACITY("opacity"), SCALE("scale"), ROTATION_DEG("rotationDeg"),
+public enum class HtmlProperty(
+    public val wireName: String,
+) {
+    X("x"),
+    Y("y"),
+    WIDTH("width"),
+    HEIGHT("height"),
+    OPACITY("opacity"),
+    SCALE("scale"),
+    ROTATION_DEG("rotationDeg"),
     ;
 
     public companion object {
         /** Parses a wire name; null when unknown. */
-        public fun fromWire(name: String): HtmlProperty? =
-            entries.firstOrNull { it.wireName == name }
+        public fun fromWire(name: String): HtmlProperty? = entries.firstOrNull { it.wireName == name }
     }
 }
 
@@ -104,8 +112,7 @@ public sealed interface HtmlElement {
     public val tracks: List<HtmlTrack>
 
     /** Track for [property], or null. */
-    public fun track(property: HtmlProperty): HtmlTrack? =
-        tracks.firstOrNull { it.property == property }
+    public fun track(property: HtmlProperty): HtmlTrack? = tracks.firstOrNull { it.property == property }
 
     /** Validates element-specific invariants; returns problems (empty = valid). */
     public fun problems(): List<String>
@@ -123,12 +130,13 @@ public sealed interface HtmlElement {
         public val strokeWidth: Double = 0.0,
         override val tracks: List<HtmlTrack> = emptyList(),
     ) : HtmlElement {
-        override fun problems(): List<String> = buildList {
-            if (width < 0 || height < 0) add("$id: negative size ${width}x$height")
-            if (cornerRadius < 0) add("$id: negative corner radius")
-            if (strokeWidth < 0) add("$id: negative stroke width")
-            if (!x.isFinite() || !y.isFinite()) add("$id: non-finite position")
-        }
+        override fun problems(): List<String> =
+            buildList {
+                if (width < 0 || height < 0) add("$id: negative size ${width}x$height")
+                if (cornerRadius < 0) add("$id: negative corner radius")
+                if (strokeWidth < 0) add("$id: negative stroke width")
+                if (!x.isFinite() || !y.isFinite()) add("$id: non-finite position")
+            }
     }
 
     /** Ellipse inscribed in a box (circle when width == height). */
@@ -141,9 +149,10 @@ public sealed interface HtmlElement {
         public val fill: Long,
         override val tracks: List<HtmlTrack> = emptyList(),
     ) : HtmlElement {
-        override fun problems(): List<String> = buildList {
-            if (width < 0 || height < 0) add("$id: negative size ${width}x$height")
-        }
+        override fun problems(): List<String> =
+            buildList {
+                if (width < 0 || height < 0) add("$id: negative size ${width}x$height")
+            }
     }
 
     /** Straight line segment. */
@@ -157,10 +166,11 @@ public sealed interface HtmlElement {
         public val strokeWidth: Double,
         override val tracks: List<HtmlTrack> = emptyList(),
     ) : HtmlElement {
-        override fun problems(): List<String> = buildList {
-            if (strokeWidth <= 0) add("$id: stroke width must be positive")
-            if (listOf(x1, y1, x2, y2).any { !it.isFinite() }) add("$id: non-finite endpoint")
-        }
+        override fun problems(): List<String> =
+            buildList {
+                if (strokeWidth <= 0) add("$id: stroke width must be positive")
+                if (listOf(x1, y1, x2, y2).any { !it.isFinite() }) add("$id: non-finite endpoint")
+            }
     }
 
     /** Single text block; wrapping is explicit via [maxWidthPx], never implicit. */
@@ -178,17 +188,18 @@ public sealed interface HtmlElement {
         public val lineHeight: Double = 1.2,
         override val tracks: List<HtmlTrack> = emptyList(),
     ) : HtmlElement {
-        override fun problems(): List<String> = buildList {
-            if (text.isEmpty()) add("$id: empty text")
-            if (text.length > 4096) add("$id: text exceeds 4096 chars")
-            if (sizePx <= 0 || sizePx > 1024) add("$id: font size out of range: $sizePx")
-            if (align !in setOf("left", "center", "right")) add("$id: invalid align '$align'")
-            if (fontFamily.isBlank() || fontFamily.any { it in ";{}<>" }) {
-                add("$id: unsafe font family '$fontFamily'")
+        override fun problems(): List<String> =
+            buildList {
+                if (text.isEmpty()) add("$id: empty text")
+                if (text.length > 4096) add("$id: text exceeds 4096 chars")
+                if (sizePx <= 0 || sizePx > 1024) add("$id: font size out of range: $sizePx")
+                if (align !in setOf("left", "center", "right")) add("$id: invalid align '$align'")
+                if (fontFamily.isBlank() || fontFamily.any { it in ";{}<>" }) {
+                    add("$id: unsafe font family '$fontFamily'")
+                }
+                if (maxWidthPx != null && maxWidthPx <= 0) add("$id: maxWidthPx must be positive")
+                if (lineHeight <= 0 || lineHeight > 4) add("$id: lineHeight out of range")
             }
-            if (maxWidthPx != null && maxWidthPx <= 0) add("$id: maxWidthPx must be positive")
-            if (lineHeight <= 0 || lineHeight > 4) add("$id: lineHeight out of range")
-        }
     }
 
     /**
@@ -205,15 +216,16 @@ public sealed interface HtmlElement {
         public val fit: String = "cover",
         override val tracks: List<HtmlTrack> = emptyList(),
     ) : HtmlElement {
-        override fun problems(): List<String> = buildList {
-            if (width <= 0 || height <= 0) add("$id: image size must be positive")
-            if (fit !in setOf("cover", "contain", "fill")) add("$id: invalid fit '$fit'")
-            if (src.startsWith("http://") || src.startsWith("https://") || src.startsWith("//")) {
-                add("$id: remote image sources are forbidden in deterministic scenes")
+        override fun problems(): List<String> =
+            buildList {
+                if (width <= 0 || height <= 0) add("$id: image size must be positive")
+                if (fit !in setOf("cover", "contain", "fill")) add("$id: invalid fit '$fit'")
+                if (src.startsWith("http://") || src.startsWith("https://") || src.startsWith("//")) {
+                    add("$id: remote image sources are forbidden in deterministic scenes")
+                }
+                if (src.contains("..")) add("$id: image src must not contain '..'")
+                if (src.isBlank()) add("$id: empty image src")
             }
-            if (src.contains("..")) add("$id: image src must not contain '..'")
-            if (src.isBlank()) add("$id: empty image src")
-        }
     }
 
     /**
@@ -233,15 +245,16 @@ public sealed interface HtmlElement {
         public val commandsByFrame: Map<Long, List<DrawCommand>>,
         override val tracks: List<HtmlTrack> = emptyList(),
     ) : HtmlElement {
-        override fun problems(): List<String> = buildList {
-            if (width <= 0 || height <= 0) add("$id: canvas size must be positive")
-            if (scriptHash.length != 64 || scriptHash.any { it !in '0'..'9' && it !in 'a'..'f' }) {
-                add("$id: scriptHash must be a SHA-256 hex digest")
+        override fun problems(): List<String> =
+            buildList {
+                if (width <= 0 || height <= 0) add("$id: canvas size must be positive")
+                if (scriptHash.length != 64 || scriptHash.any { it !in '0'..'9' && it !in 'a'..'f' }) {
+                    add("$id: scriptHash must be a SHA-256 hex digest")
+                }
+                if (commandsByFrame.keys.any { it < 0 }) add("$id: negative frame index")
+                val total = commandsByFrame.values.sumOf { it.size }
+                if (total > 500_000) add("$id: baked commands exceed 500000 ($total)")
             }
-            if (commandsByFrame.keys.any { it < 0 }) add("$id: negative frame index")
-            val total = commandsByFrame.values.sumOf { it.size }
-            if (total > 500_000) add("$id: baked commands exceed 500000 ($total)")
-        }
     }
 }
 
@@ -270,28 +283,29 @@ public data class HtmlScene(
     public fun frameTime(frameIndex: Long): Double = frameIndex / fps
 
     /** All validation problems; empty means the scene may be generated. */
-    public fun problems(): List<String> = buildList {
-        if (elements.size > 4096) add("scene has ${elements.size} elements (limit 4096)")
-        val ids = HashSet<String>()
-        for (element in elements) {
-            if (!ID_PATTERN.matches(element.id)) {
-                add("element id '${element.id}' must match ${ID_PATTERN.pattern}")
-            }
-            if (!ids.add(element.id)) add("duplicate element id '${element.id}'")
-            addAll(element.problems())
-            val properties = HashSet<HtmlProperty>()
-            for (track in element.tracks) {
-                if (!properties.add(track.property)) {
-                    add("${element.id}: duplicate track for ${track.property.wireName}")
+    public fun problems(): List<String> =
+        buildList {
+            if (elements.size > 4096) add("scene has ${elements.size} elements (limit 4096)")
+            val ids = HashSet<String>()
+            for (element in elements) {
+                if (!ID_PATTERN.matches(element.id)) {
+                    add("element id '${element.id}' must match ${ID_PATTERN.pattern}")
                 }
-                val last = track.keyframes.last().timeSeconds
-                if (last > durationSeconds) {
-                    add("${element.id}: track ${track.property.wireName} ends at $last beyond duration")
+                if (!ids.add(element.id)) add("duplicate element id '${element.id}'")
+                addAll(element.problems())
+                val properties = HashSet<HtmlProperty>()
+                for (track in element.tracks) {
+                    if (!properties.add(track.property)) {
+                        add("${element.id}: duplicate track for ${track.property.wireName}")
+                    }
+                    val last = track.keyframes.last().timeSeconds
+                    if (last > durationSeconds) {
+                        add("${element.id}: track ${track.property.wireName} ends at $last beyond duration")
+                    }
                 }
             }
+            if (title.length > 256) add("title exceeds 256 chars")
         }
-        if (title.length > 256) add("title exceeds 256 chars")
-    }
 
     /** Throws [IllegalArgumentException] listing every problem when invalid. */
     public fun requireValid() {

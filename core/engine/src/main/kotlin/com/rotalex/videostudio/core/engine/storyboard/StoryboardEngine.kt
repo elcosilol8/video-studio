@@ -92,14 +92,16 @@ class CollectingSink(
     override fun store(pkg: StoryboardPackage): List<String> {
         stored.add(pkg)
         return listOf(
-            "storyboard.json", "shots.csv", "storyboard.md",
-            "subtitles.srt", "callsheet.csv",
+            "storyboard.json",
+            "shots.csv",
+            "storyboard.md",
+            "subtitles.srt",
+            "callsheet.csv",
         )
     }
 }
 
 object StoryboardEngine {
-
     /** Runs the full pipeline from raw script text. */
     fun run(
         sourceText: String,
@@ -121,63 +123,88 @@ object StoryboardEngine {
         options: StoryboardOptions = StoryboardOptions(),
     ): StoryboardPackage {
         val script = parse.script
-        val breakdownOptions = options.breakdown.copy(
-            profile = options.profile,
-        )
+        val breakdownOptions =
+            options.breakdown.copy(
+                profile = options.profile,
+            )
         val breakdown = BeatBreakdown.breakdownScript(script, breakdownOptions)
         val timing = NarrationTiming.timeScript(script, options.profile)
 
-        var shotList = ShotListGenerator.generate(
-            script, breakdown,
-            options.shots.copy(profile = options.profile),
-        )
+        var shotList =
+            ShotListGenerator.generate(
+                script,
+                breakdown,
+                options.shots.copy(profile = options.profile),
+            )
         val target = options.targetSeconds
         if (target != null && target > 0) {
             shotList = ShotListGenerator.fitToTarget(shotList, target)
         }
 
-        val panels = StoryboardPanels.panelsFromShots(
-            shotList.shots, options.aspect,
-        )
-        val layout = StoryboardPanels.layout(
-            panels, options.pageSpec, options.pageBreakPerScene,
-        )
-        val graph = SceneGraph.withPropDependencies(
-            script, options.continuityData,
-        )
-        val subtitles = SubtitleEngine.cuesFromShots(
-            shotList, options.captionStyle, options.profile,
-        )
-        val schedule = ProductionScheduler.schedule(
-            shotList.shots,
-            nightScenes = ProductionScheduler.nightScenes(script),
-            costs = options.scheduleCosts,
-        )
+        val panels =
+            StoryboardPanels.panelsFromShots(
+                shotList.shots,
+                options.aspect,
+            )
+        val layout =
+            StoryboardPanels.layout(
+                panels,
+                options.pageSpec,
+                options.pageBreakPerScene,
+            )
+        val graph =
+            SceneGraph.withPropDependencies(
+                script,
+                options.continuityData,
+            )
+        val subtitles =
+            SubtitleEngine.cuesFromShots(
+                shotList,
+                options.captionStyle,
+                options.profile,
+            )
+        val schedule =
+            ProductionScheduler.schedule(
+                shotList.shots,
+                nightScenes = ProductionScheduler.nightScenes(script),
+                costs = options.scheduleCosts,
+            )
         val analysis = ScriptAnalysisEngine.analyze(script, options.profile)
 
         val findings = mutableListOf<Finding>()
         findings += parse.diagnostics
         findings += BeatBreakdown.pacingFindings(breakdown)
         findings += ShotListGenerator.coverageFindings(script, shotList)
-        findings += ContinuityChecker.checkAll(
-            script, shotList.shots, options.continuityData,
-        ).findings
+        findings +=
+            ContinuityChecker
+                .checkAll(
+                    script,
+                    shotList.shots,
+                    options.continuityData,
+                ).findings
         findings += SceneGraphValidator.validate(graph).findings
         findings += StoryboardPanels.validateLayout(layout)
         findings += SubtitleEngine.validate(subtitles, options.captionStyle)
-        findings += ProductionScheduler.scheduleFindings(
-            schedule, options.scheduleCosts,
-        )
-        if (target != null) {
-            findings += ScriptAnalysisEngine.shortFormFindings(
-                script, target, options.profile,
+        findings +=
+            ProductionScheduler.scheduleFindings(
+                schedule,
+                options.scheduleCosts,
             )
+        if (target != null) {
+            findings +=
+                ScriptAnalysisEngine.shortFormFindings(
+                    script,
+                    target,
+                    options.profile,
+                )
         }
         val template = options.template
         if (template != null) {
-            findings += FormatTemplates.conformanceFindings(
-                template, breakdown,
-            )
+            findings +=
+                FormatTemplates.conformanceFindings(
+                    template,
+                    breakdown,
+                )
         }
 
         return StoryboardPackage(
@@ -207,24 +234,37 @@ object StoryboardEngine {
         result["panels.json"] = StoryboardExport.panelsJson(pkg.layout)
         result["report.json"] = StoryboardExport.reportJson(pkg.report)
         result["shots.csv"] = StoryboardExport.shotListCsv(pkg.shotList)
-        result["breakdown.csv"] = StoryboardExport.breakdownCsv(
-            pkg.script, pkg.breakdown, pkg.timing,
-        )
+        result["breakdown.csv"] =
+            StoryboardExport.breakdownCsv(
+                pkg.script,
+                pkg.breakdown,
+                pkg.timing,
+            )
         result["timing.csv"] = StoryboardExport.timingCsv(pkg.timing)
-        result["callsheet.csv"] = ProductionScheduler.callSheetCsv(
-            pkg.schedule, pkg.shotList.shots,
-        )
-        result["storyboard.md"] = StoryboardExport.storyboardMarkdown(
-            pkg.script, pkg.breakdown, pkg.shotList, pkg.timing,
-        )
-        result["report.md"] = StoryboardExport.reportMarkdown(
-            "Informe de continuidad y planificación", pkg.report,
-        )
+        result["callsheet.csv"] =
+            ProductionScheduler.callSheetCsv(
+                pkg.schedule,
+                pkg.shotList.shots,
+            )
+        result["storyboard.md"] =
+            StoryboardExport.storyboardMarkdown(
+                pkg.script,
+                pkg.breakdown,
+                pkg.shotList,
+                pkg.timing,
+            )
+        result["report.md"] =
+            StoryboardExport.reportMarkdown(
+                "Informe de continuidad y planificación",
+                pkg.report,
+            )
         result["subtitles.srt"] = SubtitleEngine.toSrt(pkg.subtitles)
         result["subtitles.vtt"] = SubtitleEngine.toWebVtt(pkg.subtitles)
-        result["scene-graph.dot"] = SceneGraphValidator.toDot(
-            pkg.graph, pkg.script.title,
-        )
+        result["scene-graph.dot"] =
+            SceneGraphValidator.toDot(
+                pkg.graph,
+                pkg.script.title,
+            )
         result["script.fountain"] = ScriptParser.render(pkg.script)
         return result
     }
@@ -249,9 +289,11 @@ object StoryboardEngine {
     ): QuickEstimate {
         val parse = ScriptParser.parse(sourceText)
         val timing = NarrationTiming.timeScript(parse.script, profile)
-        val breakdown = BeatBreakdown.breakdownScript(
-            parse.script, BreakdownOptions(profile = profile),
-        )
+        val breakdown =
+            BeatBreakdown.breakdownScript(
+                parse.script,
+                BreakdownOptions(profile = profile),
+            )
         return QuickEstimate(
             title = parse.script.title,
             scenes = parse.script.sceneCount,
@@ -272,6 +314,8 @@ data class QuickEstimate(
     val estimatedSeconds: Double,
     val characters: List<String>,
 ) {
-    fun fitsWindow(minSeconds: Double, maxSeconds: Double): Boolean =
-        estimatedSeconds in minSeconds..maxSeconds
+    fun fitsWindow(
+        minSeconds: Double,
+        maxSeconds: Double,
+    ): Boolean = estimatedSeconds in minSeconds..maxSeconds
 }

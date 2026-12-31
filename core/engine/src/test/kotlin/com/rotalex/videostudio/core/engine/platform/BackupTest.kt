@@ -2,22 +2,26 @@ package com.rotalex.videostudio.core.engine.platform
 
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
-import kotlin.math.abs
 
 class BackupTest {
-
     private val now = 1_700_000_000_000L
-    private fun manifest(id: String, files: Map<String, String>, kind: BackupKind = BackupKind.FULL, parent: String? = null, createdAt: Long = now) =
-        buildBackupManifest(
-            backupId = id,
-            accountId = "acc-1",
-            kind = kind,
-            createdAtMs = createdAt,
-            parentBackupId = parent,
-            schemaVersion = 20,
-            appVersion = "1.0.0",
-            files = files.map { (path, content) -> backupFileEntry(path, content.encodeToByteArray(), 8) },
-        )
+
+    private fun manifest(
+        id: String,
+        files: Map<String, String>,
+        kind: BackupKind = BackupKind.FULL,
+        parent: String? = null,
+        createdAt: Long = now,
+    ) = buildBackupManifest(
+        backupId = id,
+        accountId = "acc-1",
+        kind = kind,
+        createdAtMs = createdAt,
+        parentBackupId = parent,
+        schemaVersion = 20,
+        appVersion = "1.0.0",
+        files = files.map { (path, content) -> backupFileEntry(path, content.encodeToByteArray(), 8) },
+    )
 
     @Test
     fun manifestHashAndTreeRoot() {
@@ -102,15 +106,16 @@ class BackupTest {
     @Test
     fun retentionKeepsParentsAndMinKeep() {
         val day = 24L * 3600 * 1000
-        val backups = (0 until 40).map { i ->
-            manifest(
-                id = "b$i",
-                files = mapOf("a.txt" to "v$i"),
-                kind = if (i % 7 == 0) BackupKind.FULL else BackupKind.INCREMENTAL,
-                parent = if (i % 7 == 0) null else "b${i - 1}",
-                createdAt = now - (40 - i) * day,
-            )
-        }
+        val backups =
+            (0 until 40).map { i ->
+                manifest(
+                    id = "b$i",
+                    files = mapOf("a.txt" to "v$i"),
+                    kind = if (i % 7 == 0) BackupKind.FULL else BackupKind.INCREMENTAL,
+                    parent = if (i % 7 == 0) null else "b${i - 1}",
+                    createdAt = now - (40 - i) * day,
+                )
+            }
         val policy = RetentionPolicy(keepDaily = 7, keepWeekly = 4, keepMonthly = 6, keepYearly = 2, minKeep = 3, maxAgeDays = null)
         val decision = applyRetention(backups, policy, now)
         assertTrue(decision.keep.size < backups.size)
@@ -142,11 +147,12 @@ class BackupTest {
         val fresh = backupHealth(listOf(manifest("b1", mapOf("a" to "x"))), now, maxNewestAgeMs = 1000)
         assertTrue(fresh.hasFullBackup)
         assertTrue(fresh.warnings.isEmpty())
-        val stale = backupHealth(
-            listOf(manifest("b1", mapOf("a" to "x"), createdAt = now - 10_000)),
-            now,
-            maxNewestAgeMs = 1000,
-        )
+        val stale =
+            backupHealth(
+                listOf(manifest("b1", mapOf("a" to "x"), createdAt = now - 10_000)),
+                now,
+                maxNewestAgeMs = 1000,
+            )
         assertTrue(stale.warnings.any { it.contains("old") })
     }
 
@@ -159,5 +165,4 @@ class BackupTest {
             backupFileEntry("/abs.txt", "x".encodeToByteArray(), 8)
         }
     }
-
 }

@@ -11,16 +11,19 @@ package com.rotalex.videostudio.core.engine.character
  * también se mezclan (con weight, sin máscara).
  */
 fun blendPose(
-    a: Pose, b: Pose, weight: Double,
+    a: Pose,
+    b: Pose,
+    weight: Double,
     mask: Map<String, Double> = emptyMap(),
     defaultMask: Double = 1.0,
 ): Pose {
     val w = weight.coerceIn(0.0, 1.0)
     val keys = a.angles.keys + b.angles.keys
-    val angles = keys.associateWith { k ->
-        val m = (mask[k] ?: defaultMask).coerceIn(0.0, 1.0)
-        lerpAngle(a.angles[k] ?: 0.0, b.angles[k] ?: 0.0, w * m)
-    }
+    val angles =
+        keys.associateWith { k ->
+            val m = (mask[k] ?: defaultMask).coerceIn(0.0, 1.0)
+            lerpAngle(a.angles[k] ?: 0.0, b.angles[k] ?: 0.0, w * m)
+        }
     return Pose(
         angles = angles,
         root = a.root.lerp(b.root, w),
@@ -30,8 +33,11 @@ fun blendPose(
 
 /** Suma un delta (pose aditiva: respiración, recoil) escalado por peso/máscara. */
 fun additivePose(
-    base: Pose, delta: Pose, weight: Double = 1.0,
-    mask: Map<String, Double> = emptyMap(), defaultMask: Double = 1.0,
+    base: Pose,
+    delta: Pose,
+    weight: Double = 1.0,
+    mask: Map<String, Double> = emptyMap(),
+    defaultMask: Double = 1.0,
 ): Pose {
     val w = weight.coerceIn(0.0, 1.0)
     val angles = HashMap(base.angles)
@@ -57,7 +63,10 @@ data class PoseLayer(
 )
 
 /** Aplica capas en orden sobre [base]: override mezcla, additive suma. */
-fun applyLayers(base: Pose, layers: List<PoseLayer>): Pose =
+fun applyLayers(
+    base: Pose,
+    layers: List<PoseLayer>,
+): Pose =
     layers.fold(base) { acc, layer ->
         when (layer.mode) {
             LayerMode.OVERRIDE -> blendPose(acc, layer.pose, layer.weight, layer.mask, layer.defaultMask)
@@ -66,16 +75,27 @@ fun applyLayers(base: Pose, layers: List<PoseLayer>): Pose =
     }
 
 /** Máscara 1 en el subárbol de [rootBone], 0 fuera (p. ej. "solo brazo izquierdo"). */
-fun Rig.subtreeMask(rootBone: String, inside: Double = 1.0, outside: Double = 0.0): Map<String, Double> {
+fun Rig.subtreeMask(
+    rootBone: String,
+    inside: Double = 1.0,
+    outside: Double = 0.0,
+): Map<String, Double> {
     val sub = subtree(rootBone)
     return bones.associate { it.name to if (it.name in sub) inside else outside }
 }
 
 /** Máscara con caída por distancia jerárquica desde [rootBone] (suave en el hombro). */
-fun Rig.falloffMask(rootBone: String, falloffPerLevel: Double): Map<String, Double> {
+fun Rig.falloffMask(
+    rootBone: String,
+    falloffPerLevel: Double,
+): Map<String, Double> {
     require(falloffPerLevel in 0.0..1.0) { "falloff fuera de 0..1: $falloffPerLevel" }
     val out = HashMap<String, Double>()
-    fun visit(name: String, value: Double) {
+
+    fun visit(
+        name: String,
+        value: Double,
+    ) {
         out[name] = value.coerceIn(0.0, 1.0)
         childrenOf(name).forEach { visit(it, value - falloffPerLevel) }
     }
@@ -95,7 +115,11 @@ fun Rig.falloffMask(rootBone: String, falloffPerLevel: Double): Map<String, Doub
 
 enum class LoopMode { ONCE, LOOP, PING_PONG }
 
-data class PoseKey(val time: Double, val pose: Pose, val easing: Easing = Easing.SMOOTH)
+data class PoseKey(
+    val time: Double,
+    val pose: Pose,
+    val easing: Easing = Easing.SMOOTH,
+)
 
 /**
  * Clip de poses con keyframes. [sample] es puro: loop/ping-pong se resuelven
@@ -123,15 +147,16 @@ class PoseClip(
         val start = keys.first().time
         if (duration == 0.0) return start
         val rel = t - start
-        return start + when (loop) {
-            LoopMode.ONCE -> rel.coerceIn(0.0, duration)
-            LoopMode.LOOP -> ((rel % duration) + duration) % duration
-            LoopMode.PING_PONG -> {
-                val period = 2 * duration
-                val m = ((rel % period) + period) % period
-                if (m <= duration) m else period - m
+        return start +
+            when (loop) {
+                LoopMode.ONCE -> rel.coerceIn(0.0, duration)
+                LoopMode.LOOP -> ((rel % duration) + duration) % duration
+                LoopMode.PING_PONG -> {
+                    val period = 2 * duration
+                    val m = ((rel % period) + period) % period
+                    if (m <= duration) m else period - m
+                }
             }
-        }
     }
 
     fun sample(t: Double): Pose {
@@ -140,14 +165,14 @@ class PoseClip(
         if (lt <= keys.first().time) return keys.first().pose
         if (lt >= keys.last().time) return keys.last().pose
         val i = keys.indexOfLast { it.time <= lt }
-        val a = keys[i]; val b = keys[i + 1]
+        val a = keys[i]
+        val b = keys[i + 1]
         val f = (lt - a.time) / (b.time - a.time)
         return blendPose(a.pose, b.pose, b.easing.apply(f))
     }
 
     /** ¿Terminó? Solo tiene sentido en ONCE. */
-    fun isFinished(t: Double): Boolean =
-        loop == LoopMode.ONCE && t - keys.first().time >= duration
+    fun isFinished(t: Double): Boolean = loop == LoopMode.ONCE && t - keys.first().time >= duration
 }
 
 // ------------------------------------------------- máquina de estados
@@ -180,7 +205,11 @@ class AnimatorStateMachine(
     private var transitionDuration: Double = 0.0
 
     /** Cambia de estado en el instante [at] con crossfade de [fade] segundos. */
-    fun goTo(state: String, at: Double, fade: Double = 0.25) {
+    fun goTo(
+        state: String,
+        at: Double,
+        fade: Double = 0.25,
+    ) {
         require(state in states) { "estado inexistente: $state" }
         require(fade >= 0) { "fade negativo: $fade" }
         if (state == current && previous == null) return
@@ -192,10 +221,13 @@ class AnimatorStateMachine(
         transitionDuration = fade
     }
 
-    fun isTransitioning(t: Double): Boolean =
-        previous != null && transitionDuration > 0 && t < transitionStart + transitionDuration
+    fun isTransitioning(t: Double): Boolean = previous != null && transitionDuration > 0 && t < transitionStart + transitionDuration
 
-    private fun sampleState(state: String, since: Double, t: Double): Pose {
+    private fun sampleState(
+        state: String,
+        since: Double,
+        t: Double,
+    ): Pose {
         val speed = speeds[state] ?: 1.0
         return states.getValue(state).sample((t - since) * speed)
     }

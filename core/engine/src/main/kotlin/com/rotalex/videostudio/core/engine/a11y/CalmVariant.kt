@@ -65,6 +65,7 @@ data class CalmPlan(
 ) {
     /** True when nothing had to change: the original is already calm. */
     val alreadyCalm: Boolean get() = adjustments.isEmpty()
+
     /** Worst remaining velocity across segments. */
     val peakVelocity: Double get() = segments.maxOfOrNull { it.velocityPxPerSec } ?: 0.0
 }
@@ -81,69 +82,101 @@ data class CalmPlan(
  * silently delete meaning.
  */
 object CalmVariant {
-
     /** Transforms [segments] under [profile]. */
-    fun plan(segments: List<MotionSegment>, profile: CalmProfile = CalmProfile()): CalmPlan {
+    fun plan(
+        segments: List<MotionSegment>,
+        profile: CalmProfile = CalmProfile(),
+    ): CalmPlan {
         val adjustments = mutableListOf<CalmAdjustment>()
-        val calm = segments.map { segment ->
-            val relax = if (segment.essential) 1.5 else 1.0
-            fun clampField(field: String, value: Double, limit: Double, reason: String): Double {
-                val capped = min(abs(value), limit * relax)
-                val result = if (value < 0) -capped else capped
-                if (result != value) {
-                    adjustments += CalmAdjustment(segment.sceneId, field, value, result, reason)
+        val calm =
+            segments.map { segment ->
+                val relax = if (segment.essential) 1.5 else 1.0
+
+                fun clampField(
+                    field: String,
+                    value: Double,
+                    limit: Double,
+                    reason: String,
+                ): Double {
+                    val capped = min(abs(value), limit * relax)
+                    val result = if (value < 0) -capped else capped
+                    if (result != value) {
+                        adjustments += CalmAdjustment(segment.sceneId, field, value, result, reason)
+                    }
+                    return result
                 }
-                return result
-            }
-            val velocity = clampField(
-                "velocity", segment.peakVelocityPxPerSec, profile.maxVelocityPxPerSec,
-                "peak velocity above calm limit",
-            )
-            val acceleration = clampField(
-                "acceleration", segment.peakAccelerationPxPerSec2, profile.maxAccelerationPxPerSec2,
-                "peak acceleration above calm limit",
-            )
-            val rotation = clampField(
-                "rotation", segment.rotationDegPerSec, profile.maxRotationDegPerSec,
-                "rotation rate above calm limit",
-            )
-            val scale = clampField(
-                "scaleChange", segment.scaleChangePerSec, profile.maxScaleChangePerSec,
-                "zoom rate above calm limit",
-            )
-            val durationSec = max(0.001, segment.range.durationMs / 1000.0)
-            val allowedFlashes = (profile.maxFlashesPerSecond * durationSec).toInt()
-            val flashes = min(segment.flashCount, allowedFlashes)
-            if (flashes != segment.flashCount) {
-                adjustments += CalmAdjustment(
-                    segment.sceneId, "flashCount", segment.flashCount.toDouble(),
-                    flashes.toDouble(), "flashes removed for photosensitivity safety",
+                val velocity =
+                    clampField(
+                        "velocity",
+                        segment.peakVelocityPxPerSec,
+                        profile.maxVelocityPxPerSec,
+                        "peak velocity above calm limit",
+                    )
+                val acceleration =
+                    clampField(
+                        "acceleration",
+                        segment.peakAccelerationPxPerSec2,
+                        profile.maxAccelerationPxPerSec2,
+                        "peak acceleration above calm limit",
+                    )
+                val rotation =
+                    clampField(
+                        "rotation",
+                        segment.rotationDegPerSec,
+                        profile.maxRotationDegPerSec,
+                        "rotation rate above calm limit",
+                    )
+                val scale =
+                    clampField(
+                        "scaleChange",
+                        segment.scaleChangePerSec,
+                        profile.maxScaleChangePerSec,
+                        "zoom rate above calm limit",
+                    )
+                val durationSec = max(0.001, segment.range.durationMs / 1000.0)
+                val allowedFlashes = (profile.maxFlashesPerSecond * durationSec).toInt()
+                val flashes = min(segment.flashCount, allowedFlashes)
+                if (flashes != segment.flashCount) {
+                    adjustments +=
+                        CalmAdjustment(
+                            segment.sceneId,
+                            "flashCount",
+                            segment.flashCount.toDouble(),
+                            flashes.toDouble(),
+                            "flashes removed for photosensitivity safety",
+                        )
+                }
+                val shake = if (profile.removeCameraShake) 0.0 else segment.cameraShakeAmplitudePx
+                if (shake != segment.cameraShakeAmplitudePx) {
+                    adjustments +=
+                        CalmAdjustment(
+                            segment.sceneId,
+                            "cameraShake",
+                            segment.cameraShakeAmplitudePx,
+                            shake,
+                            "camera shake removed",
+                        )
+                }
+                // If velocity had to drop, the same travel takes longer: report
+                // the stretch so timing/voice can be re-planned honestly.
+                val stretch =
+                    if (velocity > 0 && segment.peakVelocityPxPerSec > velocity) {
+                        segment.peakVelocityPxPerSec / velocity
+                    } else {
+                        1.0
+                    }
+                CalmSegment(
+                    original = segment,
+                    velocityPxPerSec = velocity,
+                    accelerationPxPerSec2 = acceleration,
+                    rotationDegPerSec = rotation,
+                    scaleChangePerSec = scale,
+                    flashCount = flashes,
+                    cameraShakeAmplitudePx = shake,
+                    transitionMs = if (profile.crossfadeInsteadOfCut) profile.crossfadeMs else 0L,
+                    timeStretchFactor = stretch,
                 )
             }
-            val shake = if (profile.removeCameraShake) 0.0 else segment.cameraShakeAmplitudePx
-            if (shake != segment.cameraShakeAmplitudePx) {
-                adjustments += CalmAdjustment(
-                    segment.sceneId, "cameraShake", segment.cameraShakeAmplitudePx, shake,
-                    "camera shake removed",
-                )
-            }
-            // If velocity had to drop, the same travel takes longer: report
-            // the stretch so timing/voice can be re-planned honestly.
-            val stretch = if (velocity > 0 && segment.peakVelocityPxPerSec > velocity) {
-                segment.peakVelocityPxPerSec / velocity
-            } else 1.0
-            CalmSegment(
-                original = segment,
-                velocityPxPerSec = velocity,
-                accelerationPxPerSec2 = acceleration,
-                rotationDegPerSec = rotation,
-                scaleChangePerSec = scale,
-                flashCount = flashes,
-                cameraShakeAmplitudePx = shake,
-                transitionMs = if (profile.crossfadeInsteadOfCut) profile.crossfadeMs else 0L,
-                timeStretchFactor = stretch,
-            )
-        }
         return CalmPlan(calm, adjustments, profile)
     }
 
@@ -159,7 +192,11 @@ object CalmVariant {
     }
 
     /** Blends an authored easing sample toward [calmEase] by [strength]. */
-    fun blendEase(authored: Double, t: Double, strength: Double = 1.0): Double {
+    fun blendEase(
+        authored: Double,
+        t: Double,
+        strength: Double = 1.0,
+    ): Double {
         val s = strength.coerceIn(0.0, 1.0)
         return authored * (1.0 - s) + calmEase(t) * s
     }
@@ -170,26 +207,34 @@ object CalmVariant {
      * This is a triage score for authors, not a medical claim.
      */
     fun vestibularRisk(segment: MotionSegment): Double {
-        fun norm(value: Double, reference: Double): Double = min(1.0, abs(value) / reference)
-        val score = norm(segment.rotationDegPerSec, 90.0) * 30.0 +
-            norm(segment.scaleChangePerSec, 1.0) * 25.0 +
-            norm(segment.cameraShakeAmplitudePx, 24.0) * 20.0 +
-            norm(segment.peakVelocityPxPerSec, 1600.0) * 15.0 +
-            norm(segment.peakAccelerationPxPerSec2, 6000.0) * 10.0
+        fun norm(
+            value: Double,
+            reference: Double,
+        ): Double = min(1.0, abs(value) / reference)
+        val score =
+            norm(segment.rotationDegPerSec, 90.0) * 30.0 +
+                norm(segment.scaleChangePerSec, 1.0) * 25.0 +
+                norm(segment.cameraShakeAmplitudePx, 24.0) * 20.0 +
+                norm(segment.peakVelocityPxPerSec, 1600.0) * 15.0 +
+                norm(segment.peakAccelerationPxPerSec2, 6000.0) * 10.0
         return min(100.0, score)
     }
 
     /** Segments sorted by descending vestibular risk, for author review. */
-    fun riskiest(segments: List<MotionSegment>, limit: Int = 5): List<Pair<MotionSegment, Double>> =
-        segments.map { it to vestibularRisk(it) }.sortedByDescending { it.second }.take(limit)
+    fun riskiest(
+        segments: List<MotionSegment>,
+        limit: Int = 5,
+    ): List<Pair<MotionSegment, Double>> = segments.map { it to vestibularRisk(it) }.sortedByDescending { it.second }.take(limit)
 
     /**
      * Applies the calm profile to caption timing too: calm viewers often
      * also get the child/slow reading profile, so cues are re-checked at a
      * lower CPS and extended into gaps where possible.
      */
-    fun calmCaptions(cues: List<CaptionCue>, calmMaxCps: Double = 15.0): Pair<List<CaptionCue>, List<Int>> =
-        SdhCaptions.repairTiming(cues, SdhOptions(maxCps = calmMaxCps))
+    fun calmCaptions(
+        cues: List<CaptionCue>,
+        calmMaxCps: Double = 15.0,
+    ): Pair<List<CaptionCue>, List<Int>> = SdhCaptions.repairTiming(cues, SdhOptions(maxCps = calmMaxCps))
 
     /** Human-readable summary lines for the variant manifest. */
     fun manifestLines(plan: CalmPlan): List<String> {
@@ -208,6 +253,9 @@ object CalmVariant {
     }
 
     private fun formatNumber(value: Double): String =
-        if (value == value.toLong().toDouble()) value.toLong().toString()
-        else String.format(java.util.Locale.ROOT, "%.2f", value)
+        if (value == value.toLong().toDouble()) {
+            value.toLong().toString()
+        } else {
+            String.format(java.util.Locale.ROOT, "%.2f", value)
+        }
 }

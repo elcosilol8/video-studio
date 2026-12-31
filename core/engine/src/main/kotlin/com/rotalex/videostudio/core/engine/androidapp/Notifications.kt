@@ -23,29 +23,43 @@ public enum class NotificationChannelId(
 public enum class Importance { MIN, LOW, DEFAULT, HIGH, MAX }
 
 public enum class NotificationKind {
-    RENDER_COMPLETED, RENDER_FAILED, RENDER_PROGRESS,
-    SYNC_CONFLICT, SYNC_FAILED,
-    PROJECT_SHARED, COMMENT_ADDED, INVITE_RECEIVED,
-    PUBLISH_SUCCEEDED, PUBLISH_FAILED, SCHEDULED_POST_DUE,
-    STORAGE_ALMOST_FULL, QUOTA_ALMOST_FULL, SESSION_EXPIRED,
-    UPDATE_AVAILABLE, TIP,
+    RENDER_COMPLETED,
+    RENDER_FAILED,
+    RENDER_PROGRESS,
+    SYNC_CONFLICT,
+    SYNC_FAILED,
+    PROJECT_SHARED,
+    COMMENT_ADDED,
+    INVITE_RECEIVED,
+    PUBLISH_SUCCEEDED,
+    PUBLISH_FAILED,
+    SCHEDULED_POST_DUE,
+    STORAGE_ALMOST_FULL,
+    QUOTA_ALMOST_FULL,
+    SESSION_EXPIRED,
+    UPDATE_AVAILABLE,
+    TIP,
 }
 
-public fun channelFor(kind: NotificationKind): NotificationChannelId = when (kind) {
-    NotificationKind.RENDER_PROGRESS -> NotificationChannelId.RENDER_PROGRESS
-    NotificationKind.RENDER_COMPLETED, NotificationKind.RENDER_FAILED ->
-        NotificationChannelId.RENDER_DONE
-    NotificationKind.SYNC_CONFLICT, NotificationKind.SYNC_FAILED ->
-        NotificationChannelId.SYNC
-    NotificationKind.PROJECT_SHARED, NotificationKind.COMMENT_ADDED,
-    NotificationKind.INVITE_RECEIVED -> NotificationChannelId.COLLABORATION
-    NotificationKind.PUBLISH_SUCCEEDED, NotificationKind.PUBLISH_FAILED,
-    NotificationKind.SCHEDULED_POST_DUE -> NotificationChannelId.PUBLISHING
-    NotificationKind.STORAGE_ALMOST_FULL, NotificationKind.QUOTA_ALMOST_FULL,
-    NotificationKind.SESSION_EXPIRED, NotificationKind.UPDATE_AVAILABLE ->
-        NotificationChannelId.ACCOUNT
-    NotificationKind.TIP -> NotificationChannelId.PROMOTIONS
-}
+public fun channelFor(kind: NotificationKind): NotificationChannelId =
+    when (kind) {
+        NotificationKind.RENDER_PROGRESS -> NotificationChannelId.RENDER_PROGRESS
+        NotificationKind.RENDER_COMPLETED, NotificationKind.RENDER_FAILED ->
+            NotificationChannelId.RENDER_DONE
+        NotificationKind.SYNC_CONFLICT, NotificationKind.SYNC_FAILED ->
+            NotificationChannelId.SYNC
+        NotificationKind.PROJECT_SHARED, NotificationKind.COMMENT_ADDED,
+        NotificationKind.INVITE_RECEIVED,
+        -> NotificationChannelId.COLLABORATION
+        NotificationKind.PUBLISH_SUCCEEDED, NotificationKind.PUBLISH_FAILED,
+        NotificationKind.SCHEDULED_POST_DUE,
+        -> NotificationChannelId.PUBLISHING
+        NotificationKind.STORAGE_ALMOST_FULL, NotificationKind.QUOTA_ALMOST_FULL,
+        NotificationKind.SESSION_EXPIRED, NotificationKind.UPDATE_AVAILABLE,
+        ->
+            NotificationChannelId.ACCOUNT
+        NotificationKind.TIP -> NotificationChannelId.PROMOTIONS
+    }
 
 public data class NotificationAction(
     public val id: String,
@@ -84,13 +98,14 @@ public data class NotificationSpec(
 
 /** Deterministic notification ids derived from the entity they describe. */
 public object NotificationIds {
-    public fun forRender(jobId: RenderJobId): Int =
-        10_000 + (stableHash(jobId.value) % 100_000).toInt().let { if (it < 0) -it else it }
+    public fun forRender(jobId: RenderJobId): Int = 10_000 + (stableHash(jobId.value) % 100_000).toInt().let { if (it < 0) -it else it }
+
     public fun forRenderProgress(): Int = 9_001
-    public fun forSync(accountId: AccountId): Int =
-        20_000 + (stableHash(accountId.value) % 10_000).toInt().let { if (it < 0) -it else it }
-    public fun forInboxItem(itemId: String): Int =
-        30_000 + (stableHash(itemId) % 100_000).toInt().let { if (it < 0) -it else it }
+
+    public fun forSync(accountId: AccountId): Int = 20_000 + (stableHash(accountId.value) % 10_000).toInt().let { if (it < 0) -it else it }
+
+    public fun forInboxItem(itemId: String): Int = 30_000 + (stableHash(itemId) % 100_000).toInt().let { if (it < 0) -it else it }
+
     public const val GROUP_SUMMARY_BASE: Int = 8_000
 }
 
@@ -112,8 +127,7 @@ public data class NotificationPreferences(
     public val publishingEnabled: Boolean = true,
     public val groupRenderNotifications: Boolean = true,
 ) {
-    public fun channelEnabled(channel: NotificationChannelId): Boolean =
-        channel in enabledChannels
+    public fun channelEnabled(channel: NotificationChannelId): Boolean = channel in enabledChannels
 }
 
 /** Quiet hours in local minutes-of-day; may wrap past midnight. */
@@ -136,17 +150,30 @@ public data class QuietHours(
     }
 
     public companion object {
-        public fun of(startHour: Int, endHour: Int): QuietHours =
-            QuietHours(startHour * 60, endHour * 60)
+        public fun of(
+            startHour: Int,
+            endHour: Int,
+        ): QuietHours = QuietHours(startHour * 60, endHour * 60)
     }
 }
 
 public sealed interface NotificationDecision {
-    public data class Post(public val spec: NotificationSpec) : NotificationDecision
-    public data class PostSilently(public val spec: NotificationSpec) : NotificationDecision
+    public data class Post(
+        public val spec: NotificationSpec,
+    ) : NotificationDecision
+
+    public data class PostSilently(
+        public val spec: NotificationSpec,
+    ) : NotificationDecision
+
     /** Keep in the in-app inbox only (permission denied / channel off). */
-    public data class InboxOnly(public val reason: String) : NotificationDecision
-    public data class Suppressed(public val reason: String) : NotificationDecision
+    public data class InboxOnly(
+        public val reason: String,
+    ) : NotificationDecision
+
+    public data class Suppressed(
+        public val reason: String,
+    ) : NotificationDecision
 }
 
 /**
@@ -177,10 +204,12 @@ public fun decideNotification(
         NotificationKind.RENDER_COMPLETED, NotificationKind.RENDER_FAILED ->
             if (!prefs.renderDoneEnabled) return NotificationDecision.InboxOnly("kind_disabled")
         NotificationKind.PROJECT_SHARED, NotificationKind.COMMENT_ADDED,
-        NotificationKind.INVITE_RECEIVED ->
+        NotificationKind.INVITE_RECEIVED,
+        ->
             if (!prefs.collaborationEnabled) return NotificationDecision.InboxOnly("kind_disabled")
         NotificationKind.PUBLISH_SUCCEEDED, NotificationKind.PUBLISH_FAILED,
-        NotificationKind.SCHEDULED_POST_DUE ->
+        NotificationKind.SCHEDULED_POST_DUE,
+        ->
             if (!prefs.publishingEnabled) return NotificationDecision.InboxOnly("kind_disabled")
         else -> Unit
     }
@@ -207,8 +236,10 @@ public fun decideNotification(
 
 /** Builders for the notifications the app actually sends. */
 public object NotificationFactory {
-
-    public fun renderCompleted(job: RenderJob, nowMs: EpochMs): NotificationSpec =
+    public fun renderCompleted(
+        job: RenderJob,
+        nowMs: EpochMs,
+    ): NotificationSpec =
         NotificationSpec(
             id = NotificationIds.forRender(job.id),
             kind = NotificationKind.RENDER_COMPLETED,
@@ -216,23 +247,27 @@ public object NotificationFactory {
             body = "\"${job.title}\" is ready · ${job.spec.label()}",
             groupKey = "renders",
             targetRoute = RouteCodec.encode(Destination.RenderDetail(job.id)),
-            actions = listOf(
-                NotificationAction(
-                    id = "watch",
-                    label = "Watch",
-                    targetRoute = RouteCodec.encode(Destination.VideoPlayer(job.videoId)),
+            actions =
+                listOf(
+                    NotificationAction(
+                        id = "watch",
+                        label = "Watch",
+                        targetRoute = RouteCodec.encode(Destination.VideoPlayer(job.videoId)),
+                    ),
+                    NotificationAction(
+                        id = "share",
+                        label = "Share",
+                        targetRoute = RouteCodec.encode(Destination.ShareSheet(job.videoId)),
+                    ),
                 ),
-                NotificationAction(
-                    id = "share",
-                    label = "Share",
-                    targetRoute = RouteCodec.encode(Destination.ShareSheet(job.videoId)),
-                ),
-            ),
             createdAtMs = nowMs,
             dedupKey = "render-done:${job.id.value}",
         )
 
-    public fun renderFailed(job: RenderJob, nowMs: EpochMs): NotificationSpec =
+    public fun renderFailed(
+        job: RenderJob,
+        nowMs: EpochMs,
+    ): NotificationSpec =
         NotificationSpec(
             id = NotificationIds.forRender(job.id),
             kind = NotificationKind.RENDER_FAILED,
@@ -240,23 +275,28 @@ public object NotificationFactory {
             body = "\"${job.title}\" could not be rendered. Tap to retry.",
             groupKey = "renders",
             targetRoute = RouteCodec.encode(Destination.RenderDetail(job.id)),
-            actions = listOf(
-                NotificationAction(id = "retry", label = "Retry"),
-            ),
+            actions =
+                listOf(
+                    NotificationAction(id = "retry", label = "Retry"),
+                ),
             createdAtMs = nowMs,
             dedupKey = "render-failed:${job.id.value}:${job.attempts}",
         )
 
-    public fun renderProgress(summary: RenderSummary, nowMs: EpochMs): NotificationSpec =
+    public fun renderProgress(
+        summary: RenderSummary,
+        nowMs: EpochMs,
+    ): NotificationSpec =
         NotificationSpec(
             id = NotificationIds.forRenderProgress(),
             kind = NotificationKind.RENDER_PROGRESS,
             title = summary.headline,
-            body = if (summary.queuedCount > 0) {
-                "${summary.queuedCount} more in queue"
-            } else {
-                ""
-            },
+            body =
+                if (summary.queuedCount > 0) {
+                    "${summary.queuedCount} more in queue"
+                } else {
+                    ""
+                },
             progress = summary.overallProgress,
             ongoing = true,
             autoCancel = false,
@@ -264,16 +304,21 @@ public object NotificationFactory {
             createdAtMs = nowMs,
         )
 
-    public fun syncConflict(count: Int, accountId: AccountId, nowMs: EpochMs): NotificationSpec =
+    public fun syncConflict(
+        count: Int,
+        accountId: AccountId,
+        nowMs: EpochMs,
+    ): NotificationSpec =
         NotificationSpec(
             id = NotificationIds.forSync(accountId),
             kind = NotificationKind.SYNC_CONFLICT,
             title = "Sync conflict",
-            body = if (count == 1) {
-                "1 change needs your review"
-            } else {
-                "$count changes need your review"
-            },
+            body =
+                if (count == 1) {
+                    "1 change needs your review"
+                } else {
+                    "$count changes need your review"
+                },
             targetRoute = RouteCodec.encode(Destination.NotificationsInbox),
             createdAtMs = nowMs,
             dedupKey = "sync-conflict:${accountId.value}",
@@ -284,35 +329,42 @@ public object NotificationFactory {
         platform: String,
         videoId: VideoId,
         nowMs: EpochMs,
-    ): NotificationSpec = NotificationSpec(
-        id = NotificationIds.forInboxItem("publish:${videoId.value}:$platform"),
-        kind = NotificationKind.PUBLISH_SUCCEEDED,
-        title = "Published to $platform",
-        body = "\"$videoTitle\" is live",
-        groupKey = "publishing",
-        targetRoute = RouteCodec.encode(Destination.VideoPlayer(videoId)),
-        createdAtMs = nowMs,
-        dedupKey = "publish-ok:${videoId.value}:$platform",
-    )
+    ): NotificationSpec =
+        NotificationSpec(
+            id = NotificationIds.forInboxItem("publish:${videoId.value}:$platform"),
+            kind = NotificationKind.PUBLISH_SUCCEEDED,
+            title = "Published to $platform",
+            body = "\"$videoTitle\" is live",
+            groupKey = "publishing",
+            targetRoute = RouteCodec.encode(Destination.VideoPlayer(videoId)),
+            createdAtMs = nowMs,
+            dedupKey = "publish-ok:${videoId.value}:$platform",
+        )
 
     public fun storageAlmostFull(
         usedBytes: Long,
         limitBytes: Long,
         nowMs: EpochMs,
-    ): NotificationSpec = NotificationSpec(
-        id = NotificationIds.forInboxItem("storage-full"),
-        kind = NotificationKind.STORAGE_ALMOST_FULL,
-        title = "Storage almost full",
-        body = "${Bytes.format(usedBytes)} of ${Bytes.format(limitBytes)} used",
-        targetRoute = RouteCodec.encode(Destination.StorageManager),
-        createdAtMs = nowMs,
-        dedupKey = "storage-full",
-    )
-
-    public fun groupSummary(groupKey: String, count: Int, nowMs: EpochMs): NotificationSpec =
+    ): NotificationSpec =
         NotificationSpec(
-            id = NotificationIds.GROUP_SUMMARY_BASE +
-                (stableHash(groupKey) % 1_000).toInt().let { if (it < 0) -it else it },
+            id = NotificationIds.forInboxItem("storage-full"),
+            kind = NotificationKind.STORAGE_ALMOST_FULL,
+            title = "Storage almost full",
+            body = "${Bytes.format(usedBytes)} of ${Bytes.format(limitBytes)} used",
+            targetRoute = RouteCodec.encode(Destination.StorageManager),
+            createdAtMs = nowMs,
+            dedupKey = "storage-full",
+        )
+
+    public fun groupSummary(
+        groupKey: String,
+        count: Int,
+        nowMs: EpochMs,
+    ): NotificationSpec =
+        NotificationSpec(
+            id =
+                NotificationIds.GROUP_SUMMARY_BASE +
+                    (stableHash(groupKey) % 1_000).toInt().let { if (it < 0) -it else it },
             kind = NotificationKind.RENDER_COMPLETED,
             title = "$count updates",
             body = "Tap to see them",
@@ -342,8 +394,8 @@ public data class NotificationState(
 ) {
     public val unreadCount: Int get() = inbox.count { !it.read }
     public val unread: List<InboxItem> get() = inbox.filter { !it.read }
-    public fun inboxForAccount(accountId: AccountId): List<InboxItem> =
-        inbox.filter { it.accountId == null || it.accountId == accountId }
+
+    public fun inboxForAccount(accountId: AccountId): List<InboxItem> = inbox.filter { it.accountId == null || it.accountId == accountId }
 }
 
 public sealed interface NotificationIntent {
@@ -354,133 +406,182 @@ public sealed interface NotificationIntent {
         public val nowMs: EpochMs,
         public val accountId: AccountId? = null,
     ) : NotificationIntent
-    public data class MarkRead(public val itemId: String) : NotificationIntent
+
+    public data class MarkRead(
+        public val itemId: String,
+    ) : NotificationIntent
+
     public data object MarkAllRead : NotificationIntent
-    public data class Dismiss(public val itemId: String) : NotificationIntent
+
+    public data class Dismiss(
+        public val itemId: String,
+    ) : NotificationIntent
+
     public data object ClearRead : NotificationIntent
-    public data class PermissionChanged(public val permission: NotificationPermission) : NotificationIntent
-    public data class PreferencesChanged(public val preferences: NotificationPreferences) : NotificationIntent
-    public data class NotificationTapped(public val notificationId: Int) : NotificationIntent
-    public data class NotificationDismissedByUser(public val notificationId: Int) : NotificationIntent
+
+    public data class PermissionChanged(
+        public val permission: NotificationPermission,
+    ) : NotificationIntent
+
+    public data class PreferencesChanged(
+        public val preferences: NotificationPreferences,
+    ) : NotificationIntent
+
+    public data class NotificationTapped(
+        public val notificationId: Int,
+    ) : NotificationIntent
+
+    public data class NotificationDismissedByUser(
+        public val notificationId: Int,
+    ) : NotificationIntent
 }
 
 public sealed interface NotificationEffect {
-    public data class PostToShade(public val spec: NotificationSpec, public val silent: Boolean) : NotificationEffect
-    public data class CancelFromShade(public val notificationId: Int) : NotificationEffect
-    public data class OpenRoute(public val route: String) : NotificationEffect
-    public data class PersistInbox(public val state: NotificationState) : NotificationEffect
+    public data class PostToShade(
+        public val spec: NotificationSpec,
+        public val silent: Boolean,
+    ) : NotificationEffect
+
+    public data class CancelFromShade(
+        public val notificationId: Int,
+    ) : NotificationEffect
+
+    public data class OpenRoute(
+        public val route: String,
+    ) : NotificationEffect
+
+    public data class PersistInbox(
+        public val state: NotificationState,
+    ) : NotificationEffect
 }
 
 public object NotificationReducer :
     Reducer<NotificationState, NotificationIntent, NotificationEffect> {
-
     private const val INBOX_CAPACITY = 200
 
     override fun reduce(
         state: NotificationState,
         intent: NotificationIntent,
-    ): Reduction<NotificationState, NotificationEffect> = when (intent) {
-        is NotificationIntent.Post -> {
-            val decision = decideNotification(
-                spec = intent.spec,
-                permission = state.permission,
-                prefs = state.preferences,
-                minuteOfDay = intent.minuteOfDay,
-                appInForeground = intent.appInForeground,
-                recentlyPostedDedupKeys = state.postedDedupKeys,
-                nowMs = intent.nowMs,
-            )
-            when (decision) {
-                is NotificationDecision.Suppressed -> Reduction(state)
-                else -> {
-                    val item = InboxItem(
-                        id = "inbox-${intent.spec.id}-${intent.nowMs}",
-                        kind = intent.spec.kind,
-                        title = intent.spec.title,
-                        body = intent.spec.body,
-                        targetRoute = intent.spec.targetRoute,
-                        createdAtMs = intent.nowMs,
-                        accountId = intent.accountId,
+    ): Reduction<NotificationState, NotificationEffect> =
+        when (intent) {
+            is NotificationIntent.Post -> {
+                val decision =
+                    decideNotification(
+                        spec = intent.spec,
+                        permission = state.permission,
+                        prefs = state.preferences,
+                        minuteOfDay = intent.minuteOfDay,
+                        appInForeground = intent.appInForeground,
+                        recentlyPostedDedupKeys = state.postedDedupKeys,
+                        nowMs = intent.nowMs,
                     )
-                    // Progress notifications never enter the inbox.
-                    val inbox = if (intent.spec.isSilentProgress) {
-                        state.inbox
-                    } else {
-                        (listOf(item) + state.inbox).take(INBOX_CAPACITY)
-                    }
-                    val dedup = intent.spec.dedupKey?.let { key ->
-                        state.postedDedupKeys + (key to intent.nowMs)
-                    } ?: state.postedDedupKeys
-                    val effects = ArrayList<NotificationEffect>()
-                    var active = state.activeNotificationIds
-                    when (decision) {
-                        is NotificationDecision.Post -> {
-                            effects += NotificationEffect.PostToShade(decision.spec, silent = false)
-                            active = active + decision.spec.id
+                when (decision) {
+                    is NotificationDecision.Suppressed -> Reduction(state)
+                    else -> {
+                        val item =
+                            InboxItem(
+                                id = "inbox-${intent.spec.id}-${intent.nowMs}",
+                                kind = intent.spec.kind,
+                                title = intent.spec.title,
+                                body = intent.spec.body,
+                                targetRoute = intent.spec.targetRoute,
+                                createdAtMs = intent.nowMs,
+                                accountId = intent.accountId,
+                            )
+                        // Progress notifications never enter the inbox.
+                        val inbox =
+                            if (intent.spec.isSilentProgress) {
+                                state.inbox
+                            } else {
+                                (listOf(item) + state.inbox).take(INBOX_CAPACITY)
+                            }
+                        val dedup =
+                            intent.spec.dedupKey?.let { key ->
+                                state.postedDedupKeys + (key to intent.nowMs)
+                            } ?: state.postedDedupKeys
+                        val effects = ArrayList<NotificationEffect>()
+                        var active = state.activeNotificationIds
+                        when (decision) {
+                            is NotificationDecision.Post -> {
+                                effects += NotificationEffect.PostToShade(decision.spec, silent = false)
+                                active = active + decision.spec.id
+                            }
+                            is NotificationDecision.PostSilently -> {
+                                effects += NotificationEffect.PostToShade(decision.spec, silent = true)
+                                active = active + decision.spec.id
+                            }
+                            else -> Unit
                         }
-                        is NotificationDecision.PostSilently -> {
-                            effects += NotificationEffect.PostToShade(decision.spec, silent = true)
-                            active = active + decision.spec.id
-                        }
-                        else -> Unit
+                        val next =
+                            state.copy(
+                                inbox = inbox,
+                                postedDedupKeys = dedup,
+                                activeNotificationIds = active,
+                            )
+                        effects += NotificationEffect.PersistInbox(next)
+                        Reduction(next, effects)
                     }
-                    val next = state.copy(
-                        inbox = inbox,
-                        postedDedupKeys = dedup,
-                        activeNotificationIds = active,
-                    )
-                    effects += NotificationEffect.PersistInbox(next)
-                    Reduction(next, effects)
                 }
             }
-        }
 
-        is NotificationIntent.MarkRead -> Reduction(
-            state.copy(inbox = state.inbox.map {
-                if (it.id == intent.itemId) it.copy(read = true) else it
-            }),
-        )
+            is NotificationIntent.MarkRead ->
+                Reduction(
+                    state.copy(
+                        inbox =
+                            state.inbox.map {
+                                if (it.id == intent.itemId) it.copy(read = true) else it
+                            },
+                    ),
+                )
 
-        NotificationIntent.MarkAllRead -> Reduction(
-            state.copy(inbox = state.inbox.map { it.copy(read = true) }),
-        )
+            NotificationIntent.MarkAllRead ->
+                Reduction(
+                    state.copy(inbox = state.inbox.map { it.copy(read = true) }),
+                )
 
-        is NotificationIntent.Dismiss -> Reduction(
-            state.copy(inbox = state.inbox.filterNot { it.id == intent.itemId }),
-        )
+            is NotificationIntent.Dismiss ->
+                Reduction(
+                    state.copy(inbox = state.inbox.filterNot { it.id == intent.itemId }),
+                )
 
-        NotificationIntent.ClearRead -> Reduction(
-            state.copy(inbox = state.inbox.filterNot { it.read }),
-        )
+            NotificationIntent.ClearRead ->
+                Reduction(
+                    state.copy(inbox = state.inbox.filterNot { it.read }),
+                )
 
-        is NotificationIntent.PermissionChanged -> Reduction(
-            state.copy(permission = intent.permission),
-        )
+            is NotificationIntent.PermissionChanged ->
+                Reduction(
+                    state.copy(permission = intent.permission),
+                )
 
-        is NotificationIntent.PreferencesChanged -> Reduction(
-            state.copy(preferences = intent.preferences),
-        )
+            is NotificationIntent.PreferencesChanged ->
+                Reduction(
+                    state.copy(preferences = intent.preferences),
+                )
 
-        is NotificationIntent.NotificationTapped -> {
-            val item = state.inbox.firstOrNull {
-                NotificationIds.forInboxItem(it.id) == intent.notificationId
+            is NotificationIntent.NotificationTapped -> {
+                val item =
+                    state.inbox.firstOrNull {
+                        NotificationIds.forInboxItem(it.id) == intent.notificationId
+                    }
+                val next =
+                    state.copy(
+                        activeNotificationIds = state.activeNotificationIds - intent.notificationId,
+                    )
+                val route = item?.targetRoute
+                Reduction(
+                    next,
+                    if (route != null) listOf(NotificationEffect.OpenRoute(route)) else emptyList(),
+                )
             }
-            val next = state.copy(
-                activeNotificationIds = state.activeNotificationIds - intent.notificationId,
-            )
-            val route = item?.targetRoute
-            Reduction(
-                next,
-                if (route != null) listOf(NotificationEffect.OpenRoute(route)) else emptyList(),
-            )
-        }
 
-        is NotificationIntent.NotificationDismissedByUser -> Reduction(
-            state.copy(
-                activeNotificationIds = state.activeNotificationIds - intent.notificationId,
-            ),
-        )
-    }
+            is NotificationIntent.NotificationDismissedByUser ->
+                Reduction(
+                    state.copy(
+                        activeNotificationIds = state.activeNotificationIds - intent.notificationId,
+                    ),
+                )
+        }
 }
 
 /**
@@ -508,6 +609,5 @@ public data class PermissionPromptPolicy(
         return true
     }
 
-    public fun onAsked(nowMs: EpochMs): PermissionPromptPolicy =
-        copy(timesAsked = timesAsked + 1, lastAskedAtMs = nowMs)
+    public fun onAsked(nowMs: EpochMs): PermissionPromptPolicy = copy(timesAsked = timesAsked + 1, lastAskedAtMs = nowMs)
 }

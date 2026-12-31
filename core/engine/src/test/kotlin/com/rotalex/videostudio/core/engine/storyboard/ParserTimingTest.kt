@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class ParserTimingTest {
-
     @Test
     fun `parses title page and scenes`() {
         val result = ScriptParser.parse(Fixtures.sampleScriptText)
@@ -54,11 +53,12 @@ class ParserTimingTest {
 
     @Test
     fun `forced heading and explicit scene number`() {
-        val text = """
+        val text =
+            """
             .UNA HABITACIÓN OSCURA #12A#
 
             Silencio total.
-        """.trimIndent()
+            """.trimIndent()
         val result = ScriptParser.parse(text)
         assertEquals(1, result.script.sceneCount)
         assertEquals("12A", result.script.scenes[0].explicitNumber)
@@ -67,11 +67,12 @@ class ParserTimingTest {
 
     @Test
     fun `inline notes are extracted as note elements`() {
-        val text = """
+        val text =
+            """
             INT. OFICINA - DAY
 
             MARA revisa el informe [[revisar cifra]] con calma.
-        """.trimIndent()
+            """.trimIndent()
         val scene = ScriptParser.parse(text).script.scenes[0]
         val notes = scene.elements.filter { it.kind == ElementKind.NOTE }
         assertEquals(1, notes.size)
@@ -82,30 +83,33 @@ class ParserTimingTest {
 
     @Test
     fun `parentheticals attach to the speaker`() {
-        val text = """
+        val text =
+            """
             INT. OFICINA - DAY
 
             MARA
             (susurrando)
             No lo digas en voz alta.
-        """.trimIndent()
+            """.trimIndent()
         val scene = ScriptParser.parse(text).script.scenes[0]
-        val paren = scene.elements.first {
-            it.kind == ElementKind.PARENTHETICAL
-        }
+        val paren =
+            scene.elements.first {
+                it.kind == ElementKind.PARENTHETICAL
+            }
         assertEquals("susurrando", paren.text)
         assertEquals("MARA", paren.character)
     }
 
     @Test
     fun `all caps action line is not a character cue without dialogue`() {
-        val text = """
+        val text =
+            """
             EXT. CALLE - DAY
 
             LA CIUDAD DUERME.
 
             Un perro cruza la esquina.
-        """.trimIndent()
+            """.trimIndent()
         val scene = ScriptParser.parse(text).script.scenes[0]
         assertTrue(scene.speakingCharacters.isEmpty())
         assertTrue(scene.actionText().contains("LA CIUDAD DUERME"))
@@ -113,14 +117,15 @@ class ParserTimingTest {
 
     @Test
     fun `content before first scene is kept with a warning`() {
-        val text = """
+        val text =
+            """
             Una imagen suelta sin encabezado.
 
             INT. COCINA - DAY
 
             ANA
             Hola.
-        """.trimIndent()
+            """.trimIndent()
         val result = ScriptParser.parse(text)
         assertEquals(2, result.script.sceneCount)
         assertTrue(
@@ -139,7 +144,8 @@ class ParserTimingTest {
 
     @Test
     fun `duplicate explicit scene numbers are flagged`() {
-        val text = """
+        val text =
+            """
             INT. A - DAY #1#
 
             ANA
@@ -149,7 +155,7 @@ class ParserTimingTest {
 
             ANA
             Dos.
-        """.trimIndent()
+            """.trimIndent()
         val result = ScriptParser.parse(text)
         assertTrue(
             result.diagnostics.any { it.code == "duplicate-scene-number" },
@@ -172,7 +178,8 @@ class ParserTimingTest {
 
     @Test
     fun `sections and synopses are kept`() {
-        val text = """
+        val text =
+            """
             INT. COCINA - DAY
 
             # Acto uno
@@ -181,7 +188,7 @@ class ParserTimingTest {
 
             ANA
             Empiezo.
-        """.trimIndent()
+            """.trimIndent()
         val scene = ScriptParser.parse(text).script.scenes[0]
         assertTrue(scene.elements.any { it.kind == ElementKind.SECTION })
         assertTrue(scene.elements.any { it.kind == ElementKind.SYNOPSIS })
@@ -189,13 +196,14 @@ class ParserTimingTest {
 
     @Test
     fun `lyrics and centered text parse`() {
-        val text = """
+        val text =
+            """
             INT. ESCENARIO - NIGHT
 
             ~Cantamos bajo la luna
 
             >FIN<
-        """.trimIndent()
+            """.trimIndent()
         val scene = ScriptParser.parse(text).script.scenes[0]
         assertTrue(scene.elements.any { it.kind == ElementKind.LYRIC })
         assertTrue(scene.elements.any { it.kind == ElementKind.CENTERED })
@@ -245,18 +253,22 @@ class ParserTimingTest {
         assertEquals("cero", NarrationTiming.speakInteger(0, es))
         assertEquals("dieciséis", NarrationTiming.speakInteger(16, es))
         assertEquals(
-            "treinta y uno", NarrationTiming.speakInteger(31, es),
+            "treinta y uno",
+            NarrationTiming.speakInteger(31, es),
         )
         assertEquals("cien", NarrationTiming.speakInteger(100, es))
         assertEquals(
-            "ciento veintitrés", NarrationTiming.speakInteger(123, es),
+            "ciento veintitrés",
+            NarrationTiming.speakInteger(123, es),
         )
         assertEquals("mil", NarrationTiming.speakInteger(1000, es))
         assertEquals(
-            "dos mil veintiséis", NarrationTiming.speakInteger(2026, es),
+            "dos mil veintiséis",
+            NarrationTiming.speakInteger(2026, es),
         )
         assertEquals(
-            "quinientos mil", NarrationTiming.speakInteger(500_000, es),
+            "quinientos mil",
+            NarrationTiming.speakInteger(500_000, es),
         )
     }
 
@@ -265,7 +277,8 @@ class ParserTimingTest {
         val en = NarrationLanguage.ENGLISH
         assertEquals("forty-two", NarrationTiming.speakInteger(42, en))
         assertEquals(
-            "one hundred five", NarrationTiming.speakInteger(105, en),
+            "one hundred five",
+            NarrationTiming.speakInteger(105, en),
         )
         assertEquals(
             "two thousand twenty-six",
@@ -275,10 +288,11 @@ class ParserTimingTest {
 
     @Test
     fun `percent and decimals expand`() {
-        val expanded = NarrationTiming.expandNumbers(
-            "Subió 12,5% en 2026",
-            NarrationLanguage.SPANISH,
-        )
+        val expanded =
+            NarrationTiming.expandNumbers(
+                "Subió 12,5% en 2026",
+                NarrationLanguage.SPANISH,
+            )
         assertTrue(expanded.contains("por ciento"))
         assertTrue(expanded.contains("coma"))
         assertTrue(expanded.contains("dos mil veintiséis"))
@@ -287,18 +301,21 @@ class ParserTimingTest {
     @Test
     fun `estimate grows with text and respects rate`() {
         val short = NarrationTiming.estimate("Hola mundo.")
-        val long = NarrationTiming.estimate(
-            "Hola mundo, esto es una frase bastante más larga que la otra.",
-        )
+        val long =
+            NarrationTiming.estimate(
+                "Hola mundo, esto es una frase bastante más larga que la otra.",
+            )
         assertTrue(long.totalSeconds > short.totalSeconds)
-        val fast = NarrationTiming.estimate(
-            "Hola mundo, esto es una frase de prueba para medir.",
-            VoiceProfile.ES_FAST,
-        )
-        val calm = NarrationTiming.estimate(
-            "Hola mundo, esto es una frase de prueba para medir.",
-            VoiceProfile.ES_CALM,
-        )
+        val fast =
+            NarrationTiming.estimate(
+                "Hola mundo, esto es una frase de prueba para medir.",
+                VoiceProfile.ES_FAST,
+            )
+        val calm =
+            NarrationTiming.estimate(
+                "Hola mundo, esto es una frase de prueba para medir.",
+                VoiceProfile.ES_CALM,
+            )
         assertTrue(fast.totalSeconds < calm.totalSeconds)
         assertEquals(0.0, NarrationTiming.estimate("   ").totalSeconds)
     }
@@ -316,13 +333,16 @@ class ParserTimingTest {
 
     @Test
     fun `required wpm solves and rejects impossible targets`() {
-        val text = "Esta es una frase de narración con varias palabras " +
-            "para medir el ritmo de lectura en voz alta."
+        val text =
+            "Esta es una frase de narración con varias palabras " +
+                "para medir el ritmo de lectura en voz alta."
         val wpm = NarrationTiming.requiredWpm(text, 6.0)
         assertNotNull(wpm)
-        val estimate = NarrationTiming.estimate(
-            text, VoiceProfile.ES_DEFAULT.withWpm(wpm!!),
-        )
+        val estimate =
+            NarrationTiming.estimate(
+                text,
+                VoiceProfile.ES_DEFAULT.withWpm(wpm!!),
+            )
         assertEquals(6.0, estimate.totalSeconds, 0.35)
         assertNull(NarrationTiming.requiredWpm(text, 0.5))
         assertNull(NarrationTiming.requiredWpm("", 5.0))
@@ -339,8 +359,9 @@ class ParserTimingTest {
 
     @Test
     fun `caption chunks respect word and char limits`() {
-        val text = "Primera idea clara, segunda idea también clara, " +
-            "y una tercera idea para cerrar el bloque completo."
+        val text =
+            "Primera idea clara, segunda idea también clara, " +
+                "y una tercera idea para cerrar el bloque completo."
         val chunks = NarrationTiming.captionChunks(text, maxWords = 5)
         assertTrue(chunks.size >= 3)
         for (chunk in chunks) {

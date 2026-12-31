@@ -47,22 +47,24 @@ object Forecaster {
         val ys = dailyValues.map { ln(max(it, 1.0)) }
         val slope = Stats.linearSlope(xs, ys)
         val intercept = Stats.mean(ys) - slope * Stats.mean(xs)
-        val residuals = xs.indices.map { index ->
-            ys[index] - (intercept + slope * xs[index])
-        }
+        val residuals =
+            xs.indices.map { index ->
+                ys[index] - (intercept + slope * xs[index])
+            }
         val residualStd = Stats.stdDev(residuals)
         val lastDay = dailyValues.lastIndex.toDouble()
-        val points = horizonDays.sorted().map { daysAhead ->
-            val x = lastDay + daysAhead
-            val projectedLog = intercept + slope * x
-            val band = 1.96 * residualStd * kotlin.math.sqrt(1.0 + daysAhead / 30.0)
-            ForecastPoint(
-                daysAhead = daysAhead,
-                projected = exp(projectedLog),
-                lowBand = exp(projectedLog - band),
-                highBand = exp(projectedLog + band),
-            )
-        }
+        val points =
+            horizonDays.sorted().map { daysAhead ->
+                val x = lastDay + daysAhead
+                val projectedLog = intercept + slope * x
+                val band = 1.96 * residualStd * kotlin.math.sqrt(1.0 + daysAhead / 30.0)
+                ForecastPoint(
+                    daysAhead = daysAhead,
+                    projected = exp(projectedLog),
+                    lowBand = exp(projectedLog - band),
+                    highBand = exp(projectedLog + band),
+                )
+            }
         return GrowthForecast(
             metricId = metricId,
             currentValue = dailyValues.last(),
@@ -73,7 +75,10 @@ object Forecaster {
     }
 
     /** Days to reach [target] at the forecast growth rate; null if never. */
-    fun daysToTarget(forecast: GrowthForecast, target: Double): Int? {
+    fun daysToTarget(
+        forecast: GrowthForecast,
+        target: Double,
+    ): Int? {
         if (forecast.currentValue >= target) return 0
         if (forecast.dailyGrowthRate <= 0.0) return null
         val days = ln(target / forecast.currentValue) / ln(1.0 + forecast.dailyGrowthRate)
@@ -114,8 +119,12 @@ object GoalTracker {
         val elapsed = (nowEpochSecond - goal.startedAtEpochSecond).coerceIn(0L, totalSpan)
         val timeRatio = elapsed.toDouble() / totalSpan
         val valueSpan = goal.targetValue - goal.startValue
-        val progressRatio = if (valueSpan == 0.0) 1.0
-        else ((currentValue - goal.startValue) / valueSpan).coerceIn(0.0, 1.0)
+        val progressRatio =
+            if (valueSpan == 0.0) {
+                1.0
+            } else {
+                ((currentValue - goal.startValue) / valueSpan).coerceIn(0.0, 1.0)
+            }
         val paceRatio = safeRatio(progressRatio, timeRatio)
         val elapsedDays = maxOf(elapsed / 86400.0, 1.0)
         val dailyRate = (currentValue - goal.startValue) / elapsedDays

@@ -7,7 +7,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class PlatformProfilesTest {
-
     @Test
     fun `every platform has a profile with sane limits`() {
         assertEquals(Platform.entries.size, PlatformProfiles.all.size)
@@ -61,17 +60,18 @@ class PlatformProfilesTest {
         assertEquals(0, threads.captionRemaining(emojiCaption))
     }
 
-    private fun goodSpec() = MediaSpec(
-        pixelWidth = 1080,
-        pixelHeight = 1920,
-        durationSeconds = 45.0,
-        fileSizeBytes = 20_000_000,
-        videoCodec = "h264",
-        audioCodec = "aac",
-        frameRate = 30.0,
-        hasAudioTrack = true,
-        loudnessLufs = -14.0,
-    )
+    private fun goodSpec() =
+        MediaSpec(
+            pixelWidth = 1080,
+            pixelHeight = 1920,
+            durationSeconds = 45.0,
+            fileSizeBytes = 20_000_000,
+            videoCodec = "h264",
+            audioCodec = "aac",
+            frameRate = 30.0,
+            hasAudioTrack = true,
+            loudnessLufs = -14.0,
+        )
 
     @Test
     fun `good media passes the reels gate`() {
@@ -97,15 +97,17 @@ class PlatformProfilesTest {
         val shorts = PlatformProfiles.of(Platform.YOUTUBE_SHORTS)
         val tooLong = MediaValidator.validate(goodSpec().copy(durationSeconds = 300.0), shorts)
         assertTrue(tooLong.blockers.any { it.code == "media.duration.long" })
-        val horizontal = MediaValidator.validate(
-            goodSpec().copy(pixelWidth = 1920, pixelHeight = 1080),
-            PlatformProfiles.of(Platform.WHATSAPP_STATUS),
-        )
+        val horizontal =
+            MediaValidator.validate(
+                goodSpec().copy(pixelWidth = 1920, pixelHeight = 1080),
+                PlatformProfiles.of(Platform.WHATSAPP_STATUS),
+            )
         assertTrue(horizontal.blockers.any { it.code == "media.aspect" })
-        val codec = MediaValidator.validate(
-            goodSpec().copy(videoCodec = "wmv3"),
-            PlatformProfiles.of(Platform.TIKTOK),
-        )
+        val codec =
+            MediaValidator.validate(
+                goodSpec().copy(videoCodec = "wmv3"),
+                PlatformProfiles.of(Platform.TIKTOK),
+            )
         assertTrue(codec.blockers.any { it.code == "media.codec.video" })
     }
 

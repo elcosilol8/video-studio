@@ -9,42 +9,75 @@ package com.rotalex.videostudio.core.engine.scene.ir
  */
 
 @JvmInline
-value class NodeId(val value: String) : Comparable<NodeId> {
-    init { require(value.isNotBlank()) { "NodeId vacío" } }
+value class NodeId(
+    val value: String,
+) : Comparable<NodeId> {
+    init {
+        require(value.isNotBlank()) { "NodeId vacío" }
+    }
+
     override fun compareTo(other: NodeId): Int = value.compareTo(other.value)
+
     override fun toString(): String = value
 }
 
 @JvmInline
-value class CompId(val value: String) {
-    init { require(value.isNotBlank()) { "CompId vacío" } }
+value class CompId(
+    val value: String,
+) {
+    init {
+        require(value.isNotBlank()) { "CompId vacío" }
+    }
+
     override fun toString(): String = value
 }
 
 @JvmInline
-value class LayerId(val value: String) : Comparable<LayerId> {
-    init { require(value.isNotBlank()) { "LayerId vacío" } }
+value class LayerId(
+    val value: String,
+) : Comparable<LayerId> {
+    init {
+        require(value.isNotBlank()) { "LayerId vacío" }
+    }
+
     override fun compareTo(other: LayerId): Int = value.compareTo(other.value)
+
     override fun toString(): String = value
 }
 
 @JvmInline
-value class TrackId(val value: String) {
-    init { require(value.isNotBlank()) { "TrackId vacío" } }
+value class TrackId(
+    val value: String,
+) {
+    init {
+        require(value.isNotBlank()) { "TrackId vacío" }
+    }
+
     override fun toString(): String = value
 }
 
 @JvmInline
-value class CueId(val value: String) {
-    init { require(value.isNotBlank()) { "CueId vacío" } }
+value class CueId(
+    val value: String,
+) {
+    init {
+        require(value.isNotBlank()) { "CueId vacío" }
+    }
+
     override fun toString(): String = value
 }
 
 /** Nombre de puerto dentro de un nodo, p. ej. "in", "base", "over", "matte". */
 @JvmInline
-value class PortName(val value: String) : Comparable<PortName> {
-    init { require(value.matches(PORT_NAME_REGEX)) { "nombre de puerto inválido: '$value'" } }
+value class PortName(
+    val value: String,
+) : Comparable<PortName> {
+    init {
+        require(value.matches(PORT_NAME_REGEX)) { "nombre de puerto inválido: '$value'" }
+    }
+
     override fun compareTo(other: PortName): Int = value.compareTo(other.value)
+
     override fun toString(): String = value
 
     companion object {
@@ -59,19 +92,32 @@ value class PortName(val value: String) : Comparable<PortName> {
 
 /** Frame absoluto dentro de una composición. Puede ser negativo en pre-roll. */
 @JvmInline
-value class Frame(val index: Int) : Comparable<Frame> {
+value class Frame(
+    val index: Int,
+) : Comparable<Frame> {
     operator fun plus(frames: Int): Frame = Frame(index + frames)
+
     operator fun minus(frames: Int): Frame = Frame(index - frames)
+
     operator fun minus(other: Frame): Int = index - other.index
+
     override fun compareTo(other: Frame): Int = index.compareTo(other.index)
+
     override fun toString(): String = "f$index"
 
-    companion object { val ZERO = Frame(0) }
+    companion object {
+        val ZERO = Frame(0)
+    }
 }
 
 /** Rango de frames semiabierto [start, endExclusive). */
-data class FrameRange(val start: Frame, val endExclusive: Frame) {
-    init { require(endExclusive >= start) { "rango invertido: $start..$endExclusive" } }
+data class FrameRange(
+    val start: Frame,
+    val endExclusive: Frame,
+) {
+    init {
+        require(endExclusive >= start) { "rango invertido: $start..$endExclusive" }
+    }
 
     val length: Int get() = endExclusive - start
     val isEmpty: Boolean get() = length == 0
@@ -79,8 +125,7 @@ data class FrameRange(val start: Frame, val endExclusive: Frame) {
 
     operator fun contains(frame: Frame): Boolean = frame >= start && frame < endExclusive
 
-    fun overlaps(other: FrameRange): Boolean =
-        start < other.endExclusive && other.start < endExclusive
+    fun overlaps(other: FrameRange): Boolean = start < other.endExclusive && other.start < endExclusive
 
     fun intersect(other: FrameRange): FrameRange? {
         val s = maxOf(start, other.start)
@@ -90,24 +135,32 @@ data class FrameRange(val start: Frame, val endExclusive: Frame) {
 
     fun shift(frames: Int): FrameRange = FrameRange(start + frames, endExclusive + frames)
 
-    fun clamp(frame: Frame): Frame = when {
-        isEmpty -> start
-        frame < start -> start
-        frame >= endExclusive -> endExclusive - 1
-        else -> frame
-    }
+    fun clamp(frame: Frame): Frame =
+        when {
+            isEmpty -> start
+            frame < start -> start
+            frame >= endExclusive -> endExclusive - 1
+            else -> frame
+        }
 
     /** Frames del rango como secuencia perezosa (no materializa rangos largos). */
-    fun frames(): Sequence<Frame> = generateSequence(start) { if (it + 1 < endExclusive) it + 1 else null }
-        .take(length)
+    fun frames(): Sequence<Frame> =
+        generateSequence(start) { if (it + 1 < endExclusive) it + 1 else null }
+            .take(length)
 
     companion object {
-        fun of(start: Int, length: Int): FrameRange {
+        fun of(
+            start: Int,
+            length: Int,
+        ): FrameRange {
             require(length >= 0) { "longitud negativa: $length" }
             return FrameRange(Frame(start), Frame(start + length))
         }
-        fun inclusive(start: Int, endInclusive: Int): FrameRange =
-            FrameRange(Frame(start), Frame(endInclusive + 1))
+
+        fun inclusive(
+            start: Int,
+            endInclusive: Int,
+        ): FrameRange = FrameRange(Frame(start), Frame(endInclusive + 1))
     }
 }
 
@@ -115,7 +168,10 @@ data class FrameRange(val start: Frame, val endExclusive: Frame) {
  * Frames por segundo como racional exacto (30000/1001 para 29.97, etc.).
  * Evita deriva de punto flotante al convertir frame <-> segundos/audio.
  */
-data class Fps(val numerator: Int, val denominator: Int = 1) {
+data class Fps(
+    val numerator: Int,
+    val denominator: Int = 1,
+) {
     init {
         require(numerator > 0 && denominator > 0) { "fps inválido: $numerator/$denominator" }
     }
@@ -126,11 +182,13 @@ data class Fps(val numerator: Int, val denominator: Int = 1) {
     fun frameToSeconds(frame: Frame): Double = frame.index * frameDurationSeconds
 
     /** Redondeo al frame más cercano; los empates van hacia +infinito. */
-    fun secondsToFrame(seconds: Double): Frame =
-        Frame(kotlin.math.floor(seconds * asDouble + 0.5).toInt())
+    fun secondsToFrame(seconds: Double): Frame = Frame(kotlin.math.floor(seconds * asDouble + 0.5).toInt())
 
     /** Muestra de audio exacta (racional) del inicio de un frame. */
-    fun frameToSample(frame: Frame, sampleRate: Int): Long {
+    fun frameToSample(
+        frame: Frame,
+        sampleRate: Int,
+    ): Long {
         require(sampleRate > 0) { "sampleRate inválido: $sampleRate" }
         // index * sampleRate * denominator / numerator, redondeo al más cercano.
         val num = frame.index.toLong() * sampleRate.toLong() * denominator.toLong()
@@ -140,8 +198,7 @@ data class Fps(val numerator: Int, val denominator: Int = 1) {
 
     fun durationSeconds(frames: Int): Double = frames * frameDurationSeconds
 
-    override fun toString(): String =
-        if (denominator == 1) "$numerator fps" else "$numerator/$denominator fps"
+    override fun toString(): String = if (denominator == 1) "$numerator fps" else "$numerator/$denominator fps"
 
     companion object {
         val FPS_24 = Fps(24)
@@ -156,10 +213,17 @@ data class Fps(val numerator: Int, val denominator: Int = 1) {
 }
 
 /** Resolución de salida de una composición. */
-data class Size(val width: Int, val height: Int) {
-    init { require(width > 0 && height > 0) { "tamaño inválido: ${width}x$height" } }
+data class Size(
+    val width: Int,
+    val height: Int,
+) {
+    init {
+        require(width > 0 && height > 0) { "tamaño inválido: ${width}x$height" }
+    }
+
     val aspect: Double get() = width.toDouble() / height.toDouble()
     val pixels: Long get() = width.toLong() * height.toLong()
+
     override fun toString(): String = "${width}x$height"
 
     companion object {

@@ -26,11 +26,11 @@ data class SubtitleParseResult(
 }
 
 object SrtFormat {
-
-    private val TIMING_PATTERN = Regex(
-        """(\d{1,2}:\d{2}:\d{2}[,.]\d{1,3}|\d{1,2}:\d{2}[,.]\d{1,3})\s*-->\s*""" +
-            """(\d{1,2}:\d{2}:\d{2}[,.]\d{1,3}|\d{1,2}:\d{2}[,.]\d{1,3})(.*)""",
-    )
+    private val TIMING_PATTERN =
+        Regex(
+            """(\d{1,2}:\d{2}:\d{2}[,.]\d{1,3}|\d{1,2}:\d{2}[,.]\d{1,3})\s*-->\s*""" +
+                """(\d{1,2}:\d{2}:\d{2}[,.]\d{1,3}|\d{1,2}:\d{2}[,.]\d{1,3})(.*)""",
+        )
 
     private val COORD_PATTERN = Regex("""X1:(\d+)\s+X2:(\d+)\s+Y1:(\d+)\s+Y2:(\d+)""")
 
@@ -47,7 +47,7 @@ object SrtFormat {
     ): SubtitleParseResult {
         val diagnostics = mutableListOf<ParseDiagnostic>()
         val cues = mutableListOf<SubtitleCue>()
-        val normalized = content.removePrefix("﻿").replace("\r\n", "\n").replace('\r', '\n')
+        val normalized = content.removePrefix("").replace("\r\n", "\n").replace('\r', '\n')
         val blocks = splitBlocks(normalized)
         var expectedIndex = 1
         for ((startLine, blockLines) in blocks) {
@@ -60,41 +60,52 @@ object SrtFormat {
                 cursor = 1
             }
             if (declaredIndex != null && declaredIndex != expectedIndex) {
-                diagnostics += ParseDiagnostic(
-                    startLine, "index-out-of-sequence",
-                    "expected $expectedIndex, found $declaredIndex",
-                )
+                diagnostics +=
+                    ParseDiagnostic(
+                        startLine,
+                        "index-out-of-sequence",
+                        "expected $expectedIndex, found $declaredIndex",
+                    )
             }
             expectedIndex++
             if (cursor >= blockLines.size) {
-                diagnostics += ParseDiagnostic(
-                    startLine, "missing-timing", "block has an index but no timing line",
-                )
+                diagnostics +=
+                    ParseDiagnostic(
+                        startLine,
+                        "missing-timing",
+                        "block has an index but no timing line",
+                    )
                 continue
             }
             val timingLine = blockLines[cursor].trim()
             val match = TIMING_PATTERN.matchEntire(timingLine)
             if (match == null) {
-                diagnostics += ParseDiagnostic(
-                    startLine + cursor, "bad-timing-line",
-                    "cannot parse timing: '$timingLine'",
-                )
+                diagnostics +=
+                    ParseDiagnostic(
+                        startLine + cursor,
+                        "bad-timing-line",
+                        "cannot parse timing: '$timingLine'",
+                    )
                 continue
             }
             val startMs = Timecodes.parse(match.groupValues[1])
             val endMs = Timecodes.parse(match.groupValues[2])
             if (startMs == null || endMs == null) {
-                diagnostics += ParseDiagnostic(
-                    startLine + cursor, "bad-timestamp",
-                    "cannot parse timestamps in '$timingLine'",
-                )
+                diagnostics +=
+                    ParseDiagnostic(
+                        startLine + cursor,
+                        "bad-timestamp",
+                        "cannot parse timestamps in '$timingLine'",
+                    )
                 continue
             }
             if (timingLine.contains('.') && !timingLine.contains(',')) {
-                diagnostics += ParseDiagnostic(
-                    startLine + cursor, "dot-milliseconds",
-                    "SRT timestamps should use ',' before milliseconds",
-                )
+                diagnostics +=
+                    ParseDiagnostic(
+                        startLine + cursor,
+                        "dot-milliseconds",
+                        "SRT timestamps should use ',' before milliseconds",
+                    )
             }
             val trailing = match.groupValues[3].trim()
             val settings = mutableMapOf<String, String>()
@@ -106,43 +117,57 @@ object SrtFormat {
                     settings["y1"] = coords.groupValues[3]
                     settings["y2"] = coords.groupValues[4]
                 } else {
-                    diagnostics += ParseDiagnostic(
-                        startLine + cursor, "trailing-timing-junk",
-                        "ignored '$trailing' after end time",
-                    )
+                    diagnostics +=
+                        ParseDiagnostic(
+                            startLine + cursor,
+                            "trailing-timing-junk",
+                            "ignored '$trailing' after end time",
+                        )
                 }
             }
             val textLines = blockLines.drop(cursor + 1)
             if (textLines.isEmpty()) {
-                diagnostics += ParseDiagnostic(
-                    startLine + cursor, "empty-cue-text", "cue has no text lines",
-                )
+                diagnostics +=
+                    ParseDiagnostic(
+                        startLine + cursor,
+                        "empty-cue-text",
+                        "cue has no text lines",
+                    )
                 continue
             }
             var text = textLines.joinToString("\n") { it.trimEnd() }
             var speaker: String? = null
             if (extractSpeakers) {
-                val speakerMatch = Regex("""^([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ0-9 ]{1,30}):\s*(.*)$""")
-                    .find(text.lineSequence().first())
+                val speakerMatch =
+                    Regex("""^([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ0-9 ]{1,30}):\s*(.*)$""")
+                        .find(text.lineSequence().first())
                 if (speakerMatch != null) {
-                    speaker = speakerMatch.groupValues[1].trim()
-                        .lowercase().replaceFirstChar { it.uppercase() }
+                    speaker =
+                        speakerMatch.groupValues[1]
+                            .trim()
+                            .lowercase()
+                            .replaceFirstChar { it.uppercase() }
                     val rest = text.lineSequence().drop(1).joinToString("\n")
                     text = speakerMatch.groupValues[2] +
                         if (rest.isEmpty()) "" else "\n$rest"
                 }
             }
             if (endMs < startMs) {
-                diagnostics += ParseDiagnostic(
-                    startLine + cursor, "end-before-start",
-                    "end ${Timecodes.formatSrt(endMs)} before start ${Timecodes.formatSrt(startMs)}; swapped",
-                )
+                diagnostics +=
+                    ParseDiagnostic(
+                        startLine + cursor,
+                        "end-before-start",
+                        "end ${Timecodes.formatSrt(endMs)} before start ${Timecodes.formatSrt(startMs)}; swapped",
+                    )
                 cues += SubtitleCue(endMs, startMs, text, speaker, settings = settings)
             } else {
                 if (endMs == startMs) {
-                    diagnostics += ParseDiagnostic(
-                        startLine + cursor, "zero-duration", "cue has zero duration",
-                    )
+                    diagnostics +=
+                        ParseDiagnostic(
+                            startLine + cursor,
+                            "zero-duration",
+                            "cue has zero duration",
+                        )
                 }
                 cues += SubtitleCue(startMs, endMs, text, speaker, settings = settings)
             }
@@ -189,15 +214,21 @@ object SrtFormat {
         val out = StringBuilder()
         track.cues.forEachIndexed { index, cue ->
             out.append(index + 1).append('\n')
-            out.append(Timecodes.formatSrt(cue.startMs))
+            out
+                .append(Timecodes.formatSrt(cue.startMs))
                 .append(" --> ")
                 .append(Timecodes.formatSrt(cue.endMs))
             val coords = listOf("x1", "x2", "y1", "y2").map { cue.settings[it] }
             if (coords.all { it != null }) {
-                out.append(" X1:").append(coords[0])
-                    .append(" X2:").append(coords[1])
-                    .append(" Y1:").append(coords[2])
-                    .append(" Y2:").append(coords[3])
+                out
+                    .append(" X1:")
+                    .append(coords[0])
+                    .append(" X2:")
+                    .append(coords[1])
+                    .append(" Y1:")
+                    .append(coords[2])
+                    .append(" Y2:")
+                    .append(coords[3])
             }
             out.append('\n')
             var text = cue.text

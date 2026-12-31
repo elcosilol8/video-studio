@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class LineBreakingTest {
-
     @Test
     fun `short text stays one line`() {
         assertEquals(listOf("Hola mundo"), LineBreaker.breakLines("Hola mundo", 42))
@@ -80,26 +79,32 @@ class LineBreakingTest {
     @Test
     fun `rebreak track to profile`() {
         val profile = LocaleProfiles.resolve(Locales.ES_AR)
-        val track = SubtitleTrack(
-            Locales.ES_AR,
-            listOf(
-                SubtitleCue(
-                    0, 4000,
-                    "Este es un subtítulo bastante largo que necesita dos líneas sí o sí",
+        val track =
+            SubtitleTrack(
+                Locales.ES_AR,
+                listOf(
+                    SubtitleCue(
+                        0,
+                        4000,
+                        "Este es un subtítulo bastante largo que necesita dos líneas sí o sí",
+                    ),
                 ),
-            ),
-        )
+            )
         val rebroken = LineBreaker.rebreakTrack(track, profile)
         assertEquals(2, rebroken.cues[0].lines.size)
     }
 }
 
 class ReadingSpeedQaTest {
-
-    private val rules = SubtitleRules(
-        maxCps = 20.0, maxLineChars = 42, maxLines = 2,
-        minCueMs = 833, maxCueMs = 7000, minGapMs = 80,
-    )
+    private val rules =
+        SubtitleRules(
+            maxCps = 20.0,
+            maxLineChars = 42,
+            maxLines = 2,
+            minCueMs = 833,
+            maxCueMs = 7000,
+            minGapMs = 80,
+        )
 
     @Test
     fun `required duration math`() {
@@ -109,21 +114,25 @@ class ReadingSpeedQaTest {
         assertEquals(20.0, ReadingSpeed.cps("a".repeat(40), 2000))
         val suggested = ReadingSpeed.suggestedDurationMs("Hola", rules)
         assertEquals(rules.minCueMs, suggested)
-        val capped = ReadingSpeed.suggestedDurationMs(
-            "a".repeat(400), rules, availableMs = 3000,
-        )
+        val capped =
+            ReadingSpeed.suggestedDurationMs(
+                "a".repeat(400),
+                rules,
+                availableMs = 3000,
+            )
         assertEquals(3000, capped)
     }
 
     @Test
     fun `clean track passes`() {
-        val track = SubtitleTrack(
-            Locales.ES_AR,
-            listOf(
-                SubtitleCue(0, 2000, "Hola mundo."),
-                SubtitleCue(2200, 4200, "Esto es una prueba."),
-            ),
-        )
+        val track =
+            SubtitleTrack(
+                Locales.ES_AR,
+                listOf(
+                    SubtitleCue(0, 2000, "Hola mundo."),
+                    SubtitleCue(2200, 4200, "Esto es una prueba."),
+                ),
+            )
         val report = ReadingSpeed.checkTrack(track, rules)
         assertTrue(report.isClean, report.issues.toString())
         assertTrue(report.passes)
@@ -131,21 +140,23 @@ class ReadingSpeedQaTest {
 
     @Test
     fun `qa catches timing and speed defects`() {
-        val track = SubtitleTrack(
-            Locales.ES_AR,
-            listOf(
-                // Too short and far too fast.
-                SubtitleCue(0, 400, "Este texto es demasiado largo para tan poco tiempo"),
-                // Overlaps the previous? No: gap ok, but line too long.
-                SubtitleCue(
-                    1000, 5000,
-                    "Una línea que supera claramente los cuarenta y dos caracteres",
+        val track =
+            SubtitleTrack(
+                Locales.ES_AR,
+                listOf(
+                    // Too short and far too fast.
+                    SubtitleCue(0, 400, "Este texto es demasiado largo para tan poco tiempo"),
+                    // Overlaps the previous? No: gap ok, but line too long.
+                    SubtitleCue(
+                        1000,
+                        5000,
+                        "Una línea que supera claramente los cuarenta y dos caracteres",
+                    ),
+                    // Overlap with previous and empty-ish.
+                    SubtitleCue(4500, 6000, "Solapado"),
+                    SubtitleCue(7000, 9000, "   "),
                 ),
-                // Overlap with previous and empty-ish.
-                SubtitleCue(4500, 6000, "Solapado"),
-                SubtitleCue(7000, 9000, "   "),
-            ),
-        )
+            )
         val report = ReadingSpeed.checkTrack(track, rules)
         val codes = report.issues.map { it.code }
         assertTrue("duration-too-short" in codes, codes.toString())
@@ -159,13 +170,14 @@ class ReadingSpeedQaTest {
 
     @Test
     fun `qa warnings for style issues`() {
-        val track = SubtitleTrack(
-            Locales.ES_AR,
-            listOf(
-                SubtitleCue(0, 3000, "Doble  espacio y puntos..."),
-                SubtitleCue(3050, 6000, "Gap chico"),
-            ),
-        )
+        val track =
+            SubtitleTrack(
+                Locales.ES_AR,
+                listOf(
+                    SubtitleCue(0, 3000, "Doble  espacio y puntos..."),
+                    SubtitleCue(3050, 6000, "Gap chico"),
+                ),
+            )
         val report = ReadingSpeed.checkTrack(track, rules)
         val codes = report.warnings.map { it.code }
         assertTrue("double-space" in codes, codes.toString())
@@ -185,16 +197,18 @@ class ReadingSpeedQaTest {
     @Test
     fun `auto fix rebreaks extends and deoverlaps`() {
         val profile = LocaleProfiles.resolve(Locales.ES_AR)
-        val track = SubtitleTrack(
-            Locales.ES_AR,
-            listOf(
-                SubtitleCue(
-                    0, 1200,
-                    "Este es un subtítulo bastante largo que necesita dos líneas",
+        val track =
+            SubtitleTrack(
+                Locales.ES_AR,
+                listOf(
+                    SubtitleCue(
+                        0,
+                        1200,
+                        "Este es un subtítulo bastante largo que necesita dos líneas",
+                    ),
+                    SubtitleCue(1100, 4000, "Segundo cue solapado"),
                 ),
-                SubtitleCue(1100, 4000, "Segundo cue solapado"),
-            ),
-        )
+            )
         val (fixed, report) = ReadingSpeed.autoFix(track, profile)
         assertTrue(fixed.overlaps().isEmpty())
         assertEquals(2, fixed.cues[0].lines.size)
@@ -204,7 +218,6 @@ class ReadingSpeedQaTest {
 }
 
 class CaptionStylingTest {
-
     @Test
     fun `colour parsing and rendering`() {
         assertEquals(Rgba(255, 0, 0), Rgba.parse("#f00"))
@@ -249,11 +262,12 @@ class CaptionStylingTest {
         assertEquals(24.0, style.fontSizeForHeight(540))
         assertEquals(96.0, style.scaleForHeight(2160).fontSizePx)
         assertTrue(CaptionStyle.HIGH_CONTRAST.contrastRatio() > 7.0)
-        val readable = CaptionStyle(
-            name = "Bad",
-            textColor = Rgba(210, 210, 210),
-            backgroundColor = Rgba.WHITE,
-        ).ensureReadable()
+        val readable =
+            CaptionStyle(
+                name = "Bad",
+                textColor = Rgba(210, 210, 210),
+                backgroundColor = Rgba.WHITE,
+            ).ensureReadable()
         assertTrue(readable.contrastRatio() >= 4.5)
     }
 

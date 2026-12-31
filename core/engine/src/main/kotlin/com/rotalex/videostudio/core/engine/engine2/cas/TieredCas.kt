@@ -49,14 +49,18 @@ class TieredCasStore(
     private val cold: CasStore,
     private val policy: TierPolicy,
 ) : CasStore {
-
     private var promotions: Long = 0
     private var demotions: Long = 0
     private var hotHits: Long = 0
     private var coldHits: Long = 0
     private var misses: Long = 0
 
-    override fun put(key: CasKeyV2, bytes: ByteArray, now: LogicalTime, tags: Set<String>): Outcome<CasPutResult> {
+    override fun put(
+        key: CasKeyV2,
+        bytes: ByteArray,
+        now: LogicalTime,
+        tags: Set<String>,
+    ): Outcome<CasPutResult> {
         // Always write cold first: cold is the durable record. Hot is a cache.
         val coldResult = cold.put(key, bytes, now, tags)
         if (coldResult is Outcome.Err) return coldResult
@@ -67,7 +71,10 @@ class TieredCasStore(
         return coldResult
     }
 
-    override fun get(key: CasKeyV2, now: LogicalTime): Outcome<ByteArray> {
+    override fun get(
+        key: CasKeyV2,
+        now: LogicalTime,
+    ): Outcome<ByteArray> {
         val hotResult = hot.get(key, now)
         if (hotResult is Outcome.Ok) {
             hotHits++
@@ -92,13 +99,11 @@ class TieredCasStore(
         return Outcome.err(CasMiss(key.shortRef()))
     }
 
-    override fun peekMeta(key: CasKeyV2): CasEntryMeta? =
-        hot.peekMeta(key) ?: cold.peekMeta(key)
+    override fun peekMeta(key: CasKeyV2): CasEntryMeta? = hot.peekMeta(key) ?: cold.peekMeta(key)
 
     override fun contains(key: CasKeyV2): Boolean = hot.contains(key) || cold.contains(key)
 
-    override fun acquire(key: CasKeyV2): Outcome<CasEntryMeta> =
-        if (hot.contains(key)) hot.acquire(key) else cold.acquire(key)
+    override fun acquire(key: CasKeyV2): Outcome<CasEntryMeta> = if (hot.contains(key)) hot.acquire(key) else cold.acquire(key)
 
     override fun release(key: CasKeyV2): Outcome<CasEntryMeta> =
         if (hot.peekMeta(key)?.isReferenced == true) hot.release(key) else cold.release(key)
@@ -132,12 +137,23 @@ class TieredCasStore(
         return CasStats(
             entries = metas.size,
             totalBytes = metas.sumOf { it.sizeBytes },
-            byAccount = metas.groupBy { it.key.components.account.value }
-                .mapValues { (_, v) -> v.sumOf { it.sizeBytes } }.toSortedMap(),
-            byDensityBucket = metas.groupBy { it.key.components.density.bucket() }
-                .mapValues { (_, v) -> v.sumOf { it.sizeBytes } }.toSortedMap(),
-            byKind = metas.groupBy { it.key.components.kind.code }
-                .mapValues { (_, v) -> v.sumOf { it.sizeBytes } }.toSortedMap(),
+            byAccount =
+                metas
+                    .groupBy { it.key.components.account.value }
+                    .mapValues { (_, v) -> v.sumOf { it.sizeBytes } }
+                    .toSortedMap(),
+            byDensityBucket =
+                metas
+                    .groupBy {
+                        it.key.components.density
+                            .bucket()
+                    }.mapValues { (_, v) -> v.sumOf { it.sizeBytes } }
+                    .toSortedMap(),
+            byKind =
+                metas
+                    .groupBy { it.key.components.kind.code }
+                    .mapValues { (_, v) -> v.sumOf { it.sizeBytes } }
+                    .toSortedMap(),
             pinnedEntries = metas.count { it.isPinned },
             referencedEntries = metas.count { it.isReferenced },
         )
@@ -147,10 +163,15 @@ class TieredCasStore(
         val hotStats = hot.stats()
         val coldStats = cold.stats()
         return TierStats(
-            hotEntries = hotStats.entries, hotBytes = hotStats.totalBytes,
-            coldEntries = coldStats.entries, coldBytes = coldStats.totalBytes,
-            promotions = promotions, demotions = demotions,
-            hotHits = hotHits, coldHits = coldHits, misses = misses,
+            hotEntries = hotStats.entries,
+            hotBytes = hotStats.totalBytes,
+            coldEntries = coldStats.entries,
+            coldBytes = coldStats.totalBytes,
+            promotions = promotions,
+            demotions = demotions,
+            hotHits = hotHits,
+            coldHits = coldHits,
+            misses = misses,
         )
     }
 
@@ -158,12 +179,17 @@ class TieredCasStore(
      * Evict least-recently-used unpinned/unreferenced hot entries until
      * [neededBytes] fits. Cold copies remain; demotion never loses data.
      */
-    private fun makeRoom(neededBytes: Long, now: LogicalTime) {
+    private fun makeRoom(
+        neededBytes: Long,
+        now: LogicalTime,
+    ) {
         var hotBytes = hot.stats().totalBytes
         if (hotBytes + neededBytes <= policy.hotMaxBytes) return
-        val candidates = hot.list()
-            .filter { !it.isPinned && !it.isReferenced }
-            .sortedWith(compareBy({ it.lastAccessAt.millis }, { it.key.digest }))
+        val candidates =
+            hot
+                .list()
+                .filter { !it.isPinned && !it.isReferenced }
+                .sortedWith(compareBy({ it.lastAccessAt.millis }, { it.key.digest }))
         for (candidate in candidates) {
             if (hotBytes + neededBytes <= policy.hotMaxBytes) break
             if (hot.remove(candidate.key).isOk) {

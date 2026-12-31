@@ -4,9 +4,10 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class ExpressionTest {
-
-    private fun eval(src: String, env: ExprEnv = ExprEnv.EMPTY): Double =
-        ExprParser.parse(src).eval(env)
+    private fun eval(
+        src: String,
+        env: ExprEnv = ExprEnv.EMPTY,
+    ): Double = ExprParser.parse(src).eval(env)
 
     @Test fun `aritmetica y precedencia`() {
         assertEquals(7.0, eval("1 + 2 * 3"), 1e-12)

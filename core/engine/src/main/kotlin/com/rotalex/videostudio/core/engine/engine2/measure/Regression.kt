@@ -58,7 +58,7 @@ object Regression {
                 MeasurementInvalid(
                     "baseline '${baseline.name}' invalid: ${baseline.invalidReasons()}",
                     mapOf("side" to "baseline"),
-                )
+                ),
             )
         }
         if (!candidate.isValid) {
@@ -66,7 +66,7 @@ object Regression {
                 MeasurementInvalid(
                     "candidate '${candidate.name}' invalid: ${candidate.invalidReasons()}",
                     mapOf("side" to "candidate"),
-                )
+                ),
             )
         }
         val diffs = baseline.fingerprint.comparabilityDiff(candidate.fingerprint)
@@ -75,7 +75,7 @@ object Regression {
                 MeasurementInvalid(
                     "environments not comparable: ${diffs.joinToString("; ")}",
                     mapOf("diffs" to diffs.joinToString("|")),
-                )
+                ),
             )
         }
         val baseDurations = baseline.measured.map { it.durationMillis }
@@ -89,23 +89,30 @@ object Regression {
         val delta = Stats.cliffsDelta(candDurations, baseDurations)
         val significant = abs(z) >= policy.minAbsZ && abs(delta) >= policy.minAbsCliffsDelta
         val material = abs(shift) >= policy.minMedianShiftFraction
-        val (verdict, explanation) = when {
-            !material && !significant ->
-                Verdict.NO_CHANGE to "shift below noise threshold and not significant"
-            !material && significant ->
-                Verdict.NO_CHANGE to "statistically detectable but below materiality threshold"
-            material && !significant ->
-                Verdict.INCONCLUSIVE to "median shift is material but evidence is weak; collect more samples"
-            shift < 0 -> Verdict.IMPROVEMENT to "material and significant improvement"
-            else -> Verdict.REGRESSION to "material and significant regression"
-        }
+        val (verdict, explanation) =
+            when {
+                !material && !significant ->
+                    Verdict.NO_CHANGE to "shift below noise threshold and not significant"
+                !material && significant ->
+                    Verdict.NO_CHANGE to "statistically detectable but below materiality threshold"
+                material && !significant ->
+                    Verdict.INCONCLUSIVE to "median shift is material but evidence is weak; collect more samples"
+                shift < 0 -> Verdict.IMPROVEMENT to "material and significant improvement"
+                else -> Verdict.REGRESSION to "material and significant regression"
+            }
         return Outcome.ok(
             Comparison(
-                baselineName = baseline.name, candidateName = candidate.name,
-                baselineMedianMillis = baseMedian, candidateMedianMillis = candMedian,
-                medianShiftFraction = shift, speedup = speedup,
-                zScore = z, cliffsDelta = delta, verdict = verdict, explanation = explanation,
-            )
+                baselineName = baseline.name,
+                candidateName = candidate.name,
+                baselineMedianMillis = baseMedian,
+                candidateMedianMillis = candMedian,
+                medianShiftFraction = shift,
+                speedup = speedup,
+                zScore = z,
+                cliffsDelta = delta,
+                verdict = verdict,
+                explanation = explanation,
+            ),
         )
     }
 }
@@ -124,8 +131,10 @@ data class Baseline(
     fun checkCandidate(candidate: Measurement): List<String> {
         val problems = mutableListOf<String>()
         if (!candidate.isValid) problems += "candidate invalid: ${candidate.invalidReasons()}"
-        problems += fingerprint.comparabilityDiff(candidate.fingerprint)
-            .map { "environment changed: $it" }
+        problems +=
+            fingerprint
+                .comparabilityDiff(candidate.fingerprint)
+                .map { "environment changed: $it" }
         return problems
     }
 
@@ -153,11 +162,21 @@ data class BenchPlan(
     }
 
     enum class Side { A, B }
-    data class Step(val round: Int, val side: Side, val warmup: Boolean)
+
+    data class Step(
+        val round: Int,
+        val side: Side,
+        val warmup: Boolean,
+    )
 
     fun steps(): List<Step> {
         val out = mutableListOf<Step>()
-        fun addRounds(rounds: Int, warmup: Boolean, startRound: Int) {
+
+        fun addRounds(
+            rounds: Int,
+            warmup: Boolean,
+            startRound: Int,
+        ) {
             for (r in 0 until rounds) {
                 if (interleave) {
                     // Alternate which side goes first each round (AB, BA, AB...)

@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class NumberFormatTest {
-
     private val esAr = LocaleProfiles.resolve(Locales.ES_AR)
     private val enUs = LocaleProfiles.resolve(Locales.EN_US)
     private val de = LocaleProfiles.resolve(Locales.DE)
@@ -100,7 +99,6 @@ class NumberFormatTest {
 }
 
 class DateFormatTest {
-
     private val esAr = LocaleProfiles.resolve(Locales.ES_AR)
     private val enUs = LocaleProfiles.resolve(Locales.EN_US)
     private val date = CivilDateTime(2026, 12, 30, 15, 4, 5)
@@ -122,9 +120,10 @@ class DateFormatTest {
     @Test
     fun `epoch round trip`() {
         assertEquals(0L, CivilDateTime.daysSinceEpoch(1970, 1, 1))
-        val roundTrip = CivilDateTime.fromDaysSinceEpoch(
-            CivilDateTime.daysSinceEpoch(2026, 12, 30),
-        )
+        val roundTrip =
+            CivilDateTime.fromDaysSinceEpoch(
+                CivilDateTime.daysSinceEpoch(2026, 12, 30),
+            )
         assertEquals(CivilDateTime(2026, 12, 30), roundTrip)
         assertEquals(
             CivilDateTime(2027, 1, 1),
@@ -226,7 +225,6 @@ class DateFormatTest {
 }
 
 class MessageFormatTest {
-
     @Test
     fun `plain arguments`() {
         assertEquals(
@@ -262,8 +260,9 @@ class MessageFormatTest {
 
     @Test
     fun `plural offset`() {
-        val pattern = "{count, plural, offset:1 =0 {Nadie} =1 {Solo vos} " +
-            "one {Vos y # más} other {Vos y # más}}"
+        val pattern =
+            "{count, plural, offset:1 =0 {Nadie} =1 {Solo vos} " +
+                "one {Vos y # más} other {Vos y # más}}"
         assertEquals(
             "Nadie",
             MessageFormatter.format(pattern, Locales.ES_AR, mapOf("count" to 0)),
@@ -280,7 +279,8 @@ class MessageFormatTest {
         assertEquals(
             "Ella publicó",
             MessageFormatter.format(
-                pattern, Locales.ES_AR,
+                pattern,
+                Locales.ES_AR,
                 mapOf("gender" to GrammaticalGender.FEMININE),
             ),
         )
@@ -296,20 +296,23 @@ class MessageFormatTest {
 
     @Test
     fun `nested plural inside select`() {
-        val pattern = "{gender, select, " +
-            "feminine {{count, plural, one {Ella tiene # video} other {Ella tiene # videos}}} " +
-            "other {{count, plural, one {Tiene # video} other {Tiene # videos}}}}"
+        val pattern =
+            "{gender, select, " +
+                "feminine {{count, plural, one {Ella tiene # video} other {Ella tiene # videos}}} " +
+                "other {{count, plural, one {Tiene # video} other {Tiene # videos}}}}"
         assertEquals(
             "Ella tiene 3 videos",
             MessageFormatter.format(
-                pattern, Locales.ES_AR,
+                pattern,
+                Locales.ES_AR,
                 mapOf("gender" to "feminine", "count" to 3),
             ),
         )
         assertEquals(
             "Tiene 1 video",
             MessageFormatter.format(
-                pattern, Locales.ES_AR,
+                pattern,
+                Locales.ES_AR,
                 mapOf("gender" to "other", "count" to 1),
             ),
         )
@@ -320,19 +323,24 @@ class MessageFormatTest {
         assertEquals(
             "1.234,50 €",
             MessageFormatter.format(
-                "{price, number, currency:EUR}", Locales.ES_AR, mapOf("price" to 1234.5),
+                "{price, number, currency:EUR}",
+                Locales.ES_AR,
+                mapOf("price" to 1234.5),
             ),
         )
         assertEquals(
             "50 %",
             MessageFormatter.format(
-                "{ratio, number, percent}", Locales.ES_AR, mapOf("ratio" to 0.5),
+                "{ratio, number, percent}",
+                Locales.ES_AR,
+                mapOf("ratio" to 0.5),
             ),
         )
         assertEquals(
             "30/12/2026",
             MessageFormatter.format(
-                "{day, date, short}", Locales.ES_AR,
+                "{day, date, short}",
+                Locales.ES_AR,
                 mapOf("day" to CivilDateTime(2026, 12, 30)),
             ),
         )
@@ -340,7 +348,8 @@ class MessageFormatTest {
             "1st",
             MessageFormatter.format(
                 "{n, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}",
-                Locales.EN_US, mapOf("n" to 1),
+                Locales.EN_US,
+                mapOf("n" to 1),
             ),
         )
     }
@@ -350,7 +359,9 @@ class MessageFormatTest {
         assertEquals(
             "l'video {count}",
             MessageFormatter.format(
-                "l''video '{count}'", Locales.FR, mapOf("count" to 3),
+                "l''video '{count}'",
+                Locales.FR,
+                mapOf("count" to 3),
             ),
         )
         assertEquals(
@@ -366,16 +377,18 @@ class MessageFormatTest {
         assertFalse(MessageFormatter.isValid("Hola {name"))
         assertFalse(MessageFormatter.isValid("Hola }"))
         assertTrue(MessageFormatter.isValid("Hola {name}"))
-        val error = assertThrows(MessageFormatException::class.java) {
-            MessageFormatter.parse("{count, plural, one {x}}")
-        }
+        val error =
+            assertThrows(MessageFormatException::class.java) {
+                MessageFormatter.parse("{count, plural, one {x}}")
+            }
         assertTrue(error.position >= 0)
     }
 
     @Test
     fun `placeholder and branch extraction`() {
-        val pattern = "{gender, select, feminine {{count, plural, one {#} other {#}}} " +
-            "other {{count, plural, one {#} other {#}}}} {name}"
+        val pattern =
+            "{gender, select, feminine {{count, plural, one {#} other {#}}} " +
+                "other {{count, plural, one {#} other {#}}}} {name}"
         assertEquals(setOf("count", "gender", "name"), MessageFormatter.placeholders(pattern))
         assertEquals(
             setOf(PluralCategory.ONE, PluralCategory.OTHER),
@@ -389,24 +402,23 @@ class MessageFormatTest {
 }
 
 class StringCatalogTest {
-
-    private fun catalog(): StringCatalog = StringCatalog.Builder(Locales.ES_AR)
-        .entry(
-            "home.title",
-            "es-AR" to "Inicio",
-            "es" to "Inicio",
-            "en" to "Home",
-            "pt-BR" to "Início",
-        )
-        .entry(
-            "videos.count",
-            "es" to "{count, plural, one {# video} other {# videos}}",
-            "en" to "{count, plural, one {# video} other {# videos}}",
-            "ru" to "{count, plural, one {# видео} few {# видео} " +
-                "many {# видео} other {# видео}}",
-        )
-        .entry("only.spanish", "es" to "Solo en español")
-        .build()
+    private fun catalog(): StringCatalog =
+        StringCatalog
+            .Builder(Locales.ES_AR)
+            .entry(
+                "home.title",
+                "es-AR" to "Inicio",
+                "es" to "Inicio",
+                "en" to "Home",
+                "pt-BR" to "Início",
+            ).entry(
+                "videos.count",
+                "es" to "{count, plural, one {# video} other {# videos}}",
+                "en" to "{count, plural, one {# video} other {# videos}}",
+                "ru" to "{count, plural, one {# видео} few {# видео} " +
+                    "many {# видео} other {# видео}}",
+            ).entry("only.spanish", "es" to "Solo en español")
+            .build()
 
     @Test
     fun `resolution with fallback to default`() {
@@ -448,16 +460,17 @@ class StringCatalogTest {
 
     @Test
     fun `validation catches defects`() {
-        val broken = StringCatalog.Builder(Locales.ES)
-            .entry(
-                "a.b",
-                "es" to "{count, plural, one {# cosa} other {# cosas}}",
-                // Russian missing few/many branches and placeholder renamed.
-                "ru" to "{total, plural, one {# вещь} other {# вещей}}",
-                "en" to "{count, plural, one {# thing} other {# things}}",
-            )
-            .entry("c.d", "en" to "Only English")
-            .build()
+        val broken =
+            StringCatalog
+                .Builder(Locales.ES)
+                .entry(
+                    "a.b",
+                    "es" to "{count, plural, one {# cosa} other {# cosas}}",
+                    // Russian missing few/many branches and placeholder renamed.
+                    "ru" to "{total, plural, one {# вещь} other {# вещей}}",
+                    "en" to "{count, plural, one {# thing} other {# things}}",
+                ).entry("c.d", "en" to "Only English")
+                .build()
         val issues = broken.validate(requiredLocales = listOf(Locales.RU))
         val codes = issues.map { it.code }
         assertTrue("plural-branches-missing" in codes, codes.toString())
@@ -470,9 +483,11 @@ class StringCatalogTest {
 
     @Test
     fun `identical to default is a warning`() {
-        val catalog = StringCatalog.Builder(Locales.ES)
-            .entry("brand.name", "es" to "video-studio", "en" to "video-studio")
-            .build()
+        val catalog =
+            StringCatalog
+                .Builder(Locales.ES)
+                .entry("brand.name", "es" to "video-studio", "en" to "video-studio")
+                .build()
         assertEquals(listOf("brand.name"), catalog.identicalToDefault(Locales.EN))
         val issues = catalog.validate()
         assertTrue(issues.any { it.code == "identical-to-default" })
@@ -482,10 +497,12 @@ class StringCatalogTest {
     @Test
     fun `merge and subset`() {
         val base = catalog()
-        val overlay = StringCatalog.Builder(Locales.ES_AR)
-            .entry("home.title", "fr" to "Accueil")
-            .entry("new.key", "es" to "Nuevo")
-            .build()
+        val overlay =
+            StringCatalog
+                .Builder(Locales.ES_AR)
+                .entry("home.title", "fr" to "Accueil")
+                .entry("new.key", "es" to "Nuevo")
+                .build()
         val merged = base.merge(overlay)
         assertEquals("Accueil", merged.format("home.title", Locales.FR))
         assertEquals("Home", merged.format("home.title", Locales.EN))
@@ -501,10 +518,11 @@ class StringCatalogTest {
         val parsed = StringCatalog.fromProperties(text, Locales.EN)
         assertTrue(parsed.skippedLines.isEmpty())
         assertEquals("Home", parsed.catalog.format("home.title", Locales.EN))
-        val messy = StringCatalog.fromProperties(
-            "# comment\ngood.key=Value\nbroken line\nBad Key=X\n",
-            Locales.EN,
-        )
+        val messy =
+            StringCatalog.fromProperties(
+                "# comment\ngood.key=Value\nbroken line\nBad Key=X\n",
+                Locales.EN,
+            )
         assertEquals(1, messy.catalog.size)
         assertEquals(2, messy.skippedLines.size)
     }
@@ -517,19 +535,21 @@ class StringCatalogTest {
         assertTrue(pseudo.contains("{name}"))
         assertTrue(pseudo.contains("Hólá"))
         val pseudoCatalog = PseudoLocalizer.pseudoCatalog(catalog())
-        val rendered = pseudoCatalog.format(
-            "home.title",
-            LanguageTag.parse("qps-ploc"),
-        )
+        val rendered =
+            pseudoCatalog.format(
+                "home.title",
+                LanguageTag.parse("qps-ploc"),
+            )
         assertTrue(rendered.startsWith("["))
     }
 
     @Test
     fun `visible length uses longest branch`() {
         val catalog = catalog()
-        val length = catalog.visibleLength(
-            "{count, plural, one {# video} other {# videos publicados}}",
-        )
+        val length =
+            catalog.visibleLength(
+                "{count, plural, one {# video} other {# videos publicados}}",
+            )
         assertTrue(length >= " videos publicados".length)
     }
 }

@@ -1,15 +1,18 @@
 package com.rotalex.videostudio.core.engine.character
 
+import com.rotalex.videostudio.core.engine.scene.pull.*
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
-import com.rotalex.videostudio.core.engine.scene.pull.*
 
 class RenderTest {
     private val roi = Roi(0, 0, 256, 256)
 
-    private fun evaluator(visemes: VisemeTrack? = null) = CharacterEvaluator(
-        rig = Rig.humanoid(), basePose = HumanoidPoses.idle, visemes = visemes,
-    )
+    private fun evaluator(visemes: VisemeTrack? = null) =
+        CharacterEvaluator(
+            rig = Rig.humanoid(),
+            basePose = HumanoidPoses.idle,
+            visemes = visemes,
+        )
 
     @Test fun `render dibuja personaje sobre fondo y es determinista`() {
         val renderer = CharacterRenderer()
@@ -23,24 +26,36 @@ class RenderTest {
 
     @Test fun `boca abierta cambia pixeles`() {
         val renderer = CharacterRenderer()
-        val closed = renderer.render(
-            evaluator(VisemeTrack(listOf(VisemeEvent(0.0, Viseme.MBP)))).evaluate(0.0), roi)
-        val open = renderer.render(
-            evaluator(VisemeTrack(listOf(VisemeEvent(0.0, Viseme.A)))).evaluate(0.0), roi)
+        val closed =
+            renderer.render(
+                evaluator(VisemeTrack(listOf(VisemeEvent(0.0, Viseme.MBP)))).evaluate(0.0),
+                roi,
+            )
+        val open =
+            renderer.render(
+                evaluator(VisemeTrack(listOf(VisemeEvent(0.0, Viseme.A)))).evaluate(0.0),
+                roi,
+            )
         assertNotEquals(closed, open)
     }
 
     @Test fun `nodo character en grafo pull entra al CAS`() {
-        val graph = Graph(listOf(
-            NodeDef(NodeId("personaje"), "character", params = mapOf("timeOffset" to "0.0")),
-            NodeDef(NodeId("salida"), "composite", mapOf("fg" to NodeId("personaje"))),
-        ))
+        val graph =
+            Graph(
+                listOf(
+                    NodeDef(NodeId("personaje"), "character", params = mapOf("timeOffset" to "0.0")),
+                    NodeDef(NodeId("salida"), "composite", mapOf("fg" to NodeId("personaje"))),
+                ),
+            )
         val charFn = characterNodeFn(evaluator())
-        val ev = PullEvaluator(graph, MemoryImageCache(imageCas(64_000_000)), roi) {
-            node, inputs, frame, r, ctx ->
-            if (node.kind == "character") charFn(node, inputs, frame, r, ctx)
-            else inputs.getValue("fg")
-        }
+        val ev =
+            PullEvaluator(graph, MemoryImageCache(imageCas(64_000_000)), roi) { node, inputs, frame, r, ctx ->
+                if (node.kind == "character") {
+                    charFn(node, inputs, frame, r, ctx)
+                } else {
+                    inputs.getValue("fg")
+                }
+            }
         val ctx = EvalContext("cuenta-1")
         val a = ev.pull(NodeId("salida"), 30, roi, ctx)
         val computed = ev.stats.computed

@@ -10,7 +10,9 @@ import kotlin.math.abs
  */
 
 /** SplitMix64: tiny, fast, well-distributed; identical on every platform. */
-class SeededRandom(seed: Long) {
+class SeededRandom(
+    seed: Long,
+) {
     private var state: Long = seed
 
     fun nextLong(): Long {
@@ -31,7 +33,10 @@ class SeededRandom(seed: Long) {
         }
     }
 
-    fun nextInt(from: Int, until: Int): Int {
+    fun nextInt(
+        from: Int,
+        until: Int,
+    ): Int {
         require(until > from) { "empty range $from..$until" }
         return from + nextInt(until - from)
     }
@@ -45,7 +50,10 @@ class SeededRandom(seed: Long) {
     }
 
     /** Approximately normal via Box-Muller; deterministic given the seed. */
-    fun nextGaussian(mean: Double = 0.0, stdDev: Double = 1.0): Double {
+    fun nextGaussian(
+        mean: Double = 0.0,
+        stdDev: Double = 1.0,
+    ): Double {
         require(stdDev >= 0.0) { "stdDev must not be negative" }
         var u1 = nextDouble()
         if (u1 <= 0.0) u1 = Double.MIN_VALUE
@@ -56,7 +64,10 @@ class SeededRandom(seed: Long) {
     }
 
     /** Beta(alpha, beta) sample via gamma draws; used by Thompson sampling. */
-    fun nextBeta(alpha: Double, beta: Double): Double {
+    fun nextBeta(
+        alpha: Double,
+        beta: Double,
+    ): Double {
         require(alpha > 0.0 && beta > 0.0) { "beta parameters must be positive" }
         val x = nextGamma(alpha)
         val y = nextGamma(beta)
@@ -126,8 +137,7 @@ class SeededRandom(seed: Long) {
         private const val MIX_B: Long = -7723592293110705685L
 
         /** Seed derived from stable string parts, e.g. account + video + platform. */
-        fun fromParts(vararg parts: String): SeededRandom =
-            SeededRandom(StableHash.fnv1a64(parts.joinToString("")))
+        fun fromParts(vararg parts: String): SeededRandom = SeededRandom(StableHash.fnv1a64(parts.joinToString("")))
     }
 }
 
@@ -161,90 +171,101 @@ object StableHash {
     }
 
     /** Uniform bucket in [0, buckets) for experiment assignment. */
-    fun bucket(key: String, buckets: Int): Int {
+    fun bucket(
+        key: String,
+        buckets: Int,
+    ): Int {
         require(buckets > 0) { "buckets must be positive" }
         val mixed = avalanche(fnv1a64(key)) and Long.MAX_VALUE
         return (mixed % buckets).toInt()
     }
 
     /** Uniform double in [0, 1) derived from a key; stable assignment score. */
-    fun unitInterval(key: String): Double =
-        ((avalanche(fnv1a64(key)) ushr 11).toDouble()) / (1L shl 53).toDouble()
+    fun unitInterval(key: String): Double = ((avalanche(fnv1a64(key)) ushr 11).toDouble()) / (1L shl 53).toDouble()
 
-    fun hex64(value: Long): String =
-        value.toULong().toString(16).padStart(16, '0')
+    fun hex64(value: Long): String = value.toULong().toString(16).padStart(16, '0')
 
-    fun shortCode(text: String, length: Int = 8): String {
+    fun shortCode(
+        text: String,
+        length: Int = 8,
+    ): String {
         require(length in 1..16) { "length out of range: $length" }
         return hex64(avalanche(fnv1a64(text))).take(length)
     }
 }
 
-private val DIACRITICS: Map<Char, Char> = buildMap {
-    val groups = mapOf(
-        'a' to "àáâãäåāăąǎȁȃạảấầẩẫậắằẳẵặ",
-        'e' to "èéêëēĕėęěȅȇẹẻẽếềểễệ",
-        'i' to "ìíîïĩīĭįıǐȉȋịỉ",
-        'o' to "òóôõöøōŏőǒȍȏọỏốồổỗộớờởỡợơ",
-        'u' to "ùúûüũūŭůűųǔȕȗụủứừửữựư",
-        'y' to "ýÿŷỳỵỷỹ",
-        'n' to "ñńņňŉǹńṇṉṋ",
-        'c' to "çćĉċč",
-        's' to "śŝşšș",
-        'z' to "źżž",
-        'r' to "ŕŗř",
-        'l' to "ĺļľŀł",
-        'd' to "ďđð",
-        't' to "ţťŧț",
-        'g' to "ĝğġģ",
-        'h' to "ĥħ",
-        'j' to "ĵ",
-        'k' to "ķ",
-        'b' to "ḃḅ",
-        'm' to "ḿṁṃ",
-        'p' to "ṕṗ",
-        'f' to "ḟ",
-        'w' to "ŵẁẃẅ",
-        'x' to "ẋẍ",
-        'v' to "ṽṿ",
-    )
-    for ((base, variants) in groups) {
-        for (variant in variants) {
-            put(variant, base)
-            put(variant.uppercaseChar(), base.uppercaseChar())
-        }
-    }
-    put('ß', 's')
-    put('æ', 'a')
-    put('Æ', 'A')
-    put('œ', 'o')
-    put('Œ', 'O')
-}
-
-/** Strips diacritics for slugs, hashtag normalisation and search keys. */
-fun foldDiacritics(text: String): String = buildString(text.length) {
-    for (char in text) append(DIACRITICS[char] ?: char)
-}
-
-/** URL/file-safe slug: folded, lowercased, non-alphanumerics become dashes. */
-fun slugify(text: String, maxLength: Int = 64): String {
-    require(maxLength > 0) { "maxLength must be positive" }
-    val folded = foldDiacritics(text).lowercase()
-    val slug = buildString {
-        var lastWasDash = true // suppresses a leading dash
-        for (char in folded) {
-            when {
-                char.isLetterOrDigit() -> {
-                    append(char)
-                    lastWasDash = false
-                }
-                !lastWasDash -> {
-                    append('-')
-                    lastWasDash = true
-                }
+private val DIACRITICS: Map<Char, Char> =
+    buildMap {
+        val groups =
+            mapOf(
+                'a' to "àáâãäåāăąǎȁȃạảấầẩẫậắằẳẵặ",
+                'e' to "èéêëēĕėęěȅȇẹẻẽếềểễệ",
+                'i' to "ìíîïĩīĭįıǐȉȋịỉ",
+                'o' to "òóôõöøōŏőǒȍȏọỏốồổỗộớờởỡợơ",
+                'u' to "ùúûüũūŭůűųǔȕȗụủứừửữựư",
+                'y' to "ýÿŷỳỵỷỹ",
+                'n' to "ñńņňŉǹńṇṉṋ",
+                'c' to "çćĉċč",
+                's' to "śŝşšș",
+                'z' to "źżž",
+                'r' to "ŕŗř",
+                'l' to "ĺļľŀł",
+                'd' to "ďđð",
+                't' to "ţťŧț",
+                'g' to "ĝğġģ",
+                'h' to "ĥħ",
+                'j' to "ĵ",
+                'k' to "ķ",
+                'b' to "ḃḅ",
+                'm' to "ḿṁṃ",
+                'p' to "ṕṗ",
+                'f' to "ḟ",
+                'w' to "ŵẁẃẅ",
+                'x' to "ẋẍ",
+                'v' to "ṽṿ",
+            )
+        for ((base, variants) in groups) {
+            for (variant in variants) {
+                put(variant, base)
+                put(variant.uppercaseChar(), base.uppercaseChar())
             }
         }
-    }.trim('-')
+        put('ß', 's')
+        put('æ', 'a')
+        put('Æ', 'A')
+        put('œ', 'o')
+        put('Œ', 'O')
+    }
+
+/** Strips diacritics for slugs, hashtag normalisation and search keys. */
+fun foldDiacritics(text: String): String =
+    buildString(text.length) {
+        for (char in text) append(DIACRITICS[char] ?: char)
+    }
+
+/** URL/file-safe slug: folded, lowercased, non-alphanumerics become dashes. */
+fun slugify(
+    text: String,
+    maxLength: Int = 64,
+): String {
+    require(maxLength > 0) { "maxLength must be positive" }
+    val folded = foldDiacritics(text).lowercase()
+    val slug =
+        buildString {
+            var lastWasDash = true // suppresses a leading dash
+            for (char in folded) {
+                when {
+                    char.isLetterOrDigit() -> {
+                        append(char)
+                        lastWasDash = false
+                    }
+                    !lastWasDash -> {
+                        append('-')
+                        lastWasDash = true
+                    }
+                }
+            }
+        }.trim('-')
     if (slug.length <= maxLength) return slug
     val cut = slug.take(maxLength).trimEnd('-')
     val lastDash = cut.lastIndexOf('-')
@@ -289,16 +310,21 @@ fun graphemeCount(text: String): Int {
 }
 
 private fun isCombining(codePoint: Int): Boolean =
-    codePoint in 0x0300..0x036F || // combining diacritical marks
+    codePoint in 0x0300..0x036F ||
+        // combining diacritical marks
         codePoint in 0x1AB0..0x1AFF ||
         codePoint in 0x1DC0..0x1DFF ||
         codePoint in 0x20D0..0x20FF ||
-        codePoint in 0xFE00..0xFE0F || // variation selectors
+        codePoint in 0xFE00..0xFE0F ||
+        // variation selectors
         codePoint in 0xFE20..0xFE2F ||
         codePoint in 0x1F3FB..0x1F3FF // emoji skin-tone modifiers
 
 /** Takes at most [maxGraphemes] graphemes without splitting a cluster. */
-fun takeGraphemes(text: String, maxGraphemes: Int): String {
+fun takeGraphemes(
+    text: String,
+    maxGraphemes: Int,
+): String {
     require(maxGraphemes >= 0) { "maxGraphemes must not be negative" }
     if (maxGraphemes == 0) return ""
     var count = 0
@@ -309,30 +335,31 @@ fun takeGraphemes(text: String, maxGraphemes: Int): String {
         val start = index
         val codePoint = text.codePointAt(index)
         index += Character.charCount(codePoint)
-        val startsNew = when {
-            codePoint == 0x200D -> {
-                previousWasZwj = true
-                false
-            }
-            previousWasZwj -> {
-                previousWasZwj = false
-                false
-            }
-            isCombining(codePoint) -> false
-            codePoint in 0x1F1E6..0x1F1FF -> {
-                if (regionalPending) {
-                    regionalPending = false
+        val startsNew =
+            when {
+                codePoint == 0x200D -> {
+                    previousWasZwj = true
                     false
-                } else {
-                    regionalPending = true
+                }
+                previousWasZwj -> {
+                    previousWasZwj = false
+                    false
+                }
+                isCombining(codePoint) -> false
+                codePoint in 0x1F1E6..0x1F1FF -> {
+                    if (regionalPending) {
+                        regionalPending = false
+                        false
+                    } else {
+                        regionalPending = true
+                        true
+                    }
+                }
+                else -> {
+                    regionalPending = false
                     true
                 }
             }
-            else -> {
-                regionalPending = false
-                true
-            }
-        }
         if (startsNew) {
             count++
             if (count > maxGraphemes) return text.substring(0, start)
@@ -354,50 +381,68 @@ fun idempotencyKey(
     scheduledEpochSecond: Long,
     captionDigest: String,
 ): String {
-    val material = listOf(accountId, platformId, videoId, scheduledEpochSecond.toString(), captionDigest)
-        .joinToString("")
+    val material =
+        listOf(accountId, platformId, videoId, scheduledEpochSecond.toString(), captionDigest)
+            .joinToString("")
     return "pub_" + StableHash.hex64(StableHash.avalanche(StableHash.fnv1a64(material)))
 }
 
 /** Digest of caption text used inside idempotency keys and change detection. */
-fun textDigest(text: String): String =
-    StableHash.hex64(StableHash.avalanche(StableHash.fnv1a64(text.trim())))
+fun textDigest(text: String): String = StableHash.hex64(StableHash.avalanche(StableHash.fnv1a64(text.trim())))
 
 /** Clamps a double into [low, high], mapping NaN to [low] instead of leaking it. */
-fun clampDouble(value: Double, low: Double, high: Double): Double = when {
-    value.isNaN() -> low
-    value < low -> low
-    value > high -> high
-    else -> value
-}
+fun clampDouble(
+    value: Double,
+    low: Double,
+    high: Double,
+): Double =
+    when {
+        value.isNaN() -> low
+        value < low -> low
+        value > high -> high
+        else -> value
+    }
 
 /** Safe ratio: zero denominator yields 0.0, never NaN or infinity. */
-fun safeRatio(numerator: Double, denominator: Double): Double =
-    if (denominator == 0.0 || numerator.isNaN() || denominator.isNaN()) 0.0 else numerator / denominator
+fun safeRatio(
+    numerator: Double,
+    denominator: Double,
+): Double = if (denominator == 0.0 || numerator.isNaN() || denominator.isNaN()) 0.0 else numerator / denominator
 
-fun safeRatio(numerator: Long, denominator: Long): Double =
-    if (denominator == 0L) 0.0 else numerator.toDouble() / denominator.toDouble()
+fun safeRatio(
+    numerator: Long,
+    denominator: Long,
+): Double = if (denominator == 0L) 0.0 else numerator.toDouble() / denominator.toDouble()
 
 /** Relative change from [before] to [after]; 0 when [before] is 0. */
-fun relativeChange(before: Double, after: Double): Double =
-    if (before == 0.0) 0.0 else (after - before) / abs(before)
+fun relativeChange(
+    before: Double,
+    after: Double,
+): Double = if (before == 0.0) 0.0 else (after - before) / abs(before)
 
 /** Rounds to [decimals] places, half away from zero, for report rendering. */
-fun roundTo(value: Double, decimals: Int): Double {
+fun roundTo(
+    value: Double,
+    decimals: Int,
+): Double {
     require(decimals in 0..10) { "decimals out of range: $decimals" }
     val factor = Math.pow(10.0, decimals.toDouble())
     return kotlin.math.round(value * factor) / factor
 }
 
 /** Fixed-decimal rendering without locale surprises (always a dot). */
-fun formatDecimal(value: Double, decimals: Int = 2): String {
+fun formatDecimal(
+    value: Double,
+    decimals: Int = 2,
+): String {
     val rounded = roundTo(value, decimals)
     if (decimals == 0) return rounded.toLong().toString()
     val sign = if (rounded < 0) "-" else ""
     val absolute = abs(rounded)
     val whole = absolute.toLong()
-    val fraction = ((absolute - whole) * Math.pow(10.0, decimals.toDouble()))
-        .let { kotlin.math.round(it).toLong() }
+    val fraction =
+        ((absolute - whole) * Math.pow(10.0, decimals.toDouble()))
+            .let { kotlin.math.round(it).toLong() }
     return "$sign$whole.${fraction.toString().padStart(decimals, '0')}"
 }
 
@@ -414,5 +459,7 @@ fun formatCompactCount(value: Long): String {
 }
 
 /** Percentage rendering from a ratio: 0.1234 -> "12.3%". */
-fun formatPercent(ratio: Double, decimals: Int = 1): String =
-    formatDecimal(ratio * 100, decimals) + "%"
+fun formatPercent(
+    ratio: Double,
+    decimals: Int = 1,
+): String = formatDecimal(ratio * 100, decimals) + "%"

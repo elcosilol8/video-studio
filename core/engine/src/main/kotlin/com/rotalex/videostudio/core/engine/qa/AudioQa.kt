@@ -31,7 +31,11 @@ public class PcmAudio(
     public val frameCount: Int get() = data.size / channels
     public val durationMs: Long get() = frameCount * 1000L / sampleRateHz
 
-    public fun sample(frame: Int, channel: Int): Float = data[frame * channels + channel]
+    public fun sample(
+        frame: Int,
+        channel: Int,
+    ): Float = data[frame * channels + channel]
+
     public fun samplesCopy(): FloatArray = data.copyOf()
 
     /** Mono mixdown (mean of channels). */
@@ -51,11 +55,15 @@ public class PcmAudio(
         return FloatArray(frameCount) { data[it * channels + channel] }
     }
 
-    public fun slice(startMs: Long, endMs: Long): PcmAudio {
+    public fun slice(
+        startMs: Long,
+        endMs: Long,
+    ): PcmAudio {
         val startFrame = (startMs * sampleRateHz / 1000).toInt().coerceIn(0, frameCount)
         val endFrame = (endMs * sampleRateHz / 1000).toInt().coerceIn(startFrame, frameCount)
         return PcmAudio(
-            sampleRateHz, channels,
+            sampleRateHz,
+            channels,
             data.copyOfRange(startFrame * channels, endFrame * channels),
         )
     }
@@ -78,7 +86,11 @@ public class PcmAudio(
             return PcmAudio(sampleRateHz, channels, out)
         }
 
-        public fun silence(sampleRateHz: Int, durationMs: Long, channels: Int = 1): PcmAudio {
+        public fun silence(
+            sampleRateHz: Int,
+            durationMs: Long,
+            channels: Int = 1,
+        ): PcmAudio {
             val frames = (durationMs * sampleRateHz / 1000).toInt()
             return PcmAudio(sampleRateHz, channels, FloatArray(frames * channels))
         }
@@ -100,8 +112,7 @@ public data class AudioStats(
 )
 
 public object AudioQa {
-    public fun dbfs(linear: Double): Double =
-        if (linear <= 0.0) Double.NEGATIVE_INFINITY else 20.0 * log10(linear)
+    public fun dbfs(linear: Double): Double = if (linear <= 0.0) Double.NEGATIVE_INFINITY else 20.0 * log10(linear)
 
     public fun linearFromDb(db: Double): Double = Math.pow(10.0, db / 20.0)
 
@@ -142,11 +153,9 @@ public object AudioQa {
         return peak
     }
 
-    private fun sinc(x: Double): Double =
-        if (abs(x) < 1e-9) 1.0 else sin(Math.PI * x) / (Math.PI * x)
+    private fun sinc(x: Double): Double = if (abs(x) < 1e-9) 1.0 else sin(Math.PI * x) / (Math.PI * x)
 
-    private fun hannWindow(x: Double): Double =
-        if (abs(x) >= 1.0) 0.0 else 0.5 * (1.0 + cos(Math.PI * x))
+    private fun hannWindow(x: Double): Double = if (abs(x) >= 1.0) 0.0 else 0.5 * (1.0 + cos(Math.PI * x))
 
     public fun rms(audio: PcmAudio): Double {
         val samples = audio.samplesCopy()
@@ -164,8 +173,10 @@ public object AudioQa {
         return acc / samples.size
     }
 
-    public fun clippedSamples(audio: PcmAudio, threshold: Double = 0.999): Long =
-        audio.samplesCopy().count { abs(it.toDouble()) >= threshold }.toLong()
+    public fun clippedSamples(
+        audio: PcmAudio,
+        threshold: Double = 0.999,
+    ): Long = audio.samplesCopy().count { abs(it.toDouble()) >= threshold }.toLong()
 
     public fun zeroCrossingRate(audio: PcmAudio): Double {
         val mono = audio.mono()
@@ -226,14 +237,18 @@ public object AudioQa {
             }
             blockMeanSquares += sum
         }
-        fun loudnessOf(meanSquare: Double): Double =
-            if (meanSquare <= 0.0) Double.NEGATIVE_INFINITY else -0.691 + 10.0 * log10(meanSquare)
+
+        fun loudnessOf(meanSquare: Double): Double = if (meanSquare <= 0.0) Double.NEGATIVE_INFINITY else -0.691 + 10.0 * log10(meanSquare)
 
         val absoluteGated = blockMeanSquares.filter { loudnessOf(it) > -70.0 }
         if (absoluteGated.isEmpty()) {
             return LoudnessResult(
-                Double.NEGATIVE_INFINITY, 0.0, Double.NEGATIVE_INFINITY,
-                Double.NEGATIVE_INFINITY, 0, blockMeanSquares.size,
+                Double.NEGATIVE_INFINITY,
+                0.0,
+                Double.NEGATIVE_INFINITY,
+                Double.NEGATIVE_INFINITY,
+                0,
+                blockMeanSquares.size,
             )
         }
         val ungated = loudnessOf(absoluteGated.average())
@@ -241,12 +256,13 @@ public object AudioQa {
         val gated = absoluteGated.filter { loudnessOf(it) > relativeThreshold }
         val integrated = loudnessOf(gated.average())
         val blockLufs = gated.map { loudnessOf(it) }.sorted()
-        val lra = if (blockLufs.size >= 2) {
-            QaMath.percentile(blockLufs.toDoubleArray(), 95.0) -
-                QaMath.percentile(blockLufs.toDoubleArray(), 10.0)
-        } else {
-            0.0
-        }
+        val lra =
+            if (blockLufs.size >= 2) {
+                QaMath.percentile(blockLufs.toDoubleArray(), 95.0) -
+                    QaMath.percentile(blockLufs.toDoubleArray(), 10.0)
+            } else {
+                0.0
+            }
         return LoudnessResult(
             integratedLufs = integrated,
             loudnessRangeLu = lra,
@@ -257,18 +273,22 @@ public object AudioQa {
         )
     }
 
-    private fun channelWeights(channels: Int): DoubleArray = when (channels) {
-        1 -> doubleArrayOf(1.0)
-        2 -> doubleArrayOf(1.0, 1.0)
-        else -> DoubleArray(channels) { if (it < 3) 1.0 else 1.41 }
-    }
+    private fun channelWeights(channels: Int): DoubleArray =
+        when (channels) {
+            1 -> doubleArrayOf(1.0)
+            2 -> doubleArrayOf(1.0, 1.0)
+            else -> DoubleArray(channels) { if (it < 3) 1.0 else 1.41 }
+        }
 
     /**
      * BS.1770 K-weighting: high shelf (pre-filter) + RLB high-pass.
      * Coefficients are the published 48 kHz set; other rates reuse them as an
      * approximation (declared in the number doc).
      */
-    public fun kWeight(samples: FloatArray, sampleRateHz: Int): DoubleArray {
+    public fun kWeight(
+        samples: FloatArray,
+        sampleRateHz: Int,
+    ): DoubleArray {
         // Stage 1: shelf.
         val shelfB = doubleArrayOf(1.53512485958697, -2.69169618940638, 1.19839281085285)
         val shelfA = doubleArrayOf(1.0, -1.69065929318241, 0.73248077421585)
@@ -279,16 +299,25 @@ public object AudioQa {
         return biquad(stage1, rlbB, rlbA)
     }
 
-    public fun biquad(input: DoubleArray, b: DoubleArray, a: DoubleArray): DoubleArray {
+    public fun biquad(
+        input: DoubleArray,
+        b: DoubleArray,
+        a: DoubleArray,
+    ): DoubleArray {
         require(b.size == 3 && a.size == 3) { "biquad needs 3+3 coefficients" }
         val out = DoubleArray(input.size)
-        var x1 = 0.0; var x2 = 0.0; var y1 = 0.0; var y2 = 0.0
+        var x1 = 0.0
+        var x2 = 0.0
+        var y1 = 0.0
+        var y2 = 0.0
         for (i in input.indices) {
             val x = input[i]
             val y = b[0] * x + b[1] * x1 + b[2] * x2 - a[1] * y1 - a[2] * y2
             out[i] = y
-            x2 = x1; x1 = x
-            y2 = y1; y1 = y
+            x2 = x1
+            x1 = x
+            y2 = y1
+            y1 = y
         }
         return out
     }
@@ -329,7 +358,10 @@ public object AudioQa {
         return segments
     }
 
-    public fun silenceFraction(audio: PcmAudio, thresholdDb: Double = -50.0): Double {
+    public fun silenceFraction(
+        audio: PcmAudio,
+        thresholdDb: Double = -50.0,
+    ): Double {
         val mono = audio.mono()
         if (mono.isEmpty()) return 1.0
         val threshold = linearFromDb(thresholdDb)
@@ -351,6 +383,7 @@ public object AudioQa {
     /** Stereo balance: RMS ratio L/R in dB; 0 = centred. */
     public fun stereoBalanceDb(audio: PcmAudio): Double {
         require(audio.channels >= 2) { "balance needs at least 2 channels" }
+
         fun channelRms(c: Int): Double {
             val data = audio.channelData(c)
             var acc = 0.0
@@ -368,7 +401,9 @@ public object AudioQa {
         require(audio.channels >= 2) { "correlation needs at least 2 channels" }
         val left = audio.channelData(0)
         val right = audio.channelData(1)
-        var lr = 0.0; var ll = 0.0; var rr = 0.0
+        var lr = 0.0
+        var ll = 0.0
+        var rr = 0.0
         for (i in left.indices) {
             lr += left[i].toDouble() * right[i]
             ll += left[i].toDouble() * left[i]
@@ -420,13 +455,14 @@ public object AudioQa {
         if (abs(stats.dcOffset) > 0.01) {
             problems += "DC offset ${QaMath.formatFixed(stats.dcOffset, 4)}"
         }
-        val measurements = listOf(
-            Measurement("integratedLufs", stats.integratedLufs, "LUFS", "in $lufsRange", stats.integratedLufs in lufsRange),
-            Measurement("truePeakDbfs", stats.truePeakDbfs, "dBTP", "<= $maxTruePeakDbfs", stats.truePeakDbfs <= maxTruePeakDbfs),
-            Measurement("clippedSamples", stats.clippedSamples.toDouble(), "", "== 0", stats.clippedSamples == 0L),
-            Measurement("silenceFraction", stats.silenceFraction),
-            Measurement("loudnessRangeLu", stats.loudnessRangeLu, "LU"),
-        )
+        val measurements =
+            listOf(
+                Measurement("integratedLufs", stats.integratedLufs, "LUFS", "in $lufsRange", stats.integratedLufs in lufsRange),
+                Measurement("truePeakDbfs", stats.truePeakDbfs, "dBTP", "<= $maxTruePeakDbfs", stats.truePeakDbfs <= maxTruePeakDbfs),
+                Measurement("clippedSamples", stats.clippedSamples.toDouble(), "", "== 0", stats.clippedSamples == 0L),
+                Measurement("silenceFraction", stats.silenceFraction),
+                Measurement("loudnessRangeLu", stats.loudnessRangeLu, "LU"),
+            )
         return if (problems.isEmpty()) {
             CheckResult.pass("audio-gate", "audio gate", measurements)
         } else {
@@ -437,12 +473,17 @@ public object AudioQa {
 
 /** Spectral analysis via iterative radix-2 FFT (power-of-two windows). */
 public object SpectralQa {
-    public data class Complex(val re: Double, val im: Double) {
+    public data class Complex(
+        val re: Double,
+        val im: Double,
+    ) {
         public val magnitude: Double get() = sqrt(re * re + im * im)
+
         public operator fun plus(o: Complex): Complex = Complex(re + o.re, im + o.im)
+
         public operator fun minus(o: Complex): Complex = Complex(re - o.re, im - o.im)
-        public operator fun times(o: Complex): Complex =
-            Complex(re * o.re - im * o.im, re * o.im + im * o.re)
+
+        public operator fun times(o: Complex): Complex = Complex(re * o.re - im * o.im, re * o.im + im * o.re)
     }
 
     /** In-place-style FFT returning a new array; size must be a power of two. */
@@ -460,7 +501,9 @@ public object SpectralQa {
             }
             j = j xor bit
             if (i < j) {
-                val tmp = out[i]; out[i] = out[j]; out[j] = tmp
+                val tmp = out[i]
+                out[i] = out[j]
+                out[j] = tmp
             }
         }
         var length = 2
@@ -483,7 +526,10 @@ public object SpectralQa {
     }
 
     /** Hann-windowed magnitude spectrum of the loudest [windowSize] segment. */
-    public fun magnitudeSpectrum(audio: PcmAudio, windowSize: Int = 4096): DoubleArray {
+    public fun magnitudeSpectrum(
+        audio: PcmAudio,
+        windowSize: Int = 4096,
+    ): DoubleArray {
         require(windowSize > 0 && (windowSize and (windowSize - 1)) == 0) { "window must be power of two" }
         val mono = audio.mono()
         val window = DoubleArray(windowSize)
@@ -498,7 +544,10 @@ public object SpectralQa {
     }
 
     /** Spectral centroid in Hz: "brightness" of the mix. */
-    public fun spectralCentroidHz(audio: PcmAudio, windowSize: Int = 4096): Double {
+    public fun spectralCentroidHz(
+        audio: PcmAudio,
+        windowSize: Int = 4096,
+    ): Double {
         val magnitudes = magnitudeSpectrum(audio, windowSize)
         var weighted = 0.0
         var total = 0.0
@@ -511,7 +560,10 @@ public object SpectralQa {
     }
 
     /** Dominant frequency in Hz (peak bin, parabolic interpolation). */
-    public fun dominantFrequencyHz(audio: PcmAudio, windowSize: Int = 4096): Double {
+    public fun dominantFrequencyHz(
+        audio: PcmAudio,
+        windowSize: Int = 4096,
+    ): Double {
         val magnitudes = magnitudeSpectrum(audio, windowSize)
         var peakBin = 1
         for (bin in 2 until magnitudes.size) {
@@ -526,15 +578,19 @@ public object SpectralQa {
     }
 
     /** Energy fraction per band: sub/low/mid/high/air. */
-    public fun bandEnergyFractions(audio: PcmAudio, windowSize: Int = 4096): Map<String, Double> {
+    public fun bandEnergyFractions(
+        audio: PcmAudio,
+        windowSize: Int = 4096,
+    ): Map<String, Double> {
         val magnitudes = magnitudeSpectrum(audio, windowSize)
-        val bands = linkedMapOf(
-            "sub" to DoubleRange(20.0, 60.0),
-            "low" to DoubleRange(60.0, 250.0),
-            "mid" to DoubleRange(250.0, 2000.0),
-            "high" to DoubleRange(2000.0, 8000.0),
-            "air" to DoubleRange(8000.0, 20000.0),
-        )
+        val bands =
+            linkedMapOf(
+                "sub" to DoubleRange(20.0, 60.0),
+                "low" to DoubleRange(60.0, 250.0),
+                "mid" to DoubleRange(250.0, 2000.0),
+                "high" to DoubleRange(2000.0, 8000.0),
+                "air" to DoubleRange(8000.0, 20000.0),
+            )
         val energies = bands.keys.associateWith { 0.0 }.toMutableMap()
         var total = 0.0
         for (bin in magnitudes.indices) {

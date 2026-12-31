@@ -4,7 +4,6 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class ConflictAuditTest {
-
     @Test fun `version vector causality`() {
         val a = VersionVector().increment(Fixtures.editor).increment(Fixtures.editor)
         val b = VersionVector().increment(Fixtures.reviewer)
@@ -20,8 +19,12 @@ class ConflictAuditTest {
         assertEquals(VersionVector(), VersionVector.decode(""))
     }
 
-    private fun setField(actor: UserId, field: String, value: String, at: Long) =
-        EditOperation.SetField("thread-1", EntityKind.THREAD, field, value, actor, at, VersionVector())
+    private fun setField(
+        actor: UserId,
+        field: String,
+        value: String,
+        at: Long,
+    ) = EditOperation.SetField("thread-1", EntityKind.THREAD, field, value, actor, at, VersionVector())
 
     @Test fun `same field concurrent edit conflicts, different fields merge`() {
         val local = listOf(setField(Fixtures.editor, "title", "Local title", Fixtures.T0))
@@ -39,32 +42,53 @@ class ConflictAuditTest {
     }
 
     @Test fun `status race is manual, tags merge, delete vs edit manual`() {
-        val status = ConflictDetector.detect(
-            listOf(setField(Fixtures.editor, "status", "RESOLVED", Fixtures.T0)),
-            listOf(setField(Fixtures.reviewer, "status", "REOPENED", Fixtures.T0))
-        )
+        val status =
+            ConflictDetector.detect(
+                listOf(setField(Fixtures.editor, "status", "RESOLVED", Fixtures.T0)),
+                listOf(setField(Fixtures.reviewer, "status", "REOPENED", Fixtures.T0)),
+            )
         assertEquals(ResolutionStrategy.MANUAL, status.first().suggested)
         assertTrue(ConflictDetector.resolve(status.first(), ResolutionStrategy.MANUAL).isEmpty())
 
-        val tags = ConflictDetector.detect(
-            listOf(setField(Fixtures.editor, "tags", "audio", Fixtures.T0)),
-            listOf(setField(Fixtures.reviewer, "tags", "color", Fixtures.T0))
-        )
+        val tags =
+            ConflictDetector.detect(
+                listOf(setField(Fixtures.editor, "tags", "audio", Fixtures.T0)),
+                listOf(setField(Fixtures.reviewer, "tags", "color", Fixtures.T0)),
+            )
         assertEquals(ResolutionStrategy.MERGE_BOTH, tags.first().suggested)
         assertEquals(2, ConflictDetector.resolve(tags.first(), ResolutionStrategy.MERGE_BOTH).size)
 
-        val delete = EditOperation.DeleteEntity("thread-1", EntityKind.THREAD,
-            Fixtures.editor, Fixtures.T0, VersionVector())
-        val deleteConflicts = ConflictDetector.detect(
-            listOf(delete), listOf(setField(Fixtures.reviewer, "title", "x", Fixtures.T0)))
+        val delete =
+            EditOperation.DeleteEntity(
+                "thread-1",
+                EntityKind.THREAD,
+                Fixtures.editor,
+                Fixtures.T0,
+                VersionVector(),
+            )
+        val deleteConflicts =
+            ConflictDetector.detect(
+                listOf(delete),
+                listOf(setField(Fixtures.reviewer, "title", "x", Fixtures.T0)),
+            )
         assertEquals(ConflictKind.DELETE_VS_EDIT, deleteConflicts.first().kind)
     }
 
     @Test fun `add comment never conflicts with field edits`() {
-        val add = EditOperation.AddComment("thread-1", CommentId("c9"), "hi",
-            Fixtures.editor, Fixtures.T0, VersionVector())
-        val conflicts = ConflictDetector.detect(
-            listOf(add), listOf(setField(Fixtures.reviewer, "title", "x", Fixtures.T0)))
+        val add =
+            EditOperation.AddComment(
+                "thread-1",
+                CommentId("c9"),
+                "hi",
+                Fixtures.editor,
+                Fixtures.T0,
+                VersionVector(),
+            )
+        val conflicts =
+            ConflictDetector.detect(
+                listOf(add),
+                listOf(setField(Fixtures.reviewer, "title", "x", Fixtures.T0)),
+            )
         assertTrue(conflicts.isEmpty())
     }
 
@@ -73,8 +97,12 @@ class ConflictAuditTest {
         assertEquals("local", ConflictDetector.mergeField("base", "local", "base").value)
         assertFalse(ConflictDetector.mergeField("base", "same", "same").needsManual)
         assertTrue(ConflictDetector.mergeField("base", "l", "r").needsManual)
-        val merged = ConflictDetector.mergeSets(
-            setOf("a", "b"), setOf("a", "c"), setOf("a", "b", "d"))
+        val merged =
+            ConflictDetector.mergeSets(
+                setOf("a", "b"),
+                setOf("a", "c"),
+                setOf("a", "b", "d"),
+            )
         assertEquals(setOf("a", "c", "d"), merged) // b removed by local
     }
 
@@ -107,7 +135,7 @@ class ConflictAuditTest {
 
     @Test fun `text transform overlapping deletes`() {
         val doc = "0123456789"
-        val a = TextOp.Delete(2, 4, Fixtures.editor)   // removes 2345
+        val a = TextOp.Delete(2, 4, Fixtures.editor) // removes 2345
         val b = TextOp.Delete(4, 4, Fixtures.reviewer) // removes 4567
         val (left, right) = TextTransform.converge(doc, a, b)
         assertEquals(left, right)
@@ -119,9 +147,16 @@ class ConflictAuditTest {
     private fun logWithEntries(count: Int): AuditLog {
         val log = AuditLog()
         for (i in 1..count) {
-            log.append("audit-$i", Fixtures.T0 + i, Fixtures.editor,
-                AuditAction.COMMENT_POSTED, EntityKind.COMMENT, "c$i", Fixtures.video,
-                mapOf("thread" to "thread-1"))
+            log.append(
+                "audit-$i",
+                Fixtures.T0 + i,
+                Fixtures.editor,
+                AuditAction.COMMENT_POSTED,
+                EntityKind.COMMENT,
+                "c$i",
+                Fixtures.video,
+                mapOf("thread" to "thread-1"),
+            )
         }
         return log
     }
@@ -130,9 +165,10 @@ class ConflictAuditTest {
         val log = logWithEntries(5)
         assertTrue(log.verify().valid)
         assertEquals(5L, log.headSeq())
-        val tampered = log.all().mapIndexed { index, entry ->
-            if (index == 2) entry.copy(details = mapOf("thread" to "other")) else entry
-        }
+        val tampered =
+            log.all().mapIndexed { index, entry ->
+                if (index == 2) entry.copy(details = mapOf("thread" to "other")) else entry
+            }
         val check = AuditLog.verifyChain(tampered)
         assertFalse(check.valid)
         assertEquals(3L, check.brokenAtSeq)
@@ -151,8 +187,15 @@ class ConflictAuditTest {
 
     @Test fun `audit query filters`() {
         val log = logWithEntries(4)
-        log.append("audit-x", Fixtures.T0 + 99, Fixtures.reviewer,
-            AuditAction.THREAD_RESOLVED, EntityKind.THREAD, "thread-1", Fixtures.video)
+        log.append(
+            "audit-x",
+            Fixtures.T0 + 99,
+            Fixtures.reviewer,
+            AuditAction.THREAD_RESOLVED,
+            EntityKind.THREAD,
+            "thread-1",
+            Fixtures.video,
+        )
         assertEquals(1, log.query(AuditLog.AuditQuery(actorId = Fixtures.reviewer)).size)
         assertEquals(4, log.query(AuditLog.AuditQuery(action = AuditAction.COMMENT_POSTED)).size)
         assertEquals(1, log.historyOf("thread-1").size)

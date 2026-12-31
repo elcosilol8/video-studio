@@ -10,11 +10,16 @@ import org.junit.jupiter.api.Test
 
 class CharacterAssetsTest {
     @Test fun videoFrameSelectionLoops() {
-        val asset = CharacterAsset(
-            id = "hair", kind = CharacterAssetKind.VIDEO_ALPHA,
-            sourcePath = "hair.webm", designWidth = 200.0, designHeight = 300.0,
-            frameCount = 30, frameRate = 30.0,
-        )
+        val asset =
+            CharacterAsset(
+                id = "hair",
+                kind = CharacterAssetKind.VIDEO_ALPHA,
+                sourcePath = "hair.webm",
+                designWidth = 200.0,
+                designHeight = 300.0,
+                frameCount = 30,
+                frameRate = 30.0,
+            )
         assertEquals(0, asset.frameAtTime(0.0))
         assertEquals(15, asset.frameAtTime(0.5))
         assertEquals(0, asset.frameAtTime(1.0))
@@ -22,11 +27,17 @@ class CharacterAssetsTest {
     }
 
     @Test fun pingPongPlayback() {
-        val asset = CharacterAsset(
-            id = "cloth", kind = CharacterAssetKind.VIDEO_ALPHA,
-            sourcePath = "cloth.webm", designWidth = 100.0, designHeight = 100.0,
-            frameCount = 5, frameRate = 10.0, loopMode = VideoLoopMode.PING_PONG,
-        )
+        val asset =
+            CharacterAsset(
+                id = "cloth",
+                kind = CharacterAssetKind.VIDEO_ALPHA,
+                sourcePath = "cloth.webm",
+                designWidth = 100.0,
+                designHeight = 100.0,
+                frameCount = 5,
+                frameRate = 10.0,
+                loopMode = VideoLoopMode.PING_PONG,
+            )
         assertEquals(4, asset.frameAtTime(0.4))
         assertEquals(3, asset.frameAtTime(0.5))
         assertEquals(0, asset.frameAtTime(0.8))
@@ -36,8 +47,11 @@ class CharacterAssetsTest {
         val library = CharacterAssetLibrary()
         library.register(
             CharacterAsset(
-                id = "body", kind = CharacterAssetKind.PNG_ALPHA,
-                sourcePath = "", designWidth = 400.0, designHeight = 800.0,
+                id = "body",
+                kind = CharacterAssetKind.PNG_ALPHA,
+                sourcePath = "",
+                designWidth = 400.0,
+                designHeight = 800.0,
                 alphaMode = AlphaMode.OPAQUE,
             ),
         )
@@ -47,8 +61,11 @@ class CharacterAssetsTest {
         assertThrows(IllegalArgumentException::class.java) {
             library.register(
                 CharacterAsset(
-                    id = "body", kind = CharacterAssetKind.VECTOR,
-                    sourcePath = "x.svg", designWidth = 10.0, designHeight = 10.0,
+                    id = "body",
+                    kind = CharacterAssetKind.VECTOR,
+                    sourcePath = "x.svg",
+                    designWidth = 10.0,
+                    designHeight = 10.0,
                 ),
             )
         }
@@ -56,8 +73,10 @@ class CharacterAssetsTest {
 
     @Test fun alphaBoundsAndCoverage() {
         val pixels = IntArray(10 * 10)
-        for (y in 2..5) for (x in 3..6) {
-            pixels[y * 10 + x] = 0xFF112233.toInt()
+        for (y in 2..5) {
+            for (x in 3..6) {
+                pixels[y * 10 + x] = 0xFF112233.toInt()
+            }
         }
         val bounds = AlphaAnalysis.contentBounds(pixels, 10, 10)!!
         assertEquals(Rect2(3.0, 2.0, 4.0, 4.0), bounds)
@@ -71,11 +90,12 @@ class CharacterAssetsTest {
     }
 
     @Test fun premultiplyRoundTrip() {
-        val pixels = intArrayOf(
-            (128 shl 24) or (200 shl 16) or (100 shl 8) or 50,
-            0xFF804020.toInt(),
-            0,
-        )
+        val pixels =
+            intArrayOf(
+                (128 shl 24) or (200 shl 16) or (100 shl 8) or 50,
+                0xFF804020.toInt(),
+                0,
+            )
         val restored = AlphaAnalysis.unpremultiply(AlphaAnalysis.premultiply(pixels))
         assertEquals(200.0, ((restored[0] shr 16) and 0xFF).toDouble(), 2.0)
         assertEquals(pixels[1], restored[1])
@@ -91,20 +111,22 @@ class CharacterAssetsTest {
     }
 
     @Test fun vectorAssetPaletteAndRecolor() {
-        val data = VectorAssetData(
-            "shirt",
-            listOf(
-                VectorShape(
-                    commands = listOf(
-                        VectorCommand.MoveTo(Point2(0.0, 0.0)),
-                        VectorCommand.LineTo(Point2(10.0, 0.0)),
-                        VectorCommand.LineTo(Point2(10.0, 10.0)),
-                        VectorCommand.Close,
+        val data =
+            VectorAssetData(
+                "shirt",
+                listOf(
+                    VectorShape(
+                        commands =
+                            listOf(
+                                VectorCommand.MoveTo(Point2(0.0, 0.0)),
+                                VectorCommand.LineTo(Point2(10.0, 0.0)),
+                                VectorCommand.LineTo(Point2(10.0, 10.0)),
+                                VectorCommand.Close,
+                            ),
+                        fillArgb = 0xFFFF0000.toInt(),
                     ),
-                    fillArgb = 0xFFFF0000.toInt(),
                 ),
-            ),
-        )
+            )
         assertEquals(setOf(0xFFFF0000.toInt()), data.palette())
         val recolored = data.recolored(0xFFFF0000.toInt(), 0xFF0000FF.toInt())
         assertEquals(setOf(0xFF0000FF.toInt()), recolored.palette())
@@ -118,32 +140,41 @@ class SkinsTest {
         for (id in listOf("body_base", "shirt_red", "shirt_blue", "hat")) {
             library.register(
                 CharacterAsset(
-                    id = id, kind = CharacterAssetKind.PNG_ALPHA,
-                    sourcePath = "$id.png", designWidth = 200.0, designHeight = 300.0,
+                    id = id,
+                    kind = CharacterAssetKind.PNG_ALPHA,
+                    sourcePath = "$id.png",
+                    designWidth = 200.0,
+                    designHeight = 300.0,
                 ),
             )
         }
         return library
     }
 
-    private val slots = listOf(
-        CharacterSlot("torso", defaultAssetId = "body_base", required = true, drawOrder = 1),
-        CharacterSlot("shirt", drawOrder = 2),
-        CharacterSlot("head", required = true, drawOrder = 3),
-    )
+    private val slots =
+        listOf(
+            CharacterSlot("torso", defaultAssetId = "body_base", required = true, drawOrder = 1),
+            CharacterSlot("shirt", drawOrder = 2),
+            CharacterSlot("head", required = true, drawOrder = 3),
+        )
 
     @Test fun skinStackOverridesAndHides() {
-        val base = CharacterSkin(
-            "base", "Base",
-            attachments = mapOf(
-                "torso" to SlotAttachment("torso", "body_base"),
-                "shirt" to SlotAttachment("shirt", "shirt_red"),
-            ),
-        )
-        val outfit = CharacterSkin(
-            "outfit", "Outfit",
-            attachments = mapOf("shirt" to SlotAttachment("shirt", "shirt_blue")),
-        )
+        val base =
+            CharacterSkin(
+                "base",
+                "Base",
+                attachments =
+                    mapOf(
+                        "torso" to SlotAttachment("torso", "body_base"),
+                        "shirt" to SlotAttachment("shirt", "shirt_red"),
+                    ),
+            )
+        val outfit =
+            CharacterSkin(
+                "outfit",
+                "Outfit",
+                attachments = mapOf("shirt" to SlotAttachment("shirt", "shirt_blue")),
+            )
         val noShirt = CharacterSkin("bare", "Bare", hiddenSlots = setOf("shirt"))
         assertEquals(
             "shirt_blue",
@@ -153,10 +184,12 @@ class SkinsTest {
     }
 
     @Test fun validationFindsMissingRequiredAndUnknownAsset() {
-        val skin = CharacterSkin(
-            "broken", "Broken",
-            attachments = mapOf("shirt" to SlotAttachment("shirt", "nope")),
-        )
+        val skin =
+            CharacterSkin(
+                "broken",
+                "Broken",
+                attachments = mapOf("shirt" to SlotAttachment("shirt", "nope")),
+            )
         val issues = SkinValidator.validate(skin, slots, library())
         assertTrue(issues.any { it.message.contains("not in library") })
         assertTrue(issues.any { it.slotName == "head" && it.isError })
@@ -170,14 +203,18 @@ class SkinsTest {
 
     @Test fun paletteSwapAndTint() {
         val pixels = intArrayOf(0xFFFF0000.toInt(), 0xFF00FF00.toInt())
-        val swapped = SkinColor.applyPaletteSwap(
-            pixels, mapOf(0xFFFF0000.toInt() to 0xFF0000FF.toInt()),
-        )
+        val swapped =
+            SkinColor.applyPaletteSwap(
+                pixels,
+                mapOf(0xFFFF0000.toInt() to 0xFF0000FF.toInt()),
+            )
         assertEquals(0xFF0000FF.toInt(), swapped[0])
         assertEquals(pixels[1], swapped[1])
-        val tinted = SkinColor.applyTint(
-            intArrayOf(0xFFFFFFFF.toInt()), 0xFF808080.toInt(),
-        )
+        val tinted =
+            SkinColor.applyTint(
+                intArrayOf(0xFFFFFFFF.toInt()),
+                0xFF808080.toInt(),
+            )
         assertEquals(128, (tinted[0] shr 16) and 0xFF)
     }
 
@@ -193,28 +230,35 @@ class SkinsTest {
         val library = library()
         library.register(
             CharacterAsset(
-                id = "head_base", kind = CharacterAssetKind.PNG_ALPHA,
-                sourcePath = "head.png", designWidth = 150.0, designHeight = 150.0,
+                id = "head_base",
+                kind = CharacterAssetKind.PNG_ALPHA,
+                sourcePath = "head.png",
+                designWidth = 150.0,
+                designHeight = 150.0,
             ),
         )
-        val skin = CharacterSkin(
-            "full", "Full",
-            attachments = mapOf(
-                "head" to SlotAttachment("head", "head_base"),
-                "shirt" to SlotAttachment("shirt", "shirt_red"),
-                "torso" to SlotAttachment("torso", "body_base"),
-            ),
-        )
+        val skin =
+            CharacterSkin(
+                "full",
+                "Full",
+                attachments =
+                    mapOf(
+                        "head" to SlotAttachment("head", "head_base"),
+                        "shirt" to SlotAttachment("shirt", "shirt_red"),
+                        "torso" to SlotAttachment("torso", "body_base"),
+                    ),
+            )
         val parts = resolveSkinParts(SkinStack(listOf(skin)), slots, library)
         assertEquals(listOf("torso", "shirt", "head"), parts.map { it.slot.name })
-        val bounds = characterBounds(
-            parts,
-            mapOf(
-                "torso" to Point2(100.0, 200.0),
-                "shirt" to Point2(100.0, 200.0),
-                "head" to Point2(100.0, 80.0),
-            ),
-        )
+        val bounds =
+            characterBounds(
+                parts,
+                mapOf(
+                    "torso" to Point2(100.0, 200.0),
+                    "shirt" to Point2(100.0, 200.0),
+                    "head" to Point2(100.0, 80.0),
+                ),
+            )
         assertNotNull(bounds)
         assertTrue(bounds!!.height > 200.0)
     }
@@ -222,9 +266,10 @@ class SkinsTest {
 
 class AtlasTest {
     @Test fun packsWithoutOverlap() {
-        val sprites = (0 until 40).map { i ->
-            SpriteSpec("sprite$i", 20 + (i * 37) % 90, 20 + (i * 53) % 70)
-        }
+        val sprites =
+            (0 until 40).map { i ->
+                SpriteSpec("sprite$i", 20 + (i * 37) % 90, 20 + (i * 53) % 70)
+            }
         val result = AtlasPacker(maxWidth = 512, maxHeight = 512).pack(sprites)
         assertEquals(40, result.entries.size)
         assertTrue(result.unpacked.isEmpty())
@@ -247,8 +292,9 @@ class AtlasTest {
     }
 
     @Test fun oversizedSpriteIsUnpacked() {
-        val result = AtlasPacker(maxWidth = 128, maxHeight = 128)
-            .pack(listOf(SpriteSpec("huge", 500, 500), SpriteSpec("small", 10, 10)))
+        val result =
+            AtlasPacker(maxWidth = 128, maxHeight = 128)
+                .pack(listOf(SpriteSpec("huge", 500, 500), SpriteSpec("small", 10, 10)))
         assertEquals(listOf("huge"), result.unpacked)
         assertEquals(1, result.entries.size)
     }
@@ -267,15 +313,17 @@ class AtlasTest {
         assertEquals(10, spec.width)
         assertEquals(5, spec.trimOffsetX)
         val result = AtlasPacker(powerOfTwo = false).pack(listOf(spec))
-        val atlas = buildAtlasPixels(
-            result,
-            mapOf("part" to pixels),
-            mapOf("part" to (20 to 20)),
-        )
+        val atlas =
+            buildAtlasPixels(
+                result,
+                mapOf("part" to pixels),
+                mapOf("part" to (20 to 20)),
+            )
         val entry = result.entries[0]
-        val center = atlas[
-            (entry.rect.y + 5) * result.atlasWidth + entry.rect.x + 5
-        ]
+        val center =
+            atlas[
+                (entry.rect.y + 5) * result.atlasWidth + entry.rect.x + 5,
+            ]
         assertEquals(0xFFFF0000.toInt(), center)
     }
 

@@ -23,20 +23,21 @@ data class ToolMetrics(
     val successRate: Double get() = if (calls == 0) 1.0 else succeeded.toDouble() / calls
     val denialRate: Double get() = if (calls == 0) 0.0 else denied.toDouble() / calls
 
-    fun toJson(): JsonObject = jObj(
-        "toolName" to jStr(toolName),
-        "calls" to jNum(calls),
-        "succeeded" to jNum(succeeded),
-        "denied" to jNum(denied),
-        "failed" to jNum(failed),
-        "dryRuns" to jNum(dryRuns),
-        "approvalsRequested" to jNum(approvalsRequested),
-        "totalCostUnits" to jNum(totalCostUnits),
-        "meanDurationMs" to jNum(meanDurationMs),
-        "p95DurationMs" to jNum(p95DurationMs),
-        "successRate" to jNum(successRate),
-        "denialRate" to jNum(denialRate),
-    )
+    fun toJson(): JsonObject =
+        jObj(
+            "toolName" to jStr(toolName),
+            "calls" to jNum(calls),
+            "succeeded" to jNum(succeeded),
+            "denied" to jNum(denied),
+            "failed" to jNum(failed),
+            "dryRuns" to jNum(dryRuns),
+            "approvalsRequested" to jNum(approvalsRequested),
+            "totalCostUnits" to jNum(totalCostUnits),
+            "meanDurationMs" to jNum(meanDurationMs),
+            "p95DurationMs" to jNum(p95DurationMs),
+            "successRate" to jNum(successRate),
+            "denialRate" to jNum(denialRate),
+        )
 }
 
 data class PrincipalMetrics(
@@ -47,19 +48,21 @@ data class PrincipalMetrics(
     val totalCostUnits: Long,
     val distinctTools: Int,
 ) {
-    fun toJson(): JsonObject = jObj(
-        "principalId" to jStr(principalId),
-        "calls" to jNum(calls),
-        "denied" to jNum(denied),
-        "destructive" to jNum(destructive),
-        "totalCostUnits" to jNum(totalCostUnits),
-        "distinctTools" to jNum(distinctTools),
-    )
+    fun toJson(): JsonObject =
+        jObj(
+            "principalId" to jStr(principalId),
+            "calls" to jNum(calls),
+            "denied" to jNum(denied),
+            "destructive" to jNum(destructive),
+            "totalCostUnits" to jNum(totalCostUnits),
+            "distinctTools" to jNum(distinctTools),
+        )
 }
 
 object Metrics {
     fun perTool(entries: List<AuditEntry>): List<ToolMetrics> =
-        entries.groupBy { it.toolName }
+        entries
+            .groupBy { it.toolName }
             .map { (tool, own) ->
                 val durations = own.map { it.durationMs }.sorted()
                 ToolMetrics(
@@ -71,32 +74,39 @@ object Metrics {
                     dryRuns = own.count { it.outcome == AuditOutcome.DRY_RUN },
                     approvalsRequested = own.count { it.outcome == AuditOutcome.APPROVAL_REQUESTED },
                     totalCostUnits = own.sumOf { it.costUnits },
-                    meanDurationMs = if (durations.isEmpty()) 0.0
-                    else durations.average(),
+                    meanDurationMs =
+                        if (durations.isEmpty()) {
+                            0.0
+                        } else {
+                            durations.average()
+                        },
                     p95DurationMs = percentile(durations, 95.0),
                 )
-            }
-            .sortedByDescending { it.calls }
+            }.sortedByDescending { it.calls }
 
     fun perPrincipal(entries: List<AuditEntry>): List<PrincipalMetrics> =
-        entries.groupBy { it.principalId }
+        entries
+            .groupBy { it.principalId }
             .map { (principal, own) ->
                 PrincipalMetrics(
                     principalId = principal,
                     calls = own.size,
                     denied = own.count { it.outcome == AuditOutcome.DENIED },
-                    destructive = own.count {
-                        it.riskTier.level >= RiskTier.DESTRUCTIVE.level &&
-                            it.outcome == AuditOutcome.ALLOWED
-                    },
+                    destructive =
+                        own.count {
+                            it.riskTier.level >= RiskTier.DESTRUCTIVE.level &&
+                                it.outcome == AuditOutcome.ALLOWED
+                        },
                     totalCostUnits = own.sumOf { it.costUnits },
                     distinctTools = own.map { it.toolName }.toSet().size,
                 )
-            }
-            .sortedByDescending { it.calls }
+            }.sortedByDescending { it.calls }
 
     /** Nearest-rank percentile over a sorted list; 0 for empty input. */
-    fun percentile(sortedValues: List<Long>, percentile: Double): Long {
+    fun percentile(
+        sortedValues: List<Long>,
+        percentile: Double,
+    ): Long {
         if (sortedValues.isEmpty()) return 0
         require(percentile in 0.0..100.0) { "percentile must be 0..100" }
         val rank = kotlin.math.ceil(percentile / 100.0 * sortedValues.size).toInt()
@@ -111,9 +121,12 @@ object Metrics {
         val previousDenialRate: Double,
     ) {
         val callDeltaFraction: Double
-            get() = if (previousCalls == 0) {
-                if (currentCalls == 0) 0.0 else 1.0
-            } else (currentCalls - previousCalls).toDouble() / previousCalls
+            get() =
+                if (previousCalls == 0) {
+                    if (currentCalls == 0) 0.0 else 1.0
+                } else {
+                    (currentCalls - previousCalls).toDouble() / previousCalls
+                }
     }
 
     /** Compares two windows per tool; surfaces tools whose behavior shifted. */
@@ -124,10 +137,12 @@ object Metrics {
         previousStartMs: Long,
         previousEndMs: Long,
     ): List<WindowComparison> {
-        val current = perTool(entries.filter { it.atMs in currentStartMs..currentEndMs })
-            .associateBy { it.toolName }
-        val previous = perTool(entries.filter { it.atMs in previousStartMs..previousEndMs })
-            .associateBy { it.toolName }
+        val current =
+            perTool(entries.filter { it.atMs in currentStartMs..currentEndMs })
+                .associateBy { it.toolName }
+        val previous =
+            perTool(entries.filter { it.atMs in previousStartMs..previousEndMs })
+                .associateBy { it.toolName }
         return (current.keys + previous.keys).sorted().map { tool ->
             WindowComparison(
                 toolName = tool,
@@ -140,7 +155,10 @@ object Metrics {
     }
 
     /** Prometheus text exposition; labels are escaped, values are integers. */
-    fun prometheusText(entries: List<AuditEntry>, accountId: String): String {
+    fun prometheusText(
+        entries: List<AuditEntry>,
+        accountId: String,
+    ): String {
         val own = entries.filter { it.accountId == accountId }
         val sb = StringBuilder()
         sb.appendLine("# HELP mcp_tool_calls_total Tool calls by outcome")
@@ -165,26 +183,29 @@ object Metrics {
         return sb.toString()
     }
 
-    private fun escapeLabel(value: String): String =
-        value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")
+    private fun escapeLabel(value: String): String = value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")
 
-    fun summaryJson(entries: List<AuditEntry>, accountId: String): JsonObject {
+    fun summaryJson(
+        entries: List<AuditEntry>,
+        accountId: String,
+    ): JsonObject {
         val own = entries.filter { it.accountId == accountId }
         return jObj(
             "accountId" to jStr(accountId),
             "totalCalls" to jNum(own.size),
             "tools" to JsonArray(perTool(own).map { it.toJson() }),
             "principals" to JsonArray(perPrincipal(own).map { it.toJson() }),
-            "anomalies" to JsonArray(
-                AuditAnomalies.detect(own, 0, Long.MAX_VALUE).map {
-                    jObj(
-                        "kind" to jStr(it.kind),
-                        "principalId" to jStr(it.principalId),
-                        "detail" to jStr(it.detail),
-                        "count" to jNum(it.count),
-                    )
-                },
-            ),
+            "anomalies" to
+                JsonArray(
+                    AuditAnomalies.detect(own, 0, Long.MAX_VALUE).map {
+                        jObj(
+                            "kind" to jStr(it.kind),
+                            "principalId" to jStr(it.principalId),
+                            "detail" to jStr(it.detail),
+                            "count" to jNum(it.count),
+                        )
+                    },
+                ),
         )
     }
 }

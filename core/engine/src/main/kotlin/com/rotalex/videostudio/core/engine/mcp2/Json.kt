@@ -30,16 +30,25 @@ sealed interface JsonValue {
 
 data object JsonNull : JsonValue {
     override fun canonical(): String = "null"
+
     override fun pretty(indent: Int): String = "null"
+
     override fun depth(): Int = 0
+
     override fun nodeCount(): Int = 1
+
     override fun toString(): String = "null"
 }
 
-data class JsonBool(val value: Boolean) : JsonValue {
+data class JsonBool(
+    val value: Boolean,
+) : JsonValue {
     override fun canonical(): String = if (value) "true" else "false"
+
     override fun pretty(indent: Int): String = canonical()
+
     override fun depth(): Int = 0
+
     override fun nodeCount(): Int = 1
 }
 
@@ -48,13 +57,18 @@ data class JsonBool(val value: Boolean) : JsonValue {
  * integers up to 2^53 round-trip exactly and canonical form is stable.
  * NaN and infinities are rejected: they are not JSON.
  */
-class JsonNumber private constructor(val value: Double, private val lexeme: String?) : JsonValue {
+class JsonNumber private constructor(
+    val value: Double,
+    private val lexeme: String?,
+) : JsonValue {
     init {
         require(value.isFinite()) { "JSON numbers must be finite, got $value" }
     }
 
     fun isIntegral(): Boolean = value == kotlin.math.floor(value) && kotlin.math.abs(value) < 9.007199254740992E15
+
     fun toLongExact(): Long? = if (isIntegral()) value.toLong() else null
+
     fun toIntExact(): Int? {
         val l = toLongExact() ?: return null
         return if (l in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) l.toInt() else null
@@ -69,16 +83,24 @@ class JsonNumber private constructor(val value: Double, private val lexeme: Stri
     }
 
     override fun pretty(indent: Int): String = canonical()
+
     override fun depth(): Int = 0
+
     override fun nodeCount(): Int = 1
+
     override fun equals(other: Any?): Boolean = other is JsonNumber && other.value == value
+
     override fun hashCode(): Int = value.hashCode()
+
     override fun toString(): String = canonical()
 
     companion object {
         fun of(value: Long): JsonNumber = JsonNumber(value.toDouble(), value.toString())
+
         fun of(value: Int): JsonNumber = JsonNumber(value.toDouble(), value.toString())
+
         fun of(value: Double): JsonNumber = JsonNumber(value, null)
+
         internal fun parsed(lexeme: String): JsonNumber {
             val v = lexeme.toDoubleOrNull() ?: throw JsonParseException("invalid number '$lexeme'", 0)
             return JsonNumber(v, lexeme)
@@ -86,10 +108,15 @@ class JsonNumber private constructor(val value: Double, private val lexeme: Stri
     }
 }
 
-data class JsonString(val value: String) : JsonValue {
+data class JsonString(
+    val value: String,
+) : JsonValue {
     override fun canonical(): String = quote(value)
+
     override fun pretty(indent: Int): String = canonical()
+
     override fun depth(): Int = 0
+
     override fun nodeCount(): Int = 1
 
     companion object {
@@ -106,10 +133,13 @@ data class JsonString(val value: String) : JsonValue {
                     '\t' -> sb.append("\\t")
                     '\b' -> sb.append("\\b")
                     '\u000C' -> sb.append("\\f")
-                    else -> if (c.code < 0x20) {
-                        sb.append("\\u")
-                        sb.append(c.code.toString(16).padStart(4, '0'))
-                    } else sb.append(c)
+                    else ->
+                        if (c.code < 0x20) {
+                            sb.append("\\u")
+                            sb.append(c.code.toString(16).padStart(4, '0'))
+                        } else {
+                            sb.append(c)
+                        }
                 }
             }
             sb.append('"')
@@ -118,75 +148,115 @@ data class JsonString(val value: String) : JsonValue {
     }
 }
 
-data class JsonArray(val items: List<JsonValue>) : JsonValue {
+data class JsonArray(
+    val items: List<JsonValue>,
+) : JsonValue {
     override fun canonical(): String = items.joinToString(",", "[", "]") { it.canonical() }
+
     override fun pretty(indent: Int): String {
         if (items.isEmpty()) return "[]"
         val pad = "  ".repeat(indent + 1)
         val closePad = "  ".repeat(indent)
         return items.joinToString(",\n", "[\n", "\n$closePad]") { pad + it.pretty(indent + 1) }
     }
+
     override fun depth(): Int = if (items.isEmpty()) 1 else 1 + items.maxOf { it.depth() }
+
     override fun nodeCount(): Int = 1 + items.sumOf { it.nodeCount() }
+
     operator fun get(index: Int): JsonValue? = items.getOrNull(index)
+
     val size: Int get() = items.size
 }
 
-data class JsonObject(val fields: Map<String, JsonValue>) : JsonValue {
+data class JsonObject(
+    val fields: Map<String, JsonValue>,
+) : JsonValue {
     override fun canonical(): String =
-        fields.entries.sortedBy { it.key }
+        fields.entries
+            .sortedBy { it.key }
             .joinToString(",", "{", "}") { "${JsonString.quote(it.key)}:${it.value.canonical()}" }
 
     override fun pretty(indent: Int): String {
         if (fields.isEmpty()) return "{}"
         val pad = "  ".repeat(indent + 1)
         val closePad = "  ".repeat(indent)
-        return fields.entries.sortedBy { it.key }
+        return fields.entries
+            .sortedBy { it.key }
             .joinToString(",\n", "{\n", "\n$closePad}") { "$pad${JsonString.quote(it.key)}: ${it.value.pretty(indent + 1)}" }
     }
 
     override fun depth(): Int = if (fields.isEmpty()) 1 else 1 + fields.values.maxOf { it.depth() }
+
     override fun nodeCount(): Int = 1 + fields.values.sumOf { it.nodeCount() }
 
     operator fun get(key: String): JsonValue? = fields[key]
-    fun string(key: String): String? = (fields[key] as? JsonString)?.value
-    fun bool(key: String): Boolean? = (fields[key] as? JsonBool)?.value
-    fun number(key: String): Double? = (fields[key] as? JsonNumber)?.value
-    fun long(key: String): Long? = (fields[key] as? JsonNumber)?.toLongExact()
-    fun int(key: String): Int? = (fields[key] as? JsonNumber)?.toIntExact()
-    fun obj(key: String): JsonObject? = fields[key] as? JsonObject
-    fun arr(key: String): JsonArray? = fields[key] as? JsonArray
-    fun stringList(key: String): List<String>? =
-        arr(key)?.items?.map { (it as? JsonString)?.value ?: return null }
 
-    fun with(key: String, value: JsonValue): JsonObject = JsonObject(fields + (key to value))
+    fun string(key: String): String? = (fields[key] as? JsonString)?.value
+
+    fun bool(key: String): Boolean? = (fields[key] as? JsonBool)?.value
+
+    fun number(key: String): Double? = (fields[key] as? JsonNumber)?.value
+
+    fun long(key: String): Long? = (fields[key] as? JsonNumber)?.toLongExact()
+
+    fun int(key: String): Int? = (fields[key] as? JsonNumber)?.toIntExact()
+
+    fun obj(key: String): JsonObject? = fields[key] as? JsonObject
+
+    fun arr(key: String): JsonArray? = fields[key] as? JsonArray
+
+    fun stringList(key: String): List<String>? = arr(key)?.items?.map { (it as? JsonString)?.value ?: return null }
+
+    fun with(
+        key: String,
+        value: JsonValue,
+    ): JsonObject = JsonObject(fields + (key to value))
+
     fun without(key: String): JsonObject = JsonObject(fields - key)
+
     fun merge(other: JsonObject): JsonObject = JsonObject(fields + other.fields)
 
     companion object {
         val EMPTY = JsonObject(emptyMap())
+
         fun of(vararg pairs: Pair<String, JsonValue>): JsonObject = JsonObject(mapOf(*pairs))
     }
 }
 
 /** Convenience builders so call sites stay readable. */
 fun jObj(vararg pairs: Pair<String, JsonValue>): JsonObject = JsonObject(mapOf(*pairs))
+
 fun jArr(vararg items: JsonValue): JsonArray = JsonArray(items.toList())
+
 fun jArr(items: List<JsonValue>): JsonArray = JsonArray(items)
+
 fun jStr(value: String): JsonString = JsonString(value)
+
 fun jNum(value: Long): JsonNumber = JsonNumber.of(value)
+
 fun jNum(value: Int): JsonNumber = JsonNumber.of(value)
+
 fun jNum(value: Double): JsonNumber = JsonNumber.of(value)
+
 fun jBool(value: Boolean): JsonBool = JsonBool(value)
+
 fun String?.toJson(): JsonValue = if (this == null) JsonNull else JsonString(this)
+
 fun Boolean.toJson(): JsonBool = JsonBool(this)
+
 fun Int.toJson(): JsonNumber = JsonNumber.of(this)
+
 fun Long.toJson(): JsonNumber = JsonNumber.of(this)
+
 fun Double.toJson(): JsonNumber = JsonNumber.of(this)
+
 fun List<String>.toJsonArray(): JsonArray = JsonArray(map { JsonString(it) })
 
-class JsonParseException(message: String, val position: Int) :
-    Exception("$message (at offset $position)")
+class JsonParseException(
+    message: String,
+    val position: Int,
+) : Exception("$message (at offset $position)")
 
 /**
  * Recursive-descent JSON parser (RFC 8259) with hard limits. MCP tool
@@ -211,13 +281,16 @@ object JsonParser {
     }
 
     /** Parse or return null; for best-effort paths such as log recovery. */
-    fun parseOrNull(text: String): JsonValue? = try {
-        parse(text)
-    } catch (e: JsonParseException) {
-        null
-    }
+    fun parseOrNull(text: String): JsonValue? =
+        try {
+            parse(text)
+        } catch (e: JsonParseException) {
+            null
+        }
 
-    private class Cursor(private val text: String) {
+    private class Cursor(
+        private val text: String,
+    ) {
         var pos: Int = 0
         private var nodes: Int = 0
 
@@ -227,8 +300,7 @@ object JsonParser {
             while (pos < text.length && (text[pos] == ' ' || text[pos] == '\t' || text[pos] == '\n' || text[pos] == '\r')) pos++
         }
 
-        private fun peek(): Char =
-            if (pos < text.length) text[pos] else throw JsonParseException("unexpected end of input", pos)
+        private fun peek(): Char = if (pos < text.length) text[pos] else throw JsonParseException("unexpected end of input", pos)
 
         private fun expect(literal: String) {
             if (!text.startsWith(literal, pos)) throw JsonParseException("expected '$literal'", pos)
@@ -242,9 +314,18 @@ object JsonParser {
                 '{' -> readObject(depth)
                 '[' -> readArray(depth)
                 '"' -> JsonString(readString())
-                't' -> { expect("true"); JsonBool(true) }
-                'f' -> { expect("false"); JsonBool(false) }
-                'n' -> { expect("null"); JsonNull }
+                't' -> {
+                    expect("true")
+                    JsonBool(true)
+                }
+                'f' -> {
+                    expect("false")
+                    JsonBool(false)
+                }
+                'n' -> {
+                    expect("null")
+                    JsonNull
+                }
                 '-', in '0'..'9' -> readNumber()
                 else -> throw JsonParseException("unexpected character '$c'", pos)
             }
@@ -254,7 +335,10 @@ object JsonParser {
             pos++ // '{'
             val fields = LinkedHashMap<String, JsonValue>()
             skipWhitespace()
-            if (peek() == '}') { pos++; return JsonObject(fields) }
+            if (peek() == '}') {
+                pos++
+                return JsonObject(fields)
+            }
             while (true) {
                 skipWhitespace()
                 if (peek() != '"') throw JsonParseException("object key must be a string", pos)
@@ -270,7 +354,10 @@ object JsonParser {
                 skipWhitespace()
                 when (peek()) {
                     ',' -> pos++
-                    '}' -> { pos++; return JsonObject(fields) }
+                    '}' -> {
+                        pos++
+                        return JsonObject(fields)
+                    }
                     else -> throw JsonParseException("expected ',' or '}' in object", pos)
                 }
             }
@@ -280,14 +367,20 @@ object JsonParser {
             pos++ // '['
             val items = ArrayList<JsonValue>()
             skipWhitespace()
-            if (peek() == ']') { pos++; return JsonArray(items) }
+            if (peek() == ']') {
+                pos++
+                return JsonArray(items)
+            }
             while (true) {
                 skipWhitespace()
                 items.add(readValue(depth + 1))
                 skipWhitespace()
                 when (peek()) {
                     ',' -> pos++
-                    ']' -> { pos++; return JsonArray(items) }
+                    ']' -> {
+                        pos++
+                        return JsonArray(items)
+                    }
                     else -> throw JsonParseException("expected ',' or ']' in array", pos)
                 }
             }
@@ -345,8 +438,9 @@ object JsonParser {
             if (pos + 4 > text.length) throw JsonParseException("truncated \\u escape", pos)
             var value = 0
             repeat(4) {
-                val digit = text[pos++].digitToIntOrNull(16)
-                    ?: throw JsonParseException("invalid hex digit in \\u escape", pos - 1)
+                val digit =
+                    text[pos++].digitToIntOrNull(16)
+                        ?: throw JsonParseException("invalid hex digit in \\u escape", pos - 1)
                 value = value * 16 + digit
             }
             return value
@@ -385,32 +479,44 @@ object JsonPointer {
         return pointer.substring(1).split("/").map { it.replace("~1", "/").replace("~0", "~") }
     }
 
-    fun format(segments: List<String>): String =
-        segments.joinToString("") { "/" + it.replace("~", "~0").replace("/", "~1") }
+    fun format(segments: List<String>): String = segments.joinToString("") { "/" + it.replace("~", "~0").replace("/", "~1") }
 
-    fun resolve(root: JsonValue, pointer: String): JsonValue? {
+    fun resolve(
+        root: JsonValue,
+        pointer: String,
+    ): JsonValue? {
         var current: JsonValue = root
         for (segment in parse(pointer)) {
-            current = when (current) {
-                is JsonObject -> current.fields[segment] ?: return null
-                is JsonArray -> {
-                    val index = segment.toIntOrNull() ?: return null
-                    current.items.getOrNull(index) ?: return null
+            current =
+                when (current) {
+                    is JsonObject -> current.fields[segment] ?: return null
+                    is JsonArray -> {
+                        val index = segment.toIntOrNull() ?: return null
+                        current.items.getOrNull(index) ?: return null
+                    }
+                    else -> return null
                 }
-                else -> return null
-            }
         }
         return current
     }
 
     /** Returns a copy of [root] with [value] set at [pointer]; creates intermediate objects. */
-    fun set(root: JsonValue, pointer: String, value: JsonValue): JsonValue {
+    fun set(
+        root: JsonValue,
+        pointer: String,
+        value: JsonValue,
+    ): JsonValue {
         val segments = parse(pointer)
         if (segments.isEmpty()) return value
         return setAt(root, segments, 0, value)
     }
 
-    private fun setAt(current: JsonValue, segments: List<String>, index: Int, value: JsonValue): JsonValue {
+    private fun setAt(
+        current: JsonValue,
+        segments: List<String>,
+        index: Int,
+        value: JsonValue,
+    ): JsonValue {
         val segment = segments[index]
         val last = index == segments.lastIndex
         return when (current) {
@@ -419,12 +525,16 @@ object JsonPointer {
                 current.with(segment, if (last) value else setAt(child, segments, index + 1, value))
             }
             is JsonArray -> {
-                val i = segment.toIntOrNull()
-                    ?: throw IllegalArgumentException("array index expected in pointer, got '$segment'")
+                val i =
+                    segment.toIntOrNull()
+                        ?: throw IllegalArgumentException("array index expected in pointer, got '$segment'")
                 require(i in 0..current.items.size) { "array index $i out of bounds" }
                 val items = current.items.toMutableList()
-                if (i == items.size) items.add(if (last) value else setAt(JsonObject.EMPTY, segments, index + 1, value))
-                else items[i] = if (last) value else setAt(items[i], segments, index + 1, value)
+                if (i == items.size) {
+                    items.add(if (last) value else setAt(JsonObject.EMPTY, segments, index + 1, value))
+                } else {
+                    items[i] = if (last) value else setAt(items[i], segments, index + 1, value)
+                }
                 JsonArray(items)
             }
             else -> {
@@ -435,20 +545,30 @@ object JsonPointer {
         }
     }
 
-    fun remove(root: JsonValue, pointer: String): JsonValue {
+    fun remove(
+        root: JsonValue,
+        pointer: String,
+    ): JsonValue {
         val segments = parse(pointer)
         if (segments.isEmpty()) return JsonNull
         return removeAt(root, segments, 0)
     }
 
-    private fun removeAt(current: JsonValue, segments: List<String>, index: Int): JsonValue {
+    private fun removeAt(
+        current: JsonValue,
+        segments: List<String>,
+        index: Int,
+    ): JsonValue {
         val segment = segments[index]
         val last = index == segments.lastIndex
         return when (current) {
             is JsonObject -> {
                 val child = current.fields[segment] ?: return current
-                if (last) current.without(segment)
-                else current.with(segment, removeAt(child, segments, index + 1))
+                if (last) {
+                    current.without(segment)
+                } else {
+                    current.with(segment, removeAt(child, segments, index + 1))
+                }
             }
             is JsonArray -> {
                 val i = segment.toIntOrNull() ?: return current
@@ -471,16 +591,21 @@ data class JsonChange(
 ) {
     enum class Kind { ADDED, REMOVED, CHANGED }
 
-    fun describe(): String = when (kind) {
-        Kind.ADDED -> "+ $pointer = ${after?.canonical()}"
-        Kind.REMOVED -> "- $pointer (was ${before?.canonical()})"
-        Kind.CHANGED -> "~ $pointer: ${before?.canonical()} -> ${after?.canonical()}"
-    }
+    fun describe(): String =
+        when (kind) {
+            Kind.ADDED -> "+ $pointer = ${after?.canonical()}"
+            Kind.REMOVED -> "- $pointer (was ${before?.canonical()})"
+            Kind.CHANGED -> "~ $pointer: ${before?.canonical()} -> ${after?.canonical()}"
+        }
 }
 
 object JsonDiff {
     /** Structural diff; arrays are compared element-wise (index-addressed). */
-    fun diff(before: JsonValue, after: JsonValue, pointer: String = ""): List<JsonChange> {
+    fun diff(
+        before: JsonValue,
+        after: JsonValue,
+        pointer: String = "",
+    ): List<JsonChange> {
         if (before == after) return emptyList()
         return when {
             before is JsonObject && after is JsonObject -> {
@@ -517,26 +642,38 @@ object JsonDiff {
     }
 
     /** RFC 7386 JSON Merge Patch: null deletes, objects merge recursively. */
-    fun mergePatch(target: JsonValue, patch: JsonValue): JsonValue {
+    fun mergePatch(
+        target: JsonValue,
+        patch: JsonValue,
+    ): JsonValue {
         if (patch !is JsonObject) return patch
         val base = (target as? JsonObject)?.fields?.toMutableMap() ?: mutableMapOf()
         for ((key, patchValue) in patch.fields) {
-            if (patchValue == JsonNull) base.remove(key)
-            else base[key] = mergePatch(base[key] ?: JsonNull, patchValue)
+            if (patchValue == JsonNull) {
+                base.remove(key)
+            } else {
+                base[key] = mergePatch(base[key] ?: JsonNull, patchValue)
+            }
         }
         return JsonObject(base)
     }
 
     /** Builds a merge patch that turns [before] into [after] (best effort, exact for objects). */
-    fun makeMergePatch(before: JsonValue, after: JsonValue): JsonValue {
+    fun makeMergePatch(
+        before: JsonValue,
+        after: JsonValue,
+    ): JsonValue {
         if (before == after) return JsonObject.EMPTY
         if (before !is JsonObject || after !is JsonObject) return after
         val patch = LinkedHashMap<String, JsonValue>()
         for (key in before.fields.keys - after.fields.keys) patch[key] = JsonNull
         for ((key, afterValue) in after.fields) {
             val beforeValue = before.fields[key]
-            if (beforeValue == null) patch[key] = afterValue
-            else if (beforeValue != afterValue) patch[key] = makeMergePatch(beforeValue, afterValue)
+            if (beforeValue == null) {
+                patch[key] = afterValue
+            } else if (beforeValue != afterValue) {
+                patch[key] = makeMergePatch(beforeValue, afterValue)
+            }
         }
         return JsonObject(patch)
     }
@@ -544,24 +681,83 @@ object JsonDiff {
 
 /** Pure-Kotlin SHA-256 (FIPS 180-4) so fingerprints need no platform crypto. */
 object Sha256 {
-    private val K = intArrayOf(
-        0x428a2f98, 0x71374491, 0xb5c0fbcf.toInt(), 0xe9b5dba5.toInt(), 0x3956c25b, 0x59f111f1,
-        0x923f82a4.toInt(), 0xab1c5ed5.toInt(), 0xd807aa98.toInt(), 0x12835b01, 0x243185be,
-        0x550c7dc3, 0x72be5d74, 0x80deb1fe.toInt(), 0x9bdc06a7.toInt(), 0xc19bf174.toInt(),
-        0xe49b69c1.toInt(), 0xefbe4786.toInt(), 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa,
-        0x5cb0a9dc, 0x76f988da, 0x983e5152.toInt(), 0xa831c66d.toInt(), 0xb00327c8.toInt(),
-        0xbf597fc7.toInt(), 0xc6e00bf3.toInt(), 0xd5a79147.toInt(), 0x06ca6351, 0x14292967,
-        0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e.toInt(),
-        0x92722c85.toInt(), 0xa2bfe8a1.toInt(), 0xa81a664b.toInt(), 0xc24b8b70.toInt(), 0xc76c51a3.toInt(),
-        0xd192e819.toInt(), 0xd6990624.toInt(), 0xf40e3585.toInt(), 0x106aa070, 0x19a4c116,
-        0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
-        0x748f82ee, 0x78a5636f, 0x84c87814.toInt(), 0x8cc70208.toInt(), 0x90befffa.toInt(),
-        0xa4506ceb.toInt(), 0xbef9a3f7.toInt(), 0xc67178f2.toInt(),
-    )
+    private val K =
+        intArrayOf(
+            0x428a2f98,
+            0x71374491,
+            0xb5c0fbcf.toInt(),
+            0xe9b5dba5.toInt(),
+            0x3956c25b,
+            0x59f111f1,
+            0x923f82a4.toInt(),
+            0xab1c5ed5.toInt(),
+            0xd807aa98.toInt(),
+            0x12835b01,
+            0x243185be,
+            0x550c7dc3,
+            0x72be5d74,
+            0x80deb1fe.toInt(),
+            0x9bdc06a7.toInt(),
+            0xc19bf174.toInt(),
+            0xe49b69c1.toInt(),
+            0xefbe4786.toInt(),
+            0x0fc19dc6,
+            0x240ca1cc,
+            0x2de92c6f,
+            0x4a7484aa,
+            0x5cb0a9dc,
+            0x76f988da,
+            0x983e5152.toInt(),
+            0xa831c66d.toInt(),
+            0xb00327c8.toInt(),
+            0xbf597fc7.toInt(),
+            0xc6e00bf3.toInt(),
+            0xd5a79147.toInt(),
+            0x06ca6351,
+            0x14292967,
+            0x27b70a85,
+            0x2e1b2138,
+            0x4d2c6dfc,
+            0x53380d13,
+            0x650a7354,
+            0x766a0abb,
+            0x81c2c92e.toInt(),
+            0x92722c85.toInt(),
+            0xa2bfe8a1.toInt(),
+            0xa81a664b.toInt(),
+            0xc24b8b70.toInt(),
+            0xc76c51a3.toInt(),
+            0xd192e819.toInt(),
+            0xd6990624.toInt(),
+            0xf40e3585.toInt(),
+            0x106aa070,
+            0x19a4c116,
+            0x1e376c08,
+            0x2748774c,
+            0x34b0bcb5,
+            0x391c0cb3,
+            0x4ed8aa4a,
+            0x5b9cca4f,
+            0x682e6ff3,
+            0x748f82ee,
+            0x78a5636f,
+            0x84c87814.toInt(),
+            0x8cc70208.toInt(),
+            0x90befffa.toInt(),
+            0xa4506ceb.toInt(),
+            0xbef9a3f7.toInt(),
+            0xc67178f2.toInt(),
+        )
 
     fun hash(data: ByteArray): ByteArray {
-        var h0 = 0x6a09e667; var h1 = 0xbb67ae85.toInt(); var h2 = 0x3c6ef372; var h3 = 0xa54ff53a.toInt()
-        var h4 = 0x510e527f; var h5 = 0x9b05688c.toInt(); var h6 = 0x1f83d9ab; var h7 = 0x5be0cd19
+        var h0 = 0x6a09e667
+        var h1 = 0xbb67ae85.toInt()
+        var h2 = 0x3c6ef372
+        var h3 = 0xa54ff53a.toInt()
+        var h4 = 0x510e527f
+        var h5 = 0x9b05688c.toInt()
+        var h6 = 0x1f83d9ab
+        var h7 = 0x5be0cd19
         val bitLength = data.size.toLong() * 8
         val paddedSize = ((data.size + 9 + 63) / 64) * 64
         val padded = ByteArray(paddedSize)
@@ -583,8 +779,14 @@ object Sha256 {
                 val s1 = rotr(w[i - 2], 17) xor rotr(w[i - 2], 19) xor (w[i - 2] ushr 10)
                 w[i] = w[i - 16] + s0 + w[i - 7] + s1
             }
-            var a = h0; var b = h1; var c = h2; var d = h3
-            var e = h4; var f = h5; var g = h6; var h = h7
+            var a = h0
+            var b = h1
+            var c = h2
+            var d = h3
+            var e = h4
+            var f = h5
+            var g = h6
+            var h = h7
             for (i in 0 until 64) {
                 val s1 = rotr(e, 6) xor rotr(e, 11) xor rotr(e, 25)
                 val ch = (e and f) xor (e.inv() and g)
@@ -592,10 +794,23 @@ object Sha256 {
                 val s0 = rotr(a, 2) xor rotr(a, 13) xor rotr(a, 22)
                 val maj = (a and b) xor (a and c) xor (b and c)
                 val temp2 = s0 + maj
-                h = g; g = f; f = e; e = d + temp1
-                d = c; c = b; b = a; a = temp1 + temp2
+                h = g
+                g = f
+                f = e
+                e = d + temp1
+                d = c
+                c = b
+                b = a
+                a = temp1 + temp2
             }
-            h0 += a; h1 += b; h2 += c; h3 += d; h4 += e; h5 += f; h6 += g; h7 += h
+            h0 += a
+            h1 += b
+            h2 += c
+            h3 += d
+            h4 += e
+            h5 += f
+            h6 += g
+            h7 += h
             offset += 64
         }
         val out = ByteArray(32)
@@ -609,21 +824,28 @@ object Sha256 {
         return out
     }
 
-    private fun rotr(x: Int, n: Int): Int = (x ushr n) or (x shl (32 - n))
+    private fun rotr(
+        x: Int,
+        n: Int,
+    ): Int = (x ushr n) or (x shl (32 - n))
 
-    fun hex(data: ByteArray): String =
-        hash(data).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+    fun hex(data: ByteArray): String = hash(data).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
 
     fun hex(text: String): String = hex(text.encodeToByteArray())
 
     /** Short stable fingerprint of a JSON value, for idempotency and audit chains. */
     fun fingerprint(value: JsonValue): String = hex(value.canonical())
 
-    fun shortFingerprint(value: JsonValue, chars: Int = 16): String = fingerprint(value).take(chars)
+    fun shortFingerprint(
+        value: JsonValue,
+        chars: Int = 16,
+    ): String = fingerprint(value).take(chars)
 }
 
 /** Deterministic seeded RNG (SplitMix64) for ids and test data; never wall-clock based. */
-class SeededRng(seed: Long) {
+class SeededRng(
+    seed: Long,
+) {
     private var state: Long = seed
 
     fun nextLong(): Long {
@@ -656,7 +878,9 @@ class SeededRng(seed: Long) {
         val copy = items.toMutableList()
         for (i in copy.lastIndex downTo 1) {
             val j = nextInt(i + 1)
-            val tmp = copy[i]; copy[i] = copy[j]; copy[j] = tmp
+            val tmp = copy[i]
+            copy[i] = copy[j]
+            copy[j] = tmp
         }
         return copy
     }

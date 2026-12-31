@@ -17,29 +17,40 @@ public data class SlotPose(
     public val scaleY: Double = 1.0,
     public val opacity: Double = 1.0,
 ) {
-    public fun lerp(other: SlotPose, t: Double): SlotPose = SlotPose(
-        offset = offset.lerp(other.offset, t),
-        rotationDegrees = rotationDegrees +
-            shortestAngleDelta(rotationDegrees, other.rotationDegrees) * t,
-        scaleX = scaleX + (other.scaleX - scaleX) * t,
-        scaleY = scaleY + (other.scaleY - scaleY) * t,
-        opacity = opacity + (other.opacity - opacity) * t,
-    )
+    public fun lerp(
+        other: SlotPose,
+        t: Double,
+    ): SlotPose =
+        SlotPose(
+            offset = offset.lerp(other.offset, t),
+            rotationDegrees =
+                rotationDegrees +
+                    shortestAngleDelta(rotationDegrees, other.rotationDegrees) * t,
+            scaleX = scaleX + (other.scaleX - scaleX) * t,
+            scaleY = scaleY + (other.scaleY - scaleY) * t,
+            opacity = opacity + (other.opacity - opacity) * t,
+        )
+
     /** Adds another pose's offsets (additive layering, e.g. gestures). */
-    public fun plus(other: SlotPose): SlotPose = SlotPose(
-        offset = offset + other.offset,
-        rotationDegrees = rotationDegrees + other.rotationDegrees,
-        scaleX = scaleX * other.scaleX,
-        scaleY = scaleY * other.scaleY,
-        opacity = opacity * other.opacity,
-    )
+    public fun plus(other: SlotPose): SlotPose =
+        SlotPose(
+            offset = offset + other.offset,
+            rotationDegrees = rotationDegrees + other.rotationDegrees,
+            scaleX = scaleX * other.scaleX,
+            scaleY = scaleY * other.scaleY,
+            opacity = opacity * other.opacity,
+        )
+
     public companion object {
         public val IDENTITY: SlotPose = SlotPose()
     }
 }
 
 /** Shortest signed delta from [fromDegrees] to [toDegrees], in (-180, 180]. */
-public fun shortestAngleDelta(fromDegrees: Double, toDegrees: Double): Double {
+public fun shortestAngleDelta(
+    fromDegrees: Double,
+    toDegrees: Double,
+): Double {
     var delta = (toDegrees - fromDegrees) % 360.0
     if (delta > 180.0) delta -= 360.0
     if (delta <= -180.0) delta += 360.0
@@ -52,31 +63,40 @@ public data class CharacterPose(
     public val slots: Map<String, SlotPose> = emptyMap(),
 ) {
     public fun slot(name: String): SlotPose = slots[name] ?: SlotPose.IDENTITY
-    public fun lerp(other: CharacterPose, t: Double): CharacterPose {
+
+    public fun lerp(
+        other: CharacterPose,
+        t: Double,
+    ): CharacterPose {
         val keys = slots.keys + other.slots.keys
         return CharacterPose(
             id = "$id->$other.id",
             slots = keys.associateWith { name -> slot(name).lerp(other.slot(name), t) },
         )
     }
+
     /** Additive overlay of [other] scaled by [weight] (gesture layer). */
-    public fun overlay(other: CharacterPose, weight: Double): CharacterPose {
+    public fun overlay(
+        other: CharacterPose,
+        weight: Double,
+    ): CharacterPose {
         val keys = slots.keys + other.slots.keys
         return CharacterPose(
             id = "$id+${other.id}",
-            slots = keys.associateWith { name ->
-                val base = slot(name)
-                val added = other.slot(name)
-                base.plus(
-                    SlotPose(
-                        offset = added.offset * weight,
-                        rotationDegrees = added.rotationDegrees * weight,
-                        scaleX = 1.0 + (added.scaleX - 1.0) * weight,
-                        scaleY = 1.0 + (added.scaleY - 1.0) * weight,
-                        opacity = added.opacity,
-                    ),
-                )
-            },
+            slots =
+                keys.associateWith { name ->
+                    val base = slot(name)
+                    val added = other.slot(name)
+                    base.plus(
+                        SlotPose(
+                            offset = added.offset * weight,
+                            rotationDegrees = added.rotationDegrees * weight,
+                            scaleX = 1.0 + (added.scaleX - 1.0) * weight,
+                            scaleY = 1.0 + (added.scaleY - 1.0) * weight,
+                            opacity = added.opacity,
+                        ),
+                    )
+                },
         )
     }
 }
@@ -89,7 +109,13 @@ public data class PoseKeyframe(
 )
 
 public enum class PoseEasing {
-    LINEAR, EASE_IN, EASE_OUT, EASE_IN_OUT, HOLD;
+    LINEAR,
+    EASE_IN,
+    EASE_OUT,
+    EASE_IN_OUT,
+    HOLD,
+    ;
+
     public fun apply(t: Double): Double {
         val clamped = t.coerceIn(0.0, 1.0)
         return when (this) {
@@ -112,12 +138,14 @@ public class PoseClip(
     public val loop: Boolean = true,
 ) {
     public val keyframes: List<PoseKeyframe> = keyframes.sortedBy { it.timeSeconds }
+
     init {
         require(this.keyframes.isNotEmpty()) { "clip needs keyframes" }
         require(this.keyframes.zipWithNext().all { (a, b) -> b.timeSeconds > a.timeSeconds }) {
             "keyframe times must increase"
         }
     }
+
     public val durationSeconds: Double
         get() = keyframes.last().timeSeconds - keyframes.first().timeSeconds
 
@@ -154,7 +182,11 @@ public class PoseBlender {
     private var gestureFadeSeconds: Double = 0.12
 
     /** Starts a one-shot gesture overlay at [timeSeconds]. */
-    public fun triggerGesture(clip: PoseClip, timeSeconds: Double, fadeSeconds: Double = 0.12) {
+    public fun triggerGesture(
+        clip: PoseClip,
+        timeSeconds: Double,
+        fadeSeconds: Double = 0.12,
+    ) {
         gestureClip = clip
         gestureStartedAt = timeSeconds
         gestureFadeSeconds = fadeSeconds
@@ -169,13 +201,19 @@ public class PoseBlender {
         val clip = gestureClip ?: return 0.0
         val local = timeSeconds - gestureStartedAt
         if (local < 0.0 || local > clip.durationSeconds) return 0.0
-        val fadeIn = if (gestureFadeSeconds > 0) {
-            (local / gestureFadeSeconds).coerceIn(0.0, 1.0)
-        } else 1.0
+        val fadeIn =
+            if (gestureFadeSeconds > 0) {
+                (local / gestureFadeSeconds).coerceIn(0.0, 1.0)
+            } else {
+                1.0
+            }
         val remaining = clip.durationSeconds - local
-        val fadeOut = if (gestureFadeSeconds > 0) {
-            (remaining / gestureFadeSeconds).coerceIn(0.0, 1.0)
-        } else 1.0
+        val fadeOut =
+            if (gestureFadeSeconds > 0) {
+                (remaining / gestureFadeSeconds).coerceIn(0.0, 1.0)
+            } else {
+                1.0
+            }
         return min(fadeIn, fadeOut)
     }
 
@@ -190,11 +228,12 @@ public class PoseBlender {
         face: ProceduralFaceState?,
         timeSeconds: Double,
     ): CharacterPose {
-        var pose = if (blendTarget != null && blendFactor < 1.0) {
-            base.lerp(blendTarget, blendFactor)
-        } else {
-            blendTarget ?: base
-        }
+        var pose =
+            if (blendTarget != null && blendFactor < 1.0) {
+                base.lerp(blendTarget, blendFactor)
+            } else {
+                blendTarget ?: base
+            }
         val clip = gestureClip
         val weight = gestureWeightAt(timeSeconds)
         if (clip != null && weight > 0.0) {
@@ -210,19 +249,23 @@ public class PoseBlender {
     public fun proceduralOverlay(face: ProceduralFaceState): CharacterPose =
         CharacterPose(
             id = "procedural",
-            slots = mapOf(
-                "head" to SlotPose(
-                    offset = Point2(0.0, face.headBobPixels),
-                    rotationDegrees = face.headTiltDegrees,
+            slots =
+                mapOf(
+                    "head" to
+                        SlotPose(
+                            offset = Point2(0.0, face.headBobPixels),
+                            rotationDegrees = face.headTiltDegrees,
+                        ),
+                    "torso" to
+                        SlotPose(
+                            offset = Point2(0.0, face.headBobPixels * 0.45),
+                            scaleY = 1.0 + face.breathRise * 0.012,
+                        ),
+                    "shoulders" to
+                        SlotPose(
+                            offset = Point2(0.0, -face.breathRise * 2.0),
+                        ),
                 ),
-                "torso" to SlotPose(
-                    offset = Point2(0.0, face.headBobPixels * 0.45),
-                    scaleY = 1.0 + face.breathRise * 0.012,
-                ),
-                "shoulders" to SlotPose(
-                    offset = Point2(0.0, -face.breathRise * 2.0),
-                ),
-            ),
         )
 }
 
@@ -247,9 +290,11 @@ public fun anticipationCurve(t: Double): Double {
 public fun CharacterPose.isSane(maxOffset: Double = 2000.0): Boolean =
     slots.values.all { slot ->
         slot.offset.isFinite() &&
-            abs(slot.offset.x) <= maxOffset && abs(slot.offset.y) <= maxOffset &&
+            abs(slot.offset.x) <= maxOffset &&
+            abs(slot.offset.y) <= maxOffset &&
             slot.rotationDegrees.isFinite() &&
-            slot.scaleX in 0.05..8.0 && slot.scaleY in 0.05..8.0 &&
+            slot.scaleX in 0.05..8.0 &&
+            slot.scaleY in 0.05..8.0 &&
             slot.opacity in 0.0..1.0
     }
 
@@ -260,7 +305,10 @@ public fun CharacterPose.motionAmount(): Double =
     } ?: 0.0
 
 /** Pose difference metric between two poses (for blend diagnostics). */
-public fun poseDistance(a: CharacterPose, b: CharacterPose): Double {
+public fun poseDistance(
+    a: CharacterPose,
+    b: CharacterPose,
+): Double {
     val keys = a.slots.keys + b.slots.keys
     if (keys.isEmpty()) return 0.0
     var sum = 0.0

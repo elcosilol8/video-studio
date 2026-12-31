@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Test
 import kotlin.math.abs
 
 class MasksTest {
-
     @Test
     fun `half float exact values round trip`() {
         val exact = listOf(0f, 1f, -1f, 0.5f, 2f, 65504f, 0.25f, -0.125f, 100f)
@@ -87,7 +86,9 @@ class MasksTest {
             val identity = BlendModes.identitySource(mode) ?: continue
             for (backdrop in listOf(0.1f, 0.45f, 0.9f)) {
                 assertEquals(
-                    backdrop, BlendModes.blendChannel(mode, backdrop, identity), 0.002f,
+                    backdrop,
+                    BlendModes.blendChannel(mode, backdrop, identity),
+                    0.002f,
                     "$mode identity $identity should preserve $backdrop",
                 )
             }
@@ -138,9 +139,10 @@ class MasksTest {
 
     @Test
     fun `polygon mask area centroid and distance`() {
-        val square = PolygonMask(
-            listOf(Point2(0.0, 0.0), Point2(10.0, 0.0), Point2(10.0, 10.0), Point2(0.0, 10.0))
-        )
+        val square =
+            PolygonMask(
+                listOf(Point2(0.0, 0.0), Point2(10.0, 0.0), Point2(10.0, 10.0), Point2(0.0, 10.0)),
+            )
         assertEquals(100.0, square.area(), 0.001)
         assertEquals(Point2(5.0, 5.0), square.centroid())
         assertEquals(-5.0, square.signedDistance(Point2(5.0, 5.0)), 0.001)
@@ -225,7 +227,9 @@ class MasksTest {
         assertEquals(0.5f, MatteAlgebra.xor(a, b)[1])
         assertEquals(2.0 / 3.0, MatteAlgebra.passRatio(a, 0.5f), 0.001)
         val levelled = MatteAlgebra.levels(floatArrayOf(0.1f, 0.5f, 0.9f), 0.1f, 0.9f)
-        assertEquals(0f, levelled[0]); assertEquals(0.5f, levelled[1], 0.001f); assertEquals(1f, levelled[2])
+        assertEquals(0f, levelled[0])
+        assertEquals(0.5f, levelled[1], 0.001f)
+        assertEquals(1f, levelled[2])
     }
 
     @Test
@@ -256,9 +260,13 @@ class MasksTest {
 
     @Test
     fun `temporal matte smoothing reduces chatter`() {
-        val frames = listOf(
-            floatArrayOf(0f), floatArrayOf(1f), floatArrayOf(0f), floatArrayOf(1f),
-        )
+        val frames =
+            listOf(
+                floatArrayOf(0f),
+                floatArrayOf(1f),
+                floatArrayOf(0f),
+                floatArrayOf(1f),
+            )
         val smoothed = MatteAlgebra.temporalSmooth(frames, alpha = 0.5f)
         assertEquals(4, smoothed.size)
         assertTrue(smoothed[1][0] < 1f)

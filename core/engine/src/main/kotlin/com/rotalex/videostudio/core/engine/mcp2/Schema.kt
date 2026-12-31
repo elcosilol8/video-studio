@@ -14,12 +14,21 @@ package com.rotalex.videostudio.core.engine.mcp2
  */
 sealed interface Schema {
     fun toJson(): JsonObject
+
     fun describe(): String
 }
 
-enum class JsonType(val wire: String) {
-    STRING("string"), NUMBER("number"), INTEGER("integer"), BOOLEAN("boolean"),
-    OBJECT("object"), ARRAY("array"), NULL("null");
+enum class JsonType(
+    val wire: String,
+) {
+    STRING("string"),
+    NUMBER("number"),
+    INTEGER("integer"),
+    BOOLEAN("boolean"),
+    OBJECT("object"),
+    ARRAY("array"),
+    NULL("null"),
+    ;
 
     companion object {
         fun fromWire(wire: String): JsonType? = entries.firstOrNull { it.wire == wire }
@@ -58,12 +67,13 @@ data class StringSchema(
         return JsonObject(fields)
     }
 
-    override fun describe(): String = when {
-        enumValues != null -> "one of ${enumValues.joinToString("|")}"
-        format != null -> "string ($format)"
-        pattern != null -> "string matching /$pattern/"
-        else -> "string"
-    }
+    override fun describe(): String =
+        when {
+            enumValues != null -> "one of ${enumValues.joinToString("|")}"
+            format != null -> "string ($format)"
+            pattern != null -> "string matching /$pattern/"
+            else -> "string"
+        }
 }
 
 data class NumberSchema(
@@ -103,13 +113,17 @@ data class NumberSchema(
     }
 }
 
-data class BooleanSchema(val default: Boolean? = null, val description: String? = null) : Schema {
+data class BooleanSchema(
+    val default: Boolean? = null,
+    val description: String? = null,
+) : Schema {
     override fun toJson(): JsonObject {
         val fields = linkedMapOf<String, JsonValue>("type" to jStr("boolean"))
         description?.let { fields["description"] = jStr(it) }
         default?.let { fields["default"] = jBool(it) }
         return JsonObject(fields)
     }
+
     override fun describe(): String = "boolean"
 }
 
@@ -165,99 +179,151 @@ data class ObjectSchema(
 
     override fun describe(): String {
         if (properties.isEmpty()) return "object"
-        val parts = properties.entries.sortedBy { it.key }.map { (name, schema) ->
-            val mark = if (name in required) "" else "?"
-            "$name$mark: ${schema.describe()}"
-        }
+        val parts =
+            properties.entries.sortedBy { it.key }.map { (name, schema) ->
+                val mark = if (name in required) "" else "?"
+                "$name$mark: ${schema.describe()}"
+            }
         return "{ ${parts.joinToString(", ")} }"
     }
 }
 
-data class EnumSchema(val values: List<JsonValue>, val description: String? = null) : Schema {
-    init { require(values.isNotEmpty()) { "enum must not be empty" } }
+data class EnumSchema(
+    val values: List<JsonValue>,
+    val description: String? = null,
+) : Schema {
+    init {
+        require(values.isNotEmpty()) { "enum must not be empty" }
+    }
+
     override fun toJson(): JsonObject {
         val fields = linkedMapOf<String, JsonValue>("enum" to JsonArray(values))
         description?.let { fields["description"] = jStr(it) }
         return JsonObject(fields)
     }
+
     override fun describe(): String = values.joinToString("|") { it.canonical() }
 }
 
-data class ConstSchema(val value: JsonValue, val description: String? = null) : Schema {
+data class ConstSchema(
+    val value: JsonValue,
+    val description: String? = null,
+) : Schema {
     override fun toJson(): JsonObject {
         val fields = linkedMapOf<String, JsonValue>("const" to value)
         description?.let { fields["description"] = jStr(it) }
         return JsonObject(fields)
     }
+
     override fun describe(): String = value.canonical()
 }
 
-data class NullableSchema(val inner: Schema, val description: String? = null) : Schema {
-    override fun toJson(): JsonObject = jObj(
-        "anyOf" to jArr(inner.toJson(), jObj("type" to jStr("null"))),
-    ).let { if (description == null) it else it.with("description", jStr(description)) }
+data class NullableSchema(
+    val inner: Schema,
+    val description: String? = null,
+) : Schema {
+    override fun toJson(): JsonObject =
+        jObj(
+            "anyOf" to jArr(inner.toJson(), jObj("type" to jStr("null"))),
+        ).let { if (description == null) it else it.with("description", jStr(description)) }
 
     override fun describe(): String = "${inner.describe()} or null"
 }
 
-data class AllOfSchema(val parts: List<Schema>, val description: String? = null) : Schema {
-    init { require(parts.isNotEmpty()) { "allOf needs at least one part" } }
+data class AllOfSchema(
+    val parts: List<Schema>,
+    val description: String? = null,
+) : Schema {
+    init {
+        require(parts.isNotEmpty()) { "allOf needs at least one part" }
+    }
+
     override fun toJson(): JsonObject {
         val fields = linkedMapOf<String, JsonValue>("allOf" to JsonArray(parts.map { it.toJson() }))
         description?.let { fields["description"] = jStr(it) }
         return JsonObject(fields)
     }
+
     override fun describe(): String = parts.joinToString(" and ") { it.describe() }
 }
 
-data class AnyOfSchema(val parts: List<Schema>, val description: String? = null) : Schema {
-    init { require(parts.isNotEmpty()) { "anyOf needs at least one part" } }
+data class AnyOfSchema(
+    val parts: List<Schema>,
+    val description: String? = null,
+) : Schema {
+    init {
+        require(parts.isNotEmpty()) { "anyOf needs at least one part" }
+    }
+
     override fun toJson(): JsonObject {
         val fields = linkedMapOf<String, JsonValue>("anyOf" to JsonArray(parts.map { it.toJson() }))
         description?.let { fields["description"] = jStr(it) }
         return JsonObject(fields)
     }
+
     override fun describe(): String = parts.joinToString(" or ") { it.describe() }
 }
 
-data class OneOfSchema(val parts: List<Schema>, val description: String? = null) : Schema {
-    init { require(parts.size >= 2) { "oneOf needs at least two parts" } }
+data class OneOfSchema(
+    val parts: List<Schema>,
+    val description: String? = null,
+) : Schema {
+    init {
+        require(parts.size >= 2) { "oneOf needs at least two parts" }
+    }
+
     override fun toJson(): JsonObject {
         val fields = linkedMapOf<String, JsonValue>("oneOf" to JsonArray(parts.map { it.toJson() }))
         description?.let { fields["description"] = jStr(it) }
         return JsonObject(fields)
     }
+
     override fun describe(): String = "exactly one of: " + parts.joinToString(" | ") { it.describe() }
 }
 
-data class NotSchema(val inner: Schema, val description: String? = null) : Schema {
+data class NotSchema(
+    val inner: Schema,
+    val description: String? = null,
+) : Schema {
     override fun toJson(): JsonObject {
         val fields = linkedMapOf<String, JsonValue>("not" to inner.toJson())
         description?.let { fields["description"] = jStr(it) }
         return JsonObject(fields)
     }
+
     override fun describe(): String = "not (${inner.describe()})"
 }
 
 /** Reference to a named definition inside a [SchemaDocument]. */
-data class RefSchema(val name: String, val description: String? = null) : Schema {
-    init { require(name.matches(Regex("[A-Za-z][A-Za-z0-9_]*"))) { "invalid \$defs name: $name" } }
+data class RefSchema(
+    val name: String,
+    val description: String? = null,
+) : Schema {
+    init {
+        require(name.matches(Regex("[A-Za-z][A-Za-z0-9_]*"))) { "invalid \$defs name: $name" }
+    }
+
     override fun toJson(): JsonObject {
         val fields = linkedMapOf<String, JsonValue>("\$ref" to jStr("#/\$defs/$name"))
         description?.let { fields["description"] = jStr(it) }
         return JsonObject(fields)
     }
+
     override fun describe(): String = name
 }
 
 /** Accepts anything; used only where a payload is intentionally opaque. */
 data object AnySchema : Schema {
     override fun toJson(): JsonObject = JsonObject.EMPTY
+
     override fun describe(): String = "any"
 }
 
 /** A root schema plus named definitions that [RefSchema] can point at. */
-data class SchemaDocument(val root: Schema, val defs: Map<String, Schema> = emptyMap()) {
+data class SchemaDocument(
+    val root: Schema,
+    val defs: Map<String, Schema> = emptyMap(),
+) {
     init {
         val refs = collectRefs(root) + defs.values.flatMap { collectRefs(it) }
         val missing = refs - defs.keys
@@ -271,26 +337,37 @@ data class SchemaDocument(val root: Schema, val defs: Map<String, Schema> = empt
     }
 
     companion object {
-        fun collectRefs(schema: Schema): Set<String> = when (schema) {
-            is RefSchema -> setOf(schema.name)
-            is ArraySchema -> collectRefs(schema.items)
-            is ObjectSchema -> schema.properties.values.flatMap { collectRefs(it) }.toSet()
-            is NullableSchema -> collectRefs(schema.inner)
-            is AllOfSchema -> schema.parts.flatMap { collectRefs(it) }.toSet()
-            is AnyOfSchema -> schema.parts.flatMap { collectRefs(it) }.toSet()
-            is OneOfSchema -> schema.parts.flatMap { collectRefs(it) }.toSet()
-            is NotSchema -> collectRefs(schema.inner)
-            else -> emptySet()
-        }
+        fun collectRefs(schema: Schema): Set<String> =
+            when (schema) {
+                is RefSchema -> setOf(schema.name)
+                is ArraySchema -> collectRefs(schema.items)
+                is ObjectSchema ->
+                    schema.properties.values
+                        .flatMap { collectRefs(it) }
+                        .toSet()
+                is NullableSchema -> collectRefs(schema.inner)
+                is AllOfSchema -> schema.parts.flatMap { collectRefs(it) }.toSet()
+                is AnyOfSchema -> schema.parts.flatMap { collectRefs(it) }.toSet()
+                is OneOfSchema -> schema.parts.flatMap { collectRefs(it) }.toSet()
+                is NotSchema -> collectRefs(schema.inner)
+                else -> emptySet()
+            }
     }
 }
 
-data class SchemaViolation(val pointer: String, val message: String, val keyword: String) {
+data class SchemaViolation(
+    val pointer: String,
+    val message: String,
+    val keyword: String,
+) {
     override fun toString(): String = "${if (pointer.isEmpty()) "/" else pointer}: $message"
 }
 
-data class ValidationResult(val violations: List<SchemaViolation>) {
+data class ValidationResult(
+    val violations: List<SchemaViolation>,
+) {
     val isValid: Boolean get() = violations.isEmpty()
+
     fun summary(max: Int = 5): String =
         violations.take(max).joinToString("; ") { it.toString() } +
             if (violations.size > max) "; … and ${violations.size - max} more" else ""
@@ -305,20 +382,34 @@ data class ValidationResult(val violations: List<SchemaViolation>) {
  * is usually a model that can fix all of them in one retry; capping the list
  * keeps error payloads bounded.
  */
-class SchemaValidator(private val defs: Map<String, Schema> = emptyMap()) {
-
-    fun validate(schema: Schema, value: JsonValue): ValidationResult {
+class SchemaValidator(
+    private val defs: Map<String, Schema> = emptyMap(),
+) {
+    fun validate(
+        schema: Schema,
+        value: JsonValue,
+    ): ValidationResult {
         val out = ArrayList<SchemaViolation>()
         validateInto(schema, value, "", out, 0)
         return ValidationResult(out.take(MAX_VIOLATIONS))
     }
 
-    fun validate(document: SchemaDocument, value: JsonValue): ValidationResult =
-        SchemaValidator(document.defs).validate(document.root, value)
+    fun validate(
+        document: SchemaDocument,
+        value: JsonValue,
+    ): ValidationResult = SchemaValidator(document.defs).validate(document.root, value)
 
-    fun isValid(schema: Schema, value: JsonValue): Boolean = validate(schema, value).isValid
+    fun isValid(
+        schema: Schema,
+        value: JsonValue,
+    ): Boolean = validate(schema, value).isValid
 
-    private fun fail(out: MutableList<SchemaViolation>, pointer: String, keyword: String, message: String) {
+    private fun fail(
+        out: MutableList<SchemaViolation>,
+        pointer: String,
+        keyword: String,
+        message: String,
+    ) {
         if (out.size < MAX_VIOLATIONS) out.add(SchemaViolation(pointer, message, keyword))
     }
 
@@ -337,31 +428,38 @@ class SchemaValidator(private val defs: Map<String, Schema> = emptyMap()) {
             AnySchema -> Unit
             is RefSchema -> {
                 val target = defs[schema.name]
-                if (target == null) fail(out, pointer, "\$ref", "unknown definition '${schema.name}'")
-                else validateInto(target, value, pointer, out, depth + 1)
+                if (target == null) {
+                    fail(out, pointer, "\$ref", "unknown definition '${schema.name}'")
+                } else {
+                    validateInto(target, value, pointer, out, depth + 1)
+                }
             }
-            is ConstSchema -> if (value != schema.value) {
-                fail(out, pointer, "const", "must equal ${schema.value.canonical()}, got ${value.canonical()}")
-            }
-            is EnumSchema -> if (schema.values.none { it == value }) {
-                fail(out, pointer, "enum", "must be one of ${schema.values.joinToString(", ") { it.canonical() }}")
-            }
+            is ConstSchema ->
+                if (value != schema.value) {
+                    fail(out, pointer, "const", "must equal ${schema.value.canonical()}, got ${value.canonical()}")
+                }
+            is EnumSchema ->
+                if (schema.values.none { it == value }) {
+                    fail(out, pointer, "enum", "must be one of ${schema.values.joinToString(", ") { it.canonical() }}")
+                }
             is NullableSchema -> if (value != JsonNull) validateInto(schema.inner, value, pointer, out, depth + 1)
             is AllOfSchema -> schema.parts.forEach { validateInto(it, value, pointer, out, depth + 1) }
             is AnyOfSchema -> {
-                val anyOk = schema.parts.any { part ->
-                    val probe = ArrayList<SchemaViolation>()
-                    validateInto(part, value, pointer, probe, depth + 1)
-                    probe.isEmpty()
-                }
+                val anyOk =
+                    schema.parts.any { part ->
+                        val probe = ArrayList<SchemaViolation>()
+                        validateInto(part, value, pointer, probe, depth + 1)
+                        probe.isEmpty()
+                    }
                 if (!anyOk) fail(out, pointer, "anyOf", "does not match any allowed shape: ${schema.describe()}")
             }
             is OneOfSchema -> {
-                val matches = schema.parts.count { part ->
-                    val probe = ArrayList<SchemaViolation>()
-                    validateInto(part, value, pointer, probe, depth + 1)
-                    probe.isEmpty()
-                }
+                val matches =
+                    schema.parts.count { part ->
+                        val probe = ArrayList<SchemaViolation>()
+                        validateInto(part, value, pointer, probe, depth + 1)
+                        probe.isEmpty()
+                    }
                 if (matches != 1) fail(out, pointer, "oneOf", "must match exactly one shape, matched $matches")
             }
             is NotSchema -> {
@@ -371,15 +469,21 @@ class SchemaValidator(private val defs: Map<String, Schema> = emptyMap()) {
             }
             is StringSchema -> validateString(schema, value, pointer, out)
             is NumberSchema -> validateNumber(schema, value, pointer, out)
-            is BooleanSchema -> if (value !is JsonBool) {
-                fail(out, pointer, "type", "expected boolean, got ${typeName(value)}")
-            }
+            is BooleanSchema ->
+                if (value !is JsonBool) {
+                    fail(out, pointer, "type", "expected boolean, got ${typeName(value)}")
+                }
             is ArraySchema -> validateArray(schema, value, pointer, out, depth)
             is ObjectSchema -> validateObject(schema, value, pointer, out, depth)
         }
     }
 
-    private fun validateString(schema: StringSchema, value: JsonValue, pointer: String, out: MutableList<SchemaViolation>) {
+    private fun validateString(
+        schema: StringSchema,
+        value: JsonValue,
+        pointer: String,
+        out: MutableList<SchemaViolation>,
+    ) {
         if (value !is JsonString) {
             fail(out, pointer, "type", "expected string, got ${typeName(value)}")
             return
@@ -399,7 +503,12 @@ class SchemaValidator(private val defs: Map<String, Schema> = emptyMap()) {
         }
     }
 
-    private fun validateNumber(schema: NumberSchema, value: JsonValue, pointer: String, out: MutableList<SchemaViolation>) {
+    private fun validateNumber(
+        schema: NumberSchema,
+        value: JsonValue,
+        pointer: String,
+        out: MutableList<SchemaViolation>,
+    ) {
         if (value !is JsonNumber) {
             fail(out, pointer, "type", "expected ${if (schema.integer) "integer" else "number"}, got ${typeName(value)}")
             return
@@ -419,8 +528,11 @@ class SchemaValidator(private val defs: Map<String, Schema> = emptyMap()) {
     }
 
     private fun validateArray(
-        schema: ArraySchema, value: JsonValue, pointer: String,
-        out: MutableList<SchemaViolation>, depth: Int,
+        schema: ArraySchema,
+        value: JsonValue,
+        pointer: String,
+        out: MutableList<SchemaViolation>,
+        depth: Int,
     ) {
         if (value !is JsonArray) {
             fail(out, pointer, "type", "expected array, got ${typeName(value)}")
@@ -443,8 +555,11 @@ class SchemaValidator(private val defs: Map<String, Schema> = emptyMap()) {
     }
 
     private fun validateObject(
-        schema: ObjectSchema, value: JsonValue, pointer: String,
-        out: MutableList<SchemaViolation>, depth: Int,
+        schema: ObjectSchema,
+        value: JsonValue,
+        pointer: String,
+        out: MutableList<SchemaViolation>,
+        depth: Int,
     ) {
         if (value !is JsonObject) {
             fail(out, pointer, "type", "expected object, got ${typeName(value)}")
@@ -477,64 +592,128 @@ class SchemaValidator(private val defs: Map<String, Schema> = emptyMap()) {
     companion object {
         const val MAX_VIOLATIONS = 50
 
-        fun typeName(value: JsonValue): String = when (value) {
-            JsonNull -> "null"
-            is JsonBool -> "boolean"
-            is JsonNumber -> if (value.isIntegral()) "integer" else "number"
-            is JsonString -> "string"
-            is JsonArray -> "array"
-            is JsonObject -> "object"
-        }
+        fun typeName(value: JsonValue): String =
+            when (value) {
+                JsonNull -> "null"
+                is JsonBool -> "boolean"
+                is JsonNumber -> if (value.isIntegral()) "integer" else "number"
+                is JsonString -> "string"
+                is JsonArray -> "array"
+                is JsonObject -> "object"
+            }
     }
 }
 
 /** String formats understood by the factory; unknown formats are a schema bug. */
 object Formats {
-    val KNOWN = setOf(
-        "id", "slug", "uuid", "hex-color", "duration", "uri", "email",
-        "date", "date-time", "timecode", "semver", "mime-type", "language-tag",
-    )
+    val KNOWN =
+        setOf(
+            "id",
+            "slug",
+            "uuid",
+            "hex-color",
+            "duration",
+            "uri",
+            "email",
+            "date",
+            "date-time",
+            "timecode",
+            "semver",
+            "mime-type",
+            "language-tag",
+        )
 
     /** Returns a problem description, or null when [value] satisfies [format]. */
-    fun check(format: String, value: String): String? = when (format) {
-        "id" -> if (value.matches(Regex("[a-z][a-z0-9_]{1,63}"))) null
-            else "'$value' is not a factory id (lowercase letters, digits, underscores)"
-        "slug" -> if (value.matches(Regex("[a-z0-9]+(-[a-z0-9]+)*")) && value.length <= 80) null
-            else "'$value' is not a slug"
-        "uuid" -> if (value.matches(Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"))) null
-            else "'$value' is not a UUID"
-        "hex-color" -> if (value.matches(Regex("#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?"))) null
-            else "'$value' is not a #RRGGBB or #RRGGBBAA color"
-        "duration" -> if (parseDurationMs(value) != null) null
-            else "'$value' is not a duration like 500ms, 12s, 1m30s"
-        "uri" -> if (value.matches(Regex("[a-z][a-z0-9+.-]*://[^\\s]+")) || value.matches(Regex("[a-z][a-z0-9+.-]*:[^\\s]+"))) null
-            else "'$value' is not a URI"
-        "email" -> if (value.matches(Regex("[^@\\s]+@[^@\\s]+\\.[^@\\s]+"))) null
-            else "'$value' is not an email address"
-        "date" -> if (isValidDate(value)) null else "'$value' is not a YYYY-MM-DD date"
-        "date-time" -> if (value.matches(Regex("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})"))) null
-            else "'$value' is not an RFC 3339 date-time"
-        "timecode" -> if (parseTimecodeMs(value) != null) null
-            else "'$value' is not a timecode HH:MM:SS.mmm"
-        "semver" -> if (SemVer.parse(value) != null) null else "'$value' is not a semantic version"
-        "mime-type" -> if (value.matches(Regex("[a-z]+/[a-z0-9.+-]+"))) null
-            else "'$value' is not a MIME type"
-        "language-tag" -> if (value.matches(Regex("[a-z]{2,3}(-[A-Z][a-z]{3})?(-[A-Z]{2})?"))) null
-            else "'$value' is not a BCP 47 language tag"
-        else -> "unknown format '$format'"
-    }
+    fun check(
+        format: String,
+        value: String,
+    ): String? =
+        when (format) {
+            "id" ->
+                if (value.matches(Regex("[a-z][a-z0-9_]{1,63}"))) {
+                    null
+                } else {
+                    "'$value' is not a factory id (lowercase letters, digits, underscores)"
+                }
+            "slug" ->
+                if (value.matches(Regex("[a-z0-9]+(-[a-z0-9]+)*")) && value.length <= 80) {
+                    null
+                } else {
+                    "'$value' is not a slug"
+                }
+            "uuid" ->
+                if (value.matches(Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"))) {
+                    null
+                } else {
+                    "'$value' is not a UUID"
+                }
+            "hex-color" ->
+                if (value.matches(Regex("#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?"))) {
+                    null
+                } else {
+                    "'$value' is not a #RRGGBB or #RRGGBBAA color"
+                }
+            "duration" ->
+                if (parseDurationMs(value) != null) {
+                    null
+                } else {
+                    "'$value' is not a duration like 500ms, 12s, 1m30s"
+                }
+            "uri" ->
+                if (value.matches(Regex("[a-z][a-z0-9+.-]*://[^\\s]+")) || value.matches(Regex("[a-z][a-z0-9+.-]*:[^\\s]+"))) {
+                    null
+                } else {
+                    "'$value' is not a URI"
+                }
+            "email" ->
+                if (value.matches(Regex("[^@\\s]+@[^@\\s]+\\.[^@\\s]+"))) {
+                    null
+                } else {
+                    "'$value' is not an email address"
+                }
+            "date" -> if (isValidDate(value)) null else "'$value' is not a YYYY-MM-DD date"
+            "date-time" ->
+                if (value.matches(Regex("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})"))) {
+                    null
+                } else {
+                    "'$value' is not an RFC 3339 date-time"
+                }
+            "timecode" ->
+                if (parseTimecodeMs(value) != null) {
+                    null
+                } else {
+                    "'$value' is not a timecode HH:MM:SS.mmm"
+                }
+            "semver" -> if (SemVer.parse(value) != null) null else "'$value' is not a semantic version"
+            "mime-type" ->
+                if (value.matches(Regex("[a-z]+/[a-z0-9.+-]+"))) {
+                    null
+                } else {
+                    "'$value' is not a MIME type"
+                }
+            "language-tag" ->
+                if (value.matches(Regex("[a-z]{2,3}(-[A-Z][a-z]{3})?(-[A-Z]{2})?"))) {
+                    null
+                } else {
+                    "'$value' is not a BCP 47 language tag"
+                }
+            else -> "unknown format '$format'"
+        }
 
     fun isValidDate(value: String): Boolean {
         val match = Regex("(\\d{4})-(\\d{2})-(\\d{2})").matchEntire(value) ?: return false
         val (year, month, day) = match.destructured
-        val y = year.toInt(); val m = month.toInt(); val d = day.toInt()
+        val y = year.toInt()
+        val m = month.toInt()
+        val d = day.toInt()
         if (m !in 1..12 || d < 1) return false
         val leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0
-        val daysInMonth = when (m) {
-            2 -> if (leap) 29 else 28
-            4, 6, 9, 11 -> 30
-            else -> 31
-        }
+        val daysInMonth =
+            when (m) {
+                2 -> if (leap) 29 else 28
+                4, 6, 9, 11 -> 30
+                else -> 31
+            }
         return d <= daysInMonth
     }
 
@@ -548,10 +727,14 @@ object Formats {
         while (rest.isNotEmpty()) {
             val match = part.find(rest) ?: return null
             val amount = match.groupValues[1].toDouble()
-            val factor = when (match.groupValues[2]) {
-                "ms" -> 1.0; "s" -> 1_000.0; "m" -> 60_000.0; "h" -> 3_600_000.0
-                else -> return null
-            }
+            val factor =
+                when (match.groupValues[2]) {
+                    "ms" -> 1.0
+                    "s" -> 1_000.0
+                    "m" -> 60_000.0
+                    "h" -> 3_600_000.0
+                    else -> return null
+                }
             total += amount * factor
             matchedAny = true
             rest = rest.substring(match.value.length)
@@ -586,7 +769,11 @@ object Formats {
         val hours = match.groupValues[1].ifEmpty { "0" }.toLong()
         val minutes = match.groupValues[2].toLong()
         val seconds = match.groupValues[3].toLong()
-        val millis = match.groupValues[4].padEnd(3, '0').ifEmpty { "0" }.toLong()
+        val millis =
+            match.groupValues[4]
+                .padEnd(3, '0')
+                .ifEmpty { "0" }
+                .toLong()
         return ((hours * 60 + minutes) * 60 + seconds) * 1_000 + millis
     }
 
@@ -601,9 +788,12 @@ object Formats {
 }
 
 /** Semantic version with the comparison rules of semver.org §11. */
-data class SemVer(val major: Int, val minor: Int, val patch: Int, val prerelease: List<String> = emptyList()) :
-    Comparable<SemVer> {
-
+data class SemVer(
+    val major: Int,
+    val minor: Int,
+    val patch: Int,
+    val prerelease: List<String> = emptyList(),
+) : Comparable<SemVer> {
     override fun compareTo(other: SemVer): Int {
         compareValuesBy(this, other, SemVer::major, SemVer::minor, SemVer::patch).let {
             if (it != 0) return it
@@ -616,32 +806,35 @@ data class SemVer(val major: Int, val minor: Int, val patch: Int, val prerelease
             val b = other.prerelease.getOrNull(i) ?: return 1
             val aNum = a.toLongOrNull()
             val bNum = b.toLongOrNull()
-            val cmp = when {
-                aNum != null && bNum != null -> aNum.compareTo(bNum)
-                aNum != null -> -1 // numeric < alphanumeric
-                bNum != null -> 1
-                else -> a.compareTo(b)
-            }
+            val cmp =
+                when {
+                    aNum != null && bNum != null -> aNum.compareTo(bNum)
+                    aNum != null -> -1 // numeric < alphanumeric
+                    bNum != null -> 1
+                    else -> a.compareTo(b)
+                }
             if (cmp != 0) return cmp
         }
         return 0
     }
 
     fun bumpMajor(): SemVer = SemVer(major + 1, 0, 0)
+
     fun bumpMinor(): SemVer = SemVer(major, minor + 1, 0)
+
     fun bumpPatch(): SemVer = SemVer(major, minor, patch + 1)
 
     /** True when [other] can be served by a client built for this version (same major, not newer minor). */
     fun isCompatibleWith(other: SemVer): Boolean =
         major == other.major && (minor > other.minor || (minor == other.minor && patch >= other.patch))
 
-    override fun toString(): String =
-        "$major.$minor.$patch" + if (prerelease.isEmpty()) "" else "-" + prerelease.joinToString(".")
+    override fun toString(): String = "$major.$minor.$patch" + if (prerelease.isEmpty()) "" else "-" + prerelease.joinToString(".")
 
     companion object {
         fun parse(text: String): SemVer? {
-            val match = Regex("(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-([0-9A-Za-z.-]+))?(?:\\+[0-9A-Za-z.-]+)?")
-                .matchEntire(text) ?: return null
+            val match =
+                Regex("(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-([0-9A-Za-z.-]+))?(?:\\+[0-9A-Za-z.-]+)?")
+                    .matchEntire(text) ?: return null
             val prerelease = match.groupValues[4].takeIf { it.isNotEmpty() }?.split(".") ?: emptyList()
             if (prerelease.any { it.isEmpty() }) return null
             return SemVer(
@@ -657,41 +850,76 @@ data class SemVer(val major: Int, val minor: Int, val patch: Int, val prerelease
 /** Fluent builders so catalog definitions read like a table, not a tree of constructors. */
 object S {
     fun str(description: String? = null): StringSchema = StringSchema(description = description)
+
     fun id(description: String? = null): StringSchema =
         StringSchema(format = "id", minLength = 2, maxLength = 64, description = description)
-    fun slug(description: String? = null): StringSchema =
-        StringSchema(format = "slug", maxLength = 80, description = description)
-    fun text(maxLength: Int = 4_000, description: String? = null): StringSchema =
-        StringSchema(maxLength = maxLength, description = description)
-    fun color(description: String? = null): StringSchema =
-        StringSchema(format = "hex-color", description = description)
-    fun duration(description: String? = null): StringSchema =
-        StringSchema(format = "duration", description = description)
-    fun uri(description: String? = null): StringSchema =
-        StringSchema(format = "uri", maxLength = 2_048, description = description)
-    fun enumOf(vararg values: String, description: String? = null): StringSchema =
-        StringSchema(enumValues = values.toList(), description = description)
-    fun int(min: Long? = null, max: Long? = null, default: Long? = null, description: String? = null): NumberSchema =
+
+    fun slug(description: String? = null): StringSchema = StringSchema(format = "slug", maxLength = 80, description = description)
+
+    fun text(
+        maxLength: Int = 4_000,
+        description: String? = null,
+    ): StringSchema = StringSchema(maxLength = maxLength, description = description)
+
+    fun color(description: String? = null): StringSchema = StringSchema(format = "hex-color", description = description)
+
+    fun duration(description: String? = null): StringSchema = StringSchema(format = "duration", description = description)
+
+    fun uri(description: String? = null): StringSchema = StringSchema(format = "uri", maxLength = 2_048, description = description)
+
+    fun enumOf(
+        vararg values: String,
+        description: String? = null,
+    ): StringSchema = StringSchema(enumValues = values.toList(), description = description)
+
+    fun int(
+        min: Long? = null,
+        max: Long? = null,
+        default: Long? = null,
+        description: String? = null,
+    ): NumberSchema =
         NumberSchema(
             integer = true,
-            minimum = min?.toDouble(), maximum = max?.toDouble(),
-            default = default?.toDouble(), description = description,
+            minimum = min?.toDouble(),
+            maximum = max?.toDouble(),
+            default = default?.toDouble(),
+            description = description,
         )
-    fun num(min: Double? = null, max: Double? = null, default: Double? = null, description: String? = null): NumberSchema =
-        NumberSchema(minimum = min, maximum = max, default = default, description = description)
-    fun bool(default: Boolean? = null, description: String? = null): BooleanSchema =
-        BooleanSchema(default = default, description = description)
-    fun arr(items: Schema, min: Int? = null, max: Int? = null, unique: Boolean = false, description: String? = null): ArraySchema =
-        ArraySchema(items, min, max, unique, description)
+
+    fun num(
+        min: Double? = null,
+        max: Double? = null,
+        default: Double? = null,
+        description: String? = null,
+    ): NumberSchema = NumberSchema(minimum = min, maximum = max, default = default, description = description)
+
+    fun bool(
+        default: Boolean? = null,
+        description: String? = null,
+    ): BooleanSchema = BooleanSchema(default = default, description = description)
+
+    fun arr(
+        items: Schema,
+        min: Int? = null,
+        max: Int? = null,
+        unique: Boolean = false,
+        description: String? = null,
+    ): ArraySchema = ArraySchema(items, min, max, unique, description)
+
     fun obj(
         vararg properties: Pair<String, Schema>,
         required: Set<String> = properties.map { it.first }.toSet(),
         additional: Boolean = false,
         description: String? = null,
     ): ObjectSchema = ObjectSchema(mapOf(*properties), required, additional, description = description)
-    fun optObj(vararg properties: Pair<String, Schema>, description: String? = null): ObjectSchema =
-        ObjectSchema(mapOf(*properties), emptySet(), false, description = description)
+
+    fun optObj(
+        vararg properties: Pair<String, Schema>,
+        description: String? = null,
+    ): ObjectSchema = ObjectSchema(mapOf(*properties), emptySet(), false, description = description)
+
     fun nullable(inner: Schema): NullableSchema = NullableSchema(inner)
+
     fun ref(name: String): RefSchema = RefSchema(name)
 }
 
@@ -702,13 +930,18 @@ object S {
  * call, not the abbreviated one.
  */
 object Defaults {
-    fun apply(schema: Schema, value: JsonValue, defs: Map<String, Schema> = emptyMap()): JsonValue =
+    fun apply(
+        schema: Schema,
+        value: JsonValue,
+        defs: Map<String, Schema> = emptyMap(),
+    ): JsonValue =
         when (schema) {
             is RefSchema -> defs[schema.name]?.let { apply(it, value, defs) } ?: value
             is NullableSchema -> if (value == JsonNull) value else apply(schema.inner, value, defs)
             is ObjectSchema -> {
-                if (value !is JsonObject) value
-                else {
+                if (value !is JsonObject) {
+                    value
+                } else {
                     val fields = value.fields.toMutableMap()
                     for ((name, propertySchema) in schema.properties) {
                         val present = fields[name]
@@ -721,35 +954,49 @@ object Defaults {
                     JsonObject(fields)
                 }
             }
-            is ArraySchema -> if (value is JsonArray) {
-                JsonArray(value.items.map { apply(schema.items, it, defs) })
-            } else value
+            is ArraySchema ->
+                if (value is JsonArray) {
+                    JsonArray(value.items.map { apply(schema.items, it, defs) })
+                } else {
+                    value
+                }
             else -> value
         }
 
-    fun defaultOf(schema: Schema, defs: Map<String, Schema> = emptyMap()): JsonValue? = when (schema) {
-        is StringSchema -> schema.default?.let { jStr(it) }
-        is NumberSchema -> schema.default?.let { jNum(it) }
-        is BooleanSchema -> schema.default?.let { jBool(it) }
-        is RefSchema -> defs[schema.name]?.let { defaultOf(it, defs) }
-        is ObjectSchema -> {
-            // An object default exists only when every required field has one.
-            val fields = LinkedHashMap<String, JsonValue>()
-            var complete = true
-            for (name in schema.required) {
-                val d = schema.properties[name]?.let { defaultOf(it, defs) }
-                if (d == null) { complete = false; break }
-                fields[name] = d
+    fun defaultOf(
+        schema: Schema,
+        defs: Map<String, Schema> = emptyMap(),
+    ): JsonValue? =
+        when (schema) {
+            is StringSchema -> schema.default?.let { jStr(it) }
+            is NumberSchema -> schema.default?.let { jNum(it) }
+            is BooleanSchema -> schema.default?.let { jBool(it) }
+            is RefSchema -> defs[schema.name]?.let { defaultOf(it, defs) }
+            is ObjectSchema -> {
+                // An object default exists only when every required field has one.
+                val fields = LinkedHashMap<String, JsonValue>()
+                var complete = true
+                for (name in schema.required) {
+                    val d = schema.properties[name]?.let { defaultOf(it, defs) }
+                    if (d == null) {
+                        complete = false
+                        break
+                    }
+                    fields[name] = d
+                }
+                if (complete && fields.isNotEmpty()) JsonObject(fields) else null
             }
-            if (complete && fields.isNotEmpty()) JsonObject(fields) else null
+            else -> null
         }
-        else -> null
-    }
 }
 
 /** Generates a minimal valid example value for a schema; used in skill docs and conformance tests. */
 object SchemaExamples {
-    fun example(schema: Schema, defs: Map<String, Schema> = emptyMap(), depth: Int = 0): JsonValue {
+    fun example(
+        schema: Schema,
+        defs: Map<String, Schema> = emptyMap(),
+        depth: Int = 0,
+    ): JsonValue {
         if (depth > 16) return JsonNull
         return when (schema) {
             AnySchema -> JsonObject.EMPTY
@@ -757,10 +1004,11 @@ object SchemaExamples {
             is ConstSchema -> schema.value
             is EnumSchema -> schema.values.first()
             is NullableSchema -> example(schema.inner, defs, depth + 1)
-            is AllOfSchema -> schema.parts.fold(JsonObject.EMPTY as JsonValue) { acc, part ->
-                val next = example(part, defs, depth + 1)
-                if (acc is JsonObject && next is JsonObject) acc.merge(next) else next
-            }
+            is AllOfSchema ->
+                schema.parts.fold(JsonObject.EMPTY as JsonValue) { acc, part ->
+                    val next = example(part, defs, depth + 1)
+                    if (acc is JsonObject && next is JsonObject) acc.merge(next) else next
+                }
             is AnyOfSchema -> example(schema.parts.first(), defs, depth + 1)
             is OneOfSchema -> example(schema.parts.first(), defs, depth + 1)
             is NotSchema -> jStr("example")
@@ -789,22 +1037,23 @@ object SchemaExamples {
         schema.default?.let { return it }
         schema.examples.firstOrNull()?.let { return it }
         schema.enumValues?.firstOrNull()?.let { return it }
-        val base = when (schema.format) {
-            "id" -> "example_id"
-            "slug" -> "example-slug"
-            "uuid" -> "00000000-0000-4000-8000-000000000001"
-            "hex-color" -> "#FFC300"
-            "duration" -> "12s"
-            "uri" -> "videostudio://example"
-            "email" -> "creator@example.com"
-            "date" -> "2026-12-30"
-            "date-time" -> "2026-12-30T12:00:00Z"
-            "timecode" -> "00:00:12.000"
-            "semver" -> "1.0.0"
-            "mime-type" -> "video/mp4"
-            "language-tag" -> "es-AR"
-            else -> "example"
-        }
+        val base =
+            when (schema.format) {
+                "id" -> "example_id"
+                "slug" -> "example-slug"
+                "uuid" -> "00000000-0000-4000-8000-000000000001"
+                "hex-color" -> "#FFC300"
+                "duration" -> "12s"
+                "uri" -> "videostudio://example"
+                "email" -> "creator@example.com"
+                "date" -> "2026-12-30"
+                "date-time" -> "2026-12-30T12:00:00Z"
+                "timecode" -> "00:00:12.000"
+                "semver" -> "1.0.0"
+                "mime-type" -> "video/mp4"
+                "language-tag" -> "es-AR"
+                else -> "example"
+            }
         val min = schema.minLength ?: 0
         val padded = if (base.length < min) base + "x".repeat(min - base.length) else base
         val max = schema.maxLength

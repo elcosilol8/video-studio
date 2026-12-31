@@ -2,7 +2,6 @@ package com.rotalex.videostudio.core.engine.platform
 
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
-import kotlin.math.abs
 
 class PlatformCoreTest {
     @Test
@@ -174,5 +173,4 @@ class PlatformCoreTest {
         assertEquals("2m 05s", formatDurationMs(125_000))
         assertEquals("1h 02m 03s", formatDurationMs(3_723_000))
     }
-
 }

@@ -27,16 +27,31 @@ import org.junit.jupiter.api.Test
  * account's unreferenced chunks.
  */
 class MultiAccountScenarioTest {
-
-    private fun key(account: String, density: Density, start: Long): CasKeyV2 = CasKeyV2(
-        CasKeyComponents(
-            AccountId(account), ProjectId("reel-1"), ChunkKind.FRAMES, density,
-            Canvas.VERTICAL_1080, start, start + 120, FrameRate.FPS_30,
-            ColorSpace.SRGB, AlphaMode.OPAQUE, "preset-x", 3,
-            Hashing.sha256Hex("params"), Hashing.sha256Hex("assets"),
-            "2.0.0", "h264-reel-v1",
+    private fun key(
+        account: String,
+        density: Density,
+        start: Long,
+    ): CasKeyV2 =
+        CasKeyV2(
+            CasKeyComponents(
+                AccountId(account),
+                ProjectId("reel-1"),
+                ChunkKind.FRAMES,
+                density,
+                Canvas.VERTICAL_1080,
+                start,
+                start + 120,
+                FrameRate.FPS_30,
+                ColorSpace.SRGB,
+                AlphaMode.OPAQUE,
+                "preset-x",
+                3,
+                Hashing.sha256Hex("params"),
+                Hashing.sha256Hex("assets"),
+                "2.0.0",
+                "h264-reel-v1",
+            ),
         )
-    )
 
     @Test
     fun samePresetDifferentAccountAndDensityNeverCollide() {
@@ -68,11 +83,12 @@ class MultiAccountScenarioTest {
         val bKey = key("cuenta-b", Density.X1, 0)
         store.put(bKey, ByteArray(1000), LogicalTime(0))
 
-        val policy = GcPolicy(
-            graceMillis = 10_000,
-            byteBudget = 1_000_000,
-            perAccountByteBudget = mapOf("cuenta-a" to 2000L),
-        )
+        val policy =
+            GcPolicy(
+                graceMillis = 10_000,
+                byteBudget = 1_000_000,
+                perAccountByteBudget = mapOf("cuenta-a" to 2000L),
+            )
         val collector = GarbageCollector(policy)
         val plan = collector.plan(store.list(), roots = emptyList(), now = now)
         val evictedRefs = plan.evictions.map { it.shortRef }.toSet()

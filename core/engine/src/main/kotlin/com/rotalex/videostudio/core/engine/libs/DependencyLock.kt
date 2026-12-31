@@ -43,40 +43,41 @@ data class Lockfile(
     }
 
     companion object {
-        fun parse(text: String): LibResult<Lockfile> = LibResult.catching {
-            var generatedOn = ""
-            val dependencies = mutableListOf<LockedDependency>()
-            for ((index, rawLine) in text.lineSequence().withIndex()) {
-                val line = rawLine.trim()
-                if (line.isEmpty()) continue
-                if (line.startsWith("#")) {
-                    if (line.startsWith("# generated:")) {
-                        generatedOn = line.removePrefix("# generated:").trim()
+        fun parse(text: String): LibResult<Lockfile> =
+            LibResult.catching {
+                var generatedOn = ""
+                val dependencies = mutableListOf<LockedDependency>()
+                for ((index, rawLine) in text.lineSequence().withIndex()) {
+                    val line = rawLine.trim()
+                    if (line.isEmpty()) continue
+                    if (line.startsWith("#")) {
+                        if (line.startsWith("# generated:")) {
+                            generatedOn = line.removePrefix("# generated:").trim()
+                        }
+                        continue
                     }
-                    continue
-                }
-                val parts = line.split(Regex("\\s+"))
-                val coordinate = parts[0].split(':')
-                if (coordinate.size != 3) {
-                    libFail(LibError.ParseFailure("lockfile line ${index + 1}: bad coordinate '${parts[0]}'", index))
-                }
-                var scope = "runtime"
-                var checksum: String? = null
-                for (part in parts.drop(1)) {
-                    when {
-                        part.startsWith("scope=") -> scope = part.removePrefix("scope=")
-                        part.startsWith("sha256=") -> checksum = part.removePrefix("sha256=")
-                        else -> libFail(LibError.ParseFailure("lockfile line ${index + 1}: unknown field '$part'", index))
+                    val parts = line.split(Regex("\\s+"))
+                    val coordinate = parts[0].split(':')
+                    if (coordinate.size != 3) {
+                        libFail(LibError.ParseFailure("lockfile line ${index + 1}: bad coordinate '${parts[0]}'", index))
                     }
+                    var scope = "runtime"
+                    var checksum: String? = null
+                    for (part in parts.drop(1)) {
+                        when {
+                            part.startsWith("scope=") -> scope = part.removePrefix("scope=")
+                            part.startsWith("sha256=") -> checksum = part.removePrefix("sha256=")
+                            else -> libFail(LibError.ParseFailure("lockfile line ${index + 1}: unknown field '$part'", index))
+                        }
+                    }
+                    dependencies += LockedDependency(coordinate[0], coordinate[1], coordinate[2], scope, checksum)
                 }
-                dependencies += LockedDependency(coordinate[0], coordinate[1], coordinate[2], scope, checksum)
+                val duplicates = dependencies.groupBy { it.moduleKey }.filterValues { it.size > 1 }.keys
+                if (duplicates.isNotEmpty()) {
+                    libFail(LibError.InvalidInput("lockfile has duplicate modules: $duplicates"))
+                }
+                Lockfile(generatedOn, dependencies)
             }
-            val duplicates = dependencies.groupBy { it.moduleKey }.filterValues { it.size > 1 }.keys
-            if (duplicates.isNotEmpty()) {
-                libFail(LibError.InvalidInput("lockfile has duplicate modules: $duplicates"))
-            }
-            Lockfile(generatedOn, dependencies)
-        }
 
         fun fromCatalog(
             libraries: List<LibraryDescriptor>,
@@ -117,7 +118,10 @@ data class DependencyChange(
 }
 
 object LockfileDiff {
-    fun classify(from: SemVer?, to: SemVer?): BumpKind {
+    fun classify(
+        from: SemVer?,
+        to: SemVer?,
+    ): BumpKind {
         if (from == null || to == null) return BumpKind.UNKNOWN
         if (from == to) return BumpKind.NONE
         if (to < from) return BumpKind.DOWNGRADE
@@ -129,7 +133,10 @@ object LockfileDiff {
         }
     }
 
-    fun diff(old: Lockfile, new: Lockfile): List<DependencyChange> {
+    fun diff(
+        old: Lockfile,
+        new: Lockfile,
+    ): List<DependencyChange> {
         val oldByModule = old.byModule()
         val newByModule = new.byModule()
         val changes = mutableListOf<DependencyChange>()
@@ -137,19 +144,34 @@ object LockfileDiff {
             val from = oldByModule[key]
             val to = newByModule[key]
             when {
-                from == null && to != null -> changes += DependencyChange(
-                    key, null, to.version, BumpKind.UNKNOWN,
-                )
-                from != null && to == null -> changes += DependencyChange(
-                    key, from.version, null, BumpKind.UNKNOWN,
-                )
+                from == null && to != null ->
+                    changes +=
+                        DependencyChange(
+                            key,
+                            null,
+                            to.version,
+                            BumpKind.UNKNOWN,
+                        )
+                from != null && to == null ->
+                    changes +=
+                        DependencyChange(
+                            key,
+                            from.version,
+                            null,
+                            BumpKind.UNKNOWN,
+                        )
                 from != null && to != null && (from.version != to.version || from.checksumSha256 != to.checksumSha256) ->
-                    changes += DependencyChange(
-                        key, from.version, to.version,
-                        classify(from.semVer, to.semVer),
-                        checksumChanged = from.checksumSha256 != to.checksumSha256 &&
-                            from.checksumSha256 != null && to.checksumSha256 != null,
-                    )
+                    changes +=
+                        DependencyChange(
+                            key,
+                            from.version,
+                            to.version,
+                            classify(from.semVer, to.semVer),
+                            checksumChanged =
+                                from.checksumSha256 != to.checksumSha256 &&
+                                    from.checksumSha256 != null &&
+                                    to.checksumSha256 != null,
+                        )
             }
         }
         return changes
@@ -175,20 +197,28 @@ object UpgradePolicy {
         changes: List<DependencyChange>,
         catalog: List<LibraryDescriptor> = LibraryCatalog.ALL,
     ): List<UpgradeAssessment> {
-        val chosenModules = LibraryCatalog.CHOSEN.values.map { "${it.group}:${it.artifact}" }.toSet()
+        val chosenModules =
+            LibraryCatalog.CHOSEN.values
+                .map { "${it.group}:${it.artifact}" }
+                .toSet()
         val knownModules = catalog.map { "${it.group}:${it.artifact}" }.toSet()
         return changes.map { change ->
             val reasons = mutableListOf<String>()
             var decision = UpgradeDecision.AUTO_APPROVE
-            fun raise(to: UpgradeDecision, reason: String) {
+
+            fun raise(
+                to: UpgradeDecision,
+                reason: String,
+            ) {
                 if (to.ordinal > decision.ordinal) decision = to
                 reasons += reason
             }
             when {
-                change.isAddition -> raise(
-                    UpgradeDecision.NEEDS_REVIEW,
-                    "new dependency ${change.moduleKey} ${change.toVersion} needs license/target audit",
-                )
+                change.isAddition ->
+                    raise(
+                        UpgradeDecision.NEEDS_REVIEW,
+                        "new dependency ${change.moduleKey} ${change.toVersion} needs license/target audit",
+                    )
                 change.isRemoval -> {
                     if (change.moduleKey in chosenModules) {
                         raise(UpgradeDecision.BLOCKED, "removes a chosen library; update the decision doc first")
@@ -196,30 +226,36 @@ object UpgradePolicy {
                         raise(UpgradeDecision.NEEDS_REVIEW, "dependency removed")
                     }
                 }
-                else -> when (change.bump) {
-                    BumpKind.PATCH -> reasons += "patch bump ${change.fromVersion} -> ${change.toVersion}"
-                    BumpKind.MINOR -> raise(
-                        UpgradeDecision.NEEDS_REVIEW,
-                        "minor bump ${change.fromVersion} -> ${change.toVersion}: check changelog + targets",
-                    )
-                    BumpKind.MAJOR -> raise(
-                        UpgradeDecision.BLOCKED,
-                        "major bump ${change.fromVersion} -> ${change.toVersion}: re-run the #96 investigation",
-                    )
-                    BumpKind.PRERELEASE -> raise(
-                        UpgradeDecision.BLOCKED,
-                        "pre-release ${change.toVersion}: not for production pins",
-                    )
-                    BumpKind.DOWNGRADE -> raise(
-                        UpgradeDecision.BLOCKED,
-                        "downgrade ${change.fromVersion} -> ${change.toVersion}",
-                    )
-                    BumpKind.NONE -> Unit
-                    BumpKind.UNKNOWN -> raise(
-                        UpgradeDecision.NEEDS_REVIEW,
-                        "unparseable version change ${change.fromVersion} -> ${change.toVersion}",
-                    )
-                }
+                else ->
+                    when (change.bump) {
+                        BumpKind.PATCH -> reasons += "patch bump ${change.fromVersion} -> ${change.toVersion}"
+                        BumpKind.MINOR ->
+                            raise(
+                                UpgradeDecision.NEEDS_REVIEW,
+                                "minor bump ${change.fromVersion} -> ${change.toVersion}: check changelog + targets",
+                            )
+                        BumpKind.MAJOR ->
+                            raise(
+                                UpgradeDecision.BLOCKED,
+                                "major bump ${change.fromVersion} -> ${change.toVersion}: re-run the #96 investigation",
+                            )
+                        BumpKind.PRERELEASE ->
+                            raise(
+                                UpgradeDecision.BLOCKED,
+                                "pre-release ${change.toVersion}: not for production pins",
+                            )
+                        BumpKind.DOWNGRADE ->
+                            raise(
+                                UpgradeDecision.BLOCKED,
+                                "downgrade ${change.fromVersion} -> ${change.toVersion}",
+                            )
+                        BumpKind.NONE -> Unit
+                        BumpKind.UNKNOWN ->
+                            raise(
+                                UpgradeDecision.NEEDS_REVIEW,
+                                "unparseable version change ${change.fromVersion} -> ${change.toVersion}",
+                            )
+                    }
             }
             if (change.checksumChanged && change.bump == BumpKind.NONE) {
                 raise(
@@ -262,11 +298,23 @@ object UpgradePolicy {
 // ---------------------------------------------------------------------------
 
 enum class Capability {
-    LOTTIE_RENDER, LOTTIE_EXPRESSIONS, DOTLOTTIE,
-    JS_EVALUATE, JS_MODULES, JS_BYTECODE_CACHE,
-    WASM_INTERPRET, WASM_AOT, WASM_WASI, WASM_SIMD, WASM_MEMORY64,
-    IMAGE_DECODE, IMAGE_ANIMATED, FONT_SHAPE_COMPLEX, FONT_VARIABLE,
-    AUDIO_DECODE_COMPRESSED, AUDIO_ENCODE,
+    LOTTIE_RENDER,
+    LOTTIE_EXPRESSIONS,
+    DOTLOTTIE,
+    JS_EVALUATE,
+    JS_MODULES,
+    JS_BYTECODE_CACHE,
+    WASM_INTERPRET,
+    WASM_AOT,
+    WASM_WASI,
+    WASM_SIMD,
+    WASM_MEMORY64,
+    IMAGE_DECODE,
+    IMAGE_ANIMATED,
+    FONT_SHAPE_COMPLEX,
+    FONT_VARIABLE,
+    AUDIO_DECODE_COMPRESSED,
+    AUDIO_ENCODE,
 }
 
 data class CapabilitySupport(
@@ -277,47 +325,69 @@ data class CapabilitySupport(
 )
 
 object CapabilityMatrix {
-    private val cmp = setOf(
-        LibTarget.JVM, LibTarget.ANDROID, LibTarget.IOS_ARM64,
-        LibTarget.MACOS_ARM64, LibTarget.JS, LibTarget.WASM_JS,
-    )
-    private val nativeJs = setOf(
-        LibTarget.JVM, LibTarget.ANDROID, LibTarget.IOS_ARM64,
-        LibTarget.MACOS_ARM64, LibTarget.LINUX_X64, LibTarget.MINGW_X64,
-    )
+    private val cmp =
+        setOf(
+            LibTarget.JVM,
+            LibTarget.ANDROID,
+            LibTarget.IOS_ARM64,
+            LibTarget.MACOS_ARM64,
+            LibTarget.JS,
+            LibTarget.WASM_JS,
+        )
+    private val nativeJs =
+        setOf(
+            LibTarget.JVM,
+            LibTarget.ANDROID,
+            LibTarget.IOS_ARM64,
+            LibTarget.MACOS_ARM64,
+            LibTarget.LINUX_X64,
+            LibTarget.MINGW_X64,
+        )
 
-    val SUPPORT: List<CapabilitySupport> = listOf(
-        CapabilitySupport("compottie", Capability.LOTTIE_RENDER, cmp),
-        CapabilitySupport("compottie", Capability.LOTTIE_EXPRESSIONS, cmp),
-        CapabilitySupport("compottie", Capability.DOTLOTTIE, cmp, "via compottie-dot module"),
-        CapabilitySupport("compottie-lite", Capability.LOTTIE_RENDER, cmp),
-        CapabilitySupport("compottie-lite", Capability.DOTLOTTIE, cmp, "via compottie-dot module"),
-        CapabilitySupport("quickjs-kt", Capability.JS_EVALUATE, nativeJs),
-        CapabilitySupport("quickjs-kt", Capability.JS_MODULES, nativeJs),
-        CapabilitySupport("quickjs-kt", Capability.JS_BYTECODE_CACHE, nativeJs),
-        CapabilitySupport("zipline", Capability.JS_EVALUATE, nativeJs - LibTarget.MINGW_X64),
-        CapabilitySupport("zipline", Capability.JS_MODULES, nativeJs - LibTarget.MINGW_X64),
-        CapabilitySupport("chicory", Capability.WASM_INTERPRET, setOf(LibTarget.JVM, LibTarget.ANDROID)),
-        CapabilitySupport("chicory", Capability.WASM_AOT, setOf(LibTarget.JVM), "compiler to Java bytecode"),
-        CapabilitySupport("chicory", Capability.WASM_WASI, setOf(LibTarget.JVM, LibTarget.ANDROID), "preview1 module"),
-        CapabilitySupport("chasm", Capability.WASM_INTERPRET, cmp + LibTarget.LINUX_X64 + LibTarget.MINGW_X64),
-        CapabilitySupport("chasm", Capability.WASM_WASI, cmp, "preview1 via host library"),
-        CapabilitySupport("coil", Capability.IMAGE_DECODE, cmp),
-        CapabilitySupport("coil", Capability.IMAGE_ANIMATED, setOf(LibTarget.ANDROID), "GIF/video Android-only"),
-        CapabilitySupport("harfbuzz-kmp", Capability.FONT_SHAPE_COMPLEX, nativeJs + LibTarget.WASM_JS, "unverified license; optional"),
-        CapabilitySupport("harfbuzz-kmp", Capability.FONT_VARIABLE, nativeJs + LibTarget.WASM_JS),
-    )
+    val SUPPORT: List<CapabilitySupport> =
+        listOf(
+            CapabilitySupport("compottie", Capability.LOTTIE_RENDER, cmp),
+            CapabilitySupport("compottie", Capability.LOTTIE_EXPRESSIONS, cmp),
+            CapabilitySupport("compottie", Capability.DOTLOTTIE, cmp, "via compottie-dot module"),
+            CapabilitySupport("compottie-lite", Capability.LOTTIE_RENDER, cmp),
+            CapabilitySupport("compottie-lite", Capability.DOTLOTTIE, cmp, "via compottie-dot module"),
+            CapabilitySupport("quickjs-kt", Capability.JS_EVALUATE, nativeJs),
+            CapabilitySupport("quickjs-kt", Capability.JS_MODULES, nativeJs),
+            CapabilitySupport("quickjs-kt", Capability.JS_BYTECODE_CACHE, nativeJs),
+            CapabilitySupport("zipline", Capability.JS_EVALUATE, nativeJs - LibTarget.MINGW_X64),
+            CapabilitySupport("zipline", Capability.JS_MODULES, nativeJs - LibTarget.MINGW_X64),
+            CapabilitySupport("chicory", Capability.WASM_INTERPRET, setOf(LibTarget.JVM, LibTarget.ANDROID)),
+            CapabilitySupport("chicory", Capability.WASM_AOT, setOf(LibTarget.JVM), "compiler to Java bytecode"),
+            CapabilitySupport("chicory", Capability.WASM_WASI, setOf(LibTarget.JVM, LibTarget.ANDROID), "preview1 module"),
+            CapabilitySupport("chasm", Capability.WASM_INTERPRET, cmp + LibTarget.LINUX_X64 + LibTarget.MINGW_X64),
+            CapabilitySupport("chasm", Capability.WASM_WASI, cmp, "preview1 via host library"),
+            CapabilitySupport("coil", Capability.IMAGE_DECODE, cmp),
+            CapabilitySupport("coil", Capability.IMAGE_ANIMATED, setOf(LibTarget.ANDROID), "GIF/video Android-only"),
+            CapabilitySupport("harfbuzz-kmp", Capability.FONT_SHAPE_COMPLEX, nativeJs + LibTarget.WASM_JS, "unverified license; optional"),
+            CapabilitySupport("harfbuzz-kmp", Capability.FONT_VARIABLE, nativeJs + LibTarget.WASM_JS),
+        )
 
-    fun supports(libraryId: String, capability: Capability, target: LibTarget): Boolean =
-        SUPPORT.any { it.libraryId == libraryId && it.capability == capability && target in it.targets }
+    fun supports(
+        libraryId: String,
+        capability: Capability,
+        target: LibTarget,
+    ): Boolean = SUPPORT.any { it.libraryId == libraryId && it.capability == capability && target in it.targets }
 
-    fun librariesFor(capability: Capability, target: LibTarget): List<String> =
-        SUPPORT.filter { it.capability == capability && target in it.targets }
-            .map { it.libraryId }.distinct().sorted()
+    fun librariesFor(
+        capability: Capability,
+        target: LibTarget,
+    ): List<String> =
+        SUPPORT
+            .filter { it.capability == capability && target in it.targets }
+            .map { it.libraryId }
+            .distinct()
+            .sorted()
 
     /** Capabilities with no backend on [target]: the gaps a release must declare. */
-    fun gaps(target: LibTarget, required: Set<Capability>): Set<Capability> =
-        required.filter { librariesFor(it, target).isEmpty() }.toSet()
+    fun gaps(
+        target: LibTarget,
+        required: Set<Capability>,
+    ): Set<Capability> = required.filter { librariesFor(it, target).isEmpty() }.toSet()
 
     fun markdownTable(targets: List<LibTarget>): String {
         val sb = StringBuilder()

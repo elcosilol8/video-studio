@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+<?xml version='1.0' encoding='utf-8'?>
 <baseline version="1.0">
     <file name="build.gradle.kts">
         <error line="21" column="1" source="standard:no-consecutive-blank-lines" />
@@ -3008,5 +3008,1211 @@
         <error line="208" column="20" source="standard:multiline-expression-wrapping" />
         <error line="208" column="20" source="standard:string-template-indent" />
         <error line="218" column="9" source="standard:string-template-indent" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/androidapp/AppStore.kt">
+        <error line="8" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/androidapp/ConflictResolution.kt">
+        <error line="12" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/androidapp/CoreTypes.kt">
+        <error line="580" column="49" source="standard:if-else-wrapping" />
+        <error line="14" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/androidapp/LibraryAdapters.kt">
+        <error line="28" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/androidapp/Navigation.kt">
+        <error line="14" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/androidapp/StoreCore.kt">
+        <error line="15" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/assets2/Adapters.kt">
+        <error line="13" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/assets2/AssetReports.kt">
+        <error line="9" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/assets2/CoreTypes.kt">
+        <error line="17" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/assets2/ImportPipeline.kt">
+        <error line="10" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/assets2/License.kt">
+        <error line="13" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/audio/dsp/Biquad.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/audio/dsp/Ducking.kt">
+        <error line="65" column="74" source="standard:if-else-wrapping" />
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/audio/dsp/Dynamics.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/audio/dsp/Loudness.kt">
+        <error line="128" column="45" source="standard:if-else-wrapping" />
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/audio/dsp/Mixer.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/audio/dsp/Sfx.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/audio/dsp/Signal.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/audio/dsp/WavIo.kt">
+        <error line="4" column="1" source="standard:no-wildcard-imports" />
+        <error line="1" column="1" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/character/Blend.kt">
+        <error line="8" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/character/Constraints.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/character/Deform.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/character/Face.kt">
+        <error line="11" column="1" source="standard:no-consecutive-comments" />
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/character/Ik.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/character/Rig.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/cli2/Batch.kt">
+        <error line="328" column="9" source="standard:if-else-wrapping" />
+        <error line="342" column="5" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/cli2/CliTypes.kt">
+        <error line="428" column="49" source="standard:if-else-wrapping" />
+        <error line="431" column="23" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/cli2/Commands.kt">
+        <error line="1" column="1" source="standard:filename" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/cli2/Completion.kt">
+        <error line="183" column="49" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/cli2/Config.kt">
+        <error line="80" column="34" source="standard:if-else-wrapping" />
+        <error line="269" column="85" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/cli2/Help.kt">
+        <error line="116" column="71" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/cli2/ImportExport.kt">
+        <error line="30" column="34" source="standard:if-else-wrapping" />
+        <error line="31" column="34" source="standard:if-else-wrapping" />
+        <error line="35" column="29" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/cli2/Json.kt">
+        <error line="83" column="57" source="standard:if-else-wrapping" />
+        <error line="94" column="58" source="standard:if-else-wrapping" />
+        <error line="202" column="14" source="standard:if-else-wrapping" />
+        <error line="220" column="40" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/cli2/Lexer.kt">
+        <error line="84" column="40" source="standard:if-else-wrapping" />
+        <error line="224" column="80" source="standard:if-else-wrapping" />
+        <error line="226" column="69" source="standard:if-else-wrapping" />
+        <error line="231" column="59" source="standard:if-else-wrapping" />
+        <error line="108" column="20" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/cli2/Parser.kt">
+        <error line="42" column="35" source="standard:if-else-wrapping" />
+        <error line="199" column="22" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/cli2/Prompt.kt">
+        <error line="182" column="17" source="standard:if-else-wrapping" />
+        <error line="253" column="21" source="standard:if-else-wrapping" />
+        <error line="269" column="67" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/cli2/Query.kt">
+        <error line="274" column="63" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/cli2/Recipes.kt">
+        <error line="67" column="34" source="standard:if-else-wrapping" />
+        <error line="74" column="33" source="standard:if-else-wrapping" />
+        <error line="88" column="22" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/cli2/TuiRender.kt">
+        <error line="107" column="16" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/collab/AnchorResolution.kt">
+        <error line="255" column="74" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/collab/CollabIds.kt">
+        <error line="11" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/collab/CollabStore.kt">
+        <error line="202" column="12" source="standard:if-else-wrapping" />
+        <error line="236" column="36" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/collab/ConflictDetection.kt">
+        <error line="162" column="23" source="standard:if-else-wrapping" />
+        <error line="9" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/collab/ContentPolicy.kt">
+        <error line="9" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/collab/JsonCodec.kt">
+        <error line="132" column="49" source="standard:if-else-wrapping" />
+        <error line="150" column="49" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/collab/QueryParser.kt">
+        <error line="115" column="11" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/collab/ThreadSearch.kt">
+        <error line="109" column="32" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/collab/ThreadTimeline.kt">
+        <error line="99" column="44" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/collab/TimeModel.kt">
+        <error line="11" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/color/ColorSpace.kt">
+        <error line="19" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/color/DeltaE.kt">
+        <error line="21" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/color/LutCube.kt">
+        <error line="19" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/color/ToneMap.kt">
+        <error line="21" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/color/Transfer.kt">
+        <error line="21" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/design/Adjust.kt">
+        <error line="16" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/design/Cli.kt">
+        <error line="11" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/design/Context.kt">
+        <error line="13" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/design/Engine.kt">
+        <error line="10" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/design/Findings.kt">
+        <error line="9" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/design/Json.kt">
+        <error line="10" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/design/Model.kt">
+        <error line="15" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/design/RecipeParser.kt">
+        <error line="31" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/design/Report.kt">
+        <error line="9" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/design/RulesDeclared.kt">
+        <error line="11" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/design/RulesMeasured.kt">
+        <error line="13" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/design/Score.kt">
+        <error line="9" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/design/Tokens.kt">
+        <error line="10" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/design/Waivers.kt">
+        <error line="10" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/distributed/Coordinator.kt">
+        <error line="15" column="1" source="standard:no-consecutive-comments" />
+        <error line="12" column="7" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/distributed/FailureRecovery.kt">
+        <error line="10" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/distributed/IdempotentRetry.kt">
+        <error line="11" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/distributed/LogicalClock.kt">
+        <error line="10" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/distributed/RemoteCas.kt">
+        <error line="13" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/distributed/SegmentPartition.kt">
+        <error line="13" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/distributed/WorkQueue.kt">
+        <error line="16" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/distributed/WorkerProtocol.kt">
+        <error line="12" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/encode/Cicp.kt">
+        <error line="10" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/encode/CodecProfiles.kt">
+        <error line="168" column="73" source="standard:if-else-wrapping" />
+        <error line="10" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/encode/EncodeLadder.kt">
+        <error line="12" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/encode/FfmpegCommands.kt">
+        <error line="81" column="30" source="standard:if-else-wrapping" />
+        <error line="12" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/encode/HardwareFingerprint.kt">
+        <error line="13" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/encode/LadderEstimation.kt">
+        <error line="10" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/encode/PipeBandwidth.kt">
+        <error line="13" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/encode/PipeDecision.kt">
+        <error line="11" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/encode/PipeWriterState.kt">
+        <error line="11" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/encode/PixelFormats.kt">
+        <error line="11" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/encode/PlatformPresets.kt">
+        <error line="11" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/encode/QualityMetrics.kt">
+        <error line="10" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/encode/RawVideoPipe.kt">
+        <error line="13" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/encode/TwoPassPlan.kt">
+        <error line="10" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/engine2/core/Deterministic.kt">
+        <error line="16" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/factory/FactoryCore.kt">
+        <error line="10" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/htmlbackend/BloodmotionBackend.kt">
+        <error line="20" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/htmlbackend/HtmlScene.kt">
+        <error line="17" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/i18n/Adapters.kt">
+        <error line="15" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/i18n/CaptionStyling.kt">
+        <error line="17" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/i18n/LineBreaking.kt">
+        <error line="16" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/i18n/LocaleData.kt">
+        <error line="15" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/i18n/LocaleModel.kt">
+        <error line="15" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/i18n/MessageFormat.kt">
+        <error line="17" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/i18n/NumberDateFormat.kt">
+        <error line="17" column="1" source="standard:no-consecutive-comments" />
+        <error line="237" column="101" source="standard:max-line-length" />
+        <error line="269" column="55" source="standard:max-line-length" />
+        <error line="339" column="4" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/i18n/SrtFormat.kt">
+        <error line="13" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/i18n/StringCatalog.kt">
+        <error line="13" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/i18n/SubtitleCue.kt">
+        <error line="11" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/i18n/TextMetrics.kt">
+        <error line="14" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/i18n/TranslationMemory.kt">
+        <error line="16" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/i18n/VoiceScript.kt">
+        <error line="15" column="1" source="standard:no-consecutive-comments" />
+        <error line="12" column="52" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/i18n/WebVttFormat.kt">
+        <error line="13" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/layers/Compositing.kt">
+        <error line="1" column="1" source="standard:filename" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/layers/Constraints.kt">
+        <error line="9" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/layers/LayerModel.kt">
+        <error line="16" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/layers/OperationOrder.kt">
+        <error line="10" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/libs/AdapterExtras.kt">
+        <error line="21" column="1" source="standard:no-consecutive-comments" />
+        <error line="18" column="45" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/libs/FontAdapter.kt">
+        <error line="25" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/libs/JsAdapter.kt">
+        <error line="464" column="36" source="standard:if-else-wrapping" />
+        <error line="465" column="42" source="standard:if-else-wrapping" />
+        <error line="701" column="41" source="standard:if-else-wrapping" />
+        <error line="707" column="22" source="standard:if-else-wrapping" />
+        <error line="860" column="4" source="standard:if-else-wrapping" />
+        <error line="919" column="12" source="standard:if-else-wrapping" />
+        <error line="921" column="53" source="standard:if-else-wrapping" />
+        <error line="1066" column="9" source="standard:if-else-wrapping" />
+        <error line="28" column="1" source="standard:no-consecutive-comments" />
+        <error line="1" column="1" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/libs/JsonMini.kt">
+        <error line="59" column="37" source="standard:if-else-wrapping" />
+        <error line="87" column="33" source="standard:if-else-wrapping" />
+        <error line="90" column="19" source="standard:if-else-wrapping" />
+        <error line="93" column="25" source="standard:if-else-wrapping" />
+        <error line="128" column="14" source="standard:if-else-wrapping" />
+        <error line="131" column="22" source="standard:if-else-wrapping" />
+        <error line="140" column="22" source="standard:if-else-wrapping" />
+        <error line="247" column="13" source="standard:if-else-wrapping" />
+        <error line="272" column="14" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/libs/LibraryRegistry.kt">
+        <error line="48" column="51" source="standard:max-line-length" />
+        <error line="85" column="37" source="standard:max-line-length" />
+        <error line="112" column="25" source="standard:max-line-length" />
+        <error line="150" column="21" source="standard:max-line-length" />
+        <error line="177" column="5" source="standard:max-line-length" />
+        <error line="205" column="1" source="standard:max-line-length" />
+        <error line="239" column="45" source="standard:max-line-length" />
+        <error line="256" column="57" source="standard:max-line-length" />
+        <error line="295" column="53" source="standard:max-line-length" />
+        <error line="332" column="76" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/libs/LibsCore.kt">
+        <error line="25" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/libs/LottieAdapter.kt">
+        <error line="29" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/libs/WasmAdapter.kt">
+        <error line="1099" column="4" source="standard:if-else-wrapping" />
+        <error line="1102" column="14" source="standard:if-else-wrapping" />
+        <error line="24" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/lottie/JsonParser.kt">
+        <error line="112" column="37" source="standard:if-else-wrapping" />
+        <error line="146" column="32" source="standard:if-else-wrapping" />
+        <error line="169" column="1" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/mcp/JsonRpc.kt">
+        <error line="13" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/mcp/McpPermissions.kt">
+        <error line="14" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/mcp/McpSchema.kt">
+        <error line="13" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/mcp/McpServer.kt">
+        <error line="15" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/mcp/McpTools.kt">
+        <error line="29" column="1" source="standard:no-consecutive-comments" />
+        <error line="419" column="52" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/mcp2/Catalog.kt">
+        <error line="1" column="1" source="standard:filename" />
+        <error line="66" column="67" source="standard:max-line-length" />
+        <error line="187" column="54" source="standard:max-line-length" />
+        <error line="504" column="19" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/mcp2/Handlers.kt">
+        <error line="1" column="1" source="standard:filename" />
+        <error line="177" column="11" source="standard:max-line-length" />
+        <error line="1061" column="40" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/mcp2/Json.kt">
+        <error line="260" column="2" source="standard:if-else-wrapping" />
+        <error line="286" column="4" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/mcp2/Operations.kt">
+        <error line="13" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/mcp2/Permissions.kt">
+        <error line="22" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/mcp2/Schema.kt">
+        <error line="752" column="94" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/motion2/AudioAnalysis.kt">
+        <error line="24" column="1" source="standard:no-consecutive-comments" />
+        <error line="21" column="4" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/motion2/DeepeningAudioMath.kt">
+        <error line="20" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/motion2/DeepeningVisual.kt">
+        <error line="18" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/motion2/MathDrawing.kt">
+        <error line="24" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/motion2/MotionComposer.kt">
+        <error line="18" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/motion2/MotionCore.kt">
+        <error line="1151" column="14" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/motion2/StickFigure.kt">
+        <error line="20" column="1" source="standard:no-consecutive-comments" />
+        <error line="17" column="33" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/motion2/SurfaceEffects.kt">
+        <error line="18" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/platform/AccessControl.kt">
+        <error line="14" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/platform/Audit.kt">
+        <error line="12" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/platform/Backup.kt">
+        <error line="15" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/platform/CharacterBehavior.kt">
+        <error line="15" column="1" source="standard:no-consecutive-comments" />
+        <error line="649" column="30" source="standard:max-line-length" />
+        <error line="797" column="17" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/platform/CharacterFace.kt">
+        <error line="18" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/platform/CharacterRig.kt">
+        <error line="28" column="1" source="standard:no-consecutive-comments" />
+        <error line="26" column="52" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/platform/Composition.kt">
+        <error line="17" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/platform/Crypto.kt">
+        <error line="24" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/platform/DesignSystem.kt">
+        <error line="21" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/platform/Director.kt">
+        <error line="16" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/platform/Hardening.kt">
+        <error line="11" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/platform/ImportExport.kt">
+        <error line="15" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/platform/Migrations.kt">
+        <error line="15" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/platform/PlatformCore.kt">
+        <error line="16" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/platform/Sessions.kt">
+        <error line="14" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/platform/Updates.kt">
+        <error line="14" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/publish/adapters/LibraryAdapters.kt">
+        <error line="33" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/publish/captions/Captions.kt">
+        <error line="699" column="7" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/publish/core/Deterministic.kt">
+        <error line="12" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/publish/core/TimeCore.kt">
+        <error line="18" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/publish/metrics/RetentionAnomaly.kt">
+        <error line="14" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/publish/reporting/Reports.kt">
+        <error line="24" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/qa/Determinism.kt">
+        <error line="17" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/qa/FrameSequenceQa.kt">
+        <error line="16" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/qa/ObservabilityStore.kt">
+        <error line="10" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/qa/QaProfiles.kt">
+        <error line="10" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/qa/QaTypes.kt">
+        <error line="13" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/qa/RedMetricsAndSweep.kt">
+        <error line="10" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/qa/RunHistoryAndDashboard.kt">
+        <error line="11" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/raster/DisplayList.kt">
+        <error line="10" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/raster/DisplayListAnalysis.kt">
+        <error line="12" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/raster/Effects.kt">
+        <error line="1" column="1" source="standard:filename" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/raster/Path.kt">
+        <error line="158" column="47" source="standard:if-else-wrapping" />
+        <error line="163" column="47" source="standard:if-else-wrapping" />
+        <error line="168" column="47" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/raster/RasterBench.kt">
+        <error line="12" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/scene/compiler/Compiler.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/scene/compiler/Dsl.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/scene/compiler/Kinds.kt">
+        <error line="1" column="1" source="standard:filename" />
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/scene/compiler/SceneDoc.kt">
+        <error line="14" column="1" source="standard:no-consecutive-comments" />
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/scene/compiler/SceneJson.kt">
+        <error line="382" column="36" source="standard:if-else-wrapping" />
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/scene/compiler/Schedule.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/scene/ir/Diagnostics.kt">
+        <error line="85" column="28" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/scene/ir/Graph.kt">
+        <error line="12" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/scene/ir/Hash.kt">
+        <error line="1" column="1" source="standard:filename" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/scene/ir/Json.kt">
+        <error line="118" column="7" source="standard:if-else-wrapping" />
+        <error line="144" column="8" source="standard:if-else-wrapping" />
+        <error line="275" column="40" source="standard:if-else-wrapping" />
+        <error line="286" column="24" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/scene/pull/Cas.kt">
+        <error line="47" column="24" source="standard:if-else-wrapping" />
+        <error line="61" column="32" source="standard:if-else-wrapping" />
+        <error line="68" column="46" source="standard:if-else-wrapping" />
+        <error line="119" column="30" source="standard:if-else-wrapping" />
+        <error line="211" column="53" source="standard:if-else-wrapping" />
+        <error line="233" column="48" source="standard:if-else-wrapping" />
+        <error line="237" column="53" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/scene/pull/Hashing.kt">
+        <error line="72" column="36" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/script/DrawCommands.kt">
+        <error line="13" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/script/ScriptAst.kt">
+        <error line="12" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/script/ScriptEvaluator.kt">
+        <error line="33" column="1" source="standard:no-consecutive-comments" />
+        <error line="30" column="23" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/script/ScriptHost.kt">
+        <error line="14" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/script/ScriptLexer.kt">
+        <error line="13" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/segments/AudioSegmentPlan.kt">
+        <error line="11" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/segments/CasKeys.kt">
+        <error line="13" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/segments/ConcatPlan.kt">
+        <error line="13" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/segments/DraftSegments.kt">
+        <error line="11" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/segments/EarlyCutoff.kt">
+        <error line="10" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/segments/LocalCasLayout.kt">
+        <error line="10" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/segments/SegmentExportPlan.kt">
+        <error line="10" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/segments/SegmentInvalidation.kt">
+        <error line="13" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/segments/SegmentManifest.kt">
+        <error line="10" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/segments/SegmentPlanner.kt">
+        <error line="251" column="75" source="standard:if-else-wrapping" />
+        <error line="315" column="27" source="standard:if-else-wrapping" />
+        <error line="12" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/segments/SegmentScheduler.kt">
+        <error line="10" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/segments/SegmentVerification.kt">
+        <error line="10" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/segments/Sha256.kt">
+        <error line="51" column="40" source="standard:if-else-wrapping" />
+        <error line="109" column="40" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/storyboard/Analysis.kt">
+        <error line="16" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/storyboard/AssetPlan.kt">
+        <error line="15" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/storyboard/Breakdown.kt">
+        <error line="16" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/storyboard/CameraPlan.kt">
+        <error line="17" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/storyboard/Continuity.kt">
+        <error line="23" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/storyboard/Export.kt">
+        <error line="15" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/storyboard/Model.kt">
+        <error line="16" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/storyboard/Panels.kt">
+        <error line="19" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/storyboard/Revision.kt">
+        <error line="14" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/storyboard/SceneGraph.kt">
+        <error line="15" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/storyboard/Schedule.kt">
+        <error line="20" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/storyboard/ScriptParser.kt">
+        <error line="29" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/storyboard/ShotList.kt">
+        <error line="25" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/storyboard/StoryboardEngine.kt">
+        <error line="18" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/storyboard/Subtitles.kt">
+        <error line="15" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/storyboard/Templates.kt">
+        <error line="13" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/storyboard/Timing.kt">
+        <error line="20" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/text/Bidi.kt">
+        <error line="19" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/text/Grapheme.kt">
+        <error line="21" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/text/Karaoke.kt">
+        <error line="18" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/text/LineLayout.kt">
+        <error line="21" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/text/Shaping.kt">
+        <error line="23" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/text/VariableFont.kt">
+        <error line="18" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/three/Rasterizer.kt">
+        <error line="338" column="40" source="standard:if-else-wrapping" />
+        <error line="339" column="40" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/three/Vec.kt">
+        <error line="338" column="4" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/video/FrameIndex.kt">
+        <error line="20" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/video/Ingest.kt">
+        <error line="21" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/video/Reframe.kt">
+        <error line="21" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/video/Stabilize.kt">
+        <error line="24" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/video/TimeRemap.kt">
+        <error line="21" column="1" source="standard:no-consecutive-comments" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/web/AuthFlows.kt">
+        <error line="54" column="34" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/web/EditorCommands.kt">
+        <error line="123" column="44" source="standard:if-else-wrapping" />
+        <error line="199" column="27" source="standard:if-else-wrapping" />
+        <error line="216" column="28" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/web/EffectCatalog.kt">
+        <error line="62" column="9" source="standard:max-line-length" />
+        <error line="121" column="114" source="standard:max-line-length" />
+        <error line="143" column="2" source="standard:max-line-length" />
+        <error line="1" column="1" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/web/EmailTemplates.kt">
+        <error line="175" column="8" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/web/FactoryApi.kt">
+        <error line="505" column="25" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/web/Inspector.kt">
+        <error line="62" column="108" source="standard:max-line-length" />
+        <error line="63" column="121" source="standard:max-line-length" />
+        <error line="85" column="66" source="standard:max-line-length" />
+        <error line="92" column="133" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/web/Json.kt">
+        <error line="128" column="24" source="standard:if-else-wrapping" />
+        <error line="139" column="24" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/web/Middleware.kt">
+        <error line="126" column="59" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/web/PreviewPanels.kt">
+        <error line="254" column="23" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/web/Problems.kt">
+        <error line="74" column="56" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/web/SessionsAuth.kt">
+        <error line="91" column="10" source="standard:if-else-wrapping" />
+        <error line="116" column="2" source="standard:if-else-wrapping" />
+        <error line="185" column="66" source="standard:if-else-wrapping" />
+        <error line="323" column="5" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/web/Shortcuts.kt">
+        <error line="178" column="15" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/web/Sse.kt">
+        <error line="126" column="48" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/web/WebClientSync.kt">
+        <error line="119" column="6" source="standard:if-else-wrapping" />
+        <error line="137" column="1" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/web/WebhooksComments.kt">
+        <error line="1" column="1" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/androidapp/TestFixtures.kt">
+        <error line="1" column="1" source="standard:filename" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/assets2/TestSupport.kt">
+        <error line="1" column="1" source="standard:filename" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/audio/dsp/BiquadDynamicsTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+        <error line="5" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/audio/dsp/LoudnessDuckSfxTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+        <error line="5" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/audio/dsp/MixerWavTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+        <error line="6" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/character/FaceDeformTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/character/RenderTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+        <error line="4" column="15" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/character/RigIkTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/collab/AnchorResolutionTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/collab/BulkGateSnapshotTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/collab/ChangePresenceTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/collab/CollabServiceTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/collab/CollabTestSupport.kt">
+        <error line="1" column="1" source="standard:filename" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/collab/CommentModelTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/collab/ConflictAuditTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/collab/DraftsAssignTranscriptTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/collab/IntegrationScenariosTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/collab/NotificationsTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/collab/PolicyPlaybackImportTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/collab/QueryTimelineEdgeTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/collab/ReviewUiModelTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/collab/RoundsGatesTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/collab/SearchMetricsTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/collab/SerializationMergeTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/collab/StoreValidationTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/collab/TemplatesEscalationTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/collab/ThreadLinkingTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/collab/TimeModelTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/director/DirectorTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/distributed/CoordinatorProtocolTest.kt">
+        <error line="9" column="50" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/distributed/FailureRecoveryTest.kt">
+        <error line="2" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/distributed/LogicalClockTest.kt">
+        <error line="2" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/distributed/RemoteCasPartitionRetryTest.kt">
+        <error line="8" column="50" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/distributed/WorkQueueTest.kt">
+        <error line="7" column="53" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/encode/CicpTest.kt">
+        <error line="6" column="15" source="standard:function-naming" />
+        <error line="12" column="15" source="standard:function-naming" />
+        <error line="18" column="15" source="standard:function-naming" />
+        <error line="24" column="15" source="standard:function-naming" />
+        <error line="30" column="15" source="standard:function-naming" />
+        <error line="36" column="15" source="standard:function-naming" />
+        <error line="42" column="15" source="standard:function-naming" />
+        <error line="48" column="15" source="standard:function-naming" />
+        <error line="54" column="15" source="standard:function-naming" />
+        <error line="60" column="15" source="standard:function-naming" />
+        <error line="66" column="15" source="standard:function-naming" />
+        <error line="72" column="15" source="standard:function-naming" />
+        <error line="78" column="15" source="standard:function-naming" />
+        <error line="84" column="15" source="standard:function-naming" />
+        <error line="90" column="15" source="standard:function-naming" />
+        <error line="96" column="15" source="standard:function-naming" />
+        <error line="102" column="15" source="standard:function-naming" />
+        <error line="108" column="15" source="standard:function-naming" />
+        <error line="114" column="15" source="standard:function-naming" />
+        <error line="120" column="15" source="standard:function-naming" />
+        <error line="126" column="15" source="standard:function-naming" />
+        <error line="132" column="15" source="standard:function-naming" />
+        <error line="138" column="15" source="standard:function-naming" />
+        <error line="144" column="15" source="standard:function-naming" />
+        <error line="150" column="15" source="standard:function-naming" />
+        <error line="156" column="15" source="standard:function-naming" />
+        <error line="162" column="15" source="standard:function-naming" />
+        <error line="168" column="15" source="standard:function-naming" />
+        <error line="174" column="15" source="standard:function-naming" />
+        <error line="180" column="15" source="standard:function-naming" />
+        <error line="186" column="15" source="standard:function-naming" />
+        <error line="192" column="15" source="standard:function-naming" />
+        <error line="198" column="15" source="standard:function-naming" />
+        <error line="204" column="15" source="standard:function-naming" />
+        <error line="210" column="15" source="standard:function-naming" />
+        <error line="216" column="15" source="standard:function-naming" />
+        <error line="222" column="15" source="standard:function-naming" />
+        <error line="228" column="15" source="standard:function-naming" />
+        <error line="234" column="15" source="standard:function-naming" />
+        <error line="240" column="15" source="standard:function-naming" />
+        <error line="246" column="15" source="standard:function-naming" />
+        <error line="252" column="15" source="standard:function-naming" />
+        <error line="258" column="15" source="standard:function-naming" />
+        <error line="264" column="15" source="standard:function-naming" />
+        <error line="270" column="15" source="standard:function-naming" />
+        <error line="2" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/encode/CodecPresetsGeneratedTest.kt">
+        <error line="2" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/encode/LadderGeneratedTest.kt">
+        <error line="3" column="29" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/encode/LadderTest.kt">
+        <error line="3" column="29" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/encode/PipeAndDecisionTest.kt">
+        <error line="3" column="29" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/encode/PixelFormatsTest.kt">
+        <error line="2" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/encode/PlatformPresetsGeneratedTest.kt">
+        <error line="2" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/layers/AnimatedConstraintsTest.kt">
+        <error line="4" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/layers/CompositionOrderCompositingTest.kt">
+        <error line="2" column="1" source="standard:no-wildcard-imports" />
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/layers/LayerTaxonomyModelTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/layers/SceneGraphInvalidationTest.kt">
+        <error line="4" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/layers/ValidationCodecTimelineHistoryTest.kt">
+        <error line="2" column="1" source="standard:no-wildcard-imports" />
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/platform/AccessControlTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/platform/BackupTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/platform/CatalogContractTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/platform/CharacterTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/platform/CryptoTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/platform/DirectorDesignTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/platform/HardeningTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/platform/ImportExportTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/platform/MigrationsTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/platform/PlatformCoreTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/platform/SessionsAuditTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/platform/UpdatesTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/raster/DisplayListRasterizerTest.kt">
+        <error line="2" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/raster/GeometryColorTest.kt">
+        <error line="2" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/raster/PathBrushBlendTest.kt">
+        <error line="2" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/raster/PixelBufferSamplingEffectsTest.kt">
+        <error line="2" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/raster/TextBenchAnalysisTest.kt">
+        <error line="2" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/scene/compiler/CompilerTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+        <error line="4" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/scene/compiler/SceneJsonTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+        <error line="4" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/scene/compiler/ScheduleDslTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+        <error line="4" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/scene/ir/EasingTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/scene/ir/ExpressionTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/scene/ir/GraphTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/scene/ir/JsonTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/scene/ir/PropertyTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/scene/ir/TypesHashTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/scene/pull/CasTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/scene/pull/PullTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/scene/pull/RoiHashTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/segments/CasKeysManifestTest.kt">
+        <error line="2" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/segments/ConcatInvalidationTest.kt">
+        <error line="2" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/segments/DraftVerificationEtcTest.kt">
+        <error line="2" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/segments/ExportPlanTest.kt">
+        <error line="2" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/segments/GeneratedCoverageTest.kt">
+        <error line="2" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/segments/SegmentPlannerTest.kt">
+        <error line="2" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/segments/Sha256Test.kt">
+        <error line="2" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/video/StabilizeTest.kt">
+        <error line="84" column="6" source="standard:if-else-wrapping" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/web/AdminNavTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/web/AudioPublishTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/web/AuthSseTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/web/ClientCatalogTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/web/CollabExtraTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/web/CollabOpsTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/web/EditorCommandsTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/web/EmailTemplatesTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/web/FactoryApiTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/web/FactoryClientTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/web/FactoryMediaTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/web/HttpJsonTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/web/RoutingMiddlewareTest.kt">
+        <error line="260" column="45" source="standard:if-else-wrapping" />
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/web/TimelineGeometryTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/web/TimelineTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/core/engine/web/UiPanelsTest.kt">
+        <error line="3" column="1" source="standard:no-wildcard-imports" />
     </file>
 </baseline>

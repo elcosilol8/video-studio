@@ -1,29 +1,54 @@
 package com.rotalex.videostudio.core.engine.factory
 
 enum class ProjectKind {
-    SOCIAL_SERIES, AD_CAMPAIGN, EXPLAINER, TUTORIAL, PODCAST_CLIPS,
-    PRODUCT_DEMO, MUSIC_VIDEO, NEWS, EDUCATION, CLIENT_WORK, PERSONAL, OTHER,
+    SOCIAL_SERIES,
+    AD_CAMPAIGN,
+    EXPLAINER,
+    TUTORIAL,
+    PODCAST_CLIPS,
+    PRODUCT_DEMO,
+    MUSIC_VIDEO,
+    NEWS,
+    EDUCATION,
+    CLIENT_WORK,
+    PERSONAL,
+    OTHER,
 }
 
 enum class ProjectStatus {
-    DRAFT, ACTIVE, IN_REVIEW, PAUSED, COMPLETED, ARCHIVED, TRASHED;
+    DRAFT,
+    ACTIVE,
+    IN_REVIEW,
+    PAUSED,
+    COMPLETED,
+    ARCHIVED,
+    TRASHED,
+    ;
 
     companion object {
-        private val transitions: Map<ProjectStatus, Set<ProjectStatus>> = mapOf(
-            DRAFT to setOf(ACTIVE, ARCHIVED, TRASHED),
-            ACTIVE to setOf(IN_REVIEW, PAUSED, COMPLETED, ARCHIVED, TRASHED),
-            IN_REVIEW to setOf(ACTIVE, COMPLETED, PAUSED),
-            PAUSED to setOf(ACTIVE, ARCHIVED, TRASHED),
-            COMPLETED to setOf(ACTIVE, ARCHIVED, TRASHED),
-            ARCHIVED to setOf(ACTIVE, TRASHED),
-            TRASHED to setOf(DRAFT, ARCHIVED),
-        )
-        fun canTransition(from: ProjectStatus, to: ProjectStatus): Boolean =
-            from == to || transitions[from]?.contains(to) == true
+        private val transitions: Map<ProjectStatus, Set<ProjectStatus>> =
+            mapOf(
+                DRAFT to setOf(ACTIVE, ARCHIVED, TRASHED),
+                ACTIVE to setOf(IN_REVIEW, PAUSED, COMPLETED, ARCHIVED, TRASHED),
+                IN_REVIEW to setOf(ACTIVE, COMPLETED, PAUSED),
+                PAUSED to setOf(ACTIVE, ARCHIVED, TRASHED),
+                COMPLETED to setOf(ACTIVE, ARCHIVED, TRASHED),
+                ARCHIVED to setOf(ACTIVE, TRASHED),
+                TRASHED to setOf(DRAFT, ARCHIVED),
+            )
+
+        fun canTransition(
+            from: ProjectStatus,
+            to: ProjectStatus,
+        ): Boolean = from == to || transitions[from]?.contains(to) == true
     }
 }
 
-enum class AspectRatio(val width: Int, val height: Int, val label: String) {
+enum class AspectRatio(
+    val width: Int,
+    val height: Int,
+    val label: String,
+) {
     VERTICAL_9_16(1080, 1920, "9:16"),
     SQUARE_1_1(1080, 1080, "1:1"),
     PORTRAIT_4_5(1080, 1350, "4:5"),
@@ -33,16 +58,22 @@ enum class AspectRatio(val width: Int, val height: Int, val label: String) {
     ;
 
     fun ratio(): Double = width.toDouble() / height
+
     fun isVertical(): Boolean = height > width
+
     fun scaledToWidth(targetWidth: Int): Pair<Int, Int> {
         require(targetWidth > 0) { "width must be positive" }
         val scaledHeight = (targetWidth / ratio()).toInt()
         return targetWidth to (scaledHeight / 2 * 2).coerceAtLeast(2)
     }
+
     companion object {
-        fun fromLabel(label: String): AspectRatio? =
-            entries.firstOrNull { it.label == label }
-        fun closest(width: Int, height: Int): AspectRatio {
+        fun fromLabel(label: String): AspectRatio? = entries.firstOrNull { it.label == label }
+
+        fun closest(
+            width: Int,
+            height: Int,
+        ): AspectRatio {
             require(width > 0 && height > 0) { "dimensions must be positive" }
             val target = width.toDouble() / height
             return entries.minBy { kotlin.math.abs(it.ratio() - target) }
@@ -82,7 +113,11 @@ data class Project(
         require(videoCount >= 0 && storageBytes >= 0) { "counts must not be negative" }
         require(updatedAtEpochSec >= createdAtEpochSec) { "updated before created" }
     }
-    fun transitionTo(target: ProjectStatus, nowEpochSec: Long): Project {
+
+    fun transitionTo(
+        target: ProjectStatus,
+        nowEpochSec: Long,
+    ): Project {
         if (!ProjectStatus.canTransition(status, target)) {
             throw FactoryException(
                 FactoryErrorCode.STATE_TRANSITION,
@@ -90,60 +125,99 @@ data class Project(
             )
         }
         return copy(
-            status = target, updatedAtEpochSec = nowEpochSec,
+            status = target,
+            updatedAtEpochSec = nowEpochSec,
             archivedAtEpochSec = if (target == ProjectStatus.ARCHIVED) nowEpochSec else archivedAtEpochSec,
             trashedAtEpochSec = if (target == ProjectStatus.TRASHED) nowEpochSec else null,
             revision = revision.next(),
         )
     }
-    fun rename(newName: String, nowEpochSec: Long): Project {
+
+    fun rename(
+        newName: String,
+        nowEpochSec: Long,
+    ): Project {
         require(newName.isNotBlank() && newName.length <= 160) { "invalid project name" }
         return copy(
-            name = newName.trim(), slug = TextRules.slugify(newName),
-            updatedAtEpochSec = nowEpochSec, revision = revision.next(),
+            name = newName.trim(),
+            slug = TextRules.slugify(newName),
+            updatedAtEpochSec = nowEpochSec,
+            revision = revision.next(),
         )
     }
-    fun withTags(tags: Set<String>, nowEpochSec: Long): Project {
+
+    fun withTags(
+        tags: Set<String>,
+        nowEpochSec: Long,
+    ): Project {
         val normalized = tags.map { TagRules.normalize(it) }.toSet()
         require(normalized.size <= TagRules.MAX_TAGS_PER_RESOURCE) { "too many tags" }
         return copy(tags = normalized, updatedAtEpochSec = nowEpochSec, revision = revision.next())
     }
-    fun addTag(tag: String, nowEpochSec: Long): Project =
-        withTags(tags + TagRules.normalize(tag), nowEpochSec)
-    fun removeTag(tag: String, nowEpochSec: Long): Project =
-        withTags(tags - TagRules.normalize(tag), nowEpochSec)
-    fun moveToFolder(folderId: String?, nowEpochSec: Long): Project =
-        copy(folderId = folderId, updatedAtEpochSec = nowEpochSec, revision = revision.next())
-    fun withCounts(videoCount: Int, storageBytes: Long, nowEpochSec: Long): Project =
+
+    fun addTag(
+        tag: String,
+        nowEpochSec: Long,
+    ): Project = withTags(tags + TagRules.normalize(tag), nowEpochSec)
+
+    fun removeTag(
+        tag: String,
+        nowEpochSec: Long,
+    ): Project = withTags(tags - TagRules.normalize(tag), nowEpochSec)
+
+    fun moveToFolder(
+        folderId: String?,
+        nowEpochSec: Long,
+    ): Project = copy(folderId = folderId, updatedAtEpochSec = nowEpochSec, revision = revision.next())
+
+    fun withCounts(
+        videoCount: Int,
+        storageBytes: Long,
+        nowEpochSec: Long,
+    ): Project =
         copy(
-            videoCount = videoCount, storageBytes = storageBytes,
+            videoCount = videoCount,
+            storageBytes = storageBytes,
             updatedAtEpochSec = maxOf(nowEpochSec, updatedAtEpochSec),
             revision = revision.next(),
         )
-    fun isVisibleTo(userId: String, role: Role): Boolean = when {
-        status == ProjectStatus.TRASHED -> role.power >= Role.ADMIN.power
-        ownerUserId == userId -> true
-        userId in memberUserIds -> true
-        else -> role.power >= Role.VIEWER.power && role != Role.GUEST
-    }
-    fun summaryLine(): String =
-        "$name · $kind · $status · $videoCount videos · ${TextRules.humanBytes(storageBytes)}"
+
+    fun isVisibleTo(
+        userId: String,
+        role: Role,
+    ): Boolean =
+        when {
+            status == ProjectStatus.TRASHED -> role.power >= Role.ADMIN.power
+            ownerUserId == userId -> true
+            userId in memberUserIds -> true
+            else -> role.power >= Role.VIEWER.power && role != Role.GUEST
+        }
+
+    fun summaryLine(): String = "$name · $kind · $status · $videoCount videos · ${TextRules.humanBytes(storageBytes)}"
 }
 
 object TagRules {
     const val MAX_TAGS_PER_RESOURCE: Int = 32
     const val MAX_TAG_LENGTH: Int = 48
     private val pattern = Regex("^[a-z0-9]+(-[a-z0-9]+)*$")
+
     fun normalize(raw: String): String = TextRules.slugify(raw, MAX_TAG_LENGTH)
-    fun isValid(tag: String): Boolean =
-        tag.length in 2..MAX_TAG_LENGTH && pattern.matches(tag)
-    fun parseList(raw: String): Set<String> = raw
-        .split(',', ';', '\n')
-        .map { normalize(it.trim()) }
-        .filter { isValid(it) }
-        .toSet()
+
+    fun isValid(tag: String): Boolean = tag.length in 2..MAX_TAG_LENGTH && pattern.matches(tag)
+
+    fun parseList(raw: String): Set<String> =
+        raw
+            .split(',', ';', '\n')
+            .map { normalize(it.trim()) }
+            .filter { isValid(it) }
+            .toSet()
+
     /** Suggests existing tags close to a typo'd input. */
-    fun suggest(input: String, existing: Set<String>, limit: Int = 5): List<String> {
+    fun suggest(
+        input: String,
+        existing: Set<String>,
+        limit: Int = 5,
+    ): List<String> {
         val normalized = normalize(input)
         return existing
             .map { it to TextRules.similarity(normalized, it) }
@@ -152,6 +226,7 @@ object TagRules {
             .take(limit)
             .map { it.first }
     }
+
     fun coOccurrence(tagSets: List<Set<String>>): Map<Pair<String, String>, Int> {
         val counts = mutableMapOf<Pair<String, String>, Int>()
         for (tags in tagSets) {
@@ -165,10 +240,16 @@ object TagRules {
         }
         return counts
     }
-    fun relatedTags(tag: String, tagSets: List<Set<String>>, limit: Int = 8): List<String> =
+
+    fun relatedTags(
+        tag: String,
+        tagSets: List<Set<String>>,
+        limit: Int = 8,
+    ): List<String> =
         coOccurrence(tagSets)
             .filterKeys { it.first == tag || it.second == tag }
-            .entries.sortedByDescending { it.value }
+            .entries
+            .sortedByDescending { it.value }
             .take(limit)
             .map { if (it.key.first == tag) it.key.second else it.key.first }
 }
@@ -194,12 +275,17 @@ data class Folder(
 object FolderTree {
     const val MAX_DEPTH: Int = 8
 
-    fun childrenOf(folders: List<Folder>, parentId: String?): List<Folder> =
-        folders.filter { it.parentId == parentId }.sortedBy { it.name.lowercase() }
+    fun childrenOf(
+        folders: List<Folder>,
+        parentId: String?,
+    ): List<Folder> = folders.filter { it.parentId == parentId }.sortedBy { it.name.lowercase() }
 
     fun roots(folders: List<Folder>): List<Folder> = childrenOf(folders, null)
 
-    fun pathOf(folders: List<Folder>, folderId: String): List<Folder> {
+    fun pathOf(
+        folders: List<Folder>,
+        folderId: String,
+    ): List<Folder> {
         val byId = folders.associateBy { it.id }
         val path = mutableListOf<Folder>()
         var current = byId[folderId]
@@ -217,13 +303,20 @@ object FolderTree {
         return path.reversed()
     }
 
-    fun pathString(folders: List<Folder>, folderId: String): String =
-        pathOf(folders, folderId).joinToString(" / ") { it.name }
+    fun pathString(
+        folders: List<Folder>,
+        folderId: String,
+    ): String = pathOf(folders, folderId).joinToString(" / ") { it.name }
 
-    fun depthOf(folders: List<Folder>, folderId: String): Int =
-        pathOf(folders, folderId).size - 1
+    fun depthOf(
+        folders: List<Folder>,
+        folderId: String,
+    ): Int = pathOf(folders, folderId).size - 1
 
-    fun descendants(folders: List<Folder>, folderId: String): List<Folder> {
+    fun descendants(
+        folders: List<Folder>,
+        folderId: String,
+    ): List<Folder> {
         val result = mutableListOf<Folder>()
         val queue = ArrayDeque<String>()
         queue.addLast(folderId)
@@ -241,10 +334,13 @@ object FolderTree {
     }
 
     fun validateMove(
-        folders: List<Folder>, folderId: String, newParentId: String?,
+        folders: List<Folder>,
+        folderId: String,
+        newParentId: String?,
     ): FResult<Unit> {
-        val folder = folders.firstOrNull { it.id == folderId }
-            ?: return fErr(FactoryErrorCode.NOT_FOUND, "folder not found")
+        val folder =
+            folders.firstOrNull { it.id == folderId }
+                ?: return fErr(FactoryErrorCode.NOT_FOUND, "folder not found")
         if (newParentId == folderId) {
             return fErr(FactoryErrorCode.CYCLE_DETECTED, "folder cannot parent itself")
         }
@@ -268,8 +364,9 @@ object FolderTree {
             }
         }
         if (folder.parentId == newParentId) return fOk(Unit)
-        val siblings = childrenOf(folders, newParentId)
-            .filter { it.id != folderId }
+        val siblings =
+            childrenOf(folders, newParentId)
+                .filter { it.id != folderId }
         if (siblings.any { it.name.equals(folder.name, ignoreCase = true) }) {
             return fErr(
                 FactoryErrorCode.DUPLICATE,
@@ -279,7 +376,10 @@ object FolderTree {
         return fOk(Unit)
     }
 
-    fun subtreeHeight(folders: List<Folder>, folderId: String): Int {
+    fun subtreeHeight(
+        folders: List<Folder>,
+        folderId: String,
+    ): Int {
         val children = childrenOf(folders, folderId)
         if (children.isEmpty()) return 0
         return 1 + children.maxOf { subtreeHeight(folders, it.id) }
@@ -288,7 +388,11 @@ object FolderTree {
     /** Flattened tree with depths, for rendering pickers. */
     fun flatten(folders: List<Folder>): List<Pair<Folder, Int>> {
         val result = mutableListOf<Pair<Folder, Int>>()
-        fun visit(parentId: String?, depth: Int) {
+
+        fun visit(
+            parentId: String?,
+            depth: Int,
+        ) {
             for (folder in childrenOf(folders, parentId)) {
                 result += folder to depth
                 visit(folder.id, depth + 1)

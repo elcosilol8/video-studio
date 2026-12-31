@@ -35,11 +35,12 @@ public object TrendAnalysis {
         }
         val slope = if (sxx == 0.0) 0.0 else sxy / sxx
         val intercept = meanY - slope * meanX
-        val rSquared = if (sxx == 0.0 || syy == 0.0) {
-            0.0
-        } else {
-            (sxy * sxy) / (sxx * syy)
-        }
+        val rSquared =
+            if (sxx == 0.0 || syy == 0.0) {
+                0.0
+            } else {
+                (sxy * sxy) / (sxx * syy)
+            }
         return LinearTrend(slope, intercept, rSquared.coerceIn(0.0, 1.0), points.size)
     }
 
@@ -78,25 +79,32 @@ public object TrendAnalysis {
         }
         val weekMs = 7.0 * 24 * 3600 * 1000
         val origin = history.first().timestampEpochMs
-        val points = history.map {
-            (it.timestampEpochMs - origin) / weekMs to it.value
-        }
+        val points =
+            history.map {
+                (it.timestampEpochMs - origin) / weekMs to it.value
+            }
         val slopePerWeek = theilSenSlope(points)
         val baseline = QaMath.median(history.take(5).map { it.value }.toDoubleArray())
         val relativePerWeek = if (baseline == 0.0) 0.0 else slopePerWeek / abs(baseline)
         val worsening = if (lowerIsBetter) relativePerWeek else -relativePerWeek
-        val measurement = Measurement(
-            "relativeGrowthPerWeek", relativePerWeek, "",
-            "<= $maxRelativeGrowthPerWeek", worsening <= maxRelativeGrowthPerWeek,
-        )
+        val measurement =
+            Measurement(
+                "relativeGrowthPerWeek",
+                relativePerWeek,
+                "",
+                "<= $maxRelativeGrowthPerWeek",
+                worsening <= maxRelativeGrowthPerWeek,
+            )
         return if (worsening <= maxRelativeGrowthPerWeek) {
             CheckResult.pass(id, title, listOf(measurement))
         } else {
             CheckResult.fail(
-                id, title,
+                id,
+                title,
                 "metric creeping ${QaMath.formatFixed(worsening * 100, 1)}%/week " +
                     "(budget ${QaMath.formatFixed(maxRelativeGrowthPerWeek * 100, 1)}%/week)",
-                Severity.MEDIUM, listOf(measurement),
+                Severity.MEDIUM,
+                listOf(measurement),
             )
         }
     }
@@ -106,9 +114,18 @@ public object TrendAnalysis {
      * returns the index where the mean shifts most, with the shift size in
      * pooled standard deviations. Null when no shift is convincing.
      */
-    public data class Changepoint(val index: Int, val meanBefore: Double, val meanAfter: Double, val effectStdDevs: Double)
+    public data class Changepoint(
+        val index: Int,
+        val meanBefore: Double,
+        val meanAfter: Double,
+        val effectStdDevs: Double,
+    )
 
-    public fun changepoint(values: DoubleArray, minSegment: Int = 5, minEffect: Double = 1.0): Changepoint? {
+    public fun changepoint(
+        values: DoubleArray,
+        minSegment: Int = 5,
+        minEffect: Double = 1.0,
+    ): Changepoint? {
         require(minSegment >= 2) { "minSegment too small" }
         if (values.size < minSegment * 2) return null
         var best: Changepoint? = null
@@ -118,15 +135,19 @@ public object TrendAnalysis {
             val after = values.copyOfRange(split, values.size)
             val meanBefore = QaMath.mean(before)
             val meanAfter = QaMath.mean(after)
-            val pooledVariance = (QaMath.variance(before) * before.size +
-                QaMath.variance(after) * after.size) / values.size
+            val pooledVariance =
+                (
+                    QaMath.variance(before) * before.size +
+                        QaMath.variance(after) * after.size
+                ) / values.size
             val pooledStd = sqrt(pooledVariance)
             if (pooledStd == 0.0) continue
             val effect = abs(meanAfter - meanBefore) / pooledStd
             // Weight by harmonic segment size so edge splits do not win by noise.
-            val weight = sqrt(
-                split.toDouble() * (values.size - split) / values.size,
-            )
+            val weight =
+                sqrt(
+                    split.toDouble() * (values.size - split) / values.size,
+                )
             val score = effect * weight
             if (score > bestScore) {
                 bestScore = score
@@ -164,12 +185,12 @@ public class BaselineStore {
         val machineClass: String = "",
     ) {
         override fun equals(other: Any?): Boolean =
-            other is Baseline && name == other.name &&
+            other is Baseline &&
+                name == other.name &&
                 samples.contentEquals(other.samples) &&
                 recordedAtEpochMs == other.recordedAtEpochMs
 
-        override fun hashCode(): Int =
-            31 * name.hashCode() + samples.contentHashCode()
+        override fun hashCode(): Int = 31 * name.hashCode() + samples.contentHashCode()
     }
 
     private val baselines = LinkedHashMap<String, Baseline>()
@@ -180,6 +201,7 @@ public class BaselineStore {
     }
 
     public fun get(name: String): Baseline? = baselines[name]
+
     public fun names(): List<String> = baselines.keys.sorted()
 
     /** Compares fresh samples against the stored baseline, if any. */
@@ -189,26 +211,34 @@ public class BaselineStore {
         unit: String = "ms",
         lowerIsBetter: Boolean = true,
     ): CheckResult {
-        val baseline = baselines[name]
-            ?: return CheckResult.skipped(
-                "baseline:$name", "baseline $name", "no baseline recorded yet",
-            )
+        val baseline =
+            baselines[name]
+                ?: return CheckResult.skipped(
+                    "baseline:$name",
+                    "baseline $name",
+                    "no baseline recorded yet",
+                )
         return RegressionDetection.compareCheck(
-            "baseline:$name", "baseline $name",
-            baseline.samples, candidateSamples, unit, lowerIsBetter,
+            "baseline:$name",
+            "baseline $name",
+            baseline.samples,
+            candidateSamples,
+            unit,
+            lowerIsBetter,
         )
     }
 
     /** Serialises baselines as text (one per line, samples comma-joined). */
-    public fun serialize(): String = baselines.values.sortedBy { it.name }.joinToString("\n") { b ->
-        listOf(
-            b.name,
-            b.recordedAtEpochMs.toString(),
-            b.commitSha,
-            b.machineClass,
-            b.samples.joinToString(",") { QaMath.formatFixed(it, 4) },
-        ).joinToString("|")
-    }
+    public fun serialize(): String =
+        baselines.values.sortedBy { it.name }.joinToString("\n") { b ->
+            listOf(
+                b.name,
+                b.recordedAtEpochMs.toString(),
+                b.commitSha,
+                b.machineClass,
+                b.samples.joinToString(",") { QaMath.formatFixed(it, 4) },
+            ).joinToString("|")
+        }
 
     public companion object {
         public fun parse(text: String): BaselineStore {
@@ -217,15 +247,18 @@ public class BaselineStore {
                 if (line.isBlank()) continue
                 val parts = line.split('|')
                 require(parts.size == 5) { "bad baseline line: '$line'" }
-                val samples = parts[4].split(',')
-                    .map { it.toDoubleOrNull() ?: throw IllegalArgumentException("bad sample '$it'") }
-                    .toDoubleArray()
+                val samples =
+                    parts[4]
+                        .split(',')
+                        .map { it.toDoubleOrNull() ?: throw IllegalArgumentException("bad sample '$it'") }
+                        .toDoubleArray()
                 store.record(
                     Baseline(
                         name = parts[0],
                         samples = samples,
-                        recordedAtEpochMs = parts[1].toLongOrNull()
-                            ?: throw IllegalArgumentException("bad timestamp"),
+                        recordedAtEpochMs =
+                            parts[1].toLongOrNull()
+                                ?: throw IllegalArgumentException("bad timestamp"),
                         commitSha = parts[2],
                         machineClass = parts[3],
                     ),
@@ -273,8 +306,11 @@ public class BatchExporter<T>(
     }
 
     public val queued: Int get() = queue.size
+
     public fun droppedCount(): Long = dropped
+
     public fun exportedCount(): Long = exported
+
     public fun failedBatchCount(): Long = failedBatches
 
     public fun shouldFlush(nowEpochMs: Long): Boolean {
@@ -291,15 +327,19 @@ public class BatchExporter<T>(
      * exponential backoff with deterministic jitter; after [maxRetries]
      * consecutive failures the batch is dropped (counted) to unblock the queue.
      */
-    public fun flush(nowEpochMs: Long, transport: (List<T>) -> Boolean): Int {
+    public fun flush(
+        nowEpochMs: Long,
+        transport: (List<T>) -> Boolean,
+    ): Int {
         if (queue.isEmpty() || nowEpochMs < nextRetryEpochMs) return 0
         val batchSize = minOf(maxBatchSize, queue.size)
         val batch = List(batchSize) { queue.removeFirst() }
-        val success = try {
-            transport(batch)
-        } catch (_: Throwable) {
-            false
-        }
+        val success =
+            try {
+                transport(batch)
+            } catch (_: Throwable) {
+                false
+            }
         lastFlushEpochMs = nowEpochMs
         return if (success) {
             exported += batch.size
@@ -325,7 +365,10 @@ public class BatchExporter<T>(
     }
 
     /** Drains everything currently flushable; returns total exported. */
-    public fun drain(nowEpochMs: Long, transport: (List<T>) -> Boolean): Int {
+    public fun drain(
+        nowEpochMs: Long,
+        transport: (List<T>) -> Boolean,
+    ): Int {
         var total = 0
         while (queue.isNotEmpty() && nowEpochMs >= nextRetryEpochMs) {
             val flushed = flush(nowEpochMs, transport)

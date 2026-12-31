@@ -8,7 +8,6 @@ import kotlin.math.abs
 import kotlin.math.sin
 
 class KernelEdgeTest {
-
     @Test
     fun sharpenAndEdgeDetect() {
         val flat = RgbaImage.solid(8, 8, 0.5f, 0.5f, 0.5f)
@@ -16,10 +15,21 @@ class KernelEdgeTest {
         assertEquals(0.5f, sharpened.get(4, 4, 0), 0.01f)
         val edges = ReferenceKernels.edgeDetect(flat)
         assertEquals(0f, edges.get(4, 4, 0), 0.01f)
-        val split = RgbaImage(8, 8, FloatArray(256) { i ->
-            val x = (i / 4) % 8
-            if (i % 4 == 3) 1f else if (x < 4) 0f else 1f
-        })
+        val split =
+            RgbaImage(
+                8,
+                8,
+                FloatArray(256) { i ->
+                    val x = (i / 4) % 8
+                    if (i % 4 == 3) {
+                        1f
+                    } else if (x < 4) {
+                        0f
+                    } else {
+                        1f
+                    }
+                },
+            )
         val splitEdges = ReferenceKernels.edgeDetect(split)
         assertTrue(splitEdges.get(4, 4, 0) > 0.5f)
     }
@@ -35,10 +45,21 @@ class KernelEdgeTest {
     @Test
     fun equalizeSpreadsHistogram() {
         // Mostly dark image with a bright patch.
-        val image = RgbaImage(10, 10, FloatArray(400) { i ->
-            val pixel = i / 4
-            if (i % 4 == 3) 1f else if (pixel < 90) 0.1f else 0.9f
-        })
+        val image =
+            RgbaImage(
+                10,
+                10,
+                FloatArray(400) { i ->
+                    val pixel = i / 4
+                    if (i % 4 == 3) {
+                        1f
+                    } else if (pixel < 90) {
+                        0.1f
+                    } else {
+                        0.9f
+                    }
+                },
+            )
         val equalized = ImageOps.equalize(image)
         val statsBefore = ImageOps.stats(image)
         val statsAfter = ImageOps.stats(equalized)
@@ -85,9 +106,12 @@ class KernelEdgeTest {
     fun compressorReducesPeaks() {
         val sampleRate = 48000
         val loud = DoubleArray(sampleRate) { i -> 0.9 * sin(2 * Math.PI * 440 * i / sampleRate) }
-        val compressor = AudioKernels.Compressor(
-            sampleRate, thresholdDb = -20.0, ratio = 4.0,
-        )
+        val compressor =
+            AudioKernels.Compressor(
+                sampleRate,
+                thresholdDb = -20.0,
+                ratio = 4.0,
+            )
         val compressed = compressor.processBlock(loud)
         // Skip attack transient.
         val tail = compressed.copyOfRange(sampleRate / 2, sampleRate)
@@ -102,12 +126,13 @@ class KernelEdgeTest {
         val down = AudioKernels.resampleSinc(tone, 48000, 24000)
         assertEquals(sampleRate / 2, down.size)
         assertEquals(0.5, AudioKernels.peak(down), 0.05)
-        val mixed = AudioKernels.mix(
-            listOf(
-                AudioKernels.Track(DoubleArray(100) { 0.5 }, gainDb = 0.0, offsetSamples = 0),
-                AudioKernels.Track(DoubleArray(100) { 0.5 }, gainDb = -6.0, offsetSamples = 50),
+        val mixed =
+            AudioKernels.mix(
+                listOf(
+                    AudioKernels.Track(DoubleArray(100) { 0.5 }, gainDb = 0.0, offsetSamples = 0),
+                    AudioKernels.Track(DoubleArray(100) { 0.5 }, gainDb = -6.0, offsetSamples = 50),
+                ),
             )
-        )
         assertEquals(150, mixed.size)
         assertTrue(abs(mixed[75] - 0.75) < 0.01)
     }
@@ -120,10 +145,11 @@ class KernelEdgeTest {
         val box = SdfShapes.roundedBox(Vec2(50.0, 50.0), 40.0, 20.0, cornerRadius = 10.0)
         assertTrue(box.distance(Vec2(50.0, 50.0)) < 0.0)
         assertTrue(box.distance(Vec2(95.0, 50.0)) > 0.0)
-        val subtracted = SdfShapes.subtract(
-            SdfShapes.circle(Vec2(50.0, 50.0), 30.0),
-            SdfShapes.circle(Vec2(50.0, 50.0), 15.0),
-        )
+        val subtracted =
+            SdfShapes.subtract(
+                SdfShapes.circle(Vec2(50.0, 50.0), 30.0),
+                SdfShapes.circle(Vec2(50.0, 50.0), 15.0),
+            )
         assertTrue(subtracted.distance(Vec2(50.0, 50.0)) > 0.0)
         assertTrue(subtracted.distance(Vec2(72.0, 50.0)) < 0.0)
         val repeated = SdfShapes.repeat(SdfShapes.circle(Vec2.ZERO, 5.0), 20.0, 20.0)

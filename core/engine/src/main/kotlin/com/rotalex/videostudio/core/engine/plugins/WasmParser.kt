@@ -10,20 +10,22 @@ public enum class WasmValueType {
 
     /** Byte width in linear memory. */
     public val byteWidth: Int
-        get() = when (this) {
-            I32, F32 -> 4
-            I64, F64 -> 8
-        }
+        get() =
+            when (this) {
+                I32, F32 -> 4
+                I64, F64 -> 8
+            }
 
     public companion object {
         /** Decodes a binary valtype byte, or null when unsupported. */
-        public fun fromByte(byte: Int): WasmValueType? = when (byte) {
-            0x7F -> I32
-            0x7E -> I64
-            0x7D -> F32
-            0x7C -> F64
-            else -> null
-        }
+        public fun fromByte(byte: Int): WasmValueType? =
+            when (byte) {
+                0x7F -> I32
+                0x7E -> I64
+                0x7D -> F32
+                0x7C -> F64
+                else -> null
+            }
     }
 }
 
@@ -35,27 +37,38 @@ public data class WasmFuncType(
     /** `(i32, f64) -> i32` style rendering for diagnostics. */
     public fun describe(): String =
         params.joinToString(", ", "(", ")") { it.name.lowercase() } +
-            " -> " + results.joinToString(", ") { it.name.lowercase() }
-        .ifEmpty { "()" }
+            " -> " +
+            results
+                .joinToString(", ") { it.name.lowercase() }
+                .ifEmpty { "()" }
 }
 
 /** Limits of a memory or table. */
-public data class WasmLimits(val min: Long, val max: Long?) {
+public data class WasmLimits(
+    val min: Long,
+    val max: Long?,
+) {
     /** True when [value] is within limits. */
-    public fun contains(value: Long): Boolean =
-        value >= min && (max == null || value <= max)
+    public fun contains(value: Long): Boolean = value >= min && (max == null || value <= max)
 }
 
 /** Import kinds understood by the subset. */
 public sealed interface WasmImportKind {
     /** Imported function of type [typeIndex]. */
-    public data class Function(val typeIndex: Int) : WasmImportKind
+    public data class Function(
+        val typeIndex: Int,
+    ) : WasmImportKind
 
     /** Imported memory with [limits] (pages). */
-    public data class Memory(val limits: WasmLimits) : WasmImportKind
+    public data class Memory(
+        val limits: WasmLimits,
+    ) : WasmImportKind
 
     /** Imported global. */
-    public data class Global(val type: WasmValueType, val mutable: Boolean) : WasmImportKind
+    public data class Global(
+        val type: WasmValueType,
+        val mutable: Boolean,
+    ) : WasmImportKind
 }
 
 /** One import entry. */
@@ -90,44 +103,191 @@ public data class WasmDataSegment(
     val offset: List<WasmInstr>,
     val bytes: ByteArray,
 ) {
-    override fun equals(other: Any?): Boolean =
-        other is WasmDataSegment && offset == other.offset && bytes.contentEquals(other.bytes)
+    override fun equals(other: Any?): Boolean = other is WasmDataSegment && offset == other.offset && bytes.contentEquals(other.bytes)
 
     override fun hashCode(): Int = 31 * offset.hashCode() + bytes.contentHashCode()
 }
 
 /** Instruction opcodes of the supported subset. */
 public enum class WasmOp {
-    UNREACHABLE, NOP, BLOCK, LOOP, IF, ELSE,
-    END, BR, BR_IF, BR_TABLE, RETURN, CALL,
-    CALL_INDIRECT, DROP, SELECT, SELECT_TYPED, LOCAL_GET, LOCAL_SET,
-    LOCAL_TEE, GLOBAL_GET, GLOBAL_SET, I32_LOAD, I64_LOAD, F32_LOAD,
-    F64_LOAD, I32_LOAD8_S, I32_LOAD8_U, I32_LOAD16_S, I32_LOAD16_U, I64_LOAD8_S,
-    I64_LOAD8_U, I64_LOAD16_S, I64_LOAD16_U, I64_LOAD32_S, I64_LOAD32_U, I32_STORE,
-    I64_STORE, F32_STORE, F64_STORE, I32_STORE8, I32_STORE16, I64_STORE8,
-    I64_STORE16, I64_STORE32, MEMORY_SIZE, MEMORY_GROW, I32_CONST, I64_CONST,
-    F32_CONST, F64_CONST, I32_EQZ, I32_EQ, I32_NE, I32_LT_S,
-    I32_LT_U, I32_GT_S, I32_GT_U, I32_LE_S, I32_LE_U, I32_GE_S,
-    I32_GE_U, I64_EQZ, I64_EQ, I64_NE, I64_LT_S, I64_LT_U,
-    I64_GT_S, I64_GT_U, I64_LE_S, I64_LE_U, I64_GE_S, I64_GE_U,
-    F32_EQ, F32_NE, F32_LT, F32_GT, F32_LE, F32_GE,
-    F64_EQ, F64_NE, F64_LT, F64_GT, F64_LE, F64_GE,
-    I32_CLZ, I32_CTZ, I32_POPCNT, I32_ADD, I32_SUB, I32_MUL,
-    I32_DIV_S, I32_DIV_U, I32_REM_S, I32_REM_U, I32_AND, I32_OR,
-    I32_XOR, I32_SHL, I32_SHR_S, I32_SHR_U, I32_ROTL, I32_ROTR,
-    I64_CLZ, I64_CTZ, I64_POPCNT, I64_ADD, I64_SUB, I64_MUL,
-    I64_DIV_S, I64_DIV_U, I64_REM_S, I64_REM_U, I64_AND, I64_OR,
-    I64_XOR, I64_SHL, I64_SHR_S, I64_SHR_U, I64_ROTL, I64_ROTR,
-    F32_ABS, F32_NEG, F32_CEIL, F32_FLOOR, F32_TRUNC, F32_NEAREST,
-    F32_SQRT, F32_ADD, F32_SUB, F32_MUL, F32_DIV, F32_MIN,
-    F32_MAX, F32_COPYSIGN, F64_ABS, F64_NEG, F64_CEIL, F64_FLOOR,
-    F64_TRUNC, F64_NEAREST, F64_SQRT, F64_ADD, F64_SUB, F64_MUL,
-    F64_DIV, F64_MIN, F64_MAX, F64_COPYSIGN, I32_WRAP_I64, I32_TRUNC_F32_S,
-    I32_TRUNC_F32_U, I32_TRUNC_F64_S, I32_TRUNC_F64_U, I64_EXTEND_I32_S, I64_EXTEND_I32_U, I64_TRUNC_F32_S,
-    I64_TRUNC_F32_U, I64_TRUNC_F64_S, I64_TRUNC_F64_U, F32_CONVERT_I32_S, F32_CONVERT_I32_U, F32_CONVERT_I64_S,
-    F32_CONVERT_I64_U, F32_DEMOTE_F64, F64_CONVERT_I32_S, F64_CONVERT_I32_U, F64_CONVERT_I64_S, F64_CONVERT_I64_U,
-    F64_PROMOTE_F32, I32_REINTERPRET_F32, I64_REINTERPRET_F64, F32_REINTERPRET_I32, F64_REINTERPRET_I64, I32_EXTEND8_S,
-    I32_EXTEND16_S, I64_EXTEND8_S, I64_EXTEND16_S, I64_EXTEND32_S,
+    UNREACHABLE,
+    NOP,
+    BLOCK,
+    LOOP,
+    IF,
+    ELSE,
+    END,
+    BR,
+    BR_IF,
+    BR_TABLE,
+    RETURN,
+    CALL,
+    CALL_INDIRECT,
+    DROP,
+    SELECT,
+    SELECT_TYPED,
+    LOCAL_GET,
+    LOCAL_SET,
+    LOCAL_TEE,
+    GLOBAL_GET,
+    GLOBAL_SET,
+    I32_LOAD,
+    I64_LOAD,
+    F32_LOAD,
+    F64_LOAD,
+    I32_LOAD8_S,
+    I32_LOAD8_U,
+    I32_LOAD16_S,
+    I32_LOAD16_U,
+    I64_LOAD8_S,
+    I64_LOAD8_U,
+    I64_LOAD16_S,
+    I64_LOAD16_U,
+    I64_LOAD32_S,
+    I64_LOAD32_U,
+    I32_STORE,
+    I64_STORE,
+    F32_STORE,
+    F64_STORE,
+    I32_STORE8,
+    I32_STORE16,
+    I64_STORE8,
+    I64_STORE16,
+    I64_STORE32,
+    MEMORY_SIZE,
+    MEMORY_GROW,
+    I32_CONST,
+    I64_CONST,
+    F32_CONST,
+    F64_CONST,
+    I32_EQZ,
+    I32_EQ,
+    I32_NE,
+    I32_LT_S,
+    I32_LT_U,
+    I32_GT_S,
+    I32_GT_U,
+    I32_LE_S,
+    I32_LE_U,
+    I32_GE_S,
+    I32_GE_U,
+    I64_EQZ,
+    I64_EQ,
+    I64_NE,
+    I64_LT_S,
+    I64_LT_U,
+    I64_GT_S,
+    I64_GT_U,
+    I64_LE_S,
+    I64_LE_U,
+    I64_GE_S,
+    I64_GE_U,
+    F32_EQ,
+    F32_NE,
+    F32_LT,
+    F32_GT,
+    F32_LE,
+    F32_GE,
+    F64_EQ,
+    F64_NE,
+    F64_LT,
+    F64_GT,
+    F64_LE,
+    F64_GE,
+    I32_CLZ,
+    I32_CTZ,
+    I32_POPCNT,
+    I32_ADD,
+    I32_SUB,
+    I32_MUL,
+    I32_DIV_S,
+    I32_DIV_U,
+    I32_REM_S,
+    I32_REM_U,
+    I32_AND,
+    I32_OR,
+    I32_XOR,
+    I32_SHL,
+    I32_SHR_S,
+    I32_SHR_U,
+    I32_ROTL,
+    I32_ROTR,
+    I64_CLZ,
+    I64_CTZ,
+    I64_POPCNT,
+    I64_ADD,
+    I64_SUB,
+    I64_MUL,
+    I64_DIV_S,
+    I64_DIV_U,
+    I64_REM_S,
+    I64_REM_U,
+    I64_AND,
+    I64_OR,
+    I64_XOR,
+    I64_SHL,
+    I64_SHR_S,
+    I64_SHR_U,
+    I64_ROTL,
+    I64_ROTR,
+    F32_ABS,
+    F32_NEG,
+    F32_CEIL,
+    F32_FLOOR,
+    F32_TRUNC,
+    F32_NEAREST,
+    F32_SQRT,
+    F32_ADD,
+    F32_SUB,
+    F32_MUL,
+    F32_DIV,
+    F32_MIN,
+    F32_MAX,
+    F32_COPYSIGN,
+    F64_ABS,
+    F64_NEG,
+    F64_CEIL,
+    F64_FLOOR,
+    F64_TRUNC,
+    F64_NEAREST,
+    F64_SQRT,
+    F64_ADD,
+    F64_SUB,
+    F64_MUL,
+    F64_DIV,
+    F64_MIN,
+    F64_MAX,
+    F64_COPYSIGN,
+    I32_WRAP_I64,
+    I32_TRUNC_F32_S,
+    I32_TRUNC_F32_U,
+    I32_TRUNC_F64_S,
+    I32_TRUNC_F64_U,
+    I64_EXTEND_I32_S,
+    I64_EXTEND_I32_U,
+    I64_TRUNC_F32_S,
+    I64_TRUNC_F32_U,
+    I64_TRUNC_F64_S,
+    I64_TRUNC_F64_U,
+    F32_CONVERT_I32_S,
+    F32_CONVERT_I32_U,
+    F32_CONVERT_I64_S,
+    F32_CONVERT_I64_U,
+    F32_DEMOTE_F64,
+    F64_CONVERT_I32_S,
+    F64_CONVERT_I32_U,
+    F64_CONVERT_I64_S,
+    F64_CONVERT_I64_U,
+    F64_PROMOTE_F32,
+    I32_REINTERPRET_F32,
+    I64_REINTERPRET_F64,
+    F32_REINTERPRET_I32,
+    F64_REINTERPRET_I64,
+    I32_EXTEND8_S,
+    I32_EXTEND16_S,
+    I64_EXTEND8_S,
+    I64_EXTEND16_S,
+    I64_EXTEND32_S,
 }
 
 /**
@@ -179,11 +339,12 @@ public class WasmModule(
     /** Signature of function [index], or null when out of range. */
     public fun functionType(index: Int): WasmFuncType? {
         val imported = importedFunctions
-        val typeIndex = if (index < imported.size) {
-            (imported[index].kind as WasmImportKind.Function).typeIndex
-        } else {
-            functionTypeIndices.getOrNull(index - imported.size) ?: return null
-        }
+        val typeIndex =
+            if (index < imported.size) {
+                (imported[index].kind as WasmImportKind.Function).typeIndex
+            } else {
+                functionTypeIndices.getOrNull(index - imported.size) ?: return null
+            }
         return types.getOrNull(typeIndex)
     }
 
@@ -191,8 +352,7 @@ public class WasmModule(
     public fun export(name: String): WasmExport? = exports.firstOrNull { it.name == name }
 
     /** Exported function index by name, or null. */
-    public fun exportedFunction(name: String): Int? =
-        export(name)?.takeIf { it.kind == WasmExportKind.FUNCTION }?.index
+    public fun exportedFunction(name: String): Int? = export(name)?.takeIf { it.kind == WasmExportKind.FUNCTION }?.index
 
     /** True when the module declares or imports a memory. */
     public val hasMemory: Boolean
@@ -200,9 +360,10 @@ public class WasmModule(
 
     /** Effective memory limits (defined wins over imported). */
     public val memoryLimits: WasmLimits?
-        get() = memory ?: imports.firstNotNullOfOrNull {
-            (it.kind as? WasmImportKind.Memory)?.limits
-        }
+        get() =
+            memory ?: imports.firstNotNullOfOrNull {
+                (it.kind as? WasmImportKind.Memory)?.limits
+            }
 }
 
 /** Parse failure with byte offset. */
@@ -231,8 +392,9 @@ public data class WasmParseLimits(
  * sections in wrong order, tables, element segments, reference types,
  * SIMD and threads opcodes are all refused.
  */
-public class WasmParser(private val limits: WasmParseLimits = WasmParseLimits()) {
-
+public class WasmParser(
+    private val limits: WasmParseLimits = WasmParseLimits(),
+) {
     /** Parses [bytes] into a [WasmModule]. */
     public fun parse(bytes: ByteArray): WasmModule {
         if (bytes.size > limits.maxModuleBytes) {
@@ -301,8 +463,16 @@ public class WasmParser(private val limits: WasmParseLimits = WasmParseLimits())
             }
         }
         return WasmModule(
-            types, imports, functionTypeIndices, memory, globals,
-            exports, startFunction, code, data, customSections,
+            types,
+            imports,
+            functionTypeIndices,
+            memory,
+            globals,
+            exports,
+            startFunction,
+            code,
+            data,
+            customSections,
         )
     }
 
@@ -332,17 +502,18 @@ public class WasmParser(private val limits: WasmParseLimits = WasmParseLimits())
             val module = reader.readName()
             val name = reader.readName()
             val kindByte = reader.readByte()
-            val kind: WasmImportKind = when (kindByte) {
-                0 -> WasmImportKind.Function(reader.readU32().toInt())
-                1 -> throw WasmParseException(reader.position - 1, "table imports not in subset")
-                2 -> WasmImportKind.Memory(readLimits(reader))
-                3 -> {
-                    val type = readSingleValueType(reader)
-                    val mutable = readMutability(reader)
-                    WasmImportKind.Global(type, mutable)
+            val kind: WasmImportKind =
+                when (kindByte) {
+                    0 -> WasmImportKind.Function(reader.readU32().toInt())
+                    1 -> throw WasmParseException(reader.position - 1, "table imports not in subset")
+                    2 -> WasmImportKind.Memory(readLimits(reader))
+                    3 -> {
+                        val type = readSingleValueType(reader)
+                        val mutable = readMutability(reader)
+                        WasmImportKind.Global(type, mutable)
+                    }
+                    else -> throw WasmParseException(reader.position - 1, "unknown import kind $kindByte")
                 }
-                else -> throw WasmParseException(reader.position - 1, "unknown import kind $kindByte")
-            }
             WasmImport(module, name, kind)
         }
     }
@@ -372,11 +543,12 @@ public class WasmParser(private val limits: WasmParseLimits = WasmParseLimits())
             ?: throw WasmParseException(reader.position - 1, "unsupported valtype")
     }
 
-    private fun readMutability(reader: Reader): Boolean = when (val b = reader.readByte()) {
-        0 -> false
-        1 -> true
-        else -> throw WasmParseException(reader.position - 1, "bad mutability $b")
-    }
+    private fun readMutability(reader: Reader): Boolean =
+        when (val b = reader.readByte()) {
+            0 -> false
+            1 -> true
+            else -> throw WasmParseException(reader.position - 1, "bad mutability $b")
+        }
 
     private fun readGlobals(reader: Reader): List<WasmGlobal> {
         val count = reader.readCount(limits.maxGlobals, "globals")
@@ -392,13 +564,14 @@ public class WasmParser(private val limits: WasmParseLimits = WasmParseLimits())
         val count = reader.readCount(limits.maxExports, "exports")
         return List(count) {
             val name = reader.readName()
-            val kind = when (val b = reader.readByte()) {
-                0 -> WasmExportKind.FUNCTION
-                1 -> throw WasmParseException(reader.position - 1, "table exports not in subset")
-                2 -> WasmExportKind.MEMORY
-                3 -> WasmExportKind.GLOBAL
-                else -> throw WasmParseException(reader.position - 1, "unknown export kind $b")
-            }
+            val kind =
+                when (val b = reader.readByte()) {
+                    0 -> WasmExportKind.FUNCTION
+                    1 -> throw WasmParseException(reader.position - 1, "table exports not in subset")
+                    2 -> WasmExportKind.MEMORY
+                    3 -> WasmExportKind.GLOBAL
+                    else -> throw WasmParseException(reader.position - 1, "unknown export kind $b")
+                }
             WasmExport(name, kind, reader.readU32().toInt())
         }
     }
@@ -478,8 +651,9 @@ public class WasmParser(private val limits: WasmParseLimits = WasmParseLimits())
     private fun readInstruction(reader: Reader): WasmInstr {
         val offset = reader.position
         val opcode = reader.readByte()
-        val op = OPCODE_MAP[opcode]
-            ?: throw WasmParseException(offset, "unsupported opcode 0x${opcode.toString(16)}")
+        val op =
+            OPCODE_MAP[opcode]
+                ?: throw WasmParseException(offset, "unsupported opcode 0x${opcode.toString(16)}")
         return when (op) {
             WasmOp.BLOCK, WasmOp.LOOP, WasmOp.IF ->
                 WasmInstr(op, blockType = reader.readS33())
@@ -516,19 +690,22 @@ public class WasmParser(private val limits: WasmParseLimits = WasmParseLimits())
             WasmOp.I64_CONST -> WasmInstr(op, a = reader.readS64())
             WasmOp.F32_CONST -> WasmInstr(op, f = Float.fromBits(reader.readRawInt32()).toDouble())
             WasmOp.F64_CONST -> WasmInstr(op, f = Double.fromBits(reader.readRawInt64()))
-            else -> if (isMemoryAccess(op)) {
-                val align = reader.readU32()
-                val memOffset = reader.readU32()
-                WasmInstr(op, a = align, b = memOffset)
-            } else {
-                WasmInstr(op)
-            }
+            else ->
+                if (isMemoryAccess(op)) {
+                    val align = reader.readU32()
+                    val memOffset = reader.readU32()
+                    WasmInstr(op, a = align, b = memOffset)
+                } else {
+                    WasmInstr(op)
+                }
         }
     }
 
     private fun isMemoryAccess(op: WasmOp): Boolean = op in MEMORY_ACCESS_OPS
 
-    private inner class Reader(private val bytes: ByteArray) {
+    private inner class Reader(
+        private val bytes: ByteArray,
+    ) {
         var position: Int = 0
             private set
 
@@ -659,7 +836,10 @@ public class WasmParser(private val limits: WasmParseLimits = WasmParseLimits())
             return value
         }
 
-        fun readCount(max: Int, what: String): Int {
+        fun readCount(
+            max: Int,
+            what: String,
+        ): Int {
             val count = readU32()
             if (count > max) {
                 throw WasmParseException(position, "too many $what: $count > $max")
@@ -690,71 +870,213 @@ public class WasmParser(private val limits: WasmParseLimits = WasmParseLimits())
     }
 
     private companion object {
-        val MEMORY_ACCESS_OPS: Set<WasmOp> = setOf(
-            WasmOp.I32_LOAD, WasmOp.I64_LOAD, WasmOp.F32_LOAD, WasmOp.F64_LOAD, WasmOp.I32_LOAD8_S, WasmOp.I32_LOAD8_U, WasmOp.I32_LOAD16_S, WasmOp.I32_LOAD16_U, WasmOp.I64_LOAD8_S, WasmOp.I64_LOAD8_U, WasmOp.I64_LOAD16_S, WasmOp.I64_LOAD16_U, WasmOp.I64_LOAD32_S, WasmOp.I64_LOAD32_U, WasmOp.I32_STORE, WasmOp.I64_STORE, WasmOp.F32_STORE, WasmOp.F64_STORE, WasmOp.I32_STORE8, WasmOp.I32_STORE16, WasmOp.I64_STORE8, WasmOp.I64_STORE16, WasmOp.I64_STORE32
-        )
+        val MEMORY_ACCESS_OPS: Set<WasmOp> =
+            setOf(
+                WasmOp.I32_LOAD,
+                WasmOp.I64_LOAD,
+                WasmOp.F32_LOAD,
+                WasmOp.F64_LOAD,
+                WasmOp.I32_LOAD8_S,
+                WasmOp.I32_LOAD8_U,
+                WasmOp.I32_LOAD16_S,
+                WasmOp.I32_LOAD16_U,
+                WasmOp.I64_LOAD8_S,
+                WasmOp.I64_LOAD8_U,
+                WasmOp.I64_LOAD16_S,
+                WasmOp.I64_LOAD16_U,
+                WasmOp.I64_LOAD32_S,
+                WasmOp.I64_LOAD32_U,
+                WasmOp.I32_STORE,
+                WasmOp.I64_STORE,
+                WasmOp.F32_STORE,
+                WasmOp.F64_STORE,
+                WasmOp.I32_STORE8,
+                WasmOp.I32_STORE16,
+                WasmOp.I64_STORE8,
+                WasmOp.I64_STORE16,
+                WasmOp.I64_STORE32,
+            )
 
-        val OPCODE_MAP: Map<Int, WasmOp> = mapOf(
-            0x00 to WasmOp.UNREACHABLE, 0x01 to WasmOp.NOP, 0x02 to WasmOp.BLOCK,
-            0x03 to WasmOp.LOOP, 0x04 to WasmOp.IF, 0x05 to WasmOp.ELSE,
-            0x0B to WasmOp.END, 0x0C to WasmOp.BR, 0x0D to WasmOp.BR_IF,
-            0x0E to WasmOp.BR_TABLE, 0x0F to WasmOp.RETURN, 0x10 to WasmOp.CALL,
-            0x11 to WasmOp.CALL_INDIRECT, 0x1A to WasmOp.DROP, 0x1B to WasmOp.SELECT,
-            0x1C to WasmOp.SELECT_TYPED, 0x20 to WasmOp.LOCAL_GET, 0x21 to WasmOp.LOCAL_SET,
-            0x22 to WasmOp.LOCAL_TEE, 0x23 to WasmOp.GLOBAL_GET, 0x24 to WasmOp.GLOBAL_SET,
-            0x28 to WasmOp.I32_LOAD, 0x29 to WasmOp.I64_LOAD, 0x2A to WasmOp.F32_LOAD,
-            0x2B to WasmOp.F64_LOAD, 0x2C to WasmOp.I32_LOAD8_S, 0x2D to WasmOp.I32_LOAD8_U,
-            0x2E to WasmOp.I32_LOAD16_S, 0x2F to WasmOp.I32_LOAD16_U, 0x30 to WasmOp.I64_LOAD8_S,
-            0x31 to WasmOp.I64_LOAD8_U, 0x32 to WasmOp.I64_LOAD16_S, 0x33 to WasmOp.I64_LOAD16_U,
-            0x34 to WasmOp.I64_LOAD32_S, 0x35 to WasmOp.I64_LOAD32_U, 0x36 to WasmOp.I32_STORE,
-            0x37 to WasmOp.I64_STORE, 0x38 to WasmOp.F32_STORE, 0x39 to WasmOp.F64_STORE,
-            0x3A to WasmOp.I32_STORE8, 0x3B to WasmOp.I32_STORE16, 0x3C to WasmOp.I64_STORE8,
-            0x3D to WasmOp.I64_STORE16, 0x3E to WasmOp.I64_STORE32, 0x3F to WasmOp.MEMORY_SIZE,
-            0x40 to WasmOp.MEMORY_GROW, 0x41 to WasmOp.I32_CONST, 0x42 to WasmOp.I64_CONST,
-            0x43 to WasmOp.F32_CONST, 0x44 to WasmOp.F64_CONST, 0x45 to WasmOp.I32_EQZ,
-            0x46 to WasmOp.I32_EQ, 0x47 to WasmOp.I32_NE, 0x48 to WasmOp.I32_LT_S,
-            0x49 to WasmOp.I32_LT_U, 0x4A to WasmOp.I32_GT_S, 0x4B to WasmOp.I32_GT_U,
-            0x4C to WasmOp.I32_LE_S, 0x4D to WasmOp.I32_LE_U, 0x4E to WasmOp.I32_GE_S,
-            0x4F to WasmOp.I32_GE_U, 0x50 to WasmOp.I64_EQZ, 0x51 to WasmOp.I64_EQ,
-            0x52 to WasmOp.I64_NE, 0x53 to WasmOp.I64_LT_S, 0x54 to WasmOp.I64_LT_U,
-            0x55 to WasmOp.I64_GT_S, 0x56 to WasmOp.I64_GT_U, 0x57 to WasmOp.I64_LE_S,
-            0x58 to WasmOp.I64_LE_U, 0x59 to WasmOp.I64_GE_S, 0x5A to WasmOp.I64_GE_U,
-            0x5B to WasmOp.F32_EQ, 0x5C to WasmOp.F32_NE, 0x5D to WasmOp.F32_LT,
-            0x5E to WasmOp.F32_GT, 0x5F to WasmOp.F32_LE, 0x60 to WasmOp.F32_GE,
-            0x61 to WasmOp.F64_EQ, 0x62 to WasmOp.F64_NE, 0x63 to WasmOp.F64_LT,
-            0x64 to WasmOp.F64_GT, 0x65 to WasmOp.F64_LE, 0x66 to WasmOp.F64_GE,
-            0x67 to WasmOp.I32_CLZ, 0x68 to WasmOp.I32_CTZ, 0x69 to WasmOp.I32_POPCNT,
-            0x6A to WasmOp.I32_ADD, 0x6B to WasmOp.I32_SUB, 0x6C to WasmOp.I32_MUL,
-            0x6D to WasmOp.I32_DIV_S, 0x6E to WasmOp.I32_DIV_U, 0x6F to WasmOp.I32_REM_S,
-            0x70 to WasmOp.I32_REM_U, 0x71 to WasmOp.I32_AND, 0x72 to WasmOp.I32_OR,
-            0x73 to WasmOp.I32_XOR, 0x74 to WasmOp.I32_SHL, 0x75 to WasmOp.I32_SHR_S,
-            0x76 to WasmOp.I32_SHR_U, 0x77 to WasmOp.I32_ROTL, 0x78 to WasmOp.I32_ROTR,
-            0x79 to WasmOp.I64_CLZ, 0x7A to WasmOp.I64_CTZ, 0x7B to WasmOp.I64_POPCNT,
-            0x7C to WasmOp.I64_ADD, 0x7D to WasmOp.I64_SUB, 0x7E to WasmOp.I64_MUL,
-            0x7F to WasmOp.I64_DIV_S, 0x80 to WasmOp.I64_DIV_U, 0x81 to WasmOp.I64_REM_S,
-            0x82 to WasmOp.I64_REM_U, 0x83 to WasmOp.I64_AND, 0x84 to WasmOp.I64_OR,
-            0x85 to WasmOp.I64_XOR, 0x86 to WasmOp.I64_SHL, 0x87 to WasmOp.I64_SHR_S,
-            0x88 to WasmOp.I64_SHR_U, 0x89 to WasmOp.I64_ROTL, 0x8A to WasmOp.I64_ROTR,
-            0x8B to WasmOp.F32_ABS, 0x8C to WasmOp.F32_NEG, 0x8D to WasmOp.F32_CEIL,
-            0x8E to WasmOp.F32_FLOOR, 0x8F to WasmOp.F32_TRUNC, 0x90 to WasmOp.F32_NEAREST,
-            0x91 to WasmOp.F32_SQRT, 0x92 to WasmOp.F32_ADD, 0x93 to WasmOp.F32_SUB,
-            0x94 to WasmOp.F32_MUL, 0x95 to WasmOp.F32_DIV, 0x96 to WasmOp.F32_MIN,
-            0x97 to WasmOp.F32_MAX, 0x98 to WasmOp.F32_COPYSIGN, 0x99 to WasmOp.F64_ABS,
-            0x9A to WasmOp.F64_NEG, 0x9B to WasmOp.F64_CEIL, 0x9C to WasmOp.F64_FLOOR,
-            0x9D to WasmOp.F64_TRUNC, 0x9E to WasmOp.F64_NEAREST, 0x9F to WasmOp.F64_SQRT,
-            0xA0 to WasmOp.F64_ADD, 0xA1 to WasmOp.F64_SUB, 0xA2 to WasmOp.F64_MUL,
-            0xA3 to WasmOp.F64_DIV, 0xA4 to WasmOp.F64_MIN, 0xA5 to WasmOp.F64_MAX,
-            0xA6 to WasmOp.F64_COPYSIGN, 0xA7 to WasmOp.I32_WRAP_I64, 0xA8 to WasmOp.I32_TRUNC_F32_S,
-            0xA9 to WasmOp.I32_TRUNC_F32_U, 0xAA to WasmOp.I32_TRUNC_F64_S, 0xAB to WasmOp.I32_TRUNC_F64_U,
-            0xAC to WasmOp.I64_EXTEND_I32_S, 0xAD to WasmOp.I64_EXTEND_I32_U, 0xAE to WasmOp.I64_TRUNC_F32_S,
-            0xAF to WasmOp.I64_TRUNC_F32_U, 0xB0 to WasmOp.I64_TRUNC_F64_S, 0xB1 to WasmOp.I64_TRUNC_F64_U,
-            0xB2 to WasmOp.F32_CONVERT_I32_S, 0xB3 to WasmOp.F32_CONVERT_I32_U, 0xB4 to WasmOp.F32_CONVERT_I64_S,
-            0xB5 to WasmOp.F32_CONVERT_I64_U, 0xB6 to WasmOp.F32_DEMOTE_F64, 0xB7 to WasmOp.F64_CONVERT_I32_S,
-            0xB8 to WasmOp.F64_CONVERT_I32_U, 0xB9 to WasmOp.F64_CONVERT_I64_S, 0xBA to WasmOp.F64_CONVERT_I64_U,
-            0xBB to WasmOp.F64_PROMOTE_F32, 0xBC to WasmOp.I32_REINTERPRET_F32, 0xBD to WasmOp.I64_REINTERPRET_F64,
-            0xBE to WasmOp.F32_REINTERPRET_I32, 0xBF to WasmOp.F64_REINTERPRET_I64, 0xC0 to WasmOp.I32_EXTEND8_S,
-            0xC1 to WasmOp.I32_EXTEND16_S, 0xC2 to WasmOp.I64_EXTEND8_S, 0xC3 to WasmOp.I64_EXTEND16_S,
-            0xC4 to WasmOp.I64_EXTEND32_S,
-        )
+        val OPCODE_MAP: Map<Int, WasmOp> =
+            mapOf(
+                0x00 to WasmOp.UNREACHABLE,
+                0x01 to WasmOp.NOP,
+                0x02 to WasmOp.BLOCK,
+                0x03 to WasmOp.LOOP,
+                0x04 to WasmOp.IF,
+                0x05 to WasmOp.ELSE,
+                0x0B to WasmOp.END,
+                0x0C to WasmOp.BR,
+                0x0D to WasmOp.BR_IF,
+                0x0E to WasmOp.BR_TABLE,
+                0x0F to WasmOp.RETURN,
+                0x10 to WasmOp.CALL,
+                0x11 to WasmOp.CALL_INDIRECT,
+                0x1A to WasmOp.DROP,
+                0x1B to WasmOp.SELECT,
+                0x1C to WasmOp.SELECT_TYPED,
+                0x20 to WasmOp.LOCAL_GET,
+                0x21 to WasmOp.LOCAL_SET,
+                0x22 to WasmOp.LOCAL_TEE,
+                0x23 to WasmOp.GLOBAL_GET,
+                0x24 to WasmOp.GLOBAL_SET,
+                0x28 to WasmOp.I32_LOAD,
+                0x29 to WasmOp.I64_LOAD,
+                0x2A to WasmOp.F32_LOAD,
+                0x2B to WasmOp.F64_LOAD,
+                0x2C to WasmOp.I32_LOAD8_S,
+                0x2D to WasmOp.I32_LOAD8_U,
+                0x2E to WasmOp.I32_LOAD16_S,
+                0x2F to WasmOp.I32_LOAD16_U,
+                0x30 to WasmOp.I64_LOAD8_S,
+                0x31 to WasmOp.I64_LOAD8_U,
+                0x32 to WasmOp.I64_LOAD16_S,
+                0x33 to WasmOp.I64_LOAD16_U,
+                0x34 to WasmOp.I64_LOAD32_S,
+                0x35 to WasmOp.I64_LOAD32_U,
+                0x36 to WasmOp.I32_STORE,
+                0x37 to WasmOp.I64_STORE,
+                0x38 to WasmOp.F32_STORE,
+                0x39 to WasmOp.F64_STORE,
+                0x3A to WasmOp.I32_STORE8,
+                0x3B to WasmOp.I32_STORE16,
+                0x3C to WasmOp.I64_STORE8,
+                0x3D to WasmOp.I64_STORE16,
+                0x3E to WasmOp.I64_STORE32,
+                0x3F to WasmOp.MEMORY_SIZE,
+                0x40 to WasmOp.MEMORY_GROW,
+                0x41 to WasmOp.I32_CONST,
+                0x42 to WasmOp.I64_CONST,
+                0x43 to WasmOp.F32_CONST,
+                0x44 to WasmOp.F64_CONST,
+                0x45 to WasmOp.I32_EQZ,
+                0x46 to WasmOp.I32_EQ,
+                0x47 to WasmOp.I32_NE,
+                0x48 to WasmOp.I32_LT_S,
+                0x49 to WasmOp.I32_LT_U,
+                0x4A to WasmOp.I32_GT_S,
+                0x4B to WasmOp.I32_GT_U,
+                0x4C to WasmOp.I32_LE_S,
+                0x4D to WasmOp.I32_LE_U,
+                0x4E to WasmOp.I32_GE_S,
+                0x4F to WasmOp.I32_GE_U,
+                0x50 to WasmOp.I64_EQZ,
+                0x51 to WasmOp.I64_EQ,
+                0x52 to WasmOp.I64_NE,
+                0x53 to WasmOp.I64_LT_S,
+                0x54 to WasmOp.I64_LT_U,
+                0x55 to WasmOp.I64_GT_S,
+                0x56 to WasmOp.I64_GT_U,
+                0x57 to WasmOp.I64_LE_S,
+                0x58 to WasmOp.I64_LE_U,
+                0x59 to WasmOp.I64_GE_S,
+                0x5A to WasmOp.I64_GE_U,
+                0x5B to WasmOp.F32_EQ,
+                0x5C to WasmOp.F32_NE,
+                0x5D to WasmOp.F32_LT,
+                0x5E to WasmOp.F32_GT,
+                0x5F to WasmOp.F32_LE,
+                0x60 to WasmOp.F32_GE,
+                0x61 to WasmOp.F64_EQ,
+                0x62 to WasmOp.F64_NE,
+                0x63 to WasmOp.F64_LT,
+                0x64 to WasmOp.F64_GT,
+                0x65 to WasmOp.F64_LE,
+                0x66 to WasmOp.F64_GE,
+                0x67 to WasmOp.I32_CLZ,
+                0x68 to WasmOp.I32_CTZ,
+                0x69 to WasmOp.I32_POPCNT,
+                0x6A to WasmOp.I32_ADD,
+                0x6B to WasmOp.I32_SUB,
+                0x6C to WasmOp.I32_MUL,
+                0x6D to WasmOp.I32_DIV_S,
+                0x6E to WasmOp.I32_DIV_U,
+                0x6F to WasmOp.I32_REM_S,
+                0x70 to WasmOp.I32_REM_U,
+                0x71 to WasmOp.I32_AND,
+                0x72 to WasmOp.I32_OR,
+                0x73 to WasmOp.I32_XOR,
+                0x74 to WasmOp.I32_SHL,
+                0x75 to WasmOp.I32_SHR_S,
+                0x76 to WasmOp.I32_SHR_U,
+                0x77 to WasmOp.I32_ROTL,
+                0x78 to WasmOp.I32_ROTR,
+                0x79 to WasmOp.I64_CLZ,
+                0x7A to WasmOp.I64_CTZ,
+                0x7B to WasmOp.I64_POPCNT,
+                0x7C to WasmOp.I64_ADD,
+                0x7D to WasmOp.I64_SUB,
+                0x7E to WasmOp.I64_MUL,
+                0x7F to WasmOp.I64_DIV_S,
+                0x80 to WasmOp.I64_DIV_U,
+                0x81 to WasmOp.I64_REM_S,
+                0x82 to WasmOp.I64_REM_U,
+                0x83 to WasmOp.I64_AND,
+                0x84 to WasmOp.I64_OR,
+                0x85 to WasmOp.I64_XOR,
+                0x86 to WasmOp.I64_SHL,
+                0x87 to WasmOp.I64_SHR_S,
+                0x88 to WasmOp.I64_SHR_U,
+                0x89 to WasmOp.I64_ROTL,
+                0x8A to WasmOp.I64_ROTR,
+                0x8B to WasmOp.F32_ABS,
+                0x8C to WasmOp.F32_NEG,
+                0x8D to WasmOp.F32_CEIL,
+                0x8E to WasmOp.F32_FLOOR,
+                0x8F to WasmOp.F32_TRUNC,
+                0x90 to WasmOp.F32_NEAREST,
+                0x91 to WasmOp.F32_SQRT,
+                0x92 to WasmOp.F32_ADD,
+                0x93 to WasmOp.F32_SUB,
+                0x94 to WasmOp.F32_MUL,
+                0x95 to WasmOp.F32_DIV,
+                0x96 to WasmOp.F32_MIN,
+                0x97 to WasmOp.F32_MAX,
+                0x98 to WasmOp.F32_COPYSIGN,
+                0x99 to WasmOp.F64_ABS,
+                0x9A to WasmOp.F64_NEG,
+                0x9B to WasmOp.F64_CEIL,
+                0x9C to WasmOp.F64_FLOOR,
+                0x9D to WasmOp.F64_TRUNC,
+                0x9E to WasmOp.F64_NEAREST,
+                0x9F to WasmOp.F64_SQRT,
+                0xA0 to WasmOp.F64_ADD,
+                0xA1 to WasmOp.F64_SUB,
+                0xA2 to WasmOp.F64_MUL,
+                0xA3 to WasmOp.F64_DIV,
+                0xA4 to WasmOp.F64_MIN,
+                0xA5 to WasmOp.F64_MAX,
+                0xA6 to WasmOp.F64_COPYSIGN,
+                0xA7 to WasmOp.I32_WRAP_I64,
+                0xA8 to WasmOp.I32_TRUNC_F32_S,
+                0xA9 to WasmOp.I32_TRUNC_F32_U,
+                0xAA to WasmOp.I32_TRUNC_F64_S,
+                0xAB to WasmOp.I32_TRUNC_F64_U,
+                0xAC to WasmOp.I64_EXTEND_I32_S,
+                0xAD to WasmOp.I64_EXTEND_I32_U,
+                0xAE to WasmOp.I64_TRUNC_F32_S,
+                0xAF to WasmOp.I64_TRUNC_F32_U,
+                0xB0 to WasmOp.I64_TRUNC_F64_S,
+                0xB1 to WasmOp.I64_TRUNC_F64_U,
+                0xB2 to WasmOp.F32_CONVERT_I32_S,
+                0xB3 to WasmOp.F32_CONVERT_I32_U,
+                0xB4 to WasmOp.F32_CONVERT_I64_S,
+                0xB5 to WasmOp.F32_CONVERT_I64_U,
+                0xB6 to WasmOp.F32_DEMOTE_F64,
+                0xB7 to WasmOp.F64_CONVERT_I32_S,
+                0xB8 to WasmOp.F64_CONVERT_I32_U,
+                0xB9 to WasmOp.F64_CONVERT_I64_S,
+                0xBA to WasmOp.F64_CONVERT_I64_U,
+                0xBB to WasmOp.F64_PROMOTE_F32,
+                0xBC to WasmOp.I32_REINTERPRET_F32,
+                0xBD to WasmOp.I64_REINTERPRET_F64,
+                0xBE to WasmOp.F32_REINTERPRET_I32,
+                0xBF to WasmOp.F64_REINTERPRET_I64,
+                0xC0 to WasmOp.I32_EXTEND8_S,
+                0xC1 to WasmOp.I32_EXTEND16_S,
+                0xC2 to WasmOp.I64_EXTEND8_S,
+                0xC3 to WasmOp.I64_EXTEND16_S,
+                0xC4 to WasmOp.I64_EXTEND32_S,
+            )
     }
 }

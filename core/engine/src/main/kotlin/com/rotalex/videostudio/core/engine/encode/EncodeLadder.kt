@@ -10,8 +10,13 @@ import com.rotalex.videostudio.core.engine.segments.FrameRate
  */
 
 /** Ladder rung, cheapest to most expensive. */
-public enum class LadderRung(public val label: String) {
-    PROXY("proxy"), DRAFT("draft"), FINAL("final"), MASTER("master"),
+public enum class LadderRung(
+    public val label: String,
+) {
+    PROXY("proxy"),
+    DRAFT("draft"),
+    FINAL("final"),
+    MASTER("master"),
 }
 
 /** Source timeline description the ladder is derived from. */
@@ -27,8 +32,10 @@ public data class LadderSource(
         require(width > 0 && height > 0) { "source dimensions must be positive" }
         require(totalFrames >= 0L) { "totalFrames must not be negative" }
     }
+
     /** Source pixel count. */
     public val pixels: Long get() = width.toLong() * height.toLong()
+
     /** Duration in seconds. */
     public val durationSeconds: Double get() = if (frameRate.fps == 0.0) 0.0 else totalFrames / frameRate.fps
 }
@@ -49,8 +56,10 @@ public data class LadderRungSpec(
         require(audioBitrateBitsPerSecond >= 0L) { "audio bitrate must not be negative" }
         require(scaleDivisor >= 1) { "scaleDivisor must be at least 1" }
     }
+
     /** Rung pixel count. */
     public val pixels: Long get() = width.toLong() * height.toLong()
+
     /** Pixel ratio versus a source pixel count. */
     public fun pixelRatio(sourcePixels: Long): Double {
         require(sourcePixels > 0L) { "sourcePixels must be positive" }
@@ -82,76 +91,137 @@ public data class LadderPolicy(
 /** Pure ladder derivation. */
 public object EncodeLadder {
     /** Even dimension after dividing, at least 2. */
-    public fun scaledDimension(value: Int, divisor: Int): Int {
+    public fun scaledDimension(
+        value: Int,
+        divisor: Int,
+    ): Int {
         require(value > 0 && divisor >= 1) { "invalid scale inputs" }
         val scaled = value / divisor
         return maxOf(2, scaled - scaled % 2)
     }
 
     /** Builds all four rungs for [source] under [policy]. */
-    public fun build(source: LadderSource, policy: LadderPolicy = LadderPolicy()): List<LadderRungSpec> {
-        val proxy = LadderRungSpec(
-            rung = LadderRung.PROXY,
-            width = scaledDimension(source.width, policy.proxyDivisor),
-            height = scaledDimension(source.height, policy.proxyDivisor),
-            profile = EncodeProfile(VideoCodec.H264_X264, X264Presets.ULTRAFAST, null,
-                RateControl.Crf(policy.proxyCrf), policy.gopSize, bFrames = 0),
-            color = source.color,
-            audioBitrateBitsPerSecond = if (source.hasAudio) 64_000L else 0L,
-            scaleDivisor = policy.proxyDivisor,
-        )
-        val draft = LadderRungSpec(
-            rung = LadderRung.DRAFT,
-            width = scaledDimension(source.width, policy.draftDivisor),
-            height = scaledDimension(source.height, policy.draftDivisor),
-            profile = EncodeProfile(VideoCodec.H264_X264, X264Presets.VERYFAST, null,
-                RateControl.Crf(policy.draftCrf), policy.gopSize, bFrames = 2),
-            color = source.color,
-            audioBitrateBitsPerSecond = if (source.hasAudio) 96_000L else 0L,
-            scaleDivisor = policy.draftDivisor,
-        )
-        val finalProfile = when (policy.finalCodec) {
-            VideoCodec.AV1_SVT -> EncodeProfile(VideoCodec.AV1_SVT, null, SvtAv1Preset.FINAL,
-                RateControl.Crf(policy.finalCrf), policy.gopSize, bFrames = 0)
-            else -> EncodeProfile(policy.finalCodec, X264Presets.MEDIUM, null,
-                RateControl.Crf(policy.finalCrf), policy.gopSize, bFrames = 3)
-        }
-        val final = LadderRungSpec(
-            rung = LadderRung.FINAL,
-            width = scaledDimension(source.width, 1),
-            height = scaledDimension(source.height, 1),
-            profile = finalProfile,
-            color = source.color,
-            audioBitrateBitsPerSecond = if (source.hasAudio) 160_000L else 0L,
-            scaleDivisor = 1,
-        )
-        val masterProfile = when (policy.masterCodec) {
-            VideoCodec.AV1_SVT -> EncodeProfile(VideoCodec.AV1_SVT, null, SvtAv1Preset.MASTER,
-                RateControl.Crf(policy.masterCrf), policy.gopSize, bFrames = 0, pixelFormat = "yuv420p10le")
-            else -> EncodeProfile(policy.masterCodec, X264Presets.SLOW, null,
-                RateControl.Crf(policy.masterCrf), policy.gopSize, bFrames = 3, pixelFormat = "yuv420p10le")
-        }
-        val master = LadderRungSpec(
-            rung = LadderRung.MASTER,
-            width = scaledDimension(source.width, 1),
-            height = scaledDimension(source.height, 1),
-            profile = masterProfile,
-            color = source.color,
-            audioBitrateBitsPerSecond = if (source.hasAudio) 256_000L else 0L,
-            scaleDivisor = 1,
-        )
+    public fun build(
+        source: LadderSource,
+        policy: LadderPolicy = LadderPolicy(),
+    ): List<LadderRungSpec> {
+        val proxy =
+            LadderRungSpec(
+                rung = LadderRung.PROXY,
+                width = scaledDimension(source.width, policy.proxyDivisor),
+                height = scaledDimension(source.height, policy.proxyDivisor),
+                profile =
+                    EncodeProfile(
+                        VideoCodec.H264_X264,
+                        X264Presets.ULTRAFAST,
+                        null,
+                        RateControl.Crf(policy.proxyCrf),
+                        policy.gopSize,
+                        bFrames = 0,
+                    ),
+                color = source.color,
+                audioBitrateBitsPerSecond = if (source.hasAudio) 64_000L else 0L,
+                scaleDivisor = policy.proxyDivisor,
+            )
+        val draft =
+            LadderRungSpec(
+                rung = LadderRung.DRAFT,
+                width = scaledDimension(source.width, policy.draftDivisor),
+                height = scaledDimension(source.height, policy.draftDivisor),
+                profile =
+                    EncodeProfile(
+                        VideoCodec.H264_X264,
+                        X264Presets.VERYFAST,
+                        null,
+                        RateControl.Crf(policy.draftCrf),
+                        policy.gopSize,
+                        bFrames = 2,
+                    ),
+                color = source.color,
+                audioBitrateBitsPerSecond = if (source.hasAudio) 96_000L else 0L,
+                scaleDivisor = policy.draftDivisor,
+            )
+        val finalProfile =
+            when (policy.finalCodec) {
+                VideoCodec.AV1_SVT ->
+                    EncodeProfile(
+                        VideoCodec.AV1_SVT,
+                        null,
+                        SvtAv1Preset.FINAL,
+                        RateControl.Crf(policy.finalCrf),
+                        policy.gopSize,
+                        bFrames = 0,
+                    )
+                else ->
+                    EncodeProfile(
+                        policy.finalCodec,
+                        X264Presets.MEDIUM,
+                        null,
+                        RateControl.Crf(policy.finalCrf),
+                        policy.gopSize,
+                        bFrames = 3,
+                    )
+            }
+        val final =
+            LadderRungSpec(
+                rung = LadderRung.FINAL,
+                width = scaledDimension(source.width, 1),
+                height = scaledDimension(source.height, 1),
+                profile = finalProfile,
+                color = source.color,
+                audioBitrateBitsPerSecond = if (source.hasAudio) 160_000L else 0L,
+                scaleDivisor = 1,
+            )
+        val masterProfile =
+            when (policy.masterCodec) {
+                VideoCodec.AV1_SVT ->
+                    EncodeProfile(
+                        VideoCodec.AV1_SVT,
+                        null,
+                        SvtAv1Preset.MASTER,
+                        RateControl.Crf(policy.masterCrf),
+                        policy.gopSize,
+                        bFrames = 0,
+                        pixelFormat = "yuv420p10le",
+                    )
+                else ->
+                    EncodeProfile(
+                        policy.masterCodec,
+                        X264Presets.SLOW,
+                        null,
+                        RateControl.Crf(policy.masterCrf),
+                        policy.gopSize,
+                        bFrames = 3,
+                        pixelFormat = "yuv420p10le",
+                    )
+            }
+        val master =
+            LadderRungSpec(
+                rung = LadderRung.MASTER,
+                width = scaledDimension(source.width, 1),
+                height = scaledDimension(source.height, 1),
+                profile = masterProfile,
+                color = source.color,
+                audioBitrateBitsPerSecond = if (source.hasAudio) 256_000L else 0L,
+                scaleDivisor = 1,
+            )
         return listOf(proxy, draft, final, master)
     }
 
     /** Rung lookup in a built ladder. */
-    public fun rung(ladder: List<LadderRungSpec>, rung: LadderRung): LadderRungSpec =
-        ladder.firstOrNull { it.rung == rung } ?: throw IllegalArgumentException("rung $rung not in ladder")
+    public fun rung(
+        ladder: List<LadderRungSpec>,
+        rung: LadderRung,
+    ): LadderRungSpec = ladder.firstOrNull { it.rung == rung } ?: throw IllegalArgumentException("rung $rung not in ladder")
 
     /**
      * Cheapest rung meeting a minimum width, for preview device classes.
      * Returns MASTER when nothing meets it (never silently undershoots).
      */
-    public fun cheapestRungAtLeastWidth(ladder: List<LadderRungSpec>, minWidth: Int): LadderRungSpec {
+    public fun cheapestRungAtLeastWidth(
+        ladder: List<LadderRungSpec>,
+        minWidth: Int,
+    ): LadderRungSpec {
         require(minWidth > 0) { "minWidth must be positive" }
         return ladder.sortedBy { it.rung.ordinal }.firstOrNull { it.width >= minWidth }
             ?: ladder.maxByOrNull { it.rung.ordinal } ?: throw IllegalArgumentException("empty ladder")

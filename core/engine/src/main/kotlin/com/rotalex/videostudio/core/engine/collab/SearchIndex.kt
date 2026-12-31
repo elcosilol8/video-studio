@@ -52,9 +52,11 @@ class ThreadSearchIndex {
         var result: Set<ThreadId>? = null
         for (term in terms.distinct()) {
             val exact = postings[term] ?: emptySet()
-            val prefixed = postings.entries
-                .filter { it.key.startsWith(term) }
-                .flatMap { it.value }.toSet()
+            val prefixed =
+                postings.entries
+                    .filter { it.key.startsWith(term) }
+                    .flatMap { it.value }
+                    .toSet()
             val matching = exact + prefixed
             result = result?.intersect(matching) ?: matching
             if (result.isEmpty()) return emptyList()
@@ -63,20 +65,31 @@ class ThreadSearchIndex {
     }
 
     /** Full query: index narrows, [ThreadSearch] filters and ranks. */
-    fun search(query: ThreadQuery, nowMicros: Long = 0L): SearchPage {
-        val pool = if (query.text.isBlank()) threadsById.values.toList()
-            else candidates(query.text)
+    fun search(
+        query: ThreadQuery,
+        nowMicros: Long = 0L,
+    ): SearchPage {
+        val pool =
+            if (query.text.isBlank()) {
+                threadsById.values.toList()
+            } else {
+                candidates(query.text)
+            }
         return ThreadSearch.search(pool, query, nowMicros)
     }
 
     /** Most frequent terms, for tag clouds / topic hints. */
     fun topTerms(limit: Int = 20): List<Pair<String, Int>> =
-        postings.entries.map { it.key to it.value.size }
+        postings.entries
+            .map { it.key to it.value.size }
             .sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first })
             .take(limit)
 
     /** Threads sharing the most terms with [threadId] (related feedback). */
-    fun related(threadId: ThreadId, limit: Int = 5): List<Pair<CommentThread, Int>> {
+    fun related(
+        threadId: ThreadId,
+        limit: Int = 5,
+    ): List<Pair<CommentThread, Int>> {
         val terms = termsByThread[threadId] ?: return emptyList()
         val scores = mutableMapOf<ThreadId, Int>()
         for (term in terms) {
@@ -86,37 +99,50 @@ class ThreadSearchIndex {
             }
         }
         return scores.entries
-            .sortedWith(compareByDescending<Map.Entry<ThreadId, Int>> { it.value }
-                .thenBy { it.key.value })
-            .take(limit)
+            .sortedWith(
+                compareByDescending<Map.Entry<ThreadId, Int>> { it.value }
+                    .thenBy { it.key.value },
+            ).take(limit)
             .mapNotNull { entry -> threadsById[entry.key]?.let { it to entry.value } }
     }
 
     fun clear() {
-        postings.clear(); termsByThread.clear(); threadsById.clear()
+        postings.clear()
+        termsByThread.clear()
+        threadsById.clear()
     }
 }
 
 /** Keyword/topic extraction over a thread set (term frequency, no ML). */
 object TopicExtractor {
-    data class Topic(val term: String, val threadCount: Int, val openCount: Int)
+    data class Topic(
+        val term: String,
+        val threadCount: Int,
+        val openCount: Int,
+    )
 
-    fun topics(threads: List<CommentThread>, limit: Int = 10): List<Topic> {
+    fun topics(
+        threads: List<CommentThread>,
+        limit: Int = 10,
+    ): List<Topic> {
         val byTerm = mutableMapOf<String, MutableSet<ThreadId>>()
         val openByTerm = mutableMapOf<String, MutableSet<ThreadId>>()
         for (thread in threads) {
             val terms = ThreadSearch.tokenize(thread.title).toSet() + thread.tags
             for (term in terms) {
                 byTerm.getOrPut(term) { mutableSetOf() }.add(thread.id)
-                if (thread.status.isActive)
+                if (thread.status.isActive) {
                     openByTerm.getOrPut(term) { mutableSetOf() }.add(thread.id)
+                }
             }
         }
         return byTerm.entries
             .map { Topic(it.key, it.value.size, openByTerm[it.key]?.size ?: 0) }
             .filter { it.threadCount >= 2 }
-            .sortedWith(compareByDescending<Topic> { it.openCount }
-                .thenByDescending { it.threadCount }.thenBy { it.term })
-            .take(limit)
+            .sortedWith(
+                compareByDescending<Topic> { it.openCount }
+                    .thenByDescending { it.threadCount }
+                    .thenBy { it.term },
+            ).take(limit)
     }
 }

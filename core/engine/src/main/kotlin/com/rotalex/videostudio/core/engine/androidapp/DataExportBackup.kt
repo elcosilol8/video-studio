@@ -14,7 +14,12 @@ public data class ArchiveEntry(
 )
 
 public enum class ArchiveEntryKind {
-    PROJECT_DOCUMENT, VIDEO_DOCUMENT, ASSET, THUMBNAIL, RENDER_OUTPUT, METADATA,
+    PROJECT_DOCUMENT,
+    VIDEO_DOCUMENT,
+    ASSET,
+    THUMBNAIL,
+    RENDER_OUTPUT,
+    METADATA,
 }
 
 public data class ProjectArchiveManifest(
@@ -39,14 +44,18 @@ public data class ProjectArchiveManifest(
         if (entries.none { it.kind == ArchiveEntryKind.PROJECT_DOCUMENT }) {
             problems += "Archive has no project document"
         }
-        val duplicatePaths = entries.groupBy { it.path }
-            .filterValues { it.size > 1 }.keys
+        val duplicatePaths =
+            entries
+                .groupBy { it.path }
+                .filterValues { it.size > 1 }
+                .keys
         if (duplicatePaths.isNotEmpty()) {
             problems += "Duplicate paths: ${duplicatePaths.joinToString(", ")}"
         }
-        val unsafePaths = entries.filter {
-            it.path.startsWith("/") || it.path.contains("..") || it.path.contains('\\')
-        }
+        val unsafePaths =
+            entries.filter {
+                it.path.startsWith("/") || it.path.contains("..") || it.path.contains('\\')
+            }
         if (unsafePaths.isNotEmpty()) {
             problems += "Unsafe paths in archive"
         }
@@ -92,9 +101,10 @@ public data class ProjectArchiveManifest(
                 val path = map["entry.$index.path"] ?: return null
                 val size = map["entry.$index.size"]?.toLongOrNull() ?: return null
                 val sha = map["entry.$index.sha256"] ?: return null
-                val kind = runCatching {
-                    ArchiveEntryKind.valueOf(map["entry.$index.kind"] ?: return null)
-                }.getOrNull() ?: return null
+                val kind =
+                    runCatching {
+                        ArchiveEntryKind.valueOf(map["entry.$index.kind"] ?: return null)
+                    }.getOrNull() ?: return null
                 entries += ArchiveEntry(path, size, sha, kind)
             }
             return ProjectArchiveManifest(
@@ -157,7 +167,11 @@ public fun planExport(
  * policy to be reachable in-app.
  */
 public enum class DeletionStep {
-    EXPLAIN, CONFIRM_IDENTITY, FINAL_CONFIRM, GRACE_PERIOD, PURGED,
+    EXPLAIN,
+    CONFIRM_IDENTITY,
+    FINAL_CONFIRM,
+    GRACE_PERIOD,
+    PURGED,
 }
 
 public data class AccountDeletionState(
@@ -167,26 +181,27 @@ public data class AccountDeletionState(
     public val sharedProjectCount: Int = 0,
     public val ownedTeamCount: Int = 0,
 ) {
-    public fun advance(nowMs: EpochMs): AccountDeletionState = when (step) {
-        DeletionStep.EXPLAIN -> copy(step = DeletionStep.CONFIRM_IDENTITY)
-        DeletionStep.CONFIRM_IDENTITY -> copy(step = DeletionStep.FINAL_CONFIRM)
-        DeletionStep.FINAL_CONFIRM -> copy(
-            step = DeletionStep.GRACE_PERIOD,
-            requestedAtMs = nowMs,
-            purgeAtMs = nowMs + GRACE_PERIOD_MS,
-        )
-        DeletionStep.GRACE_PERIOD ->
-            if (purgeAtMs != null && nowMs >= purgeAtMs) {
-                copy(step = DeletionStep.PURGED)
-            } else {
-                this
-            }
-        DeletionStep.PURGED -> this
-    }
+    public fun advance(nowMs: EpochMs): AccountDeletionState =
+        when (step) {
+            DeletionStep.EXPLAIN -> copy(step = DeletionStep.CONFIRM_IDENTITY)
+            DeletionStep.CONFIRM_IDENTITY -> copy(step = DeletionStep.FINAL_CONFIRM)
+            DeletionStep.FINAL_CONFIRM ->
+                copy(
+                    step = DeletionStep.GRACE_PERIOD,
+                    requestedAtMs = nowMs,
+                    purgeAtMs = nowMs + GRACE_PERIOD_MS,
+                )
+            DeletionStep.GRACE_PERIOD ->
+                if (purgeAtMs != null && nowMs >= purgeAtMs) {
+                    copy(step = DeletionStep.PURGED)
+                } else {
+                    this
+                }
+            DeletionStep.PURGED -> this
+        }
 
     /** Cancelling is possible until the purge actually runs. */
-    public fun cancel(): AccountDeletionState? =
-        if (step == DeletionStep.PURGED) null else AccountDeletionState()
+    public fun cancel(): AccountDeletionState? = if (step == DeletionStep.PURGED) null else AccountDeletionState()
 
     public fun daysUntilPurge(nowMs: EpochMs): Int? {
         val purge = purgeAtMs ?: return null
@@ -214,16 +229,28 @@ public data class AccountDeletionState(
 
 /** Local data wipe checklist executed on sign-out / account switch. */
 public enum class WipeTarget {
-    OUTBOX, RENDER_QUEUE, INBOX, CACHE, TOKENS, SAVED_STATE, WIDGET, SHORTCUTS,
+    OUTBOX,
+    RENDER_QUEUE,
+    INBOX,
+    CACHE,
+    TOKENS,
+    SAVED_STATE,
+    WIDGET,
+    SHORTCUTS,
 }
 
-public fun wipePlan(reason: WipeReason): List<WipeTarget> = when (reason) {
-    WipeReason.SIGN_OUT -> WipeTarget.entries.toList()
-    WipeReason.ACCOUNT_SWITCH -> listOf(
-        WipeTarget.OUTBOX, WipeTarget.RENDER_QUEUE, WipeTarget.INBOX,
-        WipeTarget.SAVED_STATE, WipeTarget.WIDGET,
-    )
-    WipeReason.ACCOUNT_DELETED -> WipeTarget.entries.toList()
-}
+public fun wipePlan(reason: WipeReason): List<WipeTarget> =
+    when (reason) {
+        WipeReason.SIGN_OUT -> WipeTarget.entries.toList()
+        WipeReason.ACCOUNT_SWITCH ->
+            listOf(
+                WipeTarget.OUTBOX,
+                WipeTarget.RENDER_QUEUE,
+                WipeTarget.INBOX,
+                WipeTarget.SAVED_STATE,
+                WipeTarget.WIDGET,
+            )
+        WipeReason.ACCOUNT_DELETED -> WipeTarget.entries.toList()
+    }
 
 public enum class WipeReason { SIGN_OUT, ACCOUNT_SWITCH, ACCOUNT_DELETED }

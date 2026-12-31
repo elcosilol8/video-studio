@@ -11,13 +11,20 @@ object FactoryTime {
     const val SECONDS_PER_HOUR: Long = 3_600L
     const val SECONDS_PER_MINUTE: Long = 60L
 
-    data class CivilDate(val year: Int, val month: Int, val day: Int) {
+    data class CivilDate(
+        val year: Int,
+        val month: Int,
+        val day: Int,
+    ) {
         init {
             require(month in 1..12) { "month out of range" }
             require(day in 1..daysInMonth(year, month)) { "day out of range for $year-$month" }
         }
+
         fun toEpochDay(): Long = daysFromCivil(year, month, day)
+
         fun plusDays(days: Long): CivilDate = civilFromDays(toEpochDay() + days)
+
         fun plusMonths(months: Int): CivilDate {
             val total = (year * 12 + (month - 1)) + months
             val newYear = Math.floorDiv(total, 12)
@@ -25,39 +32,56 @@ object FactoryTime {
             val newDay = minOf(day, daysInMonth(newYear, newMonth))
             return CivilDate(newYear, newMonth, newDay)
         }
+
         fun plusYears(years: Int): CivilDate = plusMonths(years * 12)
+
         /** 0 = Monday .. 6 = Sunday. Epoch day 0 (1970-01-01) was Thursday. */
         fun dayOfWeek(): Int = Math.floorMod(toEpochDay() + 3, 7L).toInt()
+
         fun isWeekend(): Boolean = dayOfWeek() >= 5
+
         fun iso(): String = "%04d-%02d-%02d".format(year, month, day)
+
         override fun toString(): String = iso()
     }
 
     data class CivilDateTime(
-        val date: CivilDate, val hour: Int, val minute: Int, val second: Int,
+        val date: CivilDate,
+        val hour: Int,
+        val minute: Int,
+        val second: Int,
     ) {
         init {
             require(hour in 0..23 && minute in 0..59 && second in 0..59) { "time of day out of range" }
         }
-        fun toEpochSec(): Long =
-            date.toEpochDay() * SECONDS_PER_DAY + hour * SECONDS_PER_HOUR + minute * 60 + second
+
+        fun toEpochSec(): Long = date.toEpochDay() * SECONDS_PER_DAY + hour * SECONDS_PER_HOUR + minute * 60 + second
+
         fun iso(): String = "${date.iso()}T%02d:%02d:%02dZ".format(hour, minute, second)
+
         override fun toString(): String = iso()
     }
 
-    fun isLeapYear(year: Int): Boolean =
-        (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
+    fun isLeapYear(year: Int): Boolean = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
 
-    fun daysInMonth(year: Int, month: Int): Int = when (month) {
-        1, 3, 5, 7, 8, 10, 12 -> 31
-        4, 6, 9, 11 -> 30
-        2 -> if (isLeapYear(year)) 29 else 28
-        else -> throw IllegalArgumentException("month out of range: $month")
-    }
+    fun daysInMonth(
+        year: Int,
+        month: Int,
+    ): Int =
+        when (month) {
+            1, 3, 5, 7, 8, 10, 12 -> 31
+            4, 6, 9, 11 -> 30
+            2 -> if (isLeapYear(year)) 29 else 28
+            else -> throw IllegalArgumentException("month out of range: $month")
+        }
 
     fun daysInYear(year: Int): Int = if (isLeapYear(year)) 366 else 365
 
-    fun daysFromCivil(yearIn: Int, month: Int, day: Int): Long {
+    fun daysFromCivil(
+        yearIn: Int,
+        month: Int,
+        day: Int,
+    ): Long {
         val year = if (month <= 2) yearIn - 1 else yearIn
         val era = Math.floorDiv(year, 400)
         val yearOfEra = year - era * 400
@@ -91,8 +115,7 @@ object FactoryTime {
         )
     }
 
-    fun startOfDay(epochSec: Long): Long =
-        Math.floorDiv(epochSec, SECONDS_PER_DAY) * SECONDS_PER_DAY
+    fun startOfDay(epochSec: Long): Long = Math.floorDiv(epochSec, SECONDS_PER_DAY) * SECONDS_PER_DAY
 
     fun startOfMonth(epochSec: Long): Long {
         val date = fromEpochSec(epochSec).date
@@ -105,19 +128,28 @@ object FactoryTime {
     }
 
     /** Billing period anchored on a day of month, clamped for short months. */
-    fun anchoredPeriodStart(epochSec: Long, anchorDay: Int): Long {
+    fun anchoredPeriodStart(
+        epochSec: Long,
+        anchorDay: Int,
+    ): Long {
         require(anchorDay in 1..31) { "anchor day out of range" }
         val date = fromEpochSec(epochSec).date
         val thisMonthDay = minOf(anchorDay, daysInMonth(date.year, date.month))
         val candidate = CivilDate(date.year, date.month, thisMonthDay)
-        val chosen = if (date.day >= thisMonthDay) candidate else {
-            val prev = date.plusMonths(-1)
-            CivilDate(prev.year, prev.month, minOf(anchorDay, daysInMonth(prev.year, prev.month)))
-        }
+        val chosen =
+            if (date.day >= thisMonthDay) {
+                candidate
+            } else {
+                val prev = date.plusMonths(-1)
+                CivilDate(prev.year, prev.month, minOf(anchorDay, daysInMonth(prev.year, prev.month)))
+            }
         return chosen.toEpochDay() * SECONDS_PER_DAY
     }
 
-    fun anchoredPeriod(epochSec: Long, anchorDay: Int): TimeWindow {
+    fun anchoredPeriod(
+        epochSec: Long,
+        anchorDay: Int,
+    ): TimeWindow {
         val start = anchoredPeriodStart(epochSec, anchorDay)
         val startDate = fromEpochSec(start).date
         val next = startDate.plusMonths(1)
@@ -138,7 +170,10 @@ object FactoryTime {
         return Triple(weekYear, week, weekday)
     }
 
-    fun addBusinessDays(date: CivilDate, businessDays: Int): CivilDate {
+    fun addBusinessDays(
+        date: CivilDate,
+        businessDays: Int,
+    ): CivilDate {
         if (businessDays == 0) return date
         val step = if (businessDays > 0) 1L else -1L
         var remaining = kotlin.math.abs(businessDays)
@@ -150,7 +185,10 @@ object FactoryTime {
         return current
     }
 
-    fun businessDaysBetween(from: CivilDate, until: CivilDate): Int {
+    fun businessDaysBetween(
+        from: CivilDate,
+        until: CivilDate,
+    ): Int {
         if (from == until) return 0
         val sign = if (until.toEpochDay() > from.toEpochDay()) 1 else -1
         var count = 0
@@ -163,17 +201,21 @@ object FactoryTime {
     }
 
     /** Relative label such as "3d ago" / "in 2h"; deterministic given now. */
-    fun relativeLabel(epochSec: Long, nowEpochSec: Long): String {
+    fun relativeLabel(
+        epochSec: Long,
+        nowEpochSec: Long,
+    ): String {
         val delta = nowEpochSec - epochSec
         val abs = kotlin.math.abs(delta)
-        val amount = when {
-            abs < 60 -> return if (delta >= 0) "just now" else "in <1m"
-            abs < 3_600 -> "${abs / 60}m"
-            abs < 86_400 -> "${abs / 3_600}h"
-            abs < 86_400L * 30 -> "${abs / 86_400}d"
-            abs < 86_400L * 365 -> "${abs / (86_400L * 30)}mo"
-            else -> "${abs / (86_400L * 365)}y"
-        }
+        val amount =
+            when {
+                abs < 60 -> return if (delta >= 0) "just now" else "in <1m"
+                abs < 3_600 -> "${abs / 60}m"
+                abs < 86_400 -> "${abs / 3_600}h"
+                abs < 86_400L * 30 -> "${abs / 86_400}d"
+                abs < 86_400L * 365 -> "${abs / (86_400L * 30)}mo"
+                else -> "${abs / (86_400L * 365)}y"
+            }
         return if (delta >= 0) "$amount ago" else "in $amount"
     }
 
@@ -203,11 +245,14 @@ object FactoryTime {
     fun formatEpochSec(epochSec: Long): String = fromEpochSec(epochSec).iso()
 
     /** Fixed offset zones used for scheduling; DST is a presentation concern. */
-    data class FixedOffset(val name: String, val offsetMinutes: Int) {
-        fun localDateTime(epochSec: Long): CivilDateTime =
-            fromEpochSec(epochSec + offsetMinutes * 60L)
-        fun toEpochSec(local: CivilDateTime): Long =
-            local.toEpochSec() - offsetMinutes * 60L
+    data class FixedOffset(
+        val name: String,
+        val offsetMinutes: Int,
+    ) {
+        fun localDateTime(epochSec: Long): CivilDateTime = fromEpochSec(epochSec + offsetMinutes * 60L)
+
+        fun toEpochSec(local: CivilDateTime): Long = local.toEpochSec() - offsetMinutes * 60L
+
         fun label(): String {
             val sign = if (offsetMinutes < 0) "-" else "+"
             val abs = kotlin.math.abs(offsetMinutes)
@@ -216,7 +261,12 @@ object FactoryTime {
     }
 
     /** Next local occurrence of hour:minute strictly after now. */
-    fun nextLocalTime(nowEpochSec: Long, offset: FixedOffset, hour: Int, minute: Int): Long {
+    fun nextLocalTime(
+        nowEpochSec: Long,
+        offset: FixedOffset,
+        hour: Int,
+        minute: Int,
+    ): Long {
         require(hour in 0..23 && minute in 0..59) { "time of day out of range" }
         val localNow = offset.localDateTime(nowEpochSec)
         var candidate = CivilDateTime(localNow.date, hour, minute, 0)

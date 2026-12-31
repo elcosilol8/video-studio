@@ -46,8 +46,11 @@ data class RecurrenceRule(
     }
 
     companion object {
-        fun daily(interval: Int = 1, count: Int? = null, until: CivilDate? = null) =
-            RecurrenceRule(RecurrenceFrequency.DAILY, interval, count = count, until = until)
+        fun daily(
+            interval: Int = 1,
+            count: Int? = null,
+            until: CivilDate? = null,
+        ) = RecurrenceRule(RecurrenceFrequency.DAILY, interval, count = count, until = until)
 
         fun weekly(
             weekdays: Set<Weekday>,
@@ -56,22 +59,38 @@ data class RecurrenceRule(
             until: CivilDate? = null,
         ) = RecurrenceRule(RecurrenceFrequency.WEEKLY, interval, weekdays, count = count, until = until)
 
-        fun weekdays(count: Int? = null, until: CivilDate? = null) = weekly(
+        fun weekdays(
+            count: Int? = null,
+            until: CivilDate? = null,
+        ) = weekly(
             setOf(
-                Weekday.MONDAY, Weekday.TUESDAY, Weekday.WEDNESDAY,
-                Weekday.THURSDAY, Weekday.FRIDAY,
+                Weekday.MONDAY,
+                Weekday.TUESDAY,
+                Weekday.WEDNESDAY,
+                Weekday.THURSDAY,
+                Weekday.FRIDAY,
             ),
-            count = count, until = until,
+            count = count,
+            until = until,
         )
 
-        fun everyDay(count: Int? = null, until: CivilDate? = null) =
-            weekly(Weekday.entries.toSet(), count = count, until = until)
+        fun everyDay(
+            count: Int? = null,
+            until: CivilDate? = null,
+        ) = weekly(Weekday.entries.toSet(), count = count, until = until)
 
-        fun monthly(day: Int, interval: Int = 1, count: Int? = null, until: CivilDate? = null) =
-            RecurrenceRule(
-                RecurrenceFrequency.MONTHLY, interval,
-                monthlyDay = day, count = count, until = until,
-            )
+        fun monthly(
+            day: Int,
+            interval: Int = 1,
+            count: Int? = null,
+            until: CivilDate? = null,
+        ) = RecurrenceRule(
+            RecurrenceFrequency.MONTHLY,
+            interval,
+            monthlyDay = day,
+            count = count,
+            until = until,
+        )
 
         /**
          * Parses the RRULE subset the factory emits, e.g.
@@ -92,9 +111,10 @@ data class RecurrenceRule(
                 val key = pieces[0].trim().uppercase()
                 val value = pieces[1].trim()
                 when (key) {
-                    "FREQ" -> frequency = runCatching {
-                        RecurrenceFrequency.valueOf(value.uppercase())
-                    }.getOrNull() ?: return null
+                    "FREQ" ->
+                        frequency = runCatching {
+                            RecurrenceFrequency.valueOf(value.uppercase())
+                        }.getOrNull() ?: return null
                     "INTERVAL" -> interval = value.toIntOrNull() ?: return null
                     "BYDAY" -> {
                         val parsed = value.split(',').map { Weekday.parse(it) }
@@ -131,8 +151,10 @@ data class RecurrenceRule(
         val parts = mutableListOf("FREQ=${frequency.name}")
         if (interval != 1) parts += "INTERVAL=$interval"
         if (weekdays.isNotEmpty()) {
-            parts += "BYDAY=" + weekdays.sortedBy { it.ordinal }
-                .joinToString(",") { it.name.take(2) }
+            parts += "BYDAY=" +
+                weekdays
+                    .sortedBy { it.ordinal }
+                    .joinToString(",") { it.name.take(2) }
         }
         if (monthlyDay != null) parts += "BYMONTHDAY=$monthlyDay"
         if (count != null) parts += "COUNT=$count"
@@ -169,7 +191,10 @@ data class CalendarSlotRule(
      * measured from the rule start, not from the window, so paging a calendar
      * never resurrects occurrences that already fired.
      */
-    fun occurrenceDates(windowStart: CivilDate, windowEnd: CivilDate): List<CivilDate> {
+    fun occurrenceDates(
+        windowStart: CivilDate,
+        windowEnd: CivilDate,
+    ): List<CivilDate> {
         if (!enabled || windowEnd < windowStart) return emptyList()
         val result = mutableListOf<CivilDate>()
         var emitted = 0
@@ -204,23 +229,25 @@ data class CalendarSlotRule(
     }
 
     /** Candidate dates generated from the period containing [cursor]. */
-    private fun candidatesFrom(cursor: CivilDate): List<CivilDate> = when (rule.frequency) {
-        RecurrenceFrequency.DAILY -> listOf(cursor)
-        RecurrenceFrequency.WEEKLY -> {
-            val monday = cursor.startOfWeek()
-            rule.weekdays.sortedBy { it.ordinal }.map { monday.plusDays(it.ordinal.toLong()) }
+    private fun candidatesFrom(cursor: CivilDate): List<CivilDate> =
+        when (rule.frequency) {
+            RecurrenceFrequency.DAILY -> listOf(cursor)
+            RecurrenceFrequency.WEEKLY -> {
+                val monday = cursor.startOfWeek()
+                rule.weekdays.sortedBy { it.ordinal }.map { monday.plusDays(it.ordinal.toLong()) }
+            }
+            RecurrenceFrequency.MONTHLY -> {
+                val day = minOf(rule.monthlyDay ?: startDate.day, CivilDate.daysInMonth(cursor.year, cursor.month))
+                listOf(CivilDate(cursor.year, cursor.month, day))
+            }
         }
-        RecurrenceFrequency.MONTHLY -> {
-            val day = minOf(rule.monthlyDay ?: startDate.day, CivilDate.daysInMonth(cursor.year, cursor.month))
-            listOf(CivilDate(cursor.year, cursor.month, day))
-        }
-    }
 
-    private fun nextCursor(cursor: CivilDate): CivilDate = when (rule.frequency) {
-        RecurrenceFrequency.DAILY -> cursor.plusDays(rule.interval.toLong())
-        RecurrenceFrequency.WEEKLY -> cursor.startOfWeek().plusWeeks(rule.interval.toLong())
-        RecurrenceFrequency.MONTHLY -> cursor.startOfMonth().plusMonths(rule.interval.toLong())
-    }
+    private fun nextCursor(cursor: CivilDate): CivilDate =
+        when (rule.frequency) {
+            RecurrenceFrequency.DAILY -> cursor.plusDays(rule.interval.toLong())
+            RecurrenceFrequency.WEEKLY -> cursor.startOfWeek().plusWeeks(rule.interval.toLong())
+            RecurrenceFrequency.MONTHLY -> cursor.startOfMonth().plusMonths(rule.interval.toLong())
+        }
 
     /** Occurrences as instants in [zone] within an instant window. */
     fun occurrences(
@@ -230,22 +257,23 @@ data class CalendarSlotRule(
     ): List<SlotOccurrence> {
         val firstDate = zone.toCivil(window.startEpochSecond).date.plusDays(-1)
         val lastDate = zone.toCivil(window.endEpochSecond).date.plusDays(1)
-        return occurrenceDates(firstDate, lastDate).mapNotNull { date ->
-            val civil = CivilDateTime(date, localTime)
-            val epoch = zone.toEpochSecond(civil, policy) ?: return@mapNotNull null
-            if (epoch !in window.startEpochSecond until window.endEpochSecond) {
-                null
-            } else {
-                SlotOccurrence(
-                    ruleId = id,
-                    accountId = accountId,
-                    platforms = platforms,
-                    civil = civil,
-                    epochSecond = epoch,
-                    label = label,
-                )
-            }
-        }.sortedBy { it.epochSecond }
+        return occurrenceDates(firstDate, lastDate)
+            .mapNotNull { date ->
+                val civil = CivilDateTime(date, localTime)
+                val epoch = zone.toEpochSecond(civil, policy) ?: return@mapNotNull null
+                if (epoch !in window.startEpochSecond until window.endEpochSecond) {
+                    null
+                } else {
+                    SlotOccurrence(
+                        ruleId = id,
+                        accountId = accountId,
+                        platforms = platforms,
+                        civil = civil,
+                        epochSecond = epoch,
+                        label = label,
+                    )
+                }
+            }.sortedBy { it.epochSecond }
     }
 
     companion object {
@@ -277,7 +305,11 @@ data class BlackoutWindow(
         require(reason.isNotBlank()) { "a blackout needs a stated reason" }
     }
 
-    fun appliesTo(accountId: String, platform: Platform, epochSecond: Long): Boolean =
+    fun appliesTo(
+        accountId: String,
+        platform: Platform,
+        epochSecond: Long,
+    ): Boolean =
         (this.accountId == null || this.accountId == accountId) &&
             (platforms.isEmpty() || platform in platforms) &&
             window.contains(epochSecond)
@@ -345,31 +377,34 @@ object ConflictDetector {
             for (platform in post.platforms) {
                 for (blackout in blackouts) {
                     if (blackout.appliesTo(post.accountId, platform, post.epochSecond)) {
-                        conflicts += CalendarConflict(
-                            kind = ConflictKind.BLACKOUT,
-                            platform = platform,
-                            epochSecond = post.epochSecond,
-                            message = "post ${post.id} falls in blackout '${blackout.reason}'",
-                            involvedKeys = listOf(post.id, blackout.id),
-                        )
+                        conflicts +=
+                            CalendarConflict(
+                                kind = ConflictKind.BLACKOUT,
+                                platform = platform,
+                                epochSecond = post.epochSecond,
+                                message = "post ${post.id} falls in blackout '${blackout.reason}'",
+                                involvedKeys = listOf(post.id, blackout.id),
+                            )
                     }
                 }
             }
         }
 
         // Duplicate slot assignments.
-        sorted.filter { it.slotKey != null }
+        sorted
+            .filter { it.slotKey != null }
             .groupBy { it.slotKey }
             .values
             .filter { it.size > 1 }
             .forEach { group ->
-                conflicts += CalendarConflict(
-                    kind = ConflictKind.DUPLICATE_SLOT,
-                    platform = null,
-                    epochSecond = group.first().epochSecond,
-                    message = "slot ${group.first().slotKey} has ${group.size} posts",
-                    involvedKeys = group.map { it.id },
-                )
+                conflicts +=
+                    CalendarConflict(
+                        kind = ConflictKind.DUPLICATE_SLOT,
+                        platform = null,
+                        epochSecond = group.first().epochSecond,
+                        message = "slot ${group.first().slotKey} has ${group.size} posts",
+                        involvedKeys = group.map { it.id },
+                    )
             }
 
         // Same-platform spacing.
@@ -383,41 +418,47 @@ object ConflictDetector {
             for ((previous, next) in platformPosts.zipWithNext()) {
                 val gapMinutes = (next.epochSecond - previous.epochSecond) / 60
                 if (gapMinutes < policy.minGapMinutesSamePlatform) {
-                    conflicts += CalendarConflict(
-                        kind = ConflictKind.SAME_PLATFORM_TOO_CLOSE,
-                        platform = platform,
-                        epochSecond = next.epochSecond,
-                        message = "$platform posts ${previous.id} and ${next.id} are " +
-                            "${gapMinutes}m apart (minimum ${policy.minGapMinutesSamePlatform}m)",
-                        involvedKeys = listOf(previous.id, next.id),
-                    )
+                    conflicts +=
+                        CalendarConflict(
+                            kind = ConflictKind.SAME_PLATFORM_TOO_CLOSE,
+                            platform = platform,
+                            epochSecond = next.epochSecond,
+                            message =
+                                "$platform posts ${previous.id} and ${next.id} are " +
+                                    "${gapMinutes}m apart (minimum ${policy.minGapMinutesSamePlatform}m)",
+                            involvedKeys = listOf(previous.id, next.id),
+                        )
                 }
             }
             // Daily and weekly caps per platform, in account-local civil time.
             val byDay = platformPosts.groupBy { zone.toCivil(it.epochSecond).date }
             for ((date, dayPosts) in byDay) {
                 if (dayPosts.size > policy.maxPostsPerDayPerPlatform) {
-                    conflicts += CalendarConflict(
-                        kind = ConflictKind.DAILY_CAP_EXCEEDED,
-                        platform = platform,
-                        epochSecond = dayPosts.first().epochSecond,
-                        message = "$platform has ${dayPosts.size} posts on $date " +
-                            "(cap ${policy.maxPostsPerDayPerPlatform})",
-                        involvedKeys = dayPosts.map { it.id },
-                    )
+                    conflicts +=
+                        CalendarConflict(
+                            kind = ConflictKind.DAILY_CAP_EXCEEDED,
+                            platform = platform,
+                            epochSecond = dayPosts.first().epochSecond,
+                            message =
+                                "$platform has ${dayPosts.size} posts on $date " +
+                                    "(cap ${policy.maxPostsPerDayPerPlatform})",
+                            involvedKeys = dayPosts.map { it.id },
+                        )
                 }
             }
             val byWeek = platformPosts.groupBy { zone.toCivil(it.epochSecond).date.isoWeek() }
             for ((week, weekPosts) in byWeek) {
                 if (weekPosts.size > policy.maxPostsPerWeekPerPlatform) {
-                    conflicts += CalendarConflict(
-                        kind = ConflictKind.WEEKLY_CAP_EXCEEDED,
-                        platform = platform,
-                        epochSecond = weekPosts.first().epochSecond,
-                        message = "$platform has ${weekPosts.size} posts in $week " +
-                            "(cap ${policy.maxPostsPerWeekPerPlatform})",
-                        involvedKeys = weekPosts.map { it.id },
-                    )
+                    conflicts +=
+                        CalendarConflict(
+                            kind = ConflictKind.WEEKLY_CAP_EXCEEDED,
+                            platform = platform,
+                            epochSecond = weekPosts.first().epochSecond,
+                            message =
+                                "$platform has ${weekPosts.size} posts in $week " +
+                                    "(cap ${policy.maxPostsPerWeekPerPlatform})",
+                            involvedKeys = weekPosts.map { it.id },
+                        )
                 }
             }
         }
@@ -426,14 +467,16 @@ object ConflictDetector {
         val byAccountDay = sorted.groupBy { it.accountId to zone.toCivil(it.epochSecond).date }
         for ((key, dayPosts) in byAccountDay) {
             if (dayPosts.size > policy.maxPostsPerDayAllPlatforms) {
-                conflicts += CalendarConflict(
-                    kind = ConflictKind.DAILY_CAP_EXCEEDED,
-                    platform = null,
-                    epochSecond = dayPosts.first().epochSecond,
-                    message = "account ${key.first} has ${dayPosts.size} posts on ${key.second} " +
-                        "(cap ${policy.maxPostsPerDayAllPlatforms})",
-                    involvedKeys = dayPosts.map { it.id },
-                )
+                conflicts +=
+                    CalendarConflict(
+                        kind = ConflictKind.DAILY_CAP_EXCEEDED,
+                        platform = null,
+                        epochSecond = dayPosts.first().epochSecond,
+                        message =
+                            "account ${key.first} has ${dayPosts.size} posts on ${key.second} " +
+                                "(cap ${policy.maxPostsPerDayAllPlatforms})",
+                        involvedKeys = dayPosts.map { it.id },
+                    )
             }
         }
 
@@ -486,14 +529,15 @@ object CalendarPlanner {
                 skipped += slot
                 continue
             }
-            val candidate = PlannedPost(
-                id = "plan-$videoId-${slot.key}",
-                accountId = accountId,
-                videoId = videoId,
-                platforms = platforms,
-                epochSecond = slot.epochSecond,
-                slotKey = slot.key,
-            )
+            val candidate =
+                PlannedPost(
+                    id = "plan-$videoId-${slot.key}",
+                    accountId = accountId,
+                    videoId = videoId,
+                    platforms = platforms,
+                    epochSecond = slot.epochSecond,
+                    slotKey = slot.key,
+                )
             val conflicts = ConflictDetector.detect(existing + placed + candidate, blackouts, policy, zone)
             val candidateConflicts = conflicts.filter { candidate.id in it.involvedKeys }
             if (candidateConflicts.isNotEmpty()) {
@@ -512,7 +556,11 @@ object CalendarPlanner {
      * preserving relative spacing (the "pause the calendar for a week" move).
      * Posts before the cut are untouched.
      */
-    fun shiftFrom(posts: List<PlannedPost>, fromEpochSecond: Long, shiftSeconds: Long): List<PlannedPost> =
+    fun shiftFrom(
+        posts: List<PlannedPost>,
+        fromEpochSecond: Long,
+        shiftSeconds: Long,
+    ): List<PlannedPost> =
         posts.map { post ->
             if (post.epochSecond >= fromEpochSecond) {
                 post.copy(epochSecond = post.epochSecond + shiftSeconds, slotKey = null)
@@ -528,14 +576,15 @@ object CalendarPlanner {
         occupiedKeys: Set<String>,
         blackouts: List<BlackoutWindow>,
         accountId: String,
-    ): SlotOccurrence? = slots
-        .filter { it.epochSecond >= afterEpochSecond && it.key !in occupiedKeys }
-        .sortedBy { it.epochSecond }
-        .firstOrNull { slot ->
-            slot.platforms.none { platform ->
-                blackouts.any { it.appliesTo(accountId, platform, slot.epochSecond) }
+    ): SlotOccurrence? =
+        slots
+            .filter { it.epochSecond >= afterEpochSecond && it.key !in occupiedKeys }
+            .sortedBy { it.epochSecond }
+            .firstOrNull { slot ->
+                slot.platforms.none { platform ->
+                    blackouts.any { it.appliesTo(accountId, platform, slot.epochSecond) }
+                }
             }
-        }
 
     /** Gaps in a plan: civil dates in the window with no post for [platform]. */
     fun emptyDates(
@@ -545,10 +594,11 @@ object CalendarPlanner {
         windowEnd: CivilDate,
         zone: ZoneRules,
     ): List<CivilDate> {
-        val covered = posts
-            .filter { platform in it.platforms }
-            .map { zone.toCivil(it.epochSecond).date }
-            .toSet()
+        val covered =
+            posts
+                .filter { platform in it.platforms }
+                .map { zone.toCivil(it.epochSecond).date }
+                .toSet()
         val result = mutableListOf<CivilDate>()
         var cursor = windowStart
         while (cursor <= windowEnd) {
@@ -559,7 +609,10 @@ object CalendarPlanner {
     }
 
     /** Longest run of consecutive days with at least one post (streak). */
-    fun longestStreakDays(posts: List<PlannedPost>, zone: ZoneRules): Int {
+    fun longestStreakDays(
+        posts: List<PlannedPost>,
+        zone: ZoneRules,
+    ): Int {
         val dates = posts.map { zone.toCivil(it.epochSecond).date }.distinct().sorted()
         if (dates.isEmpty()) return 0
         var best = 1
@@ -574,8 +627,10 @@ object CalendarPlanner {
     /** Series parts must publish in order; returns out-of-order part ids. */
     fun seriesOrderViolations(posts: List<PlannedPost>): List<String> {
         val violations = mutableListOf<String>()
-        val bySeries = posts.filter { it.seriesId != null && it.seriesPart != null }
-            .groupBy { it.seriesId }
+        val bySeries =
+            posts
+                .filter { it.seriesId != null && it.seriesPart != null }
+                .groupBy { it.seriesId }
         for ((_, parts) in bySeries) {
             val byPart = parts.sortedBy { it.seriesPart }
             for ((previous, next) in byPart.zipWithNext()) {

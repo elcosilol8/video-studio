@@ -18,44 +18,79 @@ public typealias EpochMs = Long
 public typealias DurationMs = Long
 
 @JvmInline
-public value class AccountId(public val value: String) {
-    init { require(isValidId(value)) { "invalid account id" } }
+public value class AccountId(
+    public val value: String,
+) {
+    init {
+        require(isValidId(value)) { "invalid account id" }
+    }
+
     override fun toString(): String = value
 }
 
 @JvmInline
-public value class ProjectId(public val value: String) {
-    init { require(isValidId(value)) { "invalid project id" } }
+public value class ProjectId(
+    public val value: String,
+) {
+    init {
+        require(isValidId(value)) { "invalid project id" }
+    }
+
     override fun toString(): String = value
 }
 
 @JvmInline
-public value class VideoId(public val value: String) {
-    init { require(isValidId(value)) { "invalid video id" } }
+public value class VideoId(
+    public val value: String,
+) {
+    init {
+        require(isValidId(value)) { "invalid video id" }
+    }
+
     override fun toString(): String = value
 }
 
 @JvmInline
-public value class RenderJobId(public val value: String) {
-    init { require(isValidId(value)) { "invalid render job id" } }
+public value class RenderJobId(
+    public val value: String,
+) {
+    init {
+        require(isValidId(value)) { "invalid render job id" }
+    }
+
     override fun toString(): String = value
 }
 
 @JvmInline
-public value class AssetId(public val value: String) {
-    init { require(isValidId(value)) { "invalid asset id" } }
+public value class AssetId(
+    public val value: String,
+) {
+    init {
+        require(isValidId(value)) { "invalid asset id" }
+    }
+
     override fun toString(): String = value
 }
 
 @JvmInline
-public value class DeviceId(public val value: String) {
-    init { require(isValidId(value)) { "invalid device id" } }
+public value class DeviceId(
+    public val value: String,
+) {
+    init {
+        require(isValidId(value)) { "invalid device id" }
+    }
+
     override fun toString(): String = value
 }
 
 @JvmInline
-public value class OperationId(public val value: String) {
-    init { require(isValidId(value)) { "invalid operation id" } }
+public value class OperationId(
+    public val value: String,
+) {
+    init {
+        require(isValidId(value)) { "invalid operation id" }
+    }
+
     override fun toString(): String = value
 }
 
@@ -70,21 +105,22 @@ public fun isValidId(value: String): Boolean {
     return value.all { it.isLetterOrDigit() || it == '-' || it == '_' || it == '.' }
 }
 
-public fun accountIdOrNull(value: String?): AccountId? =
-    value?.takeIf(::isValidId)?.let(::AccountId)
+public fun accountIdOrNull(value: String?): AccountId? = value?.takeIf(::isValidId)?.let(::AccountId)
 
-public fun projectIdOrNull(value: String?): ProjectId? =
-    value?.takeIf(::isValidId)?.let(::ProjectId)
+public fun projectIdOrNull(value: String?): ProjectId? = value?.takeIf(::isValidId)?.let(::ProjectId)
 
-public fun videoIdOrNull(value: String?): VideoId? =
-    value?.takeIf(::isValidId)?.let(::VideoId)
+public fun videoIdOrNull(value: String?): VideoId? = value?.takeIf(::isValidId)?.let(::VideoId)
 
-public fun renderJobIdOrNull(value: String?): RenderJobId? =
-    value?.takeIf(::isValidId)?.let(::RenderJobId)
+public fun renderJobIdOrNull(value: String?): RenderJobId? = value?.takeIf(::isValidId)?.let(::RenderJobId)
 
 /** Monotonic per-device sequence used to mint deterministic local ids. */
-public data class IdSequence(public val device: DeviceId, public val next: Long) {
-    init { require(next >= 0) { "sequence must not be negative" } }
+public data class IdSequence(
+    public val device: DeviceId,
+    public val next: Long,
+) {
+    init {
+        require(next >= 0) { "sequence must not be negative" }
+    }
 
     public fun mint(prefix: String): Pair<String, IdSequence> {
         require(prefix.isNotEmpty() && prefix.all { it.isLetterOrDigit() }) { "bad prefix" }
@@ -131,32 +167,46 @@ public sealed interface AppError {
         override val retryable: Boolean = false
     }
 
-    public data class NotFound(public val what: String, public val id: String) : AppError {
+    public data class NotFound(
+        public val what: String,
+        public val id: String,
+    ) : AppError {
         override val code: String = "not_found"
         override val retryable: Boolean = false
     }
 
-    public data class Unauthorized(public val reason: String) : AppError {
+    public data class Unauthorized(
+        public val reason: String,
+    ) : AppError {
         override val code: String = "unauthorized"
         override val retryable: Boolean = false
     }
 
-    public data class Forbidden(public val action: String) : AppError {
+    public data class Forbidden(
+        public val action: String,
+    ) : AppError {
         override val code: String = "forbidden"
         override val retryable: Boolean = false
     }
 
-    public data class Conflict(public val detail: String) : AppError {
+    public data class Conflict(
+        public val detail: String,
+    ) : AppError {
         override val code: String = "conflict"
         override val retryable: Boolean = false
     }
 
-    public data class Offline(public val queued: Boolean) : AppError {
+    public data class Offline(
+        public val queued: Boolean,
+    ) : AppError {
         override val code: String = "offline"
         override val retryable: Boolean = true
     }
 
-    public data class Network(public val status: Int?, public val detail: String) : AppError {
+    public data class Network(
+        public val status: Int?,
+        public val detail: String,
+    ) : AppError {
         override val code: String = "network"
         override val retryable: Boolean =
             status == null || status == 408 || status == 429 || status >= 500
@@ -170,22 +220,32 @@ public sealed interface AppError {
         override val retryable: Boolean = false
     }
 
-    public data class QuotaExceeded(public val quota: String, public val limit: Long) : AppError {
+    public data class QuotaExceeded(
+        public val quota: String,
+        public val limit: Long,
+    ) : AppError {
         override val code: String = "quota_exceeded"
         override val retryable: Boolean = false
     }
 
-    public data class Cancelled(public val byUser: Boolean) : AppError {
+    public data class Cancelled(
+        public val byUser: Boolean,
+    ) : AppError {
         override val code: String = "cancelled"
         override val retryable: Boolean = false
     }
 
-    public data class Unsupported(public val feature: String, public val minSdk: Int) : AppError {
+    public data class Unsupported(
+        public val feature: String,
+        public val minSdk: Int,
+    ) : AppError {
         override val code: String = "unsupported"
         override val retryable: Boolean = false
     }
 
-    public data class Internal(public val detail: String) : AppError {
+    public data class Internal(
+        public val detail: String,
+    ) : AppError {
         override val code: String = "internal"
         override val retryable: Boolean = true
     }
@@ -193,29 +253,38 @@ public sealed interface AppError {
 
 /** Result type that keeps failures explicit and exhaustive. */
 public sealed interface AppResult<out T> {
-    public data class Ok<out T>(public val value: T) : AppResult<T>
-    public data class Err(public val error: AppError) : AppResult<Nothing>
+    public data class Ok<out T>(
+        public val value: T,
+    ) : AppResult<T>
+
+    public data class Err(
+        public val error: AppError,
+    ) : AppResult<Nothing>
 
     public val isOk: Boolean get() = this is Ok
     public val isErr: Boolean get() = this is Err
 
     public fun valueOrNull(): T? = (this as? Ok)?.value
+
     public fun errorOrNull(): AppError? = (this as? Err)?.error
 
-    public fun <R> map(transform: (T) -> R): AppResult<R> = when (this) {
-        is Ok -> Ok(transform(value))
-        is Err -> this
-    }
+    public fun <R> map(transform: (T) -> R): AppResult<R> =
+        when (this) {
+            is Ok -> Ok(transform(value))
+            is Err -> this
+        }
 
-    public fun <R> flatMap(transform: (T) -> AppResult<R>): AppResult<R> = when (this) {
-        is Ok -> transform(value)
-        is Err -> this
-    }
+    public fun <R> flatMap(transform: (T) -> AppResult<R>): AppResult<R> =
+        when (this) {
+            is Ok -> transform(value)
+            is Err -> this
+        }
 
-    public fun mapError(transform: (AppError) -> AppError): AppResult<T> = when (this) {
-        is Ok -> this
-        is Err -> Err(transform(error))
-    }
+    public fun mapError(transform: (AppError) -> AppError): AppResult<T> =
+        when (this) {
+            is Ok -> this
+            is Err -> Err(transform(error))
+        }
 
     public fun onOk(action: (T) -> Unit): AppResult<T> {
         if (this is Ok) action(value)
@@ -233,12 +302,14 @@ public sealed interface AppResult<out T> {
  * the covariant interface it is inherited by `Err : AppResult<Nothing>`,
  * whose bridge method casts the fallback result to Void at runtime.
  */
-public fun <T> AppResult<T>.getOrElse(fallback: (AppError) -> T): T = when (this) {
-    is AppResult.Ok -> value
-    is AppResult.Err -> fallback(error)
-}
+public fun <T> AppResult<T>.getOrElse(fallback: (AppError) -> T): T =
+    when (this) {
+        is AppResult.Ok -> value
+        is AppResult.Err -> fallback(error)
+    }
 
 public fun <T> ok(value: T): AppResult<T> = AppResult.Ok(value)
+
 public fun <T> err(error: AppError): AppResult<T> = AppResult.Err(error)
 
 public fun <T> List<AppResult<T>>.collect(): AppResult<List<T>> {
@@ -253,7 +324,9 @@ public fun <T> List<AppResult<T>>.collect(): AppResult<List<T>> {
 }
 
 /** Seeded deterministic RNG (SplitMix64). Same seed, same stream, everywhere. */
-public class SeededRng(seed: Long) {
+public class SeededRng(
+    seed: Long,
+) {
     private var state: Long = seed
 
     public fun nextLong(): Long {
@@ -288,13 +361,18 @@ public class SeededRng(seed: Long) {
         val copy = items.toMutableList()
         for (i in copy.lastIndex downTo 1) {
             val j = nextInt(i + 1)
-            val tmp = copy[i]; copy[i] = copy[j]; copy[j] = tmp
+            val tmp = copy[i]
+            copy[i] = copy[j]
+            copy[j] = tmp
         }
         return copy
     }
 
     /** Deterministic jitter in [-fraction, +fraction] of [base]. */
-    public fun jitter(base: Long, fraction: Double): Long {
+    public fun jitter(
+        base: Long,
+        fraction: Double,
+    ): Long {
         require(fraction in 0.0..1.0) { "fraction out of range" }
         val span = (base * fraction).toLong()
         if (span == 0L) return base
@@ -325,7 +403,10 @@ public data class BackoffPolicy(
     }
 
     /** Delay before retry number [attempt] (1-based: first retry is attempt 1). */
-    public fun delayMs(attempt: Int, rng: SeededRng): Long {
+    public fun delayMs(
+        attempt: Int,
+        rng: SeededRng,
+    ): Long {
         require(attempt >= 1) { "attempt is 1-based" }
         var raw = baseMs.toDouble()
         repeat(attempt - 1) { raw *= factor }
@@ -333,8 +414,10 @@ public data class BackoffPolicy(
         return rng.jitter(capped, jitterFraction).coerceAtLeast(0)
     }
 
-    public fun shouldRetry(attempt: Int, error: AppError): Boolean =
-        error.retryable && attempt < maxAttempts
+    public fun shouldRetry(
+        attempt: Int,
+        error: AppError,
+    ): Boolean = error.retryable && attempt < maxAttempts
 
     public companion object {
         public val SYNC: BackoffPolicy = BackoffPolicy(baseMs = 2_000, maxMs = 15 * 60_000, maxAttempts = 10)
@@ -371,41 +454,66 @@ public object Bytes {
     }
 
     /** Estimated bytes for [seconds] of video at [bitsPerSecond]. */
-    public fun forBitrate(bitsPerSecond: Long, seconds: Double): Long {
+    public fun forBitrate(
+        bitsPerSecond: Long,
+        seconds: Double,
+    ): Long {
         require(bitsPerSecond >= 0 && seconds >= 0) { "negative input" }
         return (bitsPerSecond * seconds / 8.0).toLong()
     }
 }
 
 /** A half-open time interval [startMs, endMs). */
-public data class TimeWindow(public val startMs: EpochMs, public val endMs: EpochMs) {
-    init { require(endMs >= startMs) { "window ends before it starts" } }
+public data class TimeWindow(
+    public val startMs: EpochMs,
+    public val endMs: EpochMs,
+) {
+    init {
+        require(endMs >= startMs) { "window ends before it starts" }
+    }
+
     public val durationMs: Long get() = endMs - startMs
+
     public fun contains(atMs: EpochMs): Boolean = atMs in startMs until endMs
-    public fun overlaps(other: TimeWindow): Boolean =
-        startMs < other.endMs && other.startMs < endMs
+
+    public fun overlaps(other: TimeWindow): Boolean = startMs < other.endMs && other.startMs < endMs
+
     public fun intersect(other: TimeWindow): TimeWindow? {
         val s = maxOf(startMs, other.startMs)
         val e = minOf(endMs, other.endMs)
         return if (e > s) TimeWindow(s, e) else null
     }
+
     public fun shiftBy(deltaMs: Long): TimeWindow = TimeWindow(startMs + deltaMs, endMs + deltaMs)
 }
 
 /** Clamps a progress fraction into [0,1] and formats it for notifications/UI. */
-public data class Progress(public val fraction: Double) {
-    init { require(!fraction.isNaN()) { "progress is NaN" } }
+public data class Progress(
+    public val fraction: Double,
+) {
+    init {
+        require(!fraction.isNaN()) { "progress is NaN" }
+    }
+
     public val clamped: Double get() = fraction.coerceIn(0.0, 1.0)
     public val percent: Int get() = (clamped * 100).toInt()
     public val isComplete: Boolean get() = clamped >= 1.0
+
     public fun label(): String = "$percent%"
 
     public companion object {
         public val ZERO: Progress = Progress(0.0)
         public val DONE: Progress = Progress(1.0)
-        public fun of(done: Long, total: Long): Progress =
-            if (total <= 0) ZERO else Progress(done.toDouble() / total.toDouble())
-        public fun of(done: Int, total: Int): Progress = of(done.toLong(), total.toLong())
+
+        public fun of(
+            done: Long,
+            total: Long,
+        ): Progress = if (total <= 0) ZERO else Progress(done.toDouble() / total.toDouble())
+
+        public fun of(
+            done: Int,
+            total: Int,
+        ): Progress = of(done.toLong(), total.toLong())
     }
 }
 
@@ -413,7 +521,9 @@ public data class Progress(public val fraction: Double) {
  * Weighted progress over named phases (e.g. render: prepare/frames/encode).
  * Phase weights need not sum to 1; they are normalised.
  */
-public class WeightedProgress(phases: List<Pair<String, Double>>) {
+public class WeightedProgress(
+    phases: List<Pair<String, Double>>,
+) {
     private val weights: List<Pair<String, Double>>
     private val values = LinkedHashMap<String, Double>()
 
@@ -426,21 +536,25 @@ public class WeightedProgress(phases: List<Pair<String, Double>>) {
         weights.forEach { values[it.first] = 0.0 }
     }
 
-    public fun set(phase: String, fraction: Double) {
+    public fun set(
+        phase: String,
+        fraction: Double,
+    ) {
         require(values.containsKey(phase)) { "unknown phase $phase" }
         values[phase] = fraction.coerceIn(0.0, 1.0)
     }
 
     public fun phaseFraction(phase: String): Double = values[phase] ?: 0.0
 
-    public fun overall(): Progress =
-        Progress(weights.sumOf { (name, weight) -> weight * (values[name] ?: 0.0) })
+    public fun overall(): Progress = Progress(weights.sumOf { (name, weight) -> weight * (values[name] ?: 0.0) })
 
     public fun currentPhase(): String =
         weights.firstOrNull { (name, _) -> (values[name] ?: 0.0) < 1.0 }?.first
             ?: weights.last().first
 
-    public fun reset() { values.keys.forEach { values[it] = 0.0 } }
+    public fun reset() {
+        values.keys.forEach { values[it] = 0.0 }
+    }
 }
 
 /** Semantic version with the comparison rules the update checker needs. */
@@ -465,10 +579,10 @@ public data class SemVer(
     }
 
     public fun isNewerThan(other: SemVer): Boolean = this > other
+
     public fun sameMajorAs(other: SemVer): Boolean = major == other.major
 
-    override fun toString(): String =
-        if (preRelease.isEmpty()) "$major.$minor.$patch" else "$major.$minor.$patch-$preRelease"
+    override fun toString(): String = if (preRelease.isEmpty()) "$major.$minor.$patch" else "$major.$minor.$patch-$preRelease"
 
     public companion object {
         public fun parse(text: String): SemVer? {
@@ -515,7 +629,10 @@ public object UrlCodec {
                     bytes += ((hi shl 4) or lo).toByte()
                     i += 3
                 }
-                '+' -> { bytes += ' '.code.toByte(); i++ }
+                '+' -> {
+                    bytes += ' '.code.toByte()
+                    i++
+                }
                 else -> {
                     // Re-encode the char so multi-byte input round-trips.
                     ch.toString().encodeToByteArray().forEach { bytes += it }
@@ -540,8 +657,7 @@ public object UrlCodec {
         return out
     }
 
-    public fun buildQuery(params: Map<String, String>): String =
-        params.entries.joinToString("&") { (k, v) -> "${encode(k)}=${encode(v)}" }
+    public fun buildQuery(params: Map<String, String>): String = params.entries.joinToString("&") { (k, v) -> "${encode(k)}=${encode(v)}" }
 }
 
 /** FNV-1a 64-bit hash: stable across processes, used for cache keys/dedup. */
@@ -554,30 +670,34 @@ public fun stableHash(text: String): Long {
     return hash
 }
 
-public fun stableHashHex(text: String): String =
-    stableHash(text).toULong().toString(16).padStart(16, '0')
+public fun stableHashHex(text: String): String = stableHash(text).toULong().toString(16).padStart(16, '0')
 
 /** Escapes a value for the line-based saved-state codec (see LifecycleRestore). */
 public object LineCodec {
-    public fun escape(value: String): String = buildString {
-        for (ch in value) {
-            when (ch) {
-                '\\' -> append("\\\\")
-                '\n' -> append("\\n")
-                '\r' -> append("\\r")
-                '\t' -> append("\\t")
-                '=' -> append("\\=")
-                else -> append(ch)
+    public fun escape(value: String): String =
+        buildString {
+            for (ch in value) {
+                when (ch) {
+                    '\\' -> append("\\\\")
+                    '\n' -> append("\\n")
+                    '\r' -> append("\\r")
+                    '\t' -> append("\\t")
+                    '=' -> append("\\=")
+                    else -> append(ch)
+                }
             }
         }
-    }
 
     public fun unescape(value: String): String? {
         val out = StringBuilder()
         var i = 0
         while (i < value.length) {
             val ch = value[i]
-            if (ch != '\\') { out.append(ch); i++; continue }
+            if (ch != '\\') {
+                out.append(ch)
+                i++
+                continue
+            }
             if (i + 1 >= value.length) return null
             when (value[i + 1]) {
                 '\\' -> out.append('\\')
@@ -593,8 +713,7 @@ public object LineCodec {
     }
 
     /** Serialises ordered key/value pairs as `key=value` lines. */
-    public fun encodeMap(map: Map<String, String>): String =
-        map.entries.joinToString("\n") { (k, v) -> "${escape(k)}=${escape(v)}" }
+    public fun encodeMap(map: Map<String, String>): String = map.entries.joinToString("\n") { (k, v) -> "${escape(k)}=${escape(v)}" }
 
     public fun decodeMap(text: String): Map<String, String>? {
         if (text.isEmpty()) return emptyMap()

@@ -23,8 +23,10 @@ data class EchoParams(
         require(decay in 0.0..1.0) { "decay must be in 0..1" }
         require(startOpacity in 0.0..1.0) { "startOpacity must be in 0..1" }
     }
+
     /** Opacity weight of the k-th echo (0 = current frame). */
     fun weight(k: Int): Double = startOpacity * decay.pow(k)
+
     /** Total temporal span covered, in frames. */
     val spanFrames: Int get() = echoCount * spacingFrames
 }
@@ -39,9 +41,12 @@ data class EchoParams(
  * [dependencies].
  */
 object Echo {
-
     /** Frame indices echo at [frame] depends on, current first. */
-    fun dependencies(frame: Int, params: EchoParams, direction: Int = -1): List<Int> {
+    fun dependencies(
+        frame: Int,
+        params: EchoParams,
+        direction: Int = -1,
+    ): List<Int> {
         require(direction == -1 || direction == 1) { "direction must be -1 or 1" }
         return (0..params.echoCount).map { k -> frame + direction * k * params.spacingFrames }
     }
@@ -51,7 +56,10 @@ object Echo {
      * frames at timeline edges should simply be omitted by the caller.
      * All frames must have equal pixel counts.
      */
-    fun combine(frames: List<Array<Rgba>>, params: EchoParams): Array<Rgba> {
+    fun combine(
+        frames: List<Array<Rgba>>,
+        params: EchoParams,
+    ): Array<Rgba> {
         require(frames.isNotEmpty()) { "at least the current frame is required" }
         val size = frames.first().size
         require(frames.all { it.size == size }) { "frame sizes differ" }
@@ -62,27 +70,45 @@ object Echo {
     }
 
     /** Combines one pixel across echo copies, current first. */
-    fun combinePixel(copies: List<Rgba>, params: EchoParams): Rgba {
+    fun combinePixel(
+        copies: List<Rgba>,
+        params: EchoParams,
+    ): Rgba {
         require(copies.isNotEmpty()) { "no copies" }
         return when (params.operator) {
             EchoOperator.ADD -> {
-                var r = 0f; var g = 0f; var b = 0f; var a = 0f
+                var r = 0f
+                var g = 0f
+                var b = 0f
+                var a = 0f
                 for ((k, copy) in copies.withIndex()) {
                     val w = params.weight(k).toFloat()
-                    r += copy.r * w; g += copy.g * w; b += copy.b * w; a += copy.a * w
+                    r += copy.r * w
+                    g += copy.g * w
+                    b += copy.b * w
+                    a += copy.a * w
                 }
                 Rgba(r, g, b, min(1f, a))
             }
-            EchoOperator.MAXIMUM -> Rgba(
-                copies.maxOf { it.r }, copies.maxOf { it.g },
-                copies.maxOf { it.b }, copies.maxOf { it.a },
-            )
-            EchoOperator.MINIMUM -> Rgba(
-                copies.minOf { it.r }, copies.minOf { it.g },
-                copies.minOf { it.b }, copies.minOf { it.a },
-            )
+            EchoOperator.MAXIMUM ->
+                Rgba(
+                    copies.maxOf { it.r },
+                    copies.maxOf { it.g },
+                    copies.maxOf { it.b },
+                    copies.maxOf { it.a },
+                )
+            EchoOperator.MINIMUM ->
+                Rgba(
+                    copies.minOf { it.r },
+                    copies.minOf { it.g },
+                    copies.minOf { it.b },
+                    copies.minOf { it.a },
+                )
             EchoOperator.SCREEN -> {
-                var r = 0f; var g = 0f; var b = 0f; var a = 0f
+                var r = 0f
+                var g = 0f
+                var b = 0f
+                var a = 0f
                 for ((k, copy) in copies.withIndex()) {
                     val w = params.weight(k).toFloat()
                     r = 1f - (1f - r) * (1f - copy.r * w)
@@ -94,24 +120,38 @@ object Echo {
             }
             EchoOperator.AVERAGE -> {
                 var totalWeight = 0.0
-                var r = 0.0; var g = 0.0; var b = 0.0; var a = 0.0
+                var r = 0.0
+                var g = 0.0
+                var b = 0.0
+                var a = 0.0
                 for ((k, copy) in copies.withIndex()) {
                     val w = params.weight(k)
                     totalWeight += w
-                    r += copy.r * w; g += copy.g * w; b += copy.b * w; a += copy.a * w
+                    r += copy.r * w
+                    g += copy.g * w
+                    b += copy.b * w
+                    a += copy.a * w
                 }
-                if (totalWeight == 0.0) copies.first()
-                else Rgba(
-                    (r / totalWeight).toFloat(), (g / totalWeight).toFloat(),
-                    (b / totalWeight).toFloat(), (a / totalWeight).toFloat(),
-                )
+                if (totalWeight == 0.0) {
+                    copies.first()
+                } else {
+                    Rgba(
+                        (r / totalWeight).toFloat(),
+                        (g / totalWeight).toFloat(),
+                        (b / totalWeight).toFloat(),
+                        (a / totalWeight).toFloat(),
+                    )
+                }
             }
             EchoOperator.COMPOSITE_BEHIND, EchoOperator.COMPOSITE_IN_FRONT -> {
                 // Composite oldest-to-newest (behind) or newest-to-oldest
                 // (in front) with decayed alpha: classic motion trail.
-                val order = if (params.operator == EchoOperator.COMPOSITE_BEHIND) {
-                    copies.indices.reversed()
-                } else copies.indices
+                val order =
+                    if (params.operator == EchoOperator.COMPOSITE_BEHIND) {
+                        copies.indices.reversed()
+                    } else {
+                        copies.indices
+                    }
                 var result = Rgba.TRANSPARENT
                 for (k in order) {
                     val copy = copies[k]
@@ -123,11 +163,17 @@ object Echo {
         }
     }
 
-    private fun sourceOver(backdrop: Rgba, source: Rgba): Rgba {
+    private fun sourceOver(
+        backdrop: Rgba,
+        source: Rgba,
+    ): Rgba {
         val outA = source.a + backdrop.a * (1f - source.a)
         if (outA == 0f) return Rgba.TRANSPARENT
-        fun channel(cb: Float, cs: Float): Float =
-            (cs * source.a + cb * backdrop.a * (1f - source.a)) / outA
+
+        fun channel(
+            cb: Float,
+            cs: Float,
+        ): Float = (cs * source.a + cb * backdrop.a * (1f - source.a)) / outA
         return Rgba(channel(backdrop.r, source.r), channel(backdrop.g, source.g), channel(backdrop.b, source.b), outA)
     }
 
@@ -153,7 +199,11 @@ object Echo {
      * Strobe / time-slice selection: picks which source frame each output
      * frame shows when [holdFrames] > 1 (posterised motion), with phase.
      */
-    fun strobeSourceFrame(frame: Int, holdFrames: Int, phase: Int = 0): Int {
+    fun strobeSourceFrame(
+        frame: Int,
+        holdFrames: Int,
+        phase: Int = 0,
+    ): Int {
         require(holdFrames >= 1) { "holdFrames must be >= 1" }
         val shifted = frame - phase
         return phase + (shifted / holdFrames) * holdFrames +
@@ -166,7 +216,11 @@ object Echo {
      * (180 = half the interval exposed). Returns (indexA, weightA, indexB, weightB)
      * samples to accumulate for motion blur.
      */
-    fun shutterSamples(tFrames: Double, shutterAngleDeg: Double, samples: Int): List<Pair<Double, Double>> {
+    fun shutterSamples(
+        tFrames: Double,
+        shutterAngleDeg: Double,
+        samples: Int,
+    ): List<Pair<Double, Double>> {
         require(samples >= 1) { "samples must be >= 1" }
         require(shutterAngleDeg in 0.0..360.0) { "shutter angle out of range" }
         if (samples == 1 || shutterAngleDeg == 0.0) return listOf(tFrames to 1.0)
@@ -186,25 +240,34 @@ object Echo {
         val totalWeight = samples.sumOf { it.second }
         require(totalWeight > 0.0) { "weights must sum positive" }
         return Array(size) { pixel ->
-            var r = 0.0; var g = 0.0; var b = 0.0; var a = 0.0
+            var r = 0.0
+            var g = 0.0
+            var b = 0.0
+            var a = 0.0
             for ((frame, weight) in samples) {
                 val color = frame[pixel]
-                r += color.r * weight; g += color.g * weight
-                b += color.b * weight; a += color.a * weight
+                r += color.r * weight
+                g += color.g * weight
+                b += color.b * weight
+                a += color.a * weight
             }
             Rgba(
-                (r / totalWeight).toFloat(), (g / totalWeight).toFloat(),
-                (b / totalWeight).toFloat(), (a / totalWeight).toFloat(),
+                (r / totalWeight).toFloat(),
+                (g / totalWeight).toFloat(),
+                (b / totalWeight).toFloat(),
+                (a / totalWeight).toFloat(),
             )
         }
     }
 
     /** Peak trail brightness factor for ADD echo (for exposure planning). */
-    fun peakGain(params: EchoParams): Double =
-        (0..params.echoCount).sumOf { params.weight(it) }
+    fun peakGain(params: EchoParams): Double = (0..params.echoCount).sumOf { params.weight(it) }
 
     /** Echo count needed for the trail to decay below [threshold]. */
-    fun echoesToDecay(decay: Double, threshold: Double = 0.01): Int {
+    fun echoesToDecay(
+        decay: Double,
+        threshold: Double = 0.01,
+    ): Int {
         require(decay in 0.0..1.0 && threshold > 0.0) { "bad decay/threshold" }
         if (decay >= 1.0) return Int.MAX_VALUE
         if (decay == 0.0) return 1

@@ -1,6 +1,5 @@
 package com.rotalex.videostudio.core.engine.platform
 
-
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.acos
@@ -8,7 +7,6 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
-import kotlin.math.sqrt
 
 /**
  * Number 102 — character rig: 2D skeleton, forward/inverse kinematics,
@@ -32,34 +30,54 @@ public data class Vec2(
     public val y: Double,
 ) {
     public operator fun plus(other: Vec2): Vec2 = Vec2(x + other.x, y + other.y)
+
     public operator fun minus(other: Vec2): Vec2 = Vec2(x - other.x, y - other.y)
+
     public operator fun times(scale: Double): Vec2 = Vec2(x * scale, y * scale)
+
     public operator fun div(scale: Double): Vec2 {
         platformRequire(scale != 0.0, "vec.div_zero", "division by zero")
         return Vec2(x / scale, y / scale)
     }
+
     public fun length(): Double = hypot(x, y)
+
     public fun lengthSquared(): Double = x * x + y * y
+
     public fun normalized(): Vec2 {
         val length = length()
         return if (length < 1e-12) ZERO else this / length
     }
+
     public fun dot(other: Vec2): Double = x * other.x + y * other.y
+
     public fun cross(other: Vec2): Double = x * other.y - y * other.x
+
     public fun angleDegrees(): Double = atan2(y, x) * 180.0 / PI
+
     public fun rotated(degrees: Double): Vec2 {
         val radians = degrees * PI / 180.0
         val c = cos(radians)
         val s = sin(radians)
         return Vec2(x * c - y * s, x * s + y * c)
     }
+
     public fun distanceTo(other: Vec2): Double = (this - other).length()
-    public fun lerpTo(other: Vec2, t: Double): Vec2 = Vec2(lerp(x, other.x, t), lerp(y, other.y, t))
+
+    public fun lerpTo(
+        other: Vec2,
+        t: Double,
+    ): Vec2 = Vec2(lerp(x, other.x, t), lerp(y, other.y, t))
+
     public fun perpendicular(): Vec2 = Vec2(-y, x)
 
     public companion object {
         public val ZERO: Vec2 = Vec2(0.0, 0.0)
-        public fun fromAngleDegrees(degrees: Double, length: Double): Vec2 {
+
+        public fun fromAngleDegrees(
+            degrees: Double,
+            length: Double,
+        ): Vec2 {
             val radians = degrees * PI / 180.0
             return Vec2(cos(radians) * length, sin(radians) * length)
         }
@@ -75,15 +93,25 @@ public fun normalizeAngleDegrees(degrees: Double): Double {
 }
 
 /** Shortest signed rotation from [fromDegrees] to [toDegrees], in (-180, 180]. */
-public fun angleDeltaDegrees(fromDegrees: Double, toDegrees: Double): Double =
-    normalizeAngleDegrees(toDegrees - fromDegrees)
+public fun angleDeltaDegrees(
+    fromDegrees: Double,
+    toDegrees: Double,
+): Double = normalizeAngleDegrees(toDegrees - fromDegrees)
 
 /** Interpolates angles along the shortest arc. */
-public fun lerpAngleDegrees(fromDegrees: Double, toDegrees: Double, t: Double): Double =
-    normalizeAngleDegrees(fromDegrees + angleDeltaDegrees(fromDegrees, toDegrees) * clamp01(t))
+public fun lerpAngleDegrees(
+    fromDegrees: Double,
+    toDegrees: Double,
+    t: Double,
+): Double = normalizeAngleDegrees(fromDegrees + angleDeltaDegrees(fromDegrees, toDegrees) * clamp01(t))
 
 /** Clamps [degrees] relative to [restDegrees] within [minOffset, maxOffset]. */
-public fun clampJointAngle(degrees: Double, restDegrees: Double, minOffset: Double, maxOffset: Double): Double {
+public fun clampJointAngle(
+    degrees: Double,
+    restDegrees: Double,
+    minOffset: Double,
+    maxOffset: Double,
+): Double {
     platformRequire(minOffset <= maxOffset, "joint.limits", "min offset above max offset")
     val offset = angleDeltaDegrees(restDegrees, degrees)
     return normalizeAngleDegrees(restDegrees + clampDouble(offset, minOffset, maxOffset))
@@ -106,8 +134,7 @@ public data class Bone(
         platformRequire(stiffness in 0.0..1.0, "bone.stiffness", "stiffness must be 0..1")
     }
 
-    public fun clampAngle(degrees: Double): Double =
-        clampJointAngle(degrees, restAngleDegrees, minOffsetDegrees, maxOffsetDegrees)
+    public fun clampAngle(degrees: Double): Double = clampJointAngle(degrees, restAngleDegrees, minOffsetDegrees, maxOffsetDegrees)
 }
 
 /** A skeleton: bones in parent-before-child order, validated as a tree. */
@@ -131,10 +158,12 @@ public class Skeleton(
         platformRequire(bones.count { it.parentId == null } == 1, "skeleton.root", "skeleton needs exactly one root bone")
     }
 
-    public fun bone(id: String): Bone =
-        byId[id] ?: throw PlatformException("skeleton.unknown_bone", "unknown bone '$id'")
+    public fun bone(id: String): Bone = byId[id] ?: throw PlatformException("skeleton.unknown_bone", "unknown bone '$id'")
+
     public fun find(id: String): Bone? = byId[id]
+
     public fun childrenOf(id: String): List<Bone> = bones.filter { it.parentId == id }
+
     public fun root(): Bone = bones.first { it.parentId == null }
 
     /** Depth of a bone (root = 0). */
@@ -169,8 +198,12 @@ public data class Pose(
     public val rootOffset: Vec2 = Vec2.ZERO,
 ) {
     public fun angleOf(bone: Bone): Double = anglesDegrees[bone.id] ?: bone.restAngleDegrees
-    public fun withAngle(boneId: String, degrees: Double): Pose =
-        copy(anglesDegrees = anglesDegrees + (boneId to degrees))
+
+    public fun withAngle(
+        boneId: String,
+        degrees: Double,
+    ): Pose = copy(anglesDegrees = anglesDegrees + (boneId to degrees))
+
     public fun withoutBone(boneId: String): Pose = copy(anglesDegrees = anglesDegrees - boneId)
 }
 
@@ -182,6 +215,7 @@ public data class BoneTransform(
     public val worldAngleDegrees: Double,
 ) {
     public fun midpoint(): Vec2 = start.lerpTo(end, 0.5)
+
     public fun pointAt(t: Double): Vec2 = start.lerpTo(end, clamp01(t))
 }
 
@@ -190,16 +224,22 @@ public data class BoneTransform(
  * angle) unless a bone has no parent; joint limits are enforced by clamping
  * each local angle against its rest offset before composing.
  */
-public fun forwardKinematics(skeleton: Skeleton, pose: Pose): Map<String, BoneTransform> {
+public fun forwardKinematics(
+    skeleton: Skeleton,
+    pose: Pose,
+): Map<String, BoneTransform> {
     val transforms = LinkedHashMap<String, BoneTransform>()
     for (bone in skeleton.bones) {
         val localAngle = bone.clampAngle(pose.angleOf(bone))
         val parent = bone.parentId?.let { transforms.getValue(it) }
-        val worldAngle = if (parent == null) {
-            localAngle
-        } else {
-            normalizeAngleDegrees(parent.worldAngleDegrees + angleDeltaDegrees(bone.restAngleDegrees, localAngle) + restRelativeOffset(skeleton, bone))
-        }
+        val worldAngle =
+            if (parent == null) {
+                localAngle
+            } else {
+                normalizeAngleDegrees(
+                    parent.worldAngleDegrees + angleDeltaDegrees(bone.restAngleDegrees, localAngle) + restRelativeOffset(skeleton, bone),
+                )
+            }
         val start = parent?.end ?: (skeleton.rootPosition + pose.rootOffset)
         val end = start + Vec2.fromAngleDegrees(worldAngle, bone.length)
         transforms[bone.id] = BoneTransform(bone.id, start, end, worldAngle)
@@ -207,14 +247,20 @@ public fun forwardKinematics(skeleton: Skeleton, pose: Pose): Map<String, BoneTr
     return transforms
 }
 
-private fun restRelativeOffset(skeleton: Skeleton, bone: Bone): Double {
+private fun restRelativeOffset(
+    skeleton: Skeleton,
+    bone: Bone,
+): Double {
     val parent = bone.parentId?.let { skeleton.bone(it) } ?: return 0.0
     return angleDeltaDegrees(parent.restAngleDegrees, bone.restAngleDegrees)
 }
 
 /** World position of a bone tip under [pose]. */
-public fun jointPosition(skeleton: Skeleton, pose: Pose, boneId: String): Vec2 =
-    forwardKinematics(skeleton, pose).getValue(boneId).end
+public fun jointPosition(
+    skeleton: Skeleton,
+    pose: Pose,
+    boneId: String,
+): Vec2 = forwardKinematics(skeleton, pose).getValue(boneId).end
 
 /** Bounding box of all bone endpoints under [pose]. */
 public data class Bounds2(
@@ -224,17 +270,22 @@ public data class Bounds2(
     public val width: Double get() = max.x - min.x
     public val height: Double get() = max.y - min.y
     public val center: Vec2 get() = Vec2((min.x + max.x) / 2, (min.y + max.y) / 2)
-    public fun contains(point: Vec2): Boolean =
-        point.x in min.x..max.x && point.y in min.y..max.y
-    public fun expandedBy(margin: Double): Bounds2 =
-        Bounds2(Vec2(min.x - margin, min.y - margin), Vec2(max.x + margin, max.y + margin))
-    public fun union(other: Bounds2): Bounds2 = Bounds2(
-        Vec2(minOf(min.x, other.min.x), minOf(min.y, other.min.y)),
-        Vec2(maxOf(max.x, other.max.x), maxOf(max.y, other.max.y)),
-    )
+
+    public fun contains(point: Vec2): Boolean = point.x in min.x..max.x && point.y in min.y..max.y
+
+    public fun expandedBy(margin: Double): Bounds2 = Bounds2(Vec2(min.x - margin, min.y - margin), Vec2(max.x + margin, max.y + margin))
+
+    public fun union(other: Bounds2): Bounds2 =
+        Bounds2(
+            Vec2(minOf(min.x, other.min.x), minOf(min.y, other.min.y)),
+            Vec2(maxOf(max.x, other.max.x), maxOf(max.y, other.max.y)),
+        )
 }
 
-public fun poseBounds(skeleton: Skeleton, pose: Pose): Bounds2 {
+public fun poseBounds(
+    skeleton: Skeleton,
+    pose: Pose,
+): Bounds2 {
     val transforms = forwardKinematics(skeleton, pose).values
     val points = transforms.flatMap { listOf(it.start, it.end) }
     return Bounds2(
@@ -274,17 +325,21 @@ public fun solveTwoBoneIk(
     val minReach = abs(firstLength - secondLength)
     val clampedDistance = clampDouble(distance, minReach + 1e-9, maxReach - 1e-9)
     val targetAngle = if (distance < 1e-12) 0.0 else toTarget.angleDegrees()
-    val cosElbow = clampDouble(
-        (firstLength * firstLength + secondLength * secondLength - clampedDistance * clampedDistance) /
-            (2 * firstLength * secondLength),
-        -1.0, 1.0,
-    )
+    val cosElbow =
+        clampDouble(
+            (firstLength * firstLength + secondLength * secondLength - clampedDistance * clampedDistance) /
+                (2 * firstLength * secondLength),
+            -1.0,
+            1.0,
+        )
     val elbowInterior = acos(cosElbow) * 180.0 / PI
-    val cosShoulder = clampDouble(
-        (firstLength * firstLength + clampedDistance * clampedDistance - secondLength * secondLength) /
-            (2 * firstLength * clampedDistance),
-        -1.0, 1.0,
-    )
+    val cosShoulder =
+        clampDouble(
+            (firstLength * firstLength + clampedDistance * clampedDistance - secondLength * secondLength) /
+                (2 * firstLength * clampedDistance),
+            -1.0,
+            1.0,
+        )
     val shoulderOffset = acos(cosShoulder) * 180.0 / PI
     val firstAngle = normalizeAngleDegrees(targetAngle + bendSign * shoulderOffset)
     val elbowPoint = origin + Vec2.fromAngleDegrees(firstAngle, firstLength)
@@ -344,17 +399,22 @@ public fun solveFabrik(
 }
 
 /** Blends two poses bone by bone along the shortest arc. */
-public fun blendPoses(a: Pose, b: Pose, t: Double): Pose {
+public fun blendPoses(
+    a: Pose,
+    b: Pose,
+    t: Double,
+): Pose {
     val ids = a.anglesDegrees.keys + b.anglesDegrees.keys
     val blended = HashMap<String, Double>()
     for (id in ids) {
         val from = a.anglesDegrees[id]
         val to = b.anglesDegrees[id]
-        blended[id] = when {
-            from != null && to != null -> lerpAngleDegrees(from, to, t)
-            from != null -> from
-            else -> to!!
-        }
+        blended[id] =
+            when {
+                from != null && to != null -> lerpAngleDegrees(from, to, t)
+                from != null -> from
+                else -> to!!
+            }
     }
     return Pose(blended, a.rootOffset.lerpTo(b.rootOffset, t))
 }
@@ -376,7 +436,10 @@ public fun blendPosesWeighted(poses: List<Pair<Pose, Double>>): Pose {
 }
 
 /** Mirrors a pose left-right using a bone id mapping (left-arm <-> right-arm). */
-public fun mirrorPose(pose: Pose, mirrorMap: Map<String, String>): Pose {
+public fun mirrorPose(
+    pose: Pose,
+    mirrorMap: Map<String, String>,
+): Pose {
     val mirrored = HashMap<String, Double>()
     for ((id, angle) in pose.anglesDegrees) {
         val targetId = mirrorMap[id] ?: id
@@ -387,7 +450,14 @@ public fun mirrorPose(pose: Pose, mirrorMap: Map<String, String>): Pose {
 
 /** Easing curves for keyframe interpolation. */
 public enum class Easing {
-    LINEAR, EASE_IN, EASE_OUT, EASE_IN_OUT, EASE_OUT_BACK, EASE_OUT_BOUNCE, STEP;
+    LINEAR,
+    EASE_IN,
+    EASE_OUT,
+    EASE_IN_OUT,
+    EASE_OUT_BACK,
+    EASE_OUT_BOUNCE,
+    STEP,
+    ;
 
     public fun apply(t: Double): Double {
         val x = clamp01(t)
@@ -412,9 +482,18 @@ private fun easeOutBounce(x: Double): Double {
     val d1 = 2.75
     return when {
         x < 1.0 / d1 -> n1 * x * x
-        x < 2.0 / d1 -> { val y = x - 1.5 / d1; n1 * y * y + 0.75 }
-        x < 2.5 / d1 -> { val y = x - 2.25 / d1; n1 * y * y + 0.9375 }
-        else -> { val y = x - 2.625 / d1; n1 * y * y + 0.984375 }
+        x < 2.0 / d1 -> {
+            val y = x - 1.5 / d1
+            n1 * y * y + 0.75
+        }
+        x < 2.5 / d1 -> {
+            val y = x - 2.25 / d1
+            n1 * y * y + 0.9375
+        }
+        else -> {
+            val y = x - 2.625 / d1
+            n1 * y * y + 0.984375
+        }
     }
 }
 
@@ -533,7 +612,10 @@ public class SpringJoint(
     }
 
     /** Advances the spring toward [target] by [dtSeconds] (semi-implicit Euler). */
-    public fun step(target: Double, dtSeconds: Double): Double {
+    public fun step(
+        target: Double,
+        dtSeconds: Double,
+    ): Double {
         platformRequire(dtSeconds > 0 && dtSeconds <= 0.1, "spring.dt", "dt must be in (0, 0.1] for stability")
         val acceleration = stiffness * (target - value) - damping * velocity
         velocity += acceleration * dtSeconds
@@ -542,15 +624,19 @@ public class SpringJoint(
     }
 
     public fun current(): Double = value
+
     public fun currentVelocity(): Double = velocity
+
     public fun reset(value: Double = 0.0) {
         this.value = value
         velocity = 0.0
     }
 
     /** True when the spring has effectively settled at [target]. */
-    public fun settledAt(target: Double, epsilon: Double = 0.001): Boolean =
-        abs(value - target) <= epsilon && abs(velocity) <= epsilon
+    public fun settledAt(
+        target: Double,
+        epsilon: Double = 0.001,
+    ): Boolean = abs(value - target) <= epsilon && abs(velocity) <= epsilon
 }
 
 /**
@@ -559,238 +645,242 @@ public class SpringJoint(
  * matters more than anatomy. Mirror map pairs left/right bones.
  */
 public object HumanoidRig {
-    public val bones: List<Bone> = listOf(
-        Bone(
-            id = "hips",
-            parentId = null,
-            length = 0.18,
-            restAngleDegrees = 90.0,
-            minOffsetDegrees = -30.0,
-            maxOffsetDegrees = 30.0,
-            stiffness = 0.9,
-        ),
-        Bone(
-            id = "spine",
-            parentId = "hips",
-            length = 0.22,
-            restAngleDegrees = 90.0,
-            minOffsetDegrees = -25.0,
-            maxOffsetDegrees = 25.0,
-            stiffness = 0.85,
-        ),
-        Bone(
-            id = "chest",
-            parentId = "spine",
-            length = 0.22,
-            restAngleDegrees = 90.0,
-            minOffsetDegrees = -20.0,
-            maxOffsetDegrees = 20.0,
-            stiffness = 0.8,
-        ),
-        Bone(
-            id = "neck",
-            parentId = "chest",
-            length = 0.1,
-            restAngleDegrees = 90.0,
-            minOffsetDegrees = -35.0,
-            maxOffsetDegrees = 35.0,
-            stiffness = 0.6,
-        ),
-        Bone(
-            id = "head",
-            parentId = "neck",
-            length = 0.24,
-            restAngleDegrees = 90.0,
-            minOffsetDegrees = -45.0,
-            maxOffsetDegrees = 45.0,
-            stiffness = 0.5,
-        ),
-        Bone(
-            id = "shoulder-left",
-            parentId = "chest",
-            length = 0.16,
-            restAngleDegrees = 180.0,
-            minOffsetDegrees = -60.0,
-            maxOffsetDegrees = 60.0,
-            stiffness = 0.7,
-        ),
-        Bone(
-            id = "upper-arm-left",
-            parentId = "shoulder-left",
-            length = 0.28,
-            restAngleDegrees = -90.0,
-            minOffsetDegrees = -170.0,
-            maxOffsetDegrees = 170.0,
-            stiffness = 0.55,
-        ),
-        Bone(
-            id = "forearm-left",
-            parentId = "upper-arm-left",
-            length = 0.26,
-            restAngleDegrees = -90.0,
-            minOffsetDegrees = -150.0,
-            maxOffsetDegrees = 10.0,
-            stiffness = 0.45,
-        ),
-        Bone(
-            id = "hand-left",
-            parentId = "forearm-left",
-            length = 0.16,
-            restAngleDegrees = -90.0,
-            minOffsetDegrees = -70.0,
-            maxOffsetDegrees = 70.0,
-            stiffness = 0.3,
-        ),
-        Bone(
-            id = "shoulder-right",
-            parentId = "chest",
-            length = 0.16,
-            restAngleDegrees = 0.0,
-            minOffsetDegrees = -60.0,
-            maxOffsetDegrees = 60.0,
-            stiffness = 0.7,
-        ),
-        Bone(
-            id = "upper-arm-right",
-            parentId = "shoulder-right",
-            length = 0.28,
-            restAngleDegrees = -90.0,
-            minOffsetDegrees = -170.0,
-            maxOffsetDegrees = 170.0,
-            stiffness = 0.55,
-        ),
-        Bone(
-            id = "forearm-right",
-            parentId = "upper-arm-right",
-            length = 0.26,
-            restAngleDegrees = -90.0,
-            minOffsetDegrees = -10.0,
-            maxOffsetDegrees = 150.0,
-            stiffness = 0.45,
-        ),
-        Bone(
-            id = "hand-right",
-            parentId = "forearm-right",
-            length = 0.16,
-            restAngleDegrees = -90.0,
-            minOffsetDegrees = -70.0,
-            maxOffsetDegrees = 70.0,
-            stiffness = 0.3,
-        ),
-        Bone(
-            id = "thigh-left",
-            parentId = "hips",
-            length = 0.42,
-            restAngleDegrees = -90.0,
-            minOffsetDegrees = -120.0,
-            maxOffsetDegrees = 60.0,
-            stiffness = 0.75,
-        ),
-        Bone(
-            id = "shin-left",
-            parentId = "thigh-left",
-            length = 0.42,
-            restAngleDegrees = -90.0,
-            minOffsetDegrees = -5.0,
-            maxOffsetDegrees = 140.0,
-            stiffness = 0.6,
-        ),
-        Bone(
-            id = "foot-left",
-            parentId = "shin-left",
-            length = 0.18,
-            restAngleDegrees = 0.0,
-            minOffsetDegrees = -45.0,
-            maxOffsetDegrees = 45.0,
-            stiffness = 0.4,
-        ),
-        Bone(
-            id = "thigh-right",
-            parentId = "hips",
-            length = 0.42,
-            restAngleDegrees = -90.0,
-            minOffsetDegrees = -120.0,
-            maxOffsetDegrees = 60.0,
-            stiffness = 0.75,
-        ),
-        Bone(
-            id = "shin-right",
-            parentId = "thigh-right",
-            length = 0.42,
-            restAngleDegrees = -90.0,
-            minOffsetDegrees = -5.0,
-            maxOffsetDegrees = 140.0,
-            stiffness = 0.6,
-        ),
-        Bone(
-            id = "foot-right",
-            parentId = "shin-right",
-            length = 0.18,
-            restAngleDegrees = 0.0,
-            minOffsetDegrees = -45.0,
-            maxOffsetDegrees = 45.0,
-            stiffness = 0.4,
-        ),
-    )
+    public val bones: List<Bone> =
+        listOf(
+            Bone(
+                id = "hips",
+                parentId = null,
+                length = 0.18,
+                restAngleDegrees = 90.0,
+                minOffsetDegrees = -30.0,
+                maxOffsetDegrees = 30.0,
+                stiffness = 0.9,
+            ),
+            Bone(
+                id = "spine",
+                parentId = "hips",
+                length = 0.22,
+                restAngleDegrees = 90.0,
+                minOffsetDegrees = -25.0,
+                maxOffsetDegrees = 25.0,
+                stiffness = 0.85,
+            ),
+            Bone(
+                id = "chest",
+                parentId = "spine",
+                length = 0.22,
+                restAngleDegrees = 90.0,
+                minOffsetDegrees = -20.0,
+                maxOffsetDegrees = 20.0,
+                stiffness = 0.8,
+            ),
+            Bone(
+                id = "neck",
+                parentId = "chest",
+                length = 0.1,
+                restAngleDegrees = 90.0,
+                minOffsetDegrees = -35.0,
+                maxOffsetDegrees = 35.0,
+                stiffness = 0.6,
+            ),
+            Bone(
+                id = "head",
+                parentId = "neck",
+                length = 0.24,
+                restAngleDegrees = 90.0,
+                minOffsetDegrees = -45.0,
+                maxOffsetDegrees = 45.0,
+                stiffness = 0.5,
+            ),
+            Bone(
+                id = "shoulder-left",
+                parentId = "chest",
+                length = 0.16,
+                restAngleDegrees = 180.0,
+                minOffsetDegrees = -60.0,
+                maxOffsetDegrees = 60.0,
+                stiffness = 0.7,
+            ),
+            Bone(
+                id = "upper-arm-left",
+                parentId = "shoulder-left",
+                length = 0.28,
+                restAngleDegrees = -90.0,
+                minOffsetDegrees = -170.0,
+                maxOffsetDegrees = 170.0,
+                stiffness = 0.55,
+            ),
+            Bone(
+                id = "forearm-left",
+                parentId = "upper-arm-left",
+                length = 0.26,
+                restAngleDegrees = -90.0,
+                minOffsetDegrees = -150.0,
+                maxOffsetDegrees = 10.0,
+                stiffness = 0.45,
+            ),
+            Bone(
+                id = "hand-left",
+                parentId = "forearm-left",
+                length = 0.16,
+                restAngleDegrees = -90.0,
+                minOffsetDegrees = -70.0,
+                maxOffsetDegrees = 70.0,
+                stiffness = 0.3,
+            ),
+            Bone(
+                id = "shoulder-right",
+                parentId = "chest",
+                length = 0.16,
+                restAngleDegrees = 0.0,
+                minOffsetDegrees = -60.0,
+                maxOffsetDegrees = 60.0,
+                stiffness = 0.7,
+            ),
+            Bone(
+                id = "upper-arm-right",
+                parentId = "shoulder-right",
+                length = 0.28,
+                restAngleDegrees = -90.0,
+                minOffsetDegrees = -170.0,
+                maxOffsetDegrees = 170.0,
+                stiffness = 0.55,
+            ),
+            Bone(
+                id = "forearm-right",
+                parentId = "upper-arm-right",
+                length = 0.26,
+                restAngleDegrees = -90.0,
+                minOffsetDegrees = -10.0,
+                maxOffsetDegrees = 150.0,
+                stiffness = 0.45,
+            ),
+            Bone(
+                id = "hand-right",
+                parentId = "forearm-right",
+                length = 0.16,
+                restAngleDegrees = -90.0,
+                minOffsetDegrees = -70.0,
+                maxOffsetDegrees = 70.0,
+                stiffness = 0.3,
+            ),
+            Bone(
+                id = "thigh-left",
+                parentId = "hips",
+                length = 0.42,
+                restAngleDegrees = -90.0,
+                minOffsetDegrees = -120.0,
+                maxOffsetDegrees = 60.0,
+                stiffness = 0.75,
+            ),
+            Bone(
+                id = "shin-left",
+                parentId = "thigh-left",
+                length = 0.42,
+                restAngleDegrees = -90.0,
+                minOffsetDegrees = -5.0,
+                maxOffsetDegrees = 140.0,
+                stiffness = 0.6,
+            ),
+            Bone(
+                id = "foot-left",
+                parentId = "shin-left",
+                length = 0.18,
+                restAngleDegrees = 0.0,
+                minOffsetDegrees = -45.0,
+                maxOffsetDegrees = 45.0,
+                stiffness = 0.4,
+            ),
+            Bone(
+                id = "thigh-right",
+                parentId = "hips",
+                length = 0.42,
+                restAngleDegrees = -90.0,
+                minOffsetDegrees = -120.0,
+                maxOffsetDegrees = 60.0,
+                stiffness = 0.75,
+            ),
+            Bone(
+                id = "shin-right",
+                parentId = "thigh-right",
+                length = 0.42,
+                restAngleDegrees = -90.0,
+                minOffsetDegrees = -5.0,
+                maxOffsetDegrees = 140.0,
+                stiffness = 0.6,
+            ),
+            Bone(
+                id = "foot-right",
+                parentId = "shin-right",
+                length = 0.18,
+                restAngleDegrees = 0.0,
+                minOffsetDegrees = -45.0,
+                maxOffsetDegrees = 45.0,
+                stiffness = 0.4,
+            ),
+        )
 
-    public fun skeleton(rootPosition: Vec2 = Vec2(0.0, 0.95)): Skeleton =
-        Skeleton(bones, rootPosition)
+    public fun skeleton(rootPosition: Vec2 = Vec2(0.0, 0.95)): Skeleton = Skeleton(bones, rootPosition)
 
-    public val mirrorMap: Map<String, String> = mapOf(
-        "shoulder-left" to "shoulder-right",
-        "shoulder-right" to "shoulder-left",
-        "upper-arm-left" to "upper-arm-right",
-        "upper-arm-right" to "upper-arm-left",
-        "forearm-left" to "forearm-right",
-        "forearm-right" to "forearm-left",
-        "hand-left" to "hand-right",
-        "hand-right" to "hand-left",
-        "thigh-left" to "thigh-right",
-        "thigh-right" to "thigh-left",
-        "shin-left" to "shin-right",
-        "shin-right" to "shin-left",
-        "foot-left" to "foot-right",
-        "foot-right" to "foot-left",
-    )
+    public val mirrorMap: Map<String, String> =
+        mapOf(
+            "shoulder-left" to "shoulder-right",
+            "shoulder-right" to "shoulder-left",
+            "upper-arm-left" to "upper-arm-right",
+            "upper-arm-right" to "upper-arm-left",
+            "forearm-left" to "forearm-right",
+            "forearm-right" to "forearm-left",
+            "hand-left" to "hand-right",
+            "hand-right" to "hand-left",
+            "thigh-left" to "thigh-right",
+            "thigh-right" to "thigh-left",
+            "shin-left" to "shin-right",
+            "shin-right" to "shin-left",
+            "foot-left" to "foot-right",
+            "foot-right" to "foot-left",
+        )
 
     /** Neutral standing pose (all rest angles). */
     public fun restPose(): Pose = Pose(emptyMap())
 
     /** Presenter pose: one arm raised toward the content, head tilted. */
-    public fun presenterPose(): Pose = Pose(
-        mapOf(
-            "head" to 84.0,
-            "chest" to 92.0,
-            "upper-arm-right" to -35.0,
-            "forearm-right" to -70.0,
-            "hand-right" to -80.0,
-            "upper-arm-left" to -105.0,
-            "forearm-left" to -95.0,
-        ),
-    )
+    public fun presenterPose(): Pose =
+        Pose(
+            mapOf(
+                "head" to 84.0,
+                "chest" to 92.0,
+                "upper-arm-right" to -35.0,
+                "forearm-right" to -70.0,
+                "hand-right" to -80.0,
+                "upper-arm-left" to -105.0,
+                "forearm-left" to -95.0,
+            ),
+        )
 
     /** Thinking pose: hand toward chin, head down-tilted. */
-    public fun thinkingPose(): Pose = Pose(
-        mapOf(
-            "head" to 72.0,
-            "neck" to 80.0,
-            "upper-arm-right" to -55.0,
-            "forearm-right" to 35.0,
-            "upper-arm-left" to -80.0,
-            "forearm-left" to -40.0,
-        ),
-    )
+    public fun thinkingPose(): Pose =
+        Pose(
+            mapOf(
+                "head" to 72.0,
+                "neck" to 80.0,
+                "upper-arm-right" to -55.0,
+                "forearm-right" to 35.0,
+                "upper-arm-left" to -80.0,
+                "forearm-left" to -40.0,
+            ),
+        )
 
     /** Celebration pose: both arms up. */
-    public fun celebrationPose(): Pose = Pose(
-        mapOf(
-            "head" to 96.0,
-            "upper-arm-left" to 135.0,
-            "forearm-left" to 150.0,
-            "upper-arm-right" to 45.0,
-            "forearm-right" to 30.0,
-            "root" to 0.0,
-        ) - "root",
-        rootOffset = Vec2(0.0, 0.04),
-    )
+    public fun celebrationPose(): Pose =
+        Pose(
+            mapOf(
+                "head" to 96.0,
+                "upper-arm-left" to 135.0,
+                "forearm-left" to 150.0,
+                "upper-arm-right" to 45.0,
+                "forearm-right" to 30.0,
+                "root" to 0.0,
+            ) - "root",
+            rootOffset = Vec2(0.0, 0.04),
+        )
 }

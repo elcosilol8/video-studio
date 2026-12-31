@@ -24,16 +24,18 @@ public enum class PluginLevel {
 
     /** Capabilities that may ever be granted at this level. */
     public val maxCapabilities: Set<Capability>
-        get() = when (this) {
-            L0_SIGNED -> Capability.entries.toSet()
-            L1_PURE_FUNCTION -> setOf(Capability.DETERMINISTIC_MATH, Capability.LOG)
-            L2_DISPLAY_LIST -> setOf(
-                Capability.DETERMINISTIC_MATH,
-                Capability.LOG,
-                Capability.EMIT_DISPLAY_LIST,
-                Capability.READ_TIMELINE_SNAPSHOT,
-            )
-        }
+        get() =
+            when (this) {
+                L0_SIGNED -> Capability.entries.toSet()
+                L1_PURE_FUNCTION -> setOf(Capability.DETERMINISTIC_MATH, Capability.LOG)
+                L2_DISPLAY_LIST ->
+                    setOf(
+                        Capability.DETERMINISTIC_MATH,
+                        Capability.LOG,
+                        Capability.EMIT_DISPLAY_LIST,
+                        Capability.READ_TIMELINE_SNAPSHOT,
+                    )
+            }
 
     /** True when [capability] can be granted at this level at all. */
     public fun allows(capability: Capability): Boolean = capability in maxCapabilities
@@ -53,18 +55,19 @@ public enum class Capability {
 }
 
 /** Semantic version with ordering. */
-public data class PluginVersion(val major: Int, val minor: Int, val patch: Int) :
-    Comparable<PluginVersion> {
+public data class PluginVersion(
+    val major: Int,
+    val minor: Int,
+    val patch: Int,
+) : Comparable<PluginVersion> {
     init {
         require(major >= 0 && minor >= 0 && patch >= 0) { "version parts must be >= 0" }
     }
 
-    override fun compareTo(other: PluginVersion): Int =
-        compareValuesBy(this, other, { it.major }, { it.minor }, { it.patch })
+    override fun compareTo(other: PluginVersion): Int = compareValuesBy(this, other, { it.major }, { it.minor }, { it.patch })
 
     /** True when this version is API-compatible with [other] (same major). */
-    public fun isCompatibleWith(other: PluginVersion): Boolean =
-        major == other.major && this >= other
+    public fun isCompatibleWith(other: PluginVersion): Boolean = major == other.major && this >= other
 
     override fun toString(): String = "$major.$minor.$patch"
 
@@ -102,30 +105,40 @@ public data class PluginLimits(
     public val maxMemoryBytes: Long get() = maxMemoryPages.toLong() * 65_536L
 
     /** The tighter of this and [other], field by field. */
-    public fun intersect(other: PluginLimits): PluginLimits = PluginLimits(
-        maxFuel = minOf(maxFuel, other.maxFuel),
-        maxMemoryPages = minOf(maxMemoryPages, other.maxMemoryPages),
-        maxDisplayCommands = minOf(maxDisplayCommands, other.maxDisplayCommands),
-        maxLogLines = minOf(maxLogLines, other.maxLogLines),
-        maxOutputBytes = minOf(maxOutputBytes, other.maxOutputBytes),
-        deadlineNanos = minOf(deadlineNanos, other.deadlineNanos),
-    )
+    public fun intersect(other: PluginLimits): PluginLimits =
+        PluginLimits(
+            maxFuel = minOf(maxFuel, other.maxFuel),
+            maxMemoryPages = minOf(maxMemoryPages, other.maxMemoryPages),
+            maxDisplayCommands = minOf(maxDisplayCommands, other.maxDisplayCommands),
+            maxLogLines = minOf(maxLogLines, other.maxLogLines),
+            maxOutputBytes = minOf(maxOutputBytes, other.maxOutputBytes),
+            deadlineNanos = minOf(deadlineNanos, other.deadlineNanos),
+        )
 
     public companion object {
         /** Default limits per level; untrusted levels are far tighter. */
-        public fun forLevel(level: PluginLevel): PluginLimits = when (level) {
-            PluginLevel.L0_SIGNED -> PluginLimits(
-                maxFuel = 100_000_000L, maxMemoryPages = 256,
-                maxDisplayCommands = 65_536, maxLogLines = 1_024,
-                maxOutputBytes = 64 * 1_048_576, deadlineNanos = 5_000_000_000L,
-            )
-            PluginLevel.L1_PURE_FUNCTION -> PluginLimits()
-            PluginLevel.L2_DISPLAY_LIST -> PluginLimits(
-                maxFuel = 4_000_000L, maxMemoryPages = 32,
-                maxDisplayCommands = 4_096, maxLogLines = 64,
-                maxOutputBytes = 4 * 1_048_576, deadlineNanos = 500_000_000L,
-            )
-        }
+        public fun forLevel(level: PluginLevel): PluginLimits =
+            when (level) {
+                PluginLevel.L0_SIGNED ->
+                    PluginLimits(
+                        maxFuel = 100_000_000L,
+                        maxMemoryPages = 256,
+                        maxDisplayCommands = 65_536,
+                        maxLogLines = 1_024,
+                        maxOutputBytes = 64 * 1_048_576,
+                        deadlineNanos = 5_000_000_000L,
+                    )
+                PluginLevel.L1_PURE_FUNCTION -> PluginLimits()
+                PluginLevel.L2_DISPLAY_LIST ->
+                    PluginLimits(
+                        maxFuel = 4_000_000L,
+                        maxMemoryPages = 32,
+                        maxDisplayCommands = 4_096,
+                        maxLogLines = 64,
+                        maxOutputBytes = 4 * 1_048_576,
+                        deadlineNanos = 500_000_000L,
+                    )
+            }
     }
 }
 
@@ -155,8 +168,7 @@ public data class PluginManifest(
     }
 
     /** Requested capabilities that this level can never grant. */
-    public fun ungrantableCapabilities(): Set<Capability> =
-        requestedCapabilities.filter { !level.allows(it) }.toSet()
+    public fun ungrantableCapabilities(): Set<Capability> = requestedCapabilities.filter { !level.allows(it) }.toSet()
 
     /** True when every requested capability is grantable at this level. */
     public fun isLevelConsistent(): Boolean = ungrantableCapabilities().isEmpty()
@@ -167,31 +179,31 @@ public data class PluginManifest(
      */
     public fun canonicalBytes(): ByteArray {
         val caps = requestedCapabilities.map { it.name }.sorted().joinToString(",")
-        val text = buildString {
-            append("videostudio-plugin-manifest/v1\n")
-            append("id=").append(escape(id)).append('\n')
-            append("name=").append(escape(name)).append('\n')
-            append("version=").append(version).append('\n')
-            append("level=").append(level.name).append('\n')
-            append("entry=").append(escape(entryPoint)).append('\n')
-            append("capabilities=").append(caps).append('\n')
-            append("fuel=").append(limits.maxFuel).append('\n')
-            append("memoryPages=").append(limits.maxMemoryPages).append('\n')
-            append("displayCommands=").append(limits.maxDisplayCommands).append('\n')
-            append("logLines=").append(limits.maxLogLines).append('\n')
-            append("outputBytes=").append(limits.maxOutputBytes).append('\n')
-            append("deadlineNanos=").append(limits.deadlineNanos).append('\n')
-            append("publisher=").append(escape(publisherKeyId)).append('\n')
-            append("moduleSha256=").append(moduleSha256Hex).append('\n')
-        }
+        val text =
+            buildString {
+                append("videostudio-plugin-manifest/v1\n")
+                append("id=").append(escape(id)).append('\n')
+                append("name=").append(escape(name)).append('\n')
+                append("version=").append(version).append('\n')
+                append("level=").append(level.name).append('\n')
+                append("entry=").append(escape(entryPoint)).append('\n')
+                append("capabilities=").append(caps).append('\n')
+                append("fuel=").append(limits.maxFuel).append('\n')
+                append("memoryPages=").append(limits.maxMemoryPages).append('\n')
+                append("displayCommands=").append(limits.maxDisplayCommands).append('\n')
+                append("logLines=").append(limits.maxLogLines).append('\n')
+                append("outputBytes=").append(limits.maxOutputBytes).append('\n')
+                append("deadlineNanos=").append(limits.deadlineNanos).append('\n')
+                append("publisher=").append(escape(publisherKeyId)).append('\n')
+                append("moduleSha256=").append(moduleSha256Hex).append('\n')
+            }
         return text.encodeToByteArray()
     }
 
     public companion object {
         private val ID_PATTERN: Regex = Regex("[a-z0-9]+(\\.[a-z0-9-]+)+")
 
-        private fun escape(value: String): String =
-            value.replace("\\", "\\\\").replace("\n", "\\n").replace("=", "\\=")
+        private fun escape(value: String): String = value.replace("\\", "\\\\").replace("\n", "\\n").replace("=", "\\=")
     }
 }
 
@@ -202,8 +214,7 @@ public class PluginBundle(
     public val signature: ByteArray,
 ) {
     /** True when the module bytes hash to the manifest digest. */
-    public fun moduleDigestMatches(): Boolean =
-        Sha256.hex(moduleBytes) == manifest.moduleSha256Hex
+    public fun moduleDigestMatches(): Boolean = Sha256.hex(moduleBytes) == manifest.moduleSha256Hex
 
     /** Bundle size in bytes (module + signature). */
     public val sizeBytes: Int get() = moduleBytes.size + signature.size
@@ -219,7 +230,9 @@ public sealed interface AdmissionResult {
     ) : AdmissionResult
 
     /** Refused; [reasons] lists every failing check, not just the first. */
-    public data class Rejected(val reasons: List<String>) : AdmissionResult
+    public data class Rejected(
+        val reasons: List<String>,
+    ) : AdmissionResult
 }
 
 /**
@@ -236,7 +249,10 @@ public class PluginAdmission(
      * valid signature; L1/L2 signatures are verified when present but the
      * sandbox, not the signature, is their safety boundary.
      */
-    public fun admit(bundle: PluginBundle, userGranted: Set<Capability>): AdmissionResult {
+    public fun admit(
+        bundle: PluginBundle,
+        userGranted: Set<Capability>,
+    ): AdmissionResult {
         val manifest = bundle.manifest
         val reasons = ArrayList<String>()
         if (!bundle.moduleDigestMatches()) {

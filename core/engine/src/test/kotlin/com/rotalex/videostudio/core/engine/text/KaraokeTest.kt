@@ -7,13 +7,13 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class KaraokeTest {
-
-    private fun sampleTrack(): KaraokeTrack = KaraokeTrack.fromWords(
-        listOf(
-            WordTiming("hola", 0, 400),
-            WordTiming("mundo", 500, 1100),
-        ),
-    )
+    private fun sampleTrack(): KaraokeTrack =
+        KaraokeTrack.fromWords(
+            listOf(
+                WordTiming("hola", 0, 400),
+                WordTiming("mundo", 500, 1100),
+            ),
+        )
 
     @Test
     fun `track built from words covers clusters and space`() {
@@ -79,10 +79,11 @@ class KaraokeTest {
 
     @Test
     fun `weighted distribution gives vowels more time`() {
-        val track = KaraokeTrack.fromWords(
-            listOf(WordTiming("ba", 0, 1000)),
-            distribution = ClusterDistribution.WEIGHTED,
-        )
+        val track =
+            KaraokeTrack.fromWords(
+                listOf(WordTiming("ba", 0, 1000)),
+                distribution = ClusterDistribution.WEIGHTED,
+            )
         val b = track.clusters[0]
         val a = track.clusters[1]
         assertTrue(a.durationMs > b.durationMs)
@@ -91,21 +92,23 @@ class KaraokeTest {
 
     @Test
     fun `equal distribution splits evenly`() {
-        val track = KaraokeTrack.fromWords(
-            listOf(WordTiming("abcd", 0, 1000)),
-            distribution = ClusterDistribution.EQUAL,
-            joinWithSpaces = false,
-        )
+        val track =
+            KaraokeTrack.fromWords(
+                listOf(WordTiming("abcd", 0, 1000)),
+                distribution = ClusterDistribution.EQUAL,
+                joinWithSpaces = false,
+            )
         assertTrue(track.clusters.all { it.durationMs == 250L })
     }
 
     @Test
     fun `emoji cluster is one karaoke unit`() {
-        val track = KaraokeTrack.fromWords(
-            listOf(WordTiming("a👍🏽b", 0, 900)),
-            distribution = ClusterDistribution.EQUAL,
-            joinWithSpaces = false,
-        )
+        val track =
+            KaraokeTrack.fromWords(
+                listOf(WordTiming("a👍🏽b", 0, 900)),
+                distribution = ClusterDistribution.EQUAL,
+                joinWithSpaces = false,
+            )
         assertEquals(3, track.clusters.size)
         assertEquals("👍🏽", track.clusters[1].text)
     }
@@ -121,10 +124,11 @@ class KaraokeTest {
 
     @Test
     fun `from explicit cluster spans`() {
-        val track = KaraokeTrack.fromClusters(
-            "ab cd",
-            listOf(0L to 100L, 100L to 200L, 200L to 250L, 250L to 400L, 400L to 500L),
-        )
+        val track =
+            KaraokeTrack.fromClusters(
+                "ab cd",
+                listOf(0L to 100L, 100L to 200L, 200L to 250L, 250L to 400L, 400L to 500L),
+            )
         assertEquals(5, track.clusters.size)
         assertEquals(0, track.clusters[0].wordIndex)
         assertEquals(1, track.clusters[3].wordIndex)
@@ -144,12 +148,13 @@ class KaraokeTest {
 
     @Test
     fun `made contiguous tiles the span`() {
-        val track = KaraokeTrack(
-            listOf(
-                ClusterTiming(0, "a", 0, 50, 0),
-                ClusterTiming(1, "b", 100, 200, 0),
-            ),
-        )
+        val track =
+            KaraokeTrack(
+                listOf(
+                    ClusterTiming(0, "a", 0, 50, 0),
+                    ClusterTiming(1, "b", 100, 200, 0),
+                ),
+            )
         val fixed = track.madeContiguous()
         assertEquals(100L, fixed.clusters[0].endMs)
         assertEquals(200L, fixed.clusters[1].endMs)
@@ -157,12 +162,13 @@ class KaraokeTest {
 
     @Test
     fun `validate reports overlaps`() {
-        val track = KaraokeTrack(
-            listOf(
-                ClusterTiming(0, "a", 0, 200, 0),
-                ClusterTiming(1, "b", 100, 300, 0),
-            ),
-        )
+        val track =
+            KaraokeTrack(
+                listOf(
+                    ClusterTiming(0, "a", 0, 200, 0),
+                    ClusterTiming(1, "b", 100, 300, 0),
+                ),
+            )
         assertTrue(track.validate().any { it.contains("overlap") })
     }
 
@@ -188,9 +194,10 @@ class KaraokeTest {
 
     @Test
     fun `timeline queries`() {
-        val words = (0 until 6).map { i ->
-            WordTiming("w$i", i * 500L, i * 500L + 400)
-        }
+        val words =
+            (0 until 6).map { i ->
+                WordTiming("w$i", i * 500L, i * 500L + 400)
+            }
         val timeline = KaraokeTimeline.fromWords(words, wordsPerLine = 2)
         assertEquals(3, timeline.lines.size)
         assertEquals(0, timeline.activeLineAt(100))

@@ -9,24 +9,73 @@ public object Sha256 {
     /** Digest size in bytes. */
     public const val DIGEST_BYTES: Int = 32
 
-    private val K: IntArray = intArrayOf(
-        0x428a2f98, 0x71374491.toInt(), 0xb5c0fbcf.toInt(), 0xe9b5dba5.toInt(),
-        0x3956c25b, 0x59f111f1, 0x923f82a4.toInt(), 0xab1c5ed5.toInt(),
-        0xd807aa98.toInt(), 0x12835b01, 0x243185be, 0x550c7dc3,
-        0x72be5d74, 0x80deb1fe.toInt(), 0x9bdc06a7.toInt(), 0xc19bf174.toInt(),
-        0xe49b69c1.toInt(), 0xefbe4786.toInt(), 0x0fc19dc6, 0x240ca1cc,
-        0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-        0x983e5152.toInt(), 0xa831c66d.toInt(), 0xb00327c8.toInt(), 0xbf597fc7.toInt(),
-        0xc6e00bf3.toInt(), 0xd5a79147.toInt(), 0x06ca6351, 0x14292967,
-        0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
-        0x650a7354, 0x766a0abb, 0x81c2c92e.toInt(), 0x92722c85.toInt(),
-        0xa2bfe8a1.toInt(), 0xa81a664b.toInt(), 0xc24b8b70.toInt(), 0xc76c51a3.toInt(),
-        0xd192e819.toInt(), 0xd6990624.toInt(), 0xf40e3585.toInt(), 0x106aa070,
-        0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5,
-        0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3.toInt(),
-        0x748f82ee, 0x78a5636f, 0x84c87814.toInt(), 0x8cc70208.toInt(),
-        0x90befffa.toInt(), 0xa4506ceb.toInt(), 0xbef9a3f7.toInt(), 0xc67178f2.toInt(),
-    )
+    private val K: IntArray =
+        intArrayOf(
+            0x428a2f98,
+            0x71374491.toInt(),
+            0xb5c0fbcf.toInt(),
+            0xe9b5dba5.toInt(),
+            0x3956c25b,
+            0x59f111f1,
+            0x923f82a4.toInt(),
+            0xab1c5ed5.toInt(),
+            0xd807aa98.toInt(),
+            0x12835b01,
+            0x243185be,
+            0x550c7dc3,
+            0x72be5d74,
+            0x80deb1fe.toInt(),
+            0x9bdc06a7.toInt(),
+            0xc19bf174.toInt(),
+            0xe49b69c1.toInt(),
+            0xefbe4786.toInt(),
+            0x0fc19dc6,
+            0x240ca1cc,
+            0x2de92c6f,
+            0x4a7484aa,
+            0x5cb0a9dc,
+            0x76f988da,
+            0x983e5152.toInt(),
+            0xa831c66d.toInt(),
+            0xb00327c8.toInt(),
+            0xbf597fc7.toInt(),
+            0xc6e00bf3.toInt(),
+            0xd5a79147.toInt(),
+            0x06ca6351,
+            0x14292967,
+            0x27b70a85,
+            0x2e1b2138,
+            0x4d2c6dfc,
+            0x53380d13,
+            0x650a7354,
+            0x766a0abb,
+            0x81c2c92e.toInt(),
+            0x92722c85.toInt(),
+            0xa2bfe8a1.toInt(),
+            0xa81a664b.toInt(),
+            0xc24b8b70.toInt(),
+            0xc76c51a3.toInt(),
+            0xd192e819.toInt(),
+            0xd6990624.toInt(),
+            0xf40e3585.toInt(),
+            0x106aa070,
+            0x19a4c116,
+            0x1e376c08,
+            0x2748774c,
+            0x34b0bcb5,
+            0x391c0cb3,
+            0x4ed8aa4a,
+            0x5b9cca4f,
+            0x682e6ff3.toInt(),
+            0x748f82ee,
+            0x78a5636f,
+            0x84c87814.toInt(),
+            0x8cc70208.toInt(),
+            0x90befffa.toInt(),
+            0xa4506ceb.toInt(),
+            0xbef9a3f7.toInt(),
+            0xc67178f2.toInt(),
+        )
 
     /** Computes the SHA-256 digest of [data]. */
     public fun digest(data: ByteArray): ByteArray {
@@ -113,14 +162,21 @@ public object Sha256 {
             return out
         }
 
-        private fun writeInt(out: ByteArray, offset: Int, value: Int) {
+        private fun writeInt(
+            out: ByteArray,
+            offset: Int,
+            value: Int,
+        ) {
             out[offset] = (value ushr 24).toByte()
             out[offset + 1] = (value ushr 16).toByte()
             out[offset + 2] = (value ushr 8).toByte()
             out[offset + 3] = value.toByte()
         }
 
-        private fun compress(data: ByteArray, offset: Int) {
+        private fun compress(
+            data: ByteArray,
+            offset: Int,
+        ) {
             val w = IntArray(64)
             for (i in 0 until 16) {
                 val j = offset + i * 4
@@ -168,8 +224,10 @@ public object Sha256 {
             h7 += h
         }
 
-        private fun rotr(value: Int, bits: Int): Int =
-            (value ushr bits) or (value shl (32 - bits))
+        private fun rotr(
+            value: Int,
+            bits: Int,
+        ): Int = (value ushr bits) or (value shl (32 - bits))
     }
 }
 
@@ -181,7 +239,10 @@ public object HmacSha256 {
     private const val BLOCK_BYTES: Int = 64
 
     /** Computes HMAC-SHA256 of [message] under [key]. */
-    public fun mac(key: ByteArray, message: ByteArray): ByteArray {
+    public fun mac(
+        key: ByteArray,
+        message: ByteArray,
+    ): ByteArray {
         val effectiveKey = if (key.size > BLOCK_BYTES) Sha256.digest(key) else key
         val innerPad = ByteArray(BLOCK_BYTES)
         val outerPad = ByteArray(BLOCK_BYTES)
@@ -200,15 +261,24 @@ public object HmacSha256 {
     }
 
     /** Lowercase hex MAC. */
-    public fun hex(key: ByteArray, message: ByteArray): String = mac(key, message).toHex()
+    public fun hex(
+        key: ByteArray,
+        message: ByteArray,
+    ): String = mac(key, message).toHex()
 
     /** Constant-time verification of [expectedMac] for [message]. */
-    public fun verify(key: ByteArray, message: ByteArray, expectedMac: ByteArray): Boolean =
-        constantTimeEquals(mac(key, message), expectedMac)
+    public fun verify(
+        key: ByteArray,
+        message: ByteArray,
+        expectedMac: ByteArray,
+    ): Boolean = constantTimeEquals(mac(key, message), expectedMac)
 }
 
 /** Constant-time byte equality; length mismatch still scans [a]. */
-public fun constantTimeEquals(a: ByteArray, b: ByteArray): Boolean {
+public fun constantTimeEquals(
+    a: ByteArray,
+    b: ByteArray,
+): Boolean {
     var diff = a.size xor b.size
     for (i in a.indices) {
         val other = if (i < b.size) b[i].toInt() else 0
@@ -241,9 +311,10 @@ public fun hexToBytes(text: String): ByteArray? {
     return out
 }
 
-private fun hexDigit(c: Char): Int? = when (c) {
-    in '0'..'9' -> c - '0'
-    in 'a'..'f' -> c - 'a' + 10
-    in 'A'..'F' -> c - 'A' + 10
-    else -> null
-}
+private fun hexDigit(c: Char): Int? =
+    when (c) {
+        in '0'..'9' -> c - '0'
+        in 'a'..'f' -> c - 'a' + 10
+        in 'A'..'F' -> c - 'A' + 10
+        else -> null
+    }

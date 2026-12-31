@@ -17,7 +17,10 @@ public data class FlatPoint(
  * is split until both control points sit within [tolerance] of the chord.
  * Deterministic — same path and tolerance always yield the same points.
  */
-public fun flattenPath(path: BezierPath, tolerance: Double = 0.25): List<FlatPoint> {
+public fun flattenPath(
+    path: BezierPath,
+    tolerance: Double = 0.25,
+): List<FlatPoint> {
     require(tolerance > 0.0) { "tolerance must be positive" }
     if (path.vertices.isEmpty()) return emptyList()
     val points = ArrayList<Pair<Double, Double>>()
@@ -26,10 +29,12 @@ public fun flattenPath(path: BezierPath, tolerance: Double = 0.25): List<FlatPoi
         val p0 = path.vertices[segment]
         val next = (segment + 1) % path.vertices.size
         val p3 = path.vertices[next]
-        val p1 = (p0.first + path.outTangents[segment].first) to
-            (p0.second + path.outTangents[segment].second)
-        val p2 = (p3.first + path.inTangents[next].first) to
-            (p3.second + path.inTangents[next].second)
+        val p1 =
+            (p0.first + path.outTangents[segment].first) to
+                (p0.second + path.outTangents[segment].second)
+        val p2 =
+            (p3.first + path.inTangents[next].first) to
+                (p3.second + path.inTangents[next].second)
         subdivide(p0, p1, p2, p3, tolerance, 0, points)
     }
     if (path.closed && points.size > 1 && points.last() != points.first()) {
@@ -49,9 +54,13 @@ public fun flattenPath(path: BezierPath, tolerance: Double = 0.25): List<FlatPoi
 }
 
 private fun subdivide(
-    p0: Pair<Double, Double>, p1: Pair<Double, Double>,
-    p2: Pair<Double, Double>, p3: Pair<Double, Double>,
-    tolerance: Double, depth: Int, out: MutableList<Pair<Double, Double>>,
+    p0: Pair<Double, Double>,
+    p1: Pair<Double, Double>,
+    p2: Pair<Double, Double>,
+    p3: Pair<Double, Double>,
+    tolerance: Double,
+    depth: Int,
+    out: MutableList<Pair<Double, Double>>,
 ) {
     if (depth >= 24 || isFlat(p0, p1, p2, p3, tolerance)) {
         out.add(p3)
@@ -67,12 +76,17 @@ private fun subdivide(
     subdivide(mid, p123, p23, p3, tolerance, depth + 1, out)
 }
 
-private fun midpoint(a: Pair<Double, Double>, b: Pair<Double, Double>): Pair<Double, Double> =
-    ((a.first + b.first) / 2.0) to ((a.second + b.second) / 2.0)
+private fun midpoint(
+    a: Pair<Double, Double>,
+    b: Pair<Double, Double>,
+): Pair<Double, Double> = ((a.first + b.first) / 2.0) to ((a.second + b.second) / 2.0)
 
 private fun isFlat(
-    p0: Pair<Double, Double>, p1: Pair<Double, Double>,
-    p2: Pair<Double, Double>, p3: Pair<Double, Double>, tolerance: Double,
+    p0: Pair<Double, Double>,
+    p1: Pair<Double, Double>,
+    p2: Pair<Double, Double>,
+    p3: Pair<Double, Double>,
+    tolerance: Double,
 ): Boolean {
     val dx = p3.first - p0.first
     val dy = p3.second - p0.second
@@ -80,23 +94,31 @@ private fun isFlat(
     if (chord < 1e-12) {
         return distance(p0, p1) <= tolerance && distance(p0, p2) <= tolerance
     }
-    fun deviation(p: Pair<Double, Double>): Double =
-        abs(dy * p.first - dx * p.second + p3.first * p0.second - p3.second * p0.first) / chord
+
+    fun deviation(p: Pair<Double, Double>): Double = abs(dy * p.first - dx * p.second + p3.first * p0.second - p3.second * p0.first) / chord
     return deviation(p1) <= tolerance && deviation(p2) <= tolerance
 }
 
-private fun distance(a: Pair<Double, Double>, b: Pair<Double, Double>): Double {
+private fun distance(
+    a: Pair<Double, Double>,
+    b: Pair<Double, Double>,
+): Double {
     val dx = a.first - b.first
     val dy = a.second - b.second
     return sqrt(dx * dx + dy * dy)
 }
 
 /** Approximate arc length of [path] via flattening. */
-public fun pathLength(path: BezierPath, tolerance: Double = 0.25): Double =
-    flattenPath(path, tolerance).lastOrNull()?.distance ?: 0.0
+public fun pathLength(
+    path: BezierPath,
+    tolerance: Double = 0.25,
+): Double = flattenPath(path, tolerance).lastOrNull()?.distance ?: 0.0
 
 /** Point at normalised arc-length position [t] (0..1) along [path]. */
-public fun pointAtLengthFraction(path: BezierPath, t: Double): Pair<Double, Double> {
+public fun pointAtLengthFraction(
+    path: BezierPath,
+    t: Double,
+): Pair<Double, Double> {
     val flat = flattenPath(path)
     if (flat.isEmpty()) return 0.0 to 0.0
     val total = flat.last().distance
@@ -117,7 +139,12 @@ public fun pointAtLengthFraction(path: BezierPath, t: Double): Pair<Double, Doub
  * windows (start > end after offset) produce the union as one path with a
  * jump, matching how players render a single trimmed stroke.
  */
-public fun trimPath(path: BezierPath, start: Double, end: Double, offset: Double = 0.0): BezierPath {
+public fun trimPath(
+    path: BezierPath,
+    start: Double,
+    end: Double,
+    offset: Double = 0.0,
+): BezierPath {
     val flat = flattenPath(path, 0.1)
     if (flat.size < 2) return path
     val total = flat.last().distance
@@ -128,7 +155,11 @@ public fun trimPath(path: BezierPath, start: Double, end: Double, offset: Double
     if (windowEnd < 0) windowEnd += 1.0
     if (abs(end - start) >= 1.0) return path
     val kept = ArrayList<Pair<Double, Double>>()
-    fun collect(fromFraction: Double, toFraction: Double) {
+
+    fun collect(
+        fromFraction: Double,
+        toFraction: Double,
+    ) {
         val from = fromFraction * total
         val to = toFraction * total
         kept.add(pointAtDistance(flat, from))
@@ -148,7 +179,10 @@ public fun trimPath(path: BezierPath, start: Double, end: Double, offset: Double
     return BezierPath(kept, List(kept.size) { zero }, List(kept.size) { zero }, false)
 }
 
-private fun pointAtDistance(flat: List<FlatPoint>, target: Double): Pair<Double, Double> {
+private fun pointAtDistance(
+    flat: List<FlatPoint>,
+    target: Double,
+): Pair<Double, Double> {
     if (target <= 0.0) return flat.first().x to flat.first().y
     if (target >= flat.last().distance) return flat.last().x to flat.last().y
     var low = 0
@@ -169,7 +203,10 @@ private fun pointAtDistance(flat: List<FlatPoint>, target: Double): Pair<Double,
  * with a quadratic arc of the given [radius], clamped to half the shorter
  * adjacent edge. Curved vertices (non-zero tangents) pass through.
  */
-public fun roundCorners(path: BezierPath, radius: Double): BezierPath {
+public fun roundCorners(
+    path: BezierPath,
+    radius: Double,
+): BezierPath {
     if (radius <= 0.0 || path.vertices.size < 3) return path
     val count = path.vertices.size
     val vertices = ArrayList<Pair<Double, Double>>()
@@ -180,7 +217,9 @@ public fun roundCorners(path: BezierPath, radius: Double): BezierPath {
         val vertex = path.vertices[i]
         val curved = path.inTangents[i] != zero || path.outTangents[i] != zero
         if (curved || (!path.closed && (i == 0 || i == count - 1))) {
-            vertices.add(vertex); inTangents.add(path.inTangents[i]); outTangents.add(path.outTangents[i])
+            vertices.add(vertex)
+            inTangents.add(path.inTangents[i])
+            outTangents.add(path.outTangents[i])
             continue
         }
         val prev = path.vertices[(i - 1 + count) % count]
@@ -190,14 +229,18 @@ public fun roundCorners(path: BezierPath, radius: Double): BezierPath {
         val lenPrev = sqrt(toPrev.first * toPrev.first + toPrev.second * toPrev.second)
         val lenNext = sqrt(toNext.first * toNext.first + toNext.second * toNext.second)
         if (lenPrev < 1e-9 || lenNext < 1e-9) {
-            vertices.add(vertex); inTangents.add(zero); outTangents.add(zero)
+            vertices.add(vertex)
+            inTangents.add(zero)
+            outTangents.add(zero)
             continue
         }
         val cut = min(radius, min(lenPrev, lenNext) / 2.0)
-        val start = (vertex.first + toPrev.first / lenPrev * cut) to
-            (vertex.second + toPrev.second / lenPrev * cut)
-        val end = (vertex.first + toNext.first / lenNext * cut) to
-            (vertex.second + toNext.second / lenNext * cut)
+        val start =
+            (vertex.first + toPrev.first / lenPrev * cut) to
+                (vertex.second + toPrev.second / lenPrev * cut)
+        val end =
+            (vertex.first + toNext.first / lenNext * cut) to
+                (vertex.second + toNext.second / lenNext * cut)
         // Quadratic arc start->vertex->end expressed as cubic (2/3 rule).
         vertices.add(start)
         inTangents.add(zero)
@@ -222,7 +265,11 @@ public fun pathSignedArea(path: BezierPath): Double {
 }
 
 /** Even-odd point-in-path test over the flattened outline. */
-public fun pathContainsPoint(path: BezierPath, x: Double, y: Double): Boolean {
+public fun pathContainsPoint(
+    path: BezierPath,
+    x: Double,
+    y: Double,
+): Boolean {
     val flat = flattenPath(path, 0.5)
     if (flat.size < 3) return false
     var inside = false
@@ -240,22 +287,27 @@ public fun pathContainsPoint(path: BezierPath, x: Double, y: Double): Boolean {
 }
 
 /** Transforms every vertex/tangent of [path] by [matrix]. */
-public fun BezierPath.transformed(matrix: Affine2D): BezierPath = BezierPath(
-    vertices = vertices.map { matrix.transformPoint(it.first, it.second) },
-    inTangents = inTangents.map { matrix.transformVector(it.first, it.second) },
-    outTangents = outTangents.map { matrix.transformVector(it.first, it.second) },
-    closed = closed,
-)
+public fun BezierPath.transformed(matrix: Affine2D): BezierPath =
+    BezierPath(
+        vertices = vertices.map { matrix.transformPoint(it.first, it.second) },
+        inTangents = inTangents.map { matrix.transformVector(it.first, it.second) },
+        outTangents = outTangents.map { matrix.transformVector(it.first, it.second) },
+        closed = closed,
+    )
 
 /** Bounds of the flattened path: [minX, minY, maxX, maxY]. */
 public fun pathFlatBounds(path: BezierPath): DoubleArray {
     val flat = flattenPath(path, 0.5)
     if (flat.isEmpty()) return doubleArrayOf(0.0, 0.0, 0.0, 0.0)
-    var minX = flat[0].x; var minY = flat[0].y
-    var maxX = flat[0].x; var maxY = flat[0].y
+    var minX = flat[0].x
+    var minY = flat[0].y
+    var maxX = flat[0].x
+    var maxY = flat[0].y
     for (point in flat) {
-        minX = min(minX, point.x); minY = min(minY, point.y)
-        maxX = max(maxX, point.x); maxY = max(maxY, point.y)
+        minX = min(minX, point.x)
+        minY = min(minY, point.y)
+        maxX = max(maxX, point.x)
+        maxY = max(maxY, point.y)
     }
     return doubleArrayOf(minX, minY, maxX, maxY)
 }

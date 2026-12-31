@@ -55,22 +55,29 @@ public data class RgbColor(
         if (delta == 0.0) return Hsl(hueDegrees = 0.0, saturation = 0.0, lightness = lightness)
         val saturation =
             if (lightness > 0.5) delta / (2.0 - maxChannel - minChannel) else delta / (maxChannel + minChannel)
-        val hue = when (maxChannel) {
-            r -> 60.0 * (((g - b) / delta) % 6.0)
-            g -> 60.0 * (((b - r) / delta) + 2.0)
-            else -> 60.0 * (((r - g) / delta) + 4.0)
-        }
+        val hue =
+            when (maxChannel) {
+                r -> 60.0 * (((g - b) / delta) % 6.0)
+                g -> 60.0 * (((b - r) / delta) + 2.0)
+                else -> 60.0 * (((r - g) / delta) + 4.0)
+            }
         return Hsl(hueDegrees = (hue + 360.0) % 360.0, saturation = saturation, lightness = lightness)
     }
 
     /** True when saturation is at or below [maxSaturation]; grays and near-grays are neutrals. */
-    public fun isNeutral(maxSaturation: Double = DEFAULT_NEUTRAL_SATURATION): Boolean =
-        toHsl().saturation <= maxSaturation
+    public fun isNeutral(maxSaturation: Double = DEFAULT_NEUTRAL_SATURATION): Boolean = toHsl().saturation <= maxSaturation
 
     /** Linear blend toward [other]; [fraction] `0.0` keeps this color, `1.0` yields [other]. */
-    public fun blend(other: RgbColor, fraction: Double): RgbColor {
+    public fun blend(
+        other: RgbColor,
+        fraction: Double,
+    ): RgbColor {
         require(fraction in 0.0..1.0) { "blend fraction out of range: $fraction" }
-        fun mix(a: Int, b: Int): Int = (a + (b - a) * fraction).roundToInt().coerceIn(0, 255)
+
+        fun mix(
+            a: Int,
+            b: Int,
+        ): Int = (a + (b - a) * fraction).roundToInt().coerceIn(0, 255)
         return RgbColor(mix(red, other.red), mix(green, other.green), mix(blue, other.blue))
     }
 
@@ -130,23 +137,24 @@ public data class RgbColor(
             val hex = text.trim().removePrefix("#")
             if (hex.any { it !in '0'..'9' && it !in 'a'..'f' && it !in 'A'..'F' }) return null
             return when (hex.length) {
-                3 -> RgbColor(
-                    red = hex[0].toString().repeat(2).toInt(16),
-                    green = hex[1].toString().repeat(2).toInt(16),
-                    blue = hex[2].toString().repeat(2).toInt(16),
-                )
-                6 -> RgbColor(
-                    red = hex.substring(0, 2).toInt(16),
-                    green = hex.substring(2, 4).toInt(16),
-                    blue = hex.substring(4, 6).toInt(16),
-                )
+                3 ->
+                    RgbColor(
+                        red = hex[0].toString().repeat(2).toInt(16),
+                        green = hex[1].toString().repeat(2).toInt(16),
+                        blue = hex[2].toString().repeat(2).toInt(16),
+                    )
+                6 ->
+                    RgbColor(
+                        red = hex.substring(0, 2).toInt(16),
+                        green = hex.substring(2, 4).toInt(16),
+                        blue = hex.substring(4, 6).toInt(16),
+                    )
                 else -> null
             }
         }
 
         /** Parses or throws [IllegalArgumentException] naming the bad token. */
-        public fun parse(text: String): RgbColor =
-            parseOrNull(text) ?: throw IllegalArgumentException("not a hex color: '$text'")
+        public fun parse(text: String): RgbColor = parseOrNull(text) ?: throw IllegalArgumentException("not a hex color: '$text'")
 
         /** Builds a color from HSL; hue wraps, saturation/lightness are clamped. */
         public fun fromHsl(hsl: Hsl): RgbColor {
@@ -156,14 +164,16 @@ public data class RgbColor(
             val chroma = (1.0 - abs(2.0 * lightness - 1.0)) * saturation
             val x = chroma * (1.0 - abs((hue / 60.0) % 2.0 - 1.0))
             val m = lightness - chroma / 2.0
-            val (r, g, b) = when {
-                hue < 60.0 -> Triple(chroma, x, 0.0)
-                hue < 120.0 -> Triple(x, chroma, 0.0)
-                hue < 180.0 -> Triple(0.0, chroma, x)
-                hue < 240.0 -> Triple(0.0, x, chroma)
-                hue < 300.0 -> Triple(x, 0.0, chroma)
-                else -> Triple(chroma, 0.0, x)
-            }
+            val (r, g, b) =
+                when {
+                    hue < 60.0 -> Triple(chroma, x, 0.0)
+                    hue < 120.0 -> Triple(x, chroma, 0.0)
+                    hue < 180.0 -> Triple(0.0, chroma, x)
+                    hue < 240.0 -> Triple(0.0, x, chroma)
+                    hue < 300.0 -> Triple(x, 0.0, chroma)
+                    else -> Triple(chroma, 0.0, x)
+                }
+
             fun channel(value: Double): Int = ((value + m) * 255.0).roundToInt().coerceIn(0, 255)
             return RgbColor(channel(r), channel(g), channel(b))
         }
@@ -225,7 +235,11 @@ public data class GradientSpec(
  * when even pure black/white cannot reach the target (mid-luminance ground).
  * Used by the harden/quiet adjustments so fixes are minimal, not resets.
  */
-public fun adjustForContrast(foreground: RgbColor, background: RgbColor, targetRatio: Double): RgbColor? {
+public fun adjustForContrast(
+    foreground: RgbColor,
+    background: RgbColor,
+    targetRatio: Double,
+): RgbColor? {
     if (foreground.contrastRatio(background) >= targetRatio) return foreground
     var best: RgbColor? = null
     var bestFraction = Double.MAX_VALUE

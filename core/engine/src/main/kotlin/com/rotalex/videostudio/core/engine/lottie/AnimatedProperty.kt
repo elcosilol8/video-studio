@@ -119,23 +119,38 @@ public data class Keyframe(
  */
 public sealed interface AnimatedProperty {
     public val dimension: Int
+
     public fun valueAt(frame: Double): List<Double>
+
     public fun isAnimated(): Boolean
 
     /** Static (non-animated) property, Lottie `"a": 0`. */
-    public data class Static(public val value: List<Double>) : AnimatedProperty {
-        init { require(value.isNotEmpty() && value.all { it.isFinite() }) { "static value must be finite" } }
+    public data class Static(
+        public val value: List<Double>,
+    ) : AnimatedProperty {
+        init {
+            require(value.isNotEmpty() && value.all { it.isFinite() }) { "static value must be finite" }
+        }
+
         override val dimension: Int get() = value.size
+
         override fun valueAt(frame: Double): List<Double> = value
+
         override fun isAnimated(): Boolean = false
     }
 
     /** Keyframed property, Lottie `"a": 1`. Keyframes are sorted by time. */
-    public class Keyframed(keyframes: List<Keyframe>) : AnimatedProperty {
+    public class Keyframed(
+        keyframes: List<Keyframe>,
+    ) : AnimatedProperty {
         public val keyframes: List<Keyframe> = keyframes.sortedBy { it.time }
+
         init {
             require(this.keyframes.isNotEmpty()) { "keyframed property needs at least one keyframe" }
-            val dim = this.keyframes.first().startValue.size
+            val dim =
+                this.keyframes
+                    .first()
+                    .startValue.size
             require(this.keyframes.all { it.startValue.size == dim }) {
                 "all keyframes must share one dimension"
             }
@@ -145,8 +160,11 @@ public sealed interface AnimatedProperty {
                 }
             }
         }
+
         override val dimension: Int get() = keyframes.first().startValue.size
+
         override fun isAnimated(): Boolean = keyframes.size > 1
+
         public val firstTime: Double get() = keyframes.first().time
         public val lastTime: Double get() = keyframes.last().time
 
@@ -160,15 +178,21 @@ public sealed interface AnimatedProperty {
             if (from.hold) return from.startValue
             val span = to.time - from.time
             val linear = (frame - from.time) / span
-            val easing = CubicBezierEasing(
-                from.easingOut.x1, from.easingOut.y1, to.easingIn.x2, to.easingIn.y2,
-            )
+            val easing =
+                CubicBezierEasing(
+                    from.easingOut.x1,
+                    from.easingOut.y1,
+                    to.easingIn.x2,
+                    to.easingIn.y2,
+                )
             val progress = easing.evaluate(linear)
             val target = from.endValue ?: to.startValue
             val outTangent = from.spatialOut
             val inTangent = to.spatialIn
-            if (outTangent != null && inTangent != null &&
-                outTangent.size == dimension && inTangent.size == dimension
+            if (outTangent != null &&
+                inTangent != null &&
+                outTangent.size == dimension &&
+                inTangent.size == dimension
             ) {
                 return spatialBezier(from.startValue, outTangent, inTangent, target, progress)
             }
@@ -189,8 +213,11 @@ public sealed interface AnimatedProperty {
         }
 
         private fun spatialBezier(
-            p0: List<Double>, outTangent: List<Double>,
-            inTangent: List<Double>, p3: List<Double>, t: Double,
+            p0: List<Double>,
+            outTangent: List<Double>,
+            inTangent: List<Double>,
+            p3: List<Double>,
+            t: Double,
         ): List<Double> {
             // Lottie spatial tangents are relative to their keyframe value.
             val u = 1.0 - t
@@ -208,13 +235,16 @@ public sealed interface AnimatedProperty {
 
     public companion object {
         public fun static(vararg values: Double): Static = Static(values.toList())
+
         public fun scalar(value: Double): Static = Static(listOf(value))
     }
 }
 
 /** Scalar view of a property; missing dimensions read as [default]. */
-public fun AnimatedProperty.scalarAt(frame: Double, default: Double = 0.0): Double =
-    valueAt(frame).firstOrNull() ?: default
+public fun AnimatedProperty.scalarAt(
+    frame: Double,
+    default: Double = 0.0,
+): Double = valueAt(frame).firstOrNull() ?: default
 
 /** 2D view of a property (x, y); missing dimensions read as 0. */
 public fun AnimatedProperty.vec2At(frame: Double): Pair<Double, Double> {
@@ -243,29 +273,47 @@ public data class LottieColor(
     init {
         require(listOf(r, g, b, a).all { it.isFinite() }) { "colour components must be finite" }
     }
+
     public fun withAlpha(alpha: Double): LottieColor = copy(a = alpha.coerceIn(0.0, 1.0))
-    public fun scaled(factor: Double): LottieColor = LottieColor(
-        (r * factor).coerceIn(0.0, 1.0), (g * factor).coerceIn(0.0, 1.0),
-        (b * factor).coerceIn(0.0, 1.0), a,
-    )
+
+    public fun scaled(factor: Double): LottieColor =
+        LottieColor(
+            (r * factor).coerceIn(0.0, 1.0),
+            (g * factor).coerceIn(0.0, 1.0),
+            (b * factor).coerceIn(0.0, 1.0),
+            a,
+        )
+
     /** Packs to 0xAARRGGBB. */
     public fun toArgb(): Int {
         fun channel(v: Double): Int = (v.coerceIn(0.0, 1.0) * 255.0 + 0.5).toInt()
         return (channel(a) shl 24) or (channel(r) shl 16) or (channel(g) shl 8) or channel(b)
     }
+
     /** Linear interpolation in sRGB space, matching Lottie player behaviour. */
-    public fun lerp(other: LottieColor, t: Double): LottieColor = LottieColor(
-        r + (other.r - r) * t, g + (other.g - g) * t,
-        b + (other.b - b) * t, a + (other.a - a) * t,
-    )
+    public fun lerp(
+        other: LottieColor,
+        t: Double,
+    ): LottieColor =
+        LottieColor(
+            r + (other.r - r) * t,
+            g + (other.g - g) * t,
+            b + (other.b - b) * t,
+            a + (other.a - a) * t,
+        )
+
     public companion object {
         public val BLACK: LottieColor = LottieColor(0.0, 0.0, 0.0)
         public val WHITE: LottieColor = LottieColor(1.0, 1.0, 1.0)
         public val TRANSPARENT: LottieColor = LottieColor(0.0, 0.0, 0.0, 0.0)
-        public fun fromArgb(argb: Int): LottieColor = LottieColor(
-            ((argb shr 16) and 0xFF) / 255.0, ((argb shr 8) and 0xFF) / 255.0,
-            (argb and 0xFF) / 255.0, ((argb ushr 24) and 0xFF) / 255.0,
-        )
+
+        public fun fromArgb(argb: Int): LottieColor =
+            LottieColor(
+                ((argb shr 16) and 0xFF) / 255.0,
+                ((argb shr 8) and 0xFF) / 255.0,
+                (argb and 0xFF) / 255.0,
+                ((argb ushr 24) and 0xFF) / 255.0,
+            )
     }
 }
 
@@ -273,10 +321,17 @@ public data class LottieColor(
 public fun percentToFactor(percent: Double): Double = (percent / 100.0).coerceIn(0.0, 1.0)
 
 /** Normalised progress of [frame] inside [start, end], clamped to 0..1. */
-public fun frameProgress(frame: Double, start: Double, end: Double): Double {
+public fun frameProgress(
+    frame: Double,
+    start: Double,
+    end: Double,
+): Double {
     if (end <= start) return if (frame >= end) 1.0 else 0.0
     return ((frame - start) / (end - start)).coerceIn(0.0, 1.0)
 }
 
-internal fun clampDouble(value: Double, low: Double, high: Double): Double =
-    max(low, min(high, value))
+internal fun clampDouble(
+    value: Double,
+    low: Double,
+    high: Double,
+): Double = max(low, min(high, value))

@@ -55,10 +55,12 @@ class CharacterEvaluator(
         }
 
         // Gaze: la cabeza sigue con retardo si no hay look-at explícito.
-        var gazeYaw = 0.0; var gazePitch = 0.0
+        var gazeYaw = 0.0
+        var gazePitch = 0.0
         if (gaze != null) {
             val (gy, gp) = gaze.at(t)
-            gazeYaw = gy; gazePitch = gp
+            gazeYaw = gy
+            gazePitch = gp
             if (lookAtTarget == null && rig.contains("head")) {
                 val (hy, _) = gaze.headAt(t)
                 val cur = pose.angle("head", rig.bone("head").restAngle)
@@ -69,7 +71,8 @@ class CharacterEvaluator(
         if (lookAtTarget != null && rig.contains("head")) {
             val r = rig.lookAt(pose, lookAtTarget)
             pose = r.pose
-            gazeYaw = r.eyeYaw; gazePitch = r.eyePitch
+            gazeYaw = r.eyeYaw
+            gazePitch = r.eyePitch
         }
 
         pose = rig.applyConstraints(pose, constraints)
@@ -92,46 +95,68 @@ class CharacterEvaluator(
 /** Poses preset para el humanoide de ejemplo (ángulos locales, radianes). */
 object HumanoidPoses {
     private val d = PI / 180.0
-    val idle: Pose = Pose(mapOf(
-        "upperArmL" to -155 * d, "foreArmL" to -20 * d,
-        "upperArmR" to -155 * d, "foreArmR" to -20 * d,
-    ))
-    val wave: Pose = Pose(mapOf(
-        "upperArmL" to -20 * d, "foreArmL" to -140 * d, "handL" to 20 * d,
-        "head" to 8 * d,
-    ))
-    val point: Pose = Pose(mapOf(
-        "upperArmL" to -70 * d, "foreArmL" to -5 * d, "head" to -5 * d,
-        "chest" to -6 * d,
-    ))
-    val crouch: Pose = Pose(
-        mapOf(
-            "hips" to 60 * d, "thighL" to -120 * d, "shinL" to 110 * d,
-            "thighR" to -120 * d, "shinR" to 110 * d, "spine" to 25 * d,
-        ),
-        root = Vec2(0.0, -0.55),
-    )
+    val idle: Pose =
+        Pose(
+            mapOf(
+                "upperArmL" to -155 * d,
+                "foreArmL" to -20 * d,
+                "upperArmR" to -155 * d,
+                "foreArmR" to -20 * d,
+            ),
+        )
+    val wave: Pose =
+        Pose(
+            mapOf(
+                "upperArmL" to -20 * d,
+                "foreArmL" to -140 * d,
+                "handL" to 20 * d,
+                "head" to 8 * d,
+            ),
+        )
+    val point: Pose =
+        Pose(
+            mapOf(
+                "upperArmL" to -70 * d,
+                "foreArmL" to -5 * d,
+                "head" to -5 * d,
+                "chest" to -6 * d,
+            ),
+        )
+    val crouch: Pose =
+        Pose(
+            mapOf(
+                "hips" to 60 * d,
+                "thighL" to -120 * d,
+                "shinL" to 110 * d,
+                "thighR" to -120 * d,
+                "shinR" to 110 * d,
+                "spine" to 25 * d,
+            ),
+            root = Vec2(0.0, -0.55),
+        )
 
-    fun idleClip(): PoseClip = PoseClip(
-        "idle",
-        listOf(
-            PoseKey(0.0, idle),
-            PoseKey(1.4, idle.withAngles(mapOf("chest" to 2.5 * d, "head" to -3 * d))),
-            PoseKey(2.8, idle),
-        ),
-        LoopMode.LOOP,
-    )
+    fun idleClip(): PoseClip =
+        PoseClip(
+            "idle",
+            listOf(
+                PoseKey(0.0, idle),
+                PoseKey(1.4, idle.withAngles(mapOf("chest" to 2.5 * d, "head" to -3 * d))),
+                PoseKey(2.8, idle),
+            ),
+            LoopMode.LOOP,
+        )
 
-    fun waveClip(): PoseClip = PoseClip(
-        "wave",
-        listOf(
-            PoseKey(0.0, idle),
-            PoseKey(0.35, wave),
-            PoseKey(0.6, wave.withAngle("foreArmL", -115 * d)),
-            PoseKey(0.85, wave),
-            PoseKey(1.1, wave.withAngle("foreArmL", -115 * d)),
-            PoseKey(1.5, idle),
-        ),
-        LoopMode.ONCE,
-    )
+    fun waveClip(): PoseClip =
+        PoseClip(
+            "wave",
+            listOf(
+                PoseKey(0.0, idle),
+                PoseKey(0.35, wave),
+                PoseKey(0.6, wave.withAngle("foreArmL", -115 * d)),
+                PoseKey(0.85, wave),
+                PoseKey(1.1, wave.withAngle("foreArmL", -115 * d)),
+                PoseKey(1.5, idle),
+            ),
+            LoopMode.ONCE,
+        )
 }

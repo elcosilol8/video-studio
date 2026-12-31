@@ -40,11 +40,17 @@ data class GcPolicy(
 }
 
 /** A named set of keys that must survive: a published video, a template, a job. */
-data class GcRoot(val name: String, val keys: Set<String>) {
-    init { require(name.isNotBlank()) }
+data class GcRoot(
+    val name: String,
+    val keys: Set<String>,
+) {
+    init {
+        require(name.isNotBlank())
+    }
 }
 
 enum class KeepReason { PINNED, REFERENCED, MANIFEST, GRACE_PERIOD }
+
 enum class EvictReason { UNREACHABLE, QUOTA_PRESSURE, ACCOUNT_QUOTA }
 
 data class GcDecision(
@@ -68,16 +74,17 @@ data class GcPlan(
     val bytesReclaimed: Long get() = evictions.sumOf { it.sizeBytes }
     val kept: List<GcDecision> get() = decisions.filter { !it.evict }
 
-    fun render(): String = buildString {
-        appendLine("gc plan at=${plannedAt.millis} entries=${decisions.size}")
-        appendLine("bytes before=$totalBytesBefore after=$totalBytesAfter reclaimed=$bytesReclaimed")
-        if (stillOverBudgetBy > 0) appendLine("WARNING still over budget by $stillOverBudgetBy bytes (roots protected)")
-        for (d in evictions) appendLine("evict ${d.shortRef} size=${d.sizeBytes} reason=${d.evictReason}")
-        val keepCounts = kept.groupingBy { it.keepReason }.eachCount()
-        for ((reason, count) in keepCounts.entries.sortedBy { it.key?.name }) {
-            appendLine("keep reason=$reason count=$count")
+    fun render(): String =
+        buildString {
+            appendLine("gc plan at=${plannedAt.millis} entries=${decisions.size}")
+            appendLine("bytes before=$totalBytesBefore after=$totalBytesAfter reclaimed=$bytesReclaimed")
+            if (stillOverBudgetBy > 0) appendLine("WARNING still over budget by $stillOverBudgetBy bytes (roots protected)")
+            for (d in evictions) appendLine("evict ${d.shortRef} size=${d.sizeBytes} reason=${d.evictReason}")
+            val keepCounts = kept.groupingBy { it.keepReason }.eachCount()
+            for ((reason, count) in keepCounts.entries.sortedBy { it.key?.name }) {
+                appendLine("keep reason=$reason count=$count")
+            }
         }
-    }
 }
 
 data class GcReport(
@@ -87,44 +94,58 @@ data class GcReport(
     val bytesReclaimed: Long,
     val dryRun: Boolean,
 ) {
-    fun render(): String = buildString {
-        append(plan.render())
-        appendLine(
-            "executed dryRun=$dryRun removed=${removedDigests.size} " +
-                "failed=${failedDigests.size} bytes=$bytesReclaimed"
-        )
-    }
+    fun render(): String =
+        buildString {
+            append(plan.render())
+            appendLine(
+                "executed dryRun=$dryRun removed=${removedDigests.size} " +
+                    "failed=${failedDigests.size} bytes=$bytesReclaimed",
+            )
+        }
 }
 
-class GarbageCollector(private val policy: GcPolicy) {
-
-    fun plan(metas: List<CasEntryMeta>, roots: List<GcRoot>, now: LogicalTime): GcPlan {
+class GarbageCollector(
+    private val policy: GcPolicy,
+) {
+    fun plan(
+        metas: List<CasEntryMeta>,
+        roots: List<GcRoot>,
+        now: LogicalTime,
+    ): GcPlan {
         val manifestKeys = roots.flatMap { it.keys }.toSet()
         val decisions = LinkedHashMap<String, GcDecision>()
         var remainingBytes = metas.sumOf { it.sizeBytes }
         val totalBefore = remainingBytes
 
-        fun keepReason(meta: CasEntryMeta): KeepReason? = when {
-            meta.isPinned -> KeepReason.PINNED
-            meta.isReferenced -> KeepReason.REFERENCED
-            meta.key.digest in manifestKeys -> KeepReason.MANIFEST
-            meta.ageMillis(now) <= policy.graceMillis -> KeepReason.GRACE_PERIOD
-            else -> null
-        }
+        fun keepReason(meta: CasEntryMeta): KeepReason? =
+            when {
+                meta.isPinned -> KeepReason.PINNED
+                meta.isReferenced -> KeepReason.REFERENCED
+                meta.key.digest in manifestKeys -> KeepReason.MANIFEST
+                meta.ageMillis(now) <= policy.graceMillis -> KeepReason.GRACE_PERIOD
+                else -> null
+            }
 
         // Pass 1: unreachable entries are cache, retained for reuse until
         // the byte budget forces eviction; then oldest idle first
         // (digest tie-break). Sweeping all unreachable would destroy CAS
         // reuse between renders.
-        val garbage = metas.filter { keepReason(it) == null }
-            .sortedWith(compareBy({ it.lastAccessAt.millis }, { it.key.digest }))
+        val garbage =
+            metas
+                .filter { keepReason(it) == null }
+                .sortedWith(compareBy({ it.lastAccessAt.millis }, { it.key.digest }))
         var evictionBudget = policy.maxEvictionsPerRun
         val evicted = mutableSetOf<String>()
         for (meta in garbage) {
             if (evictionBudget <= 0 || remainingBytes <= policy.byteBudget) break
-            decisions[meta.key.digest] = GcDecision(
-                meta.key.digest, meta.key.shortRef(), meta.sizeBytes, null, EvictReason.UNREACHABLE,
-            )
+            decisions[meta.key.digest] =
+                GcDecision(
+                    meta.key.digest,
+                    meta.key.shortRef(),
+                    meta.sizeBytes,
+                    null,
+                    EvictReason.UNREACHABLE,
+                )
             evicted += meta.key.digest
             remainingBytes -= meta.sizeBytes
             evictionBudget--
@@ -138,14 +159,21 @@ class GarbageCollector(private val policy: GcPolicy) {
             val budget = policy.perAccountByteBudget[account] ?: continue
             var accountBytes = entries.sumOf { it.sizeBytes }
             if (accountBytes <= budget) continue
-            val candidates = entries.filter { keepReason(it) == null || keepReason(it) == KeepReason.GRACE_PERIOD }
-                .filter { !it.isPinned && !it.isReferenced && it.key.digest !in manifestKeys }
-                .sortedWith(compareBy({ it.lastAccessAt.millis }, { it.key.digest }))
+            val candidates =
+                entries
+                    .filter { keepReason(it) == null || keepReason(it) == KeepReason.GRACE_PERIOD }
+                    .filter { !it.isPinned && !it.isReferenced && it.key.digest !in manifestKeys }
+                    .sortedWith(compareBy({ it.lastAccessAt.millis }, { it.key.digest }))
             for (meta in candidates) {
                 if (accountBytes <= budget || evictionBudget <= 0) break
-                decisions[meta.key.digest] = GcDecision(
-                    meta.key.digest, meta.key.shortRef(), meta.sizeBytes, null, EvictReason.ACCOUNT_QUOTA,
-                )
+                decisions[meta.key.digest] =
+                    GcDecision(
+                        meta.key.digest,
+                        meta.key.shortRef(),
+                        meta.sizeBytes,
+                        null,
+                        EvictReason.ACCOUNT_QUOTA,
+                    )
                 evicted += meta.key.digest
                 accountBytes -= meta.sizeBytes
                 remainingBytes -= meta.sizeBytes
@@ -155,14 +183,21 @@ class GarbageCollector(private val policy: GcPolicy) {
 
         // Pass 3: global quota pressure, same protection rules.
         if (remainingBytes > policy.byteBudget) {
-            val candidates = metas.filter { it.key.digest !in evicted }
-                .filter { !it.isPinned && !it.isReferenced && it.key.digest !in manifestKeys }
-                .sortedWith(compareBy({ it.lastAccessAt.millis }, { it.key.digest }))
+            val candidates =
+                metas
+                    .filter { it.key.digest !in evicted }
+                    .filter { !it.isPinned && !it.isReferenced && it.key.digest !in manifestKeys }
+                    .sortedWith(compareBy({ it.lastAccessAt.millis }, { it.key.digest }))
             for (meta in candidates) {
                 if (remainingBytes <= policy.byteBudget || evictionBudget <= 0) break
-                decisions[meta.key.digest] = GcDecision(
-                    meta.key.digest, meta.key.shortRef(), meta.sizeBytes, null, EvictReason.QUOTA_PRESSURE,
-                )
+                decisions[meta.key.digest] =
+                    GcDecision(
+                        meta.key.digest,
+                        meta.key.shortRef(),
+                        meta.sizeBytes,
+                        null,
+                        EvictReason.QUOTA_PRESSURE,
+                    )
                 evicted += meta.key.digest
                 remainingBytes -= meta.sizeBytes
                 evictionBudget--
@@ -172,16 +207,21 @@ class GarbageCollector(private val policy: GcPolicy) {
         // Everything not evicted is kept, with its strongest reason recorded.
         for (meta in metas) {
             if (meta.key.digest !in decisions) {
-                decisions[meta.key.digest] = GcDecision(
-                    meta.key.digest, meta.key.shortRef(), meta.sizeBytes,
-                    keepReason(meta) ?: KeepReason.GRACE_PERIOD, null,
-                )
+                decisions[meta.key.digest] =
+                    GcDecision(
+                        meta.key.digest,
+                        meta.key.shortRef(),
+                        meta.sizeBytes,
+                        keepReason(meta) ?: KeepReason.GRACE_PERIOD,
+                        null,
+                    )
             }
         }
 
-        val ordered = decisions.values.sortedWith(
-            compareByDescending<GcDecision> { it.evict }.thenBy { it.digest }
-        )
+        val ordered =
+            decisions.values.sortedWith(
+                compareByDescending<GcDecision> { it.evict }.thenBy { it.digest },
+            )
         return GcPlan(
             plannedAt = now,
             decisions = ordered,
@@ -196,7 +236,11 @@ class GarbageCollector(private val policy: GcPolicy) {
      * re-validates pins/refs; a race that pinned an entry after planning
      * turns into a recorded failure, never a forced delete.
      */
-    fun execute(store: CasStore, plan: GcPlan, dryRun: Boolean): GcReport {
+    fun execute(
+        store: CasStore,
+        plan: GcPlan,
+        dryRun: Boolean,
+    ): GcReport {
         if (dryRun) return GcReport(plan, emptyList(), emptyList(), 0L, dryRun = true)
         val byDigest = store.list().associateBy { it.key.digest }
         val removed = mutableListOf<String>()
@@ -219,8 +263,12 @@ class GarbageCollector(private val policy: GcPolicy) {
         return GcReport(plan, removed, failed, reclaimed, dryRun = false)
     }
 
-    fun run(store: CasStore, roots: List<GcRoot>, now: LogicalTime, dryRun: Boolean): GcReport =
-        execute(store, plan(store.list(), roots, now), dryRun)
+    fun run(
+        store: CasStore,
+        roots: List<GcRoot>,
+        now: LogicalTime,
+        dryRun: Boolean,
+    ): GcReport = execute(store, plan(store.list(), roots, now), dryRun)
 }
 
 /**
@@ -242,14 +290,20 @@ class GcTrigger(
 
     enum class Reason { FIRST_RUN, INTERVAL, BYTE_THRESHOLD, ENTRY_THRESHOLD, MANUAL }
 
-    fun shouldRun(now: LogicalTime, totalBytes: Long, entries: Int, manual: Boolean = false): Reason? = when {
-        manual -> Reason.MANUAL
-        lastRunAt == null -> Reason.FIRST_RUN
-        totalBytes >= byteThreshold -> Reason.BYTE_THRESHOLD
-        entries >= entryThreshold -> Reason.ENTRY_THRESHOLD
-        now - lastRunAt!! >= intervalMillis -> Reason.INTERVAL
-        else -> null
-    }
+    fun shouldRun(
+        now: LogicalTime,
+        totalBytes: Long,
+        entries: Int,
+        manual: Boolean = false,
+    ): Reason? =
+        when {
+            manual -> Reason.MANUAL
+            lastRunAt == null -> Reason.FIRST_RUN
+            totalBytes >= byteThreshold -> Reason.BYTE_THRESHOLD
+            entries >= entryThreshold -> Reason.ENTRY_THRESHOLD
+            now - lastRunAt!! >= intervalMillis -> Reason.INTERVAL
+            else -> null
+        }
 
     fun recordRun(now: LogicalTime) {
         lastRunAt = now
@@ -257,6 +311,7 @@ class GcTrigger(
     }
 
     fun runCount(): Long = runs
+
     fun lastRun(): LogicalTime? = lastRunAt
 }
 

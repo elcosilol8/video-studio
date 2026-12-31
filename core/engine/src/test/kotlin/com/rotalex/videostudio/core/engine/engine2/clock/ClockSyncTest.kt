@@ -19,7 +19,6 @@ import org.junit.jupiter.api.Test
 import kotlin.math.abs
 
 class ClockSyncTest {
-
     @Test
     fun frameClockExact() {
         val clock = FrameClock(FrameRate.NTSC_29_97, 30000)
@@ -60,14 +59,15 @@ class ClockSyncTest {
 
     @Test
     fun timeRemapSpeedAndFreeze() {
-        val remap = TimeRemap.of(
-            listOf(
-                TimeRemap.Point(0, Rational.ZERO),
-                TimeRemap.Point(100, Rational.of(50)), // half speed
-                TimeRemap.Point(200, Rational.of(50)), // freeze
-                TimeRemap.Point(300, Rational.of(250)), // 2x
+        val remap =
+            TimeRemap.of(
+                listOf(
+                    TimeRemap.Point(0, Rational.ZERO),
+                    TimeRemap.Point(100, Rational.of(50)), // half speed
+                    TimeRemap.Point(200, Rational.of(50)), // freeze
+                    TimeRemap.Point(300, Rational.of(250)), // 2x
+                ),
             )
-        )
         assertEquals(Rational.of(25), remap.sourceFrameAt(50))
         assertEquals(Rational.of(50), remap.sourceFrameAt(150))
         assertTrue(remap.isFreezeAt(150))
@@ -95,13 +95,14 @@ class ClockSyncTest {
 
     @Test
     fun keyframeTrack() {
-        val track = KeyframeTrack.doubles(
-            listOf(
-                KeyframeTrack.Keyframe(0.0, 0.0, Easings.EASE_OUT_QUAD),
-                KeyframeTrack.Keyframe(0.5, 100.0),
-                KeyframeTrack.Keyframe(1.0, 100.0),
+        val track =
+            KeyframeTrack.doubles(
+                listOf(
+                    KeyframeTrack.Keyframe(0.0, 0.0, Easings.EASE_OUT_QUAD),
+                    KeyframeTrack.Keyframe(0.5, 100.0),
+                    KeyframeTrack.Keyframe(1.0, 100.0),
+                ),
             )
-        )
         assertEquals(0.0, track.valueAt(0.0), 1e-9)
         assertEquals(100.0, track.valueAt(0.5), 1e-9)
         assertTrue(track.valueAt(0.25) > 50.0) // ease-out front-loads
@@ -127,12 +128,13 @@ class ClockSyncTest {
     fun driftEstimationAndCorrection() {
         val timeline = AvTimeline(FrameRate.FPS_30, AudioFormat.STEREO_48K)
         // Audio drifts +100ms over 60 s (1800 frames).
-        val points = (0..6).map { i ->
-            val frame = i * 300L
-            val idealSample = timeline.sampleAtFrame(frame)
-            val driftSamples = (frame.toDouble() / 1800 * 0.1 * 48000).toLong()
-            SyncPoint(frame, idealSample + driftSamples)
-        }
+        val points =
+            (0..6).map { i ->
+                val frame = i * 300L
+                val idealSample = timeline.sampleAtFrame(frame)
+                val driftSamples = (frame.toDouble() / 1800 * 0.1 * 48000).toLong()
+                SyncPoint(frame, idealSample + driftSamples)
+            }
         val drift = DriftAnalyzer.estimate(timeline, points)
         assertEquals(100.0, drift.driftMillisPerMinute, 5.0)
         val plan = SyncCorrector.plan(timeline, drift, durationMillis = 60_000)
@@ -143,10 +145,11 @@ class ClockSyncTest {
     @Test
     fun constantOffsetCorrectionIsShift() {
         val timeline = AvTimeline(FrameRate.FPS_30, AudioFormat.STEREO_48K)
-        val points = (0..4).map { i ->
-            val frame = i * 300L
-            SyncPoint(frame, timeline.sampleAtFrame(frame) + 2400) // +50ms
-        }
+        val points =
+            (0..4).map { i ->
+                val frame = i * 300L
+                SyncPoint(frame, timeline.sampleAtFrame(frame) + 2400) // +50ms
+            }
         val drift = DriftAnalyzer.estimate(timeline, points)
         assertEquals(50.0, drift.offsetMillisAtStart, 2.0)
         val plan = SyncCorrector.plan(timeline, drift, 60_000)
@@ -164,9 +167,14 @@ class ClockSyncTest {
         assertTrue(cue.words.zipWithNext().all { (a, b) -> a.endFrame == b.startFrame })
         val problems = SubtitleTiming.validate(listOf(cue), FrameRate.FPS_30)
         assertTrue(problems.isEmpty(), problems.toString())
-        val tooFast = SubtitleTiming.cueFromMillis(
-            2, 0, 500, "una frase larguisima que nadie puede leer en medio segundo", FrameRate.FPS_30,
-        )
+        val tooFast =
+            SubtitleTiming.cueFromMillis(
+                2,
+                0,
+                500,
+                "una frase larguisima que nadie puede leer en medio segundo",
+                FrameRate.FPS_30,
+            )
         assertTrue(SubtitleTiming.validate(listOf(tooFast), FrameRate.FPS_30).isNotEmpty())
         val srt = SubtitleTiming.toSrt(listOf(cue), FrameRate.FPS_30)
         assertTrue(srt.contains("00:00:01,000 --> 00:00:03,000"))
@@ -174,11 +182,14 @@ class ClockSyncTest {
 
     @Test
     fun subtitleSplit() {
-        val cue = SubtitleTiming.cueFromMillis(
-            1, 0, 6000,
-            "primera parte de la frase y segunda parte de la frase completa",
-            FrameRate.FPS_30,
-        )
+        val cue =
+            SubtitleTiming.cueFromMillis(
+                1,
+                0,
+                6000,
+                "primera parte de la frase y segunda parte de la frase completa",
+                FrameRate.FPS_30,
+            )
         val pieces = SubtitleTiming.splitCue(cue, maxChars = 30)
         assertTrue(pieces.size >= 2)
         assertTrue(pieces.all { it.text.length <= 32 })
@@ -191,9 +202,13 @@ class ClockSyncTest {
         // 120bpm at 30fps = 15 frames per beat.
         assertEquals(15L, tempo.beatFrame(1, FrameRate.FPS_30))
         assertEquals(60L, tempo.barFrame(1, FrameRate.FPS_30))
-        val snapped = BeatPlanner.snapCuts(
-            listOf(16, 44, 100), tempo, FrameRate.FPS_30, maxSnapFrames = 3,
-        )
+        val snapped =
+            BeatPlanner.snapCuts(
+                listOf(16, 44, 100),
+                tempo,
+                FrameRate.FPS_30,
+                maxSnapFrames = 3,
+            )
         assertEquals(15L, snapped[0].snappedFrame)
         assertEquals(45L, snapped[1].snappedFrame)
         assertEquals(100L, snapped[2].snappedFrame) // too far from beat (105)

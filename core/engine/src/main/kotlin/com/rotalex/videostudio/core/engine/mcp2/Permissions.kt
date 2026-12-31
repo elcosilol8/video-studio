@@ -20,13 +20,17 @@ package com.rotalex.videostudio.core.engine.mcp2
  */
 
 /** Risk tier of an operation; higher tiers need stronger grants and approvals. */
-enum class RiskTier(val level: Int, val label: String) {
+enum class RiskTier(
+    val level: Int,
+    val label: String,
+) {
     READ(0, "read"),
     WRITE(1, "write"),
-    EXPENSIVE(2, "expensive"),       // renders, batch jobs: burns quota/money
-    DESTRUCTIVE(3, "destructive"),   // deletes, overwrites published work
-    PUBLISH(4, "publish"),           // leaves the factory: public distribution
-    ADMIN(5, "admin");               // members, billing, tokens
+    EXPENSIVE(2, "expensive"), // renders, batch jobs: burns quota/money
+    DESTRUCTIVE(3, "destructive"), // deletes, overwrites published work
+    PUBLISH(4, "publish"), // leaves the factory: public distribution
+    ADMIN(5, "admin"), // members, billing, tokens
+    ;
 
     fun atLeast(other: RiskTier): Boolean = level >= other.level
 
@@ -39,7 +43,10 @@ enum class RiskTier(val level: Int, val label: String) {
  * A scope string `resource:action`, e.g. `videos:write`. Wildcards are only
  * allowed as a whole segment (`videos:*`, `*:read`) and never both.
  */
-data class Scope(val resource: String, val action: String) {
+data class Scope(
+    val resource: String,
+    val action: String,
+) {
     init {
         require(resource.matches(SEGMENT)) { "invalid scope resource: $resource" }
         require(action.matches(SEGMENT)) { "invalid scope action: $action" }
@@ -62,11 +69,12 @@ data class Scope(val resource: String, val action: String) {
             return Scope(parts[0], parts[1])
         }
 
-        fun parseOrNull(text: String): Scope? = try {
-            parse(text)
-        } catch (e: IllegalArgumentException) {
-            null
-        }
+        fun parseOrNull(text: String): Scope? =
+            try {
+                parse(text)
+            } catch (e: IllegalArgumentException) {
+                null
+            }
     }
 }
 
@@ -106,28 +114,61 @@ object Scopes {
     val BILLING_READ = Scope("billing", "read")
     val BILLING_ADMIN = Scope("billing", "admin")
 
-    val ALL: List<Scope> = listOf(
-        ACCOUNT_READ, ACCOUNT_ADMIN, MEMBERS_READ, MEMBERS_WRITE,
-        PROJECTS_READ, PROJECTS_WRITE, PROJECTS_DELETE,
-        VIDEOS_READ, VIDEOS_WRITE, VIDEOS_DELETE, SCENES_WRITE,
-        ASSETS_READ, ASSETS_WRITE, ASSETS_DELETE,
-        PRESETS_READ, PRESETS_WRITE, TEMPLATES_READ, TEMPLATES_WRITE,
-        RENDERS_READ, RENDERS_ENQUEUE, RENDERS_CANCEL,
-        PUBLISH_READ, PUBLISH_WRITE, ANALYTICS_READ, AUDIT_READ,
-        RECIPES_READ, RECIPES_WRITE, RECIPES_RUN,
-        APPROVALS_READ, APPROVALS_DECIDE, TOKENS_ADMIN,
-        BILLING_READ, BILLING_ADMIN,
-    )
+    val ALL: List<Scope> =
+        listOf(
+            ACCOUNT_READ,
+            ACCOUNT_ADMIN,
+            MEMBERS_READ,
+            MEMBERS_WRITE,
+            PROJECTS_READ,
+            PROJECTS_WRITE,
+            PROJECTS_DELETE,
+            VIDEOS_READ,
+            VIDEOS_WRITE,
+            VIDEOS_DELETE,
+            SCENES_WRITE,
+            ASSETS_READ,
+            ASSETS_WRITE,
+            ASSETS_DELETE,
+            PRESETS_READ,
+            PRESETS_WRITE,
+            TEMPLATES_READ,
+            TEMPLATES_WRITE,
+            RENDERS_READ,
+            RENDERS_ENQUEUE,
+            RENDERS_CANCEL,
+            PUBLISH_READ,
+            PUBLISH_WRITE,
+            ANALYTICS_READ,
+            AUDIT_READ,
+            RECIPES_READ,
+            RECIPES_WRITE,
+            RECIPES_RUN,
+            APPROVALS_READ,
+            APPROVALS_DECIDE,
+            TOKENS_ADMIN,
+            BILLING_READ,
+            BILLING_ADMIN,
+        )
 
     /** Read-only bundle: safe default for an AI assistant that only inspects. */
     val READ_ONLY: Set<Scope> = ALL.filter { it.action == "read" }.toSet()
 
     /** Creator bundle: build and render, but not publish, delete or administer. */
-    val CREATOR: Set<Scope> = READ_ONLY + setOf(
-        PROJECTS_WRITE, VIDEOS_WRITE, SCENES_WRITE, ASSETS_WRITE,
-        PRESETS_WRITE, TEMPLATES_WRITE, RENDERS_ENQUEUE, RENDERS_CANCEL,
-        RECIPES_WRITE, RECIPES_RUN,
-    )
+    val CREATOR: Set<Scope> =
+        READ_ONLY +
+            setOf(
+                PROJECTS_WRITE,
+                VIDEOS_WRITE,
+                SCENES_WRITE,
+                ASSETS_WRITE,
+                PRESETS_WRITE,
+                TEMPLATES_WRITE,
+                RENDERS_ENQUEUE,
+                RENDERS_CANCEL,
+                RECIPES_WRITE,
+                RECIPES_RUN,
+            )
 
     /** Publisher bundle: creator plus distribution, still no admin/billing. */
     val PUBLISHER: Set<Scope> = CREATOR + setOf(PUBLISH_WRITE, VIDEOS_DELETE, ASSETS_DELETE)
@@ -136,12 +177,17 @@ object Scopes {
     val OWNER: Set<Scope> = ALL.toSet()
 }
 
-enum class Role(val label: String, val scopes: Set<Scope>, val maxRiskTier: RiskTier) {
+enum class Role(
+    val label: String,
+    val scopes: Set<Scope>,
+    val maxRiskTier: RiskTier,
+) {
     VIEWER("viewer", Scopes.READ_ONLY, RiskTier.READ),
     CREATOR("creator", Scopes.CREATOR, RiskTier.EXPENSIVE),
     PUBLISHER("publisher", Scopes.PUBLISHER, RiskTier.PUBLISH),
     ADMIN("admin", Scopes.OWNER - setOf(Scopes.BILLING_ADMIN, Scopes.TOKENS_ADMIN), RiskTier.DESTRUCTIVE),
-    OWNER("owner", Scopes.OWNER, RiskTier.ADMIN);
+    OWNER("owner", Scopes.OWNER, RiskTier.ADMIN),
+    ;
 
     companion object {
         fun fromLabel(label: String): Role? = entries.firstOrNull { it.label == label }
@@ -180,30 +226,29 @@ data class Grant(
         require(expiresAtMs == null || expiresAtMs > issuedAtMs) { "grant expires before it is issued" }
     }
 
-    fun isActiveAt(nowMs: Long): Boolean =
-        revokedAtMs == null && nowMs >= issuedAtMs && (expiresAtMs == null || nowMs < expiresAtMs)
+    fun isActiveAt(nowMs: Long): Boolean = revokedAtMs == null && nowMs >= issuedAtMs && (expiresAtMs == null || nowMs < expiresAtMs)
 
     fun coversScope(required: Scope): Boolean = scopes.any { it.covers(required) }
 
-    fun coversProject(projectId: String?): Boolean =
-        projectId == null || projectIds.isEmpty() || projectId in projectIds
+    fun coversProject(projectId: String?): Boolean = projectId == null || projectIds.isEmpty() || projectId in projectIds
 
-    fun toJson(): JsonObject = jObj(
-        "id" to jStr(id),
-        "accountId" to jStr(accountId),
-        "principalId" to jStr(principalId),
-        "principalKind" to jStr(principalKind.label),
-        "scopes" to scopes.map { it.toString() }.sorted().toJsonArray(),
-        "maxRiskTier" to jStr(maxRiskTier.label),
-        "projectIds" to projectIds.sorted().toJsonArray(),
-        "issuedAtMs" to jNum(issuedAtMs),
-        "expiresAtMs" to (expiresAtMs?.let { jNum(it) } ?: JsonNull),
-        "revokedAtMs" to (revokedAtMs?.let { jNum(it) } ?: JsonNull),
-        "parentGrantId" to parentGrantId.toJson(),
-        "purpose" to jStr(purpose),
-        "requireDryRun" to jBool(requireDryRun),
-        "requireApprovalAbove" to (requireApprovalAbove?.label).toJson(),
-    )
+    fun toJson(): JsonObject =
+        jObj(
+            "id" to jStr(id),
+            "accountId" to jStr(accountId),
+            "principalId" to jStr(principalId),
+            "principalKind" to jStr(principalKind.label),
+            "scopes" to scopes.map { it.toString() }.sorted().toJsonArray(),
+            "maxRiskTier" to jStr(maxRiskTier.label),
+            "projectIds" to projectIds.sorted().toJsonArray(),
+            "issuedAtMs" to jNum(issuedAtMs),
+            "expiresAtMs" to (expiresAtMs?.let { jNum(it) } ?: JsonNull),
+            "revokedAtMs" to (revokedAtMs?.let { jNum(it) } ?: JsonNull),
+            "parentGrantId" to parentGrantId.toJson(),
+            "purpose" to jStr(purpose),
+            "requireDryRun" to jBool(requireDryRun),
+            "requireApprovalAbove" to (requireApprovalAbove?.label).toJson(),
+        )
 
     companion object {
         fun forRole(
@@ -216,20 +261,33 @@ data class Grant(
             expiresAtMs: Long? = null,
             projectIds: Set<String> = emptySet(),
             purpose: String = "",
-        ): Grant = Grant(
-            id = id, accountId = accountId, principalId = principalId,
-            principalKind = principalKind, scopes = role.scopes,
-            maxRiskTier = role.maxRiskTier, projectIds = projectIds,
-            issuedAtMs = issuedAtMs, expiresAtMs = expiresAtMs, purpose = purpose,
-            // AI principals get the stricter defaults; humans decide for themselves.
-            requireDryRun = principalKind == PrincipalKind.AI_AGENT,
-            requireApprovalAbove = if (principalKind == PrincipalKind.AI_AGENT) RiskTier.DESTRUCTIVE else null,
-        )
+        ): Grant =
+            Grant(
+                id = id,
+                accountId = accountId,
+                principalId = principalId,
+                principalKind = principalKind,
+                scopes = role.scopes,
+                maxRiskTier = role.maxRiskTier,
+                projectIds = projectIds,
+                issuedAtMs = issuedAtMs,
+                expiresAtMs = expiresAtMs,
+                purpose = purpose,
+                // AI principals get the stricter defaults; humans decide for themselves.
+                requireDryRun = principalKind == PrincipalKind.AI_AGENT,
+                requireApprovalAbove = if (principalKind == PrincipalKind.AI_AGENT) RiskTier.DESTRUCTIVE else null,
+            )
     }
 }
 
-enum class PrincipalKind(val label: String) {
-    HUMAN("human"), AI_AGENT("ai_agent"), CI_JOB("ci_job"), SERVICE("service");
+enum class PrincipalKind(
+    val label: String,
+) {
+    HUMAN("human"),
+    AI_AGENT("ai_agent"),
+    CI_JOB("ci_job"),
+    SERVICE("service"),
+    ;
 
     companion object {
         fun fromLabel(label: String): PrincipalKind? = entries.firstOrNull { it.label == label }
@@ -249,7 +307,10 @@ data class DenyRule(
     val createdAtMs: Long,
     val expiresAtMs: Long? = null,
 ) {
-    fun matches(request: AccessRequest, nowMs: Long): Boolean {
+    fun matches(
+        request: AccessRequest,
+        nowMs: Long,
+    ): Boolean {
         if (expiresAtMs != null && nowMs >= expiresAtMs) return false
         if (accountId != request.accountId) return false
         if (principalId != null && principalId != request.principalId) return false
@@ -273,11 +334,21 @@ data class AccessRequest(
 
 sealed interface AccessDecision {
     data object Allowed : AccessDecision
-    data class Denied(val reason: String, val ruleId: String? = null) : AccessDecision
+
+    data class Denied(
+        val reason: String,
+        val ruleId: String? = null,
+    ) : AccessDecision
+
     /** Allowed only after a human approves; carries why approval is needed. */
-    data class NeedsApproval(val reason: String) : AccessDecision
+    data class NeedsApproval(
+        val reason: String,
+    ) : AccessDecision
+
     /** Allowed only with a fresh dry-run plan token. */
-    data class NeedsDryRun(val reason: String) : AccessDecision
+    data class NeedsDryRun(
+        val reason: String,
+    ) : AccessDecision
 
     val isAllowed: Boolean get() = this is Allowed
 }
@@ -286,9 +357,15 @@ sealed interface AccessDecision {
  * Policy evaluator. Pure function of (grant, deny rules, request, now) so an
  * audit replay reproduces the exact decision that was made live.
  */
-class PolicyEngine(private val denyRules: List<DenyRule> = emptyList()) {
-
-    fun evaluate(grant: Grant, request: AccessRequest, nowMs: Long, hasPlanToken: Boolean = false): AccessDecision {
+class PolicyEngine(
+    private val denyRules: List<DenyRule> = emptyList(),
+) {
+    fun evaluate(
+        grant: Grant,
+        request: AccessRequest,
+        nowMs: Long,
+        hasPlanToken: Boolean = false,
+    ): AccessDecision {
         if (grant.accountId != request.accountId) {
             return AccessDecision.Denied("grant belongs to a different account")
         }
@@ -329,14 +406,19 @@ class PolicyEngine(private val denyRules: List<DenyRule> = emptyList()) {
     }
 
     /** Tools from [catalog] the grant could call at all (ignoring approval/dry-run gates). */
-    fun visibleTools(grant: Grant, catalog: List<OperationDescriptor>, nowMs: Long): List<OperationDescriptor> =
+    fun visibleTools(
+        grant: Grant,
+        catalog: List<OperationDescriptor>,
+        nowMs: Long,
+    ): List<OperationDescriptor> =
         catalog.filter { op ->
-            val decision = evaluate(
-                grant,
-                AccessRequest(grant.accountId, grant.principalId, op.name, op.scope, op.riskTier),
-                nowMs,
-                hasPlanToken = true,
-            )
+            val decision =
+                evaluate(
+                    grant,
+                    AccessRequest(grant.accountId, grant.principalId, op.name, op.scope, op.riskTier),
+                    nowMs,
+                    hasPlanToken = true,
+                )
             decision !is AccessDecision.Denied
         }
 }
@@ -407,7 +489,10 @@ object Delegation {
         )
     }
 
-    private fun stricterApproval(parent: RiskTier?, childKind: PrincipalKind): RiskTier? {
+    private fun stricterApproval(
+        parent: RiskTier?,
+        childKind: PrincipalKind,
+    ): RiskTier? {
         val childDefault = if (childKind == PrincipalKind.AI_AGENT) RiskTier.DESTRUCTIVE else null
         return when {
             parent == null -> childDefault
@@ -425,10 +510,19 @@ object Delegation {
             if (child.parentGrantId != parent.id) {
                 return Outcome.err(McpFailure.conflict("grant ${child.id} does not name ${parent.id} as parent"))
             }
-            val check = attenuate(
-                parent, child.id, child.principalId, child.principalKind, child.scopes,
-                child.maxRiskTier, child.projectIds, child.issuedAtMs, child.expiresAtMs, child.purpose,
-            )
+            val check =
+                attenuate(
+                    parent,
+                    child.id,
+                    child.principalId,
+                    child.principalKind,
+                    child.scopes,
+                    child.maxRiskTier,
+                    child.projectIds,
+                    child.issuedAtMs,
+                    child.expiresAtMs,
+                    child.purpose,
+                )
             if (check is Outcome.Err) return check
         }
         return Outcome.ok(Unit)
@@ -445,7 +539,10 @@ class GrantStore {
 
     fun get(id: String): Grant? = grants[id]
 
-    fun revoke(id: String, nowMs: Long): Grant? {
+    fun revoke(
+        id: String,
+        nowMs: Long,
+    ): Grant? {
         val grant = grants[id] ?: return null
         if (grant.revokedAtMs != null) return grant
         val revoked = grant.copy(revokedAtMs = nowMs)
@@ -454,7 +551,10 @@ class GrantStore {
     }
 
     /** Revokes a grant and everything delegated from it, transitively. */
-    fun revokeTree(id: String, nowMs: Long): List<String> {
+    fun revokeTree(
+        id: String,
+        nowMs: Long,
+    ): List<String> {
         val revoked = ArrayList<String>()
         val queue = ArrayDeque<String>()
         queue.add(id)
@@ -470,16 +570,25 @@ class GrantStore {
         return revoked
     }
 
-    fun activeForPrincipal(accountId: String, principalId: String, nowMs: Long): List<Grant> =
+    fun activeForPrincipal(
+        accountId: String,
+        principalId: String,
+        nowMs: Long,
+    ): List<Grant> =
         grants.values.filter {
             it.accountId == accountId && it.principalId == principalId && it.isActiveAt(nowMs)
         }
 
-    fun expiringWithin(nowMs: Long, windowMs: Long): List<Grant> =
-        grants.values.filter {
-            it.revokedAtMs == null && it.expiresAtMs != null &&
-                it.expiresAtMs in nowMs..(nowMs + windowMs)
-        }.sortedBy { it.expiresAtMs }
+    fun expiringWithin(
+        nowMs: Long,
+        windowMs: Long,
+    ): List<Grant> =
+        grants.values
+            .filter {
+                it.revokedAtMs == null &&
+                    it.expiresAtMs != null &&
+                    it.expiresAtMs in nowMs..(nowMs + windowMs)
+            }.sortedBy { it.expiresAtMs }
 
     fun all(): List<Grant> = grants.values.toList()
 }

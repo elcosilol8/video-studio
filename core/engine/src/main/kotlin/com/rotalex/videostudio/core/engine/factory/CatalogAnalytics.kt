@@ -17,22 +17,32 @@ object CatalogAnalytics {
     }
 
     fun storageReport(
-        projects: List<Project>, assets: List<CatalogAsset>, nowEpochSec: Long,
-    ): StorageReport = StorageReport(
-        totalBytes = projects.sumOf { it.storageBytes } +
-            assets.sumOf { it.sizeBytes },
-        byProject = projects.associate { it.name to it.storageBytes }
-            .filterValues { it > 0 },
-        byKind = AssetRules.storageByKind(assets),
-        largestAssets = AssetRules.largest(assets, 10),
-        duplicateBytes = AssetRules.reclaimableBytes(assets),
-        unusedAssetBytes = assets
-            .filter { it.isUnused(nowEpochSec) }.sumOf { it.sizeBytes },
-    )
+        projects: List<Project>,
+        assets: List<CatalogAsset>,
+        nowEpochSec: Long,
+    ): StorageReport =
+        StorageReport(
+            totalBytes =
+                projects.sumOf { it.storageBytes } +
+                    assets.sumOf { it.sizeBytes },
+            byProject =
+                projects
+                    .associate { it.name to it.storageBytes }
+                    .filterValues { it > 0 },
+            byKind = AssetRules.storageByKind(assets),
+            largestAssets = AssetRules.largest(assets, 10),
+            duplicateBytes = AssetRules.reclaimableBytes(assets),
+            unusedAssetBytes =
+                assets
+                    .filter { it.isUnused(nowEpochSec) }
+                    .sumOf { it.sizeBytes },
+        )
 
     /** Videos created per ISO week, oldest first, gaps filled with zeros. */
     fun productionByWeek(
-        videos: List<CatalogVideo>, weeksBack: Int, nowEpochSec: Long,
+        videos: List<CatalogVideo>,
+        weeksBack: Int,
+        nowEpochSec: Long,
     ): List<Pair<String, Int>> {
         require(weeksBack in 1..104) { "weeksBack out of range" }
         val nowDate = FactoryTime.fromEpochSec(nowEpochSec).date
@@ -51,26 +61,38 @@ object CatalogAnalytics {
         return buckets.entries.map { it.key to it.value }
     }
 
-    fun videosByStatus(videos: List<CatalogVideo>): Map<VideoStatus, Int> =
-        videos.groupingBy { it.status }.eachCount()
+    fun videosByStatus(videos: List<CatalogVideo>): Map<VideoStatus, Int> = videos.groupingBy { it.status }.eachCount()
 
-    fun videosByKind(videos: List<CatalogVideo>): Map<VideoKind, Int> =
-        videos.groupingBy { it.kind }.eachCount()
+    fun videosByKind(videos: List<CatalogVideo>): Map<VideoKind, Int> = videos.groupingBy { it.kind }.eachCount()
 
-    fun topTags(videos: List<CatalogVideo>, limit: Int = 20): List<Pair<String, Int>> =
-        videos.flatMap { it.tags }.groupingBy { it }.eachCount()
-            .entries.sortedByDescending { it.value }.take(limit)
+    fun topTags(
+        videos: List<CatalogVideo>,
+        limit: Int = 20,
+    ): List<Pair<String, Int>> =
+        videos
+            .flatMap { it.tags }
+            .groupingBy { it }
+            .eachCount()
+            .entries
+            .sortedByDescending { it.value }
+            .take(limit)
             .map { it.key to it.value }
 
     fun staleDrafts(
-        videos: List<CatalogVideo>, nowEpochSec: Long, thresholdDays: Long = 30,
-    ): List<CatalogVideo> = videos
-        .filter { it.isStaleDraft(nowEpochSec, thresholdDays) }
-        .sortedBy { it.updatedAtEpochSec }
+        videos: List<CatalogVideo>,
+        nowEpochSec: Long,
+        thresholdDays: Long = 30,
+    ): List<CatalogVideo> =
+        videos
+            .filter { it.isStaleDraft(nowEpochSec, thresholdDays) }
+            .sortedBy { it.updatedAtEpochSec }
 
     fun averageDurationMs(videos: List<CatalogVideo>): Long =
-        if (videos.isEmpty()) 0L
-        else videos.sumOf { it.spec.durationMs } / videos.size
+        if (videos.isEmpty()) {
+            0L
+        } else {
+            videos.sumOf { it.spec.durationMs } / videos.size
+        }
 
     fun publishRate(videos: List<CatalogVideo>): Double {
         if (videos.isEmpty()) return 0.0
@@ -80,11 +102,13 @@ object CatalogAnalytics {
 
     /** Linear storage growth forecast from daily snapshots. */
     fun forecastStorageBytes(
-        snapshots: List<Pair<Long, Long>>, atEpochSec: Long,
+        snapshots: List<Pair<Long, Long>>,
+        atEpochSec: Long,
     ): Long? {
         if (snapshots.size < 2) return null
         val sorted = snapshots.sortedBy { it.first }
-        val first = sorted.first(); val last = sorted.last()
+        val first = sorted.first()
+        val last = sorted.last()
         val elapsed = last.first - first.first
         if (elapsed <= 0) return null
         val ratePerSec = (last.second - first.second).toDouble() / elapsed
@@ -93,7 +117,9 @@ object CatalogAnalytics {
     }
 
     fun daysUntilStorageFull(
-        currentBytes: Long, limitBytes: Long, growthBytesPerDay: Long,
+        currentBytes: Long,
+        limitBytes: Long,
+        growthBytesPerDay: Long,
     ): Long? {
         if (limitBytes < 0) return null
         if (currentBytes >= limitBytes) return 0L
@@ -102,23 +128,33 @@ object CatalogAnalytics {
     }
 
     data class TemplateUsageReport(
-        val templateId: String, val name: String, val useCount: Int,
-        val forkCount: Int, val averageRating: Double?,
+        val templateId: String,
+        val name: String,
+        val useCount: Int,
+        val forkCount: Int,
+        val averageRating: Double?,
     )
 
     fun templateUsage(templates: List<CatalogTemplate>): List<TemplateUsageReport> =
-        templates.map {
-            TemplateUsageReport(
-                it.id, it.name, it.useCount, it.forkCount, it.averageRating(),
-            )
-        }.sortedByDescending { it.useCount }
+        templates
+            .map {
+                TemplateUsageReport(
+                    it.id,
+                    it.name,
+                    it.useCount,
+                    it.forkCount,
+                    it.averageRating(),
+                )
+            }.sortedByDescending { it.useCount }
 
     fun unusedTemplates(
-        templates: List<CatalogTemplate>, nowEpochSec: Long,
+        templates: List<CatalogTemplate>,
+        nowEpochSec: Long,
         thresholdDays: Long = 180,
-    ): List<CatalogTemplate> = templates.filter {
-        it.useCount == 0 &&
-            nowEpochSec - it.createdAtEpochSec > thresholdDays * 86_400L &&
-            it.status != TemplateStatus.ARCHIVED
-    }
+    ): List<CatalogTemplate> =
+        templates.filter {
+            it.useCount == 0 &&
+                nowEpochSec - it.createdAtEpochSec > thresholdDays * 86_400L &&
+                it.status != TemplateStatus.ARCHIVED
+        }
 }

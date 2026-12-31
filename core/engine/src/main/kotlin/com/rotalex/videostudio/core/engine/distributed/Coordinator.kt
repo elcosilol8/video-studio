@@ -1,7 +1,6 @@
 package com.rotalex.videostudio.core.engine.distributed
 
 import com.rotalex.videostudio.core.engine.segments.CasKey
-import com.rotalex.videostudio.core.engine.segments.ManifestEntry
 import com.rotalex.videostudio.core.engine.segments.SegmentManifest
 import com.rotalex.videostudio.core.engine.segments.SegmentObjectState
 
@@ -22,6 +21,7 @@ public data class CoordinatorProgress(
 ) {
     /** True when the render can concat. */
     public val isComplete: Boolean get() = totalSegments > 0 && readySegments == totalSegments
+
     /** Ready fraction in [0,1]. */
     public val readyFraction: Double
         get() = if (totalSegments == 0) 1.0 else readySegments.toDouble() / totalSegments
@@ -43,21 +43,23 @@ public class RenderCoordinator(
     private val clock: LamportClock = LamportClock("coordinator")
 
     init {
-        val tasks = manifest.entries.filter { !it.isUsable }.map { entry ->
-            SegmentTask(
-                taskId = taskIdFor(entry.segmentIndex),
-                segmentIndex = entry.segmentIndex,
-                range = entry.range,
-                expectedKey = entry.key,
-                priority = entry.range.frameCount.toInt(),
-                estimatedCostMillis = entry.range.frameCount * 10L,
-            )
-        }
+        val tasks =
+            manifest.entries.filter { !it.isUsable }.map { entry ->
+                SegmentTask(
+                    taskId = taskIdFor(entry.segmentIndex),
+                    segmentIndex = entry.segmentIndex,
+                    range = entry.range,
+                    expectedKey = entry.key,
+                    priority = entry.range.frameCount.toInt(),
+                    estimatedCostMillis = entry.range.frameCount * 10L,
+                )
+            }
         queue.enqueueAll(tasks)
     }
 
     /** Current manifest snapshot. */
     public fun manifest(): SegmentManifest = manifest
+
     /** Current logical time. */
     public fun now(): LamportTimestamp = clock.now()
 
@@ -68,8 +70,10 @@ public class RenderCoordinator(
     }
 
     /** Heartbeat from a worker holding a lease. */
-    public fun heartbeat(taskId: String, fencingToken: Long): Boolean =
-        queue.heartbeat(taskId, fencingToken, clock.tick())
+    public fun heartbeat(
+        taskId: String,
+        fencingToken: Long,
+    ): Boolean = queue.heartbeat(taskId, fencingToken, clock.tick())
 
     /**
      * Folds a worker completion into the manifest. The CAS check happens
@@ -92,21 +96,26 @@ public class RenderCoordinator(
         if (result is CompletionResult.Accepted) {
             val index = segmentIndexOf(taskId)
             val entry = manifest.entries[index]
-            manifest = manifest.withEntry(
-                entry.copy(
-                    state = SegmentObjectState.READY,
-                    byteSize = byteSize,
-                    contentDigestHex = contentDigestHex,
-                    encodeMillis = encodeMillis,
+            manifest =
+                manifest.withEntry(
+                    entry.copy(
+                        state = SegmentObjectState.READY,
+                        byteSize = byteSize,
+                        contentDigestHex = contentDigestHex,
+                        encodeMillis = encodeMillis,
+                    ),
                 )
-            )
         }
         clock.tick()
         return result
     }
 
     /** Records a worker failure; returns the task's new state. */
-    public fun fail(taskId: String, fencingToken: Long, error: String): TaskState? {
+    public fun fail(
+        taskId: String,
+        fencingToken: Long,
+        error: String,
+    ): TaskState? {
         clock.tick()
         return queue.fail(taskId, fencingToken, error)
     }
@@ -136,6 +145,7 @@ public class RenderCoordinator(
             require(segmentIndex >= 0) { "segmentIndex must not be negative" }
             return "segment-" + segmentIndex
         }
+
         /** Segment index parsed from a canonical task id. */
         public fun segmentIndexOf(taskId: String): Int {
             require(taskId.startsWith("segment-")) { "bad task id: $taskId" }

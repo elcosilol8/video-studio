@@ -13,7 +13,10 @@ class IconsEffectsTest {
         assertTrue(IconSet.ALL.size >= 30)
         assertEquals(
             IconSet.ALL.size,
-            IconSet.ALL.map { it.name }.distinct().size,
+            IconSet.ALL
+                .map { it.name }
+                .distinct()
+                .size,
         )
         for (icon in IconSet.ALL) {
             val subpaths = flattenPath(icon.segments)
@@ -38,8 +41,10 @@ class IconsEffectsTest {
         val partial = icon.commandsAt(0.25)
         val full = icon.commandsAt(2.0)
         assertTrue(partial.isNotEmpty())
+
         fun totalLength(commands: List<DrawCommand>): Double =
-            commands.filterIsInstance<DrawCommand.Polyline>()
+            commands
+                .filterIsInstance<DrawCommand.Polyline>()
                 .sumOf { PathMath.length(it.points) }
         assertTrue(totalLength(full) > totalLength(partial))
         val grid = iconGridFrame(IconSet.ALL.take(9), box.inset(20.0, 90.0), 3, t = 3.0)
@@ -48,11 +53,15 @@ class IconsEffectsTest {
 
     @Test
     fun pathBuilderAndFlatten() {
-        val segs = PathBuilder()
-            .move(0.0, 0.0).line(10.0, 0.0).quad(15.0, 5.0, 10.0, 10.0)
-            .close()
-            .move(20.0, 20.0).circle(24.0, 24.0, 4.0)
-            .build()
+        val segs =
+            PathBuilder()
+                .move(0.0, 0.0)
+                .line(10.0, 0.0)
+                .quad(15.0, 5.0, 10.0, 10.0)
+                .close()
+                .move(20.0, 20.0)
+                .circle(24.0, 24.0, 4.0)
+                .build()
         val subpaths = flattenPath(segs)
         assertEquals(2, subpaths.size)
         assertTrue(subpaths[0].size > 4)
@@ -107,15 +116,18 @@ class IconsEffectsTest {
         val faces = projector.cubeFaces(IsoPoint(0.0, 0.0, 0.0), 1.0, 2.0)
         assertEquals(3, faces.size)
         assertTrue(faces[0].second > faces[1].second) // top brightest
-        val bars = IsoSceneEngine.bars(
-            listOf(Datum("A", 30.0), Datum("B", 80.0), Datum("C", 55.0)),
-            Vec2(50.0, 300.0),
-        )
+        val bars =
+            IsoSceneEngine.bars(
+                listOf(Datum("A", 30.0), Datum("B", 80.0), Datum("C", 55.0)),
+                Vec2(50.0, 300.0),
+            )
         assertTrue(bars.frameAt(3.0).commands.isNotEmpty())
         assertTrue(bars.frameAt(0.0).commands.size < bars.frameAt(3.0).commands.size)
         assertTrue(
-            IsoSceneEngine.cityFrame(Vec2(135.0, 150.0), 4.0, gridSize = 4)
-                .commands.isNotEmpty(),
+            IsoSceneEngine
+                .cityFrame(Vec2(135.0, 150.0), 4.0, gridSize = 4)
+                .commands
+                .isNotEmpty(),
         )
     }
 
@@ -154,9 +166,10 @@ class IconsEffectsTest {
         assertTrue(intensities.any { it == 0.0 })
         assertTrue(intensities.any { it > 0.3 })
         assertEquals(intensities, (0..90).map { engine.intensityAt(it * 0.05) })
-        val scene = listOf(
-            DrawCommand.Circle(box.center, 40.0, Paint(Rgba.WHITE)),
-        )
+        val scene =
+            listOf(
+                DrawCommand.Circle(box.center, 40.0, Paint(Rgba.WHITE)),
+            )
         assertEquals(scene, engine.apply(scene, 0.0, intensity = 0.0))
         val glitched = engine.apply(scene, 0.7, intensity = 0.9)
         assertTrue(glitched.size > scene.size * 4)
@@ -177,14 +190,17 @@ class IconsEffectsTest {
 
     @Test
     fun spotlightMagnifierReflection() {
-        val scene = BarChartEngine(
-            listOf(Datum("A", 40.0), Datum("B", 90.0)),
-            box.inset(44.0, 130.0),
-        ).frameAt(5.0).commands
+        val scene =
+            BarChartEngine(
+                listOf(Datum("A", 40.0), Datum("B", 90.0)),
+                box.inset(44.0, 130.0),
+            ).frameAt(5.0).commands
         val spotlight = SpotlightEngine(box, radius = 80.0)
-        val center = spotlight.centerAt(
-            listOf(Vec2(60.0, 150.0), Vec2(210.0, 330.0)), t = 0.0,
-        )
+        val center =
+            spotlight.centerAt(
+                listOf(Vec2(60.0, 150.0), Vec2(210.0, 330.0)),
+                t = 0.0,
+            )
         assertEquals(Vec2(60.0, 150.0).x, center.x, 0.01)
         assertTrue(spotlight.apply(scene, box.center, 0.0).size > scene.size)
         val magnifier = MagnifierEngine()

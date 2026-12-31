@@ -4,7 +4,6 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -33,7 +32,10 @@ data class Transform2D(
     }
 
     /** Interpolates toward [other]; rotation takes the shortest arc. */
-    fun lerp(other: Transform2D, t: Double): Transform2D {
+    fun lerp(
+        other: Transform2D,
+        t: Double,
+    ): Transform2D {
         val w = t.coerceIn(0.0, 1.0)
         return Transform2D(
             x = x + (other.x - x) * w,
@@ -50,7 +52,10 @@ data class Transform2D(
         val IDENTITY: Transform2D = Transform2D()
 
         /** Signed shortest rotation from [fromDeg] to [toDeg], -180..180. */
-        fun shortestArcDeg(fromDeg: Double, toDeg: Double): Double {
+        fun shortestArcDeg(
+            fromDeg: Double,
+            toDeg: Double,
+        ): Double {
             var delta = (toDeg - fromDeg) % 360.0
             if (delta > 180.0) delta -= 360.0
             if (delta < -180.0) delta += 360.0
@@ -71,8 +76,10 @@ data class Transform2D(
 sealed interface RigConstraint {
     /** Element whose transform is driven. */
     val targetId: String
+
     /** Elements read by the constraint. */
     val sourceIds: List<String>
+
     /** Priority: higher applies later (wins conflicts). */
     val priority: Int
 }
@@ -132,7 +139,10 @@ data class DistanceConstraint(
     val weight: Double = 1.0,
     override val priority: Int = 0,
 ) : RigConstraint {
-    init { require(distancePx >= 0.0) { "distance must be >= 0" } }
+    init {
+        require(distancePx >= 0.0) { "distance must be >= 0" }
+    }
+
     override val sourceIds: List<String> get() = listOf(sourceId)
 }
 
@@ -146,7 +156,10 @@ data class BoundsConstraint(
     override val priority: Int = 10,
 ) : RigConstraint {
     override val sourceIds: List<String> get() = emptyList()
-    init { require(maxX >= minX && maxY >= minY) { "inverted bounds" } }
+
+    init {
+        require(maxX >= minX && maxY >= minY) { "inverted bounds" }
+    }
 }
 
 /** Target mirrors source across a vertical/horizontal axis. */
@@ -158,7 +171,10 @@ data class MirrorConstraint(
     override val priority: Int = 0,
 ) : RigConstraint {
     override val sourceIds: List<String> get() = listOf(sourceId)
-    init { require(axisX != null || axisY != null) { "mirror needs an axis" } }
+
+    init {
+        require(axisX != null || axisY != null) { "mirror needs an axis" }
+    }
 }
 
 /** Result of solving a rig: final transforms plus diagnostics. */
@@ -181,7 +197,6 @@ data class RigSolution(
  * with the residual instead of silently returning jitter.
  */
 object ConstraintSolver {
-
     /**
      * Solves [constraints] over initial [transforms]. Elements without
      * constraints keep their initial transform.
@@ -200,9 +215,10 @@ object ConstraintSolver {
                 require(source in state) { "unknown source: $source" }
             }
         }
-        val ordered = constraints.sortedWith(
-            compareBy({ it.priority }, { dependencyDepth(it, constraints) }, { it.targetId })
-        )
+        val ordered =
+            constraints.sortedWith(
+                compareBy({ it.priority }, { dependencyDepth(it, constraints) }, { it.targetId }),
+            )
         val conflicts = detectConflicts(constraints)
         var iterations = 0
         var residual = Double.POSITIVE_INFINITY
@@ -212,10 +228,11 @@ object ConstraintSolver {
             for (constraint in ordered) {
                 val before = state.getValue(constraint.targetId)
                 val after = apply(constraint, state)
-                maxMovement = max(
-                    maxMovement,
-                    max(abs(after.x - before.x), abs(after.y - before.y)),
-                )
+                maxMovement =
+                    max(
+                        maxMovement,
+                        max(abs(after.x - before.x), abs(after.y - before.y)),
+                    )
                 state[constraint.targetId] = after
             }
             residual = maxMovement
@@ -230,7 +247,10 @@ object ConstraintSolver {
         )
     }
 
-    private fun dependencyDepth(constraint: RigConstraint, all: List<RigConstraint>): Int {
+    private fun dependencyDepth(
+        constraint: RigConstraint,
+        all: List<RigConstraint>,
+    ): Int {
         val targets = all.map { it.targetId }.toSet()
         var depth = 0
         var frontier = constraint.sourceIds.toSet()
@@ -257,9 +277,10 @@ object ConstraintSolver {
             if (positionWriters.size > 1 && positionWriters.all { it.weight >= 1.0 }) {
                 conflicts += "$target has ${positionWriters.size} full-weight position constraints"
             }
-            val rotationWriters = list.filter {
-                it is RotationConstraint || it is LookAtConstraint
-            }
+            val rotationWriters =
+                list.filter {
+                    it is RotationConstraint || it is LookAtConstraint
+                }
             if (rotationWriters.size > 1) {
                 conflicts += "$target has ${rotationWriters.size} rotation constraints"
             }
@@ -268,7 +289,10 @@ object ConstraintSolver {
     }
 
     /** Applies one constraint to the current state, returning new target. */
-    fun apply(constraint: RigConstraint, state: Map<String, Transform2D>): Transform2D {
+    fun apply(
+        constraint: RigConstraint,
+        state: Map<String, Transform2D>,
+    ): Transform2D {
         val target = state.getValue(constraint.targetId)
         return when (constraint) {
             is PositionConstraint -> {
@@ -286,8 +310,9 @@ object ConstraintSolver {
                 val desired = source.rotationDeg + constraint.offsetDeg
                 val w = constraint.weight.coerceIn(0.0, 1.0)
                 target.copy(
-                    rotationDeg = target.rotationDeg +
-                        Transform2D.shortestArcDeg(target.rotationDeg, desired) * w
+                    rotationDeg =
+                        target.rotationDeg +
+                            Transform2D.shortestArcDeg(target.rotationDeg, desired) * w,
                 )
             }
             is ScaleConstraint -> {
@@ -307,16 +332,21 @@ object ConstraintSolver {
                 }
             }
             is LookAtConstraint -> {
-                val (lookX, lookY) = if (constraint.sourceId != null) {
-                    val source = state.getValue(constraint.sourceId)
-                    source.x to source.y
-                } else constraint.fixedX to constraint.fixedY
-                val angle = Math.toDegrees(atan2(lookY - target.y, lookX - target.x)) +
-                    constraint.angleOffsetDeg
+                val (lookX, lookY) =
+                    if (constraint.sourceId != null) {
+                        val source = state.getValue(constraint.sourceId)
+                        source.x to source.y
+                    } else {
+                        constraint.fixedX to constraint.fixedY
+                    }
+                val angle =
+                    Math.toDegrees(atan2(lookY - target.y, lookX - target.x)) +
+                        constraint.angleOffsetDeg
                 val w = constraint.weight.coerceIn(0.0, 1.0)
                 target.copy(
-                    rotationDeg = target.rotationDeg +
-                        Transform2D.shortestArcDeg(target.rotationDeg, angle) * w
+                    rotationDeg =
+                        target.rotationDeg +
+                            Transform2D.shortestArcDeg(target.rotationDeg, angle) * w,
                 )
             }
             is DistanceConstraint -> {
@@ -336,10 +366,11 @@ object ConstraintSolver {
                     )
                 }
             }
-            is BoundsConstraint -> target.copy(
-                x = target.x.coerceIn(constraint.minX, constraint.maxX),
-                y = target.y.coerceIn(constraint.minY, constraint.maxY),
-            )
+            is BoundsConstraint ->
+                target.copy(
+                    x = target.x.coerceIn(constraint.minX, constraint.maxX),
+                    y = target.y.coerceIn(constraint.minY, constraint.maxY),
+                )
             is MirrorConstraint -> {
                 val source = state.getValue(constraint.sourceId)
                 target.copy(
@@ -376,8 +407,9 @@ object ConstraintSolver {
         val uy = if (distance < 1e-9) 0.0 else dy / distance
         val endX = rootX + ux * clampedDistance
         val endY = rootY + uy * clampedDistance
-        val a = (lengthA * lengthA - lengthB * lengthB + clampedDistance * clampedDistance) /
-            (2.0 * clampedDistance)
+        val a =
+            (lengthA * lengthA - lengthB * lengthB + clampedDistance * clampedDistance) /
+                (2.0 * clampedDistance)
         val h = sqrt(max(0.0, lengthA * lengthA - a * a))
         val jointX = rootX + ux * a - uy * h * bendSign
         val jointY = rootY + uy * a + ux * h * bendSign

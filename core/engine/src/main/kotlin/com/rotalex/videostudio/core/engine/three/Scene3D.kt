@@ -7,13 +7,20 @@ public data class Transform3D(
     public val scale: Vec3 = Vec3.ONE,
 ) {
     public fun toMatrix(): Mat4 = Mat4.compose(translation, rotation, scale)
-    public fun lerp(other: Transform3D, t: Double): Transform3D = Transform3D(
-        translation = translation.lerp(other.translation, t),
-        rotation = rotation.slerp(other.rotation, t),
-        scale = scale.lerp(other.scale, t),
-    )
+
+    public fun lerp(
+        other: Transform3D,
+        t: Double,
+    ): Transform3D =
+        Transform3D(
+            translation = translation.lerp(other.translation, t),
+            rotation = rotation.slerp(other.rotation, t),
+            scale = scale.lerp(other.scale, t),
+        )
+
     public companion object {
         public val IDENTITY: Transform3D = Transform3D()
+
         public fun at(position: Vec3): Transform3D = Transform3D(translation = position)
     }
 }
@@ -67,7 +74,10 @@ public class Node3D(
         traverseInternal(Mat4.IDENTITY, visitor)
     }
 
-    private fun traverseInternal(parentMatrix: Mat4, visitor: (Node3D, Mat4) -> Unit) {
+    private fun traverseInternal(
+        parentMatrix: Mat4,
+        visitor: (Node3D, Mat4) -> Unit,
+    ) {
         if (!visible) return
         val world = parentMatrix * transform.toMatrix()
         visitor(this, world)
@@ -109,11 +119,13 @@ public data class FogSettings(
     public val linearFar: Double = 0.0,
 ) {
     public val enabled: Boolean get() = density > 0.0 || linearFar > linearNear
-    public fun factor(distance: Double): Double = when {
-        density > 0.0 -> fogFactor(distance, density)
-        linearFar > linearNear -> linearFogFactor(distance, linearNear, linearFar)
-        else -> 0.0
-    }
+
+    public fun factor(distance: Double): Double =
+        when {
+            density > 0.0 -> fogFactor(distance, density)
+            linearFar > linearNear -> linearFogFactor(distance, linearNear, linearFar)
+            else -> 0.0
+        }
 }
 
 /** Render statistics for one frame (diagnostics and regression tests). */
@@ -165,7 +177,8 @@ public class SceneRenderer(
             val worldCenter = world.transformPoint(mesh.bounds().center)
             items.add(
                 DrawItem(
-                    node = node, worldMatrix = world,
+                    node = node,
+                    worldMatrix = world,
                     viewDepth = camera.viewDepth(worldCenter),
                     transparent = node.material.isTransparent,
                 ),
@@ -191,17 +204,23 @@ public class SceneRenderer(
         )
     }
 
-    private fun transformLight(light: Light3, world: Mat4): Light3 = when (light) {
-        is Light3.Point -> light.copy(position = world.transformPoint(light.position))
-        is Light3.Spot -> light.copy(
-            position = world.transformPoint(light.position),
-            direction = world.transformDirection(light.direction).normalized(),
-        )
-        is Light3.Directional -> light.copy(
-            direction = world.transformDirection(light.direction).normalized(),
-        )
-        else -> light
-    }
+    private fun transformLight(
+        light: Light3,
+        world: Mat4,
+    ): Light3 =
+        when (light) {
+            is Light3.Point -> light.copy(position = world.transformPoint(light.position))
+            is Light3.Spot ->
+                light.copy(
+                    position = world.transformPoint(light.position),
+                    direction = world.transformDirection(light.direction).normalized(),
+                )
+            is Light3.Directional ->
+                light.copy(
+                    direction = world.transformDirection(light.direction).normalized(),
+                )
+            else -> light
+        }
 
     private fun drawMesh(
         item: DrawItem,
@@ -217,23 +236,26 @@ public class SceneRenderer(
         val projectionMatrix = camera.projectionMatrix(aspect)
         val modelView = viewMatrix * item.worldMatrix
         val normalMatrix = item.worldMatrix.normalMatrix()
-        val rasterizer = Rasterizer(
-            rasterOptions.copy(
-                cullBackFaces = rasterOptions.cullBackFaces && !node.material.doubleSided,
-            ),
-        )
+        val rasterizer =
+            Rasterizer(
+                rasterOptions.copy(
+                    cullBackFaces = rasterOptions.cullBackFaces && !node.material.doubleSided,
+                ),
+            )
         var submitted = 0
         var culled = 0
         for (triangleIndex in 0 until mesh.triangleCount) {
             val (va, vb, vc) = mesh.triangle(triangleIndex)
             // To view space for near-plane clipping.
-            val viewVertices = listOf(va, vb, vc).map { vertex ->
-                Vertex3(
-                    position = modelView.transformPoint(vertex.position),
-                    normal = (normalMatrix * vertex.normal).normalized(),
-                    uv = vertex.uv, color = vertex.color,
-                )
-            }
+            val viewVertices =
+                listOf(va, vb, vc).map { vertex ->
+                    Vertex3(
+                        position = modelView.transformPoint(vertex.position),
+                        normal = (normalMatrix * vertex.normal).normalized(),
+                        uv = vertex.uv,
+                        color = vertex.color,
+                    )
+                }
             val clipped = clipPolygonNearPlane(viewVertices, camera.near)
             if (clipped.size < 3) {
                 culled++
@@ -304,9 +326,15 @@ public class SceneRenderer(
         alpha *= vertexColor.w
         if (material.alphaCutoff > 0.0 && alpha < material.alphaCutoff) return 0
         val viewDirection = (camera.position - worldPosition).normalized()
-        var shaded = shadeFragment(
-            material, worldPosition, normal, viewDirection, lights, albedo,
-        )
+        var shaded =
+            shadeFragment(
+                material,
+                worldPosition,
+                normal,
+                viewDirection,
+                lights,
+                albedo,
+            )
         if (fog != null && fog.enabled) {
             val distance = camera.position.distanceTo(worldPosition)
             shaded = applyFog(shaded, fog.color, fog.factor(distance))
@@ -335,10 +363,17 @@ public sealed interface LayerBand {
         public val offsetX: Int = 0,
         public val offsetY: Int = 0,
     ) : LayerBand {
-        init { require(pixels.size == width * height) { "image pixel count mismatch" } }
+        init {
+            require(pixels.size == width * height) { "image pixel count mismatch" }
+        }
+
         override fun equals(other: Any?): Boolean =
-            other is Image && order == other.order && width == other.width &&
-                height == other.height && pixels.contentEquals(other.pixels)
+            other is Image &&
+                order == other.order &&
+                width == other.width &&
+                height == other.height &&
+                pixels.contentEquals(other.pixels)
+
         override fun hashCode(): Int = 31 * order + pixels.contentHashCode()
     }
 
@@ -370,7 +405,8 @@ public fun compositeBands(
                         if (alpha <= 0.0) continue
                         val (color, _) = unpackArgb(pixel)
                         target.blendPixel(
-                            x + band.offsetX, y + band.offsetY,
+                            x + band.offsetX,
+                            y + band.offsetY,
                             packArgb(color, alpha),
                         )
                     }
@@ -379,8 +415,11 @@ public fun compositeBands(
             is LayerBand.Scene -> {
                 val layerBuffer = FrameBuffer(target.width, target.height)
                 renderer.render(
-                    band.root, band.camera, layerBuffer,
-                    fog = band.fog, extraLights = band.lights,
+                    band.root,
+                    band.camera,
+                    layerBuffer,
+                    fog = band.fog,
+                    extraLights = band.lights,
                 )
                 for (i in target.pixels.indices) {
                     val pixel = layerBuffer.pixels[i]

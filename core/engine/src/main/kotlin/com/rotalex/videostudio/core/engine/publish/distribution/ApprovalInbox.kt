@@ -25,27 +25,36 @@ data class InboxSummary(
 )
 
 object ApprovalInbox {
-    fun summarize(jobs: List<PublishJob>, nowEpochSecond: Long): InboxSummary {
+    fun summarize(
+        jobs: List<PublishJob>,
+        nowEpochSecond: Long,
+    ): InboxSummary {
         val pending = jobs.filter { it.state == JobState.PENDING_APPROVAL }
-        val groups = pending
-            .groupBy { it.target.accountId to it.target.platform }
-            .map { (key, groupJobs) ->
-                InboxGroup(key.first, key.second, groupJobs.sortedBy { it.scheduledEpochSecond })
+        val groups =
+            pending
+                .groupBy { it.target.accountId to it.target.platform }
+                .map { (key, groupJobs) ->
+                    InboxGroup(key.first, key.second, groupJobs.sortedBy { it.scheduledEpochSecond })
+                }.sortedBy { it.earliestScheduled }
+        val oldest =
+            pending.minOfOrNull { job ->
+                job.history.lastOrNull { it.to == JobState.PENDING_APPROVAL }?.atEpochSecond
+                    ?: job.scheduledEpochSecond
             }
-            .sortedBy { it.earliestScheduled }
-        val oldest = pending.minOfOrNull { job ->
-            job.history.lastOrNull { it.to == JobState.PENDING_APPROVAL }?.atEpochSecond
-                ?: job.scheduledEpochSecond
-        }
         return InboxSummary(
             pendingCount = pending.size,
             overdueCount = pending.count { it.scheduledEpochSecond < nowEpochSecond },
-            dueWithin24hCount = pending.count {
-                it.scheduledEpochSecond in nowEpochSecond..(nowEpochSecond + 86400)
-            },
+            dueWithin24hCount =
+                pending.count {
+                    it.scheduledEpochSecond in nowEpochSecond..(nowEpochSecond + 86400)
+                },
             groups = groups,
-            oldestPendingAgeHours = if (oldest == null) 0.0
-            else (nowEpochSecond - oldest) / 3600.0,
+            oldestPendingAgeHours =
+                if (oldest == null) {
+                    0.0
+                } else {
+                    (nowEpochSecond - oldest) / 3600.0
+                },
         )
     }
 
@@ -57,19 +66,28 @@ object ApprovalInbox {
         jobs: List<PublishJob>,
         nowEpochSecond: Long,
         slaHours: Double = 12.0,
-    ): List<PublishJob> = jobs
-        .filter { it.state == JobState.PENDING_APPROVAL }
-        .filter { job ->
-            val submittedAt = job.history
-                .lastOrNull { it.to == JobState.PENDING_APPROVAL }?.atEpochSecond
-            val waitedHours = if (submittedAt == null) 0.0
-            else (nowEpochSecond - submittedAt) / 3600.0
-            waitedHours > slaHours || job.scheduledEpochSecond <= nowEpochSecond + 3600
-        }
-        .sortedBy { it.scheduledEpochSecond }
+    ): List<PublishJob> =
+        jobs
+            .filter { it.state == JobState.PENDING_APPROVAL }
+            .filter { job ->
+                val submittedAt =
+                    job.history
+                        .lastOrNull { it.to == JobState.PENDING_APPROVAL }
+                        ?.atEpochSecond
+                val waitedHours =
+                    if (submittedAt == null) {
+                        0.0
+                    } else {
+                        (nowEpochSecond - submittedAt) / 3600.0
+                    }
+                waitedHours > slaHours || job.scheduledEpochSecond <= nowEpochSecond + 3600
+            }.sortedBy { it.scheduledEpochSecond }
 
     /** One-message digest of what needs a human decision. */
-    fun digest(jobs: List<PublishJob>, nowEpochSecond: Long): String {
+    fun digest(
+        jobs: List<PublishJob>,
+        nowEpochSecond: Long,
+    ): String {
         val summary = summarize(jobs, nowEpochSecond)
         if (summary.pendingCount == 0) return "Approval inbox empty."
         val builder = StringBuilder()
@@ -89,14 +107,19 @@ object ApprovalInbox {
      * Splits pending jobs into approval batches of at most [batchSize],
      * keeping one account+platform together so review stays coherent.
      */
-    fun batches(jobs: List<PublishJob>, batchSize: Int): List<List<PublishJob>> {
+    fun batches(
+        jobs: List<PublishJob>,
+        batchSize: Int,
+    ): List<List<PublishJob>> {
         require(batchSize >= 1) { "batchSize must be positive" }
-        val pending = jobs.filter { it.state == JobState.PENDING_APPROVAL }
-            .sortedWith(
-                compareBy<PublishJob> { it.target.accountId }
-                    .thenBy { it.target.platform.id }
-                    .thenBy { it.scheduledEpochSecond },
-            )
+        val pending =
+            jobs
+                .filter { it.state == JobState.PENDING_APPROVAL }
+                .sortedWith(
+                    compareBy<PublishJob> { it.target.accountId }
+                        .thenBy { it.target.platform.id }
+                        .thenBy { it.scheduledEpochSecond },
+                )
         return pending.chunked(batchSize)
     }
 }

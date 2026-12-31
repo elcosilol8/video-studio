@@ -13,11 +13,17 @@ class PermissionsSafetyTest {
         kind: PrincipalKind = PrincipalKind.AI_AGENT,
         projects: Set<String> = emptySet(),
         expiresAtMs: Long? = null,
-    ): Grant = Grant.forRole(
-        id = "g1", accountId = "acc_1", principalId = "agent_1",
-        principalKind = kind, role = role, issuedAtMs = now - 1_000,
-        expiresAtMs = expiresAtMs, projectIds = projects,
-    )
+    ): Grant =
+        Grant.forRole(
+            id = "g1",
+            accountId = "acc_1",
+            principalId = "agent_1",
+            principalKind = kind,
+            role = role,
+            issuedAtMs = now - 1_000,
+            expiresAtMs = expiresAtMs,
+            projectIds = projects,
+        )
 
     private fun request(
         scope: Scope = Scopes.VIDEOS_WRITE,
@@ -53,14 +59,16 @@ class PermissionsSafetyTest {
             engine.evaluate(
                 creator,
                 request(Scopes.PUBLISH_WRITE, RiskTier.PUBLISH, tool = "publish.now"),
-                now, hasPlanToken = true,
+                now,
+                hasPlanToken = true,
             ) is AccessDecision.Denied,
         )
         assertTrue(
             engine.evaluate(
                 creator,
                 request(Scopes.VIDEOS_DELETE, RiskTier.DESTRUCTIVE, tool = "videos.delete"),
-                now, hasPlanToken = true,
+                now,
+                hasPlanToken = true,
             ) is AccessDecision.Denied,
         )
     }
@@ -69,20 +77,26 @@ class PermissionsSafetyTest {
     fun `publisher destructive calls need approval`() {
         val engine = PolicyEngine()
         val publisher = grant(Role.PUBLISHER)
-        val decision = engine.evaluate(
-            publisher,
-            request(Scopes.VIDEOS_DELETE, RiskTier.DESTRUCTIVE, tool = "videos.delete"),
-            now, hasPlanToken = true,
-        )
+        val decision =
+            engine.evaluate(
+                publisher,
+                request(Scopes.VIDEOS_DELETE, RiskTier.DESTRUCTIVE, tool = "videos.delete"),
+                now,
+                hasPlanToken = true,
+            )
         assertTrue(decision is AccessDecision.NeedsApproval)
     }
 
     @Test
     fun `deny rules beat allows and expiry is enforced`() {
-        val deny = DenyRule(
-            id = "deny_1", accountId = "acc_1", toolName = "videos.create",
-            reason = "frozen during launch", createdAtMs = now - 10,
-        )
+        val deny =
+            DenyRule(
+                id = "deny_1",
+                accountId = "acc_1",
+                toolName = "videos.create",
+                reason = "frozen during launch",
+                createdAtMs = now - 10,
+            )
         val engine = PolicyEngine(listOf(deny))
         val decision = engine.evaluate(grant(), request(), now, hasPlanToken = true)
         assertTrue(decision is AccessDecision.Denied)
@@ -112,23 +126,35 @@ class PermissionsSafetyTest {
     @Test
     fun `delegation only attenuates`() {
         val parent = grant(Role.PUBLISHER, projects = setOf("prj_1", "prj_2"))
-        val ok = Delegation.attenuate(
-            parent, "g2", "agent_2", PrincipalKind.AI_AGENT,
-            scopes = setOf(Scopes.VIDEOS_READ, Scopes.VIDEOS_WRITE),
-            maxRiskTier = RiskTier.WRITE,
-            projectIds = setOf("prj_1"),
-            issuedAtMs = now, expiresAtMs = now + 60_000, purpose = "subtask",
-        )
+        val ok =
+            Delegation.attenuate(
+                parent,
+                "g2",
+                "agent_2",
+                PrincipalKind.AI_AGENT,
+                scopes = setOf(Scopes.VIDEOS_READ, Scopes.VIDEOS_WRITE),
+                maxRiskTier = RiskTier.WRITE,
+                projectIds = setOf("prj_1"),
+                issuedAtMs = now,
+                expiresAtMs = now + 60_000,
+                purpose = "subtask",
+            )
         assertTrue(ok.isOk)
         assertTrue(ok.valueOrNull()!!.requireDryRun)
 
-        val widenedScope = Delegation.attenuate(
-            parent, "g3", "agent_2", PrincipalKind.AI_AGENT,
-            scopes = setOf(Scopes.BILLING_ADMIN),
-            maxRiskTier = RiskTier.ADMIN,
-            projectIds = setOf("prj_9"),
-            issuedAtMs = now, expiresAtMs = null, purpose = "nope",
-        )
+        val widenedScope =
+            Delegation.attenuate(
+                parent,
+                "g3",
+                "agent_2",
+                PrincipalKind.AI_AGENT,
+                scopes = setOf(Scopes.BILLING_ADMIN),
+                maxRiskTier = RiskTier.ADMIN,
+                projectIds = setOf("prj_9"),
+                issuedAtMs = now,
+                expiresAtMs = null,
+                purpose = "nope",
+            )
         assertFalse(widenedScope.isOk)
         val problems = widenedScope.failureOrNull()!!.details.stringList("problems")!!
         assertTrue(problems.size >= 3, problems.toString())
@@ -139,11 +165,20 @@ class PermissionsSafetyTest {
         val store = GrantStore()
         val parent = grant(Role.PUBLISHER)
         store.put(parent)
-        val child = Delegation.attenuate(
-            parent, "g_child", "agent_2", PrincipalKind.AI_AGENT,
-            setOf(Scopes.VIDEOS_READ), RiskTier.READ, emptySet(),
-            now, null, "child",
-        ).getOrThrow()
+        val child =
+            Delegation
+                .attenuate(
+                    parent,
+                    "g_child",
+                    "agent_2",
+                    PrincipalKind.AI_AGENT,
+                    setOf(Scopes.VIDEOS_READ),
+                    RiskTier.READ,
+                    emptySet(),
+                    now,
+                    null,
+                    "child",
+                ).getOrThrow()
         store.put(child)
         val revoked = store.revokeTree(parent.id, now)
         assertEquals(setOf(parent.id, "g_child"), revoked.toSet())
@@ -158,11 +193,12 @@ class PermissionsSafetyTest {
         assertFalse(redacted.text.contains("abcdef1234567890"))
         assertTrue(redacted.changed)
 
-        val json = jObj(
-            "title" to jStr("ok"),
-            "password" to jStr("hunter2"),
-            "nested" to jObj("token" to jStr("abc")),
-        )
+        val json =
+            jObj(
+                "title" to jStr("ok"),
+                "password" to jStr("hunter2"),
+                "nested" to jObj("token" to jStr("abc")),
+            )
         val safe = Redactor.redactJson(json) as JsonObject
         assertEquals("[REDACTED]", safe.string("password"))
         assertEquals("[REDACTED]", safe.obj("nested")!!.string("token"))
@@ -236,9 +272,10 @@ class PermissionsSafetyTest {
 
     @Test
     fun `quotas layer account and principal budgets`() {
-        val quotas = QuotaManager(
-            listOf(QuotaLimit(QuotaScope.COST_UNITS, limit = 100, windowMs = 60_000)),
-        )
+        val quotas =
+            QuotaManager(
+                listOf(QuotaLimit(QuotaScope.COST_UNITS, limit = 100, windowMs = 60_000)),
+            )
         assertTrue(quotas.check("acc_1", "agent_1", QuotaScope.COST_UNITS, 60, now).isOk)
         quotas.consume("acc_1", "agent_1", QuotaScope.COST_UNITS, 60, now)
         assertFalse(quotas.check("acc_1", "agent_1", QuotaScope.COST_UNITS, 50, now).isOk)
@@ -255,15 +292,22 @@ class PermissionsSafetyTest {
     fun `idempotency replay and conflict`() {
         val store = IdempotencyStore()
         val args = jObj("title" to jStr("A"))
-        assertTrue(store.lookup("acc", "agent", "key-12345678", "videos.create", args, now)
-            is IdempotencyStore.Lookup.Miss)
+        assertTrue(
+            store.lookup("acc", "agent", "key-12345678", "videos.create", args, now)
+                is IdempotencyStore.Lookup.Miss,
+        )
         store.store("acc", "agent", "key-12345678", "videos.create", args, jObj("id" to jStr("vid_1")), now)
         val replay = store.lookup("acc", "agent", "key-12345678", "videos.create", args, now)
         assertTrue(replay is IdempotencyStore.Lookup.Replay)
-        val conflict = store.lookup(
-            "acc", "agent", "key-12345678", "videos.create",
-            jObj("title" to jStr("B")), now,
-        )
+        val conflict =
+            store.lookup(
+                "acc",
+                "agent",
+                "key-12345678",
+                "videos.create",
+                jObj("title" to jStr("B")),
+                now,
+            )
         assertTrue(conflict is IdempotencyStore.Lookup.Conflict)
         assertFalse(IdempotencyStore.validateKey("short").isOk)
         assertTrue(IdempotencyStore.validateKey("retry-2026-12-30-001").isOk)

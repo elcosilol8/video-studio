@@ -16,27 +16,36 @@ data class UtmParameters(
     val content: String? = null,
 ) {
     fun queryString(): String {
-        val parts = mutableListOf(
-            "utm_source=${encode(source)}",
-            "utm_medium=${encode(medium)}",
-            "utm_campaign=${encode(campaign)}",
-        )
+        val parts =
+            mutableListOf(
+                "utm_source=${encode(source)}",
+                "utm_medium=${encode(medium)}",
+                "utm_campaign=${encode(campaign)}",
+            )
         if (content != null) parts += "utm_content=${encode(content)}"
         return parts.joinToString("&")
     }
 
     companion object {
-        fun encode(value: String): String = buildString {
-            for (byte in value.encodeToByteArray()) {
-                val char = byte.toInt().toChar()
-                if (char.isLetterOrDigit() || char in "-_.~") {
-                    append(char)
-                } else {
-                    append('%')
-                    append(byte.toInt().and(0xFF).toString(16).uppercase().padStart(2, '0'))
+        fun encode(value: String): String =
+            buildString {
+                for (byte in value.encodeToByteArray()) {
+                    val char = byte.toInt().toChar()
+                    if (char.isLetterOrDigit() || char in "-_.~") {
+                        append(char)
+                    } else {
+                        append('%')
+                        append(
+                            byte
+                                .toInt()
+                                .and(0xFF)
+                                .toString(16)
+                                .uppercase()
+                                .padStart(2, '0'),
+                        )
+                    }
                 }
             }
-        }
 
         fun decode(value: String): String {
             val bytes = mutableListOf<Byte>()
@@ -77,11 +86,12 @@ object LinkManager {
         val withoutFragment = url.substringBefore('#')
         val fragment = url.substringAfter('#', "")
         val separator = if (withoutFragment.contains('?')) "&" else "?"
-        val utm = UtmParameters(
-            source = platform.id,
-            campaign = slugify(campaign, 48),
-            content = videoId?.let { slugify(it, 48) },
-        )
+        val utm =
+            UtmParameters(
+                source = platform.id,
+                campaign = slugify(campaign, 48),
+                content = videoId?.let { slugify(it, 48) },
+            )
         val tagged = withoutFragment + separator + utm.queryString()
         return if (fragment.isEmpty()) tagged else "$tagged#$fragment"
     }
@@ -90,10 +100,13 @@ object LinkManager {
     fun parseUtm(url: String): UtmParameters? {
         val query = url.substringAfter('?', "").substringBefore('#')
         if (query.isEmpty()) return null
-        val params = query.split('&').mapNotNull { pair ->
-            val pieces = pair.split('=', limit = 2)
-            if (pieces.size != 2) null else pieces[0] to UtmParameters.decode(pieces[1])
-        }.toMap()
+        val params =
+            query
+                .split('&')
+                .mapNotNull { pair ->
+                    val pieces = pair.split('=', limit = 2)
+                    if (pieces.size != 2) null else pieces[0] to UtmParameters.decode(pieces[1])
+                }.toMap()
         val source = params["utm_source"] ?: return null
         val campaign = params["utm_campaign"] ?: return null
         return UtmParameters(
@@ -122,8 +135,7 @@ data class BioLink(
     val setAtEpochSecond: Long,
     val expiresAtEpochSecond: Long? = null,
 ) {
-    fun isExpired(nowEpochSecond: Long): Boolean =
-        expiresAtEpochSecond != null && nowEpochSecond >= expiresAtEpochSecond
+    fun isExpired(nowEpochSecond: Long): Boolean = expiresAtEpochSecond != null && nowEpochSecond >= expiresAtEpochSecond
 }
 
 class BioLinkRotation(
@@ -132,8 +144,7 @@ class BioLinkRotation(
     private var current: BioLink = defaultLink
     private val history = mutableListOf<BioLink>()
 
-    fun current(nowEpochSecond: Long): BioLink =
-        if (current.isExpired(nowEpochSecond)) defaultLink else current
+    fun current(nowEpochSecond: Long): BioLink = if (current.isExpired(nowEpochSecond)) defaultLink else current
 
     fun rotate(link: BioLink) {
         history += current

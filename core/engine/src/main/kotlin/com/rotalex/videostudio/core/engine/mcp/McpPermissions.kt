@@ -36,7 +36,9 @@ public sealed interface PermissionDecision {
     public data object Allowed : PermissionDecision
 
     /** Call is refused; [reason] is safe to show to the client. */
-    public data class Denied(public val reason: String) : PermissionDecision
+    public data class Denied(
+        public val reason: String,
+    ) : PermissionDecision
 }
 
 /**
@@ -65,23 +67,28 @@ public data class McpPermissionPolicy(
     }
 
     /** Decides whether [tool] with [risk] may run under this policy. */
-    public fun decide(tool: String, risk: ToolRisk): PermissionDecision = when {
-        tool in denylist -> PermissionDecision.Denied("tool is denylisted by operator policy")
-        allowlist.isNotEmpty() && tool !in allowlist ->
-            PermissionDecision.Denied("tool is not on the operator allowlist")
-        !risk.within(maxRisk) ->
-            PermissionDecision.Denied("tool risk $risk exceeds policy ceiling $maxRisk")
-        else -> PermissionDecision.Allowed
-    }
+    public fun decide(
+        tool: String,
+        risk: ToolRisk,
+    ): PermissionDecision =
+        when {
+            tool in denylist -> PermissionDecision.Denied("tool is denylisted by operator policy")
+            allowlist.isNotEmpty() && tool !in allowlist ->
+                PermissionDecision.Denied("tool is not on the operator allowlist")
+            !risk.within(maxRisk) ->
+                PermissionDecision.Denied("tool risk $risk exceeds policy ceiling $maxRisk")
+            else -> PermissionDecision.Allowed
+        }
 
     /** JSON summary for `initialize` / diagnostics; never includes secrets. */
-    public fun toJson(): JsonValue.Obj = jsonObjOf(
-        "allowlist" to JsonValue.Arr(allowlist.sorted().map { JsonValue.Str(it) }),
-        "denylist" to JsonValue.Arr(denylist.sorted().map { JsonValue.Str(it) }),
-        "maxRisk" to JsonValue.Str(maxRisk.name),
-        "workspaceRoot" to jsonStrOrNull(workspaceRoot),
-        "maxCallsPerMinute" to JsonValue.Num.of(maxCallsPerMinute),
-    )
+    public fun toJson(): JsonValue.Obj =
+        jsonObjOf(
+            "allowlist" to JsonValue.Arr(allowlist.sorted().map { JsonValue.Str(it) }),
+            "denylist" to JsonValue.Arr(denylist.sorted().map { JsonValue.Str(it) }),
+            "maxRisk" to JsonValue.Str(maxRisk.name),
+            "workspaceRoot" to jsonStrOrNull(workspaceRoot),
+            "maxCallsPerMinute" to JsonValue.Num.of(maxCallsPerMinute),
+        )
 
     public companion object {
         /** Safest preset: read-only and state-read tools only. */
@@ -108,23 +115,28 @@ public object WorkspacePathGuard {
     private val FORBIDDEN = charArrayOf('\u0000', '\\')
 
     /** Validates [relativePath] and returns the joined absolute path, or throws [JsonRpcException]. */
-    public fun resolve(workspaceRoot: String?, relativePath: String): String {
-        val root = workspaceRoot
-            ?: throw JsonRpcException(
-                JsonRpcError(
-                    RpcErrorCodes.PERMISSION_DENIED,
-                    "no workspace root is configured; path arguments are disabled",
-                ),
-            )
+    public fun resolve(
+        workspaceRoot: String?,
+        relativePath: String,
+    ): String {
+        val root =
+            workspaceRoot
+                ?: throw JsonRpcException(
+                    JsonRpcError(
+                        RpcErrorCodes.PERMISSION_DENIED,
+                        "no workspace root is configured; path arguments are disabled",
+                    ),
+                )
         val normalized = normalize(relativePath)
         return root.trimEnd('/') + "/" + normalized
     }
 
     /** Normalizes and validates a workspace-relative path; throws on any escape attempt. */
     public fun normalize(relativePath: String): String {
-        fun reject(reason: String): Nothing = throw JsonRpcException(
-            JsonRpcError.invalidParams("invalid workspace path '$relativePath': $reason"),
-        )
+        fun reject(reason: String): Nothing =
+            throw JsonRpcException(
+                JsonRpcError.invalidParams("invalid workspace path '$relativePath': $reason"),
+            )
         if (relativePath.isBlank()) reject("path is empty")
         if (relativePath.length > 512) reject("path exceeds 512 chars")
         if (relativePath.any { it in FORBIDDEN }) reject("path contains forbidden characters")
@@ -146,12 +158,13 @@ public object WorkspacePathGuard {
     }
 
     /** True when [relativePath] passes [normalize] without throwing. */
-    public fun isSafe(relativePath: String): Boolean = try {
-        normalize(relativePath)
-        true
-    } catch (e: JsonRpcException) {
-        false
-    }
+    public fun isSafe(relativePath: String): Boolean =
+        try {
+            normalize(relativePath)
+            true
+        } catch (e: JsonRpcException) {
+            false
+        }
 }
 
 /** Sliding-window rate limiter with an injectable clock for deterministic tests. */
@@ -210,13 +223,14 @@ public data class AuditEntry(
 ) {
     /** JSON form for diagnostics tools. */
     public fun toJson(): JsonValue.Obj {
-        var obj = jsonObjOf(
-            "sequence" to JsonValue.Num.of(sequence),
-            "atMillis" to JsonValue.Num.of(atMillis),
-            "tool" to JsonValue.Str(tool),
-            "risk" to jsonStrOrNull(risk?.name),
-            "outcome" to JsonValue.Str(outcome),
-        )
+        var obj =
+            jsonObjOf(
+                "sequence" to JsonValue.Num.of(sequence),
+                "atMillis" to JsonValue.Num.of(atMillis),
+                "tool" to JsonValue.Str(tool),
+                "risk" to jsonStrOrNull(risk?.name),
+                "outcome" to JsonValue.Str(outcome),
+            )
         if (detail != null) obj = obj.with("detail", JsonValue.Str(detail))
         return obj
     }
@@ -236,7 +250,12 @@ public class AuditLog(
 
     /** Appends an entry and returns it. */
     @Synchronized
-    public fun record(tool: String, risk: ToolRisk?, outcome: String, detail: String? = null): AuditEntry {
+    public fun record(
+        tool: String,
+        risk: ToolRisk?,
+        outcome: String,
+        detail: String? = null,
+    ): AuditEntry {
         val entry = AuditEntry(nextSequence++, clockMillis(), tool, risk, outcome, detail)
         entries.addLast(entry)
         while (entries.size > capacity) entries.removeFirst()
@@ -245,8 +264,7 @@ public class AuditLog(
 
     /** Most recent [limit] entries, oldest first. */
     @Synchronized
-    public fun recent(limit: Int = 50): List<AuditEntry> =
-        entries.toList().takeLast(limit.coerceAtLeast(0))
+    public fun recent(limit: Int = 50): List<AuditEntry> = entries.toList().takeLast(limit.coerceAtLeast(0))
 
     /** Total entries currently retained. */
     @Synchronized

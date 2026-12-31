@@ -6,7 +6,11 @@ import kotlin.math.min
 import kotlin.math.sqrt
 
 /** A detected onset/beat. */
-data class Beat(val timeMs: Long, val strength: Double, val confidence: Double)
+data class Beat(
+    val timeMs: Long,
+    val strength: Double,
+    val confidence: Double,
+)
 
 /** Tempo estimate with the beat grid it implies. */
 data class TempoEstimate(
@@ -43,7 +47,6 @@ data class TempoEstimate(
  * on plain sample arrays so it is testable with synthetic signals.
  */
 object AudioReactive {
-
     /** RMS level of [samples] in 0..1 for full-scale input. */
     fun rms(samples: DoubleArray): Double {
         if (samples.isEmpty()) return 0.0
@@ -151,8 +154,10 @@ object AudioReactive {
         return beats
     }
 
-    private fun confidence(value: Double, threshold: Double): Double =
-        if (threshold <= 0.0) 1.0 else (value / (threshold * 2.0)).coerceIn(0.0, 1.0)
+    private fun confidence(
+        value: Double,
+        threshold: Double,
+    ): Double = if (threshold <= 0.0) 1.0 else (value / (threshold * 2.0)).coerceIn(0.0, 1.0)
 
     /**
      * Estimates tempo by autocorrelating the onset envelope over lags
@@ -193,16 +198,21 @@ object AudioReactive {
         // fundamental tempo wins over its half-tempo octave.
         val adjustedScores = scores
         val bestAdjusted = adjustedScores.values.maxOrNull() ?: return null
-        bestLag = adjustedScores.entries
-            .filter { it.value >= bestAdjusted * 0.95 }
-            .minOf { it.key }
+        bestLag =
+            adjustedScores.entries
+                .filter { it.value >= bestAdjusted * 0.95 }
+                .minOf { it.key }
         bestScore = adjustedScores.getValue(bestLag)
         val intervalMs = bestLag * stepMs
         val bpm = 60_000.0 / intervalMs
         val onsets = detectOnsets(envelope)
         val firstBeat = onsets.firstOrNull()?.timeMs ?: points.first().timeMs
-        val confidence = if (maxScore <= 0.0) 0.0
-            else ((scores[bestLag] ?: 0.0) / maxScore).coerceIn(0.0, 1.0)
+        val confidence =
+            if (maxScore <= 0.0) {
+                0.0
+            } else {
+                ((scores[bestLag] ?: 0.0) / maxScore).coerceIn(0.0, 1.0)
+            }
         return TempoEstimate(bpm, firstBeat, confidence, intervalMs)
     }
 
@@ -216,7 +226,11 @@ object AudioReactive {
      * Snaps event times to the nearest beat of [tempo] when within
      * [toleranceMs]; events farther away keep their time (sync honesty).
      */
-    fun quantizeToBeats(timesMs: List<Long>, tempo: TempoEstimate, toleranceMs: Long = 90L): List<Long> {
+    fun quantizeToBeats(
+        timesMs: List<Long>,
+        tempo: TempoEstimate,
+        toleranceMs: Long = 90L,
+    ): List<Long> {
         if (tempo.beatIntervalMs <= 0.0) return timesMs
         return timesMs.map { time ->
             val beatsFromFirst = (time - tempo.firstBeatMs) / tempo.beatIntervalMs
@@ -252,13 +266,20 @@ object AudioReactive {
     }
 
     /** Normalises a level series to 0..1 with a noise floor and ceiling. */
-    fun normalizeLevels(levels: DataSeries, floorDb: Double = -48.0, ceilingDb: Double = -3.0): DataSeries {
+    fun normalizeLevels(
+        levels: DataSeries,
+        floorDb: Double = -48.0,
+        ceilingDb: Double = -3.0,
+    ): DataSeries {
         require(ceilingDb > floorDb) { "ceiling must exceed floor" }
-        return DataSeries(levels.points.map { point ->
-            val db = Fft.toDecibels(point.value, floorDb)
-            val normalized = ((db - floorDb) / (ceilingDb - floorDb)).coerceIn(0.0, 1.0)
-            DataPoint(point.timeMs, normalized)
-        }, levels.name)
+        return DataSeries(
+            levels.points.map { point ->
+                val db = Fft.toDecibels(point.value, floorDb)
+                val normalized = ((db - floorDb) / (ceilingDb - floorDb)).coerceIn(0.0, 1.0)
+                DataPoint(point.timeMs, normalized)
+            },
+            levels.name,
+        )
     }
 
     /** Zero-crossing rate: rough noisiness/brightness indicator. */

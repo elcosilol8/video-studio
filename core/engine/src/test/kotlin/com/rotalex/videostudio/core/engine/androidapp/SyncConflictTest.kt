@@ -6,23 +6,26 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class SyncOutboxTest {
-
     @Test
     fun `enqueue coalesces superseded pending edits`() {
         var outbox = Outbox()
         outbox = outbox.enqueue(Fixtures.mutation(id = "op-1")).valueOrNull()!!
-        outbox = outbox.enqueue(
-            Fixtures.mutation(id = "op-2", payload = """{"title":"Newer"}"""),
-        ).valueOrNull()!!
+        outbox =
+            outbox
+                .enqueue(
+                    Fixtures.mutation(id = "op-2", payload = """{"title":"Newer"}"""),
+                ).valueOrNull()!!
         assertEquals(1, outbox.pendingCount)
         assertEquals(
             MutationState.SUPERSEDED,
             outbox.byId(OperationId("op-1"))!!.state,
         )
         // A delete supersedes a pending update too.
-        outbox = outbox.enqueue(
-            Fixtures.mutation(id = "op-3", kind = MutationKind.DELETE_PROJECT),
-        ).valueOrNull()!!
+        outbox =
+            outbox
+                .enqueue(
+                    Fixtures.mutation(id = "op-3", kind = MutationKind.DELETE_PROJECT),
+                ).valueOrNull()!!
         assertEquals(1, outbox.pendingCount)
         assertEquals(MutationKind.DELETE_PROJECT, outbox.nextBatch(Fixtures.NOW).first().kind)
     }
@@ -40,17 +43,21 @@ class SyncOutboxTest {
     @Test
     fun `dependencies gate the next batch`() {
         var outbox = Outbox()
-        outbox = outbox.enqueue(
-            Fixtures.mutation(id = "op-1", kind = MutationKind.CREATE_PROJECT),
-        ).valueOrNull()!!
-        outbox = outbox.enqueue(
-            Fixtures.mutation(
-                id = "op-2",
-                kind = MutationKind.CREATE_VIDEO,
-                entityId = Fixtures.videoId.value,
-                dependsOn = setOf(OperationId("op-1")),
-            ),
-        ).valueOrNull()!!
+        outbox =
+            outbox
+                .enqueue(
+                    Fixtures.mutation(id = "op-1", kind = MutationKind.CREATE_PROJECT),
+                ).valueOrNull()!!
+        outbox =
+            outbox
+                .enqueue(
+                    Fixtures.mutation(
+                        id = "op-2",
+                        kind = MutationKind.CREATE_VIDEO,
+                        entityId = Fixtures.videoId.value,
+                        dependsOn = setOf(OperationId("op-1")),
+                    ),
+                ).valueOrNull()!!
         var batch = outbox.nextBatch(Fixtures.NOW)
         assertEquals(listOf("op-1"), batch.map { it.id.value })
         outbox = outbox.markAcked(setOf(OperationId("op-1")))
@@ -62,14 +69,16 @@ class SyncOutboxTest {
     fun `batch respects count and byte limits`() {
         var outbox = Outbox()
         repeat(30) { index ->
-            outbox = outbox.enqueue(
-                Fixtures.mutation(
-                    id = "op-$index",
-                    kind = MutationKind.CREATE_VIDEO,
-                    entityId = "vid-$index",
-                    createdAtMs = Fixtures.NOW + index,
-                ),
-            ).valueOrNull()!!
+            outbox =
+                outbox
+                    .enqueue(
+                        Fixtures.mutation(
+                            id = "op-$index",
+                            kind = MutationKind.CREATE_VIDEO,
+                            entityId = "vid-$index",
+                            createdAtMs = Fixtures.NOW + index,
+                        ),
+                    ).valueOrNull()!!
         }
         assertEquals(20, outbox.nextBatch(Fixtures.NOW + 100).size)
         assertEquals(5, outbox.nextBatch(Fixtures.NOW + 100, maxCount = 5).size)
@@ -82,13 +91,14 @@ class SyncOutboxTest {
         var outbox = Outbox()
         outbox = outbox.enqueue(Fixtures.mutation()).valueOrNull()!!
         outbox = outbox.markInFlight(setOf(OperationId("op-1")))
-        outbox = outbox.markFailed(
-            OperationId("op-1"),
-            AppError.Network(500, ""),
-            Fixtures.NOW,
-            BackoffPolicy.SYNC,
-            SeededRng(3),
-        )
+        outbox =
+            outbox.markFailed(
+                OperationId("op-1"),
+                AppError.Network(500, ""),
+                Fixtures.NOW,
+                BackoffPolicy.SYNC,
+                SeededRng(3),
+            )
         val mutation = outbox.byId(OperationId("op-1"))!!
         assertEquals(MutationState.PENDING, mutation.state)
         assertTrue(mutation.nextAttemptAtMs > Fixtures.NOW)
@@ -99,29 +109,40 @@ class SyncOutboxTest {
     @Test
     fun `permanent failure cascade fails dependents`() {
         var outbox = Outbox()
-        outbox = outbox.enqueue(
-            Fixtures.mutation(id = "op-1", kind = MutationKind.CREATE_PROJECT),
-        ).valueOrNull()!!
-        outbox = outbox.enqueue(
-            Fixtures.mutation(
-                id = "op-2", kind = MutationKind.CREATE_VIDEO,
-                entityId = "vid-9", dependsOn = setOf(OperationId("op-1")),
-            ),
-        ).valueOrNull()!!
-        outbox = outbox.enqueue(
-            Fixtures.mutation(
-                id = "op-3", kind = MutationKind.UPDATE_VIDEO,
-                entityId = "vid-9", dependsOn = setOf(OperationId("op-2")),
-            ),
-        ).valueOrNull()!!
+        outbox =
+            outbox
+                .enqueue(
+                    Fixtures.mutation(id = "op-1", kind = MutationKind.CREATE_PROJECT),
+                ).valueOrNull()!!
+        outbox =
+            outbox
+                .enqueue(
+                    Fixtures.mutation(
+                        id = "op-2",
+                        kind = MutationKind.CREATE_VIDEO,
+                        entityId = "vid-9",
+                        dependsOn = setOf(OperationId("op-1")),
+                    ),
+                ).valueOrNull()!!
+        outbox =
+            outbox
+                .enqueue(
+                    Fixtures.mutation(
+                        id = "op-3",
+                        kind = MutationKind.UPDATE_VIDEO,
+                        entityId = "vid-9",
+                        dependsOn = setOf(OperationId("op-2")),
+                    ),
+                ).valueOrNull()!!
         outbox = outbox.markInFlight(setOf(OperationId("op-1")))
-        outbox = outbox.markFailed(
-            OperationId("op-1"),
-            AppError.Validation("title", "bad"),
-            Fixtures.NOW,
-            BackoffPolicy.SYNC,
-            SeededRng(1),
-        )
+        outbox =
+            outbox.markFailed(
+                OperationId("op-1"),
+                AppError.Validation("title", "bad"),
+                Fixtures.NOW,
+                BackoffPolicy.SYNC,
+                SeededRng(1),
+            )
         assertEquals(
             MutationState.FAILED_PERMANENT,
             outbox.byId(OperationId("op-2"))!!.state,
@@ -161,9 +182,13 @@ class SyncOutboxTest {
         outbox = outbox.enqueue(Fixtures.mutation()).valueOrNull()!!
         outbox = outbox.markConflicted(OperationId("op-1"), "server version 7")
         assertEquals(1, outbox.conflictedCount)
-        outbox = outbox.rebaseConflicted(
-            OperationId("op-1"), """{"title":"Merged"}""", 7, Fixtures.NOW,
-        )
+        outbox =
+            outbox.rebaseConflicted(
+                OperationId("op-1"),
+                """{"title":"Merged"}""",
+                7,
+                Fixtures.NOW,
+            )
         val mutation = outbox.byId(OperationId("op-1"))!!
         assertEquals(MutationState.PENDING, mutation.state)
         assertEquals(7, mutation.baseVersion)
@@ -173,31 +198,38 @@ class SyncOutboxTest {
     @Test
     fun `sync reducer push verdicts then pull`() {
         var state = SyncState()
-        var reduction = SyncReducer.reduce(
-            state, SyncIntent.Enqueue(Fixtures.mutation()),
-        )
+        var reduction =
+            SyncReducer.reduce(
+                state,
+                SyncIntent.Enqueue(Fixtures.mutation()),
+            )
         state = reduction.state
-        reduction = SyncReducer.reduce(
-            state, SyncIntent.ConnectivityRestored(Fixtures.NOW),
-        )
+        reduction =
+            SyncReducer.reduce(
+                state,
+                SyncIntent.ConnectivityRestored(Fixtures.NOW),
+            )
         state = reduction.state
         assertEquals(SyncPhase.PUSHING, state.phase)
         assertTrue(reduction.effects.any { it is SyncEffect.PushBatch })
 
-        reduction = SyncReducer.reduce(
-            state,
-            SyncIntent.PushVerdicts(
-                listOf(PushVerdict.Acked(OperationId("op-1"), serverVersion = 3)),
-                Fixtures.NOW + 500,
-            ),
-        )
+        reduction =
+            SyncReducer.reduce(
+                state,
+                SyncIntent.PushVerdicts(
+                    listOf(PushVerdict.Acked(OperationId("op-1"), serverVersion = 3)),
+                    Fixtures.NOW + 500,
+                ),
+            )
         state = reduction.state
         assertEquals(SyncPhase.PULLING, state.phase)
         assertTrue(reduction.effects.any { it is SyncEffect.PullChanges })
 
-        reduction = SyncReducer.reduce(
-            state, SyncIntent.PullCompleted("cursor-9", Fixtures.NOW + 900),
-        )
+        reduction =
+            SyncReducer.reduce(
+                state,
+                SyncIntent.PullCompleted("cursor-9", Fixtures.NOW + 900),
+            )
         state = reduction.state
         assertEquals(SyncPhase.IDLE, state.phase)
         assertEquals("cursor-9", state.lastPullCursor)
@@ -214,13 +246,17 @@ class SyncOutboxTest {
     fun `sync reducer transport failure schedules retry`() {
         var state = SyncState()
         state = SyncReducer.reduce(state, SyncIntent.Enqueue(Fixtures.mutation())).state
-        state = SyncReducer.reduce(
-            state, SyncIntent.ConnectivityRestored(Fixtures.NOW),
-        ).state
-        val reduction = SyncReducer.reduce(
-            state,
-            SyncIntent.PushTransportFailed(AppError.Network(null, "timeout"), Fixtures.NOW),
-        )
+        state =
+            SyncReducer
+                .reduce(
+                    state,
+                    SyncIntent.ConnectivityRestored(Fixtures.NOW),
+                ).state
+        val reduction =
+            SyncReducer.reduce(
+                state,
+                SyncIntent.PushTransportFailed(AppError.Network(null, "timeout"), Fixtures.NOW),
+            )
         assertEquals(SyncPhase.WAITING_RETRY, reduction.state.phase)
         assertTrue(reduction.effects.any { it is SyncEffect.ScheduleRetryAt })
         assertEquals(1, reduction.state.consecutiveFailures)
@@ -231,23 +267,26 @@ class SyncOutboxTest {
     fun `sync reducer conflict blocks and notifies`() {
         var state = SyncState()
         state = SyncReducer.reduce(state, SyncIntent.Enqueue(Fixtures.mutation())).state
-        state = SyncReducer.reduce(
-            state, SyncIntent.ConnectivityRestored(Fixtures.NOW),
-        ).state
-        val reduction = SyncReducer.reduce(
-            state,
-            SyncIntent.PushVerdicts(
-                listOf(PushVerdict.Conflict(OperationId("op-1"), 7, "{}")),
-                Fixtures.NOW,
-            ),
-        )
+        state =
+            SyncReducer
+                .reduce(
+                    state,
+                    SyncIntent.ConnectivityRestored(Fixtures.NOW),
+                ).state
+        val reduction =
+            SyncReducer.reduce(
+                state,
+                SyncIntent.PushVerdicts(
+                    listOf(PushVerdict.Conflict(OperationId("op-1"), 7, "{}")),
+                    Fixtures.NOW,
+                ),
+            )
         assertEquals(SyncPhase.BLOCKED_CONFLICT, reduction.state.phase)
         assertTrue(reduction.effects.any { it is SyncEffect.NotifyConflict })
     }
 }
 
 class ConflictResolutionTest {
-
     @Test
     fun `vector clock relations and merge`() {
         val a = VectorClock().tick(Fixtures.deviceId).tick(Fixtures.deviceId)
@@ -265,8 +304,11 @@ class ConflictResolutionTest {
         assertEquals(null, VectorClock.decode("bad:format:x"))
     }
 
-    private fun field(value: String, atMs: Long, device: DeviceId = Fixtures.deviceId) =
-        FieldValue(value, atMs, device)
+    private fun field(
+        value: String,
+        atMs: Long,
+        device: DeviceId = Fixtures.deviceId,
+    ) = FieldValue(value, atMs, device)
 
     private fun metadata(
         title: String = "Base",
@@ -275,16 +317,17 @@ class ConflictResolutionTest {
         deleted: Boolean = false,
         atMs: Long = Fixtures.NOW,
         device: DeviceId = Fixtures.deviceId,
-    ): ProjectMetadata = ProjectMetadata(
-        projectId = Fixtures.projectId,
-        title = field(title, atMs, device),
-        description = field("", atMs, device),
-        favorite = FieldValue(favorite, atMs, device),
-        archived = FieldValue(false, atMs, device),
-        tags = FieldValue(tags, atMs, device),
-        coverVideoId = FieldValue(null, atMs, device),
-        deleted = FieldValue(deleted, atMs, device),
-    )
+    ): ProjectMetadata =
+        ProjectMetadata(
+            projectId = Fixtures.projectId,
+            title = field(title, atMs, device),
+            description = field("", atMs, device),
+            favorite = FieldValue(favorite, atMs, device),
+            archived = FieldValue(false, atMs, device),
+            tags = FieldValue(tags, atMs, device),
+            coverVideoId = FieldValue(null, atMs, device),
+            deleted = FieldValue(deleted, atMs, device),
+        )
 
     @Test
     fun `one sided changes merge cleanly`() {
@@ -302,10 +345,12 @@ class ConflictResolutionTest {
     fun `contested title needs user choice, later writer wins provisionally`() {
         val base = metadata()
         val local = metadata(title = "Mine", atMs = Fixtures.NOW + 1_000)
-        val remote = metadata(
-            title = "Theirs", atMs = Fixtures.NOW + 2_000,
-            device = Fixtures.otherDeviceId,
-        )
+        val remote =
+            metadata(
+                title = "Theirs",
+                atMs = Fixtures.NOW + 2_000,
+                device = Fixtures.otherDeviceId,
+            )
         val merge = mergeMetadata(base, local, remote)
         assertEquals(listOf("title"), merge.contestedFields)
         assertTrue(merge.needsUserChoice)
@@ -352,17 +397,18 @@ class ConflictResolutionTest {
 
     @Test
     fun `conflict choice payloads`() {
-        val case = ConflictCase(
-            mutationId = OperationId("op-1"),
-            entityId = "prj-1",
-            localSummary = "Mine",
-            remoteSummary = "Theirs",
-            contestedFields = listOf("title"),
-            detectedAtMs = Fixtures.NOW,
-            localPayload = """{"title":"Mine"}""",
-            remotePayload = """{"title":"Theirs"}""",
-            remoteVersion = 7,
-        )
+        val case =
+            ConflictCase(
+                mutationId = OperationId("op-1"),
+                entityId = "prj-1",
+                localSummary = "Mine",
+                remoteSummary = "Theirs",
+                contestedFields = listOf("title"),
+                detectedAtMs = Fixtures.NOW,
+                localPayload = """{"title":"Mine"}""",
+                remotePayload = """{"title":"Theirs"}""",
+                remoteVersion = 7,
+            )
         assertEquals(
             case.localPayload,
             resolveConflictChoice(case, ConflictChoice.KEEP_MINE, null).valueOrNull(),
@@ -377,7 +423,9 @@ class ConflictResolutionTest {
         assertEquals(
             """{"title":"Merged"}""",
             resolveConflictChoice(
-                case, ConflictChoice.MERGED, """{"title":"Merged"}""",
+                case,
+                ConflictChoice.MERGED,
+                """{"title":"Merged"}""",
             ).valueOrNull(),
         )
     }

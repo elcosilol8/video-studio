@@ -20,11 +20,12 @@ data class RigControl(
         require(maxValue >= minValue) { "control range inverted" }
         require(defaultValue in minValue..maxValue) { "default outside control range" }
     }
+
     /** Clamps a raw value into the control range. */
     fun clamp(value: Double): Double = value.coerceIn(minValue, maxValue)
+
     /** Normalised 0..1 position of [value] in the range. */
-    fun normalized(value: Double): Double =
-        if (maxValue == minValue) 0.0 else (clamp(value) - minValue) / (maxValue - minValue)
+    fun normalized(value: Double): Double = if (maxValue == minValue) 0.0 else (clamp(value) - minValue) / (maxValue - minValue)
 }
 
 /**
@@ -75,8 +76,7 @@ class Rig(
     }
 
     /** Children of [elementId], in declaration order. */
-    fun childrenOf(elementId: String): List<RigElement> =
-        elements.filter { it.parentId == elementId }
+    fun childrenOf(elementId: String): List<RigElement> = elements.filter { it.parentId == elementId }
 
     /** Ancestor ids of [elementId], nearest first. */
     fun ancestorsOf(elementId: String): List<String> {
@@ -93,6 +93,7 @@ class Rig(
     fun hierarchyOrder(): List<RigElement> {
         val result = mutableListOf<RigElement>()
         val visited = mutableSetOf<String>()
+
         fun visit(element: RigElement) {
             if (!visited.add(element.id)) return
             element.parentId?.let { visit(elementsById.getValue(it)) }
@@ -140,34 +141,37 @@ class Rig(
             }
             for ((property, expr) in propertyExprs) {
                 val value = expr.evaluate(variables).value
-                transform = when (property) {
-                    "x" -> transform.copy(x = value)
-                    "y" -> transform.copy(y = value)
-                    "rotation" -> transform.copy(rotationDeg = value)
-                    "scaleX" -> transform.copy(scaleX = value)
-                    "scaleY" -> transform.copy(scaleY = value)
-                    "opacity" -> transform.copy(opacity = value.coerceIn(0.0, 1.0))
-                    else -> transform
-                }
+                transform =
+                    when (property) {
+                        "x" -> transform.copy(x = value)
+                        "y" -> transform.copy(y = value)
+                        "rotation" -> transform.copy(rotationDeg = value)
+                        "scaleX" -> transform.copy(scaleX = value)
+                        "scaleY" -> transform.copy(scaleY = value)
+                        "opacity" -> transform.copy(opacity = value.coerceIn(0.0, 1.0))
+                        else -> transform
+                    }
             }
             local[element.id] = transform
         }
 
-        val solved = if (constraints.isEmpty()) {
-            RigSolution(local.toMap(), iterations = 0, converged = true, maxResidualPx = 0.0, conflicts = emptyList())
-        } else {
-            ConstraintSolver.solve(local, constraints)
-        }
+        val solved =
+            if (constraints.isEmpty()) {
+                RigSolution(local.toMap(), iterations = 0, converged = true, maxResidualPx = 0.0, conflicts = emptyList())
+            } else {
+                ConstraintSolver.solve(local, constraints)
+            }
 
         // Compose world transforms down the hierarchy.
         val world = mutableMapOf<String, Transform2D>()
         for (element in hierarchyOrder()) {
             val localTransform = solved.transforms.getValue(element.id)
-            world[element.id] = if (element.parentId == null) {
-                localTransform
-            } else {
-                localTransform.after(world.getValue(element.parentId))
-            }
+            world[element.id] =
+                if (element.parentId == null) {
+                    localTransform
+                } else {
+                    localTransform.after(world.getValue(element.parentId))
+                }
         }
         return solved.copy(transforms = world)
     }
@@ -190,16 +194,19 @@ class Rig(
             variableUnits["${element.id}.scaleY"] = SignalUnit.UNITLESS
             variableUnits["${element.id}.opacity"] = SignalUnit.RATIO
         }
-        val expectedUnits = mapOf(
-            "x" to SignalUnit.PIXELS, "y" to SignalUnit.PIXELS,
-            "rotation" to SignalUnit.DEGREES,
-        )
+        val expectedUnits =
+            mapOf(
+                "x" to SignalUnit.PIXELS,
+                "y" to SignalUnit.PIXELS,
+                "rotation" to SignalUnit.DEGREES,
+            )
         for ((elementId, properties) in expressions) {
             for ((property, expr) in properties) {
-                val inferred = runCatching { expr.inferUnit(variableUnits) }.getOrElse { error ->
-                    problems += "$elementId.$property: ${error.message}"
-                    null
-                }
+                val inferred =
+                    runCatching { expr.inferUnit(variableUnits) }.getOrElse { error ->
+                        problems += "$elementId.$property: ${error.message}"
+                        null
+                    }
                 val expected = expectedUnits[property]
                 if (inferred != null && expected != null && inferred != expected && inferred != SignalUnit.UNITLESS) {
                     problems += "$elementId.$property: expected $expected, expression yields $inferred"

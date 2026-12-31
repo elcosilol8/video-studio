@@ -24,11 +24,20 @@ import com.rotalex.videostudio.core.engine.engine2.core.UnknownEntity
  * schedule replays deterministically in tests.
  */
 
-enum class JobPriority(val rank: Int) {
-    BACKGROUND(0), NORMAL(1), HIGH(2), INTERACTIVE(3);
+enum class JobPriority(
+    val rank: Int,
+) {
+    BACKGROUND(0),
+    NORMAL(1),
+    HIGH(2),
+    INTERACTIVE(3),
+    ;
 
     /** Priority after waiting: aging prevents background starvation. */
-    fun aged(waitedMillis: Long, agingStepMillis: Long): JobPriority {
+    fun aged(
+        waitedMillis: Long,
+        agingStepMillis: Long,
+    ): JobPriority {
         if (agingStepMillis <= 0) return this
         val steps = (waitedMillis / agingStepMillis).toInt()
         val newRank = minOf(INTERACTIVE.rank, rank + steps)
@@ -37,6 +46,7 @@ enum class JobPriority(val rank: Int) {
 }
 
 enum class TaskState { QUEUED, RUNNING, RETRY_WAIT, DONE, FAILED, CANCELLED }
+
 enum class JobState { QUEUED, RUNNING, DONE, FAILED, CANCELLED }
 
 data class JobSpec(
@@ -89,7 +99,10 @@ data class Job(
     }
 }
 
-data class Dispatch(val task: ChunkTask, val reservation: Reservation)
+data class Dispatch(
+    val task: ChunkTask,
+    val reservation: Reservation,
+)
 
 data class SchedulerConfig(
     val maxQueuedTasks: Int = 10_000,
@@ -113,7 +126,11 @@ class Scheduler(
     private var jobSequence: Long = 0
     private var taskSequence: Long = 0
 
-    fun submit(spec: JobSpec, now: LogicalTime, cost: FrameCostModel = FrameCostModel.UNIFORM): Outcome<Job> {
+    fun submit(
+        spec: JobSpec,
+        now: LogicalTime,
+        cost: FrameCostModel = FrameCostModel.UNIFORM,
+    ): Outcome<Job> {
         val plan = CanonicalSplitter.split(spec.range, config.splitPolicy, cost)
         val queued = tasks.values.count { it.state == TaskState.QUEUED || it.state == TaskState.RETRY_WAIT }
         if (queued + plan.chunks.size > config.maxQueuedTasks) {
@@ -125,12 +142,21 @@ class Scheduler(
         for (chunk in plan.chunks) {
             taskSequence++
             val taskId = Ids.sequential("task", taskSequence)
-            tasks[taskId] = ChunkTask(
-                id = taskId, jobId = jobId, account = spec.account, chunk = chunk,
-                priority = spec.priority, sequence = taskSequence, submittedAt = now,
-                state = TaskState.QUEUED, attempts = 0, reservationId = null,
-                nextAttemptAt = null, lastError = null,
-            )
+            tasks[taskId] =
+                ChunkTask(
+                    id = taskId,
+                    jobId = jobId,
+                    account = spec.account,
+                    chunk = chunk,
+                    priority = spec.priority,
+                    sequence = taskSequence,
+                    submittedAt = now,
+                    state = TaskState.QUEUED,
+                    attempts = 0,
+                    reservationId = null,
+                    nextAttemptAt = null,
+                    lastError = null,
+                )
             taskIds += taskId
         }
         val job = Job(jobId, spec, now, taskIds, JobState.QUEUED, null)
@@ -145,7 +171,10 @@ class Scheduler(
      * cannot reserve stay queued (head-of-line blocking is avoided by
      * trying later tasks that may fit).
      */
-    fun dispatch(maxDispatch: Int, now: LogicalTime): List<Dispatch> {
+    fun dispatch(
+        maxDispatch: Int,
+        now: LogicalTime,
+    ): List<Dispatch> {
         require(maxDispatch >= 0)
         promoteRetries(now)
         val runnable = tasks.values.filter { it.state == TaskState.QUEUED }
@@ -155,20 +184,22 @@ class Scheduler(
             if (dispatched.size >= maxDispatch) break
             val job = jobs[task.jobId] ?: continue
             if (job.state == JobState.CANCELLED || job.state == JobState.FAILED) continue
-            val request = ReservationRequest(
-                account = task.account,
-                owner = task.id,
-                resources = job.spec.resourcesPerChunk,
-                leaseMillis = job.spec.leaseMillis,
-            )
+            val request =
+                ReservationRequest(
+                    account = task.account,
+                    owner = task.id,
+                    resources = job.spec.resourcesPerChunk,
+                    leaseMillis = job.spec.leaseMillis,
+                )
             when (val outcome = ledger.tryReserve(request, now)) {
                 is ReserveOutcome.Granted -> {
-                    val running = task.copy(
-                        state = TaskState.RUNNING,
-                        attempts = task.attempts + 1,
-                        reservationId = outcome.reservation.id,
-                        nextAttemptAt = null,
-                    )
+                    val running =
+                        task.copy(
+                            state = TaskState.RUNNING,
+                            attempts = task.attempts + 1,
+                            reservationId = outcome.reservation.id,
+                            nextAttemptAt = null,
+                        )
                     tasks[task.id] = running
                     if (job.state == JobState.QUEUED) {
                         jobs[job.id] = job.copy(state = JobState.RUNNING)
@@ -179,10 +210,11 @@ class Scheduler(
                 is ReserveOutcome.Rejected -> {
                     // Can never run (exceeds capacity/quota): fail loudly now
                     // instead of queueing forever.
-                    tasks[task.id] = task.copy(
-                        state = TaskState.FAILED,
-                        lastError = outcome.error.toString(),
-                    )
+                    tasks[task.id] =
+                        task.copy(
+                            state = TaskState.FAILED,
+                            lastError = outcome.error.toString(),
+                        )
                     refreshJobState(task.jobId, now)
                 }
             }
@@ -190,22 +222,29 @@ class Scheduler(
         return dispatched
     }
 
-    private fun orderTasks(runnable: List<ChunkTask>, now: LogicalTime): List<ChunkTask> {
+    private fun orderTasks(
+        runnable: List<ChunkTask>,
+        now: LogicalTime,
+    ): List<ChunkTask> {
         val byPriority = runnable.groupBy { it.priority.aged(it.waitedMillis(now), config.agingStepMillis) }
         val ordered = mutableListOf<ChunkTask>()
         for (priority in JobPriority.entries.sortedByDescending { it.rank }) {
             val group = byPriority[priority] ?: continue
-            ordered += fairness.orderFairly(
-                items = group,
-                accountOf = { it.account },
-                workOf = { it.chunk.estimatedCost },
-                sequenceOf = { it.sequence },
-            )
+            ordered +=
+                fairness.orderFairly(
+                    items = group,
+                    accountOf = { it.account },
+                    workOf = { it.chunk.estimatedCost },
+                    sequenceOf = { it.sequence },
+                )
         }
         return ordered
     }
 
-    fun completeTask(taskId: String, now: LogicalTime): Outcome<ChunkTask> {
+    fun completeTask(
+        taskId: String,
+        now: LogicalTime,
+    ): Outcome<ChunkTask> {
         val task = tasks[taskId] ?: return Outcome.err(UnknownEntity("task", taskId))
         if (task.state != TaskState.RUNNING) {
             return Outcome.err(StateConflict(taskId, "running", task.state.name.lowercase()))
@@ -218,7 +257,11 @@ class Scheduler(
         return Outcome.ok(done)
     }
 
-    fun failTask(taskId: String, error: String, now: LogicalTime): Outcome<ChunkTask> {
+    fun failTask(
+        taskId: String,
+        error: String,
+        now: LogicalTime,
+    ): Outcome<ChunkTask> {
         val task = tasks[taskId] ?: return Outcome.err(UnknownEntity("task", taskId))
         if (task.state != TaskState.RUNNING) {
             return Outcome.err(StateConflict(taskId, "running", task.state.name.lowercase()))
@@ -226,21 +269,27 @@ class Scheduler(
         task.reservationId?.let { ledger.release(it, now) }
         val job = jobs[task.jobId]
         val maxAttempts = job?.spec?.maxAttempts ?: 1
-        val updated = if (task.attempts < maxAttempts) {
-            val delay = config.backoff.delayForAttempt(task.attempts - 1, task.id)
-            task.copy(
-                state = TaskState.RETRY_WAIT, reservationId = null,
-                nextAttemptAt = now + delay, lastError = error,
-            )
-        } else {
-            task.copy(state = TaskState.FAILED, reservationId = null, lastError = error)
-        }
+        val updated =
+            if (task.attempts < maxAttempts) {
+                val delay = config.backoff.delayForAttempt(task.attempts - 1, task.id)
+                task.copy(
+                    state = TaskState.RETRY_WAIT,
+                    reservationId = null,
+                    nextAttemptAt = now + delay,
+                    lastError = error,
+                )
+            } else {
+                task.copy(state = TaskState.FAILED, reservationId = null, lastError = error)
+            }
         tasks[taskId] = updated
         refreshJobState(task.jobId, now)
         return Outcome.ok(updated)
     }
 
-    fun cancelJob(jobId: String, now: LogicalTime): Outcome<Job> {
+    fun cancelJob(
+        jobId: String,
+        now: LogicalTime,
+    ): Outcome<Job> {
         val job = jobs[jobId] ?: return Outcome.err(UnknownEntity("job", jobId))
         if (job.state == JobState.DONE || job.state == JobState.FAILED) {
             return Outcome.err(StateConflict(jobId, "active", job.state.name.lowercase()))
@@ -268,15 +317,17 @@ class Scheduler(
             if (!expired) continue
             val job = jobs[task.jobId]
             val maxAttempts = job?.spec?.maxAttempts ?: 1
-            val updated = if (task.attempts < maxAttempts) {
-                task.copy(
-                    state = TaskState.RETRY_WAIT, reservationId = null,
-                    nextAttemptAt = now + config.backoff.delayForAttempt(task.attempts - 1, task.id),
-                    lastError = "reservation lease expired",
-                )
-            } else {
-                task.copy(state = TaskState.FAILED, reservationId = null, lastError = "reservation lease expired")
-            }
+            val updated =
+                if (task.attempts < maxAttempts) {
+                    task.copy(
+                        state = TaskState.RETRY_WAIT,
+                        reservationId = null,
+                        nextAttemptAt = now + config.backoff.delayForAttempt(task.attempts - 1, task.id),
+                        lastError = "reservation lease expired",
+                    )
+                } else {
+                    task.copy(state = TaskState.FAILED, reservationId = null, lastError = "reservation lease expired")
+                }
             tasks[task.id] = updated
             reaped += updated
             refreshJobState(task.jobId, now)
@@ -293,32 +344,39 @@ class Scheduler(
         }
     }
 
-    private fun refreshJobState(jobId: String, now: LogicalTime) {
+    private fun refreshJobState(
+        jobId: String,
+        now: LogicalTime,
+    ) {
         val job = jobs[jobId] ?: return
         if (job.state == JobState.CANCELLED) return
         val jobTasks = job.taskIds.mapNotNull { tasks[it] }
-        val newState = when {
-            jobTasks.all { it.state == TaskState.DONE } -> JobState.DONE
-            jobTasks.any { it.state == TaskState.FAILED } &&
-                jobTasks.none {
-                    it.state == TaskState.QUEUED || it.state == TaskState.RUNNING ||
-                        it.state == TaskState.RETRY_WAIT
-                } -> JobState.FAILED
-            jobTasks.any { it.state == TaskState.RUNNING } -> JobState.RUNNING
-            else -> job.state
-        }
+        val newState =
+            when {
+                jobTasks.all { it.state == TaskState.DONE } -> JobState.DONE
+                jobTasks.any { it.state == TaskState.FAILED } &&
+                    jobTasks.none {
+                        it.state == TaskState.QUEUED ||
+                            it.state == TaskState.RUNNING ||
+                            it.state == TaskState.RETRY_WAIT
+                    } -> JobState.FAILED
+                jobTasks.any { it.state == TaskState.RUNNING } -> JobState.RUNNING
+                else -> job.state
+            }
         if (newState != job.state) {
-            jobs[jobId] = job.copy(
-                state = newState,
-                finishedAt = if (newState == JobState.DONE || newState == JobState.FAILED) now else job.finishedAt,
-            )
+            jobs[jobId] =
+                job.copy(
+                    state = newState,
+                    finishedAt = if (newState == JobState.DONE || newState == JobState.FAILED) now else job.finishedAt,
+                )
         }
     }
 
     fun job(jobId: String): Job? = jobs[jobId]
+
     fun task(taskId: String): ChunkTask? = tasks[taskId]
-    fun tasksOf(jobId: String): List<ChunkTask> =
-        jobs[jobId]?.taskIds?.mapNotNull { tasks[it] } ?: emptyList()
+
+    fun tasksOf(jobId: String): List<ChunkTask> = jobs[jobId]?.taskIds?.mapNotNull { tasks[it] } ?: emptyList()
 
     fun allJobs(): List<Job> = jobs.values.sortedBy { it.id }
 
@@ -330,19 +388,29 @@ class Scheduler(
         val doneFrames: Long,
     )
 
-    fun stats(): SchedulerStats = SchedulerStats(
-        jobsByState = jobs.values.groupingBy { it.state.name }.eachCount().toSortedMap(),
-        tasksByState = tasks.values.groupingBy { it.state.name }.eachCount().toSortedMap(),
-        queuedFrames = tasks.values.filter { it.state == TaskState.QUEUED }.sumOf { it.chunk.frames },
-        runningFrames = tasks.values.filter { it.state == TaskState.RUNNING }.sumOf { it.chunk.frames },
-        doneFrames = tasks.values.filter { it.state == TaskState.DONE }.sumOf { it.chunk.frames },
-    )
+    fun stats(): SchedulerStats =
+        SchedulerStats(
+            jobsByState =
+                jobs.values
+                    .groupingBy { it.state.name }
+                    .eachCount()
+                    .toSortedMap(),
+            tasksByState =
+                tasks.values
+                    .groupingBy { it.state.name }
+                    .eachCount()
+                    .toSortedMap(),
+            queuedFrames = tasks.values.filter { it.state == TaskState.QUEUED }.sumOf { it.chunk.frames },
+            runningFrames = tasks.values.filter { it.state == TaskState.RUNNING }.sumOf { it.chunk.frames },
+            doneFrames = tasks.values.filter { it.state == TaskState.DONE }.sumOf { it.chunk.frames },
+        )
 
-    fun render(now: LogicalTime): String = buildString {
-        val s = stats()
-        appendLine("scheduler jobs=${s.jobsByState} tasks=${s.tasksByState}")
-        appendLine("frames queued=${s.queuedFrames} running=${s.runningFrames} done=${s.doneFrames}")
-        append(ledger.render(now))
-        append(fairness.render())
-    }
+    fun render(now: LogicalTime): String =
+        buildString {
+            val s = stats()
+            appendLine("scheduler jobs=${s.jobsByState} tasks=${s.tasksByState}")
+            appendLine("frames queued=${s.queuedFrames} running=${s.runningFrames} done=${s.doneFrames}")
+            append(ledger.render(now))
+            append(fairness.render())
+        }
 }

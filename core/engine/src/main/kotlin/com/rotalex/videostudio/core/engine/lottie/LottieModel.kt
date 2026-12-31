@@ -1,44 +1,93 @@
 package com.rotalex.videostudio.core.engine.lottie
 
 /** Layer kinds defined by the Lottie (Bodymovin) format, by `ty` code. */
-public enum class LottieLayerType(public val code: Int) {
-    PRECOMP(0), SOLID(1), IMAGE(2), NULL(3), SHAPE(4), TEXT(5),
-    AUDIO(6), VIDEO_PLACEHOLDER(7), IMAGE_SEQUENCE(8), VIDEO(9),
-    IMAGE_PLACEHOLDER(10), GUIDE(11), ADJUSTMENT(12), CAMERA(13),
-    LIGHT(14), DATA(15), UNKNOWN(-1);
+public enum class LottieLayerType(
+    public val code: Int,
+) {
+    PRECOMP(0),
+    SOLID(1),
+    IMAGE(2),
+    NULL(3),
+    SHAPE(4),
+    TEXT(5),
+    AUDIO(6),
+    VIDEO_PLACEHOLDER(7),
+    IMAGE_SEQUENCE(8),
+    VIDEO(9),
+    IMAGE_PLACEHOLDER(10),
+    GUIDE(11),
+    ADJUSTMENT(12),
+    CAMERA(13),
+    LIGHT(14),
+    DATA(15),
+    UNKNOWN(-1),
+    ;
 
     public companion object {
-        public fun fromCode(code: Int): LottieLayerType =
-            entries.firstOrNull { it.code == code } ?: UNKNOWN
+        public fun fromCode(code: Int): LottieLayerType = entries.firstOrNull { it.code == code } ?: UNKNOWN
     }
 }
 
 /** Matte mode (`tt`): how this layer is masked by the layer above it. */
-public enum class MatteType(public val code: Int) {
-    NONE(0), ALPHA(1), ALPHA_INVERTED(2), LUMA(3), LUMA_INVERTED(4);
+public enum class MatteType(
+    public val code: Int,
+) {
+    NONE(0),
+    ALPHA(1),
+    ALPHA_INVERTED(2),
+    LUMA(3),
+    LUMA_INVERTED(4),
+    ;
+
     public companion object {
         public fun fromCode(code: Int): MatteType = entries.firstOrNull { it.code == code } ?: NONE
     }
 }
 
 /** Mask mode (`mode` on a mask path). */
-public enum class MaskMode(public val code: String) {
-    NONE("n"), ADD("a"), SUBTRACT("s"), INTERSECT("i"),
-    LIGHTEN("l"), DARKEN("d"), DIFFERENCE("f");
+public enum class MaskMode(
+    public val code: String,
+) {
+    NONE("n"),
+    ADD("a"),
+    SUBTRACT("s"),
+    INTERSECT("i"),
+    LIGHTEN("l"),
+    DARKEN("d"),
+    DIFFERENCE("f"),
+    ;
+
     public companion object {
         public fun fromCode(code: String): MaskMode = entries.firstOrNull { it.code == code } ?: NONE
     }
 }
 
 /** Blend mode (`bm`) shared by layers and shape groups. */
-public enum class LottieBlendMode(public val code: Int) {
-    NORMAL(0), MULTIPLY(1), SCREEN(2), OVERLAY(3), DARKEN(4), LIGHTEN(5),
-    COLOR_DODGE(6), COLOR_BURN(7), HARD_LIGHT(8), SOFT_LIGHT(9),
-    DIFFERENCE(10), EXCLUSION(11), HUE(12), SATURATION(13), COLOR(14),
-    LUMINOSITY(15), ADD(16), HARD_MIX(17);
+public enum class LottieBlendMode(
+    public val code: Int,
+) {
+    NORMAL(0),
+    MULTIPLY(1),
+    SCREEN(2),
+    OVERLAY(3),
+    DARKEN(4),
+    LIGHTEN(5),
+    COLOR_DODGE(6),
+    COLOR_BURN(7),
+    HARD_LIGHT(8),
+    SOFT_LIGHT(9),
+    DIFFERENCE(10),
+    EXCLUSION(11),
+    HUE(12),
+    SATURATION(13),
+    COLOR(14),
+    LUMINOSITY(15),
+    ADD(16),
+    HARD_MIX(17),
+    ;
+
     public companion object {
-        public fun fromCode(code: Int): LottieBlendMode =
-            entries.firstOrNull { it.code == code } ?: NORMAL
+        public fun fromCode(code: Int): LottieBlendMode = entries.firstOrNull { it.code == code } ?: NORMAL
     }
 }
 
@@ -60,6 +109,7 @@ public data class LottieTransform(
     public val skewAxis: AnimatedProperty = AnimatedProperty.scalar(0.0),
 ) {
     public val hasSplitPosition: Boolean get() = positionX != null && positionY != null
+
     public fun isAnimated(): Boolean =
         listOfNotNull(anchor, position, positionX, positionY, scale, rotation, opacity, skew)
             .any { it.isAnimated() }
@@ -78,16 +128,23 @@ public data class LottieMask(
 /** Animated bezier path property (`sh`): vertices plus in/out tangents. */
 public sealed interface AnimatedPath {
     public fun pathAt(frame: Double): BezierPath
-    public data class Static(public val path: BezierPath) : AnimatedPath {
+
+    public data class Static(
+        public val path: BezierPath,
+    ) : AnimatedPath {
         override fun pathAt(frame: Double): BezierPath = path
     }
-    public class Keyframed(public val keyframes: List<PathKeyframe>) : AnimatedPath {
+
+    public class Keyframed(
+        public val keyframes: List<PathKeyframe>,
+    ) : AnimatedPath {
         init {
             require(keyframes.isNotEmpty()) { "path track needs keyframes" }
             require(keyframes.zipWithNext().all { (a, b) -> b.time > a.time }) {
                 "path keyframe times must increase"
             }
         }
+
         override fun pathAt(frame: Double): BezierPath {
             if (frame <= keyframes.first().time) return keyframes.first().path
             if (frame >= keyframes.last().time) return keyframes.last().path
@@ -97,9 +154,13 @@ public sealed interface AnimatedPath {
             val to = keyframes[index + 1]
             if (from.hold) return from.path
             val linear = (frame - from.time) / (to.time - from.time)
-            val easing = CubicBezierEasing(
-                from.easingOut.x1, from.easingOut.y1, to.easingIn.x2, to.easingIn.y2,
-            )
+            val easing =
+                CubicBezierEasing(
+                    from.easingOut.x1,
+                    from.easingOut.y1,
+                    to.easingIn.x2,
+                    to.easingIn.y2,
+                )
             return from.path.lerp(to.path, easing.evaluate(linear))
         }
     }
@@ -129,13 +190,25 @@ public data class BezierPath(
             "path vertices and tangents must have equal length"
         }
     }
+
     public val isEmpty: Boolean get() = vertices.isEmpty()
+
     /** Segment count: closed paths wrap from the last vertex to the first. */
     public val segmentCount: Int
-        get() = if (vertices.size < 2) 0 else if (closed) vertices.size else vertices.size - 1
+        get() =
+            if (vertices.size < 2) {
+                0
+            } else if (closed) {
+                vertices.size
+            } else {
+                vertices.size - 1
+            }
 
     /** Point on segment [segment] at parameter [t] in 0..1. */
-    public fun pointOnSegment(segment: Int, t: Double): Pair<Double, Double> {
+    public fun pointOnSegment(
+        segment: Int,
+        t: Double,
+    ): Pair<Double, Double> {
         require(segment in 0 until segmentCount) { "segment $segment out of range" }
         val p0 = vertices[segment]
         val p3 = vertices[(segment + 1) % vertices.size]
@@ -152,7 +225,10 @@ public data class BezierPath(
     }
 
     /** Tangent direction (not normalised) on segment [segment] at [t]. */
-    public fun tangentOnSegment(segment: Int, t: Double): Pair<Double, Double> {
+    public fun tangentOnSegment(
+        segment: Int,
+        t: Double,
+    ): Pair<Double, Double> {
         require(segment in 0 until segmentCount) { "segment $segment out of range" }
         val p0 = vertices[segment]
         val next = (segment + 1) % vertices.size
@@ -168,24 +244,40 @@ public data class BezierPath(
     }
 
     /** Vertex-wise interpolation; mismatched vertex counts snap at t >= 0.5. */
-    public fun lerp(other: BezierPath, t: Double): BezierPath {
+    public fun lerp(
+        other: BezierPath,
+        t: Double,
+    ): BezierPath {
         if (vertices.size != other.vertices.size) return if (t < 0.5) this else other
-        fun mix(a: List<Pair<Double, Double>>, b: List<Pair<Double, Double>>) =
-            a.zip(b).map { (p, q) -> (p.first + (q.first - p.first) * t) to (p.second + (q.second - p.second) * t) }
+
+        fun mix(
+            a: List<Pair<Double, Double>>,
+            b: List<Pair<Double, Double>>,
+        ) = a.zip(b).map { (p, q) -> (p.first + (q.first - p.first) * t) to (p.second + (q.second - p.second) * t) }
         return BezierPath(
-            mix(vertices, other.vertices), mix(inTangents, other.inTangents),
-            mix(outTangents, other.outTangents), closed || other.closed,
+            mix(vertices, other.vertices),
+            mix(inTangents, other.inTangents),
+            mix(outTangents, other.outTangents),
+            closed || other.closed,
         )
     }
 
     /** Axis-aligned bounds of vertices and control points (conservative). */
     public fun bounds(): DoubleArray {
         if (vertices.isEmpty()) return doubleArrayOf(0.0, 0.0, 0.0, 0.0)
-        var minX = Double.MAX_VALUE; var minY = Double.MAX_VALUE
-        var maxX = -Double.MAX_VALUE; var maxY = -Double.MAX_VALUE
-        fun include(x: Double, y: Double) {
-            if (x < minX) minX = x; if (y < minY) minY = y
-            if (x > maxX) maxX = x; if (y > maxY) maxY = y
+        var minX = Double.MAX_VALUE
+        var minY = Double.MAX_VALUE
+        var maxX = -Double.MAX_VALUE
+        var maxY = -Double.MAX_VALUE
+
+        fun include(
+            x: Double,
+            y: Double,
+        ) {
+            if (x < minX) minX = x
+            if (y < minY) minY = y
+            if (x > maxX) maxX = x
+            if (y > maxY) maxY = y
         }
         vertices.forEachIndexed { i, v ->
             include(v.first, v.second)
@@ -197,18 +289,34 @@ public data class BezierPath(
 
     public companion object {
         public val EMPTY: BezierPath = BezierPath(emptyList(), emptyList(), emptyList(), false)
+
         /** Axis-aligned rectangle path centred at (cx, cy). */
-        public fun rectangle(cx: Double, cy: Double, width: Double, height: Double): BezierPath {
-            val hw = width / 2.0; val hh = height / 2.0
+        public fun rectangle(
+            cx: Double,
+            cy: Double,
+            width: Double,
+            height: Double,
+        ): BezierPath {
+            val hw = width / 2.0
+            val hh = height / 2.0
             val zero = 0.0 to 0.0
             return BezierPath(
                 listOf(cx - hw to cy - hh, cx + hw to cy - hh, cx + hw to cy + hh, cx - hw to cy + hh),
-                listOf(zero, zero, zero, zero), listOf(zero, zero, zero, zero), true,
+                listOf(zero, zero, zero, zero),
+                listOf(zero, zero, zero, zero),
+                true,
             )
         }
+
         /** Ellipse path approximated with four cubic segments (kappa constant). */
-        public fun ellipse(cx: Double, cy: Double, width: Double, height: Double): BezierPath {
-            val rx = width / 2.0; val ry = height / 2.0
+        public fun ellipse(
+            cx: Double,
+            cy: Double,
+            width: Double,
+            height: Double,
+        ): BezierPath {
+            val rx = width / 2.0
+            val ry = height / 2.0
             val k = 0.5522847498307936
             val vertices = listOf(cx to cy - ry, cx + rx to cy, cx to cy + ry, cx - rx to cy)
             val out = listOf(k * rx to 0.0, 0.0 to k * ry, -k * rx to 0.0, 0.0 to -k * ry)
@@ -219,19 +327,36 @@ public data class BezierPath(
 }
 
 /** Shape element kinds inside a shape layer (`ty` on shape items). */
-public enum class ShapeType(public val code: String) {
-    GROUP("gr"), PATH("sh"), RECT("rc"), ELLIPSE("el"), POLYSTAR("sr"),
-    FILL("fl"), STROKE("st"), GRADIENT_FILL("gf"), GRADIENT_STROKE("gs"),
-    TRIM("tm"), REPEATER("rp"), ROUNDED_CORNERS("rd"), MERGE("mm"),
-    TRANSFORM("tr"), UNKNOWN("");
+public enum class ShapeType(
+    public val code: String,
+) {
+    GROUP("gr"),
+    PATH("sh"),
+    RECT("rc"),
+    ELLIPSE("el"),
+    POLYSTAR("sr"),
+    FILL("fl"),
+    STROKE("st"),
+    GRADIENT_FILL("gf"),
+    GRADIENT_STROKE("gs"),
+    TRIM("tm"),
+    REPEATER("rp"),
+    ROUNDED_CORNERS("rd"),
+    MERGE("mm"),
+    TRANSFORM("tr"),
+    UNKNOWN(""),
+    ;
+
     public companion object {
-        public fun fromCode(code: String): ShapeType =
-            entries.firstOrNull { it.code == code } ?: UNKNOWN
+        public fun fromCode(code: String): ShapeType = entries.firstOrNull { it.code == code } ?: UNKNOWN
     }
 }
 
 /** One gradient colour stop: offset 0..1 plus colour. */
-public data class GradientStop(public val offset: Double, public val color: LottieColor)
+public data class GradientStop(
+    public val offset: Double,
+    public val color: LottieColor,
+)
 
 /** Gradient definition (`g`): type 1 = linear, 2 = radial. */
 public data class LottieGradient(
@@ -249,7 +374,8 @@ public data class LottieGradient(
         if (t <= sorted.first().offset) return sorted.first().color
         if (t >= sorted.last().offset) return sorted.last().color
         for (i in 0 until sorted.size - 1) {
-            val a = sorted[i]; val b = sorted[i + 1]
+            val a = sorted[i]
+            val b = sorted[i + 1]
             if (t in a.offset..b.offset) {
                 val span = b.offset - a.offset
                 return a.color.lerp(b.color, if (span <= 0.0) 0.0 else (t - a.offset) / span)
@@ -260,7 +386,10 @@ public data class LottieGradient(
 }
 
 /** Dash pattern entry for strokes (`d`): kind `d` dash, `g` gap, `o` offset. */
-public data class DashEntry(public val kind: String, public val value: AnimatedProperty)
+public data class DashEntry(
+    public val kind: String,
+    public val value: AnimatedProperty,
+)
 
 /**
  * A shape item. One flat record with optional fields per [type] keeps the
@@ -308,6 +437,7 @@ public data class LottieShape(
         visitor(this)
         children.forEach { it.walk(visitor) }
     }
+
     public fun countByType(type: ShapeType): Int {
         var count = 0
         walk { if (it.type == type) count++ }
@@ -328,9 +458,9 @@ public data class LottieAsset(
 ) {
     public val isPrecomp: Boolean get() = layers.isNotEmpty()
     public val isImage: Boolean get() = fileName.isNotEmpty()
+
     /** Data URI payload when the image is embedded, else null. */
-    public fun embeddedDataUri(): String? =
-        if (embedded && fileName.startsWith("data:")) fileName else null
+    public fun embeddedDataUri(): String? = if (embedded && fileName.startsWith("data:")) fileName else null
 }
 
 /** Text layer document data (`t.d.k[0].s`), kept for layout, not rasterised here. */
@@ -375,10 +505,9 @@ public data class LottieLayer(
     public val hasMask: Boolean = false,
 ) {
     /** Local frame for a composition frame, before time remapping. */
-    public fun localFrame(compFrame: Double): Double =
-        (compFrame - startTime) / if (stretch == 0.0) 1.0 else stretch
-    public fun isVisibleAt(compFrame: Double): Boolean =
-        !hidden && compFrame >= inFrame && compFrame < outFrame
+    public fun localFrame(compFrame: Double): Double = (compFrame - startTime) / if (stretch == 0.0) 1.0 else stretch
+
+    public fun isVisibleAt(compFrame: Double): Boolean = !hidden && compFrame >= inFrame && compFrame < outFrame
 }
 
 /** Named frame range marker (`markers`). */
@@ -388,6 +517,7 @@ public data class LottieMarker(
     public val durationFrames: Double,
 ) {
     public val endFrame: Double get() = startFrame + durationFrames
+
     public fun contains(frame: Double): Boolean = frame >= startFrame && frame < endFrame
 }
 
@@ -412,10 +542,14 @@ public data class LottieComposition(
         require(outFrame > inFrame) { "out frame must exceed in frame" }
         require(width > 0 && height > 0) { "composition size must be positive" }
     }
+
     public val durationFrames: Double get() = outFrame - inFrame
     public val durationSeconds: Double get() = durationFrames / frameRate
+
     public fun frameAtSeconds(seconds: Double): Double = inFrame + seconds * frameRate
+
     public fun secondsAtFrame(frame: Double): Double = (frame - inFrame) / frameRate
+
     /** Wraps [frame] into the playable range for looping playback. */
     public fun wrapFrame(frame: Double): Double {
         val span = durationFrames
@@ -423,8 +557,10 @@ public data class LottieComposition(
         if (local < 0.0) local += span
         return inFrame + local
     }
+
     public fun layerByIndex(index: Int): LottieLayer? = layers.firstOrNull { it.index == index }
+
     public fun marker(name: String): LottieMarker? = markers.firstOrNull { it.name == name }
-    public fun layersOfType(type: LottieLayerType): List<LottieLayer> =
-        layers.filter { it.type == type }
+
+    public fun layersOfType(type: LottieLayerType): List<LottieLayer> = layers.filter { it.type == type }
 }

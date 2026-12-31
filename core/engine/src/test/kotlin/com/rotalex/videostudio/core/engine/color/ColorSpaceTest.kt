@@ -9,8 +9,11 @@ import org.junit.jupiter.api.Test
 import kotlin.math.abs
 
 class ColorSpaceTest {
-
-    private fun assertVecEquals(expected: Vec3, actual: Vec3, eps: Double = 1e-6) {
+    private fun assertVecEquals(
+        expected: Vec3,
+        actual: Vec3,
+        eps: Double = 1e-6,
+    ) {
         assertEquals(expected.x, actual.x, eps, "x")
         assertEquals(expected.y, actual.y, eps, "y")
         assertEquals(expected.z, actual.z, eps, "z")
@@ -34,11 +37,18 @@ class ColorSpaceTest {
 
     @Test
     fun `mat3 inverse and product`() {
-        val m = Mat3(
-            2.0, 0.5, 0.0,
-            0.0, 3.0, 0.25,
-            0.1, 0.0, 1.5,
-        )
+        val m =
+            Mat3(
+                2.0,
+                0.5,
+                0.0,
+                0.0,
+                3.0,
+                0.25,
+                0.1,
+                0.0,
+                1.5,
+            )
         val product = m.times(m.inverse())
         val v = Vec3(0.3, 0.7, 0.1)
         assertVecEquals(v, product.apply(v), 1e-9)
@@ -88,31 +98,41 @@ class ColorSpaceTest {
 
     @Test
     fun `convert srgb to rec2020 keeps white and gray`() {
-        val white = RgbColorSpace.SRGB.convertTo(
-            Vec3.ONE, RgbColorSpace.REC2020,
-        )
+        val white =
+            RgbColorSpace.SRGB.convertTo(
+                Vec3.ONE,
+                RgbColorSpace.REC2020,
+            )
         assertVecEquals(Vec3.ONE, white, 1e-6)
-        val gray = RgbColorSpace.SRGB.convertTo(
-            Vec3(0.5, 0.5, 0.5), RgbColorSpace.REC2020,
-        )
+        val gray =
+            RgbColorSpace.SRGB.convertTo(
+                Vec3(0.5, 0.5, 0.5),
+                RgbColorSpace.REC2020,
+            )
         assertVecEquals(Vec3(0.5, 0.5, 0.5), gray, 1e-6)
         // Saturated sRGB red is inside Rec.2020 gamut.
-        val red = RgbColorSpace.SRGB.convertTo(
-            Vec3(1.0, 0.0, 0.0), RgbColorSpace.REC2020,
-        )
+        val red =
+            RgbColorSpace.SRGB.convertTo(
+                Vec3(1.0, 0.0, 0.0),
+                RgbColorSpace.REC2020,
+            )
         assertTrue(RgbColorSpace.REC2020.inGamut(red))
         // And back.
-        val back = RgbColorSpace.REC2020.convertTo(
-            red, RgbColorSpace.SRGB,
-        )
+        val back =
+            RgbColorSpace.REC2020.convertTo(
+                red,
+                RgbColorSpace.SRGB,
+            )
         assertVecEquals(Vec3(1.0, 0.0, 0.0), back, 1e-9)
     }
 
     @Test
     fun `rec2020 green is outside srgb gamut`() {
-        val green = RgbColorSpace.REC2020.convertTo(
-            Vec3(0.0, 1.0, 0.0), RgbColorSpace.SRGB,
-        )
+        val green =
+            RgbColorSpace.REC2020.convertTo(
+                Vec3(0.0, 1.0, 0.0),
+                RgbColorSpace.SRGB,
+            )
         assertFalse(RgbColorSpace.SRGB.inGamut(green))
     }
 
@@ -128,19 +148,27 @@ class ColorSpaceTest {
     @Test
     fun `chromatic adaptation maps white to white`() {
         val d65Xyz = WhitePoint.D65.toXyz()
-        val adapted = ChromaticAdaptation.bradford(
-            d65Xyz, WhitePoint.D65, WhitePoint.D50,
-        )
+        val adapted =
+            ChromaticAdaptation.bradford(
+                d65Xyz,
+                WhitePoint.D65,
+                WhitePoint.D50,
+            )
         assertVecEquals(WhitePoint.D50.toXyz(), adapted, 1e-6)
-        val vonKries = ChromaticAdaptation.vonKries(
-            d65Xyz, WhitePoint.D65, WhitePoint.D50,
-        )
+        val vonKries =
+            ChromaticAdaptation.vonKries(
+                d65Xyz,
+                WhitePoint.D65,
+                WhitePoint.D50,
+            )
         assertVecEquals(WhitePoint.D50.toXyz(), vonKries, 1e-6)
         // Same white is identity.
         assertVecEquals(
             d65Xyz,
             ChromaticAdaptation.bradford(
-                d65Xyz, WhitePoint.D65, WhitePoint.D65,
+                d65Xyz,
+                WhitePoint.D65,
+                WhitePoint.D65,
             ),
             1e-12,
         )
@@ -170,17 +198,26 @@ class ColorSpaceTest {
 
     @Test
     fun `ycbcr quantization limited range`() {
-        val black = YCbCr.quantize(
-            Vec3(0.0, 0.0, 0.0), 8, YCbCr.Range.LIMITED,
-        )
+        val black =
+            YCbCr.quantize(
+                Vec3(0.0, 0.0, 0.0),
+                8,
+                YCbCr.Range.LIMITED,
+            )
         assertEquals(listOf(16, 128, 128), black.toList())
-        val white = YCbCr.quantize(
-            Vec3(1.0, 0.0, 0.0), 8, YCbCr.Range.LIMITED,
-        )
+        val white =
+            YCbCr.quantize(
+                Vec3(1.0, 0.0, 0.0),
+                8,
+                YCbCr.Range.LIMITED,
+            )
         assertEquals(listOf(235, 128, 128), white.toList())
-        val white10 = YCbCr.quantize(
-            Vec3(1.0, 0.0, 0.0), 10, YCbCr.Range.LIMITED,
-        )
+        val white10 =
+            YCbCr.quantize(
+                Vec3(1.0, 0.0, 0.0),
+                10,
+                YCbCr.Range.LIMITED,
+            )
         assertEquals(listOf(940, 512, 512), white10.toList())
         // Round trip within one code value.
         val original = Vec3(0.4, 0.1, -0.2)

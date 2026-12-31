@@ -8,7 +8,6 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 class StabilizeTest {
-
     @Test
     fun `identity and translation`() {
         val p = Point2(3.0, 4.0)
@@ -46,15 +45,22 @@ class StabilizeTest {
 
     @Test
     fun `estimate recovers known transform`() {
-        val truth = SimilarityTransform(
-            a = 1.02 * cos(0.05), b = 1.02 * sin(0.05),
-            tx = 12.0, ty = -8.0,
-        )
-        val from = listOf(
-            Point2(0.0, 0.0), Point2(100.0, 0.0),
-            Point2(0.0, 100.0), Point2(100.0, 100.0),
-            Point2(50.0, 30.0), Point2(200.0, 80.0),
-        )
+        val truth =
+            SimilarityTransform(
+                a = 1.02 * cos(0.05),
+                b = 1.02 * sin(0.05),
+                tx = 12.0,
+                ty = -8.0,
+            )
+        val from =
+            listOf(
+                Point2(0.0, 0.0),
+                Point2(100.0, 0.0),
+                Point2(0.0, 100.0),
+                Point2(100.0, 100.0),
+                Point2(50.0, 30.0),
+                Point2(200.0, 80.0),
+            )
         val to = from.map { truth.apply(it) }
         val estimated = SimilarityTransform.estimate(from, to)
         assertEquals(truth.a, estimated.a, 1e-9)
@@ -65,10 +71,11 @@ class StabilizeTest {
 
     @Test
     fun `estimate with one point is translation`() {
-        val estimated = SimilarityTransform.estimate(
-            listOf(Point2(10.0, 10.0)),
-            listOf(Point2(25.0, 5.0)),
-        )
+        val estimated =
+            SimilarityTransform.estimate(
+                listOf(Point2(10.0, 10.0)),
+                listOf(Point2(25.0, 5.0)),
+            )
         assertEquals(15.0, estimated.tx, 1e-9)
         assertEquals(-5.0, estimated.ty, 1e-9)
     }
@@ -76,16 +83,24 @@ class StabilizeTest {
     @Test
     fun `robust estimate rejects outliers`() {
         val truth = SimilarityTransform.translation(5.0, 3.0)
-        val from = (0 until 20).map {
-            Point2(it * 37.0 % 400, it * 91.0 % 300)
-        }
-        val to = from.mapIndexed { i, p ->
-            if (i % 5 == 0) Point2(p.x + 200, p.y - 150) // outlier
-            else truth.apply(p)
-        }
-        val (estimated, inliers) = SimilarityTransform.estimateRobust(
-            from, to, maxResidualPx = 2.0,
-        )
+        val from =
+            (0 until 20).map {
+                Point2(it * 37.0 % 400, it * 91.0 % 300)
+            }
+        val to =
+            from.mapIndexed { i, p ->
+                if (i % 5 == 0) {
+                    Point2(p.x + 200, p.y - 150) // outlier
+                } else {
+                    truth.apply(p)
+                }
+            }
+        val (estimated, inliers) =
+            SimilarityTransform.estimateRobust(
+                from,
+                to,
+                maxResidualPx = 2.0,
+            )
         assertEquals(5.0, estimated.tx, 0.5)
         assertEquals(3.0, estimated.ty, 0.5)
         assertTrue(inliers < from.size)
@@ -97,10 +112,11 @@ class StabilizeTest {
         shakeAmplitude: Double,
     ): List<FeatureTrack> {
         // Camera shakes sinusoidally; features move opposite.
-        fun offset(frame: Int): Point2 = Point2(
-            shakeAmplitude * sin(frame * 0.9),
-            shakeAmplitude * cos(frame * 1.3),
-        )
+        fun offset(frame: Int): Point2 =
+            Point2(
+                shakeAmplitude * sin(frame * 0.9),
+                shakeAmplitude * cos(frame * 1.3),
+            )
         return (0 until 24).map { id ->
             val base = Point2(100.0 + (id % 6) * 300.0, 100.0 + (id / 6) * 250.0)
             FeatureTrack(
@@ -136,18 +152,23 @@ class StabilizeTest {
     @Test
     fun `full stabilization produces corrections and zoom`() {
         val tracks = syntheticTracks(60, 10.0)
-        val result = Stabilize.stabilize(
-            tracks, 60, 1920, 1080,
-            StabilizeOptions(smoothingRadius = 12),
-        )
+        val result =
+            Stabilize.stabilize(
+                tracks,
+                60,
+                1920,
+                1080,
+                StabilizeOptions(smoothingRadius = 12),
+            )
         assertEquals(60, result.corrections.size)
         assertTrue(result.requiredZoom >= 1.0)
         assertTrue(result.maxCorrectionPx() > 0.0)
         assertTrue(result.meanCorrectionPx() <= result.maxCorrectionPx())
         // Corrected path is smoother than original.
-        val correctedPath = result.corrections.indices.map { i ->
-            result.corrections[i].compose(result.cameraPath[i])
-        }
+        val correctedPath =
+            result.corrections.indices.map { i ->
+                result.corrections[i].compose(result.cameraPath[i])
+            }
         assertTrue(
             Stabilize.jitter(correctedPath) <
                 Stabilize.jitter(result.cameraPath),
@@ -157,10 +178,14 @@ class StabilizeTest {
     @Test
     fun `strength zero means no correction`() {
         val tracks = syntheticTracks(20, 10.0)
-        val result = Stabilize.stabilize(
-            tracks, 20, 1920, 1080,
-            StabilizeOptions(strength = 0.0),
-        )
+        val result =
+            Stabilize.stabilize(
+                tracks,
+                20,
+                1920,
+                1080,
+                StabilizeOptions(strength = 0.0),
+            )
         assertTrue(result.corrections.all { it.isIdentity(1e-9) })
         assertEquals(1.0, result.requiredZoom, 1e-9)
     }
@@ -168,15 +193,18 @@ class StabilizeTest {
     @Test
     fun `required zoom for pure translation`() {
         // 96px horizontal shift on 1920 wide needs zoom (960+96)/960.
-        val corrections = listOf(
-            SimilarityTransform.translation(96.0, 0.0),
-        )
+        val corrections =
+            listOf(
+                SimilarityTransform.translation(96.0, 0.0),
+            )
         val zoom = Stabilize.requiredZoom(corrections, 1920, 1080)
         assertEquals(1.1, zoom, 1e-9)
         assertEquals(
             1.0,
             Stabilize.requiredZoom(
-                listOf(SimilarityTransform.IDENTITY), 1920, 1080,
+                listOf(SimilarityTransform.IDENTITY),
+                1920,
+                1080,
             ),
             1e-9,
         )
@@ -195,9 +223,13 @@ class StabilizeTest {
     fun `rolling shutter bands interpolate`() {
         val current = SimilarityTransform.translation(0.0, 0.0)
         val next = SimilarityTransform.translation(10.0, 0.0)
-        val bands = Stabilize.rollingShutterCorrections(
-            current, next, bands = 4, readoutFraction = 1.0,
-        )
+        val bands =
+            Stabilize.rollingShutterCorrections(
+                current,
+                next,
+                bands = 4,
+                readoutFraction = 1.0,
+            )
         assertEquals(4, bands.size)
         assertTrue(bands[0].tx < bands[3].tx)
         assertTrue(bands.all { it.tx in 0.0..10.0 })
@@ -205,11 +237,12 @@ class StabilizeTest {
 
     @Test
     fun `detect cuts by large translation`() {
-        val steps = listOf(
-            SimilarityTransform.translation(2.0, 1.0),
-            SimilarityTransform.translation(500.0, 0.0),
-            SimilarityTransform.translation(1.0, 1.0),
-        )
+        val steps =
+            listOf(
+                SimilarityTransform.translation(2.0, 1.0),
+                SimilarityTransform.translation(500.0, 0.0),
+                SimilarityTransform.translation(1.0, 1.0),
+            )
         assertEquals(setOf(2), Stabilize.detectCuts(steps, 120.0))
         assertTrue(Stabilize.detectCuts(steps, 1000.0).isEmpty())
     }
@@ -227,10 +260,11 @@ class StabilizeTest {
 
     @Test
     fun `feature track helpers`() {
-        val track = FeatureTrack(
-            7,
-            listOf(Point2(0.0, 0.0), Point2(3.0, 4.0), null, Point2(3.0, 4.0)),
-        )
+        val track =
+            FeatureTrack(
+                7,
+                listOf(Point2(0.0, 0.0), Point2(3.0, 4.0), null, Point2(3.0, 4.0)),
+            )
         assertEquals(3, track.visibleFrames)
         assertEquals(5.0, track.pathLength(), 1e-9)
         assertEquals(Point2(3.0, 4.0), track.at(1))
@@ -240,9 +274,10 @@ class StabilizeTest {
 
     @Test
     fun `missing features fall back to identity steps`() {
-        val tracks = listOf(
-            FeatureTrack(0, listOf(Point2(0.0, 0.0), null, null)),
-        )
+        val tracks =
+            listOf(
+                FeatureTrack(0, listOf(Point2(0.0, 0.0), null, null)),
+            )
         val (steps, inliers) = Stabilize.frameToFrame(tracks, 3)
         assertTrue(steps.all { it.isIdentity() })
         assertTrue(inliers.all { it == 0 })

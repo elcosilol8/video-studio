@@ -71,19 +71,29 @@ public object FlashQa {
     }
 
     /** WCAG 2.3.1: no more than three flashes in any one-second period. */
-    public fun flashCheck(frames: List<FrameSummary>, maxPerSecond: Int = 3): CheckResult {
+    public fun flashCheck(
+        frames: List<FrameSummary>,
+        maxPerSecond: Int = 3,
+    ): CheckResult {
         val flashes = generalFlashes(frames)
         val worst = maxFlashesPerSecond(flashes)
-        val measurement = Measurement(
-            "maxFlashesPerSecond", worst.toDouble(), "", "<= $maxPerSecond", worst <= maxPerSecond,
-        )
+        val measurement =
+            Measurement(
+                "maxFlashesPerSecond",
+                worst.toDouble(),
+                "",
+                "<= $maxPerSecond",
+                worst <= maxPerSecond,
+            )
         return if (worst <= maxPerSecond) {
             CheckResult.pass("flash-safety", "photosensitivity flash limit", listOf(measurement))
         } else {
             CheckResult.fail(
-                "flash-safety", "photosensitivity flash limit",
+                "flash-safety",
+                "photosensitivity flash limit",
                 "$worst flashes in one second (limit $maxPerSecond); seizure risk",
-                Severity.CRITICAL, listOf(measurement),
+                Severity.CRITICAL,
+                listOf(measurement),
                 mapOf("flashTimesMs" to flashes.joinToString(",")),
             )
         }
@@ -93,8 +103,12 @@ public object FlashQa {
      * Saturated red flash: opposing transitions involving a saturated red
      * (R/(R+G+B) >= 0.8) state. Stricter than general flash in WCAG.
      */
-    public fun redFlashCheck(frames: List<ArgbFrame>, frameTimesMs: List<Long>): CheckResult {
+    public fun redFlashCheck(
+        frames: List<ArgbFrame>,
+        frameTimesMs: List<Long>,
+    ): CheckResult {
         require(frames.size == frameTimesMs.size) { "frames/times size mismatch" }
+
         fun saturatedRedFraction(frame: ArgbFrame): Double {
             var red = 0L
             var total = 0L
@@ -128,16 +142,23 @@ public object FlashQa {
             }
         }
         val worst = maxFlashesPerSecond(flashTimes)
-        val measurement = Measurement(
-            "maxRedFlashesPerSecond", worst.toDouble(), "", "<= 3", worst <= 3,
-        )
+        val measurement =
+            Measurement(
+                "maxRedFlashesPerSecond",
+                worst.toDouble(),
+                "",
+                "<= 3",
+                worst <= 3,
+            )
         return if (worst <= 3) {
             CheckResult.pass("red-flash", "saturated red flash limit", listOf(measurement))
         } else {
             CheckResult.fail(
-                "red-flash", "saturated red flash limit",
+                "red-flash",
+                "saturated red flash limit",
                 "$worst saturated-red flashes in one second",
-                Severity.CRITICAL, listOf(measurement),
+                Severity.CRITICAL,
+                listOf(measurement),
             )
         }
     }
@@ -157,7 +178,10 @@ public object MotionLoadQa {
         val directionReversals: Int,
     )
 
-    public fun analyse(frames: List<ArgbFrame>, frameDurationMs: Long = 33L): MotionLoad {
+    public fun analyse(
+        frames: List<ArgbFrame>,
+        frameDurationMs: Long = 33L,
+    ): MotionLoad {
         val motion = FrameSequenceQa.motionMagnitudes(frames)
         if (motion.isEmpty()) return MotionLoad(0.0, 0.0, 0L, 0)
         val highThreshold = 12.0
@@ -176,11 +200,12 @@ public object MotionLoadQa {
         var previousSign = 0
         for (i in 1 until frames.size) {
             val delta = frames[i].meanLuma() - frames[i - 1].meanLuma()
-            val sign = when {
-                delta > 2.0 -> 1
-                delta < -2.0 -> -1
-                else -> 0
-            }
+            val sign =
+                when {
+                    delta > 2.0 -> 1
+                    delta < -2.0 -> -1
+                    else -> 0
+                }
             if (sign != 0 && previousSign != 0 && sign != previousSign) reversals++
             if (sign != 0) previousSign = sign
         }
@@ -198,15 +223,22 @@ public object MotionLoadQa {
         frameDurationMs: Long = 33L,
     ): CheckResult {
         val load = analyse(frames, frameDurationMs)
-        val measurement = Measurement(
-            "sustainedHighMotionMs", load.sustainedHighMotionMs.toDouble(), "ms",
-            "<= $maxSustainedHighMotionMs", load.sustainedHighMotionMs <= maxSustainedHighMotionMs,
-        )
+        val measurement =
+            Measurement(
+                "sustainedHighMotionMs",
+                load.sustainedHighMotionMs.toDouble(),
+                "ms",
+                "<= $maxSustainedHighMotionMs",
+                load.sustainedHighMotionMs <= maxSustainedHighMotionMs,
+            )
         return if (load.sustainedHighMotionMs <= maxSustainedHighMotionMs) {
             CheckResult.pass("motion-load", "vestibular motion load", listOf(measurement))
         } else {
             CheckResult(
-                "motion-load", "vestibular motion load", QaVerdict.WARN, Severity.MEDIUM,
+                "motion-load",
+                "vestibular motion load",
+                QaVerdict.WARN,
+                Severity.MEDIUM,
                 "sustained high motion for ${load.sustainedHighMotionMs}ms; " +
                     "consider a reduced-motion variant",
                 listOf(measurement),
@@ -223,7 +255,11 @@ public object TextSizeQa {
      * [frameWidthPx]-wide frame. WCAG-ish guidance: body text cap-height
      * should stay above roughly 1.2 mm; captions above 1.6 mm.
      */
-    public fun capHeightMm(fontSizePx: Double, frameWidthPx: Int, screenWidthMm: Double = 71.0): Double {
+    public fun capHeightMm(
+        fontSizePx: Double,
+        frameWidthPx: Int,
+        screenWidthMm: Double = 71.0,
+    ): Double {
         require(frameWidthPx > 0 && fontSizePx > 0) { "bad sizes" }
         val emMm = fontSizePx / frameWidthPx * screenWidthMm
         return emMm * 0.7 // typical cap-height / em ratio
@@ -235,18 +271,24 @@ public object TextSizeQa {
         minCapHeightMm: Double = 1.6,
     ): CheckResult {
         val capHeight = capHeightMm(fontSizePx, frameWidthPx)
-        val measurement = Measurement(
-            "captionCapHeightMm", capHeight, "mm", ">= $minCapHeightMm",
-            capHeight >= minCapHeightMm,
-        )
+        val measurement =
+            Measurement(
+                "captionCapHeightMm",
+                capHeight,
+                "mm",
+                ">= $minCapHeightMm",
+                capHeight >= minCapHeightMm,
+            )
         return if (capHeight >= minCapHeightMm) {
             CheckResult.pass("caption-size", "caption text size", listOf(measurement))
         } else {
             CheckResult.fail(
-                "caption-size", "caption text size",
+                "caption-size",
+                "caption text size",
                 "cap-height ${QaMath.formatFixed(capHeight, 2)}mm on a phone " +
                     "(min ${minCapHeightMm}mm); increase font size",
-                Severity.MEDIUM, listOf(measurement),
+                Severity.MEDIUM,
+                listOf(measurement),
             )
         }
     }
@@ -262,16 +304,23 @@ public object TextSizeQa {
         val widthMm = targetWidthPx.toDouble() / frameWidthPx * screenWidthMm
         val heightMm = targetHeightPx.toDouble() / frameWidthPx * screenWidthMm
         val smallest = minOf(widthMm, heightMm)
-        val measurement = Measurement(
-            "touchTargetMm", smallest, "mm", ">= $minTargetMm", smallest >= minTargetMm,
-        )
+        val measurement =
+            Measurement(
+                "touchTargetMm",
+                smallest,
+                "mm",
+                ">= $minTargetMm",
+                smallest >= minTargetMm,
+            )
         return if (smallest >= minTargetMm) {
             CheckResult.pass("touch-target", "touch target size", listOf(measurement))
         } else {
             CheckResult.fail(
-                "touch-target", "touch target size",
+                "touch-target",
+                "touch target size",
                 "smallest dimension ${QaMath.formatFixed(smallest, 1)}mm < ${minTargetMm}mm",
-                Severity.MEDIUM, listOf(measurement),
+                Severity.MEDIUM,
+                listOf(measurement),
             )
         }
     }

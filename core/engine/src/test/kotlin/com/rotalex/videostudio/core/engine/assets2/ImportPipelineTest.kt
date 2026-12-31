@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class ImportPipelineTest {
-
     @Test
     fun `magic sniffing common formats`() {
         assertEquals("image/png", MagicSniffer.sniff(Fixtures.pngHeader()).toString())
@@ -16,13 +15,15 @@ class ImportPipelineTest {
         assertEquals("video/mp4", MagicSniffer.sniff(Fixtures.mp4Header()).toString())
         assertEquals(
             "video/quicktime",
-            MagicSniffer.sniff(Fixtures.mp4Header("qt  ")).toString()
+            MagicSniffer.sniff(Fixtures.mp4Header("qt  ")).toString(),
         )
         assertEquals(
-            "audio/mp4", MagicSniffer.sniff(Fixtures.mp4Header("M4A ")).toString()
+            "audio/mp4",
+            MagicSniffer.sniff(Fixtures.mp4Header("M4A ")).toString(),
         )
         assertEquals(
-            "image/avif", MagicSniffer.sniff(Fixtures.mp4Header("avif")).toString()
+            "image/avif",
+            MagicSniffer.sniff(Fixtures.mp4Header("avif")).toString(),
         )
         val webp = ByteArray(16)
         "RIFF".toByteArray().copyInto(webp, 0)
@@ -34,15 +35,15 @@ class ImportPipelineTest {
         assertEquals("audio/wav", MagicSniffer.sniff(wav).toString())
         assertEquals(
             "audio/flac",
-            MagicSniffer.sniff("fLaC".toByteArray() + ByteArray(8)).toString()
+            MagicSniffer.sniff("fLaC".toByteArray() + ByteArray(8)).toString(),
         )
         assertEquals(
             "font/woff2",
-            MagicSniffer.sniff("wOF2".toByteArray() + ByteArray(8)).toString()
+            MagicSniffer.sniff("wOF2".toByteArray() + ByteArray(8)).toString(),
         )
         assertEquals(
             "application/pdf",
-            MagicSniffer.sniff("%PDF-1.7".toByteArray()).toString()
+            MagicSniffer.sniff("%PDF-1.7".toByteArray()).toString(),
         )
         assertNull(MagicSniffer.sniff(byteArrayOf(0, 1, 2, 3, 4, 5, 6, 7)))
     }
@@ -51,21 +52,23 @@ class ImportPipelineTest {
     fun `magic sniffing text formats`() {
         assertEquals(
             "image/svg+xml",
-            MagicSniffer.sniff("<svg xmlns='x'></svg>".toByteArray()).toString()
+            MagicSniffer.sniff("<svg xmlns='x'></svg>".toByteArray()).toString(),
         )
         assertEquals(
             "text/vtt",
-            MagicSniffer.sniff("WEBVTT\n\n00:00.000 --> 00:01.000\nhola".toByteArray())
-                .toString()
+            MagicSniffer
+                .sniff("WEBVTT\n\n00:00.000 --> 00:01.000\nhola".toByteArray())
+                .toString(),
         )
         assertEquals(
             "application/x-subrip",
-            MagicSniffer.sniff("1\n00:00:01,000 --> 00:00:02,000\nhola".toByteArray())
-                .toString()
+            MagicSniffer
+                .sniff("1\n00:00:01,000 --> 00:00:02,000\nhola".toByteArray())
+                .toString(),
         )
         assertEquals(
             "application/json",
-            MagicSniffer.sniff("{\"a\":1}".toByteArray()).toString()
+            MagicSniffer.sniff("{\"a\":1}".toByteArray()).toString(),
         )
     }
 
@@ -73,13 +76,15 @@ class ImportPipelineTest {
     fun `mime mismatch detection with equivalents`() {
         assertTrue(
             MagicSniffer.isMismatch(
-                MimeType.parse("image/png")!!, MimeType.parse("video/mp4")!!
-            )
+                MimeType.parse("image/png")!!,
+                MimeType.parse("video/mp4")!!,
+            ),
         )
         assertFalse(
             MagicSniffer.isMismatch(
-                MimeType.parse("audio/x-wav")!!, MimeType.parse("audio/wav")!!
-            )
+                MimeType.parse("audio/x-wav")!!,
+                MimeType.parse("audio/wav")!!,
+            ),
         )
         assertFalse(MagicSniffer.isMismatch(MimeType.parse("image/png")!!, null))
     }
@@ -118,11 +123,15 @@ class ImportPipelineTest {
         header: ByteArray = Fixtures.mp4Header(),
         hash: ContentHash? = Fixtures.hash(1),
         probe: MediaProbe? = Fixtures.videoProbe(sizeBytes = 10_000_000),
-        licenseId: LicenseId? = LicenseId("lic-1")
+        licenseId: LicenseId? = LicenseId("lic-1"),
     ) = ImportCandidate(
-        fileName = name, sizeBytes = sizeBytes,
+        fileName = name,
+        sizeBytes = sizeBytes,
         declaredMime = declared?.let { MimeType.parse(it) },
-        headerBytes = header, hash = hash, probe = probe, licenseId = licenseId
+        headerBytes = header,
+        hash = hash,
+        probe = probe,
+        licenseId = licenseId,
     )
 
     @Test
@@ -138,9 +147,10 @@ class ImportPipelineTest {
     fun `empty and oversized files are rejected`() {
         val empty = ImportValidator.validate(candidate(sizeBytes = 0))
         assertEquals(ImportDecision.REJECT, empty.decision)
-        val huge = ImportValidator.validate(
-            candidate(sizeBytes = 100L * 1024 * 1024 * 1024)
-        )
+        val huge =
+            ImportValidator.validate(
+                candidate(sizeBytes = 100L * 1024 * 1024 * 1024),
+            )
         assertEquals(ImportDecision.REJECT, huge.decision)
         assertTrue(huge.allIssues.any { it.code == "import.size.too-large" })
     }
@@ -151,9 +161,12 @@ class ImportPipelineTest {
         val verdict = ImportValidator.validate(lying, scanClean = true)
         assertEquals(ImportDecision.QUARANTINE, verdict.decision)
         assertTrue(verdict.allIssues.any { it.code == "import.mime.mismatch" })
-        val strict = ImportValidator.validate(
-            lying, ImportLimits(rejectMimeMismatch = true), scanClean = true
-        )
+        val strict =
+            ImportValidator.validate(
+                lying,
+                ImportLimits(rejectMimeMismatch = true),
+                scanClean = true,
+            )
         assertEquals(ImportDecision.REJECT, strict.decision)
     }
 
@@ -163,24 +176,31 @@ class ImportPipelineTest {
         assertEquals(ImportDecision.QUARANTINE, noProbe.decision)
         val noHash = ImportValidator.validate(candidate(hash = null), scanClean = true)
         assertEquals(ImportDecision.QUARANTINE, noHash.decision)
-        val noLicense = ImportValidator.validate(
-            candidate(licenseId = null), scanClean = true
-        )
+        val noLicense =
+            ImportValidator.validate(
+                candidate(licenseId = null),
+                scanClean = true,
+            )
         assertEquals(ImportDecision.ACCEPT, noLicense.decision)
         assertTrue(noLicense.allIssues.any { it.code == "import.license.missing" })
-        val strictLicense = ImportValidator.validate(
-            candidate(licenseId = null),
-            ImportLimits(requireLicense = true), scanClean = true
-        )
+        val strictLicense =
+            ImportValidator.validate(
+                candidate(licenseId = null),
+                ImportLimits(requireLicense = true),
+                scanClean = true,
+            )
         assertEquals(ImportDecision.QUARANTINE, strictLicense.decision)
     }
 
     @Test
     fun `duplicate and scan verdicts`() {
         val existing = mapOf(Fixtures.hash(1) to AssetId("existing-1"))
-        val verdict = ImportValidator.validate(
-            candidate(), existingHashes = existing, scanClean = true
-        )
+        val verdict =
+            ImportValidator.validate(
+                candidate(),
+                existingHashes = existing,
+                scanClean = true,
+            )
         assertEquals(AssetId("existing-1"), verdict.duplicateOf)
         assertEquals(ImportDecision.ACCEPT, verdict.decision)
         val infected = ImportValidator.validate(candidate(), scanClean = false)
@@ -197,12 +217,13 @@ class ImportPipelineTest {
 
     @Test
     fun `batch planning dedup names and quota`() {
-        val candidates = listOf(
-            candidate(name = "clip.mp4", hash = Fixtures.hash(1)),
-            candidate(name = "clip.mp4", hash = Fixtures.hash(2)),
-            candidate(name = "copia.mp4", hash = Fixtures.hash(1)),
-            candidate(name = "vacio.mp4", sizeBytes = 0, hash = Fixtures.hash(3))
-        )
+        val candidates =
+            listOf(
+                candidate(name = "clip.mp4", hash = Fixtures.hash(1)),
+                candidate(name = "clip.mp4", hash = Fixtures.hash(2)),
+                candidate(name = "copia.mp4", hash = Fixtures.hash(1)),
+                candidate(name = "vacio.mp4", sizeBytes = 0, hash = Fixtures.hash(3)),
+            )
         val plan = BatchImportPlanner.plan(candidates)
         assertEquals(2, plan.accepted.size)
         assertEquals(1, plan.quarantined.size)
@@ -212,20 +233,23 @@ class ImportPipelineTest {
         assertEquals(0, plan.items[2].duplicateWithinBatchOf)
         assertTrue(plan.summaryLine().contains("4 files"))
 
-        val quotaPlan = BatchImportPlanner.plan(
-            candidates.take(2), quotaRemainingBytes = 15_000_000
-        )
+        val quotaPlan =
+            BatchImportPlanner.plan(
+                candidates.take(2),
+                quotaRemainingBytes = 15_000_000,
+            )
         assertEquals(1, quotaPlan.accepted.size)
         assertEquals(1, quotaPlan.rejected.size)
     }
 
     @Test
     fun `csv manifest parsing`() {
-        val csv = """
+        val csv =
+            """
             file,tags,license,collection,description
             playa.mp4,"drone;playa",cc-by-4.0,B-roll,"Atardecer, en la costa"
             foto.jpg,retrato,,Fotos,
-        """.trimIndent()
+            """.trimIndent()
         val result = ImportManifest.parseCsv(csv)
         assertTrue(result.isOk, "parse failed: ${result.errorOrNull()}")
         val rows = result.getOrNull()!!
@@ -239,7 +263,7 @@ class ImportPipelineTest {
         assertTrue(ImportManifest.parseCsv("tags\ndrone").isErr)
         assertEquals(
             listOf("a", "b\"c", "d"),
-            ImportManifest.splitCsvLine("a,\"b\"\"c\",d")
+            ImportManifest.splitCsvLine("a,\"b\"\"c\",d"),
         )
         assertNotNull(rows.first())
     }

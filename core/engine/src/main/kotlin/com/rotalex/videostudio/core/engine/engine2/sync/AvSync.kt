@@ -15,7 +15,11 @@ import kotlin.math.abs
  * declared tolerance over the whole render, not just at the start.
  */
 
-data class AudioFormat(val sampleRate: Int, val channels: Int, val bitsPerSample: Int = 16) {
+data class AudioFormat(
+    val sampleRate: Int,
+    val channels: Int,
+    val bitsPerSample: Int = 16,
+) {
     init {
         require(sampleRate in setOf(22050, 44100, 48000, 96000))
         require(channels in 1..8)
@@ -23,6 +27,7 @@ data class AudioFormat(val sampleRate: Int, val channels: Int, val bitsPerSample
     }
 
     val bytesPerFrame: Int get() = channels * bitsPerSample / 8
+
     fun bytesForSamples(samples: Long): Long = samples * bytesPerFrame
 
     companion object {
@@ -31,26 +36,28 @@ data class AudioFormat(val sampleRate: Int, val channels: Int, val bitsPerSample
     }
 }
 
-class AvTimeline(val frameRate: FrameRate, val audio: AudioFormat) {
-
+class AvTimeline(
+    val frameRate: FrameRate,
+    val audio: AudioFormat,
+) {
     /** Exact sample index where a video frame starts (floor). */
-    fun sampleAtFrame(frame: Long): Long =
-        (Rational(frame * audio.sampleRate.toLong(), 1) / frameRate.rate).floorToLong()
+    fun sampleAtFrame(frame: Long): Long = (Rational(frame * audio.sampleRate.toLong(), 1) / frameRate.rate).floorToLong()
 
     /** Exact frame containing an audio sample (floor). */
-    fun frameAtSample(sample: Long): Long =
-        (Rational(sample, audio.sampleRate.toLong()) * frameRate.rate).floorToLong()
+    fun frameAtSample(sample: Long): Long = (Rational(sample, audio.sampleRate.toLong()) * frameRate.rate).floorToLong()
 
     /** Samples spanned by [frames] video frames, exact rational. */
-    fun samplesForFrames(frames: Long): Rational =
-        Rational(frames * audio.sampleRate.toLong(), 1) / frameRate.rate
+    fun samplesForFrames(frames: Long): Rational = Rational(frames * audio.sampleRate.toLong(), 1) / frameRate.rate
 
     /**
      * Per-frame sample counts for a range, distributing the fractional
      * remainder deterministically (Bresenham-style) so the total is exact
      * and no frame is off by more than one sample.
      */
-    fun sampleCountsPerFrame(startFrame: Long, frames: Int): List<Long> {
+    fun sampleCountsPerFrame(
+        startFrame: Long,
+        frames: Int,
+    ): List<Long> {
         require(frames >= 0)
         val counts = ArrayList<Long>(frames)
         var previous = sampleAtFrame(startFrame)
@@ -63,14 +70,20 @@ class AvTimeline(val frameRate: FrameRate, val audio: AudioFormat) {
     }
 
     /** Offset in milliseconds between a frame and a sample position. */
-    fun offsetMillis(frame: Long, sample: Long): Double {
+    fun offsetMillis(
+        frame: Long,
+        sample: Long,
+    ): Double {
         val frameMicros = frameRate.frameToMicros(frame)
         val sampleMicros = sample * 1_000_000L / audio.sampleRate
         return (sampleMicros - frameMicros) / 1000.0
     }
 }
 
-data class SyncPoint(val frame: Long, val sample: Long)
+data class SyncPoint(
+    val frame: Long,
+    val sample: Long,
+)
 
 data class DriftEstimate(
     val offsetMillisAtStart: Double,
@@ -78,10 +91,12 @@ data class DriftEstimate(
     val maxAbsOffsetMillis: Double,
     val points: Int,
 ) {
-    fun offsetAtMillis(elapsedMillis: Long): Double =
-        offsetMillisAtStart + driftMillisPerMinute * elapsedMillis / 60_000.0
+    fun offsetAtMillis(elapsedMillis: Long): Double = offsetMillisAtStart + driftMillisPerMinute * elapsedMillis / 60_000.0
 
-    fun withinTolerance(toleranceMillis: Double, durationMillis: Long): Boolean {
+    fun withinTolerance(
+        toleranceMillis: Double,
+        durationMillis: Long,
+    ): Boolean {
         val start = abs(offsetAtMillis(0))
         val end = abs(offsetAtMillis(durationMillis))
         return maxOf(start, end) <= toleranceMillis
@@ -94,7 +109,10 @@ object DriftAnalyzer {
      * Robust variant: median-based Theil-Sen slope for outlier resistance
      * when enough points exist.
      */
-    fun estimate(timeline: AvTimeline, points: List<SyncPoint>): DriftEstimate {
+    fun estimate(
+        timeline: AvTimeline,
+        points: List<SyncPoint>,
+    ): DriftEstimate {
         require(points.size >= 2) { "need at least 2 sync points" }
         val xs = points.map { timeline.frameRate.frameToMicros(it.frame) / 1000.0 } // ms
         val ys = points.map { timeline.offsetMillis(it.frame, it.sample) }
@@ -110,7 +128,10 @@ object DriftAnalyzer {
         )
     }
 
-    private fun theilSenSlope(xs: List<Double>, ys: List<Double>): Double {
+    private fun theilSenSlope(
+        xs: List<Double>,
+        ys: List<Double>,
+    ): Double {
         if (xs.size > 200) {
             // Subsample pairs deterministically to bound O(n^2).
             val slopes = mutableListOf<Double>()
@@ -158,7 +179,9 @@ object SyncCorrector {
         val maxOffset = maxOf(abs(drift.offsetMillisAtStart), abs(endOffset))
         if (maxOffset <= toleranceMillis) {
             return CorrectionPlan(
-                CorrectionKind.NONE, 0, Rational.ONE,
+                CorrectionKind.NONE,
+                0,
+                Rational.ONE,
                 "offset within ${toleranceMillis}ms tolerance over full duration",
             )
         }
@@ -166,26 +189,33 @@ object SyncCorrector {
         if (abs(driftTotal) <= toleranceMillis) {
             val shift = (drift.offsetMillisAtStart / 1000.0 * timeline.audio.sampleRate).toLong()
             return CorrectionPlan(
-                CorrectionKind.SHIFT, -shift, Rational.ONE,
+                CorrectionKind.SHIFT,
+                -shift,
+                Rational.ONE,
                 "constant offset ${"%.1f".format(drift.offsetMillisAtStart)}ms: shift audio by ${-shift} samples",
             )
         }
         if (abs(drift.driftMillisPerMinute) > 500.0) {
             return CorrectionPlan(
-                CorrectionKind.DROP_DUP_FRAMES, 0, Rational.ONE,
+                CorrectionKind.DROP_DUP_FRAMES,
+                0,
+                Rational.ONE,
                 "drift ${"%.1f".format(drift.driftMillisPerMinute)}ms/min too large for resample; " +
                     "frame drop/dup schedule required",
             )
         }
         // Audio runs long/short by driftTotal over duration: resample ratio
         // (duration + drift) / duration as an exact rational approximation.
-        val ratio = Rational.approximate(
-            (durationMillis + driftTotal) / durationMillis.toDouble(),
-            maxDenominator = 1_000_000,
-        )
+        val ratio =
+            Rational.approximate(
+                (durationMillis + driftTotal) / durationMillis.toDouble(),
+                maxDenominator = 1_000_000,
+            )
         val shift = (drift.offsetMillisAtStart / 1000.0 * timeline.audio.sampleRate).toLong()
         return CorrectionPlan(
-            CorrectionKind.RESAMPLE, -shift, ratio,
+            CorrectionKind.RESAMPLE,
+            -shift,
+            ratio,
             "linear drift ${"%.2f".format(drift.driftMillisPerMinute)}ms/min: resample ratio $ratio plus shift ${-shift} samples",
         )
     }
@@ -194,7 +224,11 @@ object SyncCorrector {
      * Drop/dup schedule: which output frames repeat or skip to absorb a
      * constant rate mismatch, distributed evenly (Bresenham).
      */
-    fun dropDupSchedule(totalFrames: Long, sourceRate: FrameRate, outputRate: FrameRate): List<Long> {
+    fun dropDupSchedule(
+        totalFrames: Long,
+        sourceRate: FrameRate,
+        outputRate: FrameRate,
+    ): List<Long> {
         require(totalFrames > 0)
         // source frame index for each output frame
         val ratio = sourceRate.rate / outputRate.rate

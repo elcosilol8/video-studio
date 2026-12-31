@@ -42,18 +42,25 @@ data class CivilDateTime(
     val isLeapYear: Boolean get() = isLeap(year)
 
     companion object {
-        fun isLeap(year: Int): Boolean =
-            year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
+        fun isLeap(year: Int): Boolean = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
 
-        fun daysInMonth(year: Int, month: Int): Int = when (month) {
-            1, 3, 5, 7, 8, 10, 12 -> 31
-            4, 6, 9, 11 -> 30
-            2 -> if (isLeap(year)) 29 else 28
-            else -> throw IllegalArgumentException("month out of range: $month")
-        }
+        fun daysInMonth(
+            year: Int,
+            month: Int,
+        ): Int =
+            when (month) {
+                1, 3, 5, 7, 8, 10, 12 -> 31
+                4, 6, 9, 11 -> 30
+                2 -> if (isLeap(year)) 29 else 28
+                else -> throw IllegalArgumentException("month out of range: $month")
+            }
 
         /** Sakamoto's algorithm; 1 = Monday .. 7 = Sunday. */
-        fun dayOfWeekOf(year: Int, month: Int, day: Int): Int {
+        fun dayOfWeekOf(
+            year: Int,
+            month: Int,
+            day: Int,
+        ): Int {
             val offsets = intArrayOf(0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4)
             var y = year
             if (month < 3) y -= 1
@@ -62,7 +69,11 @@ data class CivilDateTime(
         }
 
         /** Days since 1970-01-01 (Howard Hinnant's civil algorithm). */
-        fun daysSinceEpoch(year: Int, month: Int, day: Int): Long {
+        fun daysSinceEpoch(
+            year: Int,
+            month: Int,
+            day: Int,
+        ): Long {
             var y = year.toLong()
             if (month <= 2) y -= 1
             val era = if (y >= 0) y else y - 399
@@ -108,8 +119,7 @@ data class CivilDateTime(
     }
 
     /** ISO rendering `yyyy-MM-ddTHH:mm:ss`. */
-    fun toIso(): String =
-        "%04d-%02d-%02dT%02d:%02d:%02d".format(year, month, day, hour, minute, second)
+    fun toIso(): String = "%04d-%02d-%02dT%02d:%02d:%02d".format(year, month, day, hour, minute, second)
 
     /** This date plus [days] (may be negative), keeping the time. */
     fun plusDays(days: Long): CivilDateTime {
@@ -138,109 +148,362 @@ data class MonthDayNames(
 
 /** Number / date / duration formatting entry points. */
 object NumberFormats {
-
-    private val NAMES: Map<String, MonthDayNames> = mapOf(
-        "en" to MonthDayNames(
-            months = listOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"),
-            monthsShort = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"),
-            weekdays = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"),
-            weekdaysShort = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"),
-        ),
-        "es" to MonthDayNames(
-            months = listOf("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"),
-            monthsShort = listOf("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"),
-            weekdays = listOf("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"),
-            weekdaysShort = listOf("lun", "mar", "mié", "jue", "vie", "sáb", "dom"),
-        ),
-        "pt" to MonthDayNames(
-            months = listOf("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"),
-            monthsShort = listOf("jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"),
-            weekdays = listOf("segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"),
-            weekdaysShort = listOf("seg", "ter", "qua", "qui", "sex", "sáb", "dom"),
-        ),
-        "fr" to MonthDayNames(
-            months = listOf("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"),
-            monthsShort = listOf("janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."),
-            weekdays = listOf("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"),
-            weekdaysShort = listOf("lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."),
-        ),
-        "de" to MonthDayNames(
-            months = listOf("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"),
-            monthsShort = listOf("Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"),
-            weekdays = listOf("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"),
-            weekdaysShort = listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"),
-        ),
-        "it" to MonthDayNames(
-            months = listOf("gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"),
-            monthsShort = listOf("gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"),
-            weekdays = listOf("lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"),
-            weekdaysShort = listOf("lun", "mar", "mer", "gio", "ven", "sab", "dom"),
-        ),
-        "nl" to MonthDayNames(
-            months = listOf("januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"),
-            monthsShort = listOf("jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"),
-            weekdays = listOf("maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"),
-            weekdaysShort = listOf("ma", "di", "wo", "do", "vr", "za", "zo"),
-        ),
-        "ru" to MonthDayNames(
-            months = listOf("января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"),
-            monthsShort = listOf("янв.", "февр.", "мар.", "апр.", "мая", "июн.", "июл.", "авг.", "сент.", "окт.", "нояб.", "дек."),
-            weekdays = listOf("понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"),
-            weekdaysShort = listOf("пн", "вт", "ср", "чт", "пт", "сб", "вс"),
-        ),
-        "uk" to MonthDayNames(
-            months = listOf("січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня"),
-            monthsShort = listOf("січ.", "лют.", "бер.", "квіт.", "трав.", "черв.", "лип.", "серп.", "вер.", "жовт.", "лист.", "груд."),
-            weekdays = listOf("понеділок", "вівторок", "середа", "четвер", "пʼятниця", "субота", "неділя"),
-            weekdaysShort = listOf("пн", "вт", "ср", "чт", "пт", "сб", "нд"),
-        ),
-        "pl" to MonthDayNames(
-            months = listOf("stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września", "października", "listopada", "grudnia"),
-            monthsShort = listOf("sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"),
-            weekdays = listOf("poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"),
-            weekdaysShort = listOf("pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."),
-        ),
-        "tr" to MonthDayNames(
-            months = listOf("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"),
-            monthsShort = listOf("Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"),
-            weekdays = listOf("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"),
-            weekdaysShort = listOf("Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"),
-        ),
-        "ca" to MonthDayNames(
-            months = listOf("gener", "febrer", "març", "abril", "maig", "juny", "juliol", "agost", "setembre", "octubre", "novembre", "desembre"),
-            monthsShort = listOf("gen", "febr", "març", "abr", "maig", "juny", "jul", "ag", "set", "oct", "nov", "des"),
-            weekdays = listOf("dilluns", "dimarts", "dimecres", "dijous", "divendres", "dissabte", "diumenge"),
-            weekdaysShort = listOf("dl", "dt", "dc", "dj", "dv", "ds", "dg"),
-        ),
-        "ja" to MonthDayNames(
-            months = listOf("1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"),
-            monthsShort = listOf("1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"),
-            weekdays = listOf("月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日", "日曜日"),
-            weekdaysShort = listOf("月", "火", "水", "木", "金", "土", "日"),
-        ),
-        "ko" to MonthDayNames(
-            months = listOf("1월", "2월", "3월", "4월", "5월", "6월", "7월", "8월", "9월", "10월", "11월", "12월"),
-            monthsShort = listOf("1월", "2월", "3월", "4월", "5월", "6월", "7월", "8월", "9월", "10월", "11월", "12월"),
-            weekdays = listOf("월요일", "화요일", "수요일", "목요일", "금요일", "토요일", "일요일"),
-            weekdaysShort = listOf("월", "화", "수", "목", "금", "토", "일"),
-        ),
-        "zh" to MonthDayNames(
-            months = listOf("一月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "十一月", "十二月"),
-            monthsShort = listOf("1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"),
-            weekdays = listOf("星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"),
-            weekdaysShort = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日"),
-        ),
-        "ar" to MonthDayNames(
-            months = listOf("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"),
-            monthsShort = listOf("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"),
-            weekdays = listOf("الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"),
-            weekdaysShort = listOf("الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"),
-        ),
-    )
+    private val NAMES: Map<String, MonthDayNames> =
+        mapOf(
+            "en" to
+                MonthDayNames(
+                    months =
+                        listOf(
+                            "January",
+                            "February",
+                            "March",
+                            "April",
+                            "May",
+                            "June",
+                            "July",
+                            "August",
+                            "September",
+                            "October",
+                            "November",
+                            "December",
+                        ),
+                    monthsShort = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"),
+                    weekdays = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"),
+                    weekdaysShort = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"),
+                ),
+            "es" to
+                MonthDayNames(
+                    months =
+                        listOf(
+                            "enero",
+                            "febrero",
+                            "marzo",
+                            "abril",
+                            "mayo",
+                            "junio",
+                            "julio",
+                            "agosto",
+                            "septiembre",
+                            "octubre",
+                            "noviembre",
+                            "diciembre",
+                        ),
+                    monthsShort = listOf("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"),
+                    weekdays = listOf("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"),
+                    weekdaysShort = listOf("lun", "mar", "mié", "jue", "vie", "sáb", "dom"),
+                ),
+            "pt" to
+                MonthDayNames(
+                    months =
+                        listOf(
+                            "janeiro",
+                            "fevereiro",
+                            "março",
+                            "abril",
+                            "maio",
+                            "junho",
+                            "julho",
+                            "agosto",
+                            "setembro",
+                            "outubro",
+                            "novembro",
+                            "dezembro",
+                        ),
+                    monthsShort = listOf("jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"),
+                    weekdays = listOf("segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"),
+                    weekdaysShort = listOf("seg", "ter", "qua", "qui", "sex", "sáb", "dom"),
+                ),
+            "fr" to
+                MonthDayNames(
+                    months =
+                        listOf(
+                            "janvier",
+                            "février",
+                            "mars",
+                            "avril",
+                            "mai",
+                            "juin",
+                            "juillet",
+                            "août",
+                            "septembre",
+                            "octobre",
+                            "novembre",
+                            "décembre",
+                        ),
+                    monthsShort =
+                        listOf(
+                            "janv.",
+                            "févr.",
+                            "mars",
+                            "avr.",
+                            "mai",
+                            "juin",
+                            "juil.",
+                            "août",
+                            "sept.",
+                            "oct.",
+                            "nov.",
+                            "déc.",
+                        ),
+                    weekdays = listOf("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"),
+                    weekdaysShort = listOf("lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."),
+                ),
+            "de" to
+                MonthDayNames(
+                    months =
+                        listOf(
+                            "Januar",
+                            "Februar",
+                            "März",
+                            "April",
+                            "Mai",
+                            "Juni",
+                            "Juli",
+                            "August",
+                            "September",
+                            "Oktober",
+                            "November",
+                            "Dezember",
+                        ),
+                    monthsShort = listOf("Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"),
+                    weekdays = listOf("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"),
+                    weekdaysShort = listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"),
+                ),
+            "it" to
+                MonthDayNames(
+                    months =
+                        listOf(
+                            "gennaio",
+                            "febbraio",
+                            "marzo",
+                            "aprile",
+                            "maggio",
+                            "giugno",
+                            "luglio",
+                            "agosto",
+                            "settembre",
+                            "ottobre",
+                            "novembre",
+                            "dicembre",
+                        ),
+                    monthsShort = listOf("gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"),
+                    weekdays = listOf("lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"),
+                    weekdaysShort = listOf("lun", "mar", "mer", "gio", "ven", "sab", "dom"),
+                ),
+            "nl" to
+                MonthDayNames(
+                    months =
+                        listOf(
+                            "januari",
+                            "februari",
+                            "maart",
+                            "april",
+                            "mei",
+                            "juni",
+                            "juli",
+                            "augustus",
+                            "september",
+                            "oktober",
+                            "november",
+                            "december",
+                        ),
+                    monthsShort = listOf("jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"),
+                    weekdays = listOf("maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"),
+                    weekdaysShort = listOf("ma", "di", "wo", "do", "vr", "za", "zo"),
+                ),
+            "ru" to
+                MonthDayNames(
+                    months =
+                        listOf(
+                            "января",
+                            "февраля",
+                            "марта",
+                            "апреля",
+                            "мая",
+                            "июня",
+                            "июля",
+                            "августа",
+                            "сентября",
+                            "октября",
+                            "ноября",
+                            "декабря",
+                        ),
+                    monthsShort =
+                        listOf(
+                            "янв.",
+                            "февр.",
+                            "мар.",
+                            "апр.",
+                            "мая",
+                            "июн.",
+                            "июл.",
+                            "авг.",
+                            "сент.",
+                            "окт.",
+                            "нояб.",
+                            "дек.",
+                        ),
+                    weekdays = listOf("понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"),
+                    weekdaysShort = listOf("пн", "вт", "ср", "чт", "пт", "сб", "вс"),
+                ),
+            "uk" to
+                MonthDayNames(
+                    months =
+                        listOf(
+                            "січня",
+                            "лютого",
+                            "березня",
+                            "квітня",
+                            "травня",
+                            "червня",
+                            "липня",
+                            "серпня",
+                            "вересня",
+                            "жовтня",
+                            "листопада",
+                            "грудня",
+                        ),
+                    monthsShort =
+                        listOf(
+                            "січ.",
+                            "лют.",
+                            "бер.",
+                            "квіт.",
+                            "трав.",
+                            "черв.",
+                            "лип.",
+                            "серп.",
+                            "вер.",
+                            "жовт.",
+                            "лист.",
+                            "груд.",
+                        ),
+                    weekdays = listOf("понеділок", "вівторок", "середа", "четвер", "пʼятниця", "субота", "неділя"),
+                    weekdaysShort = listOf("пн", "вт", "ср", "чт", "пт", "сб", "нд"),
+                ),
+            "pl" to
+                MonthDayNames(
+                    months =
+                        listOf(
+                            "stycznia",
+                            "lutego",
+                            "marca",
+                            "kwietnia",
+                            "maja",
+                            "czerwca",
+                            "lipca",
+                            "sierpnia",
+                            "września",
+                            "października",
+                            "listopada",
+                            "grudnia",
+                        ),
+                    monthsShort = listOf("sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"),
+                    weekdays = listOf("poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"),
+                    weekdaysShort = listOf("pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."),
+                ),
+            "tr" to
+                MonthDayNames(
+                    months =
+                        listOf(
+                            "Ocak",
+                            "Şubat",
+                            "Mart",
+                            "Nisan",
+                            "Mayıs",
+                            "Haziran",
+                            "Temmuz",
+                            "Ağustos",
+                            "Eylül",
+                            "Ekim",
+                            "Kasım",
+                            "Aralık",
+                        ),
+                    monthsShort = listOf("Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"),
+                    weekdays = listOf("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"),
+                    weekdaysShort = listOf("Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"),
+                ),
+            "ca" to
+                MonthDayNames(
+                    months =
+                        listOf(
+                            "gener",
+                            "febrer",
+                            "març",
+                            "abril",
+                            "maig",
+                            "juny",
+                            "juliol",
+                            "agost",
+                            "setembre",
+                            "octubre",
+                            "novembre",
+                            "desembre",
+                        ),
+                    monthsShort = listOf("gen", "febr", "març", "abr", "maig", "juny", "jul", "ag", "set", "oct", "nov", "des"),
+                    weekdays = listOf("dilluns", "dimarts", "dimecres", "dijous", "divendres", "dissabte", "diumenge"),
+                    weekdaysShort = listOf("dl", "dt", "dc", "dj", "dv", "ds", "dg"),
+                ),
+            "ja" to
+                MonthDayNames(
+                    months = listOf("1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"),
+                    monthsShort = listOf("1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"),
+                    weekdays = listOf("月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日", "日曜日"),
+                    weekdaysShort = listOf("月", "火", "水", "木", "金", "土", "日"),
+                ),
+            "ko" to
+                MonthDayNames(
+                    months = listOf("1월", "2월", "3월", "4월", "5월", "6월", "7월", "8월", "9월", "10월", "11월", "12월"),
+                    monthsShort = listOf("1월", "2월", "3월", "4월", "5월", "6월", "7월", "8월", "9월", "10월", "11월", "12월"),
+                    weekdays = listOf("월요일", "화요일", "수요일", "목요일", "금요일", "토요일", "일요일"),
+                    weekdaysShort = listOf("월", "화", "수", "목", "금", "토", "일"),
+                ),
+            "zh" to
+                MonthDayNames(
+                    months = listOf("一月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "十一月", "十二月"),
+                    monthsShort = listOf("1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"),
+                    weekdays = listOf("星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"),
+                    weekdaysShort = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日"),
+                ),
+            "ar" to
+                MonthDayNames(
+                    months =
+                        listOf(
+                            "يناير",
+                            "فبراير",
+                            "مارس",
+                            "أبريل",
+                            "مايو",
+                            "يونيو",
+                            "يوليو",
+                            "أغسطس",
+                            "سبتمبر",
+                            "أكتوبر",
+                            "نوفمبر",
+                            "ديسمبر",
+                        ),
+                    monthsShort =
+                        listOf(
+                            "يناير",
+                            "فبراير",
+                            "مارس",
+                            "أبريل",
+                            "مايو",
+                            "يونيو",
+                            "يوليو",
+                            "أغسطس",
+                            "سبتمبر",
+                            "أكتوبر",
+                            "نوفمبر",
+                            "ديسمبر",
+                        ),
+                    weekdays = listOf("الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"),
+                    weekdaysShort = listOf("الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"),
+                ),
+        )
 
     /** Month/weekday names for [language], English when unknown. */
-    fun namesFor(language: String): MonthDayNames =
-        NAMES[language.lowercase()] ?: NAMES.getValue("en")
+    fun namesFor(language: String): MonthDayNames = NAMES[language.lowercase()] ?: NAMES.getValue("en")
 
     /** Languages with built-in month/weekday names, sorted. */
     fun namedLanguages(): List<String> = NAMES.keys.sorted()
@@ -272,11 +535,12 @@ object NumberFormats {
             integer += 1
             fraction = 0
         }
-        var fractionText = if (maxFractionDigits == 0) {
-            ""
-        } else {
-            fraction.toString().padStart(maxFractionDigits, '0')
-        }
+        var fractionText =
+            if (maxFractionDigits == 0) {
+                ""
+            } else {
+                fraction.toString().padStart(maxFractionDigits, '0')
+            }
         while (fractionText.length > minFractionDigits && fractionText.endsWith('0')) {
             fractionText = fractionText.dropLast(1)
         }
@@ -290,12 +554,20 @@ object NumberFormats {
     }
 
     /** Integer formatting with grouping. */
-    fun formatInteger(value: Long, profile: LocaleProfile, useGrouping: Boolean = true): String {
+    fun formatInteger(
+        value: Long,
+        profile: LocaleProfile,
+        useGrouping: Boolean = true,
+    ): String {
         val sign = if (value < 0) "-" else ""
         return sign + groupInteger(abs(value).toString(), profile, useGrouping)
     }
 
-    private fun groupInteger(digits: String, profile: LocaleProfile, useGrouping: Boolean): String {
+    private fun groupInteger(
+        digits: String,
+        profile: LocaleProfile,
+        useGrouping: Boolean,
+    ): String {
         if (!useGrouping || profile.grouping == DigitGrouping.NONE || digits.length <= 3) {
             return digits
         }
@@ -332,7 +604,10 @@ object NumberFormats {
      * separators and plain `.` decimals are accepted when unambiguous;
      * returns null on garbage instead of throwing (user input).
      */
-    fun parseDecimal(raw: String, profile: LocaleProfile): Double? {
+    fun parseDecimal(
+        raw: String,
+        profile: LocaleProfile,
+    ): Double? {
         var text = raw.trim().replace(" ", "").replace(" ", "")
         if (text.isEmpty()) return null
         var sign = 1.0
@@ -356,13 +631,15 @@ object NumberFormats {
             // last separator reads as grouping; anything else as decimal.
             val lastGroup = text.lastIndexOf(group)
             val after = text.length - lastGroup - group.length
-            text = if (after == 3 && text.count { it.toString() == group } >= 1 &&
-                text.substring(lastGroup + group.length).all { it.isDigit() }
-            ) {
-                text.replace(group, "")
-            } else {
-                text.replace(group, ".")
-            }
+            text =
+                if (after == 3 &&
+                    text.count { it.toString() == group } >= 1 &&
+                    text.substring(lastGroup + group.length).all { it.isDigit() }
+                ) {
+                    text.replace(group, "")
+                } else {
+                    text.replace(group, ".")
+                }
         }
         if (text.count { it == '.' } > 1) return null
         if (text.any { !it.isDigit() && it != '.' }) return null
@@ -386,40 +663,69 @@ object NumberFormats {
     // ---- Currency ---------------------------------------------------------
 
     /** ISO 4217 symbol and minor-unit digits for shipped currencies. */
-    data class CurrencyInfo(val code: String, val symbol: String, val fractionDigits: Int)
+    data class CurrencyInfo(
+        val code: String,
+        val symbol: String,
+        val fractionDigits: Int,
+    )
 
-    private val CURRENCIES: Map<String, CurrencyInfo> = listOf(
-        CurrencyInfo("USD", "$", 2), CurrencyInfo("EUR", "€", 2),
-        CurrencyInfo("GBP", "£", 2), CurrencyInfo("JPY", "¥", 0),
-        CurrencyInfo("CNY", "¥", 2), CurrencyInfo("KRW", "₩", 0),
-        CurrencyInfo("ARS", "$", 2), CurrencyInfo("MXN", "$", 2),
-        CurrencyInfo("BRL", "R$", 2), CurrencyInfo("CLP", "$", 0),
-        CurrencyInfo("COP", "$", 0), CurrencyInfo("PEN", "S/", 2),
-        CurrencyInfo("UYU", "\$U", 2), CurrencyInfo("PYG", "₲", 0),
-        CurrencyInfo("BOB", "Bs", 2), CurrencyInfo("VES", "Bs", 2),
-        CurrencyInfo("INR", "₹", 2), CurrencyInfo("RUB", "₽", 2),
-        CurrencyInfo("UAH", "₴", 2), CurrencyInfo("PLN", "zł", 2),
-        CurrencyInfo("CZK", "Kč", 2), CurrencyInfo("HUF", "Ft", 0),
-        CurrencyInfo("RON", "lei", 2), CurrencyInfo("BGN", "лв", 2),
-        CurrencyInfo("RSD", "дин", 2), CurrencyInfo("TRY", "₺", 2),
-        CurrencyInfo("SEK", "kr", 2), CurrencyInfo("DKK", "kr", 2),
-        CurrencyInfo("NOK", "kr", 2), CurrencyInfo("CHF", "CHF", 2),
-        CurrencyInfo("CAD", "$", 2), CurrencyInfo("AUD", "$", 2),
-        CurrencyInfo("NZD", "$", 2), CurrencyInfo("ZAR", "R", 2),
-        CurrencyInfo("EGP", "E£", 2), CurrencyInfo("SAR", "ر.س", 2),
-        CurrencyInfo("AED", "د.إ", 2), CurrencyInfo("ILS", "₪", 2),
-        CurrencyInfo("IRR", "﷼", 0), CurrencyInfo("PKR", "Rs", 2),
-        CurrencyInfo("BDT", "৳", 2), CurrencyInfo("THB", "฿", 2),
-        CurrencyInfo("VND", "₫", 0), CurrencyInfo("IDR", "Rp", 0),
-        CurrencyInfo("MYR", "RM", 2), CurrencyInfo("PHP", "₱", 2),
-        CurrencyInfo("SGD", "$", 2), CurrencyInfo("HKD", "$", 2),
-        CurrencyInfo("TWD", "NT$", 0), CurrencyInfo("NGN", "₦", 2),
-        CurrencyInfo("KES", "KSh", 2),
-    ).associateBy { it.code }
+    private val CURRENCIES: Map<String, CurrencyInfo> =
+        listOf(
+            CurrencyInfo("USD", "$", 2),
+            CurrencyInfo("EUR", "€", 2),
+            CurrencyInfo("GBP", "£", 2),
+            CurrencyInfo("JPY", "¥", 0),
+            CurrencyInfo("CNY", "¥", 2),
+            CurrencyInfo("KRW", "₩", 0),
+            CurrencyInfo("ARS", "$", 2),
+            CurrencyInfo("MXN", "$", 2),
+            CurrencyInfo("BRL", "R$", 2),
+            CurrencyInfo("CLP", "$", 0),
+            CurrencyInfo("COP", "$", 0),
+            CurrencyInfo("PEN", "S/", 2),
+            CurrencyInfo("UYU", "\$U", 2),
+            CurrencyInfo("PYG", "₲", 0),
+            CurrencyInfo("BOB", "Bs", 2),
+            CurrencyInfo("VES", "Bs", 2),
+            CurrencyInfo("INR", "₹", 2),
+            CurrencyInfo("RUB", "₽", 2),
+            CurrencyInfo("UAH", "₴", 2),
+            CurrencyInfo("PLN", "zł", 2),
+            CurrencyInfo("CZK", "Kč", 2),
+            CurrencyInfo("HUF", "Ft", 0),
+            CurrencyInfo("RON", "lei", 2),
+            CurrencyInfo("BGN", "лв", 2),
+            CurrencyInfo("RSD", "дин", 2),
+            CurrencyInfo("TRY", "₺", 2),
+            CurrencyInfo("SEK", "kr", 2),
+            CurrencyInfo("DKK", "kr", 2),
+            CurrencyInfo("NOK", "kr", 2),
+            CurrencyInfo("CHF", "CHF", 2),
+            CurrencyInfo("CAD", "$", 2),
+            CurrencyInfo("AUD", "$", 2),
+            CurrencyInfo("NZD", "$", 2),
+            CurrencyInfo("ZAR", "R", 2),
+            CurrencyInfo("EGP", "E£", 2),
+            CurrencyInfo("SAR", "ر.س", 2),
+            CurrencyInfo("AED", "د.إ", 2),
+            CurrencyInfo("ILS", "₪", 2),
+            CurrencyInfo("IRR", "﷼", 0),
+            CurrencyInfo("PKR", "Rs", 2),
+            CurrencyInfo("BDT", "৳", 2),
+            CurrencyInfo("THB", "฿", 2),
+            CurrencyInfo("VND", "₫", 0),
+            CurrencyInfo("IDR", "Rp", 0),
+            CurrencyInfo("MYR", "RM", 2),
+            CurrencyInfo("PHP", "₱", 2),
+            CurrencyInfo("SGD", "$", 2),
+            CurrencyInfo("HKD", "$", 2),
+            CurrencyInfo("TWD", "NT$", 0),
+            CurrencyInfo("NGN", "₦", 2),
+            CurrencyInfo("KES", "KSh", 2),
+        ).associateBy { it.code }
 
     /** Currency metadata, defaulting to code-as-symbol with 2 digits. */
-    fun currencyInfo(code: String): CurrencyInfo =
-        CURRENCIES[code.uppercase()] ?: CurrencyInfo(code.uppercase(), code.uppercase(), 2)
+    fun currencyInfo(code: String): CurrencyInfo = CURRENCIES[code.uppercase()] ?: CurrencyInfo(code.uppercase(), code.uppercase(), 2)
 
     /** All built-in currency codes, sorted. */
     fun currencyCodes(): List<String> = CURRENCIES.keys.sorted()
@@ -428,13 +734,19 @@ object NumberFormats {
      * Formats an amount in [currencyCode] for [profile]: symbol placement
      * follows the profile, fraction digits follow the currency.
      */
-    fun formatCurrency(amount: Double, currencyCode: String, profile: LocaleProfile): String {
+    fun formatCurrency(
+        amount: Double,
+        currencyCode: String,
+        profile: LocaleProfile,
+    ): String {
         val info = currencyInfo(currencyCode)
-        val number = formatDecimal(
-            abs(amount), profile,
-            minFractionDigits = info.fractionDigits,
-            maxFractionDigits = info.fractionDigits,
-        )
+        val number =
+            formatDecimal(
+                abs(amount),
+                profile,
+                minFractionDigits = info.fractionDigits,
+                maxFractionDigits = info.fractionDigits,
+            )
         val sign = if (amount < 0) "-" else ""
         return if (profile.currencyPrefix) {
             "$sign${info.symbol}$number"
@@ -445,32 +757,39 @@ object NumberFormats {
 
     // ---- Compact / ordinal ------------------------------------------------
 
-    private data class CompactScale(val threshold: Double, val suffixes: Map<String, String>)
-
-    private val COMPACT_SCALES: List<CompactScale> = listOf(
-        CompactScale(
-            1e12,
-            mapOf("en" to "T", "es" to " B", "pt" to " tri", "fr" to " Bn", "de" to " Bio."),
-        ),
-        CompactScale(
-            1e9,
-            mapOf("en" to "B", "es" to " mil M", "pt" to " bi", "fr" to " Md", "de" to " Mrd."),
-        ),
-        CompactScale(
-            1e6,
-            mapOf("en" to "M", "es" to " M", "pt" to " mi", "fr" to " M", "de" to " Mio."),
-        ),
-        CompactScale(
-            1e3,
-            mapOf("en" to "K", "es" to " mil", "pt" to " mil", "fr" to " k", "de" to " Tsd."),
-        ),
+    private data class CompactScale(
+        val threshold: Double,
+        val suffixes: Map<String, String>,
     )
+
+    private val COMPACT_SCALES: List<CompactScale> =
+        listOf(
+            CompactScale(
+                1e12,
+                mapOf("en" to "T", "es" to " B", "pt" to " tri", "fr" to " Bn", "de" to " Bio."),
+            ),
+            CompactScale(
+                1e9,
+                mapOf("en" to "B", "es" to " mil M", "pt" to " bi", "fr" to " Md", "de" to " Mrd."),
+            ),
+            CompactScale(
+                1e6,
+                mapOf("en" to "M", "es" to " M", "pt" to " mi", "fr" to " M", "de" to " Mio."),
+            ),
+            CompactScale(
+                1e3,
+                mapOf("en" to "K", "es" to " mil", "pt" to " mil", "fr" to " k", "de" to " Tsd."),
+            ),
+        )
 
     /**
      * Compact counter formatting for view counts: `1234567` -> `1,2 M`
      * (es) / `1.2M` (en). Below 1000 the plain grouped number is used.
      */
-    fun formatCompact(value: Double, profile: LocaleProfile): String {
+    fun formatCompact(
+        value: Double,
+        profile: LocaleProfile,
+    ): String {
         val language = profile.tag.language
         val magnitude = abs(value)
         for (scale in COMPACT_SCALES) {
@@ -488,15 +807,19 @@ object NumberFormats {
      * Ordinal rendering: `1st/2nd/3rd/4th` (en), `1.º` (es), `1er/2e`
      * (fr), `1.` (de and most others), `第1` (zh/ja).
      */
-    fun formatOrdinal(value: Long, profile: LocaleProfile): String =
+    fun formatOrdinal(
+        value: Long,
+        profile: LocaleProfile,
+    ): String =
         when (profile.tag.language) {
             "en" -> {
-                val suffix = when (PluralRules.ordinalCategory("en", value)) {
-                    PluralCategory.ONE -> "st"
-                    PluralCategory.TWO -> "nd"
-                    PluralCategory.FEW -> "rd"
-                    else -> "th"
-                }
+                val suffix =
+                    when (PluralRules.ordinalCategory("en", value)) {
+                        PluralCategory.ONE -> "st"
+                        PluralCategory.TWO -> "nd"
+                        PluralCategory.FEW -> "rd"
+                        else -> "th"
+                    }
                 "$value$suffix"
             }
             "es", "pt", "it" -> "$value.º"
@@ -515,7 +838,11 @@ object NumberFormats {
      * EEEE EEE HH H hh h mm ss a` tokens; `'quoted'` text is literal.
      * Unknown letters pass through unchanged.
      */
-    fun formatDate(dateTime: CivilDateTime, pattern: String, profile: LocaleProfile): String {
+    fun formatDate(
+        dateTime: CivilDateTime,
+        pattern: String,
+        profile: LocaleProfile,
+    ): String {
         val names = namesFor(profile.tag.language)
         val out = StringBuilder()
         var i = 0
@@ -539,43 +866,50 @@ object NumberFormats {
             var j = i
             while (j < pattern.length && pattern[j] == ch) j++
             val count = j - i
-            val hour12 = when {
-                dateTime.hour % 12 == 0 -> 12
-                else -> dateTime.hour % 12
-            }
+            val hour12 =
+                when {
+                    dateTime.hour % 12 == 0 -> 12
+                    else -> dateTime.hour % 12
+                }
             out.append(
                 when (ch) {
-                    'y' -> if (count <= 2) {
-                        (dateTime.year % 100).toString().padStart(2, '0')
-                    } else {
-                        dateTime.year.toString().padStart(4, '0')
-                    }
-                    'M' -> when {
-                        count >= 4 -> names.months[dateTime.month - 1]
-                        count == 3 -> names.monthsShort[dateTime.month - 1]
-                        count == 2 -> dateTime.month.toString().padStart(2, '0')
-                        else -> dateTime.month.toString()
-                    }
-                    'd' -> if (count >= 2) {
-                        dateTime.day.toString().padStart(2, '0')
-                    } else {
-                        dateTime.day.toString()
-                    }
-                    'E' -> if (count >= 4) {
-                        names.weekdays[dateTime.dayOfWeek - 1]
-                    } else {
-                        names.weekdaysShort[dateTime.dayOfWeek - 1]
-                    }
-                    'H' -> if (count >= 2) {
-                        dateTime.hour.toString().padStart(2, '0')
-                    } else {
-                        dateTime.hour.toString()
-                    }
-                    'h' -> if (count >= 2) {
-                        hour12.toString().padStart(2, '0')
-                    } else {
-                        hour12.toString()
-                    }
+                    'y' ->
+                        if (count <= 2) {
+                            (dateTime.year % 100).toString().padStart(2, '0')
+                        } else {
+                            dateTime.year.toString().padStart(4, '0')
+                        }
+                    'M' ->
+                        when {
+                            count >= 4 -> names.months[dateTime.month - 1]
+                            count == 3 -> names.monthsShort[dateTime.month - 1]
+                            count == 2 -> dateTime.month.toString().padStart(2, '0')
+                            else -> dateTime.month.toString()
+                        }
+                    'd' ->
+                        if (count >= 2) {
+                            dateTime.day.toString().padStart(2, '0')
+                        } else {
+                            dateTime.day.toString()
+                        }
+                    'E' ->
+                        if (count >= 4) {
+                            names.weekdays[dateTime.dayOfWeek - 1]
+                        } else {
+                            names.weekdaysShort[dateTime.dayOfWeek - 1]
+                        }
+                    'H' ->
+                        if (count >= 2) {
+                            dateTime.hour.toString().padStart(2, '0')
+                        } else {
+                            dateTime.hour.toString()
+                        }
+                    'h' ->
+                        if (count >= 2) {
+                            hour12.toString().padStart(2, '0')
+                        } else {
+                            hour12.toString()
+                        }
                     'm' -> dateTime.minute.toString().padStart(2, '0')
                     's' -> dateTime.second.toString().padStart(2, '0')
                     'a' -> amPmMarker(dateTime.hour, profile.tag.language)
@@ -588,7 +922,10 @@ object NumberFormats {
     }
 
     /** AM/PM marker in the language's convention. */
-    fun amPmMarker(hour: Int, language: String): String {
+    fun amPmMarker(
+        hour: Int,
+        language: String,
+    ): String {
         val am = hour < 12
         return when (language) {
             "es" -> if (am) "a. m." else "p. m."
@@ -602,15 +939,22 @@ object NumberFormats {
     }
 
     /** Profile date pattern applied to [dateTime]. */
-    fun formatDate(dateTime: CivilDateTime, profile: LocaleProfile): String =
-        formatDate(dateTime, profile.datePattern, profile)
+    fun formatDate(
+        dateTime: CivilDateTime,
+        profile: LocaleProfile,
+    ): String = formatDate(dateTime, profile.datePattern, profile)
 
     /** Profile time pattern applied to [dateTime]. */
-    fun formatTime(dateTime: CivilDateTime, profile: LocaleProfile): String =
-        formatDate(dateTime, profile.timePattern, profile)
+    fun formatTime(
+        dateTime: CivilDateTime,
+        profile: LocaleProfile,
+    ): String = formatDate(dateTime, profile.timePattern, profile)
 
     /** Long form: `30 de diciembre de 2026` (es), `December 30, 2026` (en). */
-    fun formatDateLong(dateTime: CivilDateTime, profile: LocaleProfile): String {
+    fun formatDateLong(
+        dateTime: CivilDateTime,
+        profile: LocaleProfile,
+    ): String {
         val names = namesFor(profile.tag.language)
         val month = names.months[dateTime.month - 1]
         return when (profile.tag.language) {
@@ -646,118 +990,130 @@ object NumberFormats {
     private fun forms(
         one: String,
         other: String,
-    ): Map<PluralCategory, String> = mapOf(
-        PluralCategory.ONE to one,
-        PluralCategory.OTHER to other,
-    )
+    ): Map<PluralCategory, String> =
+        mapOf(
+            PluralCategory.ONE to one,
+            PluralCategory.OTHER to other,
+        )
 
-    private val RELATIVE: Map<String, RelativeForms> = mapOf(
-        "en" to RelativeForms(
-            now = "now",
-            secondsAgo = forms("{n} second ago", "{n} seconds ago"),
-            minutesAgo = forms("{n} minute ago", "{n} minutes ago"),
-            hoursAgo = forms("{n} hour ago", "{n} hours ago"),
-            daysAgo = forms("{n} day ago", "{n} days ago"),
-            weeksAgo = forms("{n} week ago", "{n} weeks ago"),
-            monthsAgo = forms("{n} month ago", "{n} months ago"),
-            yearsAgo = forms("{n} year ago", "{n} years ago"),
-            inSeconds = forms("in {n} second", "in {n} seconds"),
-            inMinutes = forms("in {n} minute", "in {n} minutes"),
-            inHours = forms("in {n} hour", "in {n} hours"),
-            inDays = forms("in {n} day", "in {n} days"),
-        ),
-        "es" to RelativeForms(
-            now = "ahora",
-            secondsAgo = forms("hace {n} segundo", "hace {n} segundos"),
-            minutesAgo = forms("hace {n} minuto", "hace {n} minutos"),
-            hoursAgo = forms("hace {n} hora", "hace {n} horas"),
-            daysAgo = forms("hace {n} día", "hace {n} días"),
-            weeksAgo = forms("hace {n} semana", "hace {n} semanas"),
-            monthsAgo = forms("hace {n} mes", "hace {n} meses"),
-            yearsAgo = forms("hace {n} año", "hace {n} años"),
-            inSeconds = forms("en {n} segundo", "en {n} segundos"),
-            inMinutes = forms("en {n} minuto", "en {n} minutos"),
-            inHours = forms("en {n} hora", "en {n} horas"),
-            inDays = forms("en {n} día", "en {n} días"),
-        ),
-        "pt" to RelativeForms(
-            now = "agora",
-            secondsAgo = forms("há {n} segundo", "há {n} segundos"),
-            minutesAgo = forms("há {n} minuto", "há {n} minutos"),
-            hoursAgo = forms("há {n} hora", "há {n} horas"),
-            daysAgo = forms("há {n} dia", "há {n} dias"),
-            weeksAgo = forms("há {n} semana", "há {n} semanas"),
-            monthsAgo = forms("há {n} mês", "há {n} meses"),
-            yearsAgo = forms("há {n} ano", "há {n} anos"),
-            inSeconds = forms("em {n} segundo", "em {n} segundos"),
-            inMinutes = forms("em {n} minuto", "em {n} minutos"),
-            inHours = forms("em {n} hora", "em {n} horas"),
-            inDays = forms("em {n} dia", "em {n} dias"),
-        ),
-        "fr" to RelativeForms(
-            now = "maintenant",
-            secondsAgo = forms("il y a {n} seconde", "il y a {n} secondes"),
-            minutesAgo = forms("il y a {n} minute", "il y a {n} minutes"),
-            hoursAgo = forms("il y a {n} heure", "il y a {n} heures"),
-            daysAgo = forms("il y a {n} jour", "il y a {n} jours"),
-            weeksAgo = forms("il y a {n} semaine", "il y a {n} semaines"),
-            monthsAgo = forms("il y a {n} mois", "il y a {n} mois"),
-            yearsAgo = forms("il y a {n} an", "il y a {n} ans"),
-            inSeconds = forms("dans {n} seconde", "dans {n} secondes"),
-            inMinutes = forms("dans {n} minute", "dans {n} minutes"),
-            inHours = forms("dans {n} heure", "dans {n} heures"),
-            inDays = forms("dans {n} jour", "dans {n} jours"),
-        ),
-        "de" to RelativeForms(
-            now = "jetzt",
-            secondsAgo = forms("vor {n} Sekunde", "vor {n} Sekunden"),
-            minutesAgo = forms("vor {n} Minute", "vor {n} Minuten"),
-            hoursAgo = forms("vor {n} Stunde", "vor {n} Stunden"),
-            daysAgo = forms("vor {n} Tag", "vor {n} Tagen"),
-            weeksAgo = forms("vor {n} Woche", "vor {n} Wochen"),
-            monthsAgo = forms("vor {n} Monat", "vor {n} Monaten"),
-            yearsAgo = forms("vor {n} Jahr", "vor {n} Jahren"),
-            inSeconds = forms("in {n} Sekunde", "in {n} Sekunden"),
-            inMinutes = forms("in {n} Minute", "in {n} Minuten"),
-            inHours = forms("in {n} Stunde", "in {n} Stunden"),
-            inDays = forms("in {n} Tag", "in {n} Tagen"),
-        ),
-        "it" to RelativeForms(
-            now = "ora",
-            secondsAgo = forms("{n} secondo fa", "{n} secondi fa"),
-            minutesAgo = forms("{n} minuto fa", "{n} minuti fa"),
-            hoursAgo = forms("{n} ora fa", "{n} ore fa"),
-            daysAgo = forms("{n} giorno fa", "{n} giorni fa"),
-            weeksAgo = forms("{n} settimana fa", "{n} settimane fa"),
-            monthsAgo = forms("{n} mese fa", "{n} mesi fa"),
-            yearsAgo = forms("{n} anno fa", "{n} anni fa"),
-            inSeconds = forms("tra {n} secondo", "tra {n} secondi"),
-            inMinutes = forms("tra {n} minuto", "tra {n} minuti"),
-            inHours = forms("tra {n} ora", "tra {n} ore"),
-            inDays = forms("tra {n} giorno", "tra {n} giorni"),
-        ),
-    )
+    private val RELATIVE: Map<String, RelativeForms> =
+        mapOf(
+            "en" to
+                RelativeForms(
+                    now = "now",
+                    secondsAgo = forms("{n} second ago", "{n} seconds ago"),
+                    minutesAgo = forms("{n} minute ago", "{n} minutes ago"),
+                    hoursAgo = forms("{n} hour ago", "{n} hours ago"),
+                    daysAgo = forms("{n} day ago", "{n} days ago"),
+                    weeksAgo = forms("{n} week ago", "{n} weeks ago"),
+                    monthsAgo = forms("{n} month ago", "{n} months ago"),
+                    yearsAgo = forms("{n} year ago", "{n} years ago"),
+                    inSeconds = forms("in {n} second", "in {n} seconds"),
+                    inMinutes = forms("in {n} minute", "in {n} minutes"),
+                    inHours = forms("in {n} hour", "in {n} hours"),
+                    inDays = forms("in {n} day", "in {n} days"),
+                ),
+            "es" to
+                RelativeForms(
+                    now = "ahora",
+                    secondsAgo = forms("hace {n} segundo", "hace {n} segundos"),
+                    minutesAgo = forms("hace {n} minuto", "hace {n} minutos"),
+                    hoursAgo = forms("hace {n} hora", "hace {n} horas"),
+                    daysAgo = forms("hace {n} día", "hace {n} días"),
+                    weeksAgo = forms("hace {n} semana", "hace {n} semanas"),
+                    monthsAgo = forms("hace {n} mes", "hace {n} meses"),
+                    yearsAgo = forms("hace {n} año", "hace {n} años"),
+                    inSeconds = forms("en {n} segundo", "en {n} segundos"),
+                    inMinutes = forms("en {n} minuto", "en {n} minutos"),
+                    inHours = forms("en {n} hora", "en {n} horas"),
+                    inDays = forms("en {n} día", "en {n} días"),
+                ),
+            "pt" to
+                RelativeForms(
+                    now = "agora",
+                    secondsAgo = forms("há {n} segundo", "há {n} segundos"),
+                    minutesAgo = forms("há {n} minuto", "há {n} minutos"),
+                    hoursAgo = forms("há {n} hora", "há {n} horas"),
+                    daysAgo = forms("há {n} dia", "há {n} dias"),
+                    weeksAgo = forms("há {n} semana", "há {n} semanas"),
+                    monthsAgo = forms("há {n} mês", "há {n} meses"),
+                    yearsAgo = forms("há {n} ano", "há {n} anos"),
+                    inSeconds = forms("em {n} segundo", "em {n} segundos"),
+                    inMinutes = forms("em {n} minuto", "em {n} minutos"),
+                    inHours = forms("em {n} hora", "em {n} horas"),
+                    inDays = forms("em {n} dia", "em {n} dias"),
+                ),
+            "fr" to
+                RelativeForms(
+                    now = "maintenant",
+                    secondsAgo = forms("il y a {n} seconde", "il y a {n} secondes"),
+                    minutesAgo = forms("il y a {n} minute", "il y a {n} minutes"),
+                    hoursAgo = forms("il y a {n} heure", "il y a {n} heures"),
+                    daysAgo = forms("il y a {n} jour", "il y a {n} jours"),
+                    weeksAgo = forms("il y a {n} semaine", "il y a {n} semaines"),
+                    monthsAgo = forms("il y a {n} mois", "il y a {n} mois"),
+                    yearsAgo = forms("il y a {n} an", "il y a {n} ans"),
+                    inSeconds = forms("dans {n} seconde", "dans {n} secondes"),
+                    inMinutes = forms("dans {n} minute", "dans {n} minutes"),
+                    inHours = forms("dans {n} heure", "dans {n} heures"),
+                    inDays = forms("dans {n} jour", "dans {n} jours"),
+                ),
+            "de" to
+                RelativeForms(
+                    now = "jetzt",
+                    secondsAgo = forms("vor {n} Sekunde", "vor {n} Sekunden"),
+                    minutesAgo = forms("vor {n} Minute", "vor {n} Minuten"),
+                    hoursAgo = forms("vor {n} Stunde", "vor {n} Stunden"),
+                    daysAgo = forms("vor {n} Tag", "vor {n} Tagen"),
+                    weeksAgo = forms("vor {n} Woche", "vor {n} Wochen"),
+                    monthsAgo = forms("vor {n} Monat", "vor {n} Monaten"),
+                    yearsAgo = forms("vor {n} Jahr", "vor {n} Jahren"),
+                    inSeconds = forms("in {n} Sekunde", "in {n} Sekunden"),
+                    inMinutes = forms("in {n} Minute", "in {n} Minuten"),
+                    inHours = forms("in {n} Stunde", "in {n} Stunden"),
+                    inDays = forms("in {n} Tag", "in {n} Tagen"),
+                ),
+            "it" to
+                RelativeForms(
+                    now = "ora",
+                    secondsAgo = forms("{n} secondo fa", "{n} secondi fa"),
+                    minutesAgo = forms("{n} minuto fa", "{n} minuti fa"),
+                    hoursAgo = forms("{n} ora fa", "{n} ore fa"),
+                    daysAgo = forms("{n} giorno fa", "{n} giorni fa"),
+                    weeksAgo = forms("{n} settimana fa", "{n} settimane fa"),
+                    monthsAgo = forms("{n} mese fa", "{n} mesi fa"),
+                    yearsAgo = forms("{n} anno fa", "{n} anni fa"),
+                    inSeconds = forms("tra {n} secondo", "tra {n} secondi"),
+                    inMinutes = forms("tra {n} minuto", "tra {n} minuti"),
+                    inHours = forms("tra {n} ora", "tra {n} ore"),
+                    inDays = forms("tra {n} giorno", "tra {n} giorni"),
+                ),
+        )
 
     /**
      * Relative time for [deltaSeconds] (negative = past): `hace 3 días`,
      * `in 2 hours`. Languages without a table fall back to English forms
      * with the profile's number formatting.
      */
-    fun formatRelative(deltaSeconds: Long, profile: LocaleProfile): String {
+    fun formatRelative(
+        deltaSeconds: Long,
+        profile: LocaleProfile,
+    ): String {
         val language = profile.tag.language
         val table = RELATIVE[language] ?: RELATIVE.getValue("en")
         val magnitude = abs(deltaSeconds)
         if (magnitude < 5) return table.now
         val future = deltaSeconds > 0
-        val (value, unitForms) = when {
-            magnitude < 60 -> magnitude to if (future) table.inSeconds else table.secondsAgo
-            magnitude < 3600 -> (magnitude / 60) to if (future) table.inMinutes else table.minutesAgo
-            magnitude < 86400 -> (magnitude / 3600) to if (future) table.inHours else table.hoursAgo
-            magnitude < 86400 * 7 -> (magnitude / 86400) to if (future) table.inDays else table.daysAgo
-            magnitude < 86400 * 30 -> (magnitude / (86400 * 7)) to table.weeksAgo
-            magnitude < 86400 * 365 -> (magnitude / (86400 * 30)) to table.monthsAgo
-            else -> (magnitude / (86400 * 365)) to table.yearsAgo
-        }
+        val (value, unitForms) =
+            when {
+                magnitude < 60 -> magnitude to if (future) table.inSeconds else table.secondsAgo
+                magnitude < 3600 -> (magnitude / 60) to if (future) table.inMinutes else table.minutesAgo
+                magnitude < 86400 -> (magnitude / 3600) to if (future) table.inHours else table.hoursAgo
+                magnitude < 86400 * 7 -> (magnitude / 86400) to if (future) table.inDays else table.daysAgo
+                magnitude < 86400 * 30 -> (magnitude / (86400 * 7)) to table.weeksAgo
+                magnitude < 86400 * 365 -> (magnitude / (86400 * 30)) to table.monthsAgo
+                else -> (magnitude / (86400 * 365)) to table.yearsAgo
+            }
         val category = PluralRules.category(language, value.toDouble())
         val template = unitForms[category] ?: unitForms.getValue(PluralCategory.OTHER)
         return template.replace("{n}", formatInteger(value, profile))
@@ -766,7 +1122,10 @@ object NumberFormats {
     // ---- Durations / timecode ------------------------------------------------
 
     /** `1:02:03` or `2:03` clock duration for player UI. */
-    fun formatDurationClock(totalSeconds: Long, alwaysHours: Boolean = false): String {
+    fun formatDurationClock(
+        totalSeconds: Long,
+        alwaysHours: Boolean = false,
+    ): String {
         require(totalSeconds >= 0) { "duration must be >= 0" }
         val hours = totalSeconds / 3600
         val minutes = (totalSeconds % 3600) / 60
@@ -793,7 +1152,10 @@ object NumberFormats {
      * 29.97/59.94 is intentionally not faked: non-integer rates use the
      * nominal frame count and the caller declares it.
      */
-    fun formatTimecode(totalMs: Long, fps: Double): String {
+    fun formatTimecode(
+        totalMs: Long,
+        fps: Double,
+    ): String {
         require(totalMs >= 0) { "timecode must be >= 0" }
         require(fps > 0) { "fps must be positive" }
         val totalFrames = (totalMs * fps / 1000.0).roundToLong()
@@ -807,7 +1169,10 @@ object NumberFormats {
     }
 
     /** Parses `HH:MM:SS:FF` at [fps] back to milliseconds. */
-    fun parseTimecode(timecode: String, fps: Double): Long? {
+    fun parseTimecode(
+        timecode: String,
+        fps: Double,
+    ): Long? {
         val parts = timecode.trim().split(':')
         if (parts.size != 4) return null
         val numbers = parts.map { it.toLongOrNull() ?: return null }
@@ -823,37 +1188,114 @@ object NumberFormats {
  * Other languages return null so the caller keeps digits.
  */
 object NumberWords {
-
-    private val EN_ONES = listOf(
-        "zero", "one", "two", "three", "four", "five", "six", "seven",
-        "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen",
-        "fifteen", "sixteen", "seventeen", "eighteen", "nineteen",
-    )
-    private val EN_TENS = listOf(
-        "", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy",
-        "eighty", "ninety",
-    )
-    private val ES_ONES = listOf(
-        "cero", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete",
-        "ocho", "nueve", "diez", "once", "doce", "trece", "catorce",
-        "quince", "dieciséis", "diecisiete", "dieciocho", "diecinueve",
-        "veinte", "veintiuno", "veintidós", "veintitrés", "veinticuatro",
-        "veinticinco", "veintiséis", "veintisiete", "veintiocho", "veintinueve",
-    )
-    private val ES_TENS = listOf(
-        "", "", "", "treinta", "cuarenta", "cincuenta", "sesenta",
-        "setenta", "ochenta", "noventa",
-    )
-    private val ES_HUNDREDS = listOf(
-        "", "ciento", "doscientos", "trescientos", "cuatrocientos",
-        "quinientos", "seiscientos", "setecientos", "ochocientos",
-        "novecientos",
-    )
-    private val ES_HUNDREDS_FEM = listOf(
-        "", "ciento", "doscientas", "trescientas", "cuatrocientas",
-        "quinientas", "seiscientas", "setecientas", "ochocientas",
-        "novecientas",
-    )
+    private val EN_ONES =
+        listOf(
+            "zero",
+            "one",
+            "two",
+            "three",
+            "four",
+            "five",
+            "six",
+            "seven",
+            "eight",
+            "nine",
+            "ten",
+            "eleven",
+            "twelve",
+            "thirteen",
+            "fourteen",
+            "fifteen",
+            "sixteen",
+            "seventeen",
+            "eighteen",
+            "nineteen",
+        )
+    private val EN_TENS =
+        listOf(
+            "",
+            "",
+            "twenty",
+            "thirty",
+            "forty",
+            "fifty",
+            "sixty",
+            "seventy",
+            "eighty",
+            "ninety",
+        )
+    private val ES_ONES =
+        listOf(
+            "cero",
+            "uno",
+            "dos",
+            "tres",
+            "cuatro",
+            "cinco",
+            "seis",
+            "siete",
+            "ocho",
+            "nueve",
+            "diez",
+            "once",
+            "doce",
+            "trece",
+            "catorce",
+            "quince",
+            "dieciséis",
+            "diecisiete",
+            "dieciocho",
+            "diecinueve",
+            "veinte",
+            "veintiuno",
+            "veintidós",
+            "veintitrés",
+            "veinticuatro",
+            "veinticinco",
+            "veintiséis",
+            "veintisiete",
+            "veintiocho",
+            "veintinueve",
+        )
+    private val ES_TENS =
+        listOf(
+            "",
+            "",
+            "",
+            "treinta",
+            "cuarenta",
+            "cincuenta",
+            "sesenta",
+            "setenta",
+            "ochenta",
+            "noventa",
+        )
+    private val ES_HUNDREDS =
+        listOf(
+            "",
+            "ciento",
+            "doscientos",
+            "trescientos",
+            "cuatrocientos",
+            "quinientos",
+            "seiscientos",
+            "setecientos",
+            "ochocientos",
+            "novecientos",
+        )
+    private val ES_HUNDREDS_FEM =
+        listOf(
+            "",
+            "ciento",
+            "doscientas",
+            "trescientas",
+            "cuatrocientas",
+            "quinientas",
+            "seiscientas",
+            "setecientas",
+            "ochocientas",
+            "novecientas",
+        )
 
     /** Languages with spelled-out numbers. */
     fun supports(language: String): Boolean = language in setOf("en", "es")
@@ -862,7 +1304,11 @@ object NumberWords {
      * Spells [value] in [language]; [feminine] selects Spanish feminine
      * hundreds / `una`. Null when unsupported or out of range.
      */
-    fun spell(value: Long, language: String, feminine: Boolean = false): String? {
+    fun spell(
+        value: Long,
+        language: String,
+        feminine: Boolean = false,
+    ): String? {
         if (value !in 0..999_999) return null
         return when (language) {
             "en" -> spellEnglish(value.toInt())
@@ -888,7 +1334,10 @@ object NumberWords {
         return if (rest == 0) head else "$head ${spellEnglish(rest)}"
     }
 
-    private fun spellSpanish(value: Int, feminine: Boolean): String {
+    private fun spellSpanish(
+        value: Int,
+        feminine: Boolean,
+    ): String {
         if (value < 30) {
             return when {
                 value == 1 && feminine -> "una"
@@ -911,11 +1360,12 @@ object NumberWords {
             return if (rest == 0) head else "$head ${spellSpanish(rest, feminine)}"
         }
         val thousands = value / 1000
-        val head = if (thousands == 1) {
-            "mil"
-        } else {
-            "${spellSpanish(thousands, feminine)} mil"
-        }
+        val head =
+            if (thousands == 1) {
+                "mil"
+            } else {
+                "${spellSpanish(thousands, feminine)} mil"
+            }
         val rest = value % 1000
         return if (rest == 0) head else "$head ${spellSpanish(rest, feminine)}"
     }

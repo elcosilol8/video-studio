@@ -1,6 +1,8 @@
 package com.rotalex.videostudio.core.engine.factory
 
-enum class WebhookEventType(val eventName: String) {
+enum class WebhookEventType(
+    val eventName: String,
+) {
     ACCOUNT_CREATED("account.created"),
     MEMBER_INVITED("member.invited"),
     MEMBER_JOINED("member.joined"),
@@ -20,8 +22,7 @@ enum class WebhookEventType(val eventName: String) {
     ;
 
     companion object {
-        fun fromEventName(name: String): WebhookEventType? =
-            entries.firstOrNull { it.eventName == name }
+        fun fromEventName(name: String): WebhookEventType? = entries.firstOrNull { it.eventName == name }
     }
 }
 
@@ -45,18 +46,24 @@ data class WebhookEndpoint(
             "webhook url must not point at localhost"
         }
     }
+
     fun isAutoDisabled(): Boolean = consecutiveFailures >= MAX_FAILURES
-    fun shouldDeliver(event: WebhookEventType): Boolean =
-        enabled && !isAutoDisabled() && event in events
-    fun recordSuccess(nowEpochSec: Long): WebhookEndpoint =
-        copy(consecutiveFailures = 0, lastDeliveryAtEpochSec = nowEpochSec)
+
+    fun shouldDeliver(event: WebhookEventType): Boolean = enabled && !isAutoDisabled() && event in events
+
+    fun recordSuccess(nowEpochSec: Long): WebhookEndpoint = copy(consecutiveFailures = 0, lastDeliveryAtEpochSec = nowEpochSec)
+
     fun recordFailure(nowEpochSec: Long): WebhookEndpoint =
         copy(
             consecutiveFailures = consecutiveFailures + 1,
             lastDeliveryAtEpochSec = nowEpochSec,
         )
+
     fun reenable(): WebhookEndpoint = copy(enabled = true, consecutiveFailures = 0)
-    companion object { const val MAX_FAILURES: Int = 10 }
+
+    companion object {
+        const val MAX_FAILURES: Int = 10
+    }
 }
 
 data class WebhookDelivery(
@@ -72,39 +79,58 @@ data class WebhookDelivery(
 ) {
     val succeeded: Boolean
         get() = responseStatus != null && responseStatus in 200..299
+
     fun nextRetryAt(): Long? =
-        if (succeeded || attempt >= MAX_ATTEMPTS) null
-        else scheduledAtEpochSec + Backoff.delaySec(attempt, baseSec = 60)
-    companion object { const val MAX_ATTEMPTS: Int = 6 }
+        if (succeeded || attempt >= MAX_ATTEMPTS) {
+            null
+        } else {
+            scheduledAtEpochSec + Backoff.delaySec(attempt, baseSec = 60)
+        }
+
+    companion object {
+        const val MAX_ATTEMPTS: Int = 6
+    }
 }
 
 object WebhookSigner {
     /** HMAC-style signature over timestamp + payload with the shared secret. */
-    fun sign(secret: String, timestampEpochSec: Long, payloadJson: String): String =
-        fnv1a64Hex("$secret.$timestampEpochSec.$payloadJson")
+    fun sign(
+        secret: String,
+        timestampEpochSec: Long,
+        payloadJson: String,
+    ): String = fnv1a64Hex("$secret.$timestampEpochSec.$payloadJson")
 
     fun verify(
-        secret: String, timestampEpochSec: Long, payloadJson: String,
-        signature: String, nowEpochSec: Long, toleranceSec: Long = 300,
+        secret: String,
+        timestampEpochSec: Long,
+        payloadJson: String,
+        signature: String,
+        nowEpochSec: Long,
+        toleranceSec: Long = 300,
     ): Boolean {
         if (kotlin.math.abs(nowEpochSec - timestampEpochSec) > toleranceSec) {
             return false
         }
         return constantTimeEquals(
-            sign(secret, timestampEpochSec, payloadJson), signature,
+            sign(secret, timestampEpochSec, payloadJson),
+            signature,
         )
     }
 
     fun payload(
-        event: WebhookEventType, accountId: String, resourceId: String?,
-        atEpochSec: Long, data: Map<String, String>,
-    ): String = JsonWriter.write(
-        jsonObj(
-            "event" to jsonStr(event.eventName),
-            "accountId" to jsonStr(accountId),
-            "resourceId" to (resourceId?.let { jsonStr(it) } ?: JsonValue.Null),
-            "at" to jsonStr(FactoryTime.formatEpochSec(atEpochSec)),
-            "data" to JsonValue.Obj(data.mapValues { JsonValue.Str(it.value) }),
-        ),
-    )
+        event: WebhookEventType,
+        accountId: String,
+        resourceId: String?,
+        atEpochSec: Long,
+        data: Map<String, String>,
+    ): String =
+        JsonWriter.write(
+            jsonObj(
+                "event" to jsonStr(event.eventName),
+                "accountId" to jsonStr(accountId),
+                "resourceId" to (resourceId?.let { jsonStr(it) } ?: JsonValue.Null),
+                "at" to jsonStr(FactoryTime.formatEpochSec(atEpochSec)),
+                "data" to JsonValue.Obj(data.mapValues { JsonValue.Str(it.value) }),
+            ),
+        )
 }

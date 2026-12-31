@@ -9,16 +9,16 @@ import org.junit.jupiter.api.Test
 import kotlin.math.abs
 
 class AccessibilityTest {
-
-    private fun ledgerWithGaps(): SemanticLedger = SemanticLedger(
-        listOf(
-            SemanticEvent("d1", SemanticKind.DIALOGUE, TimeRange(0, 3000), "Hola a todos", "Ana"),
-            SemanticEvent("v1", SemanticKind.VISUAL_ACTION, TimeRange(3200, 4200), "Ana abre la ventana"),
-            SemanticEvent("d2", SemanticKind.DIALOGUE, TimeRange(7000, 10_000), "Seguimos", "Ana"),
-            SemanticEvent("t1", SemanticKind.ON_SCREEN_TEXT, TimeRange(10_200, 11_000), "Capítulo dos"),
-        ),
-        timelineMs = 14_000,
-    )
+    private fun ledgerWithGaps(): SemanticLedger =
+        SemanticLedger(
+            listOf(
+                SemanticEvent("d1", SemanticKind.DIALOGUE, TimeRange(0, 3000), "Hola a todos", "Ana"),
+                SemanticEvent("v1", SemanticKind.VISUAL_ACTION, TimeRange(3200, 4200), "Ana abre la ventana"),
+                SemanticEvent("d2", SemanticKind.DIALOGUE, TimeRange(7000, 10_000), "Seguimos", "Ana"),
+                SemanticEvent("t1", SemanticKind.ON_SCREEN_TEXT, TimeRange(10_200, 11_000), "Capítulo dos"),
+            ),
+            timelineMs = 14_000,
+        )
 
     @Test
     fun `audio description places narration in dialogue gaps`() {
@@ -36,22 +36,29 @@ class AccessibilityTest {
 
     @Test
     fun `audio description reports unplaceable critical content`() {
-        val ledger = SemanticLedger(
-            listOf(
-                SemanticEvent("d1", SemanticKind.DIALOGUE, TimeRange(0, 10_000), "habla sin parar", "Ana"),
-                SemanticEvent(
-                    "v1", SemanticKind.IMPORTANT_VISUAL, TimeRange(2000, 3000),
-                    "una explosión enorme destruye el puente entero", null, SemanticPriority.CRITICAL,
+        val ledger =
+            SemanticLedger(
+                listOf(
+                    SemanticEvent("d1", SemanticKind.DIALOGUE, TimeRange(0, 10_000), "habla sin parar", "Ana"),
+                    SemanticEvent(
+                        "v1",
+                        SemanticKind.IMPORTANT_VISUAL,
+                        TimeRange(2000, 3000),
+                        "una explosión enorme destruye el puente entero",
+                        null,
+                        SemanticPriority.CRITICAL,
+                    ),
                 ),
-            ),
-            timelineMs = 10_000,
-        )
+                timelineMs = 10_000,
+            )
         val plan = AudioDescription.plan(ledger)
         assertEquals(1, plan.unplaced.size)
         assertFalse(plan.complete)
-        val extended = AudioDescription.plan(
-            ledger, AdOptions(delivery = AdDelivery.EXTENDED),
-        )
+        val extended =
+            AudioDescription.plan(
+                ledger,
+                AdOptions(delivery = AdDelivery.EXTENDED),
+            )
         assertTrue(extended.utterances.isNotEmpty())
         assertTrue(extended.unplaced.isEmpty())
     }
@@ -81,14 +88,16 @@ class AccessibilityTest {
 
     @Test
     fun `flash qa passes calm sequence and fails strobe`() {
-        val calm = (0..30).map { i ->
-            FrameSample(i * 100L, Rgb(0.2 + i * 0.005, 0.2, 0.3))
-        }
+        val calm =
+            (0..30).map { i ->
+                FrameSample(i * 100L, Rgb(0.2 + i * 0.005, 0.2, 0.3))
+            }
         assertTrue(FlashQa.analyze(calm).passes)
 
-        val strobe = (0..40).map { i ->
-            FrameSample(i * 80L, if (i % 2 == 0) Rgb.WHITE else Rgb.BLACK)
-        }
+        val strobe =
+            (0..40).map { i ->
+                FrameSample(i * 80L, if (i % 2 == 0) Rgb.WHITE else Rgb.BLACK)
+            }
         val report = FlashQa.analyze(strobe)
         assertFalse(report.passes)
         assertTrue(report.generalFlashViolation)
@@ -99,9 +108,10 @@ class AccessibilityTest {
 
     @Test
     fun `flash qa ignores small area flashes`() {
-        val smallArea = (0..40).map { i ->
-            FrameSample(i * 80L, if (i % 2 == 0) Rgb.WHITE else Rgb.BLACK, flashingAreaRatio = 0.1)
-        }
+        val smallArea =
+            (0..40).map { i ->
+                FrameSample(i * 80L, if (i % 2 == 0) Rgb.WHITE else Rgb.BLACK, flashingAreaRatio = 0.1)
+            }
         assertTrue(FlashQa.analyze(smallArea).passes)
     }
 
@@ -110,9 +120,10 @@ class AccessibilityTest {
         val red = Rgb(1.0, 0.0, 0.0)
         assertTrue(red.isSaturatedRed)
         assertFalse(Rgb(0.5, 0.5, 0.5).isSaturatedRed)
-        val sequence = (0..40).map { i ->
-            FrameSample(i * 80L, if (i % 2 == 0) red else Rgb.BLACK)
-        }
+        val sequence =
+            (0..40).map { i ->
+                FrameSample(i * 80L, if (i % 2 == 0) red else Rgb.BLACK)
+            }
         val report = FlashQa.analyze(sequence)
         assertTrue(report.flashes.any { it.redFlash })
     }
@@ -140,18 +151,20 @@ class AccessibilityTest {
 
     @Test
     fun `calm variant clamps motion and removes shake and flashes`() {
-        val segments = listOf(
-            MotionSegment(
-                "s1", TimeRange(0, 2000),
-                peakVelocityPxPerSec = 2000.0,
-                peakAccelerationPxPerSec2 = 9000.0,
-                rotationDegPerSec = 120.0,
-                scaleChangePerSec = 1.5,
-                flashCount = 8,
-                cameraShakeAmplitudePx = 18.0,
-            ),
-            MotionSegment("s2", TimeRange(2000, 4000), peakVelocityPxPerSec = 100.0, peakAccelerationPxPerSec2 = 200.0),
-        )
+        val segments =
+            listOf(
+                MotionSegment(
+                    "s1",
+                    TimeRange(0, 2000),
+                    peakVelocityPxPerSec = 2000.0,
+                    peakAccelerationPxPerSec2 = 9000.0,
+                    rotationDegPerSec = 120.0,
+                    scaleChangePerSec = 1.5,
+                    flashCount = 8,
+                    cameraShakeAmplitudePx = 18.0,
+                ),
+                MotionSegment("s2", TimeRange(2000, 4000), peakVelocityPxPerSec = 100.0, peakAccelerationPxPerSec2 = 200.0),
+            )
         val plan = CalmVariant.plan(segments)
         val first = plan.segments.first()
         assertTrue(first.velocityPxPerSec <= 240.0)
@@ -165,9 +178,14 @@ class AccessibilityTest {
 
     @Test
     fun `calm variant essential motion relaxes limits`() {
-        val essential = MotionSegment(
-            "progress", TimeRange(0, 1000), 400.0, 100.0, essential = true,
-        )
+        val essential =
+            MotionSegment(
+                "progress",
+                TimeRange(0, 1000),
+                400.0,
+                100.0,
+                essential = true,
+            )
         val plan = CalmVariant.plan(listOf(essential))
         // 240 * 1.5 = 360 cap for essential motion.
         assertEquals(360.0, plan.segments.first().velocityPxPerSec, 0.001)
@@ -189,20 +207,33 @@ class AccessibilityTest {
     @Test
     fun `vestibular risk ranks rotation and shake high`() {
         val calm = MotionSegment("a", TimeRange(0, 1000), 50.0, 100.0)
-        val wild = MotionSegment(
-            "b", TimeRange(0, 1000), 1500.0, 5000.0,
-            rotationDegPerSec = 90.0, scaleChangePerSec = 1.0, cameraShakeAmplitudePx = 24.0,
-        )
+        val wild =
+            MotionSegment(
+                "b",
+                TimeRange(0, 1000),
+                1500.0,
+                5000.0,
+                rotationDegPerSec = 90.0,
+                scaleChangePerSec = 1.0,
+                cameraShakeAmplitudePx = 24.0,
+            )
         assertTrue(CalmVariant.vestibularRisk(wild) > CalmVariant.vestibularRisk(calm))
-        assertEquals("b", CalmVariant.riskiest(listOf(calm, wild)).first().first.sceneId)
+        assertEquals(
+            "b",
+            CalmVariant
+                .riskiest(listOf(calm, wild))
+                .first()
+                .first.sceneId,
+        )
     }
 
     @Test
     fun `webvtt round trip`() {
-        val cues = listOf(
-            CaptionCue(0, TimeRange(0, 2000), listOf("Hola mundo")),
-            CaptionCue(1, TimeRange(2500, 5000), listOf("Segunda línea", "con dos renglones")),
-        )
+        val cues =
+            listOf(
+                CaptionCue(0, TimeRange(0, 2000), listOf("Hola mundo")),
+                CaptionCue(1, TimeRange(2500, 5000), listOf("Segunda línea", "con dos renglones")),
+            )
         val vtt = SubtitleExport.toWebVtt(cues, mapOf("Language" to "es"))
         assertTrue(vtt.startsWith("WEBVTT"))
         assertTrue(vtt.contains("00:00:02.500 --> 00:00:05.000"))
@@ -230,8 +261,9 @@ class AccessibilityTest {
 
     @Test
     fun `subtitle parse tolerates bom crlf notes and settings`() {
-        val content = "\uFEFFWEBVTT\r\n\r\nNOTE comentario\r\n\r\n1\r\n" +
-            "00:00:01.000 --> 00:00:03.000 align:center\r\nHola <b>mundo</b>\r\n"
+        val content =
+            "\uFEFFWEBVTT\r\n\r\nNOTE comentario\r\n\r\n1\r\n" +
+                "00:00:01.000 --> 00:00:03.000 align:center\r\nHola <b>mundo</b>\r\n"
         val parsed = SubtitleExport.parse(content)
         assertEquals(1, parsed.cues.size)
         assertEquals("Hola mundo", parsed.cues.first().text)
@@ -239,10 +271,11 @@ class AccessibilityTest {
 
     @Test
     fun `subtitle shift scale and validate`() {
-        val cues = listOf(
-            CaptionCue(0, TimeRange(1000, 2000), listOf("a")),
-            CaptionCue(1, TimeRange(1500, 2500), listOf("b")),
-        )
+        val cues =
+            listOf(
+                CaptionCue(0, TimeRange(1000, 2000), listOf("a")),
+                CaptionCue(1, TimeRange(1500, 2500), listOf("b")),
+            )
         assertTrue(SubtitleExport.validate(cues).isNotEmpty())
         assertTrue(SubtitleExport.validate(cues, allowedOverlapMs = 600).isEmpty())
         val shifted = SubtitleExport.shift(cues, -2000)

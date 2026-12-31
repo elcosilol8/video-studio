@@ -47,25 +47,29 @@ public class ModelTest {
 
     @Test
     public fun `container depth and flatten`() {
-        val root = ContainerNode(
-            id = "root",
-            kind = ContainerKind.SCENE_ROOT,
-            children = listOf(
-                ContainerNode(
-                    id = "card",
-                    kind = ContainerKind.CARD,
-                    children = listOf(
+        val root =
+            ContainerNode(
+                id = "root",
+                kind = ContainerKind.SCENE_ROOT,
+                children =
+                    listOf(
                         ContainerNode(
-                            id = "group",
-                            kind = ContainerKind.GROUP,
-                            children = listOf(
-                                ContainerNode(id = "inner", kind = ContainerKind.CARD),
-                            ),
+                            id = "card",
+                            kind = ContainerKind.CARD,
+                            children =
+                                listOf(
+                                    ContainerNode(
+                                        id = "group",
+                                        kind = ContainerKind.GROUP,
+                                        children =
+                                            listOf(
+                                                ContainerNode(id = "inner", kind = ContainerKind.CARD),
+                                            ),
+                                    ),
+                                ),
                         ),
                     ),
-                ),
-            ),
-        )
+            )
         assertEquals(2, root.maxCardDepth())
         assertTrue(root.hasNestedCards())
         assertEquals(4, root.flatten().size)
@@ -107,18 +111,20 @@ public class ModelTest {
 
     @Test
     public fun `validate design catches dangling references`() {
-        val containers = ContainerNode(
-            id = "root",
-            kind = ContainerKind.SCENE_ROOT,
-            children = listOf(
-                ContainerNode(
-                    id = "card",
-                    kind = ContainerKind.CARD,
-                    textIds = listOf("ghost"),
-                    titleId = "also-ghost",
-                ),
-            ),
-        )
+        val containers =
+            ContainerNode(
+                id = "root",
+                kind = ContainerKind.SCENE_ROOT,
+                children =
+                    listOf(
+                        ContainerNode(
+                            id = "card",
+                            kind = ContainerKind.CARD,
+                            textIds = listOf("ghost"),
+                            titleId = "also-ghost",
+                        ),
+                    ),
+            )
         val design = Fixtures.design(scenes = listOf(Fixtures.scene(containers = containers)))
         val problems = validateDesign(design)
         assertTrue(problems.any { it.contains("unknown text 'ghost'") })

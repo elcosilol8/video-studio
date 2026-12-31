@@ -30,35 +30,63 @@ import kotlin.math.pow
 // Geometry / color primitives (own types; no Compose/Skia leak)
 // ---------------------------------------------------------------------------
 
-data class Vec2(val x: Double, val y: Double) {
+data class Vec2(
+    val x: Double,
+    val y: Double,
+) {
     operator fun plus(o: Vec2): Vec2 = Vec2(x + o.x, y + o.y)
+
     operator fun minus(o: Vec2): Vec2 = Vec2(x - o.x, y - o.y)
+
     operator fun times(s: Double): Vec2 = Vec2(x * s, y * s)
-    fun lerp(o: Vec2, t: Double): Vec2 = Vec2(Numeric.lerp(x, o.x, t), Numeric.lerp(y, o.y, t))
+
+    fun lerp(
+        o: Vec2,
+        t: Double,
+    ): Vec2 = Vec2(Numeric.lerp(x, o.x, t), Numeric.lerp(y, o.y, t))
+
     val length: Double get() = kotlin.math.sqrt(x * x + y * y)
-    companion object { val ZERO = Vec2(0.0, 0.0) }
+
+    companion object {
+        val ZERO = Vec2(0.0, 0.0)
+    }
 }
 
 /** RGBA in 0..1, straight (non-premultiplied) alpha. */
-data class Rgba(val r: Double, val g: Double, val b: Double, val a: Double = 1.0) {
+data class Rgba(
+    val r: Double,
+    val g: Double,
+    val b: Double,
+    val a: Double = 1.0,
+) {
     init {
         require(listOf(r, g, b, a).all { it in 0.0..1.0 }) { "channel out of 0..1: $r,$g,$b,$a" }
     }
 
-    fun lerp(o: Rgba, t: Double): Rgba = Rgba(
-        Numeric.lerp(r, o.r, t), Numeric.lerp(g, o.g, t),
-        Numeric.lerp(b, o.b, t), Numeric.lerp(a, o.a, t),
-    )
+    fun lerp(
+        o: Rgba,
+        t: Double,
+    ): Rgba =
+        Rgba(
+            Numeric.lerp(r, o.r, t),
+            Numeric.lerp(g, o.g, t),
+            Numeric.lerp(b, o.b, t),
+            Numeric.lerp(a, o.a, t),
+        )
 
     fun withAlpha(alpha: Double): Rgba = copy(a = Numeric.clamp01(alpha))
+
     fun toArgbInt(): Int {
         fun ch(v: Double): Int = (Numeric.clamp01(v) * 255.0 + 0.5).toInt()
         return (ch(a) shl 24) or (ch(r) shl 16) or (ch(g) shl 8) or ch(b)
     }
 
-    fun toHex(): String = "#%02X%02X%02X".format(
-        (r * 255 + 0.5).toInt(), (g * 255 + 0.5).toInt(), (b * 255 + 0.5).toInt(),
-    )
+    fun toHex(): String =
+        "#%02X%02X%02X".format(
+            (r * 255 + 0.5).toInt(),
+            (g * 255 + 0.5).toInt(),
+            (b * 255 + 0.5).toInt(),
+        )
 
     companion object {
         val TRANSPARENT = Rgba(0.0, 0.0, 0.0, 0.0)
@@ -66,21 +94,25 @@ data class Rgba(val r: Double, val g: Double, val b: Double, val a: Double = 1.0
         val WHITE = Rgba(1.0, 1.0, 1.0)
 
         /** Lottie colors are [r,g,b] or [r,g,b,a] floats in 0..1. */
-        fun fromLottie(values: List<Double>): Rgba? = when (values.size) {
-            3 -> Rgba(clamp(values[0]), clamp(values[1]), clamp(values[2]))
-            4 -> Rgba(clamp(values[0]), clamp(values[1]), clamp(values[2]), clamp(values[3]))
-            else -> null
-        }
+        fun fromLottie(values: List<Double>): Rgba? =
+            when (values.size) {
+                3 -> Rgba(clamp(values[0]), clamp(values[1]), clamp(values[2]))
+                4 -> Rgba(clamp(values[0]), clamp(values[1]), clamp(values[2]), clamp(values[3]))
+                else -> null
+            }
 
         fun fromHex(hex: String): Rgba? {
             val t = hex.trim().removePrefix("#")
             val v = t.toLongOrNull(16) ?: return null
             return when (t.length) {
                 6 -> Rgba(((v shr 16) and 0xFF) / 255.0, ((v shr 8) and 0xFF) / 255.0, (v and 0xFF) / 255.0)
-                8 -> Rgba(
-                    ((v shr 16) and 0xFF) / 255.0, ((v shr 8) and 0xFF) / 255.0,
-                    (v and 0xFF) / 255.0, ((v shr 24) and 0xFF) / 255.0,
-                )
+                8 ->
+                    Rgba(
+                        ((v shr 16) and 0xFF) / 255.0,
+                        ((v shr 8) and 0xFF) / 255.0,
+                        (v and 0xFF) / 255.0,
+                        ((v shr 24) and 0xFF) / 255.0,
+                    )
                 else -> null
             }
         }
@@ -91,20 +123,25 @@ data class Rgba(val r: Double, val g: Double, val b: Double, val a: Double = 1.0
 
 /** 2D affine transform, column-vector convention: p' = M * p. */
 data class Affine2D(
-    val a: Double, val b: Double, val c: Double,
-    val d: Double, val tx: Double, val ty: Double,
+    val a: Double,
+    val b: Double,
+    val c: Double,
+    val d: Double,
+    val tx: Double,
+    val ty: Double,
 ) {
     fun apply(p: Vec2): Vec2 = Vec2(a * p.x + c * p.y + tx, b * p.x + d * p.y + ty)
 
     /** this ∘ other (other applied first). */
-    operator fun times(o: Affine2D): Affine2D = Affine2D(
-        a * o.a + c * o.b,
-        b * o.a + d * o.b,
-        a * o.c + c * o.d,
-        b * o.c + d * o.d,
-        a * o.tx + c * o.ty + tx,
-        b * o.tx + d * o.ty + ty,
-    )
+    operator fun times(o: Affine2D): Affine2D =
+        Affine2D(
+            a * o.a + c * o.b,
+            b * o.a + d * o.b,
+            a * o.c + c * o.d,
+            b * o.c + d * o.d,
+            a * o.tx + c * o.ty + tx,
+            b * o.tx + d * o.ty + ty,
+        )
 
     val determinant: Double get() = a * d - b * c
 
@@ -113,15 +150,28 @@ data class Affine2D(
         if (abs(det) < 1e-12) return null
         val inv = 1.0 / det
         return Affine2D(
-            d * inv, -b * inv, -c * inv, a * inv,
-            (c * ty - d * tx) * inv, (b * tx - a * ty) * inv,
+            d * inv,
+            -b * inv,
+            -c * inv,
+            a * inv,
+            (c * ty - d * tx) * inv,
+            (b * tx - a * ty) * inv,
         )
     }
 
     companion object {
         val IDENTITY = Affine2D(1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
-        fun translate(x: Double, y: Double): Affine2D = Affine2D(1.0, 0.0, 0.0, 1.0, x, y)
-        fun scale(x: Double, y: Double): Affine2D = Affine2D(x, 0.0, 0.0, y, 0.0, 0.0)
+
+        fun translate(
+            x: Double,
+            y: Double,
+        ): Affine2D = Affine2D(1.0, 0.0, 0.0, 1.0, x, y)
+
+        fun scale(
+            x: Double,
+            y: Double,
+        ): Affine2D = Affine2D(x, 0.0, 0.0, y, 0.0, 0.0)
+
         fun rotateDegrees(degrees: Double): Affine2D {
             val rad = Math.toRadians(degrees)
             val cos = kotlin.math.cos(rad)
@@ -161,7 +211,12 @@ data class Affine2D(
  * Solving x(t)=progress uses Newton with a bisection fallback; the
  * result is deterministic and independent of any renderer.
  */
-data class CubicBezierEasing(val x1: Double, val y1: Double, val x2: Double, val y2: Double) {
+data class CubicBezierEasing(
+    val x1: Double,
+    val y1: Double,
+    val x2: Double,
+    val y2: Double,
+) {
     fun evaluate(progress: Double): Double {
         val x = Numeric.clamp01(progress)
         if (x == 0.0 || x == 1.0) return x
@@ -170,12 +225,20 @@ data class CubicBezierEasing(val x1: Double, val y1: Double, val x2: Double, val
         return cubic(t, y1, y2)
     }
 
-    private fun cubic(t: Double, p1: Double, p2: Double): Double {
+    private fun cubic(
+        t: Double,
+        p1: Double,
+        p2: Double,
+    ): Double {
         val u = 1.0 - t
         return 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t
     }
 
-    private fun derivative(t: Double, p1: Double, p2: Double): Double {
+    private fun derivative(
+        t: Double,
+        p1: Double,
+        p2: Double,
+    ): Double {
         val u = 1.0 - t
         return 3 * u * u * p1 + 6 * u * t * (p2 - p1) + 3 * t * t * (1 - p2)
     }
@@ -263,11 +326,13 @@ class AnimatableProperty(
         val rawT = (frame - current.timeFrames) / span
         // Lottie stores out-tangent on the current keyframe and in-tangent
         // on the next; combined they form one cubic-bezier.
-        val easing = CubicBezierEasing(
-            current.easingOut?.x1 ?: 0.0, current.easingOut?.y1 ?: 0.0,
-            next.easingIn?.x2 ?: current.easingOut?.x2 ?: 1.0,
-            next.easingIn?.y2 ?: current.easingOut?.y2 ?: 1.0,
-        )
+        val easing =
+            CubicBezierEasing(
+                current.easingOut?.x1 ?: 0.0,
+                current.easingOut?.y1 ?: 0.0,
+                next.easingIn?.x2 ?: current.easingOut?.x2 ?: 1.0,
+                next.easingIn?.y2 ?: current.easingOut?.y2 ?: 1.0,
+            )
         val t = easing.evaluate(rawT)
         val from = current.startValues
         val to = current.endValues ?: next.startValues
@@ -289,17 +354,27 @@ class AnimatableProperty(
         }
     }
 
-    fun sampleScalar(frame: Double, default: Double = 0.0): Double =
-        sample(frame).firstOrNull() ?: default
+    fun sampleScalar(
+        frame: Double,
+        default: Double = 0.0,
+    ): Double = sample(frame).firstOrNull() ?: default
 
-    fun sampleVec2(frame: Double, default: Vec2 = Vec2.ZERO): Vec2 {
+    fun sampleVec2(
+        frame: Double,
+        default: Vec2 = Vec2.ZERO,
+    ): Vec2 {
         val v = sample(frame)
-        return if (v.size >= 2) Vec2(v[0], v[1]) else if (v.size == 1) Vec2(v[0], v[0]) else default
+        return if (v.size >= 2) {
+            Vec2(v[0], v[1])
+        } else if (v.size == 1) {
+            Vec2(v[0], v[0])
+        } else {
+            default
+        }
     }
 
     companion object {
-        fun static(vararg values: Double): AnimatableProperty =
-            AnimatableProperty(values.toList(), emptyList())
+        fun static(vararg values: Double): AnimatableProperty = AnimatableProperty(values.toList(), emptyList())
 
         fun parse(node: JsonValue?): AnimatableProperty? {
             if (node == null) return null
@@ -320,29 +395,32 @@ class AnimatableProperty(
                 }
             }
             val frames = (k as? JsonValue.Arr)?.items ?: return AnimatableProperty(null, emptyList(), expression)
-            val keyframes = frames.mapNotNull { item ->
-                val kf = item as? JsonValue.Obj ?: return@mapNotNull null
-                val time = kf.num("t") ?: return@mapNotNull null
-                val start = valuesOf(kf["s"]) ?: return@mapNotNull null
-                Keyframe(
-                    timeFrames = time,
-                    startValues = start,
-                    endValues = valuesOf(kf["e"]),
-                    easingOut = easingOf(kf.obj("o")),
-                    easingIn = easingOf(kf.obj("i")),
-                    hold = (kf.int("h") ?: 0) == 1,
-                    spatialOut = vecOf(kf["to"]),
-                    spatialIn = vecOf(kf["ti"]),
-                )
-            }.sortedBy { it.timeFrames }
+            val keyframes =
+                frames
+                    .mapNotNull { item ->
+                        val kf = item as? JsonValue.Obj ?: return@mapNotNull null
+                        val time = kf.num("t") ?: return@mapNotNull null
+                        val start = valuesOf(kf["s"]) ?: return@mapNotNull null
+                        Keyframe(
+                            timeFrames = time,
+                            startValues = start,
+                            endValues = valuesOf(kf["e"]),
+                            easingOut = easingOf(kf.obj("o")),
+                            easingIn = easingOf(kf.obj("i")),
+                            hold = (kf.int("h") ?: 0) == 1,
+                            spatialOut = vecOf(kf["to"]),
+                            spatialIn = vecOf(kf["ti"]),
+                        )
+                    }.sortedBy { it.timeFrames }
             return AnimatableProperty(null, keyframes, expression)
         }
 
-        private fun valuesOf(node: JsonValue?): List<Double>? = when (node) {
-            is JsonValue.Num -> listOf(node.double)
-            is JsonValue.Arr -> node.doubles()
-            else -> null
-        }
+        private fun valuesOf(node: JsonValue?): List<Double>? =
+            when (node) {
+                is JsonValue.Num -> listOf(node.double)
+                is JsonValue.Arr -> node.doubles()
+                else -> null
+            }
 
         private fun vecOf(node: JsonValue?): Vec2? {
             val v = valuesOf(node) ?: return null
@@ -351,11 +429,13 @@ class AnimatableProperty(
 
         private fun easingOf(obj: JsonValue.Obj?): CubicBezierEasing? {
             if (obj == null) return null
-            fun first(key: String): Double? = when (val n = obj[key]) {
-                is JsonValue.Num -> n.double
-                is JsonValue.Arr -> (n.items.firstOrNull() as? JsonValue.Num)?.double
-                else -> null
-            }
+
+            fun first(key: String): Double? =
+                when (val n = obj[key]) {
+                    is JsonValue.Num -> n.double
+                    is JsonValue.Arr -> (n.items.firstOrNull() as? JsonValue.Num)?.double
+                    else -> null
+                }
             val x = first("x") ?: return null
             val y = first("y") ?: return null
             // Stored as a half-tangent; keep it in both slots, sample()
@@ -369,9 +449,19 @@ class AnimatableProperty(
 // Composition model
 // ---------------------------------------------------------------------------
 
-enum class LottieLayerType(val code: Int) {
-    PRECOMP(0), SOLID(1), IMAGE(2), NULL(3), SHAPE(4), TEXT(5),
-    AUDIO(6), VIDEO_PLACEHOLDER(7), IMAGE_SEQUENCE(8), UNKNOWN(-1),
+enum class LottieLayerType(
+    val code: Int,
+) {
+    PRECOMP(0),
+    SOLID(1),
+    IMAGE(2),
+    NULL(3),
+    SHAPE(4),
+    TEXT(5),
+    AUDIO(6),
+    VIDEO_PLACEHOLDER(7),
+    IMAGE_SEQUENCE(8),
+    UNKNOWN(-1),
     ;
 
     companion object {
@@ -379,11 +469,27 @@ enum class LottieLayerType(val code: Int) {
     }
 }
 
-enum class BlendMode(val code: Int) {
-    NORMAL(0), MULTIPLY(1), SCREEN(2), OVERLAY(3), DARKEN(4), LIGHTEN(5),
-    COLOR_DODGE(6), COLOR_BURN(7), HARD_LIGHT(8), SOFT_LIGHT(9),
-    DIFFERENCE(10), EXCLUSION(11), HUE(12), SATURATION(13), COLOR(14),
-    LUMINOSITY(15), ADD(16), HARD_MIX(17),
+enum class BlendMode(
+    val code: Int,
+) {
+    NORMAL(0),
+    MULTIPLY(1),
+    SCREEN(2),
+    OVERLAY(3),
+    DARKEN(4),
+    LIGHTEN(5),
+    COLOR_DODGE(6),
+    COLOR_BURN(7),
+    HARD_LIGHT(8),
+    SOFT_LIGHT(9),
+    DIFFERENCE(10),
+    EXCLUSION(11),
+    HUE(12),
+    SATURATION(13),
+    COLOR(14),
+    LUMINOSITY(15),
+    ADD(16),
+    HARD_MIX(17),
     ;
 
     companion object {
@@ -403,11 +509,12 @@ data class LayerTransform(
     val positionY: AnimatableProperty? = null,
 ) {
     fun sample(frame: Double): LayerTransformSample {
-        val pos = if (positionX != null && positionY != null) {
-            Vec2(positionX.sampleScalar(frame), positionY.sampleScalar(frame))
-        } else {
-            position.sampleVec2(frame)
-        }
+        val pos =
+            if (positionX != null && positionY != null) {
+                Vec2(positionX.sampleScalar(frame), positionY.sampleScalar(frame))
+            } else {
+                position.sampleVec2(frame)
+            }
         return LayerTransformSample(
             anchor = anchor.sampleVec2(frame),
             position = pos,
@@ -420,13 +527,14 @@ data class LayerTransform(
     }
 
     companion object {
-        val IDENTITY = LayerTransform(
-            AnimatableProperty.static(0.0, 0.0),
-            AnimatableProperty.static(0.0, 0.0),
-            AnimatableProperty.static(100.0, 100.0),
-            AnimatableProperty.static(0.0),
-            AnimatableProperty.static(100.0),
-        )
+        val IDENTITY =
+            LayerTransform(
+                AnimatableProperty.static(0.0, 0.0),
+                AnimatableProperty.static(0.0, 0.0),
+                AnimatableProperty.static(100.0, 100.0),
+                AnimatableProperty.static(0.0),
+                AnimatableProperty.static(100.0),
+            )
 
         fun parse(ks: JsonValue.Obj?): LayerTransform {
             if (ks == null) return IDENTITY
@@ -457,7 +565,12 @@ data class LayerTransformSample(
     fun matrix(): Affine2D = Affine2D.fromLayerTransform(this)
 }
 
-data class LottieMarker(val name: String, val startFrame: Double, val durationFrames: Double, val comment: String = "")
+data class LottieMarker(
+    val name: String,
+    val startFrame: Double,
+    val durationFrames: Double,
+    val comment: String = "",
+)
 
 data class LottieAsset(
     val id: String,
@@ -522,13 +635,14 @@ data class LottieComposition(
     val durationSeconds: Double get() = if (frameRate > 0) durationFrames / frameRate else 0.0
     val aspectRatio: Double get() = if (height == 0) 0.0 else width.toDouble() / height
 
-    fun frameAt(progress: Double): Double =
-        inFrame + Numeric.clamp01(progress) * durationFrames
+    fun frameAt(progress: Double): Double = inFrame + Numeric.clamp01(progress) * durationFrames
 
-    fun progressAt(frame: Double): Double =
-        if (durationFrames == 0.0) 0.0 else Numeric.clamp01((frame - inFrame) / durationFrames)
+    fun progressAt(frame: Double): Double = if (durationFrames == 0.0) 0.0 else Numeric.clamp01((frame - inFrame) / durationFrames)
 
-    fun frameAtSeconds(seconds: Double, loop: Boolean = false): Double {
+    fun frameAtSeconds(
+        seconds: Double,
+        loop: Boolean = false,
+    ): Double {
         val raw = inFrame + seconds * frameRate
         if (!loop || durationFrames == 0.0) return raw.coerceIn(inFrame, outFrame)
         val wrapped = Numeric.floorMod(((raw - inFrame) * 1000).toLong(), (durationFrames * 1000).toLong())
@@ -536,11 +650,16 @@ data class LottieComposition(
     }
 
     fun layerByIndex(index: Int): LottieLayer? = layers.firstOrNull { it.index == index }
+
     fun assetById(id: String): LottieAsset? = assets.firstOrNull { it.id == id }
+
     fun marker(name: String): LottieMarker? = markers.firstOrNull { it.name == name }
 
     /** World matrix of a layer at [frame], walking the parent chain (cycle-safe). */
-    fun worldMatrix(layer: LottieLayer, frame: Double): Affine2D {
+    fun worldMatrix(
+        layer: LottieLayer,
+        frame: Double,
+    ): Affine2D {
         var matrix = layer.transform.sample(layer.localFrame(frame)).matrix()
         var parentIndex = layer.parentIndex
         val visited = mutableSetOf(layer.index)
@@ -555,7 +674,10 @@ data class LottieComposition(
         return matrix
     }
 
-    fun worldOpacity(layer: LottieLayer, frame: Double): Double {
+    fun worldOpacity(
+        layer: LottieLayer,
+        frame: Double,
+    ): Double {
         var opacity = layer.transform.sample(layer.localFrame(frame)).opacity
         var parentIndex = layer.parentIndex
         val visited = mutableSetOf(layer.index)
@@ -574,68 +696,75 @@ data class LottieComposition(
 object LottieParser {
     fun parse(json: String): LibResult<LottieComposition> =
         JsonParser.parse(json).flatMap { value ->
-            val obj = value as? JsonValue.Obj
-                ?: return@flatMap LibResult.Err(LibError.InvalidInput("Lottie root must be a JSON object"))
+            val obj =
+                value as? JsonValue.Obj
+                    ?: return@flatMap LibResult.Err(LibError.InvalidInput("Lottie root must be a JSON object"))
             parseObject(obj)
         }
 
-    fun parseObject(root: JsonValue.Obj): LibResult<LottieComposition> = LibResult.catching {
-        val frameRate = root.num("fr") ?: libFail(LibError.InvalidInput("missing fr (frame rate)"))
-        val inFrame = root.num("ip") ?: 0.0
-        val outFrame = root.num("op") ?: libFail(LibError.InvalidInput("missing op (out frame)"))
-        val width = root.int("w") ?: libFail(LibError.InvalidInput("missing w (width)"))
-        val height = root.int("h") ?: libFail(LibError.InvalidInput("missing h (height)"))
-        if (frameRate <= 0) libFail(LibError.InvalidInput("frame rate must be positive: $frameRate"))
-        if (width <= 0 || height <= 0) libFail(LibError.InvalidInput("canvas must be positive: ${width}x$height"))
-        if (outFrame < inFrame) libFail(LibError.InvalidInput("op < ip ($outFrame < $inFrame)"))
+    fun parseObject(root: JsonValue.Obj): LibResult<LottieComposition> =
+        LibResult.catching {
+            val frameRate = root.num("fr") ?: libFail(LibError.InvalidInput("missing fr (frame rate)"))
+            val inFrame = root.num("ip") ?: 0.0
+            val outFrame = root.num("op") ?: libFail(LibError.InvalidInput("missing op (out frame)"))
+            val width = root.int("w") ?: libFail(LibError.InvalidInput("missing w (width)"))
+            val height = root.int("h") ?: libFail(LibError.InvalidInput("missing h (height)"))
+            if (frameRate <= 0) libFail(LibError.InvalidInput("frame rate must be positive: $frameRate"))
+            if (width <= 0 || height <= 0) libFail(LibError.InvalidInput("canvas must be positive: ${width}x$height"))
+            if (outFrame < inFrame) libFail(LibError.InvalidInput("op < ip ($outFrame < $inFrame)"))
 
-        val assets = (root.arr("assets")?.items ?: emptyList()).mapNotNull { item ->
-            val a = item as? JsonValue.Obj ?: return@mapNotNull null
-            val id = a.str("id") ?: return@mapNotNull null
-            val precompLayers = (a.arr("layers")?.items ?: emptyList())
-                .mapNotNull { (it as? JsonValue.Obj)?.let { layer -> parseLayer(layer) } }
-            LottieAsset(
-                id = id,
-                width = a.int("w"),
-                height = a.int("h"),
-                fileName = a.str("p"),
-                directory = a.str("u"),
-                embeddedDataUri = a.str("p")?.takeIf { it.startsWith("data:") },
-                isPrecomp = a.has("layers"),
-                layers = precompLayers,
+            val assets =
+                (root.arr("assets")?.items ?: emptyList()).mapNotNull { item ->
+                    val a = item as? JsonValue.Obj ?: return@mapNotNull null
+                    val id = a.str("id") ?: return@mapNotNull null
+                    val precompLayers =
+                        (a.arr("layers")?.items ?: emptyList())
+                            .mapNotNull { (it as? JsonValue.Obj)?.let { layer -> parseLayer(layer) } }
+                    LottieAsset(
+                        id = id,
+                        width = a.int("w"),
+                        height = a.int("h"),
+                        fileName = a.str("p"),
+                        directory = a.str("u"),
+                        embeddedDataUri = a.str("p")?.takeIf { it.startsWith("data:") },
+                        isPrecomp = a.has("layers"),
+                        layers = precompLayers,
+                    )
+                }
+
+            val layers =
+                (root.arr("layers")?.items ?: emptyList())
+                    .mapNotNull { (it as? JsonValue.Obj)?.let { layer -> parseLayer(layer) } }
+
+            val markers =
+                (root.arr("markers")?.items ?: emptyList()).mapNotNull { item ->
+                    val m = item as? JsonValue.Obj ?: return@mapNotNull null
+                    LottieMarker(
+                        name = m.str("cm") ?: "",
+                        startFrame = m.num("tm") ?: 0.0,
+                        durationFrames = m.num("dr") ?: 0.0,
+                    )
+                }
+
+            val fonts =
+                (root.obj("fonts")?.arr("list")?.items ?: emptyList())
+                    .mapNotNull { (it as? JsonValue.Obj)?.str("fFamily") }
+
+            LottieComposition(
+                version = root.str("v") ?: "",
+                name = root.str("nm") ?: "",
+                frameRate = frameRate,
+                inFrame = inFrame,
+                outFrame = outFrame,
+                width = width,
+                height = height,
+                layers = layers,
+                assets = assets,
+                markers = markers,
+                fonts = fonts,
+                raw = root,
             )
         }
-
-        val layers = (root.arr("layers")?.items ?: emptyList())
-            .mapNotNull { (it as? JsonValue.Obj)?.let { layer -> parseLayer(layer) } }
-
-        val markers = (root.arr("markers")?.items ?: emptyList()).mapNotNull { item ->
-            val m = item as? JsonValue.Obj ?: return@mapNotNull null
-            LottieMarker(
-                name = m.str("cm") ?: "",
-                startFrame = m.num("tm") ?: 0.0,
-                durationFrames = m.num("dr") ?: 0.0,
-            )
-        }
-
-        val fonts = (root.obj("fonts")?.arr("list")?.items ?: emptyList())
-            .mapNotNull { (it as? JsonValue.Obj)?.str("fFamily") }
-
-        LottieComposition(
-            version = root.str("v") ?: "",
-            name = root.str("nm") ?: "",
-            frameRate = frameRate,
-            inFrame = inFrame,
-            outFrame = outFrame,
-            width = width,
-            height = height,
-            layers = layers,
-            assets = assets,
-            markers = markers,
-            fonts = fonts,
-            raw = root,
-        )
-    }
 
     private fun parseLayer(obj: JsonValue.Obj): LottieLayer {
         val type = LottieLayerType.fromCode(obj.int("ty") ?: -1)
@@ -668,7 +797,13 @@ object LottieParser {
     }
 
     private fun extractText(layer: JsonValue.Obj): String? {
-        val doc = layer.obj("t")?.obj("d")?.arr("k")?.items?.firstOrNull() as? JsonValue.Obj ?: return null
+        val doc =
+            layer
+                .obj("t")
+                ?.obj("d")
+                ?.arr("k")
+                ?.items
+                ?.firstOrNull() as? JsonValue.Obj ?: return null
         return doc.obj("s")?.str("t")
     }
 }
@@ -677,7 +812,9 @@ object LottieParser {
 // Feature audit: what will Compottie (or any renderer) actually support?
 // ---------------------------------------------------------------------------
 
-enum class LottieFeature(val label: String) {
+enum class LottieFeature(
+    val label: String,
+) {
     EXPRESSIONS("expressions"),
     MASKS("masks"),
     MATTES("track mattes"),
@@ -714,6 +851,7 @@ data class LottieAudit(
 ) {
     /** compottie-lite drops expressions; flag it before choosing the artifact. */
     fun requiresFullCompottie(): Boolean = LottieFeature.EXPRESSIONS in features
+
     fun recommendedArtifact(): String = if (requiresFullCompottie()) "compottie" else "compottie-lite"
 }
 
@@ -745,8 +883,11 @@ object LottieAuditor {
             if (layer.raw.has("tm")) features += LottieFeature.TIME_REMAP
             if ((layer.raw.int("ddd") ?: 0) == 1) features += LottieFeature.THREE_D
             listOf(
-                layer.transform.anchor, layer.transform.position, layer.transform.scalePercent,
-                layer.transform.rotationDegrees, layer.transform.opacityPercent,
+                layer.transform.anchor,
+                layer.transform.position,
+                layer.transform.scalePercent,
+                layer.transform.rotationDegrees,
+                layer.transform.opacityPercent,
             ).forEach { countProperty(it) }
             shapeCount += layer.shapes.size
             layer.shapes.forEach { auditShape(it, features) }
@@ -773,13 +914,20 @@ object LottieAuditor {
         }
         if (comp.frameRate > 120) warnings += "frame rate ${comp.frameRate} is unusually high for a render factory"
         if (comp.width > 4096 || comp.height > 4096) warnings += "canvas ${comp.width}x${comp.height} exceeds 4096px"
-        val duplicateIndices = comp.layers.groupBy { it.index }.filterValues { it.size > 1 }.keys
+        val duplicateIndices =
+            comp.layers
+                .groupBy { it.index }
+                .filterValues { it.size > 1 }
+                .keys
         if (duplicateIndices.isNotEmpty()) warnings += "duplicate layer indices: $duplicateIndices"
 
         return LottieAudit(features, comp.layers.size, shapeCount, keyframes, expressions, warnings)
     }
 
-    private fun auditShape(shape: JsonValue.Obj, features: MutableSet<LottieFeature>) {
+    private fun auditShape(
+        shape: JsonValue.Obj,
+        features: MutableSet<LottieFeature>,
+    ) {
         when (shape.str("ty")) {
             "gf", "gs" -> features += LottieFeature.SHAPE_GRADIENT
             "tm" -> features += LottieFeature.SHAPE_TRIM_PATHS
@@ -794,19 +942,22 @@ object LottieAuditor {
                 val dashes = shape.arr("d")
                 if (dashes != null && dashes.items.isNotEmpty()) features += LottieFeature.DASH_STROKE
             }
-            "gr" -> (shape.arr("it")?.items ?: emptyList())
-                .mapNotNull { it as? JsonValue.Obj }
-                .forEach { auditShape(it, features) }
+            "gr" ->
+                (shape.arr("it")?.items ?: emptyList())
+                    .mapNotNull { it as? JsonValue.Obj }
+                    .forEach { auditShape(it, features) }
         }
     }
 
-    private fun countExpressions(node: JsonValue): Int = when (node) {
-        is JsonValue.Obj -> node.entries.sumOf { (k, v) ->
-            (if (k == "x" && v is JsonValue.Str) 1 else 0) + countExpressions(v)
+    private fun countExpressions(node: JsonValue): Int =
+        when (node) {
+            is JsonValue.Obj ->
+                node.entries.sumOf { (k, v) ->
+                    (if (k == "x" && v is JsonValue.Str) 1 else 0) + countExpressions(v)
+                }
+            is JsonValue.Arr -> node.items.sumOf { countExpressions(it) }
+            else -> 0
         }
-        is JsonValue.Arr -> node.items.sumOf { countExpressions(it) }
-        else -> 0
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -815,14 +966,31 @@ object LottieAuditor {
 
 sealed interface DynamicProperty {
     val layerNamePattern: String
+
     fun matches(layerName: String): Boolean =
-        layerNamePattern == "*" || layerNamePattern == layerName ||
+        layerNamePattern == "*" ||
+            layerNamePattern == layerName ||
             (layerNamePattern.endsWith("*") && layerName.startsWith(layerNamePattern.dropLast(1)))
 
-    data class Recolor(override val layerNamePattern: String, val color: Rgba) : DynamicProperty
-    data class SetOpacity(override val layerNamePattern: String, val opacity: Double) : DynamicProperty
-    data class SetText(override val layerNamePattern: String, val text: String) : DynamicProperty
-    data class SetProgress(override val layerNamePattern: String, val progress: Double) : DynamicProperty
+    data class Recolor(
+        override val layerNamePattern: String,
+        val color: Rgba,
+    ) : DynamicProperty
+
+    data class SetOpacity(
+        override val layerNamePattern: String,
+        val opacity: Double,
+    ) : DynamicProperty
+
+    data class SetText(
+        override val layerNamePattern: String,
+        val text: String,
+    ) : DynamicProperty
+
+    data class SetProgress(
+        override val layerNamePattern: String,
+        val progress: Double,
+    ) : DynamicProperty
 }
 
 // ---------------------------------------------------------------------------
@@ -834,31 +1002,49 @@ sealed interface DrawCommand {
     val layerName: String
 
     data class Solid(
-        override val layerIndex: Int, override val layerName: String,
-        val matrix: Affine2D, val opacity: Double, val color: Rgba,
-        val width: Int, val height: Int, val blendMode: BlendMode,
+        override val layerIndex: Int,
+        override val layerName: String,
+        val matrix: Affine2D,
+        val opacity: Double,
+        val color: Rgba,
+        val width: Int,
+        val height: Int,
+        val blendMode: BlendMode,
     ) : DrawCommand
 
     data class ShapeGroup(
-        override val layerIndex: Int, override val layerName: String,
-        val matrix: Affine2D, val opacity: Double, val shapeTypes: List<String>,
-        val fillColors: List<Rgba>, val blendMode: BlendMode,
+        override val layerIndex: Int,
+        override val layerName: String,
+        val matrix: Affine2D,
+        val opacity: Double,
+        val shapeTypes: List<String>,
+        val fillColors: List<Rgba>,
+        val blendMode: BlendMode,
     ) : DrawCommand
 
     data class ImageRef(
-        override val layerIndex: Int, override val layerName: String,
-        val matrix: Affine2D, val opacity: Double, val assetId: String,
+        override val layerIndex: Int,
+        override val layerName: String,
+        val matrix: Affine2D,
+        val opacity: Double,
+        val assetId: String,
         val embedded: Boolean,
     ) : DrawCommand
 
     data class TextRun(
-        override val layerIndex: Int, override val layerName: String,
-        val matrix: Affine2D, val opacity: Double, val text: String,
+        override val layerIndex: Int,
+        override val layerName: String,
+        val matrix: Affine2D,
+        val opacity: Double,
+        val text: String,
     ) : DrawCommand
 
     data class PrecompRef(
-        override val layerIndex: Int, override val layerName: String,
-        val matrix: Affine2D, val opacity: Double, val assetId: String?,
+        override val layerIndex: Int,
+        override val layerName: String,
+        val matrix: Affine2D,
+        val opacity: Double,
+        val assetId: String?,
         val childCommands: List<DrawCommand>,
     ) : DrawCommand
 }
@@ -877,10 +1063,11 @@ data class LottieRenderRequest(
 
     /** Fit-inside scale + centering offset for the composition canvas. */
     fun fitTransform(): Affine2D {
-        val scale = min(
-            viewportWidth.toDouble() / composition.width,
-            viewportHeight.toDouble() / composition.height,
-        )
+        val scale =
+            min(
+                viewportWidth.toDouble() / composition.width,
+                viewportHeight.toDouble() / composition.height,
+            )
         val tx = (viewportWidth - composition.width * scale) / 2
         val ty = (viewportHeight - composition.height * scale) / 2
         return Affine2D(scale, 0.0, 0.0, scale, tx, ty)
@@ -895,6 +1082,7 @@ data class LottieRenderResult(
 ) {
     fun flattened(): List<DrawCommand> {
         val out = mutableListOf<DrawCommand>()
+
         fun walk(commands: List<DrawCommand>) {
             for (c in commands) {
                 out += c
@@ -914,7 +1102,9 @@ data class LottieRenderResult(
  */
 interface LottieRenderer : LibraryAdapter {
     fun load(json: String): LibResult<LottieComposition>
+
     fun render(request: LottieRenderRequest): LibResult<LottieRenderResult>
+
     fun audit(composition: LottieComposition): LottieAudit = LottieAuditor.audit(composition)
 }
 
@@ -930,15 +1120,18 @@ class FakeLottieRenderer : LottieRenderer {
     var renderCount: Int = 0
         private set
 
-    override fun health(): AdapterHealth = AdapterHealth(
-        adapterId,
-        if (closed) AdapterState.CLOSED else AdapterState.READY,
-        libraryCoordinate = null,
-        detail = "deterministic fake; no third-party renderer",
-        capabilities = setOf("seek", "dynamic-properties", "audit"),
-    )
+    override fun health(): AdapterHealth =
+        AdapterHealth(
+            adapterId,
+            if (closed) AdapterState.CLOSED else AdapterState.READY,
+            libraryCoordinate = null,
+            detail = "deterministic fake; no third-party renderer",
+            capabilities = setOf("seek", "dynamic-properties", "audit"),
+        )
 
-    override fun close() { closed = true }
+    override fun close() {
+        closed = true
+    }
 
     override fun load(json: String): LibResult<LottieComposition> {
         if (closed) return LibResult.Err(LibError.NotAvailable("renderer closed"))
@@ -992,43 +1185,66 @@ class FakeLottieRenderer : LottieRenderer {
             if (opacity <= 0.0) continue
             val matrix = parentMatrix * sample.matrix()
             when (layer.type) {
-                LottieLayerType.SOLID -> out += DrawCommand.Solid(
-                    layer.index, layer.name, matrix, opacity,
-                    recolor ?: layer.solidColor ?: Rgba.BLACK,
-                    layer.solidWidth ?: comp.width, layer.solidHeight ?: comp.height,
-                    layer.blendMode,
-                )
-                LottieLayerType.SHAPE -> out += DrawCommand.ShapeGroup(
-                    layer.index, layer.name, matrix, opacity,
-                    shapeTypes = collectShapeTypes(layer.shapes),
-                    fillColors = collectFillColors(layer.shapes, recolor),
-                    blendMode = layer.blendMode,
-                )
+                LottieLayerType.SOLID ->
+                    out +=
+                        DrawCommand.Solid(
+                            layer.index,
+                            layer.name,
+                            matrix,
+                            opacity,
+                            recolor ?: layer.solidColor ?: Rgba.BLACK,
+                            layer.solidWidth ?: comp.width,
+                            layer.solidHeight ?: comp.height,
+                            layer.blendMode,
+                        )
+                LottieLayerType.SHAPE ->
+                    out +=
+                        DrawCommand.ShapeGroup(
+                            layer.index,
+                            layer.name,
+                            matrix,
+                            opacity,
+                            shapeTypes = collectShapeTypes(layer.shapes),
+                            fillColors = collectFillColors(layer.shapes, recolor),
+                            blendMode = layer.blendMode,
+                        )
                 LottieLayerType.IMAGE -> {
                     val asset = layer.refId?.let { comp.assetById(it) }
                     if (asset == null) warnings += "image layer '${layer.name}' references missing asset '${layer.refId}'"
-                    out += DrawCommand.ImageRef(
-                        layer.index, layer.name, matrix, opacity,
-                        assetId = layer.refId ?: "", embedded = asset?.isEmbedded == true,
-                    )
+                    out +=
+                        DrawCommand.ImageRef(
+                            layer.index,
+                            layer.name,
+                            matrix,
+                            opacity,
+                            assetId = layer.refId ?: "",
+                            embedded = asset?.isEmbedded == true,
+                        )
                 }
-                LottieLayerType.TEXT -> out += DrawCommand.TextRun(
-                    layer.index, layer.name, matrix, opacity,
-                    text = textOverride ?: layer.text ?: "",
-                )
+                LottieLayerType.TEXT ->
+                    out +=
+                        DrawCommand.TextRun(
+                            layer.index,
+                            layer.name,
+                            matrix,
+                            opacity,
+                            text = textOverride ?: layer.text ?: "",
+                        )
                 LottieLayerType.PRECOMP -> {
                     val asset = layer.refId?.let { comp.assetById(it) }
-                    val children = if (asset == null) {
-                        warnings += "precomp layer '${layer.name}' references missing asset '${layer.refId}'"
-                        emptyList()
-                    } else {
-                        renderLayers(comp, asset.layers, local, matrix, opacity, request, warnings, depth + 1)
-                    }
+                    val children =
+                        if (asset == null) {
+                            warnings += "precomp layer '${layer.name}' references missing asset '${layer.refId}'"
+                            emptyList()
+                        } else {
+                            renderLayers(comp, asset.layers, local, matrix, opacity, request, warnings, depth + 1)
+                        }
                     out += DrawCommand.PrecompRef(layer.index, layer.name, matrix, opacity, layer.refId, children)
                 }
                 LottieLayerType.NULL, LottieLayerType.AUDIO,
                 LottieLayerType.VIDEO_PLACEHOLDER, LottieLayerType.IMAGE_SEQUENCE,
-                LottieLayerType.UNKNOWN -> Unit
+                LottieLayerType.UNKNOWN,
+                -> Unit
             }
         }
         return out
@@ -1036,6 +1252,7 @@ class FakeLottieRenderer : LottieRenderer {
 
     private fun collectShapeTypes(shapes: List<JsonValue.Obj>): List<String> {
         val out = mutableListOf<String>()
+
         fun walk(shape: JsonValue.Obj) {
             shape.str("ty")?.let { out += it }
             (shape.arr("it")?.items ?: emptyList()).mapNotNull { it as? JsonValue.Obj }.forEach { walk(it) }
@@ -1044,9 +1261,13 @@ class FakeLottieRenderer : LottieRenderer {
         return out
     }
 
-    private fun collectFillColors(shapes: List<JsonValue.Obj>, recolor: Rgba?): List<Rgba> {
+    private fun collectFillColors(
+        shapes: List<JsonValue.Obj>,
+        recolor: Rgba?,
+    ): List<Rgba> {
         if (recolor != null) return listOf(recolor)
         val out = mutableListOf<Rgba>()
+
         fun walk(shape: JsonValue.Obj) {
             if (shape.str("ty") == "fl" || shape.str("ty") == "st") {
                 val colorProp = AnimatableProperty.parse(shape.obj("c"))
@@ -1082,19 +1303,21 @@ data class DotLottieAnimation(
 object DotLottie {
     fun parseManifest(json: String): LibResult<DotLottieManifest> =
         JsonParser.parse(json).flatMap { value ->
-            val obj = value as? JsonValue.Obj
-                ?: return@flatMap LibResult.Err(LibError.InvalidInput("manifest must be an object"))
-            val animations = (obj.arr("animations")?.items ?: emptyList()).mapNotNull { item ->
-                val a = item as? JsonValue.Obj ?: return@mapNotNull null
-                val id = a.str("id") ?: return@mapNotNull null
-                DotLottieAnimation(
-                    id = id,
-                    speed = a.num("speed") ?: 1.0,
-                    loop = a.bool("loop") ?: false,
-                    autoplay = a.bool("autoplay") ?: false,
-                    themeColor = a.str("themeColor"),
-                )
-            }
+            val obj =
+                value as? JsonValue.Obj
+                    ?: return@flatMap LibResult.Err(LibError.InvalidInput("manifest must be an object"))
+            val animations =
+                (obj.arr("animations")?.items ?: emptyList()).mapNotNull { item ->
+                    val a = item as? JsonValue.Obj ?: return@mapNotNull null
+                    val id = a.str("id") ?: return@mapNotNull null
+                    DotLottieAnimation(
+                        id = id,
+                        speed = a.num("speed") ?: 1.0,
+                        loop = a.bool("loop") ?: false,
+                        autoplay = a.bool("autoplay") ?: false,
+                        themeColor = a.str("themeColor"),
+                    )
+                }
             if (animations.isEmpty()) {
                 LibResult.Err(LibError.InvalidInput("dotLottie manifest declares no animations"))
             } else {
@@ -1119,7 +1342,12 @@ object DotLottie {
      * exact rational mapping so a 29.97fps comp in a 30fps video does
      * not drift. Returns composition frame per output frame.
      */
-    fun framePlan(comp: LottieComposition, outputFps: Double, outputFrames: Int, loop: Boolean): List<Double> {
+    fun framePlan(
+        comp: LottieComposition,
+        outputFps: Double,
+        outputFrames: Int,
+        loop: Boolean,
+    ): List<Double> {
         require(outputFps > 0 && outputFrames >= 0)
         return List(outputFrames) { i ->
             val seconds = i / outputFps
@@ -1128,7 +1356,10 @@ object DotLottie {
     }
 
     /** Progress values for a marker segment, e.g. intro -> loop -> outro. */
-    fun markerSegment(comp: LottieComposition, markerName: String): ClosedFloatingPointRange<Double>? {
+    fun markerSegment(
+        comp: LottieComposition,
+        markerName: String,
+    ): ClosedFloatingPointRange<Double>? {
         val marker = comp.marker(markerName) ?: return null
         val start = comp.progressAt(marker.startFrame)
         val end = comp.progressAt(marker.startFrame + max(0.0, marker.durationFrames))
@@ -1146,21 +1377,29 @@ object DotLottie {
         return bytes
     }
 
-    fun scaleForDensity(comp: LottieComposition, targetWidth: Int): Double {
+    fun scaleForDensity(
+        comp: LottieComposition,
+        targetWidth: Int,
+    ): Double {
         require(targetWidth > 0)
         return targetWidth.toDouble() / comp.width
     }
 
     /** Eased progress remap used by dynamic-property driven playback. */
-    fun easedProgress(progress: Double, easing: CubicBezierEasing): Double =
-        easing.evaluate(Numeric.clamp01(progress)).let { if (it.isNaN()) 0.0 else it }
+    fun easedProgress(
+        progress: Double,
+        easing: CubicBezierEasing,
+    ): Double = easing.evaluate(Numeric.clamp01(progress)).let { if (it.isNaN()) 0.0 else it }
 
     fun pingPongProgress(progress: Double): Double {
         val wrapped = Numeric.wrap01(progress)
         return if (wrapped < 0.5) wrapped * 2 else (1.0 - wrapped) * 2
     }
 
-    fun repeatProgress(progress: Double, repeats: Double): Double {
+    fun repeatProgress(
+        progress: Double,
+        repeats: Double,
+    ): Double {
         require(repeats > 0)
         val scaled = progress * repeats
         return if (progress >= 1.0) 1.0 else Numeric.wrap01(scaled)
@@ -1169,10 +1408,14 @@ object DotLottie {
     /** Keyframe density: frames that actually change, for cache invalidation. */
     fun distinctSampleFrames(comp: LottieComposition): List<Double> {
         val frames = sortedSetOf(comp.inFrame, comp.outFrame)
+
         fun collect(layer: LottieLayer) {
             listOf(
-                layer.transform.anchor, layer.transform.position, layer.transform.scalePercent,
-                layer.transform.rotationDegrees, layer.transform.opacityPercent,
+                layer.transform.anchor,
+                layer.transform.position,
+                layer.transform.scalePercent,
+                layer.transform.rotationDegrees,
+                layer.transform.opacityPercent,
             ).forEach { prop -> prop.keyframes.forEach { frames += it.timeFrames } }
             frames += layer.inFrame
             frames += min(layer.outFrame, comp.outFrame)
@@ -1190,10 +1433,13 @@ object DotLottie {
     }
 
     /** Texture-atlas friendly size for a composition rendered offscreen. */
-    fun atlasSize(comp: LottieComposition): Pair<Int, Int> =
-        pow2Ceil(comp.width) to pow2Ceil(comp.height)
+    fun atlasSize(comp: LottieComposition): Pair<Int, Int> = pow2Ceil(comp.width) to pow2Ceil(comp.height)
 
-    fun opacityCurve(comp: LottieComposition, layerName: String, samples: Int): List<Double> {
+    fun opacityCurve(
+        comp: LottieComposition,
+        layerName: String,
+        samples: Int,
+    ): List<Double> {
         require(samples > 1)
         val layer = comp.layers.firstOrNull { it.name == layerName } ?: return List(samples) { 0.0 }
         return List(samples) { i ->
@@ -1204,16 +1450,24 @@ object DotLottie {
     }
 
     /** Sanity: sampled values must stay finite across the whole timeline. */
-    fun validateFinite(comp: LottieComposition, samples: Int = 33): List<String> {
+    fun validateFinite(
+        comp: LottieComposition,
+        samples: Int = 33,
+    ): List<String> {
         val problems = mutableListOf<String>()
         for (i in 0 until samples) {
             val frame = comp.frameAt(if (samples == 1) 0.0 else i.toDouble() / (samples - 1))
             for (layer in comp.layers) {
                 val sample = layer.transform.sample(layer.localFrame(frame))
-                val values = listOf(
-                    sample.position.x, sample.position.y, sample.scalePercent.x,
-                    sample.scalePercent.y, sample.rotationDegrees, sample.opacity,
-                )
+                val values =
+                    listOf(
+                        sample.position.x,
+                        sample.position.y,
+                        sample.scalePercent.x,
+                        sample.scalePercent.y,
+                        sample.rotationDegrees,
+                        sample.opacity,
+                    )
                 if (values.any { !it.isFinite() }) {
                     problems += "layer '${layer.name}' produced non-finite transform at frame $frame"
                 }
@@ -1223,22 +1477,36 @@ object DotLottie {
     }
 
     /** Content hash of the canonical JSON: cache key for parsed compositions. */
-    fun contentHash(json: String): LibResult<String> = JsonParser.parse(json).map { value ->
-        Deterministic.sha256Hex(JsonValue.canonicalValue(value).render())
-    }
+    fun contentHash(json: String): LibResult<String> =
+        JsonParser.parse(json).map { value ->
+            Deterministic.sha256Hex(JsonValue.canonicalValue(value).render())
+        }
 
-    fun speedAdjustedDurationSeconds(comp: LottieComposition, speed: Double): Double {
+    fun speedAdjustedDurationSeconds(
+        comp: LottieComposition,
+        speed: Double,
+    ): Double {
         require(speed > 0)
         return comp.durationSeconds / speed
     }
 
-    fun frameForTimecode(comp: LottieComposition, hours: Int, minutes: Int, seconds: Int, frames: Int): Double {
+    fun frameForTimecode(
+        comp: LottieComposition,
+        hours: Int,
+        minutes: Int,
+        seconds: Int,
+        frames: Int,
+    ): Double {
         val totalSeconds = hours * 3600.0 + minutes * 60.0 + seconds + frames / comp.frameRate
         return comp.inFrame + totalSeconds * comp.frameRate
     }
 
     /** Trimmed composition bounds (markers or explicit range) as progress. */
-    fun trimProgress(comp: LottieComposition, startFrame: Double, endFrame: Double): Pair<Double, Double> {
+    fun trimProgress(
+        comp: LottieComposition,
+        startFrame: Double,
+        endFrame: Double,
+    ): Pair<Double, Double> {
         val a = comp.progressAt(min(startFrame, endFrame))
         val b = comp.progressAt(max(startFrame, endFrame))
         return a to b
@@ -1246,10 +1514,14 @@ object DotLottie {
 
     fun layerNames(comp: LottieComposition): List<String> = comp.layers.map { it.name }
 
-    fun findLayer(comp: LottieComposition, name: String): LottieLayer? =
-        comp.layers.firstOrNull { it.name == name }
+    fun findLayer(
+        comp: LottieComposition,
+        name: String,
+    ): LottieLayer? = comp.layers.firstOrNull { it.name == name }
 
     /** Interpolation exponent helper for scale/opacity ramps in presets. */
-    fun ramp(progress: Double, exponent: Double): Double =
-        Numeric.clamp01(progress).pow(exponent)
+    fun ramp(
+        progress: Double,
+        exponent: Double,
+    ): Double = Numeric.clamp01(progress).pow(exponent)
 }

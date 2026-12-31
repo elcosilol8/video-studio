@@ -14,7 +14,9 @@ import com.rotalex.videostudio.core.engine.publish.core.graphemeCount
  * nothing here claims a live check was performed.
  */
 
-enum class Platform(val id: String) {
+enum class Platform(
+    val id: String,
+) {
     INSTAGRAM_REELS("instagram_reels"),
     TIKTOK("tiktok"),
     YOUTUBE_SHORTS("youtube_shorts"),
@@ -24,7 +26,8 @@ enum class Platform(val id: String) {
     FACEBOOK_REELS("facebook_reels"),
     LINKEDIN_VIDEO("linkedin_video"),
     PINTEREST_VIDEO("pinterest_video"),
-    WHATSAPP_STATUS("whatsapp_status");
+    WHATSAPP_STATUS("whatsapp_status"),
+    ;
 
     companion object {
         fun fromId(id: String): Platform? = entries.firstOrNull { it.id == id }
@@ -71,12 +74,19 @@ data class AspectRatio(
     val isHorizontal: Boolean get() = width > height
 
     /** True when [other] is within [tolerance] relative distance of this ratio. */
-    fun matches(other: AspectRatio, tolerance: Double = 0.02): Boolean {
+    fun matches(
+        other: AspectRatio,
+        tolerance: Double = 0.02,
+    ): Boolean {
         require(tolerance >= 0.0) { "tolerance must not be negative" }
         return kotlin.math.abs(value - other.value) / value <= tolerance
     }
 
-    fun matchesDimensions(pixelWidth: Int, pixelHeight: Int, tolerance: Double = 0.02): Boolean {
+    fun matchesDimensions(
+        pixelWidth: Int,
+        pixelHeight: Int,
+        tolerance: Double = 0.02,
+    ): Boolean {
         if (pixelWidth <= 0 || pixelHeight <= 0) return false
         return matches(AspectRatio(pixelWidth, pixelHeight).reduced(), tolerance)
     }
@@ -103,10 +113,15 @@ data class AspectRatio(
             return AspectRatio(w, h).reduced()
         }
 
-        fun ofDimensions(pixelWidth: Int, pixelHeight: Int): AspectRatio? =
-            if (pixelWidth > 0 && pixelHeight > 0) AspectRatio(pixelWidth, pixelHeight).reduced() else null
+        fun ofDimensions(
+            pixelWidth: Int,
+            pixelHeight: Int,
+        ): AspectRatio? = if (pixelWidth > 0 && pixelHeight > 0) AspectRatio(pixelWidth, pixelHeight).reduced() else null
 
-        private fun gcd(a: Int, b: Int): Int = if (b == 0) a else gcd(b, a % b)
+        private fun gcd(
+            a: Int,
+            b: Int,
+        ): Int = if (b == 0) a else gcd(b, a % b)
     }
 }
 
@@ -144,20 +159,23 @@ data class PlatformProfile(
     val acceptsHashtags: Boolean get() = hashtagLimit > 0
     val canScheduleNatively: Boolean get() = schedulingSupport == SchedulingSupport.NATIVE
 
-    fun acceptsAspect(ratio: AspectRatio, tolerance: Double = 0.02): Boolean =
-        acceptedAspectRatios.any { it.matches(ratio, tolerance) }
+    fun acceptsAspect(
+        ratio: AspectRatio,
+        tolerance: Double = 0.02,
+    ): Boolean = acceptedAspectRatios.any { it.matches(ratio, tolerance) }
 
-    fun acceptsDuration(durationSeconds: Double): Boolean =
-        durationSeconds >= minDurationSeconds && durationSeconds <= maxDurationSeconds
+    fun acceptsDuration(durationSeconds: Double): Boolean = durationSeconds >= minDurationSeconds && durationSeconds <= maxDurationSeconds
 
     /** Earliest instant a native schedule may target, given "now". */
-    fun earliestSchedulableEpoch(nowEpochSecond: Long): Long =
-        nowEpochSecond + schedulingLeadMinutes * 60L
+    fun earliestSchedulableEpoch(nowEpochSecond: Long): Long = nowEpochSecond + schedulingLeadMinutes * 60L
 
     /** Latest instant a native schedule may target; Long.MAX_VALUE when unbounded. */
     fun latestSchedulableEpoch(nowEpochSecond: Long): Long =
-        if (schedulingHorizonDays <= 0) Long.MAX_VALUE
-        else nowEpochSecond + schedulingHorizonDays * 86400L
+        if (schedulingHorizonDays <= 0) {
+            Long.MAX_VALUE
+        } else {
+            nowEpochSecond + schedulingHorizonDays * 86400L
+        }
 
     fun captionFits(caption: String): Boolean = graphemeCount(caption) <= captionLimitGraphemes
 
@@ -165,298 +183,323 @@ data class PlatformProfile(
 }
 
 object PlatformProfiles {
-    val all: List<PlatformProfile> = listOf(
-        PlatformProfile(
-            platform = Platform.INSTAGRAM_REELS,
-            displayName = "Instagram Reels",
-            captionLimitGraphemes = 2200,
-            titleLimitGraphemes = 0,
-            hashtagLimit = 30,
-            hashtagRecommendedMax = 8,
-            mentionLimit = 20,
-            minDurationSeconds = 3,
-            maxDurationSeconds = 1800,
-            acceptedAspectRatios = listOf(AspectRatio.parse("9:16")!!, AspectRatio.parse("4:5")!!, AspectRatio.parse("1:1")!!),
-            maxFileSizeMegabytes = 4096,
-            linkPolicy = LinkPolicy.BIO_ONLY,
-            schedulingSupport = SchedulingSupport.NATIVE,
-            schedulingLeadMinutes = 10,
-            schedulingHorizonDays = 75,
-            supportsFirstComment = true,
-            supportsCustomCover = true,
-            supportsAltText = true,
-            supportsAiContentLabel = true,
-            supportsPaidPartnershipLabel = true,
-            supportsCommentsToggle = true,
-            supportsVisibilityChoice = false,
-            supportsPlaylistAssignment = false,
-            supportsLocationTag = true,
-            supportsCollaborators = true,
-            supportsPinnedComment = true,
-            supportsCrosspost = true,
-        ),
-        PlatformProfile(
-            platform = Platform.TIKTOK,
-            displayName = "TikTok",
-            captionLimitGraphemes = 2200,
-            titleLimitGraphemes = 0,
-            hashtagLimit = 100,
-            hashtagRecommendedMax = 6,
-            mentionLimit = 50,
-            minDurationSeconds = 3,
-            maxDurationSeconds = 3600,
-            acceptedAspectRatios = listOf(AspectRatio.parse("9:16")!!, AspectRatio.parse("1:1")!!, AspectRatio.parse("16:9")!!),
-            maxFileSizeMegabytes = 4096,
-            linkPolicy = LinkPolicy.BIO_ONLY,
-            schedulingSupport = SchedulingSupport.NATIVE,
-            schedulingLeadMinutes = 0,
-            schedulingHorizonDays = 30,
-            supportsFirstComment = false,
-            supportsCustomCover = true,
-            supportsAltText = false,
-            supportsAiContentLabel = true,
-            supportsPaidPartnershipLabel = true,
-            supportsCommentsToggle = true,
-            supportsVisibilityChoice = true,
-            supportsPlaylistAssignment = true,
-            supportsLocationTag = false,
-            supportsCollaborators = false,
-            supportsPinnedComment = true,
-            supportsCrosspost = false,
-        ),
-        PlatformProfile(
-            platform = Platform.YOUTUBE_SHORTS,
-            displayName = "YouTube Shorts",
-            captionLimitGraphemes = 5000,
-            titleLimitGraphemes = 100,
-            hashtagLimit = 60,
-            hashtagRecommendedMax = 5,
-            mentionLimit = 50,
-            minDurationSeconds = 1,
-            maxDurationSeconds = 180,
-            acceptedAspectRatios = listOf(AspectRatio.parse("9:16")!!, AspectRatio.parse("1:1")!!),
-            maxFileSizeMegabytes = 256000,
-            linkPolicy = LinkPolicy.DESCRIPTION,
-            schedulingSupport = SchedulingSupport.NATIVE,
-            schedulingLeadMinutes = 0,
-            schedulingHorizonDays = 365,
-            supportsFirstComment = false,
-            supportsCustomCover = false,
-            supportsAltText = false,
-            supportsAiContentLabel = true,
-            supportsPaidPartnershipLabel = true,
-            supportsCommentsToggle = true,
-            supportsVisibilityChoice = true,
-            supportsPlaylistAssignment = true,
-            supportsLocationTag = false,
-            supportsCollaborators = false,
-            supportsPinnedComment = true,
-            supportsCrosspost = false,
-        ),
-        PlatformProfile(
-            platform = Platform.YOUTUBE_VIDEO,
-            displayName = "YouTube",
-            captionLimitGraphemes = 5000,
-            titleLimitGraphemes = 100,
-            hashtagLimit = 60,
-            hashtagRecommendedMax = 8,
-            mentionLimit = 50,
-            minDurationSeconds = 1,
-            maxDurationSeconds = 43200,
-            acceptedAspectRatios = listOf(AspectRatio.parse("16:9")!!, AspectRatio.parse("9:16")!!, AspectRatio.parse("4:3")!!, AspectRatio.parse("1:1")!!),
-            maxFileSizeMegabytes = 256000,
-            linkPolicy = LinkPolicy.DESCRIPTION,
-            schedulingSupport = SchedulingSupport.NATIVE,
-            schedulingLeadMinutes = 0,
-            schedulingHorizonDays = 365,
-            supportsFirstComment = false,
-            supportsCustomCover = true,
-            supportsAltText = false,
-            supportsAiContentLabel = true,
-            supportsPaidPartnershipLabel = true,
-            supportsCommentsToggle = true,
-            supportsVisibilityChoice = true,
-            supportsPlaylistAssignment = true,
-            supportsLocationTag = true,
-            supportsCollaborators = true,
-            supportsPinnedComment = true,
-            supportsCrosspost = false,
-        ),
-        PlatformProfile(
-            platform = Platform.THREADS,
-            displayName = "Threads",
-            captionLimitGraphemes = 500,
-            titleLimitGraphemes = 0,
-            hashtagLimit = 1,
-            hashtagRecommendedMax = 1,
-            mentionLimit = 20,
-            minDurationSeconds = 1,
-            maxDurationSeconds = 300,
-            acceptedAspectRatios = listOf(AspectRatio.parse("9:16")!!, AspectRatio.parse("4:5")!!, AspectRatio.parse("1:1")!!, AspectRatio.parse("16:9")!!),
-            maxFileSizeMegabytes = 1024,
-            linkPolicy = LinkPolicy.CLICKABLE,
-            schedulingSupport = SchedulingSupport.NONE,
-            schedulingLeadMinutes = 0,
-            schedulingHorizonDays = 0,
-            supportsFirstComment = false,
-            supportsCustomCover = false,
-            supportsAltText = true,
-            supportsAiContentLabel = false,
-            supportsPaidPartnershipLabel = false,
-            supportsCommentsToggle = true,
-            supportsVisibilityChoice = false,
-            supportsPlaylistAssignment = false,
-            supportsLocationTag = false,
-            supportsCollaborators = false,
-            supportsPinnedComment = false,
-            supportsCrosspost = true,
-        ),
-        PlatformProfile(
-            platform = Platform.X_VIDEO,
-            displayName = "X",
-            captionLimitGraphemes = 280,
-            titleLimitGraphemes = 0,
-            hashtagLimit = 10,
-            hashtagRecommendedMax = 2,
-            mentionLimit = 20,
-            minDurationSeconds = 1,
-            maxDurationSeconds = 140,
-            acceptedAspectRatios = listOf(AspectRatio.parse("16:9")!!, AspectRatio.parse("1:1")!!, AspectRatio.parse("9:16")!!),
-            maxFileSizeMegabytes = 512,
-            linkPolicy = LinkPolicy.CLICKABLE,
-            schedulingSupport = SchedulingSupport.NATIVE,
-            schedulingLeadMinutes = 0,
-            schedulingHorizonDays = 365,
-            supportsFirstComment = false,
-            supportsCustomCover = false,
-            supportsAltText = true,
-            supportsAiContentLabel = false,
-            supportsPaidPartnershipLabel = false,
-            supportsCommentsToggle = true,
-            supportsVisibilityChoice = false,
-            supportsPlaylistAssignment = false,
-            supportsLocationTag = false,
-            supportsCollaborators = false,
-            supportsPinnedComment = false,
-            supportsCrosspost = false,
-        ),
-        PlatformProfile(
-            platform = Platform.FACEBOOK_REELS,
-            displayName = "Facebook Reels",
-            captionLimitGraphemes = 2200,
-            titleLimitGraphemes = 0,
-            hashtagLimit = 30,
-            hashtagRecommendedMax = 6,
-            mentionLimit = 20,
-            minDurationSeconds = 3,
-            maxDurationSeconds = 1800,
-            acceptedAspectRatios = listOf(AspectRatio.parse("9:16")!!, AspectRatio.parse("4:5")!!, AspectRatio.parse("1:1")!!),
-            maxFileSizeMegabytes = 4096,
-            linkPolicy = LinkPolicy.CLICKABLE,
-            schedulingSupport = SchedulingSupport.NATIVE,
-            schedulingLeadMinutes = 10,
-            schedulingHorizonDays = 75,
-            supportsFirstComment = true,
-            supportsCustomCover = true,
-            supportsAltText = true,
-            supportsAiContentLabel = true,
-            supportsPaidPartnershipLabel = true,
-            supportsCommentsToggle = true,
-            supportsVisibilityChoice = false,
-            supportsPlaylistAssignment = false,
-            supportsLocationTag = true,
-            supportsCollaborators = false,
-            supportsPinnedComment = true,
-            supportsCrosspost = true,
-        ),
-        PlatformProfile(
-            platform = Platform.LINKEDIN_VIDEO,
-            displayName = "LinkedIn",
-            captionLimitGraphemes = 3000,
-            titleLimitGraphemes = 0,
-            hashtagLimit = 30,
-            hashtagRecommendedMax = 4,
-            mentionLimit = 20,
-            minDurationSeconds = 3,
-            maxDurationSeconds = 900,
-            acceptedAspectRatios = listOf(AspectRatio.parse("16:9")!!, AspectRatio.parse("1:1")!!, AspectRatio.parse("9:16")!!, AspectRatio.parse("4:5")!!),
-            maxFileSizeMegabytes = 5120,
-            linkPolicy = LinkPolicy.CLICKABLE,
-            schedulingSupport = SchedulingSupport.NATIVE,
-            schedulingLeadMinutes = 0,
-            schedulingHorizonDays = 90,
-            supportsFirstComment = false,
-            supportsCustomCover = true,
-            supportsAltText = true,
-            supportsAiContentLabel = false,
-            supportsPaidPartnershipLabel = true,
-            supportsCommentsToggle = true,
-            supportsVisibilityChoice = true,
-            supportsPlaylistAssignment = false,
-            supportsLocationTag = true,
-            supportsCollaborators = false,
-            supportsPinnedComment = false,
-            supportsCrosspost = false,
-        ),
-        PlatformProfile(
-            platform = Platform.PINTEREST_VIDEO,
-            displayName = "Pinterest",
-            captionLimitGraphemes = 500,
-            titleLimitGraphemes = 100,
-            hashtagLimit = 20,
-            hashtagRecommendedMax = 5,
-            mentionLimit = 10,
-            minDurationSeconds = 4,
-            maxDurationSeconds = 900,
-            acceptedAspectRatios = listOf(AspectRatio.parse("9:16")!!, AspectRatio.parse("2:3")!!, AspectRatio.parse("1:1")!!, AspectRatio.parse("16:9")!!),
-            maxFileSizeMegabytes = 2048,
-            linkPolicy = LinkPolicy.CLICKABLE,
-            schedulingSupport = SchedulingSupport.NATIVE,
-            schedulingLeadMinutes = 0,
-            schedulingHorizonDays = 30,
-            supportsFirstComment = false,
-            supportsCustomCover = true,
-            supportsAltText = true,
-            supportsAiContentLabel = false,
-            supportsPaidPartnershipLabel = true,
-            supportsCommentsToggle = true,
-            supportsVisibilityChoice = false,
-            supportsPlaylistAssignment = true,
-            supportsLocationTag = false,
-            supportsCollaborators = false,
-            supportsPinnedComment = false,
-            supportsCrosspost = false,
-        ),
-        PlatformProfile(
-            platform = Platform.WHATSAPP_STATUS,
-            displayName = "WhatsApp Status",
-            captionLimitGraphemes = 700,
-            titleLimitGraphemes = 0,
-            hashtagLimit = 0,
-            hashtagRecommendedMax = 0,
-            mentionLimit = 0,
-            minDurationSeconds = 1,
-            maxDurationSeconds = 60,
-            acceptedAspectRatios = listOf(AspectRatio.parse("9:16")!!),
-            maxFileSizeMegabytes = 16,
-            linkPolicy = LinkPolicy.NONE,
-            schedulingSupport = SchedulingSupport.NONE,
-            schedulingLeadMinutes = 0,
-            schedulingHorizonDays = 0,
-            supportsFirstComment = false,
-            supportsCustomCover = false,
-            supportsAltText = false,
-            supportsAiContentLabel = false,
-            supportsPaidPartnershipLabel = false,
-            supportsCommentsToggle = false,
-            supportsVisibilityChoice = false,
-            supportsPlaylistAssignment = false,
-            supportsLocationTag = false,
-            supportsCollaborators = false,
-            supportsPinnedComment = false,
-            supportsCrosspost = false,
-        ),
-    )
+    val all: List<PlatformProfile> =
+        listOf(
+            PlatformProfile(
+                platform = Platform.INSTAGRAM_REELS,
+                displayName = "Instagram Reels",
+                captionLimitGraphemes = 2200,
+                titleLimitGraphemes = 0,
+                hashtagLimit = 30,
+                hashtagRecommendedMax = 8,
+                mentionLimit = 20,
+                minDurationSeconds = 3,
+                maxDurationSeconds = 1800,
+                acceptedAspectRatios = listOf(AspectRatio.parse("9:16")!!, AspectRatio.parse("4:5")!!, AspectRatio.parse("1:1")!!),
+                maxFileSizeMegabytes = 4096,
+                linkPolicy = LinkPolicy.BIO_ONLY,
+                schedulingSupport = SchedulingSupport.NATIVE,
+                schedulingLeadMinutes = 10,
+                schedulingHorizonDays = 75,
+                supportsFirstComment = true,
+                supportsCustomCover = true,
+                supportsAltText = true,
+                supportsAiContentLabel = true,
+                supportsPaidPartnershipLabel = true,
+                supportsCommentsToggle = true,
+                supportsVisibilityChoice = false,
+                supportsPlaylistAssignment = false,
+                supportsLocationTag = true,
+                supportsCollaborators = true,
+                supportsPinnedComment = true,
+                supportsCrosspost = true,
+            ),
+            PlatformProfile(
+                platform = Platform.TIKTOK,
+                displayName = "TikTok",
+                captionLimitGraphemes = 2200,
+                titleLimitGraphemes = 0,
+                hashtagLimit = 100,
+                hashtagRecommendedMax = 6,
+                mentionLimit = 50,
+                minDurationSeconds = 3,
+                maxDurationSeconds = 3600,
+                acceptedAspectRatios = listOf(AspectRatio.parse("9:16")!!, AspectRatio.parse("1:1")!!, AspectRatio.parse("16:9")!!),
+                maxFileSizeMegabytes = 4096,
+                linkPolicy = LinkPolicy.BIO_ONLY,
+                schedulingSupport = SchedulingSupport.NATIVE,
+                schedulingLeadMinutes = 0,
+                schedulingHorizonDays = 30,
+                supportsFirstComment = false,
+                supportsCustomCover = true,
+                supportsAltText = false,
+                supportsAiContentLabel = true,
+                supportsPaidPartnershipLabel = true,
+                supportsCommentsToggle = true,
+                supportsVisibilityChoice = true,
+                supportsPlaylistAssignment = true,
+                supportsLocationTag = false,
+                supportsCollaborators = false,
+                supportsPinnedComment = true,
+                supportsCrosspost = false,
+            ),
+            PlatformProfile(
+                platform = Platform.YOUTUBE_SHORTS,
+                displayName = "YouTube Shorts",
+                captionLimitGraphemes = 5000,
+                titleLimitGraphemes = 100,
+                hashtagLimit = 60,
+                hashtagRecommendedMax = 5,
+                mentionLimit = 50,
+                minDurationSeconds = 1,
+                maxDurationSeconds = 180,
+                acceptedAspectRatios = listOf(AspectRatio.parse("9:16")!!, AspectRatio.parse("1:1")!!),
+                maxFileSizeMegabytes = 256000,
+                linkPolicy = LinkPolicy.DESCRIPTION,
+                schedulingSupport = SchedulingSupport.NATIVE,
+                schedulingLeadMinutes = 0,
+                schedulingHorizonDays = 365,
+                supportsFirstComment = false,
+                supportsCustomCover = false,
+                supportsAltText = false,
+                supportsAiContentLabel = true,
+                supportsPaidPartnershipLabel = true,
+                supportsCommentsToggle = true,
+                supportsVisibilityChoice = true,
+                supportsPlaylistAssignment = true,
+                supportsLocationTag = false,
+                supportsCollaborators = false,
+                supportsPinnedComment = true,
+                supportsCrosspost = false,
+            ),
+            PlatformProfile(
+                platform = Platform.YOUTUBE_VIDEO,
+                displayName = "YouTube",
+                captionLimitGraphemes = 5000,
+                titleLimitGraphemes = 100,
+                hashtagLimit = 60,
+                hashtagRecommendedMax = 8,
+                mentionLimit = 50,
+                minDurationSeconds = 1,
+                maxDurationSeconds = 43200,
+                acceptedAspectRatios =
+                    listOf(
+                        AspectRatio.parse("16:9")!!,
+                        AspectRatio.parse("9:16")!!,
+                        AspectRatio.parse("4:3")!!,
+                        AspectRatio.parse("1:1")!!,
+                    ),
+                maxFileSizeMegabytes = 256000,
+                linkPolicy = LinkPolicy.DESCRIPTION,
+                schedulingSupport = SchedulingSupport.NATIVE,
+                schedulingLeadMinutes = 0,
+                schedulingHorizonDays = 365,
+                supportsFirstComment = false,
+                supportsCustomCover = true,
+                supportsAltText = false,
+                supportsAiContentLabel = true,
+                supportsPaidPartnershipLabel = true,
+                supportsCommentsToggle = true,
+                supportsVisibilityChoice = true,
+                supportsPlaylistAssignment = true,
+                supportsLocationTag = true,
+                supportsCollaborators = true,
+                supportsPinnedComment = true,
+                supportsCrosspost = false,
+            ),
+            PlatformProfile(
+                platform = Platform.THREADS,
+                displayName = "Threads",
+                captionLimitGraphemes = 500,
+                titleLimitGraphemes = 0,
+                hashtagLimit = 1,
+                hashtagRecommendedMax = 1,
+                mentionLimit = 20,
+                minDurationSeconds = 1,
+                maxDurationSeconds = 300,
+                acceptedAspectRatios =
+                    listOf(
+                        AspectRatio.parse("9:16")!!,
+                        AspectRatio.parse("4:5")!!,
+                        AspectRatio.parse("1:1")!!,
+                        AspectRatio.parse("16:9")!!,
+                    ),
+                maxFileSizeMegabytes = 1024,
+                linkPolicy = LinkPolicy.CLICKABLE,
+                schedulingSupport = SchedulingSupport.NONE,
+                schedulingLeadMinutes = 0,
+                schedulingHorizonDays = 0,
+                supportsFirstComment = false,
+                supportsCustomCover = false,
+                supportsAltText = true,
+                supportsAiContentLabel = false,
+                supportsPaidPartnershipLabel = false,
+                supportsCommentsToggle = true,
+                supportsVisibilityChoice = false,
+                supportsPlaylistAssignment = false,
+                supportsLocationTag = false,
+                supportsCollaborators = false,
+                supportsPinnedComment = false,
+                supportsCrosspost = true,
+            ),
+            PlatformProfile(
+                platform = Platform.X_VIDEO,
+                displayName = "X",
+                captionLimitGraphemes = 280,
+                titleLimitGraphemes = 0,
+                hashtagLimit = 10,
+                hashtagRecommendedMax = 2,
+                mentionLimit = 20,
+                minDurationSeconds = 1,
+                maxDurationSeconds = 140,
+                acceptedAspectRatios = listOf(AspectRatio.parse("16:9")!!, AspectRatio.parse("1:1")!!, AspectRatio.parse("9:16")!!),
+                maxFileSizeMegabytes = 512,
+                linkPolicy = LinkPolicy.CLICKABLE,
+                schedulingSupport = SchedulingSupport.NATIVE,
+                schedulingLeadMinutes = 0,
+                schedulingHorizonDays = 365,
+                supportsFirstComment = false,
+                supportsCustomCover = false,
+                supportsAltText = true,
+                supportsAiContentLabel = false,
+                supportsPaidPartnershipLabel = false,
+                supportsCommentsToggle = true,
+                supportsVisibilityChoice = false,
+                supportsPlaylistAssignment = false,
+                supportsLocationTag = false,
+                supportsCollaborators = false,
+                supportsPinnedComment = false,
+                supportsCrosspost = false,
+            ),
+            PlatformProfile(
+                platform = Platform.FACEBOOK_REELS,
+                displayName = "Facebook Reels",
+                captionLimitGraphemes = 2200,
+                titleLimitGraphemes = 0,
+                hashtagLimit = 30,
+                hashtagRecommendedMax = 6,
+                mentionLimit = 20,
+                minDurationSeconds = 3,
+                maxDurationSeconds = 1800,
+                acceptedAspectRatios = listOf(AspectRatio.parse("9:16")!!, AspectRatio.parse("4:5")!!, AspectRatio.parse("1:1")!!),
+                maxFileSizeMegabytes = 4096,
+                linkPolicy = LinkPolicy.CLICKABLE,
+                schedulingSupport = SchedulingSupport.NATIVE,
+                schedulingLeadMinutes = 10,
+                schedulingHorizonDays = 75,
+                supportsFirstComment = true,
+                supportsCustomCover = true,
+                supportsAltText = true,
+                supportsAiContentLabel = true,
+                supportsPaidPartnershipLabel = true,
+                supportsCommentsToggle = true,
+                supportsVisibilityChoice = false,
+                supportsPlaylistAssignment = false,
+                supportsLocationTag = true,
+                supportsCollaborators = false,
+                supportsPinnedComment = true,
+                supportsCrosspost = true,
+            ),
+            PlatformProfile(
+                platform = Platform.LINKEDIN_VIDEO,
+                displayName = "LinkedIn",
+                captionLimitGraphemes = 3000,
+                titleLimitGraphemes = 0,
+                hashtagLimit = 30,
+                hashtagRecommendedMax = 4,
+                mentionLimit = 20,
+                minDurationSeconds = 3,
+                maxDurationSeconds = 900,
+                acceptedAspectRatios =
+                    listOf(
+                        AspectRatio.parse("16:9")!!,
+                        AspectRatio.parse("1:1")!!,
+                        AspectRatio.parse("9:16")!!,
+                        AspectRatio.parse("4:5")!!,
+                    ),
+                maxFileSizeMegabytes = 5120,
+                linkPolicy = LinkPolicy.CLICKABLE,
+                schedulingSupport = SchedulingSupport.NATIVE,
+                schedulingLeadMinutes = 0,
+                schedulingHorizonDays = 90,
+                supportsFirstComment = false,
+                supportsCustomCover = true,
+                supportsAltText = true,
+                supportsAiContentLabel = false,
+                supportsPaidPartnershipLabel = true,
+                supportsCommentsToggle = true,
+                supportsVisibilityChoice = true,
+                supportsPlaylistAssignment = false,
+                supportsLocationTag = true,
+                supportsCollaborators = false,
+                supportsPinnedComment = false,
+                supportsCrosspost = false,
+            ),
+            PlatformProfile(
+                platform = Platform.PINTEREST_VIDEO,
+                displayName = "Pinterest",
+                captionLimitGraphemes = 500,
+                titleLimitGraphemes = 100,
+                hashtagLimit = 20,
+                hashtagRecommendedMax = 5,
+                mentionLimit = 10,
+                minDurationSeconds = 4,
+                maxDurationSeconds = 900,
+                acceptedAspectRatios =
+                    listOf(
+                        AspectRatio.parse("9:16")!!,
+                        AspectRatio.parse("2:3")!!,
+                        AspectRatio.parse("1:1")!!,
+                        AspectRatio.parse("16:9")!!,
+                    ),
+                maxFileSizeMegabytes = 2048,
+                linkPolicy = LinkPolicy.CLICKABLE,
+                schedulingSupport = SchedulingSupport.NATIVE,
+                schedulingLeadMinutes = 0,
+                schedulingHorizonDays = 30,
+                supportsFirstComment = false,
+                supportsCustomCover = true,
+                supportsAltText = true,
+                supportsAiContentLabel = false,
+                supportsPaidPartnershipLabel = true,
+                supportsCommentsToggle = true,
+                supportsVisibilityChoice = false,
+                supportsPlaylistAssignment = true,
+                supportsLocationTag = false,
+                supportsCollaborators = false,
+                supportsPinnedComment = false,
+                supportsCrosspost = false,
+            ),
+            PlatformProfile(
+                platform = Platform.WHATSAPP_STATUS,
+                displayName = "WhatsApp Status",
+                captionLimitGraphemes = 700,
+                titleLimitGraphemes = 0,
+                hashtagLimit = 0,
+                hashtagRecommendedMax = 0,
+                mentionLimit = 0,
+                minDurationSeconds = 1,
+                maxDurationSeconds = 60,
+                acceptedAspectRatios = listOf(AspectRatio.parse("9:16")!!),
+                maxFileSizeMegabytes = 16,
+                linkPolicy = LinkPolicy.NONE,
+                schedulingSupport = SchedulingSupport.NONE,
+                schedulingLeadMinutes = 0,
+                schedulingHorizonDays = 0,
+                supportsFirstComment = false,
+                supportsCustomCover = false,
+                supportsAltText = false,
+                supportsAiContentLabel = false,
+                supportsPaidPartnershipLabel = false,
+                supportsCommentsToggle = false,
+                supportsVisibilityChoice = false,
+                supportsPlaylistAssignment = false,
+                supportsLocationTag = false,
+                supportsCollaborators = false,
+                supportsPinnedComment = false,
+                supportsCrosspost = false,
+            ),
+        )
 
     private val byPlatform: Map<Platform, PlatformProfile> = all.associateBy { it.platform }
 
@@ -474,8 +517,10 @@ object PlatformProfiles {
     fun fittingCaption(caption: String): List<PlatformProfile> = all.filter { it.captionFits(caption) }
 
     /** Platforms accepting a video of this shape and length. */
-    fun fittingMedia(ratio: AspectRatio, durationSeconds: Double): List<PlatformProfile> =
-        all.filter { it.acceptsAspect(ratio) && it.acceptsDuration(durationSeconds) }
+    fun fittingMedia(
+        ratio: AspectRatio,
+        durationSeconds: Double,
+    ): List<PlatformProfile> = all.filter { it.acceptsAspect(ratio) && it.acceptsDuration(durationSeconds) }
 }
 
 /** Media facts the publish gate checks before anything is queued. */
@@ -527,35 +572,42 @@ object MediaValidator {
     private val acceptedVideoCodecs = setOf("h264", "hevc", "h265", "vp9", "av1", "mpeg4")
     private val acceptedAudioCodecs = setOf("aac", "mp3", "opus", "vorbis")
 
-    fun validate(spec: MediaSpec, profile: PlatformProfile): MediaValidation {
+    fun validate(
+        spec: MediaSpec,
+        profile: PlatformProfile,
+    ): MediaValidation {
         val issues = mutableListOf<MediaIssue>()
         val ratio = spec.aspectRatio
         if (ratio == null) {
             issues += blocker("media.dimensions", "pixel dimensions must be positive")
         } else if (!profile.acceptsAspect(ratio)) {
-            issues += blocker(
-                "media.aspect",
-                "${profile.displayName} does not accept $ratio " +
-                    "(accepted: ${profile.acceptedAspectRatios.joinToString()})",
-            )
+            issues +=
+                blocker(
+                    "media.aspect",
+                    "${profile.displayName} does not accept $ratio " +
+                        "(accepted: ${profile.acceptedAspectRatios.joinToString()})",
+                )
         }
         if (spec.durationSeconds < profile.minDurationSeconds) {
-            issues += blocker(
-                "media.duration.short",
-                "duration ${spec.durationSeconds}s is below the ${profile.minDurationSeconds}s minimum",
-            )
+            issues +=
+                blocker(
+                    "media.duration.short",
+                    "duration ${spec.durationSeconds}s is below the ${profile.minDurationSeconds}s minimum",
+                )
         }
         if (spec.durationSeconds > profile.maxDurationSeconds) {
-            issues += blocker(
-                "media.duration.long",
-                "duration ${spec.durationSeconds}s exceeds the ${profile.maxDurationSeconds}s maximum",
-            )
+            issues +=
+                blocker(
+                    "media.duration.long",
+                    "duration ${spec.durationSeconds}s exceeds the ${profile.maxDurationSeconds}s maximum",
+                )
         }
         if (spec.fileSizeMegabytes > profile.maxFileSizeMegabytes) {
-            issues += blocker(
-                "media.size",
-                "file is ${spec.fileSizeMegabytes} MB, limit is ${profile.maxFileSizeMegabytes} MB",
-            )
+            issues +=
+                blocker(
+                    "media.size",
+                    "file is ${spec.fileSizeMegabytes} MB, limit is ${profile.maxFileSizeMegabytes} MB",
+                )
         }
         if (spec.videoCodec.lowercase() !in acceptedVideoCodecs) {
             issues += blocker("media.codec.video", "unsupported video codec: ${spec.videoCodec}")
@@ -571,10 +623,11 @@ object MediaValidator {
         if (shortEdge in 1 until MIN_SHORT_EDGE_PIXELS) {
             issues += blocker("media.resolution", "short edge $shortEdge px is below $MIN_SHORT_EDGE_PIXELS px")
         } else if (shortEdge < RECOMMENDED_SHORT_EDGE_PIXELS) {
-            issues += warning(
-                "media.resolution.low",
-                "short edge $shortEdge px is below the recommended $RECOMMENDED_SHORT_EDGE_PIXELS px",
-            )
+            issues +=
+                warning(
+                    "media.resolution.low",
+                    "short edge $shortEdge px is below the recommended $RECOMMENDED_SHORT_EDGE_PIXELS px",
+                )
         }
         if (spec.frameRate < 12.0 || spec.frameRate > 120.0) {
             issues += warning("media.fps", "unusual frame rate: ${spec.frameRate}")
@@ -583,20 +636,27 @@ object MediaValidator {
         if (loudness == null) {
             issues += warning("media.loudness.unknown", "loudness was not measured")
         } else if (loudness < LOUDNESS_MIN_LUFS || loudness > LOUDNESS_MAX_LUFS) {
-            issues += blocker(
-                "media.loudness",
-                "loudness $loudness LUFS is outside $LOUDNESS_MIN_LUFS..$LOUDNESS_MAX_LUFS",
-            )
+            issues +=
+                blocker(
+                    "media.loudness",
+                    "loudness $loudness LUFS is outside $LOUDNESS_MIN_LUFS..$LOUDNESS_MAX_LUFS",
+                )
         }
         return MediaValidation(profile, issues)
     }
 
-    fun validateAll(spec: MediaSpec, profiles: List<PlatformProfile>): List<MediaValidation> =
-        profiles.map { validate(spec, it) }
+    fun validateAll(
+        spec: MediaSpec,
+        profiles: List<PlatformProfile>,
+    ): List<MediaValidation> = profiles.map { validate(spec, it) }
 
-    private fun blocker(code: String, message: String) =
-        MediaIssue(code, MediaIssueSeverity.BLOCKER, message)
+    private fun blocker(
+        code: String,
+        message: String,
+    ) = MediaIssue(code, MediaIssueSeverity.BLOCKER, message)
 
-    private fun warning(code: String, message: String) =
-        MediaIssue(code, MediaIssueSeverity.WARNING, message)
+    private fun warning(
+        code: String,
+        message: String,
+    ) = MediaIssue(code, MediaIssueSeverity.WARNING, message)
 }

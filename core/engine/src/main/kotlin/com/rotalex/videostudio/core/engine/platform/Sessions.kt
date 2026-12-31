@@ -1,6 +1,5 @@
 package com.rotalex.videostudio.core.engine.platform
 
-
 /**
  * Number 101 — signed session/API tokens with revocation and refresh rotation.
  *
@@ -32,19 +31,34 @@ public data class TokenClaims(
     }
 
     public fun isExpiredAt(nowMs: Long): Boolean = nowMs >= expiresAtMs
+
     public fun remainingMs(nowMs: Long): Long = maxOf(0L, expiresAtMs - nowMs)
+
     public fun hasScope(scope: String): Boolean = scope in scopes || "*" in scopes
 }
 
 /** Why a token was rejected; surfaced to clients without leaking internals. */
 public enum class TokenRejection {
-    MALFORMED, BAD_SIGNATURE, EXPIRED, NOT_YET_VALID, REVOKED, FAMILY_REVOKED, REUSED, UNKNOWN_KEY,
+    MALFORMED,
+    BAD_SIGNATURE,
+    EXPIRED,
+    NOT_YET_VALID,
+    REVOKED,
+    FAMILY_REVOKED,
+    REUSED,
+    UNKNOWN_KEY,
 }
 
 /** Result of verifying a token: claims, or a rejection reason. */
 public sealed interface TokenVerification {
-    public data class Valid(public val claims: TokenClaims) : TokenVerification
-    public data class Invalid(public val reason: TokenRejection, public val detail: String) : TokenVerification
+    public data class Valid(
+        public val claims: TokenClaims,
+    ) : TokenVerification
+
+    public data class Invalid(
+        public val reason: TokenRejection,
+        public val detail: String,
+    ) : TokenVerification
 }
 
 /** Issues and verifies HMAC-signed tokens under a named key. */
@@ -61,70 +75,81 @@ public class TokenSigner(
 
     /** Serializes and signs [claims]. */
     public fun issue(claims: TokenClaims): String {
-        val payload = canonicalFields(
-            keyId,
-            claims.tokenId,
-            claims.subjectId,
-            claims.accountId,
-            claims.kind.name,
-            claims.scopes.sorted().joinToString(","),
-            claims.issuedAtMs.toString(),
-            claims.expiresAtMs.toString(),
-            claims.familyId,
-            claims.sessionId,
-        )
+        val payload =
+            canonicalFields(
+                keyId,
+                claims.tokenId,
+                claims.subjectId,
+                claims.accountId,
+                claims.kind.name,
+                claims.scopes.sorted().joinToString(","),
+                claims.issuedAtMs.toString(),
+                claims.expiresAtMs.toString(),
+                claims.familyId,
+                claims.sessionId,
+            )
         val tag = hmacSha256(key, payload)
         return "v1.${payload.toBase64Url()}.${tag.toBase64Url()}"
     }
 
     /** Parses and verifies [token] at [nowMs] (signature, then time window). */
-    public fun verify(token: String, nowMs: Long): TokenVerification {
+    public fun verify(
+        token: String,
+        nowMs: Long,
+    ): TokenVerification {
         val parts = token.split('.')
         if (parts.size != 3 || parts[0] != "v1") {
             return TokenVerification.Invalid(TokenRejection.MALFORMED, "expected v1.<payload>.<tag>")
         }
-        val payload = try {
-            base64UrlToBytes(parts[1])
-        } catch (failure: PlatformException) {
-            return TokenVerification.Invalid(TokenRejection.MALFORMED, "payload is not base64url")
-        }
-        val tag = try {
-            base64UrlToBytes(parts[2])
-        } catch (failure: PlatformException) {
-            return TokenVerification.Invalid(TokenRejection.MALFORMED, "tag is not base64url")
-        }
+        val payload =
+            try {
+                base64UrlToBytes(parts[1])
+            } catch (failure: PlatformException) {
+                return TokenVerification.Invalid(TokenRejection.MALFORMED, "payload is not base64url")
+            }
+        val tag =
+            try {
+                base64UrlToBytes(parts[2])
+            } catch (failure: PlatformException) {
+                return TokenVerification.Invalid(TokenRejection.MALFORMED, "tag is not base64url")
+            }
         if (!hmacSha256Verify(key, payload, tag)) {
             return TokenVerification.Invalid(TokenRejection.BAD_SIGNATURE, "signature mismatch")
         }
-        val fields = try {
-            decodeCanonicalFields(payload, FIELD_COUNT)
-        } catch (failure: PlatformException) {
-            return TokenVerification.Invalid(TokenRejection.MALFORMED, failure.message ?: "bad payload")
-        }
+        val fields =
+            try {
+                decodeCanonicalFields(payload, FIELD_COUNT)
+            } catch (failure: PlatformException) {
+                return TokenVerification.Invalid(TokenRejection.MALFORMED, failure.message ?: "bad payload")
+            }
         if (fields[0] != keyId) {
             return TokenVerification.Invalid(TokenRejection.UNKNOWN_KEY, "token was signed with another key")
         }
-        val kind = PrincipalKind.entries.firstOrNull { it.name == fields[4] }
-            ?: return TokenVerification.Invalid(TokenRejection.MALFORMED, "unknown principal kind")
-        val issuedAt = fields[6].toLongOrNull()
-            ?: return TokenVerification.Invalid(TokenRejection.MALFORMED, "bad issued-at")
-        val expiresAt = fields[7].toLongOrNull()
-            ?: return TokenVerification.Invalid(TokenRejection.MALFORMED, "bad expires-at")
-        val claims = try {
-            TokenClaims(
-                tokenId = fields[1],
-                subjectId = fields[2],
-                accountId = fields[3],
-                kind = kind,
-                scopes = if (fields[5].isEmpty()) emptySet() else fields[5].split(',').toSet(),
-                issuedAtMs = issuedAt,
-                expiresAtMs = expiresAt,
-                familyId = fields[8],
-                sessionId = fields[9],
-            )
-        } catch (failure: PlatformException) {
-            return TokenVerification.Invalid(TokenRejection.MALFORMED, failure.message ?: "bad claims")
-        }
+        val kind =
+            PrincipalKind.entries.firstOrNull { it.name == fields[4] }
+                ?: return TokenVerification.Invalid(TokenRejection.MALFORMED, "unknown principal kind")
+        val issuedAt =
+            fields[6].toLongOrNull()
+                ?: return TokenVerification.Invalid(TokenRejection.MALFORMED, "bad issued-at")
+        val expiresAt =
+            fields[7].toLongOrNull()
+                ?: return TokenVerification.Invalid(TokenRejection.MALFORMED, "bad expires-at")
+        val claims =
+            try {
+                TokenClaims(
+                    tokenId = fields[1],
+                    subjectId = fields[2],
+                    accountId = fields[3],
+                    kind = kind,
+                    scopes = if (fields[5].isEmpty()) emptySet() else fields[5].split(',').toSet(),
+                    issuedAtMs = issuedAt,
+                    expiresAtMs = expiresAt,
+                    familyId = fields[8],
+                    sessionId = fields[9],
+                )
+            } catch (failure: PlatformException) {
+                return TokenVerification.Invalid(TokenRejection.MALFORMED, failure.message ?: "bad claims")
+            }
         if (nowMs + clockSkewMs < claims.issuedAtMs) {
             return TokenVerification.Invalid(TokenRejection.NOT_YET_VALID, "token issued in the future")
         }
@@ -140,15 +165,19 @@ public class TokenSigner(
 }
 
 /** Inverse of [canonicalFields] for an exact field count. */
-public fun decodeCanonicalFields(bytes: ByteArray, expectedFields: Int): List<String> {
+public fun decodeCanonicalFields(
+    bytes: ByteArray,
+    expectedFields: Int,
+): List<String> {
     val fields = ArrayList<String>(expectedFields)
     var offset = 0
     repeat(expectedFields) {
         platformRequire(offset + 4 <= bytes.size, "canonical.truncated", "missing length prefix at $offset")
-        val length = ((bytes[offset].toInt() and 0xFF) shl 24) or
-            ((bytes[offset + 1].toInt() and 0xFF) shl 16) or
-            ((bytes[offset + 2].toInt() and 0xFF) shl 8) or
-            (bytes[offset + 3].toInt() and 0xFF)
+        val length =
+            ((bytes[offset].toInt() and 0xFF) shl 24) or
+                ((bytes[offset + 1].toInt() and 0xFF) shl 16) or
+                ((bytes[offset + 2].toInt() and 0xFF) shl 8) or
+                (bytes[offset + 3].toInt() and 0xFF)
         offset += 4
         platformRequire(length >= 0 && offset + length <= bytes.size, "canonical.truncated", "field overruns payload")
         fields.add(bytes.copyOfRange(offset, offset + length).decodeToString())
@@ -165,21 +194,34 @@ public class RevocationList {
     private val revokedSessions = HashSet<String>()
     private val rotatedTokens = HashSet<String>()
 
-    public fun revokeToken(tokenId: String) { revokedTokens.add(tokenId) }
-    public fun revokeFamily(familyId: String) { revokedFamilies.add(familyId) }
-    public fun revokeSession(sessionId: String) { revokedSessions.add(sessionId) }
-    public fun markRotated(tokenId: String) { rotatedTokens.add(tokenId) }
+    public fun revokeToken(tokenId: String) {
+        revokedTokens.add(tokenId)
+    }
+
+    public fun revokeFamily(familyId: String) {
+        revokedFamilies.add(familyId)
+    }
+
+    public fun revokeSession(sessionId: String) {
+        revokedSessions.add(sessionId)
+    }
+
+    public fun markRotated(tokenId: String) {
+        rotatedTokens.add(tokenId)
+    }
 
     public fun isRevoked(claims: TokenClaims): Boolean =
         claims.tokenId in revokedTokens || claims.familyId in revokedFamilies || claims.sessionId in revokedSessions
 
     public fun wasRotated(tokenId: String): Boolean = tokenId in rotatedTokens
-    public fun counts(): Map<String, Int> = mapOf(
-        "tokens" to revokedTokens.size,
-        "families" to revokedFamilies.size,
-        "sessions" to revokedSessions.size,
-        "rotated" to rotatedTokens.size,
-    )
+
+    public fun counts(): Map<String, Int> =
+        mapOf(
+            "tokens" to revokedTokens.size,
+            "families" to revokedFamilies.size,
+            "sessions" to revokedSessions.size,
+            "rotated" to rotatedTokens.size,
+        )
 }
 
 /** Access+refresh pair issued together; refresh lives longer and rotates. */
@@ -192,8 +234,14 @@ public data class TokenPair(
 
 /** Outcome of a refresh attempt. */
 public sealed interface RefreshOutcome {
-    public data class Rotated(public val pair: TokenPair) : RefreshOutcome
-    public data class Rejected(public val reason: TokenRejection, public val detail: String) : RefreshOutcome
+    public data class Rotated(
+        public val pair: TokenPair,
+    ) : RefreshOutcome
+
+    public data class Rejected(
+        public val reason: TokenRejection,
+        public val detail: String,
+    ) : RefreshOutcome
 }
 
 /**
@@ -224,19 +272,38 @@ public class SessionManager(
         refreshTokenId: String,
         nowMs: Long,
     ): TokenPair {
-        val access = TokenClaims(
-            accessTokenId, subjectId, accountId, kind, scopes,
-            nowMs, nowMs + accessTtlMs, familyId, sessionId,
-        )
-        val refresh = TokenClaims(
-            refreshTokenId, subjectId, accountId, kind, scopes + REFRESH_SCOPE,
-            nowMs, nowMs + refreshTtlMs, familyId, sessionId,
-        )
+        val access =
+            TokenClaims(
+                accessTokenId,
+                subjectId,
+                accountId,
+                kind,
+                scopes,
+                nowMs,
+                nowMs + accessTtlMs,
+                familyId,
+                sessionId,
+            )
+        val refresh =
+            TokenClaims(
+                refreshTokenId,
+                subjectId,
+                accountId,
+                kind,
+                scopes + REFRESH_SCOPE,
+                nowMs,
+                nowMs + refreshTtlMs,
+                familyId,
+                sessionId,
+            )
         return TokenPair(signer.issue(access), signer.issue(refresh), access, refresh)
     }
 
     /** Verifies an access token including revocation state. */
-    public fun verifyAccess(token: String, nowMs: Long): TokenVerification {
+    public fun verifyAccess(
+        token: String,
+        nowMs: Long,
+    ): TokenVerification {
         val result = signer.verify(token, nowMs)
         if (result is TokenVerification.Valid) {
             if (result.claims.hasScope(REFRESH_SCOPE) && REFRESH_SCOPE !in result.claims.scopes) {
@@ -277,17 +344,18 @@ public class SessionManager(
         }
         revocations.markRotated(claims.tokenId)
         val scopes = claims.scopes - REFRESH_SCOPE
-        val pair = startSession(
-            subjectId = claims.subjectId,
-            accountId = claims.accountId,
-            kind = claims.kind,
-            scopes = scopes,
-            sessionId = claims.sessionId,
-            familyId = claims.familyId,
-            accessTokenId = newAccessTokenId,
-            refreshTokenId = newRefreshTokenId,
-            nowMs = nowMs,
-        )
+        val pair =
+            startSession(
+                subjectId = claims.subjectId,
+                accountId = claims.accountId,
+                kind = claims.kind,
+                scopes = scopes,
+                sessionId = claims.sessionId,
+                familyId = claims.familyId,
+                accessTokenId = newAccessTokenId,
+                refreshTokenId = newRefreshTokenId,
+                nowMs = nowMs,
+            )
         return RefreshOutcome.Rotated(pair)
     }
 
@@ -323,8 +391,14 @@ public data class DeviceSession(
     }
 
     public fun idleMs(nowMs: Long): Long = maxOf(0L, nowMs - lastSeenAtMs)
+
     public fun ageMs(nowMs: Long): Long = maxOf(0L, nowMs - createdAtMs)
-    public fun isStale(nowMs: Long, maxIdleMs: Long): Boolean = idleMs(nowMs) > maxIdleMs
+
+    public fun isStale(
+        nowMs: Long,
+        maxIdleMs: Long,
+    ): Boolean = idleMs(nowMs) > maxIdleMs
+
     public fun touched(nowMs: Long): DeviceSession = copy(lastSeenAtMs = maxOf(lastSeenAtMs, nowMs))
 }
 
@@ -339,11 +413,17 @@ public object SessionHygiene {
     ): List<DeviceSession> = sessions.filter { it.isStale(nowMs, maxIdleMs) || it.ageMs(nowMs) > maxAgeMs }
 
     /** True when a session suddenly appears from a new network/device fingerprint. */
-    public fun fingerprintChanged(before: DeviceSession, ipHash: String, userAgentHash: String): Boolean =
-        before.ipHash != ipHash || before.userAgentHash != userAgentHash
+    public fun fingerprintChanged(
+        before: DeviceSession,
+        ipHash: String,
+        userAgentHash: String,
+    ): Boolean = before.ipHash != ipHash || before.userAgentHash != userAgentHash
 
     /** Keeps the [keep] most recently seen sessions per subject, returns the rest. */
-    public fun excessSessions(sessions: List<DeviceSession>, keep: Int): List<DeviceSession> {
+    public fun excessSessions(
+        sessions: List<DeviceSession>,
+        keep: Int,
+    ): List<DeviceSession> {
         platformRequire(keep >= 0, "session.keep", "keep must not be negative")
         return sessions.groupBy { it.subjectId }.values.flatMap { group ->
             group.sortedByDescending { it.lastSeenAtMs }.drop(keep)

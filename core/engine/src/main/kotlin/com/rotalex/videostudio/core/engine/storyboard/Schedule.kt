@@ -56,22 +56,27 @@ data class Schedule(
 ) {
     /** Setup saving versus script order, 0..1 (negative if worse). */
     val savingRatio: Double
-        get() = if (scriptOrderSetupUnits <= 0) 0.0
-        else StoryboardMath.roundTo(
-            (scriptOrderSetupUnits - totalSetupUnits) /
-                scriptOrderSetupUnits,
-            4,
-        )
+        get() =
+            if (scriptOrderSetupUnits <= 0) {
+                0.0
+            } else {
+                StoryboardMath.roundTo(
+                    (scriptOrderSetupUnits - totalSetupUnits) /
+                        scriptOrderSetupUnits,
+                    4,
+                )
+            }
 
     val dayCount: Int get() = days.size
 }
 
 object ProductionScheduler {
-
     /** Night flag per scene, from headings. */
     fun nightScenes(script: Script): Set<Int> =
-        script.scenes.filter { it.heading.timeOfDay.isNightLike }
-            .map { it.number }.toSet()
+        script.scenes
+            .filter { it.heading.timeOfDay.isNightLike }
+            .map { it.number }
+            .toSet()
 
     /**
      * Orders shots for production: group by location (largest group
@@ -143,7 +148,10 @@ object ProductionScheduler {
         var currentUnits = 0.0
         var prev: Shot? = null
 
-        fun incrementalCost(shot: Shot, previous: Shot?): Double {
+        fun incrementalCost(
+            shot: Shot,
+            previous: Shot?,
+        ): Double {
             var cost = shot.movement.setupCost
             if (previous != null) {
                 if (shot.locationKey != previous.locationKey) {
@@ -165,9 +173,10 @@ object ProductionScheduler {
                     shotIds = current.map { it.id },
                     locations = current.map { it.locationKey }.distinct(),
                     setupUnits = StoryboardMath.roundTo(currentUnits, 3),
-                    screenSeconds = StoryboardMath.seconds3(
-                        current.sumOf { it.durationSeconds },
-                    ),
+                    screenSeconds =
+                        StoryboardMath.seconds3(
+                            current.sumOf { it.durationSeconds },
+                        ),
                 ),
             )
             current = mutableListOf()
@@ -193,9 +202,10 @@ object ProductionScheduler {
         }
         flush()
 
-        val scriptOrder = shots.sortedWith(
-            compareBy({ it.sceneNumber }, { it.indexInScene }),
-        )
+        val scriptOrder =
+            shots.sortedWith(
+                compareBy({ it.sceneNumber }, { it.indexInScene }),
+            )
         return Schedule(
             days = days,
             orderedShotIds = ordered.map { it.id },
@@ -213,9 +223,12 @@ object ProductionScheduler {
         costs: ScheduleCosts = ScheduleCosts(),
     ): Int {
         if (shots.isEmpty()) return 0
-        val units = setupUnits(
-            productionOrder(shots, nightScenes), nightScenes, costs,
-        )
+        val units =
+            setupUnits(
+                productionOrder(shots, nightScenes),
+                nightScenes,
+                costs,
+            )
         return max(1, ceil(units / costs.dayCapacity).toInt())
     }
 
@@ -223,14 +236,19 @@ object ProductionScheduler {
      * Call sheet rows: day, location, scenes, shots, screen time.
      * Returned as structured rows for CSV/Markdown export by the caller.
      */
-    fun callSheetRows(schedule: Schedule, shots: List<Shot>): List<List<String>> {
+    fun callSheetRows(
+        schedule: Schedule,
+        shots: List<Shot>,
+    ): List<List<String>> {
         val byId = shots.associateBy { it.id }
         return schedule.days.map { day ->
             val dayShots = day.shotIds.mapNotNull { byId[it] }
             listOf(
                 day.day.toString(),
                 day.locations.joinToString("; "),
-                dayShots.map { it.sceneNumber }.distinct()
+                dayShots
+                    .map { it.sceneNumber }
+                    .distinct()
                     .joinToString(", "),
                 day.shotIds.size.toString(),
                 StoryboardMath.formatTimecode(day.screenSeconds),
@@ -240,10 +258,17 @@ object ProductionScheduler {
     }
 
     /** Call sheet as CSV. */
-    fun callSheetCsv(schedule: Schedule, shots: List<Shot>): String =
+    fun callSheetCsv(
+        schedule: Schedule,
+        shots: List<Shot>,
+    ): String =
         Csv.write(
             listOf(
-                "day", "locations", "scenes", "shots", "screen_time",
+                "day",
+                "locations",
+                "scenes",
+                "shots",
+                "screen_time",
                 "setup_units",
             ),
             callSheetRows(schedule, shots),
@@ -259,7 +284,8 @@ object ProductionScheduler {
             if (day.setupUnits > costs.dayCapacity) {
                 findings.add(
                     Finding(
-                        "day-over-capacity", Severity.WARNING,
+                        "day-over-capacity",
+                        Severity.WARNING,
                         "Day ${day.day} needs ${day.setupUnits} setup units, " +
                             "over the ${costs.dayCapacity} capacity",
                         0,
@@ -269,7 +295,8 @@ object ProductionScheduler {
             if (day.locations.size > 2) {
                 findings.add(
                     Finding(
-                        "many-locations-one-day", Severity.INFO,
+                        "many-locations-one-day",
+                        Severity.INFO,
                         "Day ${day.day} covers ${day.locations.size} " +
                             "locations: ${day.locations.joinToString(", ")}",
                         0,
@@ -282,7 +309,8 @@ object ProductionScheduler {
             if (last.setupUnits < costs.dayCapacity * 0.25) {
                 findings.add(
                     Finding(
-                        "tiny-last-day", Severity.INFO,
+                        "tiny-last-day",
+                        Severity.INFO,
                         "Last day uses only ${last.setupUnits} of " +
                             "${costs.dayCapacity} setup units; consider " +
                             "rebalancing",

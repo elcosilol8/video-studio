@@ -20,12 +20,19 @@ fun interface Sdf {
 }
 
 object SdfShapes {
-    fun circle(center: Vec2, radius: Double): Sdf {
+    fun circle(
+        center: Vec2,
+        radius: Double,
+    ): Sdf {
         require(radius > 0.0)
         return Sdf { point -> point.distanceTo(center) - radius }
     }
 
-    fun box(center: Vec2, halfWidth: Double, halfHeight: Double): Sdf {
+    fun box(
+        center: Vec2,
+        halfWidth: Double,
+        halfHeight: Double,
+    ): Sdf {
         require(halfWidth > 0.0 && halfHeight > 0.0)
         return Sdf { point ->
             val dx = abs(point.x - center.x) - halfWidth
@@ -36,18 +43,31 @@ object SdfShapes {
         }
     }
 
-    fun roundedBox(center: Vec2, halfWidth: Double, halfHeight: Double, cornerRadius: Double): Sdf {
+    fun roundedBox(
+        center: Vec2,
+        halfWidth: Double,
+        halfHeight: Double,
+        cornerRadius: Double,
+    ): Sdf {
         require(cornerRadius >= 0.0 && cornerRadius <= min(halfWidth, halfHeight))
         val inner = box(center, halfWidth - cornerRadius, halfHeight - cornerRadius)
         return Sdf { point -> inner.distance(point) - cornerRadius }
     }
 
-    fun ring(center: Vec2, radius: Double, thickness: Double): Sdf {
+    fun ring(
+        center: Vec2,
+        radius: Double,
+        thickness: Double,
+    ): Sdf {
         require(radius > 0.0 && thickness > 0.0)
         return Sdf { point -> abs(point.distanceTo(center) - radius) - thickness / 2 }
     }
 
-    fun segment(a: Vec2, b: Vec2, thickness: Double): Sdf {
+    fun segment(
+        a: Vec2,
+        b: Vec2,
+        thickness: Double,
+    ): Sdf {
         require(thickness > 0.0)
         return Sdf { point ->
             val pa = point - a
@@ -57,7 +77,11 @@ object SdfShapes {
         }
     }
 
-    fun ellipse(center: Vec2, radiusX: Double, radiusY: Double): Sdf {
+    fun ellipse(
+        center: Vec2,
+        radiusX: Double,
+        radiusY: Double,
+    ): Sdf {
         require(radiusX > 0.0 && radiusY > 0.0)
         return Sdf { point ->
             // Approximate SDF (iq): good enough for masks, exact on axes.
@@ -68,12 +92,27 @@ object SdfShapes {
         }
     }
 
-    fun union(a: Sdf, b: Sdf): Sdf = Sdf { point -> min(a.distance(point), b.distance(point)) }
-    fun intersect(a: Sdf, b: Sdf): Sdf = Sdf { point -> max(a.distance(point), b.distance(point)) }
-    fun subtract(a: Sdf, b: Sdf): Sdf = Sdf { point -> max(a.distance(point), -b.distance(point)) }
+    fun union(
+        a: Sdf,
+        b: Sdf,
+    ): Sdf = Sdf { point -> min(a.distance(point), b.distance(point)) }
+
+    fun intersect(
+        a: Sdf,
+        b: Sdf,
+    ): Sdf = Sdf { point -> max(a.distance(point), b.distance(point)) }
+
+    fun subtract(
+        a: Sdf,
+        b: Sdf,
+    ): Sdf = Sdf { point -> max(a.distance(point), -b.distance(point)) }
 
     /** Polynomial smooth-min: organic blend between shapes. */
-    fun smoothUnion(a: Sdf, b: Sdf, smoothness: Double): Sdf {
+    fun smoothUnion(
+        a: Sdf,
+        b: Sdf,
+        smoothness: Double,
+    ): Sdf {
         require(smoothness > 0.0)
         return Sdf { point ->
             val da = a.distance(point)
@@ -83,24 +122,41 @@ object SdfShapes {
         }
     }
 
-    fun translate(shape: Sdf, offset: Vec2): Sdf = Sdf { point -> shape.distance(point - offset) }
-    fun scale(shape: Sdf, factor: Double): Sdf {
+    fun translate(
+        shape: Sdf,
+        offset: Vec2,
+    ): Sdf = Sdf { point -> shape.distance(point - offset) }
+
+    fun scale(
+        shape: Sdf,
+        factor: Double,
+    ): Sdf {
         require(factor > 0.0)
         return Sdf { point -> shape.distance(point / factor) * factor }
     }
-    fun rotate(shape: Sdf, radians: Double): Sdf =
-        Sdf { point -> shape.distance(point.rotated(-radians)) }
 
-    fun outline(shape: Sdf, thickness: Double): Sdf =
-        Sdf { point -> abs(shape.distance(point)) - thickness / 2 }
+    fun rotate(
+        shape: Sdf,
+        radians: Double,
+    ): Sdf = Sdf { point -> shape.distance(point.rotated(-radians)) }
 
-    fun repeat(shape: Sdf, periodX: Double, periodY: Double): Sdf {
+    fun outline(
+        shape: Sdf,
+        thickness: Double,
+    ): Sdf = Sdf { point -> abs(shape.distance(point)) - thickness / 2 }
+
+    fun repeat(
+        shape: Sdf,
+        periodX: Double,
+        periodY: Double,
+    ): Sdf {
         require(periodX > 0.0 && periodY > 0.0)
         return Sdf { point ->
-            val q = Vec2(
-                ((point.x % periodX) + periodX) % periodX - periodX / 2,
-                ((point.y % periodY) + periodY) % periodY - periodY / 2,
-            )
+            val q =
+                Vec2(
+                    ((point.x % periodX) + periodX) % periodX - periodX / 2,
+                    ((point.y % periodY) + periodY) % periodY - periodY / 2,
+                )
             shape.distance(q)
         }
     }
@@ -118,16 +174,21 @@ object SdfShapes {
     ): FloatArray {
         require(width > 0 && height > 0 && worldPerPixel > 0.0)
         val mask = FloatArray(width * height)
-        for (y in 0 until height) for (x in 0 until width) {
-            val point = Vec2(origin.x + (x + 0.5) * worldPerPixel, origin.y + (y + 0.5) * worldPerPixel)
-            val distance = shape.distance(point)
-            mask[y * width + x] = (0.5 - distance / worldPerPixel).coerceIn(0.0, 1.0).toFloat()
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                val point = Vec2(origin.x + (x + 0.5) * worldPerPixel, origin.y + (y + 0.5) * worldPerPixel)
+                val distance = shape.distance(point)
+                mask[y * width + x] = (0.5 - distance / worldPerPixel).coerceIn(0.0, 1.0).toFloat()
+            }
         }
         return mask
     }
 
     /** Apply a mask to an image's alpha channel. */
-    fun applyMask(image: RgbaImage, mask: FloatArray): RgbaImage {
+    fun applyMask(
+        image: RgbaImage,
+        mask: FloatArray,
+    ): RgbaImage {
         require(mask.size == image.width * image.height)
         val out = image.copy()
         for (i in mask.indices) {
@@ -137,15 +198,23 @@ object SdfShapes {
     }
 
     /** Coverage fraction of a shape over a region, by supersampling. */
-    fun coverage(shape: Sdf, regionWidth: Double, regionHeight: Double, samplesPerAxis: Int = 64): Double {
+    fun coverage(
+        shape: Sdf,
+        regionWidth: Double,
+        regionHeight: Double,
+        samplesPerAxis: Int = 64,
+    ): Double {
         require(samplesPerAxis >= 1)
         var inside = 0
-        for (iy in 0 until samplesPerAxis) for (ix in 0 until samplesPerAxis) {
-            val point = Vec2(
-                (ix + 0.5) / samplesPerAxis * regionWidth,
-                (iy + 0.5) / samplesPerAxis * regionHeight,
-            )
-            if (shape.distance(point) <= 0.0) inside++
+        for (iy in 0 until samplesPerAxis) {
+            for (ix in 0 until samplesPerAxis) {
+                val point =
+                    Vec2(
+                        (ix + 0.5) / samplesPerAxis * regionWidth,
+                        (iy + 0.5) / samplesPerAxis * regionHeight,
+                    )
+                if (shape.distance(point) <= 0.0) inside++
+            }
         }
         return inside.toDouble() / (samplesPerAxis * samplesPerAxis)
     }

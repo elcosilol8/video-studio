@@ -1,6 +1,6 @@
 package com.rotalex.videostudio.core.engine.distributed
-import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Test
 
 class LogicalClockTest {
     @Test fun lamportTickAndObserve() {
@@ -11,6 +11,7 @@ class LogicalClockTest {
         assertEquals(11L, merged.counter)
         assertEquals(12L, clock.tick().counter)
     }
+
     @Test fun lamportOrderingAndParse() {
         assertTrue(LamportTimestamp(1L, "a") < LamportTimestamp(1L, "b"))
         assertTrue(LamportTimestamp(1L, "b") < LamportTimestamp(2L, "a"))
@@ -18,6 +19,7 @@ class LogicalClockTest {
         assertNull(LamportTimestamp.parse("nope"))
         assertNull(LamportTimestamp.parse("-1@a"))
     }
+
     @Test fun vectorClockCausality() {
         val a = VectorClock.EMPTY.tick("a").tick("a")
         val b = a.tick("b")
@@ -28,6 +30,7 @@ class LogicalClockTest {
         assertEquals(CausalRelation.CONCURRENT, a.relationTo(concurrent))
         assertTrue(a.happensBeforeOrEqual(b))
     }
+
     @Test fun vectorClockMergeAndCodec() {
         val a = VectorClock(mapOf("a" to 3L, "b" to 1L))
         val b = VectorClock(mapOf("a" to 1L, "b" to 5L, "c" to 2L))
@@ -38,6 +41,7 @@ class LogicalClockTest {
         assertEquals(VectorClock.EMPTY, VectorClock.parse(""))
         assertNull(VectorClock.parse("bad"))
     }
+
     @Test fun hlcMonotonicUnderWallRegression() {
         var wall = 1000L
         val clock = HybridLogicalClock("n1", { wall })
@@ -51,6 +55,7 @@ class LogicalClockTest {
         assertEquals(2000L, third.physicalMillis)
         assertEquals(0, third.logical)
     }
+
     @Test fun hlcObserveAndDriftRejection() {
         var wall = 1000L
         val clock = HybridLogicalClock("n1", { wall }, maxDriftMillis = 5000L)

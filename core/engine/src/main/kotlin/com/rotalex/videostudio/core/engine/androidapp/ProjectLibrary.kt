@@ -42,11 +42,12 @@ public data class VideoSummary(
     public val syncState: EntitySyncState = EntitySyncState.SYNCED,
 ) {
     public val aspectLabel: String
-        get() = when {
-            heightPx > widthPx -> "9:16"
-            widthPx > heightPx -> "16:9"
-            else -> "1:1"
-        }
+        get() =
+            when {
+                heightPx > widthPx -> "9:16"
+                widthPx > heightPx -> "16:9"
+                else -> "1:1"
+            }
     public val durationLabel: String get() = Timecode.formatShort(durationMs)
 }
 
@@ -58,16 +59,18 @@ public fun filterProjects(
     query: String,
     nowMs: EpochMs,
 ): List<ProjectSummary> {
-    val byFilter = when (filter) {
-        ProjectFilter.ALL -> projects.filter { it.isVisibleInAll }
-        ProjectFilter.RECENT -> projects.filter {
-            it.isVisibleInAll && nowMs - it.updatedAtMs <= 7L * 24 * 3600 * 1000
+    val byFilter =
+        when (filter) {
+            ProjectFilter.ALL -> projects.filter { it.isVisibleInAll }
+            ProjectFilter.RECENT ->
+                projects.filter {
+                    it.isVisibleInAll && nowMs - it.updatedAtMs <= 7L * 24 * 3600 * 1000
+                }
+            ProjectFilter.FAVORITES -> projects.filter { it.favorite && !it.trashed }
+            ProjectFilter.SHARED -> projects.filter { it.shared && !it.trashed }
+            ProjectFilter.ARCHIVED -> projects.filter { it.archived && !it.trashed }
+            ProjectFilter.TRASH -> projects.filter { it.trashed }
         }
-        ProjectFilter.FAVORITES -> projects.filter { it.favorite && !it.trashed }
-        ProjectFilter.SHARED -> projects.filter { it.shared && !it.trashed }
-        ProjectFilter.ARCHIVED -> projects.filter { it.archived && !it.trashed }
-        ProjectFilter.TRASH -> projects.filter { it.trashed }
-    }
     val trimmed = query.trim().lowercase()
     if (trimmed.isEmpty()) return byFilter
     return byFilter.filter { project ->
@@ -80,15 +83,16 @@ public fun filterProjects(
 public fun sortProjects(
     projects: List<ProjectSummary>,
     sort: ProjectSort,
-): List<ProjectSummary> = when (sort) {
-    ProjectSort.RECENTLY_UPDATED -> projects.sortedByDescending { it.updatedAtMs }
-    ProjectSort.RECENTLY_OPENED ->
-        projects.sortedByDescending { it.lastOpenedAtMs ?: it.updatedAtMs }
-    ProjectSort.TITLE_ASC -> projects.sortedBy { it.title.lowercase() }
-    ProjectSort.TITLE_DESC -> projects.sortedByDescending { it.title.lowercase() }
-    ProjectSort.OLDEST_FIRST -> projects.sortedBy { it.createdAtMs }
-    ProjectSort.LARGEST_FIRST -> projects.sortedByDescending { it.sizeBytes }
-}
+): List<ProjectSummary> =
+    when (sort) {
+        ProjectSort.RECENTLY_UPDATED -> projects.sortedByDescending { it.updatedAtMs }
+        ProjectSort.RECENTLY_OPENED ->
+            projects.sortedByDescending { it.lastOpenedAtMs ?: it.updatedAtMs }
+        ProjectSort.TITLE_ASC -> projects.sortedBy { it.title.lowercase() }
+        ProjectSort.TITLE_DESC -> projects.sortedByDescending { it.title.lowercase() }
+        ProjectSort.OLDEST_FIRST -> projects.sortedBy { it.createdAtMs }
+        ProjectSort.LARGEST_FIRST -> projects.sortedByDescending { it.sizeBytes }
+    }
 
 /** Search ranking: exact title > title prefix > title contains > tag > description. */
 public fun rankSearchResults(
@@ -97,6 +101,7 @@ public fun rankSearchResults(
 ): List<ProjectSummary> {
     val needle = query.trim().lowercase()
     if (needle.isEmpty()) return projects
+
     fun score(project: ProjectSummary): Int {
         val title = project.title.lowercase()
         return when {
@@ -112,9 +117,10 @@ public fun rankSearchResults(
     return projects
         .map { it to score(it) }
         .filter { it.second > 0 }
-        .sortedWith(compareByDescending<Pair<ProjectSummary, Int>> { it.second }
-            .thenByDescending { it.first.updatedAtMs })
-        .map { it.first }
+        .sortedWith(
+            compareByDescending<Pair<ProjectSummary, Int>> { it.second }
+                .thenByDescending { it.first.updatedAtMs },
+        ).map { it.first }
 }
 
 public enum class DateGroup { TODAY, YESTERDAY, THIS_WEEK, THIS_MONTH, OLDER }
@@ -126,13 +132,14 @@ public fun dateGroupFor(
     startOfYesterdayMs: EpochMs,
     startOfWeekMs: EpochMs,
     startOfMonthMs: EpochMs,
-): DateGroup = when {
-    atMs >= startOfTodayMs -> DateGroup.TODAY
-    atMs >= startOfYesterdayMs -> DateGroup.YESTERDAY
-    atMs >= startOfWeekMs -> DateGroup.THIS_WEEK
-    atMs >= startOfMonthMs -> DateGroup.THIS_MONTH
-    else -> DateGroup.OLDER
-}
+): DateGroup =
+    when {
+        atMs >= startOfTodayMs -> DateGroup.TODAY
+        atMs >= startOfYesterdayMs -> DateGroup.YESTERDAY
+        atMs >= startOfWeekMs -> DateGroup.THIS_WEEK
+        atMs >= startOfMonthMs -> DateGroup.THIS_MONTH
+        else -> DateGroup.OLDER
+    }
 
 public fun groupProjectsByDate(
     projects: List<ProjectSummary>,
@@ -144,11 +151,13 @@ public fun groupProjectsByDate(
     projects
         .groupBy {
             dateGroupFor(
-                it.updatedAtMs, startOfTodayMs, startOfYesterdayMs,
-                startOfWeekMs, startOfMonthMs,
+                it.updatedAtMs,
+                startOfTodayMs,
+                startOfYesterdayMs,
+                startOfWeekMs,
+                startOfMonthMs,
             )
-        }
-        .toSortedMap(compareBy { it.ordinal })
+        }.toSortedMap(compareBy { it.ordinal })
 
 /** Multi-select state for bulk actions in list screens. */
 public data class BulkSelection(
@@ -163,8 +172,7 @@ public data class BulkSelection(
         return BulkSelection(next, active = next.isNotEmpty())
     }
 
-    public fun selectAll(ids: Collection<ProjectId>): BulkSelection =
-        BulkSelection(ids.toSet(), active = ids.isNotEmpty())
+    public fun selectAll(ids: Collection<ProjectId>): BulkSelection = BulkSelection(ids.toSet(), active = ids.isNotEmpty())
 
     public fun clear(): BulkSelection = BulkSelection()
 
@@ -200,21 +208,31 @@ public object TrashPolicy {
     public const val RETENTION_MS: Long = 30L * 24 * 3600 * 1000
     public const val WARN_AFTER_MS: Long = 25L * 24 * 3600 * 1000
 
-    public fun daysLeft(trashedAtMs: EpochMs, nowMs: EpochMs): Int {
+    public fun daysLeft(
+        trashedAtMs: EpochMs,
+        nowMs: EpochMs,
+    ): Int {
         val elapsed = nowMs - trashedAtMs
         val remaining = RETENTION_MS - elapsed
         return if (remaining <= 0) 0 else (remaining / (24L * 3600 * 1000)).toInt()
     }
 
-    public fun shouldPurge(trashedAtMs: EpochMs, nowMs: EpochMs): Boolean =
-        nowMs - trashedAtMs >= RETENTION_MS
+    public fun shouldPurge(
+        trashedAtMs: EpochMs,
+        nowMs: EpochMs,
+    ): Boolean = nowMs - trashedAtMs >= RETENTION_MS
 
-    public fun shouldWarn(trashedAtMs: EpochMs, nowMs: EpochMs): Boolean =
-        nowMs - trashedAtMs >= WARN_AFTER_MS && !shouldPurge(trashedAtMs, nowMs)
+    public fun shouldWarn(
+        trashedAtMs: EpochMs,
+        nowMs: EpochMs,
+    ): Boolean = nowMs - trashedAtMs >= WARN_AFTER_MS && !shouldPurge(trashedAtMs, nowMs)
 }
 
 /** Duplicate-title handling when creating/copying projects. */
-public fun uniqueTitle(desired: String, existingTitles: Collection<String>): String {
+public fun uniqueTitle(
+    desired: String,
+    existingTitles: Collection<String>,
+): String {
     val taken = existingTitles.map { it.lowercase() }.toSet()
     if (desired.lowercase() !in taken) return desired
     var counter = 2
@@ -254,15 +272,19 @@ public fun buildHomeFeed(
     recentLimit: Int = 10,
 ): HomeFeed {
     val visible = projects.filter { it.isVisibleInAll }
-    val continueEditing = visible
-        .filter { it.lastOpenedAtMs != null }
-        .maxByOrNull { it.lastOpenedAtMs ?: 0 }
+    val continueEditing =
+        visible
+            .filter { it.lastOpenedAtMs != null }
+            .maxByOrNull { it.lastOpenedAtMs ?: 0 }
     return HomeFeed(
         continueEditing = continueEditing,
-        recentProjects = sortProjects(visible, ProjectSort.RECENTLY_UPDATED)
-            .take(recentLimit),
-        favoriteProjects = visible.filter { it.favorite }
-            .sortedByDescending { it.updatedAtMs },
+        recentProjects =
+            sortProjects(visible, ProjectSort.RECENTLY_UPDATED)
+                .take(recentLimit),
+        favoriteProjects =
+            visible
+                .filter { it.favorite }
+                .sortedByDescending { it.updatedAtMs },
         activeRenderCount = renderQueue.activeJobs.size,
         pendingSyncCount = sync.outbox.pendingCount,
         quotaWarnings = quota?.nearLimit() ?: emptyList(),

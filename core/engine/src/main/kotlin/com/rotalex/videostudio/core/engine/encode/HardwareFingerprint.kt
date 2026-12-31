@@ -32,23 +32,27 @@ public data class MachineDescription(
         require(logicalCores >= physicalCores) { "logicalCores below physicalCores" }
         require(totalMemoryBytes >= 0L) { "totalMemoryBytes must not be negative" }
     }
+
     /** Core-count bucket: small / medium / large / huge. */
     public val coreBucket: String
-        get() = when {
-            physicalCores <= 4 -> "small"
-            physicalCores <= 8 -> "medium"
-            physicalCores <= 16 -> "large"
-            else -> "huge"
-        }
+        get() =
+            when {
+                physicalCores <= 4 -> "small"
+                physicalCores <= 8 -> "medium"
+                physicalCores <= 16 -> "large"
+                else -> "huge"
+            }
+
     /** Memory bucket in whole GiB, capped so tiny differences do not split calibrations. */
     public val memoryBucketGiB: Long
-        get() = when {
-            totalMemoryBytes == 0L -> 0L
-            totalMemoryBytes <= 8L * 1073741824L -> 8L
-            totalMemoryBytes <= 16L * 1073741824L -> 16L
-            totalMemoryBytes <= 32L * 1073741824L -> 32L
-            else -> 64L
-        }
+        get() =
+            when {
+                totalMemoryBytes == 0L -> 0L
+                totalMemoryBytes <= 8L * 1073741824L -> 8L
+                totalMemoryBytes <= 16L * 1073741824L -> 16L
+                totalMemoryBytes <= 32L * 1073741824L -> 32L
+                else -> 64L
+            }
 }
 
 /** Fingerprint derivation and calibration keying. */
@@ -83,19 +87,26 @@ public object HardwareFingerprint {
      * core bucket. CPU model may differ; measured factors transfer within
      * the class, which is the point of bucketing.
      */
-    public fun calibrationCompatible(a: MachineDescription, b: MachineDescription): Boolean =
-        a.simd == b.simd && a.coreBucket == b.coreBucket && a.hardwareEncoder == b.hardwareEncoder
+    public fun calibrationCompatible(
+        a: MachineDescription,
+        b: MachineDescription,
+    ): Boolean = a.simd == b.simd && a.coreBucket == b.coreBucket && a.hardwareEncoder == b.hardwareEncoder
 
     /** Suggested encoder thread count: physical cores, capped for memory. */
-    public fun suggestedThreads(machine: MachineDescription, width: Int, height: Int): Int {
+    public fun suggestedThreads(
+        machine: MachineDescription,
+        width: Int,
+        height: Int,
+    ): Int {
         require(width > 0 && height > 0) { "dimensions must be positive" }
         val pixels = width.toLong() * height.toLong()
-        val byResolution = when {
-            pixels <= 640L * 360L -> 4
-            pixels <= 1280L * 720L -> 8
-            pixels <= 1920L * 1080L -> 16
-            else -> 32
-        }
+        val byResolution =
+            when {
+                pixels <= 640L * 360L -> 4
+                pixels <= 1280L * 720L -> 8
+                pixels <= 1920L * 1080L -> 16
+                else -> 32
+            }
         return minOf(machine.physicalCores, byResolution).coerceAtLeast(1)
     }
 }
@@ -115,13 +126,18 @@ public data class SpeedCalibration(
         require(framesPerSecond > 0.0) { "framesPerSecond must be positive" }
         require(sampleFrames > 0L) { "sampleFrames must be positive" }
     }
+
     /** Seconds to encode [frames] at the calibrated rate. */
     public fun secondsFor(frames: Long): Double {
         require(frames >= 0L) { "frames must not be negative" }
         return frames / framesPerSecond
     }
+
     /** Calibration scaled to another resolution by pixel ratio. */
-    public fun scaledTo(newWidth: Int, newHeight: Int): SpeedCalibration {
+    public fun scaledTo(
+        newWidth: Int,
+        newHeight: Int,
+    ): SpeedCalibration {
         require(newWidth > 0 && newHeight > 0) { "dimensions must be positive" }
         val ratio = (width.toLong() * height) / (newWidth.toLong() * newHeight).toDouble()
         return copy(width = newWidth, height = newHeight, framesPerSecond = framesPerSecond * ratio)

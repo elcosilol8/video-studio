@@ -30,8 +30,7 @@ public data class Rect(
     public val centerY: Int get() = y + height / 2
 
     /** True when this rect lies fully inside [other], edges inclusive. */
-    public fun isInside(other: Rect): Boolean =
-        x >= other.x && y >= other.y && right <= other.right && bottom <= other.bottom
+    public fun isInside(other: Rect): Boolean = x >= other.x && y >= other.y && right <= other.right && bottom <= other.bottom
 
     /** Intersection area in square pixels; zero when the rects do not overlap. */
     public fun overlapArea(other: Rect): Int {
@@ -42,28 +41,34 @@ public data class Rect(
 
     /** Moves the rect the minimum amount so it fits inside [bounds] when it can. */
     public fun clampedInside(bounds: Rect): Rect {
-        val newX = when {
-            width >= bounds.width -> bounds.x
-            x < bounds.x -> bounds.x
-            right > bounds.right -> bounds.right - width
-            else -> x
-        }
-        val newY = when {
-            height >= bounds.height -> bounds.y
-            y < bounds.y -> bounds.y
-            bottom > bounds.bottom -> bounds.bottom - height
-            else -> y
-        }
+        val newX =
+            when {
+                width >= bounds.width -> bounds.x
+                x < bounds.x -> bounds.x
+                right > bounds.right -> bounds.right - width
+                else -> x
+            }
+        val newY =
+            when {
+                height >= bounds.height -> bounds.y
+                y < bounds.y -> bounds.y
+                bottom > bounds.bottom -> bounds.bottom - height
+                else -> y
+            }
         return copy(x = newX, y = newY)
     }
 
     /** Scales position and size by independent axis factors, rounding to pixels. */
-    public fun scaled(scaleX: Double, scaleY: Double): Rect = Rect(
-        x = (x * scaleX).toInt(),
-        y = (y * scaleY).toInt(),
-        width = (width * scaleX).toInt(),
-        height = (height * scaleY).toInt(),
-    )
+    public fun scaled(
+        scaleX: Double,
+        scaleY: Double,
+    ): Rect =
+        Rect(
+            x = (x * scaleX).toInt(),
+            y = (y * scaleY).toInt(),
+            width = (width * scaleX).toInt(),
+            height = (height * scaleY).toInt(),
+        )
 }
 
 /**
@@ -87,12 +92,13 @@ public data class CanvasSpec(
     }
 
     /** The rectangle content may occupy without colliding with platform UI. */
-    public fun safeRect(): Rect = Rect(
-        x = safeLeftPx,
-        y = safeTopPx,
-        width = width - safeLeftPx - safeRightPx,
-        height = height - safeTopPx - safeBottomPx,
-    )
+    public fun safeRect(): Rect =
+        Rect(
+            x = safeLeftPx,
+            y = safeTopPx,
+            width = width - safeLeftPx - safeRightPx,
+            height = height - safeTopPx - safeBottomPx,
+        )
 
     public companion object {
         public val VERTICAL_9_16: CanvasSpec = CanvasSpec()
@@ -126,23 +132,29 @@ public data class Palette(
     public val colors: List<PaletteColor>,
 ) {
     public fun byRole(role: ColorRole): List<PaletteColor> = colors.filter { it.role == role }
+
     public fun background(): PaletteColor? = byRole(ColorRole.BACKGROUND).firstOrNull()
+
     public fun ink(): PaletteColor? = byRole(ColorRole.INK).firstOrNull()
+
     public fun accents(): List<PaletteColor> = byRole(ColorRole.ACCENT)
+
     public fun neutrals(): List<PaletteColor> = byRole(ColorRole.NEUTRAL)
+
     public fun extras(): List<PaletteColor> = byRole(ColorRole.EXTRA)
 
     /** Saturated colors that are neither background nor ink: accent candidates. */
-    public fun saturatedNonGround(): List<PaletteColor> = colors.filter {
-        it.role != ColorRole.BACKGROUND && it.role != ColorRole.INK && !it.color.isNeutral()
-    }
+    public fun saturatedNonGround(): List<PaletteColor> =
+        colors.filter {
+            it.role != ColorRole.BACKGROUND && it.role != ColorRole.INK && !it.color.isNeutral()
+        }
 
-    public fun colorNamed(name: String): PaletteColor? =
-        colors.firstOrNull { it.name.equals(name, ignoreCase = true) }
+    public fun colorNamed(name: String): PaletteColor? = colors.firstOrNull { it.name.equals(name, ignoreCase = true) }
 
-    public fun withColor(replacement: PaletteColor): Palette = Palette(
-        colors.map { if (it.name.equals(replacement.name, ignoreCase = true)) replacement else it },
-    )
+    public fun withColor(replacement: PaletteColor): Palette =
+        Palette(
+            colors.map { if (it.name.equals(replacement.name, ignoreCase = true)) replacement else it },
+        )
 
     public companion object {
         /** Builds the canonical background/ink/accent palette with derived neutrals. */
@@ -152,10 +164,11 @@ public data class Palette(
             accent: RgbColor,
             neutralSteps: Int = 3,
         ): Palette {
-            val neutrals = (1..neutralSteps).map { step ->
-                val fraction = step.toDouble() / (neutralSteps + 1)
-                PaletteColor("neutral-$step", background.blend(ink, fraction).asNeutral(), ColorRole.NEUTRAL)
-            }
+            val neutrals =
+                (1..neutralSteps).map { step ->
+                    val fraction = step.toDouble() / (neutralSteps + 1)
+                    PaletteColor("neutral-$step", background.blend(ink, fraction).asNeutral(), ColorRole.NEUTRAL)
+                }
             return Palette(
                 listOf(
                     PaletteColor("background", background, ColorRole.BACKGROUND),
@@ -270,12 +283,10 @@ public data class ContainerNode(
     }
 
     /** All nodes in this subtree, depth-first, including this node. */
-    public fun flatten(): List<ContainerNode> =
-        listOf(this) + children.flatMap { it.flatten() }
+    public fun flatten(): List<ContainerNode> = listOf(this) + children.flatMap { it.flatten() }
 
     /** Nodes of the given kind anywhere in the subtree. */
-    public fun findAll(kind: ContainerKind): List<ContainerNode> =
-        flatten().filter { it.kind == kind }
+    public fun findAll(kind: ContainerKind): List<ContainerNode> = flatten().filter { it.kind == kind }
 
     /** True when any card in the subtree contains another card at any depth. */
     public fun hasNestedCards(): Boolean = maxCardDepth() > 1
@@ -349,8 +360,8 @@ public data class MotionSpec(
     }
 
     public fun overshooting(): List<EasingUse> = easings.filter { it.kind.isOvershooting }
-    public fun undeclaredOvershooting(): List<EasingUse> =
-        overshooting().filter { !it.declaredInRecipe }
+
+    public fun undeclaredOvershooting(): List<EasingUse> = overshooting().filter { !it.declaredInRecipe }
 }
 
 /** Background treatments; grid kinds are judged by rule D-14. */
@@ -430,6 +441,7 @@ public data class Scene(
     }
 
     public fun textsByRole(role: TextRole): List<TextElement> = texts.filter { it.role == role }
+
     public fun textById(id: String): TextElement? = texts.firstOrNull { it.id == id }
 
     /** Effective palette: scene override wins over the video palette. */
@@ -442,8 +454,15 @@ public data class Scene(
 /** Scope a waiver applies to: whole video, one scene, or one element. */
 public sealed interface WaiverScope {
     public data object Video : WaiverScope
-    public data class SceneScope(public val sceneId: String) : WaiverScope
-    public data class ElementScope(public val sceneId: String, public val elementId: String) : WaiverScope
+
+    public data class SceneScope(
+        public val sceneId: String,
+    ) : WaiverScope
+
+    public data class ElementScope(
+        public val sceneId: String,
+        public val elementId: String,
+    ) : WaiverScope
 }
 
 /**
@@ -479,15 +498,14 @@ public data class VideoDesign(
     }
 
     public val totalDurationMs: Int get() = scenes.sumOf { it.durationMs }
+
     public fun sceneById(id: String): Scene? = scenes.firstOrNull { it.id == id }
 
     /** Replaces one scene by id; unknown ids return the design unchanged. */
-    public fun withScene(replacement: Scene): VideoDesign =
-        copy(scenes = scenes.map { if (it.id == replacement.id) replacement else it })
+    public fun withScene(replacement: Scene): VideoDesign = copy(scenes = scenes.map { if (it.id == replacement.id) replacement else it })
 
     /** Maps every scene, preserving order and identity fields. */
-    public fun mapScenes(transform: (Scene) -> Scene): VideoDesign =
-        copy(scenes = scenes.map(transform))
+    public fun mapScenes(transform: (Scene) -> Scene): VideoDesign = copy(scenes = scenes.map(transform))
 }
 
 /**
@@ -499,13 +517,23 @@ public fun validateDesign(design: VideoDesign): List<String> {
     val problems = mutableListOf<String>()
     if (design.scenes.isEmpty()) problems += "design declares no scenes"
     val sceneIds = design.scenes.map { it.id }
-    val duplicateScenes = sceneIds.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
+    val duplicateScenes =
+        sceneIds
+            .groupingBy { it }
+            .eachCount()
+            .filterValues { it > 1 }
+            .keys
     if (duplicateScenes.isNotEmpty()) {
         problems += "duplicate scene ids: ${duplicateScenes.sorted().joinToString(", ")}"
     }
     for (scene in design.scenes) {
         val textIds = scene.texts.map { it.id }
-        val duplicateTexts = textIds.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
+        val duplicateTexts =
+            textIds
+                .groupingBy { it }
+                .eachCount()
+                .filterValues { it > 1 }
+                .keys
         if (duplicateTexts.isNotEmpty()) {
             problems += "scene '${scene.id}' has duplicate text ids: ${duplicateTexts.sorted().joinToString(", ")}"
         }

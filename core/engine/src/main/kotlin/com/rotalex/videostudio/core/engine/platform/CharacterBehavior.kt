@@ -1,6 +1,5 @@
 package com.rotalex.videostudio.core.engine.platform
 
-
 import kotlin.math.exp
 
 /**
@@ -25,25 +24,38 @@ public data class EmotionState(
         platformRequire(dominance in -1.0..1.0, "emotion.range", "dominance out of -1..1")
     }
 
-    public fun lerpTo(other: EmotionState, t: Double): EmotionState = EmotionState(
-        lerp(pleasure, other.pleasure, t),
-        lerp(arousal, other.arousal, t),
-        lerp(dominance, other.dominance, t),
-    )
+    public fun lerpTo(
+        other: EmotionState,
+        t: Double,
+    ): EmotionState =
+        EmotionState(
+            lerp(pleasure, other.pleasure, t),
+            lerp(arousal, other.arousal, t),
+            lerp(dominance, other.dominance, t),
+        )
 
     /** Moves toward [target] with exponential decay; [rate] is per second. */
-    public fun decayToward(target: EmotionState, rate: Double, dtSeconds: Double): EmotionState {
+    public fun decayToward(
+        target: EmotionState,
+        rate: Double,
+        dtSeconds: Double,
+    ): EmotionState {
         platformRequire(rate >= 0 && dtSeconds >= 0, "emotion.decay", "rate/dt must not be negative")
         val t = 1.0 - exp(-rate * dtSeconds)
         return lerpTo(target, t)
     }
 
     /** Adds an impulse, clamped to the cube. */
-    public fun impulse(dPleasure: Double, dArousal: Double, dDominance: Double): EmotionState = EmotionState(
-        clampDouble(pleasure + dPleasure, -1.0, 1.0),
-        clampDouble(arousal + dArousal, -1.0, 1.0),
-        clampDouble(dominance + dDominance, -1.0, 1.0),
-    )
+    public fun impulse(
+        dPleasure: Double,
+        dArousal: Double,
+        dDominance: Double,
+    ): EmotionState =
+        EmotionState(
+            clampDouble(pleasure + dPleasure, -1.0, 1.0),
+            clampDouble(arousal + dArousal, -1.0, 1.0),
+            clampDouble(dominance + dDominance, -1.0, 1.0),
+        )
 
     public fun distanceTo(other: EmotionState): Double {
         val dp = pleasure - other.pleasure
@@ -110,14 +122,33 @@ public class EmotionTrack(
 
 /** What the character is doing at the behavior level. */
 public enum class BehaviorState {
-    IDLE, LISTENING, SPEAKING, EXPLAINING, POINTING, THINKING,
-    CELEBRATING, APOLOGIZING, WAITING, REACTING, WALKING, SITTING,
+    IDLE,
+    LISTENING,
+    SPEAKING,
+    EXPLAINING,
+    POINTING,
+    THINKING,
+    CELEBRATING,
+    APOLOGIZING,
+    WAITING,
+    REACTING,
+    WALKING,
+    SITTING,
 }
 
 /** Events that drive behavior transitions. */
 public enum class BehaviorEvent {
-    SPEECH_START, SPEECH_END, QUESTION_ASKED, ANSWER_READY, POINT_AT_CONTENT,
-    SUCCESS, FAILURE, USER_IDLE, USER_RETURNED, THINK_REQUESTED, RESET,
+    SPEECH_START,
+    SPEECH_END,
+    QUESTION_ASKED,
+    ANSWER_READY,
+    POINT_AT_CONTENT,
+    SUCCESS,
+    FAILURE,
+    USER_IDLE,
+    USER_RETURNED,
+    THINK_REQUESTED,
+    RESET,
 }
 
 /** One allowed transition with its guard description. */
@@ -130,8 +161,15 @@ public data class BehaviorTransition(
 
 /** Outcome of attempting a transition. */
 public sealed interface TransitionOutcome {
-    public data class Moved(public val from: BehaviorState, public val to: BehaviorState) : TransitionOutcome
-    public data class Stayed(public val state: BehaviorState, public val reason: String) : TransitionOutcome
+    public data class Moved(
+        public val from: BehaviorState,
+        public val to: BehaviorState,
+    ) : TransitionOutcome
+
+    public data class Stayed(
+        public val state: BehaviorState,
+        public val reason: String,
+    ) : TransitionOutcome
 }
 
 /**
@@ -157,12 +195,16 @@ public class BehaviorMachine(
 
     public fun dwellSeconds(nowSeconds: Double): Double = maxOf(0.0, nowSeconds - enteredAtSeconds)
 
-    public fun fire(event: BehaviorEvent, nowSeconds: Double): TransitionOutcome {
+    public fun fire(
+        event: BehaviorEvent,
+        nowSeconds: Double,
+    ): TransitionOutcome {
         if (event == BehaviorEvent.RESET) {
             return moveTo(BehaviorState.IDLE, nowSeconds)
         }
-        val transition = transitions.firstOrNull { it.from == state && it.event == event }
-            ?: return TransitionOutcome.Stayed(state, "no transition from $state on $event")
+        val transition =
+            transitions.firstOrNull { it.from == state && it.event == event }
+                ?: return TransitionOutcome.Stayed(state, "no transition from $state on $event")
         if (dwellSeconds(nowSeconds) < transition.minDwellSeconds) {
             return TransitionOutcome.Stayed(
                 state,
@@ -172,7 +214,10 @@ public class BehaviorMachine(
         return moveTo(transition.to, nowSeconds)
     }
 
-    private fun moveTo(target: BehaviorState, nowSeconds: Double): TransitionOutcome {
+    private fun moveTo(
+        target: BehaviorState,
+        nowSeconds: Double,
+    ): TransitionOutcome {
         val from = state
         state = target
         enteredAtSeconds = nowSeconds
@@ -196,7 +241,14 @@ public class BehaviorMachine(
 
 /** Gesture category; the director picks by intent, behavior by category. */
 public enum class GestureCategory {
-    GREETING, EMPHASIS, DEICTIC, ICONIC, BEAT, EMOTIONAL, IDLE, TRANSITION,
+    GREETING,
+    EMPHASIS,
+    DEICTIC,
+    ICONIC,
+    BEAT,
+    EMOTIONAL,
+    IDLE,
+    TRANSITION,
 }
 
 /**
@@ -225,16 +277,19 @@ public data class Gesture(
     /** Builds the animation clip for this gesture at [energyScale]. */
     public fun toClip(energyScale: Double = 1.0): AnimationClip {
         val scale = clampDouble(amplitude * energyScale, 0.0, 2.0)
-        val keyframes = poseKeyframes.map { (fraction, angles) ->
-            val scaled = angles.mapValues { (_, angle) -> angle * scale }
-            Keyframe(fraction * durationSeconds, Pose(scaled), Easing.EASE_IN_OUT)
-        }
+        val keyframes =
+            poseKeyframes.map { (fraction, angles) ->
+                val scaled = angles.mapValues { (_, angle) -> angle * scale }
+                Keyframe(fraction * durationSeconds, Pose(scaled), Easing.EASE_IN_OUT)
+            }
         return AnimationClip(id, keyframes, ClipLoopMode.ONCE)
     }
 
     /** Pose at a local time within the gesture. */
-    public fun poseAt(localSeconds: Double, energyScale: Double = 1.0): Pose =
-        toClip(energyScale).sample(localSeconds)
+    public fun poseAt(
+        localSeconds: Double,
+        energyScale: Double = 1.0,
+    ): Pose = toClip(energyScale).sample(localSeconds)
 }
 
 /** A gesture placed on the scene timeline. */
@@ -244,6 +299,7 @@ public data class GestureEvent(
     public val energyScale: Double = 1.0,
 ) {
     public val endSeconds: Double get() = startSeconds + gesture.durationSeconds
+
     public fun contains(timeSeconds: Double): Boolean = timeSeconds in startSeconds..<endSeconds
 }
 
@@ -275,8 +331,7 @@ public class GestureTimeline {
     }
 
     /** Gesture active at [timeSeconds], if any. */
-    public fun activeAt(timeSeconds: Double): GestureEvent? =
-        events.firstOrNull { it.contains(timeSeconds) }
+    public fun activeAt(timeSeconds: Double): GestureEvent? = events.firstOrNull { it.contains(timeSeconds) }
 
     /** Pose contributed by gestures at [timeSeconds]; null means rest/idle. */
     public fun poseAt(timeSeconds: Double): Pose? {
@@ -302,10 +357,11 @@ public fun pickGesture(
     val candidates = Gestures.byCategory(category).filter { it.id !in excludeIds }
     if (candidates.isEmpty()) return null
     val energy = emotion.energy()
-    val weights = candidates.map { gesture ->
-        val distance = kotlin.math.abs(gesture.energy - energy)
-        1.0 / (0.15 + distance)
-    }
+    val weights =
+        candidates.map { gesture ->
+            val distance = kotlin.math.abs(gesture.energy - energy)
+            1.0 / (0.15 + distance)
+        }
     return random.pickWeighted(candidates, weights)
 }
 
@@ -328,7 +384,10 @@ public class IdleScheduler(
      * Plans idle gestures inside [speechGaps] (start to end seconds).
      * Returns gesture events that fit entirely inside a gap.
      */
-    public fun plan(speechGaps: List<Pair<Double, Double>>, emotion: EmotionState): List<GestureEvent> {
+    public fun plan(
+        speechGaps: List<Pair<Double, Double>>,
+        emotion: EmotionState,
+    ): List<GestureEvent> {
         val planned = ArrayList<GestureEvent>()
         var lastEnd = Double.NEGATIVE_INFINITY
         for ((gapStart, gapEnd) in speechGaps.sortedBy { it.first }) {
@@ -390,715 +449,770 @@ public fun scheduleBeatGestures(
 
 /** Default behavior transitions shipped with the character. */
 public object DefaultBehaviorTransitions {
-    public val all: List<BehaviorTransition> = listOf(
-        BehaviorTransition(
-            from = BehaviorState.IDLE,
-            event = BehaviorEvent.SPEECH_START,
-            to = BehaviorState.SPEAKING,
-            minDwellSeconds = 0.0,
-        ),
-        BehaviorTransition(
-            from = BehaviorState.IDLE,
-            event = BehaviorEvent.THINK_REQUESTED,
-            to = BehaviorState.THINKING,
-            minDwellSeconds = 0.0,
-        ),
-        BehaviorTransition(
-            from = BehaviorState.IDLE,
-            event = BehaviorEvent.QUESTION_ASKED,
-            to = BehaviorState.LISTENING,
-            minDwellSeconds = 0.0,
-        ),
-        BehaviorTransition(
-            from = BehaviorState.IDLE,
-            event = BehaviorEvent.POINT_AT_CONTENT,
-            to = BehaviorState.POINTING,
-            minDwellSeconds = 0.0,
-        ),
-        BehaviorTransition(
-            from = BehaviorState.SPEAKING,
-            event = BehaviorEvent.SPEECH_END,
-            to = BehaviorState.IDLE,
-            minDwellSeconds = 0.4,
-        ),
-        BehaviorTransition(
-            from = BehaviorState.SPEAKING,
-            event = BehaviorEvent.POINT_AT_CONTENT,
-            to = BehaviorState.POINTING,
-            minDwellSeconds = 0.3,
-        ),
-        BehaviorTransition(
-            from = BehaviorState.SPEAKING,
-            event = BehaviorEvent.SUCCESS,
-            to = BehaviorState.CELEBRATING,
-            minDwellSeconds = 0.3,
-        ),
-        BehaviorTransition(
-            from = BehaviorState.SPEAKING,
-            event = BehaviorEvent.FAILURE,
-            to = BehaviorState.APOLOGIZING,
-            minDwellSeconds = 0.3,
-        ),
-        BehaviorTransition(
-            from = BehaviorState.EXPLAINING,
-            event = BehaviorEvent.SPEECH_END,
-            to = BehaviorState.IDLE,
-            minDwellSeconds = 0.4,
-        ),
-        BehaviorTransition(
-            from = BehaviorState.EXPLAINING,
-            event = BehaviorEvent.POINT_AT_CONTENT,
-            to = BehaviorState.POINTING,
-            minDwellSeconds = 0.3,
-        ),
-        BehaviorTransition(
-            from = BehaviorState.POINTING,
-            event = BehaviorEvent.SPEECH_END,
-            to = BehaviorState.IDLE,
-            minDwellSeconds = 0.5,
-        ),
-        BehaviorTransition(
-            from = BehaviorState.POINTING,
-            event = BehaviorEvent.SPEECH_START,
-            to = BehaviorState.EXPLAINING,
-            minDwellSeconds = 0.4,
-        ),
-        BehaviorTransition(
-            from = BehaviorState.LISTENING,
-            event = BehaviorEvent.ANSWER_READY,
-            to = BehaviorState.SPEAKING,
-            minDwellSeconds = 0.2,
-        ),
-        BehaviorTransition(
-            from = BehaviorState.LISTENING,
-            event = BehaviorEvent.THINK_REQUESTED,
-            to = BehaviorState.THINKING,
-            minDwellSeconds = 0.2,
-        ),
-        BehaviorTransition(
-            from = BehaviorState.THINKING,
-            event = BehaviorEvent.ANSWER_READY,
-            to = BehaviorState.EXPLAINING,
-            minDwellSeconds = 0.8,
-        ),
-        BehaviorTransition(
-            from = BehaviorState.THINKING,
-            event = BehaviorEvent.SPEECH_START,
-            to = BehaviorState.SPEAKING,
-            minDwellSeconds = 0.5,
-        ),
-        BehaviorTransition(
-            from = BehaviorState.CELEBRATING,
-            event = BehaviorEvent.SPEECH_END,
-            to = BehaviorState.IDLE,
-            minDwellSeconds = 1.2,
-        ),
-        BehaviorTransition(
-            from = BehaviorState.APOLOGIZING,
-            event = BehaviorEvent.SPEECH_END,
-            to = BehaviorState.IDLE,
-            minDwellSeconds = 1.0,
-        ),
-        BehaviorTransition(
-            from = BehaviorState.WAITING,
-            event = BehaviorEvent.USER_RETURNED,
-            to = BehaviorState.IDLE,
-            minDwellSeconds = 0.0,
-        ),
-        BehaviorTransition(
-            from = BehaviorState.IDLE,
-            event = BehaviorEvent.USER_IDLE,
-            to = BehaviorState.WAITING,
-            minDwellSeconds = 5.0,
-        ),
-        BehaviorTransition(
-            from = BehaviorState.SPEAKING,
-            event = BehaviorEvent.USER_IDLE,
-            to = BehaviorState.WAITING,
-            minDwellSeconds = 3.0,
-        ),
-        BehaviorTransition(
-            from = BehaviorState.REACTING,
-            event = BehaviorEvent.SPEECH_END,
-            to = BehaviorState.IDLE,
-            minDwellSeconds = 0.6,
-        ),
-        BehaviorTransition(
-            from = BehaviorState.IDLE,
-            event = BehaviorEvent.SUCCESS,
-            to = BehaviorState.CELEBRATING,
-            minDwellSeconds = 0.0,
-        ),
-        BehaviorTransition(
-            from = BehaviorState.IDLE,
-            event = BehaviorEvent.FAILURE,
-            to = BehaviorState.REACTING,
-            minDwellSeconds = 0.0,
-        ),
-        BehaviorTransition(
-            from = BehaviorState.SITTING,
-            event = BehaviorEvent.SPEECH_START,
-            to = BehaviorState.SPEAKING,
-            minDwellSeconds = 0.3,
-        ),
-        BehaviorTransition(
-            from = BehaviorState.WALKING,
-            event = BehaviorEvent.SPEECH_END,
-            to = BehaviorState.IDLE,
-            minDwellSeconds = 0.5,
-        ),
-    )
+    public val all: List<BehaviorTransition> =
+        listOf(
+            BehaviorTransition(
+                from = BehaviorState.IDLE,
+                event = BehaviorEvent.SPEECH_START,
+                to = BehaviorState.SPEAKING,
+                minDwellSeconds = 0.0,
+            ),
+            BehaviorTransition(
+                from = BehaviorState.IDLE,
+                event = BehaviorEvent.THINK_REQUESTED,
+                to = BehaviorState.THINKING,
+                minDwellSeconds = 0.0,
+            ),
+            BehaviorTransition(
+                from = BehaviorState.IDLE,
+                event = BehaviorEvent.QUESTION_ASKED,
+                to = BehaviorState.LISTENING,
+                minDwellSeconds = 0.0,
+            ),
+            BehaviorTransition(
+                from = BehaviorState.IDLE,
+                event = BehaviorEvent.POINT_AT_CONTENT,
+                to = BehaviorState.POINTING,
+                minDwellSeconds = 0.0,
+            ),
+            BehaviorTransition(
+                from = BehaviorState.SPEAKING,
+                event = BehaviorEvent.SPEECH_END,
+                to = BehaviorState.IDLE,
+                minDwellSeconds = 0.4,
+            ),
+            BehaviorTransition(
+                from = BehaviorState.SPEAKING,
+                event = BehaviorEvent.POINT_AT_CONTENT,
+                to = BehaviorState.POINTING,
+                minDwellSeconds = 0.3,
+            ),
+            BehaviorTransition(
+                from = BehaviorState.SPEAKING,
+                event = BehaviorEvent.SUCCESS,
+                to = BehaviorState.CELEBRATING,
+                minDwellSeconds = 0.3,
+            ),
+            BehaviorTransition(
+                from = BehaviorState.SPEAKING,
+                event = BehaviorEvent.FAILURE,
+                to = BehaviorState.APOLOGIZING,
+                minDwellSeconds = 0.3,
+            ),
+            BehaviorTransition(
+                from = BehaviorState.EXPLAINING,
+                event = BehaviorEvent.SPEECH_END,
+                to = BehaviorState.IDLE,
+                minDwellSeconds = 0.4,
+            ),
+            BehaviorTransition(
+                from = BehaviorState.EXPLAINING,
+                event = BehaviorEvent.POINT_AT_CONTENT,
+                to = BehaviorState.POINTING,
+                minDwellSeconds = 0.3,
+            ),
+            BehaviorTransition(
+                from = BehaviorState.POINTING,
+                event = BehaviorEvent.SPEECH_END,
+                to = BehaviorState.IDLE,
+                minDwellSeconds = 0.5,
+            ),
+            BehaviorTransition(
+                from = BehaviorState.POINTING,
+                event = BehaviorEvent.SPEECH_START,
+                to = BehaviorState.EXPLAINING,
+                minDwellSeconds = 0.4,
+            ),
+            BehaviorTransition(
+                from = BehaviorState.LISTENING,
+                event = BehaviorEvent.ANSWER_READY,
+                to = BehaviorState.SPEAKING,
+                minDwellSeconds = 0.2,
+            ),
+            BehaviorTransition(
+                from = BehaviorState.LISTENING,
+                event = BehaviorEvent.THINK_REQUESTED,
+                to = BehaviorState.THINKING,
+                minDwellSeconds = 0.2,
+            ),
+            BehaviorTransition(
+                from = BehaviorState.THINKING,
+                event = BehaviorEvent.ANSWER_READY,
+                to = BehaviorState.EXPLAINING,
+                minDwellSeconds = 0.8,
+            ),
+            BehaviorTransition(
+                from = BehaviorState.THINKING,
+                event = BehaviorEvent.SPEECH_START,
+                to = BehaviorState.SPEAKING,
+                minDwellSeconds = 0.5,
+            ),
+            BehaviorTransition(
+                from = BehaviorState.CELEBRATING,
+                event = BehaviorEvent.SPEECH_END,
+                to = BehaviorState.IDLE,
+                minDwellSeconds = 1.2,
+            ),
+            BehaviorTransition(
+                from = BehaviorState.APOLOGIZING,
+                event = BehaviorEvent.SPEECH_END,
+                to = BehaviorState.IDLE,
+                minDwellSeconds = 1.0,
+            ),
+            BehaviorTransition(
+                from = BehaviorState.WAITING,
+                event = BehaviorEvent.USER_RETURNED,
+                to = BehaviorState.IDLE,
+                minDwellSeconds = 0.0,
+            ),
+            BehaviorTransition(
+                from = BehaviorState.IDLE,
+                event = BehaviorEvent.USER_IDLE,
+                to = BehaviorState.WAITING,
+                minDwellSeconds = 5.0,
+            ),
+            BehaviorTransition(
+                from = BehaviorState.SPEAKING,
+                event = BehaviorEvent.USER_IDLE,
+                to = BehaviorState.WAITING,
+                minDwellSeconds = 3.0,
+            ),
+            BehaviorTransition(
+                from = BehaviorState.REACTING,
+                event = BehaviorEvent.SPEECH_END,
+                to = BehaviorState.IDLE,
+                minDwellSeconds = 0.6,
+            ),
+            BehaviorTransition(
+                from = BehaviorState.IDLE,
+                event = BehaviorEvent.SUCCESS,
+                to = BehaviorState.CELEBRATING,
+                minDwellSeconds = 0.0,
+            ),
+            BehaviorTransition(
+                from = BehaviorState.IDLE,
+                event = BehaviorEvent.FAILURE,
+                to = BehaviorState.REACTING,
+                minDwellSeconds = 0.0,
+            ),
+            BehaviorTransition(
+                from = BehaviorState.SITTING,
+                event = BehaviorEvent.SPEECH_START,
+                to = BehaviorState.SPEAKING,
+                minDwellSeconds = 0.3,
+            ),
+            BehaviorTransition(
+                from = BehaviorState.WALKING,
+                event = BehaviorEvent.SPEECH_END,
+                to = BehaviorState.IDLE,
+                minDwellSeconds = 0.5,
+            ),
+        )
 }
 
 /** Gesture library. Keyframe angles are offsets in degrees from rest. */
 public object Gestures {
-    public val all: List<Gesture> = listOf(
-        Gesture(
-            id = "wave-hello",
-            category = GestureCategory.GREETING,
-            durationSeconds = 1.2,
-            amplitude = 1.0,
-            energy = 0.7,
-            poseKeyframes = listOf(
-                0.0 to mapOf(),
-                0.35 to mapOf("upper-arm-right" to 55.0, "forearm-right" to 75.0),
-                0.6 to mapOf("upper-arm-right" to 65.0, "forearm-right" to 45.0),
-                1.0 to mapOf(),
+    public val all: List<Gesture> =
+        listOf(
+            Gesture(
+                id = "wave-hello",
+                category = GestureCategory.GREETING,
+                durationSeconds = 1.2,
+                amplitude = 1.0,
+                energy = 0.7,
+                poseKeyframes =
+                    listOf(
+                        0.0 to mapOf(),
+                        0.35 to mapOf("upper-arm-right" to 55.0, "forearm-right" to 75.0),
+                        0.6 to mapOf("upper-arm-right" to 65.0, "forearm-right" to 45.0),
+                        1.0 to mapOf(),
+                    ),
+                expressionId = "happy",
+                description = "wave with the right hand",
             ),
-            expressionId = "happy",
-            description = "wave with the right hand",
-        ),
-        Gesture(
-            id = "nod-greeting",
-            category = GestureCategory.GREETING,
-            durationSeconds = 0.8,
-            amplitude = 0.7,
-            energy = 0.4,
-            poseKeyframes = listOf(
-                0.0 to mapOf(),
-                0.4 to mapOf("head" to -12.0),
-                1.0 to mapOf(),
+            Gesture(
+                id = "nod-greeting",
+                category = GestureCategory.GREETING,
+                durationSeconds = 0.8,
+                amplitude = 0.7,
+                energy = 0.4,
+                poseKeyframes =
+                    listOf(
+                        0.0 to mapOf(),
+                        0.4 to mapOf("head" to -12.0),
+                        1.0 to mapOf(),
+                    ),
+                expressionId = "content",
+                description = "small nod",
             ),
-            expressionId = "content",
-            description = "small nod",
-        ),
-        Gesture(
-            id = "bow-slight",
-            category = GestureCategory.GREETING,
-            durationSeconds = 1.4,
-            amplitude = 0.8,
-            energy = 0.35,
-            poseKeyframes = listOf(
-                0.0 to mapOf(),
-                0.45 to mapOf("spine" to -18.0, "head" to -10.0),
-                1.0 to mapOf(),
+            Gesture(
+                id = "bow-slight",
+                category = GestureCategory.GREETING,
+                durationSeconds = 1.4,
+                amplitude = 0.8,
+                energy = 0.35,
+                poseKeyframes =
+                    listOf(
+                        0.0 to mapOf(),
+                        0.45 to mapOf("spine" to -18.0, "head" to -10.0),
+                        1.0 to mapOf(),
+                    ),
+                expressionId = "content",
+                description = "slight bow",
             ),
-            expressionId = "content",
-            description = "slight bow",
-        ),
-        Gesture(
-            id = "open-palms",
-            category = GestureCategory.EMPHASIS,
-            durationSeconds = 1.0,
-            amplitude = 1.0,
-            energy = 0.6,
-            poseKeyframes = listOf(
-                0.0 to mapOf(),
-                0.4 to mapOf("upper-arm-left" to -35.0, "upper-arm-right" to -35.0, "forearm-left" to -20.0, "forearm-right" to -20.0),
-                1.0 to mapOf(),
+            Gesture(
+                id = "open-palms",
+                category = GestureCategory.EMPHASIS,
+                durationSeconds = 1.0,
+                amplitude = 1.0,
+                energy = 0.6,
+                poseKeyframes =
+                    listOf(
+                        0.0 to mapOf(),
+                        0.4 to
+                            mapOf("upper-arm-left" to -35.0, "upper-arm-right" to -35.0, "forearm-left" to -20.0, "forearm-right" to -20.0),
+                        1.0 to mapOf(),
+                    ),
+                expressionId = "happy",
+                description = "both palms open toward viewer",
             ),
-            expressionId = "happy",
-            description = "both palms open toward viewer",
-        ),
-        Gesture(
-            id = "fist-pump",
-            category = GestureCategory.EMPHASIS,
-            durationSeconds = 0.7,
-            amplitude = 1.2,
-            energy = 0.9,
-            poseKeyframes = listOf(
-                0.0 to mapOf(),
-                0.35 to mapOf("upper-arm-right" to 70.0, "forearm-right" to 40.0),
-                1.0 to mapOf(),
+            Gesture(
+                id = "fist-pump",
+                category = GestureCategory.EMPHASIS,
+                durationSeconds = 0.7,
+                amplitude = 1.2,
+                energy = 0.9,
+                poseKeyframes =
+                    listOf(
+                        0.0 to mapOf(),
+                        0.35 to mapOf("upper-arm-right" to 70.0, "forearm-right" to 40.0),
+                        1.0 to mapOf(),
+                    ),
+                expressionId = "joyful",
+                description = "fist pump",
             ),
-            expressionId = "joyful",
-            description = "fist pump",
-        ),
-        Gesture(
-            id = "count-one",
-            category = GestureCategory.EMPHASIS,
-            durationSeconds = 0.9,
-            amplitude = 0.8,
-            energy = 0.5,
-            poseKeyframes = listOf(
-                0.0 to mapOf(),
-                0.4 to mapOf("upper-arm-right" to -20.0, "forearm-right" to 55.0, "hand-right" to 20.0),
-                1.0 to mapOf(),
+            Gesture(
+                id = "count-one",
+                category = GestureCategory.EMPHASIS,
+                durationSeconds = 0.9,
+                amplitude = 0.8,
+                energy = 0.5,
+                poseKeyframes =
+                    listOf(
+                        0.0 to mapOf(),
+                        0.4 to mapOf("upper-arm-right" to -20.0, "forearm-right" to 55.0, "hand-right" to 20.0),
+                        1.0 to mapOf(),
+                    ),
+                expressionId = "focused",
+                description = "raise one finger",
             ),
-            expressionId = "focused",
-            description = "raise one finger",
-        ),
-        Gesture(
-            id = "count-two",
-            category = GestureCategory.EMPHASIS,
-            durationSeconds = 0.9,
-            amplitude = 0.8,
-            energy = 0.5,
-            poseKeyframes = listOf(
-                0.0 to mapOf(),
-                0.4 to mapOf("upper-arm-right" to -15.0, "forearm-right" to 60.0, "hand-right" to 25.0),
-                1.0 to mapOf(),
+            Gesture(
+                id = "count-two",
+                category = GestureCategory.EMPHASIS,
+                durationSeconds = 0.9,
+                amplitude = 0.8,
+                energy = 0.5,
+                poseKeyframes =
+                    listOf(
+                        0.0 to mapOf(),
+                        0.4 to mapOf("upper-arm-right" to -15.0, "forearm-right" to 60.0, "hand-right" to 25.0),
+                        1.0 to mapOf(),
+                    ),
+                expressionId = "focused",
+                description = "raise two fingers",
             ),
-            expressionId = "focused",
-            description = "raise two fingers",
-        ),
-        Gesture(
-            id = "count-three",
-            category = GestureCategory.EMPHASIS,
-            durationSeconds = 0.9,
-            amplitude = 0.8,
-            energy = 0.55,
-            poseKeyframes = listOf(
-                0.0 to mapOf(),
-                0.4 to mapOf("upper-arm-right" to -10.0, "forearm-right" to 65.0, "hand-right" to 30.0),
-                1.0 to mapOf(),
+            Gesture(
+                id = "count-three",
+                category = GestureCategory.EMPHASIS,
+                durationSeconds = 0.9,
+                amplitude = 0.8,
+                energy = 0.55,
+                poseKeyframes =
+                    listOf(
+                        0.0 to mapOf(),
+                        0.4 to mapOf("upper-arm-right" to -10.0, "forearm-right" to 65.0, "hand-right" to 30.0),
+                        1.0 to mapOf(),
+                    ),
+                expressionId = "focused",
+                description = "raise three fingers",
             ),
-            expressionId = "focused",
-            description = "raise three fingers",
-        ),
-        Gesture(
-            id = "point-right",
-            category = GestureCategory.DEICTIC,
-            durationSeconds = 1.1,
-            amplitude = 1.0,
-            energy = 0.55,
-            poseKeyframes = listOf(
-                0.0 to mapOf(),
-                0.35 to mapOf("upper-arm-right" to 0.0, "forearm-right" to 0.0, "head" to 8.0),
-                0.8 to mapOf("upper-arm-right" to 0.0, "forearm-right" to 0.0, "head" to 8.0),
-                1.0 to mapOf(),
+            Gesture(
+                id = "point-right",
+                category = GestureCategory.DEICTIC,
+                durationSeconds = 1.1,
+                amplitude = 1.0,
+                energy = 0.55,
+                poseKeyframes =
+                    listOf(
+                        0.0 to mapOf(),
+                        0.35 to mapOf("upper-arm-right" to 0.0, "forearm-right" to 0.0, "head" to 8.0),
+                        0.8 to mapOf("upper-arm-right" to 0.0, "forearm-right" to 0.0, "head" to 8.0),
+                        1.0 to mapOf(),
+                    ),
+                expressionId = "focused",
+                description = "point to content on the right",
             ),
-            expressionId = "focused",
-            description = "point to content on the right",
-        ),
-        Gesture(
-            id = "point-left",
-            category = GestureCategory.DEICTIC,
-            durationSeconds = 1.1,
-            amplitude = 1.0,
-            energy = 0.55,
-            poseKeyframes = listOf(
-                0.0 to mapOf(),
-                0.35 to mapOf("upper-arm-left" to 180.0, "forearm-left" to 180.0, "head" to -8.0),
-                0.8 to mapOf("upper-arm-left" to 180.0, "forearm-left" to 180.0, "head" to -8.0),
-                1.0 to mapOf(),
+            Gesture(
+                id = "point-left",
+                category = GestureCategory.DEICTIC,
+                durationSeconds = 1.1,
+                amplitude = 1.0,
+                energy = 0.55,
+                poseKeyframes =
+                    listOf(
+                        0.0 to mapOf(),
+                        0.35 to mapOf("upper-arm-left" to 180.0, "forearm-left" to 180.0, "head" to -8.0),
+                        0.8 to mapOf("upper-arm-left" to 180.0, "forearm-left" to 180.0, "head" to -8.0),
+                        1.0 to mapOf(),
+                    ),
+                expressionId = "focused",
+                description = "point to content on the left",
             ),
-            expressionId = "focused",
-            description = "point to content on the left",
-        ),
-        Gesture(
-            id = "point-up",
-            category = GestureCategory.DEICTIC,
-            durationSeconds = 1.0,
-            amplitude = 1.0,
-            energy = 0.6,
-            poseKeyframes = listOf(
-                0.0 to mapOf(),
-                0.35 to mapOf("upper-arm-right" to 80.0, "forearm-right" to 85.0, "head" to 14.0),
-                1.0 to mapOf(),
+            Gesture(
+                id = "point-up",
+                category = GestureCategory.DEICTIC,
+                durationSeconds = 1.0,
+                amplitude = 1.0,
+                energy = 0.6,
+                poseKeyframes =
+                    listOf(
+                        0.0 to mapOf(),
+                        0.35 to mapOf("upper-arm-right" to 80.0, "forearm-right" to 85.0, "head" to 14.0),
+                        1.0 to mapOf(),
+                    ),
+                expressionId = "happy",
+                description = "point up at a title",
             ),
-            expressionId = "happy",
-            description = "point up at a title",
-        ),
-        Gesture(
-            id = "point-down",
-            category = GestureCategory.DEICTIC,
-            durationSeconds = 1.0,
-            amplitude = 0.9,
-            energy = 0.5,
-            poseKeyframes = listOf(
-                0.0 to mapOf(),
-                0.35 to mapOf("upper-arm-right" to -70.0, "forearm-right" to -80.0, "head" to -12.0),
-                1.0 to mapOf(),
+            Gesture(
+                id = "point-down",
+                category = GestureCategory.DEICTIC,
+                durationSeconds = 1.0,
+                amplitude = 0.9,
+                energy = 0.5,
+                poseKeyframes =
+                    listOf(
+                        0.0 to mapOf(),
+                        0.35 to mapOf("upper-arm-right" to -70.0, "forearm-right" to -80.0, "head" to -12.0),
+                        1.0 to mapOf(),
+                    ),
+                expressionId = "focused",
+                description = "point down at a caption",
             ),
-            expressionId = "focused",
-            description = "point down at a caption",
-        ),
-        Gesture(
-            id = "present-both",
-            category = GestureCategory.DEICTIC,
-            durationSeconds = 1.3,
-            amplitude = 1.0,
-            energy = 0.6,
-            poseKeyframes = listOf(
-                0.0 to mapOf(),
-                0.4 to mapOf("upper-arm-left" to -150.0, "upper-arm-right" to -30.0, "forearm-left" to -140.0, "forearm-right" to -40.0),
-                1.0 to mapOf(),
+            Gesture(
+                id = "present-both",
+                category = GestureCategory.DEICTIC,
+                durationSeconds = 1.3,
+                amplitude = 1.0,
+                energy = 0.6,
+                poseKeyframes =
+                    listOf(
+                        0.0 to mapOf(),
+                        0.4 to
+                            mapOf(
+                                "upper-arm-left" to -150.0,
+                                "upper-arm-right" to -30.0,
+                                "forearm-left" to -140.0,
+                                "forearm-right" to -40.0,
+                            ),
+                        1.0 to mapOf(),
+                    ),
+                expressionId = "proud",
+                description = "present with both arms",
             ),
-            expressionId = "proud",
-            description = "present with both arms",
-        ),
-        Gesture(
-            id = "big-circle",
-            category = GestureCategory.ICONIC,
-            durationSeconds = 1.4,
-            amplitude = 1.1,
-            energy = 0.65,
-            poseKeyframes = listOf(
-                0.0 to mapOf(),
-                0.3 to mapOf("upper-arm-right" to 60.0, "forearm-right" to 30.0),
-                0.6 to mapOf("upper-arm-right" to -40.0, "forearm-right" to -70.0),
-                1.0 to mapOf(),
+            Gesture(
+                id = "big-circle",
+                category = GestureCategory.ICONIC,
+                durationSeconds = 1.4,
+                amplitude = 1.1,
+                energy = 0.65,
+                poseKeyframes =
+                    listOf(
+                        0.0 to mapOf(),
+                        0.3 to mapOf("upper-arm-right" to 60.0, "forearm-right" to 30.0),
+                        0.6 to mapOf("upper-arm-right" to -40.0, "forearm-right" to -70.0),
+                        1.0 to mapOf(),
+                    ),
+                expressionId = "happy",
+                description = "trace a big circle (whole/complete)",
             ),
-            expressionId = "happy",
-            description = "trace a big circle (whole/complete)",
-        ),
-        Gesture(
-            id = "small-pinch",
-            category = GestureCategory.ICONIC,
-            durationSeconds = 0.9,
-            amplitude = 0.7,
-            energy = 0.4,
-            poseKeyframes = listOf(
-                0.0 to mapOf(),
-                0.4 to mapOf("upper-arm-right" to -25.0, "forearm-right" to 45.0, "hand-right" to 35.0),
-                1.0 to mapOf(),
+            Gesture(
+                id = "small-pinch",
+                category = GestureCategory.ICONIC,
+                durationSeconds = 0.9,
+                amplitude = 0.7,
+                energy = 0.4,
+                poseKeyframes =
+                    listOf(
+                        0.0 to mapOf(),
+                        0.4 to mapOf("upper-arm-right" to -25.0, "forearm-right" to 45.0, "hand-right" to 35.0),
+                        1.0 to mapOf(),
+                    ),
+                expressionId = "focused",
+                description = "pinch fingers (small/tiny)",
             ),
-            expressionId = "focused",
-            description = "pinch fingers (small/tiny)",
-        ),
-        Gesture(
-            id = "spread-wide",
-            category = GestureCategory.ICONIC,
-            durationSeconds = 1.2,
-            amplitude = 1.1,
-            energy = 0.7,
-            poseKeyframes = listOf(
-                0.0 to mapOf(),
-                0.45 to mapOf("upper-arm-left" to 160.0, "upper-arm-right" to 20.0),
-                1.0 to mapOf(),
+            Gesture(
+                id = "spread-wide",
+                category = GestureCategory.ICONIC,
+                durationSeconds = 1.2,
+                amplitude = 1.1,
+                energy = 0.7,
+                poseKeyframes =
+                    listOf(
+                        0.0 to mapOf(),
+                        0.45 to mapOf("upper-arm-left" to 160.0, "upper-arm-right" to 20.0),
+                        1.0 to mapOf(),
+                    ),
+                expressionId = "surprised",
+                description = "arms spread wide (huge)",
             ),
-            expressionId = "surprised",
-            description = "arms spread wide (huge)",
-        ),
-        Gesture(
-            id = "stack-layers",
-            category = GestureCategory.ICONIC,
-            durationSeconds = 1.3,
-            amplitude = 0.9,
-            energy = 0.5,
-            poseKeyframes = listOf(
-                0.0 to mapOf(),
-                0.3 to mapOf("upper-arm-right" to -30.0, "forearm-right" to -10.0),
-                0.6 to mapOf("upper-arm-left" to -150.0, "forearm-left" to -170.0),
-                1.0 to mapOf(),
+            Gesture(
+                id = "stack-layers",
+                category = GestureCategory.ICONIC,
+                durationSeconds = 1.3,
+                amplitude = 0.9,
+                energy = 0.5,
+                poseKeyframes =
+                    listOf(
+                        0.0 to mapOf(),
+                        0.3 to mapOf("upper-arm-right" to -30.0, "forearm-right" to -10.0),
+                        0.6 to mapOf("upper-arm-left" to -150.0, "forearm-left" to -170.0),
+                        1.0 to mapOf(),
+                    ),
+                expressionId = "focused",
+                description = "stack invisible layers",
             ),
-            expressionId = "focused",
-            description = "stack invisible layers",
-        ),
-        Gesture(
-            id = "rising-graph",
-            category = GestureCategory.ICONIC,
-            durationSeconds = 1.2,
-            amplitude = 1.0,
-            energy = 0.65,
-            poseKeyframes = listOf(
-                0.0 to mapOf("upper-arm-right" to -60.0),
-                0.7 to mapOf("upper-arm-right" to 35.0, "forearm-right" to 20.0),
-                1.0 to mapOf(),
+            Gesture(
+                id = "rising-graph",
+                category = GestureCategory.ICONIC,
+                durationSeconds = 1.2,
+                amplitude = 1.0,
+                energy = 0.65,
+                poseKeyframes =
+                    listOf(
+                        0.0 to mapOf("upper-arm-right" to -60.0),
+                        0.7 to mapOf("upper-arm-right" to 35.0, "forearm-right" to 20.0),
+                        1.0 to mapOf(),
+                    ),
+                expressionId = "proud",
+                description = "hand rises like a graph",
             ),
-            expressionId = "proud",
-            description = "hand rises like a graph",
-        ),
-        Gesture(
-            id = "falling-graph",
-            category = GestureCategory.ICONIC,
-            durationSeconds = 1.2,
-            amplitude = 0.9,
-            energy = 0.45,
-            poseKeyframes = listOf(
-                0.0 to mapOf("upper-arm-right" to 30.0),
-                0.7 to mapOf("upper-arm-right" to -65.0, "forearm-right" to -75.0),
-                1.0 to mapOf(),
+            Gesture(
+                id = "falling-graph",
+                category = GestureCategory.ICONIC,
+                durationSeconds = 1.2,
+                amplitude = 0.9,
+                energy = 0.45,
+                poseKeyframes =
+                    listOf(
+                        0.0 to mapOf("upper-arm-right" to 30.0),
+                        0.7 to mapOf("upper-arm-right" to -65.0, "forearm-right" to -75.0),
+                        1.0 to mapOf(),
+                    ),
+                expressionId = "sad",
+                description = "hand falls like a graph",
             ),
-            expressionId = "sad",
-            description = "hand falls like a graph",
-        ),
-        Gesture(
-            id = "beat-down",
-            category = GestureCategory.BEAT,
-            durationSeconds = 0.55,
-            amplitude = 0.8,
-            energy = 0.6,
-            poseKeyframes = listOf(
-                0.0 to mapOf("upper-arm-right" to -15.0),
-                0.4 to mapOf("upper-arm-right" to -45.0, "forearm-right" to -55.0),
-                1.0 to mapOf(),
+            Gesture(
+                id = "beat-down",
+                category = GestureCategory.BEAT,
+                durationSeconds = 0.55,
+                amplitude = 0.8,
+                energy = 0.6,
+                poseKeyframes =
+                    listOf(
+                        0.0 to mapOf("upper-arm-right" to -15.0),
+                        0.4 to mapOf("upper-arm-right" to -45.0, "forearm-right" to -55.0),
+                        1.0 to mapOf(),
+                    ),
+                expressionId = "focused",
+                description = "downward beat stroke",
             ),
-            expressionId = "focused",
-            description = "downward beat stroke",
-        ),
-        Gesture(
-            id = "beat-side",
-            category = GestureCategory.BEAT,
-            durationSeconds = 0.55,
-            amplitude = 0.7,
-            energy = 0.55,
-            poseKeyframes = listOf(
-                0.0 to mapOf(),
-                0.4 to mapOf("upper-arm-right" to -5.0, "forearm-right" to -35.0),
-                1.0 to mapOf(),
+            Gesture(
+                id = "beat-side",
+                category = GestureCategory.BEAT,
+                durationSeconds = 0.55,
+                amplitude = 0.7,
+                energy = 0.55,
+                poseKeyframes =
+                    listOf(
+                        0.0 to mapOf(),
+                        0.4 to mapOf("upper-arm-right" to -5.0, "forearm-right" to -35.0),
+                        1.0 to mapOf(),
+                    ),
+                expressionId = "focused",
+                description = "sideways beat stroke",
             ),
-            expressionId = "focused",
-            description = "sideways beat stroke",
-        ),
-        Gesture(
-            id = "beat-both",
-            category = GestureCategory.BEAT,
-            durationSeconds = 0.6,
-            amplitude = 0.9,
-            energy = 0.7,
-            poseKeyframes = listOf(
-                0.0 to mapOf(),
-                0.4 to mapOf("upper-arm-left" to -140.0, "upper-arm-right" to -40.0),
-                1.0 to mapOf(),
+            Gesture(
+                id = "beat-both",
+                category = GestureCategory.BEAT,
+                durationSeconds = 0.6,
+                amplitude = 0.9,
+                energy = 0.7,
+                poseKeyframes =
+                    listOf(
+                        0.0 to mapOf(),
+                        0.4 to mapOf("upper-arm-left" to -140.0, "upper-arm-right" to -40.0),
+                        1.0 to mapOf(),
+                    ),
+                expressionId = "determined",
+                description = "two-handed beat",
             ),
-            expressionId = "determined",
-            description = "two-handed beat",
-        ),
-        Gesture(
-            id = "head-tilt-beat",
-            category = GestureCategory.BEAT,
-            durationSeconds = 0.6,
-            amplitude = 0.6,
-            energy = 0.45,
-            poseKeyframes = listOf(
-                0.0 to mapOf(),
-                0.4 to mapOf("head" to -9.0),
-                1.0 to mapOf(),
+            Gesture(
+                id = "head-tilt-beat",
+                category = GestureCategory.BEAT,
+                durationSeconds = 0.6,
+                amplitude = 0.6,
+                energy = 0.45,
+                poseKeyframes =
+                    listOf(
+                        0.0 to mapOf(),
+                        0.4 to mapOf("head" to -9.0),
+                        1.0 to mapOf(),
+                    ),
+                expressionId = "thinking",
+                description = "head tilt on the beat",
             ),
-            expressionId = "thinking",
-            description = "head tilt on the beat",
-        ),
-        Gesture(
-            id = "celebrate-jump",
-            category = GestureCategory.EMOTIONAL,
-            durationSeconds = 1.1,
-            amplitude = 1.3,
-            energy = 0.95,
-            poseKeyframes = listOf(
-                0.0 to mapOf(),
-                0.4 to mapOf("upper-arm-left" to 140.0, "upper-arm-right" to 40.0, "thigh-left" to -70.0, "thigh-right" to -110.0),
-                1.0 to mapOf(),
+            Gesture(
+                id = "celebrate-jump",
+                category = GestureCategory.EMOTIONAL,
+                durationSeconds = 1.1,
+                amplitude = 1.3,
+                energy = 0.95,
+                poseKeyframes =
+                    listOf(
+                        0.0 to mapOf(),
+                        0.4 to mapOf("upper-arm-left" to 140.0, "upper-arm-right" to 40.0, "thigh-left" to -70.0, "thigh-right" to -110.0),
+                        1.0 to mapOf(),
+                    ),
+                expressionId = "joyful",
+                description = "arms up with a hop",
             ),
-            expressionId = "joyful",
-            description = "arms up with a hop",
-        ),
-        Gesture(
-            id = "shrug",
-            category = GestureCategory.EMOTIONAL,
-            durationSeconds = 1.0,
-            amplitude = 0.9,
-            energy = 0.4,
-            poseKeyframes = listOf(
-                0.0 to mapOf(),
-                0.45 to mapOf("shoulder-left" to 25.0, "shoulder-right" to -25.0, "upper-arm-left" to -120.0, "upper-arm-right" to -60.0, "head" to -6.0),
-                1.0 to mapOf(),
+            Gesture(
+                id = "shrug",
+                category = GestureCategory.EMOTIONAL,
+                durationSeconds = 1.0,
+                amplitude = 0.9,
+                energy = 0.4,
+                poseKeyframes =
+                    listOf(
+                        0.0 to mapOf(),
+                        0.45 to
+                            mapOf(
+                                "shoulder-left" to 25.0,
+                                "shoulder-right" to -25.0,
+                                "upper-arm-left" to -120.0,
+                                "upper-arm-right" to -60.0,
+                                "head" to -6.0,
+                            ),
+                        1.0 to mapOf(),
+                    ),
+                expressionId = "confused",
+                description = "shrug, palms up",
             ),
-            expressionId = "confused",
-            description = "shrug, palms up",
-        ),
-        Gesture(
-            id = "facepalm",
-            category = GestureCategory.EMOTIONAL,
-            durationSeconds = 1.2,
-            amplitude = 0.9,
-            energy = 0.5,
-            poseKeyframes = listOf(
-                0.0 to mapOf(),
-                0.45 to mapOf("upper-arm-right" to -40.0, "forearm-right" to 80.0, "head" to -14.0),
-                1.0 to mapOf(),
+            Gesture(
+                id = "facepalm",
+                category = GestureCategory.EMOTIONAL,
+                durationSeconds = 1.2,
+                amplitude = 0.9,
+                energy = 0.5,
+                poseKeyframes =
+                    listOf(
+                        0.0 to mapOf(),
+                        0.45 to mapOf("upper-arm-right" to -40.0, "forearm-right" to 80.0, "head" to -14.0),
+                        1.0 to mapOf(),
+                    ),
+                expressionId = "embarrassed",
+                description = "hand to face",
             ),
-            expressionId = "embarrassed",
-            description = "hand to face",
-        ),
-        Gesture(
-            id = "thumbs-up",
-            category = GestureCategory.EMOTIONAL,
-            durationSeconds = 0.9,
-            amplitude = 1.0,
-            energy = 0.75,
-            poseKeyframes = listOf(
-                0.0 to mapOf(),
-                0.4 to mapOf("upper-arm-right" to -20.0, "forearm-right" to 50.0, "hand-right" to 40.0),
-                1.0 to mapOf(),
+            Gesture(
+                id = "thumbs-up",
+                category = GestureCategory.EMOTIONAL,
+                durationSeconds = 0.9,
+                amplitude = 1.0,
+                energy = 0.75,
+                poseKeyframes =
+                    listOf(
+                        0.0 to mapOf(),
+                        0.4 to mapOf("upper-arm-right" to -20.0, "forearm-right" to 50.0, "hand-right" to 40.0),
+                        1.0 to mapOf(),
+                    ),
+                expressionId = "happy",
+                description = "thumbs up",
             ),
-            expressionId = "happy",
-            description = "thumbs up",
-        ),
-        Gesture(
-            id = "thumbs-down",
-            category = GestureCategory.EMOTIONAL,
-            durationSeconds = 0.9,
-            amplitude = 0.9,
-            energy = 0.5,
-            poseKeyframes = listOf(
-                0.0 to mapOf(),
-                0.4 to mapOf("upper-arm-right" to -20.0, "forearm-right" to 50.0, "hand-right" to -140.0),
-                1.0 to mapOf(),
+            Gesture(
+                id = "thumbs-down",
+                category = GestureCategory.EMOTIONAL,
+                durationSeconds = 0.9,
+                amplitude = 0.9,
+                energy = 0.5,
+                poseKeyframes =
+                    listOf(
+                        0.0 to mapOf(),
+                        0.4 to mapOf("upper-arm-right" to -20.0, "forearm-right" to 50.0, "hand-right" to -140.0),
+                        1.0 to mapOf(),
+                    ),
+                expressionId = "disgusted",
+                description = "thumbs down",
             ),
-            expressionId = "disgusted",
-            description = "thumbs down",
-        ),
-        Gesture(
-            id = "apology-bow",
-            category = GestureCategory.EMOTIONAL,
-            durationSeconds = 1.5,
-            amplitude = 0.8,
-            energy = 0.3,
-            poseKeyframes = listOf(
-                0.0 to mapOf(),
-                0.5 to mapOf("spine" to -22.0, "head" to -16.0, "upper-arm-left" to -100.0, "upper-arm-right" to -80.0),
-                1.0 to mapOf(),
+            Gesture(
+                id = "apology-bow",
+                category = GestureCategory.EMOTIONAL,
+                durationSeconds = 1.5,
+                amplitude = 0.8,
+                energy = 0.3,
+                poseKeyframes =
+                    listOf(
+                        0.0 to mapOf(),
+                        0.5 to mapOf("spine" to -22.0, "head" to -16.0, "upper-arm-left" to -100.0, "upper-arm-right" to -80.0),
+                        1.0 to mapOf(),
+                    ),
+                expressionId = "sad",
+                description = "apologetic bow",
             ),
-            expressionId = "sad",
-            description = "apologetic bow",
-        ),
-        Gesture(
-            id = "weight-shift",
-            category = GestureCategory.IDLE,
-            durationSeconds = 2.2,
-            amplitude = 0.5,
-            energy = 0.25,
-            poseKeyframes = listOf(
-                0.0 to mapOf(),
-                0.5 to mapOf("hips" to 6.0, "spine" to -4.0),
-                1.0 to mapOf(),
+            Gesture(
+                id = "weight-shift",
+                category = GestureCategory.IDLE,
+                durationSeconds = 2.2,
+                amplitude = 0.5,
+                energy = 0.25,
+                poseKeyframes =
+                    listOf(
+                        0.0 to mapOf(),
+                        0.5 to mapOf("hips" to 6.0, "spine" to -4.0),
+                        1.0 to mapOf(),
+                    ),
+                expressionId = "neutral",
+                description = "shift weight side to side",
             ),
-            expressionId = "neutral",
-            description = "shift weight side to side",
-        ),
-        Gesture(
-            id = "look-around",
-            category = GestureCategory.IDLE,
-            durationSeconds = 2.4,
-            amplitude = 0.6,
-            energy = 0.3,
-            poseKeyframes = listOf(
-                0.0 to mapOf(),
-                0.3 to mapOf("head" to 16.0),
-                0.65 to mapOf("head" to -14.0),
-                1.0 to mapOf(),
+            Gesture(
+                id = "look-around",
+                category = GestureCategory.IDLE,
+                durationSeconds = 2.4,
+                amplitude = 0.6,
+                energy = 0.3,
+                poseKeyframes =
+                    listOf(
+                        0.0 to mapOf(),
+                        0.3 to mapOf("head" to 16.0),
+                        0.65 to mapOf("head" to -14.0),
+                        1.0 to mapOf(),
+                    ),
+                expressionId = "neutral",
+                description = "glance around",
             ),
-            expressionId = "neutral",
-            description = "glance around",
-        ),
-        Gesture(
-            id = "scratch-head",
-            category = GestureCategory.IDLE,
-            durationSeconds = 1.8,
-            amplitude = 0.7,
-            energy = 0.35,
-            poseKeyframes = listOf(
-                0.0 to mapOf(),
-                0.45 to mapOf("upper-arm-right" to 65.0, "forearm-right" to 110.0, "head" to -8.0),
-                1.0 to mapOf(),
+            Gesture(
+                id = "scratch-head",
+                category = GestureCategory.IDLE,
+                durationSeconds = 1.8,
+                amplitude = 0.7,
+                energy = 0.35,
+                poseKeyframes =
+                    listOf(
+                        0.0 to mapOf(),
+                        0.45 to mapOf("upper-arm-right" to 65.0, "forearm-right" to 110.0, "head" to -8.0),
+                        1.0 to mapOf(),
+                    ),
+                expressionId = "thinking",
+                description = "scratch head",
             ),
-            expressionId = "thinking",
-            description = "scratch head",
-        ),
-        Gesture(
-            id = "stretch",
-            category = GestureCategory.IDLE,
-            durationSeconds = 2.0,
-            amplitude = 0.9,
-            energy = 0.4,
-            poseKeyframes = listOf(
-                0.0 to mapOf(),
-                0.5 to mapOf("upper-arm-left" to 150.0, "upper-arm-right" to 30.0, "spine" to 6.0),
-                1.0 to mapOf(),
+            Gesture(
+                id = "stretch",
+                category = GestureCategory.IDLE,
+                durationSeconds = 2.0,
+                amplitude = 0.9,
+                energy = 0.4,
+                poseKeyframes =
+                    listOf(
+                        0.0 to mapOf(),
+                        0.5 to mapOf("upper-arm-left" to 150.0, "upper-arm-right" to 30.0, "spine" to 6.0),
+                        1.0 to mapOf(),
+                    ),
+                expressionId = "tired",
+                description = "stretch arms up",
             ),
-            expressionId = "tired",
-            description = "stretch arms up",
-        ),
-        Gesture(
-            id = "tap-foot",
-            category = GestureCategory.IDLE,
-            durationSeconds = 1.6,
-            amplitude = 0.5,
-            energy = 0.45,
-            poseKeyframes = listOf(
-                0.0 to mapOf(),
-                0.25 to mapOf("foot-right" to 18.0),
-                0.5 to mapOf("foot-right" to -6.0),
-                0.75 to mapOf("foot-right" to 18.0),
-                1.0 to mapOf(),
+            Gesture(
+                id = "tap-foot",
+                category = GestureCategory.IDLE,
+                durationSeconds = 1.6,
+                amplitude = 0.5,
+                energy = 0.45,
+                poseKeyframes =
+                    listOf(
+                        0.0 to mapOf(),
+                        0.25 to mapOf("foot-right" to 18.0),
+                        0.5 to mapOf("foot-right" to -6.0),
+                        0.75 to mapOf("foot-right" to 18.0),
+                        1.0 to mapOf(),
+                    ),
+                expressionId = "focused",
+                description = "tap foot impatiently",
             ),
-            expressionId = "focused",
-            description = "tap foot impatiently",
-        ),
-        Gesture(
-            id = "turn-to-content",
-            category = GestureCategory.TRANSITION,
-            durationSeconds = 0.9,
-            amplitude = 0.9,
-            energy = 0.5,
-            poseKeyframes = listOf(
-                0.0 to mapOf(),
-                0.6 to mapOf("chest" to 18.0, "head" to 22.0),
-                1.0 to mapOf("chest" to 18.0, "head" to 22.0),
+            Gesture(
+                id = "turn-to-content",
+                category = GestureCategory.TRANSITION,
+                durationSeconds = 0.9,
+                amplitude = 0.9,
+                energy = 0.5,
+                poseKeyframes =
+                    listOf(
+                        0.0 to mapOf(),
+                        0.6 to mapOf("chest" to 18.0, "head" to 22.0),
+                        1.0 to mapOf("chest" to 18.0, "head" to 22.0),
+                    ),
+                expressionId = "focused",
+                description = "turn toward the content area",
             ),
-            expressionId = "focused",
-            description = "turn toward the content area",
-        ),
-        Gesture(
-            id = "turn-to-camera",
-            category = GestureCategory.TRANSITION,
-            durationSeconds = 0.9,
-            amplitude = 0.9,
-            energy = 0.5,
-            poseKeyframes = listOf(
-                0.0 to mapOf("chest" to 18.0, "head" to 22.0),
-                0.6 to mapOf(),
-                1.0 to mapOf(),
+            Gesture(
+                id = "turn-to-camera",
+                category = GestureCategory.TRANSITION,
+                durationSeconds = 0.9,
+                amplitude = 0.9,
+                energy = 0.5,
+                poseKeyframes =
+                    listOf(
+                        0.0 to mapOf("chest" to 18.0, "head" to 22.0),
+                        0.6 to mapOf(),
+                        1.0 to mapOf(),
+                    ),
+                expressionId = "happy",
+                description = "turn back to camera",
             ),
-            expressionId = "happy",
-            description = "turn back to camera",
-        ),
-        Gesture(
-            id = "step-aside",
-            category = GestureCategory.TRANSITION,
-            durationSeconds = 1.0,
-            amplitude = 0.8,
-            energy = 0.45,
-            poseKeyframes = listOf(
-                0.0 to mapOf(),
-                0.6 to mapOf("thigh-left" to -70.0, "thigh-right" to -105.0, "hips" to -6.0),
-                1.0 to mapOf(),
+            Gesture(
+                id = "step-aside",
+                category = GestureCategory.TRANSITION,
+                durationSeconds = 1.0,
+                amplitude = 0.8,
+                energy = 0.45,
+                poseKeyframes =
+                    listOf(
+                        0.0 to mapOf(),
+                        0.6 to mapOf("thigh-left" to -70.0, "thigh-right" to -105.0, "hips" to -6.0),
+                        1.0 to mapOf(),
+                    ),
+                expressionId = "neutral",
+                description = "step aside to reveal content",
             ),
-            expressionId = "neutral",
-            description = "step aside to reveal content",
-        ),
-        Gesture(
-            id = "lean-in",
-            category = GestureCategory.TRANSITION,
-            durationSeconds = 1.1,
-            amplitude = 0.8,
-            energy = 0.6,
-            poseKeyframes = listOf(
-                0.0 to mapOf(),
-                0.5 to mapOf("spine" to -14.0, "head" to -6.0),
-                1.0 to mapOf(),
+            Gesture(
+                id = "lean-in",
+                category = GestureCategory.TRANSITION,
+                durationSeconds = 1.1,
+                amplitude = 0.8,
+                energy = 0.6,
+                poseKeyframes =
+                    listOf(
+                        0.0 to mapOf(),
+                        0.5 to mapOf("spine" to -14.0, "head" to -6.0),
+                        1.0 to mapOf(),
+                    ),
+                expressionId = "playful",
+                description = "lean toward camera (secret/emphasis)",
             ),
-            expressionId = "playful",
-            description = "lean toward camera (secret/emphasis)",
-        ),
-    )
+        )
 
     private val byId: Map<String, Gesture> = all.associateBy { it.id }
+
     public fun find(id: String): Gesture? = byId[id]
-    public fun require(id: String): Gesture =
-        byId[id] ?: throw PlatformException("gesture.unknown", "unknown gesture '$id'")
-    public fun byCategory(category: GestureCategory): List<Gesture> =
-        all.filter { it.category == category }
+
+    public fun require(id: String): Gesture = byId[id] ?: throw PlatformException("gesture.unknown", "unknown gesture '$id'")
+
+    public fun byCategory(category: GestureCategory): List<Gesture> = all.filter { it.category == category }
 }

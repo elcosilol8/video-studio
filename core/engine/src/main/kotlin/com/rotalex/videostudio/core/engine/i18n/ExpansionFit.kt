@@ -16,60 +16,59 @@ import kotlin.math.ceil
  * guarantees; [TranslationQa] checks the real text once it exists.
  */
 object TextExpansion {
-
     /**
      * Average character-count factor relative to English for the same
      * content. Values below 1 contract (CJK), above 1 expand.
      */
-    private val FACTOR_VS_ENGLISH: Map<String, Double> = mapOf(
-        "en" to 1.00,
-        "es" to 1.25,
-        "pt" to 1.25,
-        "fr" to 1.20,
-        "it" to 1.25,
-        "de" to 1.30,
-        "nl" to 1.15,
-        "ca" to 1.20,
-        "gl" to 1.25,
-        "eu" to 1.10,
-        "pl" to 1.15,
-        "cs" to 1.10,
-        "sk" to 1.10,
-        "hu" to 1.15,
-        "ro" to 1.20,
-        "bg" to 1.10,
-        "hr" to 1.10,
-        "sr" to 1.10,
-        "sl" to 1.10,
-        "ru" to 1.15,
-        "uk" to 1.15,
-        "el" to 1.15,
-        "tr" to 1.10,
-        "sv" to 1.10,
-        "da" to 1.10,
-        "nb" to 1.10,
-        "fi" to 1.10,
-        "ar" to 1.10,
-        "he" to 0.95,
-        "fa" to 1.05,
-        "ur" to 1.05,
-        "hi" to 1.10,
-        "bn" to 1.10,
-        "ta" to 1.15,
-        "te" to 1.15,
-        "th" to 0.90,
-        "vi" to 1.10,
-        "id" to 1.15,
-        "ms" to 1.15,
-        "fil" to 1.20,
-        "ja" to 0.60,
-        "zh" to 0.55,
-        "ko" to 0.75,
-    )
+    private val FACTOR_VS_ENGLISH: Map<String, Double> =
+        mapOf(
+            "en" to 1.00,
+            "es" to 1.25,
+            "pt" to 1.25,
+            "fr" to 1.20,
+            "it" to 1.25,
+            "de" to 1.30,
+            "nl" to 1.15,
+            "ca" to 1.20,
+            "gl" to 1.25,
+            "eu" to 1.10,
+            "pl" to 1.15,
+            "cs" to 1.10,
+            "sk" to 1.10,
+            "hu" to 1.15,
+            "ro" to 1.20,
+            "bg" to 1.10,
+            "hr" to 1.10,
+            "sr" to 1.10,
+            "sl" to 1.10,
+            "ru" to 1.15,
+            "uk" to 1.15,
+            "el" to 1.15,
+            "tr" to 1.10,
+            "sv" to 1.10,
+            "da" to 1.10,
+            "nb" to 1.10,
+            "fi" to 1.10,
+            "ar" to 1.10,
+            "he" to 0.95,
+            "fa" to 1.05,
+            "ur" to 1.05,
+            "hi" to 1.10,
+            "bn" to 1.10,
+            "ta" to 1.15,
+            "te" to 1.15,
+            "th" to 0.90,
+            "vi" to 1.10,
+            "id" to 1.15,
+            "ms" to 1.15,
+            "fil" to 1.20,
+            "ja" to 0.60,
+            "zh" to 0.55,
+            "ko" to 0.75,
+        )
 
     /** Expansion factor of [language] relative to English (1.0 unknown). */
-    fun factorVsEnglish(language: String): Double =
-        FACTOR_VS_ENGLISH[language.lowercase()] ?: 1.10
+    fun factorVsEnglish(language: String): Double = FACTOR_VS_ENGLISH[language.lowercase()] ?: 1.10
 
     /** Languages with a measured factor, sorted. */
     fun knownLanguages(): List<String> = FACTOR_VS_ENGLISH.keys.sorted()
@@ -88,12 +87,13 @@ object TextExpansion {
         if (sourceLength == 0) return 0
         if (source.language == target.language) return sourceLength
         val ratio = factorVsEnglish(target.language) / factorVsEnglish(source.language)
-        val shortBonus = when {
-            sourceLength <= 5 -> 1.30
-            sourceLength <= 10 -> 1.15
-            sourceLength <= 20 -> 1.05
-            else -> 1.00
-        }
+        val shortBonus =
+            when {
+                sourceLength <= 5 -> 1.30
+                sourceLength <= 10 -> 1.15
+                sourceLength <= 20 -> 1.05
+                else -> 1.00
+            }
         return ceil(sourceLength * ratio * shortBonus).toInt()
     }
 
@@ -157,7 +157,6 @@ data class CueFitAssessment(
 
 /** Subtitle translation fit prediction and remediation hints. */
 object SubtitleFit {
-
     /**
      * Predicts whether [cue] translated into [targetLocale] stays
      * readable in its current timing under the target profile rules.
@@ -166,31 +165,41 @@ object SubtitleFit {
         cue: SubtitleCue,
         sourceLocale: LanguageTag,
         targetLocale: LanguageTag,
-        rules: SubtitleRules = SubtitleRules.fromProfile(
-            LocaleProfiles.resolve(targetLocale),
-        ),
+        rules: SubtitleRules =
+            SubtitleRules.fromProfile(
+                LocaleProfiles.resolve(targetLocale),
+            ),
     ): CueFitAssessment {
-        val predictedChars = TextExpansion.estimateLength(
-            cue.plainOneLine, sourceLocale, targetLocale,
-        )
-        val predictedCps = if (cue.durationMs == 0L) {
-            Double.POSITIVE_INFINITY
-        } else {
-            predictedChars / cue.durationSeconds
-        }
-        val predictedLines = ceil(
-            predictedChars.toDouble() / rules.maxLineChars,
-        ).toInt().coerceAtLeast(1)
-        val requiredMs = ReadingSpeed.requiredMs(
-            "a".repeat(predictedChars), rules.maxCps,
-        )
+        val predictedChars =
+            TextExpansion.estimateLength(
+                cue.plainOneLine,
+                sourceLocale,
+                targetLocale,
+            )
+        val predictedCps =
+            if (cue.durationMs == 0L) {
+                Double.POSITIVE_INFINITY
+            } else {
+                predictedChars / cue.durationSeconds
+            }
+        val predictedLines =
+            ceil(
+                predictedChars.toDouble() / rules.maxLineChars,
+            ).toInt().coerceAtLeast(1)
+        val requiredMs =
+            ReadingSpeed.requiredMs(
+                "a".repeat(predictedChars),
+                rules.maxCps,
+            )
         val reasons = mutableListOf<String>()
         var verdict = FitVerdict.FITS
         if (predictedCps > rules.maxCps) {
             verdict = FitVerdict.OVERFLOW
-            reasons += "predicted %.1f CPS over %.1f limit".format(
-                predictedCps, rules.maxCps,
-            )
+            reasons +=
+                "predicted %.1f CPS over %.1f limit".format(
+                    predictedCps,
+                    rules.maxCps,
+                )
         } else if (predictedCps > rules.maxCps * rules.cpsWarningRatio) {
             verdict = FitVerdict.TIGHT
             reasons += "predicted CPS near the limit"
@@ -206,7 +215,7 @@ object SubtitleFit {
         }
         if (requiredMs > cue.durationMs && verdict == FitVerdict.FITS) {
             verdict = FitVerdict.TIGHT
-            reasons += "needs ${requiredMs} ms, cue has ${cue.durationMs} ms"
+            reasons += "needs $requiredMs ms, cue has ${cue.durationMs} ms"
         }
         return CueFitAssessment(
             sourceCue = cue,
@@ -225,14 +234,19 @@ object SubtitleFit {
         track: SubtitleTrack,
         targetLocale: LanguageTag,
     ): List<CueFitAssessment> =
-        track.cues.map { assess(it, track.locale, targetLocale) }
+        track.cues
+            .map { assess(it, track.locale, targetLocale) }
             .sortedByDescending { it.verdict.ordinal }
 
     /** Fraction of cues predicted to overflow, 0.0..1.0. */
-    fun overflowFraction(track: SubtitleTrack, targetLocale: LanguageTag): Double {
+    fun overflowFraction(
+        track: SubtitleTrack,
+        targetLocale: LanguageTag,
+    ): Double {
         if (track.isEmpty()) return 0.0
         val assessments = assessTrack(track, targetLocale)
-        return assessments.count { it.verdict == FitVerdict.OVERFLOW }
+        return assessments
+            .count { it.verdict == FitVerdict.OVERFLOW }
             .toDouble() / assessments.size
     }
 
@@ -240,14 +254,19 @@ object SubtitleFit {
      * How many cues the translated text should be split into to stay
      * readable, assuming the same total duration can be subdivided.
      */
-    fun suggestedCueCount(assessment: CueFitAssessment, rules: SubtitleRules): Int {
-        val byLines = ceil(
-            assessment.predictedLines.toDouble() / rules.maxLines,
-        ).toInt()
-        val bySpeed = ceil(
-            assessment.requiredDurationMs.toDouble() /
-                assessment.sourceCue.durationMs.coerceAtLeast(1),
-        ).toInt()
+    fun suggestedCueCount(
+        assessment: CueFitAssessment,
+        rules: SubtitleRules,
+    ): Int {
+        val byLines =
+            ceil(
+                assessment.predictedLines.toDouble() / rules.maxLines,
+            ).toInt()
+        val bySpeed =
+            ceil(
+                assessment.requiredDurationMs.toDouble() /
+                    assessment.sourceCue.durationMs.coerceAtLeast(1),
+            ).toInt()
         return maxOf(1, byLines, bySpeed)
     }
 }
@@ -264,68 +283,104 @@ data class VoiceFitAssessment(
 
 /** Narration slot fit and trimming help. */
 object VoiceFit {
-
     /** Assesses [segment] against a [slotMs] narration slot. */
-    fun assess(segment: VoiceSegment, slotMs: Long): VoiceFitAssessment {
+    fun assess(
+        segment: VoiceSegment,
+        slotMs: Long,
+    ): VoiceFitAssessment {
         require(slotMs > 0) { "slotMs must be positive" }
         val estimated = segment.estimatedMs()
         val profile = LocaleProfiles.resolve(segment.locale)
-        val verdict = when {
-            estimated > slotMs -> FitVerdict.OVERFLOW
-            estimated > slotMs * 0.9 -> FitVerdict.TIGHT
-            else -> FitVerdict.FITS
-        }
+        val verdict =
+            when {
+                estimated > slotMs -> FitVerdict.OVERFLOW
+                estimated > slotMs * 0.9 -> FitVerdict.TIGHT
+                else -> FitVerdict.FITS
+            }
         return VoiceFitAssessment(
             segment = segment,
             slotMs = slotMs,
             estimatedMs = estimated,
             verdict = verdict,
-            rateNeeded = if (estimated <= slotMs) {
-                1.0
-            } else {
-                (estimated.toDouble() / slotMs).coerceAtMost(1.6)
-            },
+            rateNeeded =
+                if (estimated <= slotMs) {
+                    1.0
+                } else {
+                    (estimated.toDouble() / slotMs).coerceAtMost(1.6)
+                },
             maxWords = VoiceScript.maxWordsForSlot(slotMs, profile, segment.prosody.rate),
         )
     }
 
-    private val FILLERS: Map<String, Set<String>> = mapOf(
-        "es" to setOf(
-            "bueno", "pues", "este", "eh", "o sea", "digamos", "en realidad",
-            "básicamente", "literalmente", "tipo", "como que",
-        ),
-        "en" to setOf(
-            "well", "um", "uh", "like", "you know", "actually", "basically",
-            "literally", "i mean", "sort of", "kind of",
-        ),
-        "pt" to setOf(
-            "bem", "então", "tipo", "sabe", "na verdade", "basicamente",
-        ),
-    )
+    private val FILLERS: Map<String, Set<String>> =
+        mapOf(
+            "es" to
+                setOf(
+                    "bueno",
+                    "pues",
+                    "este",
+                    "eh",
+                    "o sea",
+                    "digamos",
+                    "en realidad",
+                    "básicamente",
+                    "literalmente",
+                    "tipo",
+                    "como que",
+                ),
+            "en" to
+                setOf(
+                    "well",
+                    "um",
+                    "uh",
+                    "like",
+                    "you know",
+                    "actually",
+                    "basically",
+                    "literally",
+                    "i mean",
+                    "sort of",
+                    "kind of",
+                ),
+            "pt" to
+                setOf(
+                    "bem",
+                    "então",
+                    "tipo",
+                    "sabe",
+                    "na verdade",
+                    "basicamente",
+                ),
+        )
 
     /** Filler phrases known for [language]. */
-    fun fillers(language: String): Set<String> =
-        FILLERS[language.lowercase()] ?: emptySet()
+    fun fillers(language: String): Set<String> = FILLERS[language.lowercase()] ?: emptySet()
 
     /**
      * Removes filler phrases from [text] — the cheapest way to make a
      * narration fit its slot without losing content. Punctuation and
      * capitalisation of the remainder are repaired lightly.
      */
-    fun trimFillers(text: String, locale: LanguageTag): String {
+    fun trimFillers(
+        text: String,
+        locale: LanguageTag,
+    ): String {
         var result = text
         for (filler in fillers(locale.language).sortedByDescending { it.length }) {
-            result = result.replace(
-                Regex(
-                    """(?i)(?<![\p{L}])${Regex.escape(filler)}(?![\p{L}])\s*,?\s*""",
-                ),
-                "",
-            )
+            result =
+                result.replace(
+                    Regex(
+                        """(?i)(?<![\p{L}])${Regex.escape(filler)}(?![\p{L}])\s*,?\s*""",
+                    ),
+                    "",
+                )
         }
-        result = TextMetrics.collapseWhitespace(result)
-            .replace(" .", ".")
-            .replace(" ,", ",")
-            .replace(",.", ".")
+        result =
+            TextMetrics
+                .collapseWhitespace(result)
+                .replace(" .", ".")
+                .replace(" ,", ",")
+                .replace(",.", ".")
         if (result.isNotEmpty() && text.firstOrNull()?.isUpperCase() == true) {
             result = result.replaceFirstChar { it.uppercase() }
         }
@@ -337,7 +392,10 @@ object VoiceFit {
      * clauses after commas, never cutting mid-word. Returns the segment
      * unchanged when it already fits.
      */
-    fun trimToFit(segment: VoiceSegment, slotMs: Long): VoiceSegment {
+    fun trimToFit(
+        segment: VoiceSegment,
+        slotMs: Long,
+    ): VoiceSegment {
         if (assess(segment, slotMs).verdict != FitVerdict.OVERFLOW) return segment
         var text = trimFillers(segment.text, segment.locale)
         var candidate = segment.copy(text = text)

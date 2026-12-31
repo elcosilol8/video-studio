@@ -21,34 +21,37 @@ public data class JournalEntry(
     val previousHash: Long = 0L,
     val hash: Long = 0L,
 ) {
-    public fun computeHash(): Long = ContentHash.combine(
-        previousHash,
-        sequence,
-        timestampEpochMs,
-        ContentHash.fnv1a64(type),
-        Canonical.hashOf(payload),
-    )
-
-    public fun serialize(): String = buildString {
-        append(sequence).append('|')
-        append(timestampEpochMs).append('|')
-        append(escapeField(type)).append('|')
-        append(ContentHash.hex64(previousHash)).append('|')
-        append(ContentHash.hex64(hash)).append('|')
-        append(
-            payload.toSortedMap().entries.joinToString(";") {
-                "${escapeField(it.key)}=${escapeField(it.value)}"
-            },
+    public fun computeHash(): Long =
+        ContentHash.combine(
+            previousHash,
+            sequence,
+            timestampEpochMs,
+            ContentHash.fnv1a64(type),
+            Canonical.hashOf(payload),
         )
-    }
+
+    public fun serialize(): String =
+        buildString {
+            append(sequence).append('|')
+            append(timestampEpochMs).append('|')
+            append(escapeField(type)).append('|')
+            append(ContentHash.hex64(previousHash)).append('|')
+            append(ContentHash.hex64(hash)).append('|')
+            append(
+                payload.toSortedMap().entries.joinToString(";") {
+                    "${escapeField(it.key)}=${escapeField(it.value)}"
+                },
+            )
+        }
 
     public companion object {
-        internal fun escapeField(raw: String): String = raw
-            .replace("\\", "\\\\")
-            .replace("|", "\\p")
-            .replace(";", "\\s")
-            .replace("=", "\\e")
-            .replace("\n", "\\n")
+        internal fun escapeField(raw: String): String =
+            raw
+                .replace("\\", "\\\\")
+                .replace("|", "\\p")
+                .replace(";", "\\s")
+                .replace("=", "\\e")
+                .replace("\n", "\\n")
 
         internal fun unescapeField(raw: String): String {
             val sb = StringBuilder(raw.length)
@@ -79,21 +82,29 @@ public data class JournalEntry(
             val timestamp = parts[1].toLongOrNull() ?: return null
             val previousHash = parts[3].toULongOrNull(16)?.toLong() ?: return null
             val hash = parts[4].toULongOrNull(16)?.toLong() ?: return null
-            val payload = if (parts[5].isEmpty()) {
-                emptyMap()
-            } else {
-                parts[5].split(';').mapNotNull { pair ->
-                    val eq = pair.indexOf('=')
-                    if (eq <= 0) {
-                        null
-                    } else {
-                        unescapeField(pair.substring(0, eq)) to
-                            unescapeField(pair.substring(eq + 1))
-                    }
-                }.toMap()
-            }
+            val payload =
+                if (parts[5].isEmpty()) {
+                    emptyMap()
+                } else {
+                    parts[5]
+                        .split(';')
+                        .mapNotNull { pair ->
+                            val eq = pair.indexOf('=')
+                            if (eq <= 0) {
+                                null
+                            } else {
+                                unescapeField(pair.substring(0, eq)) to
+                                    unescapeField(pair.substring(eq + 1))
+                            }
+                        }.toMap()
+                }
             return JournalEntry(
-                sequence, timestamp, unescapeField(parts[2]), payload, previousHash, hash,
+                sequence,
+                timestamp,
+                unescapeField(parts[2]),
+                payload,
+                previousHash,
+                hash,
             )
         }
     }
@@ -118,7 +129,9 @@ public class EventJournal {
     }
 
     public fun entries(): List<JournalEntry> = entries.toList()
+
     public val size: Int get() = entries.size
+
     public fun headHash(): Long = lastHash
 
     public fun serialize(): String = entries.joinToString("\n") { it.serialize() }
@@ -142,26 +155,29 @@ public class EventJournal {
 
     public fun byType(type: String): List<JournalEntry> = entries.filter { it.type == type }
 
-    public fun since(timestampEpochMs: Long): List<JournalEntry> =
-        entries.filter { it.timestampEpochMs >= timestampEpochMs }
+    public fun since(timestampEpochMs: Long): List<JournalEntry> = entries.filter { it.timestampEpochMs >= timestampEpochMs }
 
     /**
      * Compaction: drops entries older than [cutoffEpochMs] but keeps a
      * checkpoint entry carrying the dropped head hash, so the chain still
      * verifies from the checkpoint forward.
      */
-    public fun compact(cutoffEpochMs: Long, nowEpochMs: Long): Int {
+    public fun compact(
+        cutoffEpochMs: Long,
+        nowEpochMs: Long,
+    ): Int {
         val kept = entries.filter { it.timestampEpochMs >= cutoffEpochMs }
         val dropped = entries.size - kept.size
         if (dropped == 0) return 0
-        val checkpoint = JournalEntry(
-            sequence = (kept.firstOrNull()?.sequence ?: nextSequence) - 1,
-            timestampEpochMs = nowEpochMs,
-            type = "journal.checkpoint",
-            payload = mapOf("droppedEntries" to dropped.toString()),
-            previousHash = 0L,
-            hash = 0L,
-        )
+        val checkpoint =
+            JournalEntry(
+                sequence = (kept.firstOrNull()?.sequence ?: nextSequence) - 1,
+                timestampEpochMs = nowEpochMs,
+                type = "journal.checkpoint",
+                payload = mapOf("droppedEntries" to dropped.toString()),
+                previousHash = 0L,
+                hash = 0L,
+            )
         val checkpointWithHash = checkpoint.copy(hash = checkpoint.computeHash())
         // Re-chain kept entries onto the checkpoint.
         val rechained = mutableListOf<JournalEntry>()
@@ -230,14 +246,21 @@ public object LogQuery {
         }
     }
 
-    public fun filter(records: List<LogRecord>, filter: Filter): List<LogRecord> =
-        records.filter { filter.matches(it) }
+    public fun filter(
+        records: List<LogRecord>,
+        filter: Filter,
+    ): List<LogRecord> = records.filter { filter.matches(it) }
 
-    public fun countByLevel(records: List<LogRecord>): Map<LogLevel, Int> =
-        records.groupingBy { it.level }.eachCount()
+    public fun countByLevel(records: List<LogRecord>): Map<LogLevel, Int> = records.groupingBy { it.level }.eachCount()
 
-    public fun countByLogger(records: List<LogRecord>, topN: Int = 10): List<Pair<String, Int>> =
-        records.groupingBy { it.logger }.eachCount().entries
+    public fun countByLogger(
+        records: List<LogRecord>,
+        topN: Int = 10,
+    ): List<Pair<String, Int>> =
+        records
+            .groupingBy { it.logger }
+            .eachCount()
+            .entries
             .map { it.key to it.value }
             .sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first })
             .take(topN)
@@ -267,16 +290,21 @@ public object LogQuery {
     }
 
     /** Most frequent error shapes (logger + error type), for triage. */
-    public fun topErrors(records: List<LogRecord>, topN: Int = 10): List<Triple<String, String, Int>> =
-        records.filter { it.level.atLeast(LogLevel.ERROR) }
+    public fun topErrors(
+        records: List<LogRecord>,
+        topN: Int = 10,
+    ): List<Triple<String, String, Int>> =
+        records
+            .filter { it.level.atLeast(LogLevel.ERROR) }
             .groupingBy { it.logger to it.errorType }
-            .eachCount().entries
+            .eachCount()
+            .entries
             .map { Triple(it.key.first, it.key.second, it.value) }
             .sortedWith(
                 compareByDescending<Triple<String, String, Int>> { it.third }
-                    .thenBy { it.first }.thenBy { it.second },
-            )
-            .take(topN)
+                    .thenBy { it.first }
+                    .thenBy { it.second },
+            ).take(topN)
 
     /**
      * Parses a tiny query language: `level>=WARN logger:render msg~timeout
@@ -304,10 +332,12 @@ public object LogQuery {
                     val pair = token.removePrefix("field:")
                     val eq = pair.indexOf('=')
                     if (eq > 0) {
-                        filter = filter.copy(
-                            fieldEquals = filter.fieldEquals +
-                                (pair.substring(0, eq) to pair.substring(eq + 1)),
-                        )
+                        filter =
+                            filter.copy(
+                                fieldEquals =
+                                    filter.fieldEquals +
+                                        (pair.substring(0, eq) to pair.substring(eq + 1)),
+                            )
                     }
                 }
                 else -> filter = filter.copy(messageContains = token)
@@ -339,7 +369,10 @@ public data class RetentionPolicy(
     )
 
     /** Files to delete, oldest first; the active file is never deleted. */
-    public fun evictions(files: List<StoredFile>, nowEpochMs: Long): List<String> {
+    public fun evictions(
+        files: List<StoredFile>,
+        nowEpochMs: Long,
+    ): List<String> {
         val sorted = files.sortedBy { it.modifiedEpochMs }
         val evict = mutableListOf<String>()
         var remaining = sorted.filter { !it.isActive }.toMutableList()
@@ -353,8 +386,9 @@ public data class RetentionPolicy(
             evict += remaining.removeAt(0).name
         }
         // Size cap.
-        var totalBytes = remaining.sumOf { it.sizeBytes } +
-            files.filter { it.isActive }.sumOf { it.sizeBytes }
+        var totalBytes =
+            remaining.sumOf { it.sizeBytes } +
+                files.filter { it.isActive }.sumOf { it.sizeBytes }
         while (totalBytes > maxTotalBytes && remaining.isNotEmpty()) {
             val victim = remaining.removeAt(0)
             evict += victim.name
@@ -366,7 +400,10 @@ public data class RetentionPolicy(
     public fun shouldRotate(activeFileBytes: Long): Boolean = activeFileBytes >= maxFileBytes
 
     /** Rotated name: `app.log` -> `app.2026-12-30T02-22-24.log` style suffix. */
-    public fun rotatedName(baseName: String, timestampEpochMs: Long): String {
+    public fun rotatedName(
+        baseName: String,
+        timestampEpochMs: Long,
+    ): String {
         val dot = baseName.lastIndexOf('.')
         val stem = if (dot > 0) baseName.substring(0, dot) else baseName
         val extension = if (dot > 0) baseName.substring(dot) else ""
@@ -387,7 +424,10 @@ public class DiagnosticsBundle(
     private val files = LinkedHashMap<String, String>()
     private var truncatedFiles = 0
 
-    public fun addText(name: String, content: String) {
+    public fun addText(
+        name: String,
+        content: String,
+    ) {
         require(name.isNotBlank() && !name.contains("..")) { "bad bundle file name: '$name'" }
         val redacted = redactor.redactText(content)
         val currentBytes = files.values.sumOf { it.length.toLong() }
@@ -396,49 +436,69 @@ public class DiagnosticsBundle(
             truncatedFiles++
             return
         }
-        files[name] = if (redacted.length > budget) {
-            truncatedFiles++
-            redacted.substring(0, budget.toInt()) + "\n... [truncated by bundle size cap]"
-        } else {
-            redacted
-        }
+        files[name] =
+            if (redacted.length > budget) {
+                truncatedFiles++
+                redacted.substring(0, budget.toInt()) + "\n... [truncated by bundle size cap]"
+            } else {
+                redacted
+            }
     }
 
-    public fun addLogs(name: String, records: List<LogRecord>) {
+    public fun addLogs(
+        name: String,
+        records: List<LogRecord>,
+    ) {
         addText(name, records.joinToString("\n") { it.redacted(redactor).toJsonLine() })
     }
 
-    public fun addSpans(name: String, spans: List<Span>) {
+    public fun addSpans(
+        name: String,
+        spans: List<Span>,
+    ) {
         addText(name, spans.joinToString("\n") { it.toJsonLine() })
     }
 
-    public fun addMetrics(name: String, registry: MetricsRegistry) {
+    public fun addMetrics(
+        name: String,
+        registry: MetricsRegistry,
+    ) {
         addText(name, registry.prometheusExposition())
     }
 
-    public fun addHealth(name: String, report: HealthReport) {
+    public fun addHealth(
+        name: String,
+        report: HealthReport,
+    ) {
         addText(name, report.toJson())
     }
 
-    public fun addQaReport(name: String, report: QaReport) {
+    public fun addQaReport(
+        name: String,
+        report: QaReport,
+    ) {
         addText(name, QaReporters.json(report))
     }
 
     public fun fileNames(): List<String> = files.keys.toList()
+
     public fun file(name: String): String? = files[name]
+
     public fun totalBytes(): Long = files.values.sumOf { it.length.toLong() }
+
     public fun truncatedCount(): Int = truncatedFiles
 
     /** Manifest with per-file hashes so the receiver can verify integrity. */
-    public fun manifest(): String = buildString {
-        appendLine("# video-studio diagnostics bundle")
-        appendLine("createdAtEpochMs: $createdAtEpochMs")
-        appendLine("files: ${files.size}")
-        appendLine("truncatedFiles: $truncatedFiles")
-        for ((name, content) in files.toSortedMap()) {
-            appendLine("$name bytes=${content.length} sha256=${ContentHash.sha256Hex(content)}")
-        }
-    }.trimEnd()
+    public fun manifest(): String =
+        buildString {
+            appendLine("# video-studio diagnostics bundle")
+            appendLine("createdAtEpochMs: $createdAtEpochMs")
+            appendLine("files: ${files.size}")
+            appendLine("truncatedFiles: $truncatedFiles")
+            for ((name, content) in files.toSortedMap()) {
+                appendLine("$name bytes=${content.length} sha256=${ContentHash.sha256Hex(content)}")
+            }
+        }.trimEnd()
 
     public fun filesSnapshot(): Map<String, String> = LinkedHashMap(files)
 }
@@ -447,17 +507,29 @@ public class DiagnosticsBundle(
  * Heartbeat/watchdog: a component that stops beating is stuck, not slow.
  * The watchdog reports which components missed their deadline.
  */
-public class Watchdog(private val defaultDeadlineMs: Long = 30_000L) {
-    private data class Beat(val lastBeatEpochMs: Long, val deadlineMs: Long)
+public class Watchdog(
+    private val defaultDeadlineMs: Long = 30_000L,
+) {
+    private data class Beat(
+        val lastBeatEpochMs: Long,
+        val deadlineMs: Long,
+    )
 
     private val beats = mutableMapOf<String, Beat>()
 
-    public fun register(component: String, nowEpochMs: Long, deadlineMs: Long = defaultDeadlineMs) {
+    public fun register(
+        component: String,
+        nowEpochMs: Long,
+        deadlineMs: Long = defaultDeadlineMs,
+    ) {
         require(deadlineMs > 0) { "deadline must be positive" }
         beats[component] = Beat(nowEpochMs, deadlineMs)
     }
 
-    public fun beat(component: String, nowEpochMs: Long) {
+    public fun beat(
+        component: String,
+        nowEpochMs: Long,
+    ) {
         val existing = beats[component]
         beats[component] = Beat(nowEpochMs, existing?.deadlineMs ?: defaultDeadlineMs)
     }
@@ -479,7 +551,8 @@ public class Watchdog(private val defaultDeadlineMs: Long = 30_000L) {
             HealthCheckResult("watchdog", HealthStatus.UP, "${beats.size} components beating", checkedAtEpochMs = nowEpochMs)
         } else {
             HealthCheckResult(
-                "watchdog", HealthStatus.DOWN,
+                "watchdog",
+                HealthStatus.DOWN,
                 overdue.joinToString("; ") { "${it.first} overdue by ${it.second}ms" },
                 checkedAtEpochMs = nowEpochMs,
             )

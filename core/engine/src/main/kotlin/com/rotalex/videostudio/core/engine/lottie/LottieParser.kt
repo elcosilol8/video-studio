@@ -35,7 +35,9 @@ public data class LottieParseResult(
  * files (missing frame rate, non-positive size, dangling parent indices are
  * warnings because some exporters emit them for guide layers).
  */
-public class LottieParser(private val options: LottieParseOptions = LottieParseOptions()) {
+public class LottieParser(
+    private val options: LottieParseOptions = LottieParseOptions(),
+) {
     private val droppedExpressions = ArrayList<String>()
     private val warnings = ArrayList<String>()
 
@@ -51,7 +53,10 @@ public class LottieParser(private val options: LottieParseOptions = LottieParseO
         return LottieParseResult(composition, droppedExpressions.toList(), warnings.toList())
     }
 
-    private fun parseComposition(root: JsonValue.Obj, path: String): LottieComposition {
+    private fun parseComposition(
+        root: JsonValue.Obj,
+        path: String,
+    ): LottieComposition {
         val frameRate = root.double("fr") ?: throw LottieParseException("$path.fr: missing frame rate")
         if (frameRate <= 0.0 || !frameRate.isFinite()) {
             throw LottieParseException("$path.fr: frame rate must be positive, got $frameRate")
@@ -72,14 +77,15 @@ public class LottieParser(private val options: LottieParseOptions = LottieParseO
             val asset = parseAsset(value.asObj("$path.assets[$i]"), "$path.assets[$i]")
             assets[asset.id] = asset
         }
-        val markers = root.array("markers")?.mapIndexed { i, value ->
-            val obj = value.asObj("$path.markers[$i]")
-            LottieMarker(
-                name = obj.string("cm") ?: "",
-                startFrame = obj.double("tm") ?: 0.0,
-                durationFrames = obj.double("dr") ?: 0.0,
-            )
-        } ?: emptyList()
+        val markers =
+            root.array("markers")?.mapIndexed { i, value ->
+                val obj = value.asObj("$path.markers[$i]")
+                LottieMarker(
+                    name = obj.string("cm") ?: "",
+                    startFrame = obj.double("tm") ?: 0.0,
+                    durationFrames = obj.double("dr") ?: 0.0,
+                )
+            } ?: emptyList()
         val indices = layers.map { it.index }.toSet()
         for (layer in layers) {
             val parent = layer.parentIndex
@@ -87,7 +93,8 @@ public class LottieParser(private val options: LottieParseOptions = LottieParseO
                 warnings.add("layer ${layer.index} (${layer.name}): parent $parent not found")
             }
             val assetId = layer.assetId
-            if (assetId != null && assetId !in assets &&
+            if (assetId != null &&
+                assetId !in assets &&
                 (layer.type == LottieLayerType.PRECOMP || layer.type == LottieLayerType.IMAGE)
             ) {
                 warnings.add("layer ${layer.index} (${layer.name}): asset '$assetId' not found")
@@ -96,17 +103,26 @@ public class LottieParser(private val options: LottieParseOptions = LottieParseO
         return LottieComposition(
             name = root.string("nm") ?: "",
             version = root.string("v") ?: "",
-            frameRate = frameRate, inFrame = inFrame, outFrame = outFrame,
-            width = width, height = height, layers = layers,
-            assets = assets, markers = markers,
+            frameRate = frameRate,
+            inFrame = inFrame,
+            outFrame = outFrame,
+            width = width,
+            height = height,
+            layers = layers,
+            assets = assets,
+            markers = markers,
         )
     }
 
-    private fun parseAsset(obj: JsonValue.Obj, path: String): LottieAsset {
+    private fun parseAsset(
+        obj: JsonValue.Obj,
+        path: String,
+    ): LottieAsset {
         val id = obj.string("id") ?: throw LottieParseException("$path.id: missing asset id")
-        val layers = obj.array("layers")?.mapIndexed { i, value ->
-            parseLayer(value.asObj("$path.layers[$i]"), "$path.layers[$i]")
-        } ?: emptyList()
+        val layers =
+            obj.array("layers")?.mapIndexed { i, value ->
+                parseLayer(value.asObj("$path.layers[$i]"), "$path.layers[$i]")
+            } ?: emptyList()
         return LottieAsset(
             id = id,
             width = obj.int("w") ?: 0,
@@ -119,18 +135,28 @@ public class LottieParser(private val options: LottieParseOptions = LottieParseO
         )
     }
 
-    private fun parseLayer(obj: JsonValue.Obj, path: String): LottieLayer {
+    private fun parseLayer(
+        obj: JsonValue.Obj,
+        path: String,
+    ): LottieLayer {
         val type = LottieLayerType.fromCode(obj.int("ty") ?: 4)
-        val shapes = obj.array("shapes")?.mapIndexed { i, value ->
-            parseShape(value.asObj("$path.shapes[$i]"), "$path.shapes[$i]", 0)
-        } ?: emptyList()
-        val shapeCount = shapes.sumOf { shape -> var n = 0; shape.walk { n++ }; n }
+        val shapes =
+            obj.array("shapes")?.mapIndexed { i, value ->
+                parseShape(value.asObj("$path.shapes[$i]"), "$path.shapes[$i]", 0)
+            } ?: emptyList()
+        val shapeCount =
+            shapes.sumOf { shape ->
+                var n = 0
+                shape.walk { n++ }
+                n
+            }
         if (shapeCount > options.maxShapesPerLayer) {
             throw LottieParseException("$path.shapes: $shapeCount shapes exceeds limit")
         }
-        val masks = obj.array("masksProperties")?.mapIndexed { i, value ->
-            parseMask(value.asObj("$path.masksProperties[$i]"), "$path.masksProperties[$i]")
-        } ?: emptyList()
+        val masks =
+            obj.array("masksProperties")?.mapIndexed { i, value ->
+                parseMask(value.asObj("$path.masksProperties[$i]"), "$path.masksProperties[$i]")
+            } ?: emptyList()
         val solidHex = obj.string("sc")
         return LottieLayer(
             index = obj.int("ind") ?: 0,
@@ -159,7 +185,10 @@ public class LottieParser(private val options: LottieParseOptions = LottieParseO
         )
     }
 
-    private fun parseText(obj: JsonValue.Obj, path: String): LottieTextData? {
+    private fun parseText(
+        obj: JsonValue.Obj,
+        path: String,
+    ): LottieTextData? {
         val keyframes = obj.obj("t")?.obj("d")?.array("k") ?: return null
         val first = keyframes.firstOrNull()?.asObj("$path.t.d.k[0]") ?: return null
         val doc = first.obj("s") ?: return null
@@ -169,29 +198,38 @@ public class LottieParser(private val options: LottieParseOptions = LottieParseO
             fontFamily = doc.string("f") ?: "",
             fontSize = doc.double("s") ?: 0.0,
             lineHeight = doc.double("lh") ?: 0.0,
-            fillColor = fill?.let {
-                LottieColor(it.getOrElse(0) { 0.0 }, it.getOrElse(1) { 0.0 }, it.getOrElse(2) { 0.0 })
-            },
+            fillColor =
+                fill?.let {
+                    LottieColor(it.getOrElse(0) { 0.0 }, it.getOrElse(1) { 0.0 }, it.getOrElse(2) { 0.0 })
+                },
             justification = doc.int("j") ?: 0,
             tracking = doc.double("tr") ?: 0.0,
         )
     }
 
-    private fun parseMask(obj: JsonValue.Obj, path: String): LottieMask {
+    private fun parseMask(
+        obj: JsonValue.Obj,
+        path: String,
+    ): LottieMask {
         val pathObj = obj.obj("pt") ?: throw LottieParseException("$path.pt: mask missing path")
         return LottieMask(
             name = obj.string("nm") ?: "",
             mode = MaskMode.fromCode(obj.string("mode") ?: "n"),
             inverted = obj.bool("inv") ?: false,
-            opacity = obj.obj("o")?.let { parseProperty(it, "$path.o") }
-                ?: AnimatedProperty.scalar(100.0),
-            expansion = obj.obj("x")?.let { parseProperty(it, "$path.x") }
-                ?: AnimatedProperty.scalar(0.0),
+            opacity =
+                obj.obj("o")?.let { parseProperty(it, "$path.o") }
+                    ?: AnimatedProperty.scalar(100.0),
+            expansion =
+                obj.obj("x")?.let { parseProperty(it, "$path.x") }
+                    ?: AnimatedProperty.scalar(0.0),
             path = parseAnimatedPath(pathObj, "$path.pt"),
         )
     }
 
-    private fun parseTransform(obj: JsonValue.Obj, path: String): LottieTransform {
+    private fun parseTransform(
+        obj: JsonValue.Obj,
+        path: String,
+    ): LottieTransform {
         val positionObj = obj.obj("p")
         var position: AnimatedProperty = AnimatedProperty.static(0.0, 0.0)
         var positionX: AnimatedProperty? = null
@@ -208,51 +246,67 @@ public class LottieParser(private val options: LottieParseOptions = LottieParseO
             }
         }
         return LottieTransform(
-            anchor = obj.obj("a")?.let { parseProperty(it, "$path.a") }
-                ?: AnimatedProperty.static(0.0, 0.0),
+            anchor =
+                obj.obj("a")?.let { parseProperty(it, "$path.a") }
+                    ?: AnimatedProperty.static(0.0, 0.0),
             position = position,
             positionX = positionX,
             positionY = positionY,
-            scale = obj.obj("s")?.let { parseProperty(it, "$path.s") }
-                ?: AnimatedProperty.static(100.0, 100.0),
-            rotation = (obj.obj("r") ?: obj.obj("rz"))?.let { parseProperty(it, "$path.r") }
-                ?: AnimatedProperty.scalar(0.0),
-            opacity = obj.obj("o")?.let { parseProperty(it, "$path.o") }
-                ?: AnimatedProperty.scalar(100.0),
-            skew = obj.obj("sk")?.let { parseProperty(it, "$path.sk") }
-                ?: AnimatedProperty.scalar(0.0),
-            skewAxis = obj.obj("sa")?.let { parseProperty(it, "$path.sa") }
-                ?: AnimatedProperty.scalar(0.0),
+            scale =
+                obj.obj("s")?.let { parseProperty(it, "$path.s") }
+                    ?: AnimatedProperty.static(100.0, 100.0),
+            rotation =
+                (obj.obj("r") ?: obj.obj("rz"))?.let { parseProperty(it, "$path.r") }
+                    ?: AnimatedProperty.scalar(0.0),
+            opacity =
+                obj.obj("o")?.let { parseProperty(it, "$path.o") }
+                    ?: AnimatedProperty.scalar(100.0),
+            skew =
+                obj.obj("sk")?.let { parseProperty(it, "$path.sk") }
+                    ?: AnimatedProperty.scalar(0.0),
+            skewAxis =
+                obj.obj("sa")?.let { parseProperty(it, "$path.sa") }
+                    ?: AnimatedProperty.scalar(0.0),
         )
     }
 
-    private fun parseShape(obj: JsonValue.Obj, path: String, depth: Int): LottieShape {
+    private fun parseShape(
+        obj: JsonValue.Obj,
+        path: String,
+        depth: Int,
+    ): LottieShape {
         if (depth > 64) throw LottieParseException("$path: shape nesting too deep")
         val type = ShapeType.fromCode(obj.string("ty") ?: "")
         if (type == ShapeType.UNKNOWN) {
             warnings.add("$path: unknown shape type '${obj.string("ty")}' kept as opaque")
         }
-        fun prop(key: String): AnimatedProperty? =
-            obj.obj(key)?.let { parseProperty(it, "$path.$key") }
-        val children = obj.array("it")?.mapIndexed { i, value ->
-            parseShape(value.asObj("$path.it[$i]"), "$path.it[$i]", depth + 1)
-        } ?: emptyList()
-        val dashes = obj.array("d")?.mapIndexed { i, value ->
-            val dashObj = value.asObj("$path.d[$i]")
-            DashEntry(
-                kind = dashObj.string("n") ?: "d",
-                value = dashObj.obj("v")?.let { parseProperty(it, "$path.d[$i].v") }
-                    ?: AnimatedProperty.scalar(0.0),
-            )
-        } ?: emptyList()
+
+        fun prop(key: String): AnimatedProperty? = obj.obj(key)?.let { parseProperty(it, "$path.$key") }
+        val children =
+            obj.array("it")?.mapIndexed { i, value ->
+                parseShape(value.asObj("$path.it[$i]"), "$path.it[$i]", depth + 1)
+            } ?: emptyList()
+        val dashes =
+            obj.array("d")?.mapIndexed { i, value ->
+                val dashObj = value.asObj("$path.d[$i]")
+                DashEntry(
+                    kind = dashObj.string("n") ?: "d",
+                    value =
+                        dashObj.obj("v")?.let { parseProperty(it, "$path.d[$i].v") }
+                            ?: AnimatedProperty.scalar(0.0),
+                )
+            } ?: emptyList()
         return LottieShape(
             type = type,
             name = obj.string("nm") ?: "",
             hidden = obj.bool("hd") ?: false,
             children = children,
-            path = if (type == ShapeType.PATH) {
-                obj.obj("ks")?.let { parseAnimatedPath(it, "$path.ks") }
-            } else null,
+            path =
+                if (type == ShapeType.PATH) {
+                    obj.obj("ks")?.let { parseAnimatedPath(it, "$path.ks") }
+                } else {
+                    null
+                },
             size = prop("s"),
             position = prop("p"),
             roundness = prop("r"),
@@ -285,10 +339,16 @@ public class LottieParser(private val options: LottieParseOptions = LottieParseO
         )
     }
 
-    private fun parseShapeTransform(obj: JsonValue.Obj, path: String): LottieTransform =
-        parseTransform(obj, path)
+    private fun parseShapeTransform(
+        obj: JsonValue.Obj,
+        path: String,
+    ): LottieTransform = parseTransform(obj, path)
 
-    private fun parseGradient(obj: JsonValue.Obj, path: String, shape: JsonValue.Obj): LottieGradient {
+    private fun parseGradient(
+        obj: JsonValue.Obj,
+        path: String,
+        shape: JsonValue.Obj,
+    ): LottieGradient {
         val count = obj.int("p") ?: 0
         val stopsProperty = obj.obj("k")?.let { parseProperty(it, "$path.k") }
         val raw = stopsProperty?.valueAt(0.0) ?: emptyList()
@@ -304,18 +364,24 @@ public class LottieParser(private val options: LottieParseOptions = LottieParseO
             alphaPairs.add(raw[i] to raw[i + 1])
             i += 2
         }
-        val withAlpha = stops.map { stop ->
-            val alpha = alphaPairs.minByOrNull { kotlin.math.abs(it.first - stop.offset) }
-                ?.takeIf { kotlin.math.abs(it.first - stop.offset) < 1e-6 }?.second ?: 1.0
-            stop.copy(color = stop.color.withAlpha(alpha))
-        }
+        val withAlpha =
+            stops.map { stop ->
+                val alpha =
+                    alphaPairs
+                        .minByOrNull { kotlin.math.abs(it.first - stop.offset) }
+                        ?.takeIf { kotlin.math.abs(it.first - stop.offset) < 1e-6 }
+                        ?.second ?: 1.0
+                stop.copy(color = stop.color.withAlpha(alpha))
+            }
         return LottieGradient(
             type = shape.int("t") ?: 1,
             stops = withAlpha,
-            startPoint = shape.obj("s")?.let { parseProperty(it, "$path.s") }
-                ?: AnimatedProperty.static(0.0, 0.0),
-            endPoint = shape.obj("e")?.let { parseProperty(it, "$path.e") }
-                ?: AnimatedProperty.static(0.0, 0.0),
+            startPoint =
+                shape.obj("s")?.let { parseProperty(it, "$path.s") }
+                    ?: AnimatedProperty.static(0.0, 0.0),
+            endPoint =
+                shape.obj("e")?.let { parseProperty(it, "$path.e") }
+                    ?: AnimatedProperty.static(0.0, 0.0),
             highlightLength = shape.obj("h")?.let { parseProperty(it, "$path.h") },
             highlightAngle = shape.obj("a")?.let { parseProperty(it, "$path.a") },
         )
@@ -326,7 +392,10 @@ public class LottieParser(private val options: LottieParseOptions = LottieParseO
      * because every property funnels through this method: an `"x"` string
      * is either a hard error or a recorded drop, never executed.
      */
-    private fun parseProperty(obj: JsonValue.Obj, path: String): AnimatedProperty {
+    private fun parseProperty(
+        obj: JsonValue.Obj,
+        path: String,
+    ): AnimatedProperty {
         val expression = obj["x"]
         if (expression != null && expression !is JsonValue.Null) {
             val text = (expression as? JsonValue.Str)?.value ?: expression.kind()
@@ -348,21 +417,28 @@ public class LottieParser(private val options: LottieParseOptions = LottieParseO
         if (keyframeValues.size > options.maxKeyframesPerProperty) {
             throw LottieParseException("$path.k: too many keyframes")
         }
-        val keyframes = keyframeValues.mapIndexed { i, item ->
-            parseKeyframe(item.asObj("$path.k[$i]"), "$path.k[$i]")
-        }
+        val keyframes =
+            keyframeValues.mapIndexed { i, item ->
+                parseKeyframe(item.asObj("$path.k[$i]"), "$path.k[$i]")
+            }
         // Exporters sometimes emit a trailing keyframe with only `t`; it
         // still carries the final value in `s` in every real file, but a
         // missing `s` means "hold previous" and is repaired here.
-        val repaired = keyframes.mapIndexed { i, keyframe ->
-            if (keyframe.startValue.isEmpty() && i > 0) {
-                keyframe.copy(startValue = keyframes[i - 1].endValue ?: keyframes[i - 1].startValue)
-            } else keyframe
-        }
+        val repaired =
+            keyframes.mapIndexed { i, keyframe ->
+                if (keyframe.startValue.isEmpty() && i > 0) {
+                    keyframe.copy(startValue = keyframes[i - 1].endValue ?: keyframes[i - 1].startValue)
+                } else {
+                    keyframe
+                }
+            }
         return AnimatedProperty.Keyframed(repaired)
     }
 
-    private fun parseKeyframe(obj: JsonValue.Obj, path: String): Keyframe {
+    private fun parseKeyframe(
+        obj: JsonValue.Obj,
+        path: String,
+    ): Keyframe {
         val time = obj.double("t") ?: throw LottieParseException("$path.t: keyframe missing time")
         val start = obj["s"]?.let { readNumericVector(it, "$path.s") } ?: emptyList()
         val end = obj["e"]?.let { readNumericVector(it, "$path.e") }
@@ -378,27 +454,41 @@ public class LottieParser(private val options: LottieParseOptions = LottieParseO
         )
     }
 
-    private fun readEasing(obj: JsonValue.Obj?, isOut: Boolean): CubicBezierEasing {
+    private fun readEasing(
+        obj: JsonValue.Obj?,
+        isOut: Boolean,
+    ): CubicBezierEasing {
         if (obj == null) return CubicBezierEasing.LINEAR
-        fun first(key: String): Double =
-            obj[key]?.let { readNumericVector(it, "easing.$key").firstOrNull() } ?: 0.0
+
+        fun first(key: String): Double = obj[key]?.let { readNumericVector(it, "easing.$key").firstOrNull() } ?: 0.0
         val x = first("x")
         val y = first("y")
-        return if (isOut) CubicBezierEasing(x, y, 1.0, 1.0)
-        else CubicBezierEasing(0.0, 0.0, x, y)
+        return if (isOut) {
+            CubicBezierEasing(x, y, 1.0, 1.0)
+        } else {
+            CubicBezierEasing(0.0, 0.0, x, y)
+        }
     }
 
     /** Reads a number or flat number array into a vector. */
-    private fun readNumericVector(value: JsonValue, path: String): List<Double> = when (value) {
-        is JsonValue.Num -> listOf(value.asDouble())
-        is JsonValue.Arr -> value.items.mapIndexed { i, item ->
-            (item as? JsonValue.Num)?.asDouble()
-                ?: throw LottieParseException("$path[$i]: expected number, got ${item.kind()}")
+    private fun readNumericVector(
+        value: JsonValue,
+        path: String,
+    ): List<Double> =
+        when (value) {
+            is JsonValue.Num -> listOf(value.asDouble())
+            is JsonValue.Arr ->
+                value.items.mapIndexed { i, item ->
+                    (item as? JsonValue.Num)?.asDouble()
+                        ?: throw LottieParseException("$path[$i]: expected number, got ${item.kind()}")
+                }
+            else -> throw LottieParseException("$path: expected number or array, got ${value.kind()}")
         }
-        else -> throw LottieParseException("$path: expected number or array, got ${value.kind()}")
-    }
 
-    private fun parseAnimatedPath(obj: JsonValue.Obj, path: String): AnimatedPath {
+    private fun parseAnimatedPath(
+        obj: JsonValue.Obj,
+        path: String,
+    ): AnimatedPath {
         val expression = obj["x"]
         if (expression != null && expression !is JsonValue.Null) {
             if (options.rejectExpressions) {
@@ -409,24 +499,30 @@ public class LottieParser(private val options: LottieParseOptions = LottieParseO
         val animated = (obj.int("a") ?: 0) == 1
         val value = obj["k"] ?: throw LottieParseException("$path.k: missing path value")
         if (!animated) return AnimatedPath.Static(parseBezierPath(value.asObj("$path.k"), "$path.k"))
-        val frames = value.asArr("$path.k").mapIndexed { i, item ->
-            val frameObj = item.asObj("$path.k[$i]")
-            val start = frameObj.array("s")?.firstOrNull()
-                ?: throw LottieParseException("$path.k[$i].s: path keyframe missing start")
-            PathKeyframe(
-                time = frameObj.double("t")
-                    ?: throw LottieParseException("$path.k[$i].t: missing time"),
-                path = parseBezierPath(start.asObj("$path.k[$i].s[0]"), "$path.k[$i].s[0]"),
-                easingOut = readEasing(frameObj.obj("o"), isOut = true),
-                easingIn = readEasing(frameObj.obj("i"), isOut = false),
-                hold = (frameObj.int("h") ?: 0) == 1,
-            )
-        }
+        val frames =
+            value.asArr("$path.k").mapIndexed { i, item ->
+                val frameObj = item.asObj("$path.k[$i]")
+                val start =
+                    frameObj.array("s")?.firstOrNull()
+                        ?: throw LottieParseException("$path.k[$i].s: path keyframe missing start")
+                PathKeyframe(
+                    time =
+                        frameObj.double("t")
+                            ?: throw LottieParseException("$path.k[$i].t: missing time"),
+                    path = parseBezierPath(start.asObj("$path.k[$i].s[0]"), "$path.k[$i].s[0]"),
+                    easingOut = readEasing(frameObj.obj("o"), isOut = true),
+                    easingIn = readEasing(frameObj.obj("i"), isOut = false),
+                    hold = (frameObj.int("h") ?: 0) == 1,
+                )
+            }
         if (frames.isEmpty()) throw LottieParseException("$path.k: empty path keyframes")
         return AnimatedPath.Keyframed(frames)
     }
 
-    private fun parseBezierPath(obj: JsonValue.Obj, path: String): BezierPath {
+    private fun parseBezierPath(
+        obj: JsonValue.Obj,
+        path: String,
+    ): BezierPath {
         fun points(key: String): List<Pair<Double, Double>> {
             val arr = obj.array(key) ?: return emptyList()
             return arr.mapIndexed { i, item ->
@@ -444,22 +540,28 @@ public class LottieParser(private val options: LottieParseOptions = LottieParseO
         return BezierPath(vertices, inTangents, outTangents, obj.bool("c") ?: false)
     }
 
-    private fun parseHexColor(hex: String, path: String): LottieColor {
+    private fun parseHexColor(
+        hex: String,
+        path: String,
+    ): LottieColor {
         val cleaned = hex.trim().removePrefix("#")
-        val value = cleaned.toLongOrNull(16)
-            ?: throw LottieParseException("$path: invalid hex colour '$hex'")
+        val value =
+            cleaned.toLongOrNull(16)
+                ?: throw LottieParseException("$path: invalid hex colour '$hex'")
         return when (cleaned.length) {
-            6 -> LottieColor(
-                ((value shr 16) and 0xFF) / 255.0,
-                ((value shr 8) and 0xFF) / 255.0,
-                (value and 0xFF) / 255.0,
-            )
-            8 -> LottieColor(
-                ((value shr 16) and 0xFF) / 255.0,
-                ((value shr 8) and 0xFF) / 255.0,
-                (value and 0xFF) / 255.0,
-                ((value shr 24) and 0xFF) / 255.0,
-            )
+            6 ->
+                LottieColor(
+                    ((value shr 16) and 0xFF) / 255.0,
+                    ((value shr 8) and 0xFF) / 255.0,
+                    (value and 0xFF) / 255.0,
+                )
+            8 ->
+                LottieColor(
+                    ((value shr 16) and 0xFF) / 255.0,
+                    ((value shr 8) and 0xFF) / 255.0,
+                    (value and 0xFF) / 255.0,
+                    ((value shr 24) and 0xFF) / 255.0,
+                )
             else -> throw LottieParseException("$path: invalid hex colour '$hex'")
         }
     }
@@ -469,7 +571,11 @@ public class LottieParser(private val options: LottieParseOptions = LottieParseO
 public fun findLottieExpressions(json: String): List<String> {
     val root = JsonParser.parse(json)
     val found = ArrayList<String>()
-    fun visit(value: JsonValue, path: String) {
+
+    fun visit(
+        value: JsonValue,
+        path: String,
+    ) {
         when (value) {
             is JsonValue.Obj -> {
                 val expression = value["x"]

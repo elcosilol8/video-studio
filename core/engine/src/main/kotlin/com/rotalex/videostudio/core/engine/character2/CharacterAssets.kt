@@ -17,26 +17,41 @@ public enum class CharacterAssetKind { VECTOR, PNG_ALPHA, VIDEO_ALPHA }
 public enum class AlphaMode {
     /** Colour is stored unassociated; alpha multiplies at composite. */
     STRAIGHT,
+
     /** Colour already multiplied by alpha. */
     PREMULTIPLIED,
+
     /** No alpha channel; a key colour is removed at load. */
     COLOR_KEY,
+
     /** Fully opaque rectangle. */
     OPAQUE,
 }
 
 /** 2D point in character space (pixels at design resolution, y down). */
-public data class Point2(public val x: Double, public val y: Double) {
+public data class Point2(
+    public val x: Double,
+    public val y: Double,
+) {
     public operator fun plus(other: Point2): Point2 = Point2(x + other.x, y + other.y)
+
     public operator fun minus(other: Point2): Point2 = Point2(x - other.x, y - other.y)
+
     public operator fun times(scalar: Double): Point2 = Point2(x * scalar, y * scalar)
+
     public fun distanceTo(other: Point2): Double {
-        val dx = x - other.x; val dy = y - other.y
+        val dx = x - other.x
+        val dy = y - other.y
         return kotlin.math.sqrt(dx * dx + dy * dy)
     }
-    public fun lerp(other: Point2, t: Double): Point2 =
-        Point2(x + (other.x - x) * t, y + (other.y - y) * t)
+
+    public fun lerp(
+        other: Point2,
+        t: Double,
+    ): Point2 = Point2(x + (other.x - x) * t, y + (other.y - y) * t)
+
     public fun isFinite(): Boolean = x.isFinite() && y.isFinite()
+
     public companion object {
         public val ZERO: Point2 = Point2(0.0, 0.0)
     }
@@ -44,12 +59,15 @@ public data class Point2(public val x: Double, public val y: Double) {
 
 /** Axis-aligned rectangle in character space. */
 public data class Rect2(
-    public val x: Double, public val y: Double,
-    public val width: Double, public val height: Double,
+    public val x: Double,
+    public val y: Double,
+    public val width: Double,
+    public val height: Double,
 ) {
     init {
         require(width >= 0.0 && height >= 0.0) { "rect size must be non-negative" }
     }
+
     public val left: Double get() = x
     public val top: Double get() = y
     public val right: Double get() = x + width
@@ -57,11 +75,15 @@ public data class Rect2(
     public val center: Point2 get() = Point2(x + width / 2, y + height / 2)
     public val area: Double get() = width * height
     public val isEmpty: Boolean get() = width <= 0.0 || height <= 0.0
-    public fun contains(point: Point2): Boolean =
-        point.x in left..right && point.y in top..bottom
+
+    public fun contains(point: Point2): Boolean = point.x in left..right && point.y in top..bottom
+
     public fun intersects(other: Rect2): Boolean =
-        left < other.right && right > other.left &&
-            top < other.bottom && bottom > other.top
+        left < other.right &&
+            right > other.left &&
+            top < other.bottom &&
+            bottom > other.top
+
     public fun intersection(other: Rect2): Rect2? {
         val ix = max(left, other.left)
         val iy = max(top, other.top)
@@ -69,17 +91,18 @@ public data class Rect2(
         val ib = min(bottom, other.bottom)
         return if (ir <= ix || ib <= iy) null else Rect2(ix, iy, ir - ix, ib - iy)
     }
+
     public fun union(other: Rect2): Rect2 {
         val ux = min(left, other.left)
         val uy = min(top, other.top)
         return Rect2(ux, uy, max(right, other.right) - ux, max(bottom, other.bottom) - uy)
     }
-    public fun expanded(amount: Double): Rect2 =
-        Rect2(x - amount, y - amount, width + amount * 2, height + amount * 2)
-    public fun translated(offset: Point2): Rect2 =
-        Rect2(x + offset.x, y + offset.y, width, height)
-    public fun scaled(factor: Double): Rect2 =
-        Rect2(x * factor, y * factor, width * factor, height * factor)
+
+    public fun expanded(amount: Double): Rect2 = Rect2(x - amount, y - amount, width + amount * 2, height + amount * 2)
+
+    public fun translated(offset: Point2): Rect2 = Rect2(x + offset.x, y + offset.y, width, height)
+
+    public fun scaled(factor: Double): Rect2 = Rect2(x * factor, y * factor, width * factor, height * factor)
 }
 
 /**
@@ -111,19 +134,22 @@ public data class CharacterAsset(
             require(frameRate > 0.0) { "video asset needs a frame rate" }
         }
     }
+
     public val aspectRatio: Double get() = designWidth / designHeight
     public val isAnimated: Boolean get() = frameCount > 1
+
     /** Pivot in design pixels from the asset's top-left. */
-    public fun pivotPixels(): Point2 =
-        Point2(pivot.x * designWidth, pivot.y * designHeight)
+    public fun pivotPixels(): Point2 = Point2(pivot.x * designWidth, pivot.y * designHeight)
+
     /** Scale needed to render at [targetHeight] pixels tall. */
     public fun scaleForHeight(targetHeight: Double): Double = targetHeight / designHeight
+
     /** True when rendering at [scale] would upscale a raster asset. */
-    public fun isUpscaledAt(scale: Double): Boolean =
-        kind != CharacterAssetKind.VECTOR && scale > 1.0
+    public fun isUpscaledAt(scale: Double): Boolean = kind != CharacterAssetKind.VECTOR && scale > 1.0
+
     /** Duration of one video loop in seconds (0 for stills). */
-    public fun loopDurationSeconds(): Double =
-        if (frameRate > 0.0) frameCount / frameRate else 0.0
+    public fun loopDurationSeconds(): Double = if (frameRate > 0.0) frameCount / frameRate else 0.0
+
     /** Frame index shown at [timeSeconds] under the loop mode. */
     public fun frameAtTime(timeSeconds: Double): Int {
         if (frameCount <= 1 || frameRate <= 0.0) return 0
@@ -134,7 +160,9 @@ public data class CharacterAsset(
             VideoLoopMode.ONCE -> rawFrame.toInt().coerceIn(0, frameCount - 1)
             VideoLoopMode.PING_PONG -> {
                 val period = (frameCount - 1) * 2
-                if (period <= 0) 0 else {
+                if (period <= 0) {
+                    0
+                } else {
                     val phase = ((rawFrame.toLong() % period) + period).toInt() % period
                     if (phase < frameCount) phase else period - phase
                 }
@@ -171,13 +199,15 @@ public class CharacterAssetLibrary {
     }
 
     public fun get(id: String): CharacterAsset? = assets[id]
-    public fun require(id: String): CharacterAsset =
-        assets[id] ?: throw IllegalArgumentException("unknown character asset '$id'")
+
+    public fun require(id: String): CharacterAsset = assets[id] ?: throw IllegalArgumentException("unknown character asset '$id'")
+
     public fun all(): List<CharacterAsset> = assets.values.toList()
-    public fun byKind(kind: CharacterAssetKind): List<CharacterAsset> =
-        assets.values.filter { it.kind == kind }
-    public fun byTag(tag: String): List<CharacterAsset> =
-        assets.values.filter { tag in it.tags }
+
+    public fun byKind(kind: CharacterAssetKind): List<CharacterAsset> = assets.values.filter { it.kind == kind }
+
+    public fun byTag(tag: String): List<CharacterAsset> = assets.values.filter { tag in it.tags }
+
     public val size: Int get() = assets.size
 
     /** Validates the whole set against render expectations. */
@@ -195,7 +225,8 @@ public class CharacterAssetLibrary {
             ) {
                 issues.add(
                     AssetIssue(
-                        asset.id, AssetIssue.Severity.WARNING,
+                        asset.id,
+                        AssetIssue.Severity.WARNING,
                         "PNG part declared opaque; edges will show as rectangles",
                     ),
                 )
@@ -203,7 +234,8 @@ public class CharacterAssetLibrary {
             if (asset.isUpscaledAt(maxRenderScale)) {
                 issues.add(
                     AssetIssue(
-                        asset.id, AssetIssue.Severity.WARNING,
+                        asset.id,
+                        AssetIssue.Severity.WARNING,
                         "raster asset upscaled ${maxRenderScale}x at max render scale",
                     ),
                 )
@@ -215,7 +247,8 @@ public class CharacterAssetLibrary {
                 ) {
                     issues.add(
                         AssetIssue(
-                            asset.id, AssetIssue.Severity.WARNING,
+                            asset.id,
+                            AssetIssue.Severity.WARNING,
                             "video frame rate ${asset.frameRate} does not divide " +
                                 "scene rate $sceneFrameRate; frames will judder",
                         ),
@@ -225,7 +258,8 @@ public class CharacterAssetLibrary {
             if (asset.alphaMode == AlphaMode.COLOR_KEY && asset.keyColorArgb == 0) {
                 issues.add(
                     AssetIssue(
-                        asset.id, AssetIssue.Severity.ERROR,
+                        asset.id,
+                        AssetIssue.Severity.ERROR,
                         "color-key asset without a key colour",
                     ),
                 )
@@ -235,9 +269,10 @@ public class CharacterAssetLibrary {
     }
 
     /** Total design-space pixel area (memory proxy for raster parts). */
-    public fun totalRasterPixels(): Double = assets.values
-        .filter { it.kind != CharacterAssetKind.VECTOR }
-        .sumOf { it.designWidth * it.designHeight }
+    public fun totalRasterPixels(): Double =
+        assets.values
+            .filter { it.kind != CharacterAssetKind.VECTOR }
+            .sumOf { it.designWidth * it.designHeight }
 }
 
 /**
@@ -248,10 +283,16 @@ public class CharacterAssetLibrary {
 public object AlphaAnalysis {
     /** Tight bounds of pixels with alpha > [threshold], or null if none. */
     public fun contentBounds(
-        pixels: IntArray, width: Int, height: Int, threshold: Int = 0,
+        pixels: IntArray,
+        width: Int,
+        height: Int,
+        threshold: Int = 0,
     ): Rect2? {
         require(pixels.size == width * height) { "pixel count mismatch" }
-        var minX = width; var minY = height; var maxX = -1; var maxY = -1
+        var minX = width
+        var minY = height
+        var maxX = -1
+        var maxY = -1
         for (y in 0 until height) {
             for (x in 0 until width) {
                 val alpha = (pixels[y * width + x] ushr 24) and 0xFF
@@ -265,8 +306,10 @@ public object AlphaAnalysis {
         }
         if (maxX < 0) return null
         return Rect2(
-            minX.toDouble(), minY.toDouble(),
-            (maxX - minX + 1).toDouble(), (maxY - minY + 1).toDouble(),
+            minX.toDouble(),
+            minY.toDouble(),
+            (maxX - minX + 1).toDouble(),
+            (maxY - minY + 1).toDouble(),
         )
     }
 
@@ -285,7 +328,11 @@ public object AlphaAnalysis {
     }
 
     /** Alpha-weighted centroid in pixel coordinates. */
-    public fun centroid(pixels: IntArray, width: Int, height: Int): Point2 {
+    public fun centroid(
+        pixels: IntArray,
+        width: Int,
+        height: Int,
+    ): Point2 {
         require(pixels.size == width * height) { "pixel count mismatch" }
         var weightSum = 0.0
         var xSum = 0.0
@@ -298,42 +345,51 @@ public object AlphaAnalysis {
                 ySum += y * alpha
             }
         }
-        return if (weightSum <= 0.0) Point2(width / 2.0, height / 2.0)
-        else Point2(xSum / weightSum, ySum / weightSum)
+        return if (weightSum <= 0.0) {
+            Point2(width / 2.0, height / 2.0)
+        } else {
+            Point2(xSum / weightSum, ySum / weightSum)
+        }
     }
 
     /** Straight -> premultiplied conversion (new array). */
-    public fun premultiply(pixels: IntArray): IntArray = IntArray(pixels.size) { i ->
-        val pixel = pixels[i]
-        val alpha = (pixel ushr 24) and 0xFF
-        if (alpha == 255) pixel else {
-            val r = ((pixel shr 16) and 0xFF) * alpha / 255
-            val g = ((pixel shr 8) and 0xFF) * alpha / 255
-            val b = (pixel and 0xFF) * alpha / 255
-            (alpha shl 24) or (r shl 16) or (g shl 8) or b
+    public fun premultiply(pixels: IntArray): IntArray =
+        IntArray(pixels.size) { i ->
+            val pixel = pixels[i]
+            val alpha = (pixel ushr 24) and 0xFF
+            if (alpha == 255) {
+                pixel
+            } else {
+                val r = ((pixel shr 16) and 0xFF) * alpha / 255
+                val g = ((pixel shr 8) and 0xFF) * alpha / 255
+                val b = (pixel and 0xFF) * alpha / 255
+                (alpha shl 24) or (r shl 16) or (g shl 8) or b
+            }
         }
-    }
 
     /** Premultiplied -> straight conversion (new array). */
-    public fun unpremultiply(pixels: IntArray): IntArray = IntArray(pixels.size) { i ->
-        val pixel = pixels[i]
-        val alpha = (pixel ushr 24) and 0xFF
-        if (alpha == 0 || alpha == 255) {
-            if (alpha == 0) 0 else pixel
-        } else {
-            val r = min(255, ((pixel shr 16) and 0xFF) * 255 / alpha)
-            val g = min(255, ((pixel shr 8) and 0xFF) * 255 / alpha)
-            val b = min(255, (pixel and 0xFF) * 255 / alpha)
-            (alpha shl 24) or (r shl 16) or (g shl 8) or b
+    public fun unpremultiply(pixels: IntArray): IntArray =
+        IntArray(pixels.size) { i ->
+            val pixel = pixels[i]
+            val alpha = (pixel ushr 24) and 0xFF
+            if (alpha == 0 || alpha == 255) {
+                if (alpha == 0) 0 else pixel
+            } else {
+                val r = min(255, ((pixel shr 16) and 0xFF) * 255 / alpha)
+                val g = min(255, ((pixel shr 8) and 0xFF) * 255 / alpha)
+                val b = min(255, (pixel and 0xFF) * 255 / alpha)
+                (alpha shl 24) or (r shl 16) or (g shl 8) or b
+            }
         }
-    }
 
     /**
      * Removes a key colour: alpha fades to 0 within [tolerance] of the key
      * and the key colour is despilled from semi-transparent pixels.
      */
     public fun applyColorKey(
-        pixels: IntArray, keyArgb: Int, tolerance: Double = 0.15,
+        pixels: IntArray,
+        keyArgb: Int,
+        tolerance: Double = 0.15,
     ): IntArray {
         val keyR = (keyArgb shr 16) and 0xFF
         val keyG = (keyArgb shr 8) and 0xFF
@@ -349,7 +405,9 @@ public object AlphaAnalysis {
             val distance = kotlin.math.sqrt(dr * dr + dg * dg + db * db)
             val alphaFactor = (distance / max(tolerance, 1e-9)).coerceIn(0.0, 1.0)
             val alpha = (alphaFactor * 255.0 + 0.5).toInt()
-            if (alpha == 0) 0 else {
+            if (alpha == 0) {
+                0
+            } else {
                 // Despill: pull colour away from the key by the removed amount.
                 val spill = 1.0 - alphaFactor
                 val outR = (r + (r - keyR) * spill).toInt().coerceIn(0, 255)
@@ -362,7 +420,10 @@ public object AlphaAnalysis {
 
     /** Erodes alpha by [radius] pixels (removes colour fringes). */
     public fun erodeAlpha(
-        pixels: IntArray, width: Int, height: Int, radius: Int = 1,
+        pixels: IntArray,
+        width: Int,
+        height: Int,
+        radius: Int = 1,
     ): IntArray {
         require(pixels.size == width * height) { "pixel count mismatch" }
         if (radius <= 0) return pixels.copyOf()
@@ -372,10 +433,14 @@ public object AlphaAnalysis {
                 var minAlpha = 255
                 for (dy in -radius..radius) {
                     for (dx in -radius..radius) {
-                        val sx = x + dx; val sy = y + dy
-                        val alpha = if (sx in 0 until width && sy in 0 until height) {
-                            (pixels[sy * width + sx] ushr 24) and 0xFF
-                        } else 0
+                        val sx = x + dx
+                        val sy = y + dy
+                        val alpha =
+                            if (sx in 0 until width && sy in 0 until height) {
+                                (pixels[sy * width + sx] ushr 24) and 0xFF
+                            } else {
+                                0
+                            }
                         if (alpha < minAlpha) minAlpha = alpha
                     }
                 }
@@ -389,17 +454,25 @@ public object AlphaAnalysis {
 
 /** Vector path command for vector character parts. */
 public sealed interface VectorCommand {
-    public data class MoveTo(public val point: Point2) : VectorCommand
-    public data class LineTo(public val point: Point2) : VectorCommand
+    public data class MoveTo(
+        public val point: Point2,
+    ) : VectorCommand
+
+    public data class LineTo(
+        public val point: Point2,
+    ) : VectorCommand
+
     public data class CubicTo(
         public val control1: Point2,
         public val control2: Point2,
         public val end: Point2,
     ) : VectorCommand
+
     public data class QuadraticTo(
         public val control: Point2,
         public val end: Point2,
     ) : VectorCommand
+
     public data object Close : VectorCommand
 }
 
@@ -411,24 +484,35 @@ public data class VectorShape(
     public val strokeWidth: Double = 0.0,
     public val opacity: Double = 1.0,
 ) {
-    init { require(opacity in 0.0..1.0) { "opacity must be in 0..1" } }
+    init {
+        require(opacity in 0.0..1.0) { "opacity must be in 0..1" }
+    }
+
     /** Conservative bounds from anchor and control points. */
     public fun bounds(): Rect2 {
-        var minX = Double.MAX_VALUE; var minY = Double.MAX_VALUE
-        var maxX = -Double.MAX_VALUE; var maxY = -Double.MAX_VALUE
+        var minX = Double.MAX_VALUE
+        var minY = Double.MAX_VALUE
+        var maxX = -Double.MAX_VALUE
+        var maxY = -Double.MAX_VALUE
+
         fun include(point: Point2) {
-            minX = min(minX, point.x); minY = min(minY, point.y)
-            maxX = max(maxX, point.x); maxY = max(maxY, point.y)
+            minX = min(minX, point.x)
+            minY = min(minY, point.y)
+            maxX = max(maxX, point.x)
+            maxY = max(maxY, point.y)
         }
         for (command in commands) {
             when (command) {
                 is VectorCommand.MoveTo -> include(command.point)
                 is VectorCommand.LineTo -> include(command.point)
                 is VectorCommand.CubicTo -> {
-                    include(command.control1); include(command.control2); include(command.end)
+                    include(command.control1)
+                    include(command.control2)
+                    include(command.end)
                 }
                 is VectorCommand.QuadraticTo -> {
-                    include(command.control); include(command.end)
+                    include(command.control)
+                    include(command.end)
                 }
                 VectorCommand.Close -> Unit
             }
@@ -444,17 +528,23 @@ public data class VectorAssetData(
     public val assetId: String,
     public val shapes: List<VectorShape>,
 ) {
-    public fun bounds(): Rect2? =
-        shapes.map { it.bounds() }.reduceOrNull { acc, rect -> acc.union(rect) }
+    public fun bounds(): Rect2? = shapes.map { it.bounds() }.reduceOrNull { acc, rect -> acc.union(rect) }
+
     /** Recolours every fill/stroke matching [fromArgb] to [toArgb]. */
-    public fun recolored(fromArgb: Int, toArgb: Int): VectorAssetData = copy(
-        shapes = shapes.map { shape ->
-            shape.copy(
-                fillArgb = if (shape.fillArgb == fromArgb) toArgb else shape.fillArgb,
-                strokeArgb = if (shape.strokeArgb == fromArgb) toArgb else shape.strokeArgb,
-            )
-        },
-    )
+    public fun recolored(
+        fromArgb: Int,
+        toArgb: Int,
+    ): VectorAssetData =
+        copy(
+            shapes =
+                shapes.map { shape ->
+                    shape.copy(
+                        fillArgb = if (shape.fillArgb == fromArgb) toArgb else shape.fillArgb,
+                        strokeArgb = if (shape.strokeArgb == fromArgb) toArgb else shape.strokeArgb,
+                    )
+                },
+        )
+
     /** Distinct colours used, for palette-swap skin generation. */
     public fun palette(): Set<Int> {
         val colors = LinkedHashSet<Int>()

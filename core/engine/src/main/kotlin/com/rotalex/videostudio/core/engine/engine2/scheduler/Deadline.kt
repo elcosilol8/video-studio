@@ -21,17 +21,23 @@ data class DeadlineJob(
     val deadlineAt: LogicalTime,
     val priority: JobPriority,
 ) {
-    fun slackMillis(now: LogicalTime, throughputUnitsPerMillis: Double): Double {
-        val remainingWorkMillis = if (throughputUnitsPerMillis > 0) {
-            estimatedWorkUnits / throughputUnitsPerMillis
-        } else {
-            Double.POSITIVE_INFINITY
-        }
+    fun slackMillis(
+        now: LogicalTime,
+        throughputUnitsPerMillis: Double,
+    ): Double {
+        val remainingWorkMillis =
+            if (throughputUnitsPerMillis > 0) {
+                estimatedWorkUnits / throughputUnitsPerMillis
+            } else {
+                Double.POSITIVE_INFINITY
+            }
         return (deadlineAt - now) - remainingWorkMillis
     }
 
-    fun isFeasible(now: LogicalTime, throughputUnitsPerMillis: Double): Boolean =
-        slackMillis(now, throughputUnitsPerMillis) >= 0
+    fun isFeasible(
+        now: LogicalTime,
+        throughputUnitsPerMillis: Double,
+    ): Boolean = slackMillis(now, throughputUnitsPerMillis) >= 0
 }
 
 object DeadlinePolicy {
@@ -41,7 +47,7 @@ object DeadlinePolicy {
             compareBy<DeadlineJob> { it.deadlineAt.millis }
                 .thenByDescending { it.priority.rank }
                 .thenBy { it.submittedAt.millis }
-                .thenBy { it.id }
+                .thenBy { it.id },
         )
 
     data class AdmissionReport(
@@ -88,7 +94,7 @@ object DeadlinePolicy {
     ): List<DeadlineJob> =
         jobs.sortedWith(
             compareBy<DeadlineJob> { it.slackMillis(now, throughputUnitsPerMillis) }
-                .thenBy { it.id }
+                .thenBy { it.id },
         )
 }
 
@@ -101,13 +107,18 @@ class WorkStealingQueues<T>(
     private val workers: Int,
     private val costOf: (T) -> Double,
 ) {
-    init { require(workers >= 1) }
+    init {
+        require(workers >= 1)
+    }
 
     private val queues: List<ArrayDeque<T>> = List(workers) { ArrayDeque() }
     private var steals: Long = 0
     private var localPops: Long = 0
 
-    fun enqueue(worker: Int, item: T) {
+    fun enqueue(
+        worker: Int,
+        item: T,
+    ) {
         require(worker in 0 until workers)
         queues[worker].addLast(item)
     }
@@ -118,10 +129,15 @@ class WorkStealingQueues<T>(
     }
 
     fun loadOf(worker: Int): Double = queues[worker].sumOf { costOf(it) }
+
     fun sizeOf(worker: Int): Int = queues[worker].size
+
     fun totalSize(): Int = queues.sumOf { it.size }
+
     fun totalLoad(): Double = queues.sumOf { queue -> queue.sumOf { costOf(it) } }
+
     fun stealCount(): Long = steals
+
     fun localPopCount(): Long = localPops
 
     /**
@@ -168,12 +184,17 @@ class WorkStealingQueues<T>(
         return (loads.maxOrNull() ?: 0.0) / mean
     }
 
-    fun render(): String = buildString {
-        appendLine("work stealing queues=$workers total=${totalSize()} steals=$steals localPops=$localPops imbalance=${"%.3f".format(imbalance())}")
-        for (w in 0 until workers) {
-            appendLine("  worker $w size=${sizeOf(w)} load=${"%.1f".format(loadOf(w))}")
+    fun render(): String =
+        buildString {
+            appendLine(
+                "work stealing queues=$workers total=${totalSize()} steals=$steals localPops=$localPops imbalance=${"%.3f".format(
+                    imbalance(),
+                )}",
+            )
+            for (w in 0 until workers) {
+                appendLine("  worker $w size=${sizeOf(w)} load=${"%.1f".format(loadOf(w))}")
+            }
         }
-    }
 }
 
 /**
@@ -182,13 +203,19 @@ class WorkStealingQueues<T>(
  * with critical-path length for scheduling priority.
  */
 class JobGraph {
-    data class Node(val id: String, val estimatedCost: Double)
+    data class Node(
+        val id: String,
+        val estimatedCost: Double,
+    )
 
     private val nodes = LinkedHashMap<String, Node>()
     private val dependencies = mutableMapOf<String, MutableSet<String>>()
     private val dependents = mutableMapOf<String, MutableSet<String>>()
 
-    fun addNode(id: String, estimatedCost: Double): Boolean {
+    fun addNode(
+        id: String,
+        estimatedCost: Double,
+    ): Boolean {
         if (id in nodes) return false
         nodes[id] = Node(id, estimatedCost)
         dependencies[id] = mutableSetOf()
@@ -197,7 +224,10 @@ class JobGraph {
     }
 
     /** [job] depends on [dependsOn]. Returns false if it would cycle. */
-    fun addDependency(job: String, dependsOn: String): Boolean {
+    fun addDependency(
+        job: String,
+        dependsOn: String,
+    ): Boolean {
         if (job !in nodes || dependsOn !in nodes || job == dependsOn) return false
         if (dependsOn in dependencies.getValue(job)) return true
         // Cycle iff job is reachable from dependsOn via dependencies.
@@ -216,17 +246,20 @@ class JobGraph {
     }
 
     fun ready(completed: Set<String>): List<String> =
-        nodes.keys.filter { it !in completed && dependencies.getValue(it).all { dep -> dep in completed } }
+        nodes.keys
+            .filter { it !in completed && dependencies.getValue(it).all { dep -> dep in completed } }
             .sorted()
 
     fun blocked(completed: Set<String>): Map<String, Set<String>> =
-        nodes.keys.filter { it !in completed }
+        nodes.keys
+            .filter { it !in completed }
             .associateWith { id -> dependencies.getValue(id).filter { it !in completed }.toSet() }
             .filterValues { it.isNotEmpty() }
 
     /** Longest path (by cost) from each node to a sink, inclusive. */
     fun criticalPathLengths(): Map<String, Double> {
         val memo = mutableMapOf<String, Double>()
+
         fun length(id: String): Double {
             memo[id]?.let { return it }
             val downstream = dependents[id].orEmpty().maxOfOrNull { length(it) } ?: 0.0
@@ -241,7 +274,7 @@ class JobGraph {
     fun readyByCriticalPath(completed: Set<String>): List<String> {
         val lengths = criticalPathLengths()
         return ready(completed).sortedWith(
-            compareByDescending<String> { lengths[it] ?: 0.0 }.thenBy { it }
+            compareByDescending<String> { lengths[it] ?: 0.0 }.thenBy { it },
         )
     }
 

@@ -44,6 +44,7 @@ public data class Lease(
         require(taskId.isNotBlank() && workerId.isNotBlank()) { "taskId/workerId required" }
         require(fencingToken > 0L) { "fencingToken must be positive" }
     }
+
     /** True when [counter] is past expiry. */
     public fun isExpiredAt(counter: Long): Boolean = counter > expiresAtCounter
 }
@@ -51,15 +52,35 @@ public data class Lease(
 /** Outcome of a completion attempt. */
 public sealed interface CompletionResult {
     /** Accepted; result key recorded. */
-    public data class Accepted(public val taskId: String, public val resultKey: CasKey) : CompletionResult
+    public data class Accepted(
+        public val taskId: String,
+        public val resultKey: CasKey,
+    ) : CompletionResult
+
     /** Rejected: caller's fencing token is stale. */
-    public data class StaleFencingToken(public val taskId: String, public val presented: Long, public val current: Long) : CompletionResult
+    public data class StaleFencingToken(
+        public val taskId: String,
+        public val presented: Long,
+        public val current: Long,
+    ) : CompletionResult
+
     /** Rejected: task already completed (idempotent duplicate). */
-    public data class AlreadyCompleted(public val taskId: String, public val resultKey: CasKey) : CompletionResult
+    public data class AlreadyCompleted(
+        public val taskId: String,
+        public val resultKey: CasKey,
+    ) : CompletionResult
+
     /** Rejected: unknown task. */
-    public data class UnknownTask(public val taskId: String) : CompletionResult
+    public data class UnknownTask(
+        public val taskId: String,
+    ) : CompletionResult
+
     /** Rejected: result key differs from the expected segment key. */
-    public data class WrongResultKey(public val taskId: String, public val expected: CasKey, public val actual: CasKey) : CompletionResult
+    public data class WrongResultKey(
+        public val taskId: String,
+        public val expected: CasKey,
+        public val actual: CasKey,
+    ) : CompletionResult
 }
 
 /** Queue snapshot counters for scheduling decisions. */
@@ -72,6 +93,7 @@ public data class QueueStats(
 ) {
     /** Total tasks known. */
     public val total: Int get() = queued + leased + completed + failed + dead
+
     /** Completion fraction in [0,1]. */
     public val completionFraction: Double get() = if (total == 0) 1.0 else completed.toDouble() / total
 }
@@ -90,6 +112,7 @@ public class WorkQueue(
         require(maxAttempts > 0) { "maxAttempts must be positive" }
         require(leaseDurationCounters > 0L) { "leaseDurationCounters must be positive" }
     }
+
     private class Record(
         val task: SegmentTask,
         var state: TaskState = TaskState.QUEUED,
@@ -99,6 +122,7 @@ public class WorkQueue(
         var resultKey: CasKey? = null,
         var lastError: String = "",
     )
+
     private val records = linkedMapOf<String, Record>()
     private var nextFencingToken: Long = 1L
 
@@ -116,31 +140,41 @@ public class WorkQueue(
      * Leases the highest-priority queued (or expired-lease) task to
      * [workerId]. Expired leases are reclaimed first. Null when no work.
      */
-    public fun lease(workerId: String, now: LamportTimestamp): Pair<SegmentTask, Lease>? {
+    public fun lease(
+        workerId: String,
+        now: LamportTimestamp,
+    ): Pair<SegmentTask, Lease>? {
         require(workerId.isNotBlank()) { "workerId required" }
         reclaimExpired(now.counter)
-        val candidate = records.values
-            .filter { it.state == TaskState.QUEUED }
-            .sortedWith(compareByDescending<Record> { it.task.priority }
-                .thenBy { it.task.segmentIndex }
-                .thenBy { it.task.taskId })
-            .firstOrNull() ?: return null
+        val candidate =
+            records.values
+                .filter { it.state == TaskState.QUEUED }
+                .sortedWith(
+                    compareByDescending<Record> { it.task.priority }
+                        .thenBy { it.task.segmentIndex }
+                        .thenBy { it.task.taskId },
+                ).firstOrNull() ?: return null
         candidate.attempts += 1
         candidate.fencingToken = nextFencingToken++
-        val lease = Lease(
-            taskId = candidate.task.taskId,
-            workerId = workerId,
-            fencingToken = candidate.fencingToken,
-            grantedAt = now,
-            expiresAtCounter = now.counter + leaseDurationCounters,
-        )
+        val lease =
+            Lease(
+                taskId = candidate.task.taskId,
+                workerId = workerId,
+                fencingToken = candidate.fencingToken,
+                grantedAt = now,
+                expiresAtCounter = now.counter + leaseDurationCounters,
+            )
         candidate.lease = lease
         candidate.state = TaskState.LEASED
         return candidate.task to lease
     }
 
     /** Extends a live lease; false when the token is stale or expired. */
-    public fun heartbeat(taskId: String, fencingToken: Long, now: LamportTimestamp): Boolean {
+    public fun heartbeat(
+        taskId: String,
+        fencingToken: Long,
+        now: LamportTimestamp,
+    ): Boolean {
         val record = records[taskId] ?: return false
         val lease = record.lease ?: return false
         if (record.state != TaskState.LEASED || lease.fencingToken != fencingToken) return false
@@ -153,12 +187,19 @@ public class WorkQueue(
      * Completes a task. Fencing is checked before anything else: a stale
      * worker learns its token is stale even if its result happens to match.
      */
-    public fun complete(taskId: String, fencingToken: Long, resultKey: CasKey): CompletionResult {
+    public fun complete(
+        taskId: String,
+        fencingToken: Long,
+        resultKey: CasKey,
+    ): CompletionResult {
         val record = records[taskId] ?: return CompletionResult.UnknownTask(taskId)
         if (record.state == TaskState.COMPLETED) {
             val existing = record.resultKey!!
-            return if (existing == resultKey) CompletionResult.AlreadyCompleted(taskId, existing)
-            else CompletionResult.WrongResultKey(taskId, existing, resultKey)
+            return if (existing == resultKey) {
+                CompletionResult.AlreadyCompleted(taskId, existing)
+            } else {
+                CompletionResult.WrongResultKey(taskId, existing, resultKey)
+            }
         }
         if (fencingToken != record.fencingToken) {
             return CompletionResult.StaleFencingToken(taskId, fencingToken, record.fencingToken)
@@ -176,7 +217,11 @@ public class WorkQueue(
      * Fails a leased task: requeued while attempts remain, DEAD afterwards.
      * Stale-token failures are ignored (the task belongs to someone else).
      */
-    public fun fail(taskId: String, fencingToken: Long, error: String): TaskState? {
+    public fun fail(
+        taskId: String,
+        fencingToken: Long,
+        error: String,
+    ): TaskState? {
         val record = records[taskId] ?: return null
         if (record.state != TaskState.LEASED || fencingToken != record.fencingToken) return record.state
         record.lastError = error
@@ -201,21 +246,26 @@ public class WorkQueue(
 
     /** Current state of a task, null when unknown. */
     public fun stateOf(taskId: String): TaskState? = records[taskId]?.state
+
     /** Attempts spent on a task, null when unknown. */
     public fun attemptsOf(taskId: String): Int? = records[taskId]?.attempts
+
     /** Recorded result key of a completed task. */
     public fun resultOf(taskId: String): CasKey? = records[taskId]?.resultKey
+
     /** Snapshot counters. */
-    public fun stats(): QueueStats = QueueStats(
-        queued = records.values.count { it.state == TaskState.QUEUED },
-        leased = records.values.count { it.state == TaskState.LEASED },
-        completed = records.values.count { it.state == TaskState.COMPLETED },
-        failed = records.values.count { it.state == TaskState.FAILED },
-        dead = records.values.count { it.state == TaskState.DEAD },
-    )
+    public fun stats(): QueueStats =
+        QueueStats(
+            queued = records.values.count { it.state == TaskState.QUEUED },
+            leased = records.values.count { it.state == TaskState.LEASED },
+            completed = records.values.count { it.state == TaskState.COMPLETED },
+            failed = records.values.count { it.state == TaskState.FAILED },
+            dead = records.values.count { it.state == TaskState.DEAD },
+        )
+
     /** True when every task completed. */
     public fun isDone(): Boolean = records.values.all { it.state == TaskState.COMPLETED }
+
     /** Tasks that will never complete without intervention. */
-    public fun deadTasks(): List<SegmentTask> =
-        records.values.filter { it.state == TaskState.DEAD }.map { it.task }
+    public fun deadTasks(): List<SegmentTask> = records.values.filter { it.state == TaskState.DEAD }.map { it.task }
 }

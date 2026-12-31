@@ -38,30 +38,30 @@ public data class Rational(
     public fun toDouble(): Double = numerator.toDouble() / denominator
 
     /** Value in milliseconds, rounded half-up. */
-    public fun toMillisRounded(): Long =
-        Math.round(numerator.toDouble() * 1000.0 / denominator)
+    public fun toMillisRounded(): Long = Math.round(numerator.toDouble() * 1000.0 / denominator)
 
     /** Value in microseconds, rounded half-up. */
-    public fun toMicrosRounded(): Long =
-        Math.round(numerator.toDouble() * 1_000_000.0 / denominator)
+    public fun toMicrosRounded(): Long = Math.round(numerator.toDouble() * 1_000_000.0 / denominator)
 
-    public operator fun plus(other: Rational): Rational = Rational(
-        numerator * other.denominator + other.numerator * denominator,
-        denominator * other.denominator,
-    ).normalized()
+    public operator fun plus(other: Rational): Rational =
+        Rational(
+            numerator * other.denominator + other.numerator * denominator,
+            denominator * other.denominator,
+        ).normalized()
 
-    public operator fun minus(other: Rational): Rational = Rational(
-        numerator * other.denominator - other.numerator * denominator,
-        denominator * other.denominator,
-    ).normalized()
+    public operator fun minus(other: Rational): Rational =
+        Rational(
+            numerator * other.denominator - other.numerator * denominator,
+            denominator * other.denominator,
+        ).normalized()
 
-    public operator fun times(other: Rational): Rational = Rational(
-        numerator * other.numerator,
-        denominator * other.denominator,
-    ).normalized()
+    public operator fun times(other: Rational): Rational =
+        Rational(
+            numerator * other.numerator,
+            denominator * other.denominator,
+        ).normalized()
 
-    public operator fun times(factor: Long): Rational =
-        Rational(numerator * factor, denominator).normalized()
+    public operator fun times(factor: Long): Rational = Rational(numerator * factor, denominator).normalized()
 
     public operator fun div(other: Rational): Rational {
         require(other.numerator != 0L) { "division by zero rational" }
@@ -71,8 +71,7 @@ public data class Rational(
         ).normalized()
     }
 
-    public operator fun unaryMinus(): Rational =
-        Rational(-numerator, denominator)
+    public operator fun unaryMinus(): Rational = Rational(-numerator, denominator)
 
     override fun compareTo(other: Rational): Int {
         val left = numerator * other.denominator
@@ -81,17 +80,18 @@ public data class Rational(
     }
 
     /** Floor of the value as a Long. */
-    public fun floorToLong(): Long =
-        Math.floorDiv(numerator, denominator)
+    public fun floorToLong(): Long = Math.floorDiv(numerator, denominator)
 
     /** Ceiling of the value as a Long. */
-    public fun ceilToLong(): Long =
-        -Math.floorDiv(-numerator, denominator)
+    public fun ceilToLong(): Long = -Math.floorDiv(-numerator, denominator)
 
     override fun toString(): String {
         val n = normalized()
-        return if (n.denominator == 1L) n.numerator.toString()
-        else "${n.numerator}/${n.denominator}"
+        return if (n.denominator == 1L) {
+            n.numerator.toString()
+        } else {
+            "${n.numerator}/${n.denominator}"
+        }
     }
 
     public companion object {
@@ -105,8 +105,7 @@ public data class Rational(
         public fun of(value: Long): Rational = Rational(value, 1)
 
         /** Rational seconds from milliseconds. */
-        public fun fromMillis(ms: Long): Rational =
-            Rational(ms, 1000).normalized()
+        public fun fromMillis(ms: Long): Rational = Rational(ms, 1000).normalized()
 
         /** Parses "num/den" or a plain integer/decimal like "29.97". */
         public fun parse(text: String): Rational {
@@ -137,7 +136,10 @@ public data class Rational(
             return result
         }
 
-        internal fun gcd(a: Long, b: Long): Long {
+        internal fun gcd(
+            a: Long,
+            b: Long,
+        ): Long {
             var x = a
             var y = b
             while (y != 0L) {
@@ -169,20 +171,21 @@ public data class FrameRate(
         get() = Rational(denominator, numerator).normalized()
 
     /** Presentation time of frame [index] (exact seconds). */
-    public fun timeOfFrame(index: Long): Rational =
-        Rational(index * denominator, numerator).normalized()
+    public fun timeOfFrame(index: Long): Rational = Rational(index * denominator, numerator).normalized()
 
     /** Frame index containing time [seconds] (floor). */
-    public fun frameAtTime(seconds: Rational): Long =
-        (seconds * Rational(numerator, denominator)).floorToLong()
+    public fun frameAtTime(seconds: Rational): Long = (seconds * Rational(numerator, denominator)).floorToLong()
 
     /** True for NTSC-family rates (denominator 1001). */
     public val isNtsc: Boolean get() = denominator == 1001L
 
     /** Drop-frame timecode applies to 30000/1001 and 60000/1001. */
     public val usesDropFrame: Boolean
-        get() = numerator == 30000L && denominator == 1001L ||
-            numerator == 60000L && denominator == 1001L
+        get() =
+            numerator == 30000L &&
+                denominator == 1001L ||
+                numerator == 60000L &&
+                denominator == 1001L
 
     override fun toString(): String = "$numerator/$denominator"
 
@@ -216,18 +219,30 @@ public data class FrameRate(
             fps: Double,
             tolerance: Double = 0.02,
         ): FrameRate? {
-            val standards = listOf(
-                FPS_23_976, FPS_24, FPS_25, FPS_29_97, FPS_30,
-                FrameRate(48, 1), FPS_50, FPS_59_94, FPS_60,
-                FrameRate(120, 1), FrameRate(240, 1),
-            )
+            val standards =
+                listOf(
+                    FPS_23_976,
+                    FPS_24,
+                    FPS_25,
+                    FPS_29_97,
+                    FPS_30,
+                    FrameRate(48, 1),
+                    FPS_50,
+                    FPS_59_94,
+                    FPS_60,
+                    FrameRate(120, 1),
+                    FrameRate(240, 1),
+                )
             return standards
                 .filter { abs(it.fps - fps) <= tolerance }
                 .minByOrNull { abs(it.fps - fps) }
         }
 
         /** Rational approximation of a decimal fps (continued fractions). */
-        public fun approximate(fps: Double, maxDenominator: Long = 1001): FrameRate {
+        public fun approximate(
+            fps: Double,
+            maxDenominator: Long = 1001,
+        ): FrameRate {
             require(fps > 0.0) { "fps must be positive" }
             nearestStandard(fps, 0.005)?.let { return it }
             var bestNum = fps.roundToLong().coerceAtLeast(1)
@@ -310,15 +325,18 @@ public class FrameIndex(
 
     /** End time (last PTS + one frame duration). */
     public val endPts: Rational
-        get() = if (entries.isEmpty()) Rational.ZERO
-        else entries.last().pts + rate.frameDuration
+        get() =
+            if (entries.isEmpty()) {
+                Rational.ZERO
+            } else {
+                entries.last().pts + rate.frameDuration
+            }
 
     /** Total duration in seconds (exact). */
     public val duration: Rational get() = endPts - startPts
 
     /** Keyframe indices in order. */
-    public fun keyFrameIndices(): List<Long> =
-        entries.filter { it.keyFrame }.map { it.index }
+    public fun keyFrameIndices(): List<Long> = entries.filter { it.keyFrame }.map { it.index }
 
     /** GOP sizes (frames between keyframes, last GOP included). */
     public fun gopSizes(): List<Int> {
@@ -362,7 +380,9 @@ public class FrameIndex(
             if (entries[mid].pts <= pts) {
                 result = entries[mid]
                 lo = mid + 1
-            } else hi = mid - 1
+            } else {
+                hi = mid - 1
+            }
         }
         return result
     }
@@ -395,8 +415,7 @@ public class FrameIndex(
     }
 
     /** Seek plan for the frame displayed at [pts]. */
-    public fun seekPlanAtTime(pts: Rational): SeekPlan? =
-        frameAtTime(pts)?.let { seekPlan(it.index) }
+    public fun seekPlanAtTime(pts: Rational): SeekPlan? = frameAtTime(pts)?.let { seekPlan(it.index) }
 
     /** Worst-case decode-forward distance over all frames. */
     public fun maxDecodeForward(): Long {
@@ -410,8 +429,10 @@ public class FrameIndex(
     }
 
     /** Frames whose PTS lies in [from, until). */
-    public fun framesInRange(from: Rational, until: Rational): List<FrameEntry> =
-        entries.filter { it.pts >= from && it.pts < until }
+    public fun framesInRange(
+        from: Rational,
+        until: Rational,
+    ): List<FrameEntry> = entries.filter { it.pts >= from && it.pts < until }
 
     /**
      * CFR conversion plan: for each output tick at [outputRate] covering
@@ -420,9 +441,14 @@ public class FrameIndex(
      */
     public fun cfrPlan(outputRate: FrameRate): List<CfrTick> {
         if (entries.isEmpty()) return emptyList()
-        val totalTicks = (duration * Rational(
-            outputRate.numerator, outputRate.denominator,
-        )).ceilToLong().coerceAtLeast(1)
+        val totalTicks =
+            (
+                duration *
+                    Rational(
+                        outputRate.numerator,
+                        outputRate.denominator,
+                    )
+            ).ceilToLong().coerceAtLeast(1)
         val out = ArrayList<CfrTick>()
         var previousSource = -1L
         var dropped = 0L
@@ -432,13 +458,14 @@ public class FrameIndex(
             if (previousSource >= 0 && source.index > previousSource + 1) {
                 dropped += source.index - previousSource - 1
             }
-            out += CfrTick(
-                outputIndex = tick,
-                outputPts = pts,
-                sourceIndex = source.index,
-                duplicated = source.index == previousSource,
-                droppedBefore = dropped,
-            )
+            out +=
+                CfrTick(
+                    outputIndex = tick,
+                    outputPts = pts,
+                    sourceIndex = source.index,
+                    duplicated = source.index == previousSource,
+                    droppedBefore = dropped,
+                )
             previousSource = source.index
         }
         return out
@@ -496,15 +523,16 @@ public class FrameIndex(
         ): FrameIndex {
             require(frameCount >= 0) { "frameCount must be >= 0" }
             require(gopSize >= 1) { "gopSize must be >= 1" }
-            val entries = (0 until frameCount).map { i ->
-                val pts = startPts + rate.timeOfFrame(i)
-                FrameEntry(
-                    index = i,
-                    pts = pts,
-                    dts = pts,
-                    keyFrame = i % gopSize == 0L,
-                )
-            }
+            val entries =
+                (0 until frameCount).map { i ->
+                    val pts = startPts + rate.timeOfFrame(i)
+                    FrameEntry(
+                        index = i,
+                        pts = pts,
+                        dts = pts,
+                        keyFrame = i % gopSize == 0L,
+                    )
+                }
             return FrameIndex(entries, rate)
         }
 
@@ -515,14 +543,15 @@ public class FrameIndex(
             keyFrames: Set<Long> = setOf(0L),
         ): FrameIndex {
             val sorted = ptsList.sorted()
-            val entries = sorted.mapIndexed { i, pts ->
-                FrameEntry(
-                    index = i.toLong(),
-                    pts = pts,
-                    dts = pts,
-                    keyFrame = i.toLong() in keyFrames,
-                )
-            }
+            val entries =
+                sorted.mapIndexed { i, pts ->
+                    FrameEntry(
+                        index = i.toLong(),
+                        pts = pts,
+                        dts = pts,
+                        keyFrame = i.toLong() in keyFrames,
+                    )
+                }
             return FrameIndex(entries, rate)
         }
     }
@@ -539,13 +568,20 @@ public data class Timecode(
     override fun toString(): String {
         val sep = if (dropFrame) ";" else ":"
         return "%02d:%02d:%02d%s%02d".format(
-            hours, minutes, seconds, sep, frames,
+            hours,
+            minutes,
+            seconds,
+            sep,
+            frames,
         )
     }
 
     public companion object {
         /** Timecode of frame [index] at [rate] (drop-frame when NTSC). */
-        public fun ofFrame(index: Long, rate: FrameRate): Timecode {
+        public fun ofFrame(
+            index: Long,
+            rate: FrameRate,
+        ): Timecode {
             require(index >= 0) { "frame index must be >= 0" }
             val nominalFps = floor(rate.fps + 0.5).toInt().coerceAtLeast(1)
             var frameNumber = index
@@ -558,7 +594,9 @@ public data class Timecode(
                 frameNumber += dropFrames * 9 * d +
                     if (m >= dropFrames) {
                         dropFrames * ((m - dropFrames) / framesPerMin)
-                    } else 0
+                    } else {
+                        0
+                    }
             }
             val totalSeconds = frameNumber / nominalFps
             val frames = (frameNumber % nominalFps).toInt()
@@ -569,12 +607,17 @@ public data class Timecode(
         }
 
         /** Frame index of a timecode at [rate] (inverse of [ofFrame]). */
-        public fun toFrame(tc: Timecode, rate: FrameRate): Long {
+        public fun toFrame(
+            tc: Timecode,
+            rate: FrameRate,
+        ): Long {
             val nominalFps = floor(rate.fps + 0.5).toInt().coerceAtLeast(1)
             var totalMinutes = tc.hours * 60L + tc.minutes
             var frameNumber =
-                ((tc.hours * 3600L + tc.minutes * 60L + tc.seconds) *
-                    nominalFps) + tc.frames
+                (
+                    (tc.hours * 3600L + tc.minutes * 60L + tc.seconds) *
+                        nominalFps
+                ) + tc.frames
             if (rate.usesDropFrame) {
                 val dropFrames = if (nominalFps == 30) 2 else 4
                 frameNumber -= dropFrames *
@@ -597,5 +640,7 @@ public data class Timecode(
 }
 
 /** Clamps [value] into [min]..[max] for frame indices. */
-public fun clampFrameIndex(value: Long, frameCount: Long): Long =
-    min(max(value, 0L), max(0L, frameCount - 1))
+public fun clampFrameIndex(
+    value: Long,
+    frameCount: Long,
+): Long = min(max(value, 0L), max(0L, frameCount - 1))

@@ -9,8 +9,12 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class CaptionsTest {
-
-    private fun words(text: String, startMs: Long = 0L, wordMs: Long = 400L, speaker: String? = "Ana"): List<TimedWord> =
+    private fun words(
+        text: String,
+        startMs: Long = 0L,
+        wordMs: Long = 400L,
+        speaker: String? = "Ana",
+    ): List<TimedWord> =
         text.split(" ").mapIndexed { index, word ->
             TimedWord(word, startMs + index * wordMs, startMs + (index + 1) * wordMs, speaker)
         }
@@ -34,14 +38,15 @@ class CaptionsTest {
 
     @Test
     fun `ledger sorts, filters and finds gaps`() {
-        val ledger = SemanticLedger(
-            listOf(
-                SemanticEvent("d2", SemanticKind.DIALOGUE, TimeRange(5000, 8000), "segunda parte", "Ana"),
-                SemanticEvent("d1", SemanticKind.DIALOGUE, TimeRange(0, 3000), "primera parte", "Ana"),
-                SemanticEvent("v1", SemanticKind.VISUAL_ACTION, TimeRange(3200, 4800), "abre la puerta"),
-            ),
-            timelineMs = 10_000,
-        )
+        val ledger =
+            SemanticLedger(
+                listOf(
+                    SemanticEvent("d2", SemanticKind.DIALOGUE, TimeRange(5000, 8000), "segunda parte", "Ana"),
+                    SemanticEvent("d1", SemanticKind.DIALOGUE, TimeRange(0, 3000), "primera parte", "Ana"),
+                    SemanticEvent("v1", SemanticKind.VISUAL_ACTION, TimeRange(3200, 4800), "abre la puerta"),
+                ),
+                timelineMs = 10_000,
+            )
         assertEquals(listOf("d1", "v1", "d2"), ledger.events.map { it.id })
         assertEquals(listOf("Ana"), ledger.speakers())
         assertEquals(2, ledger.captionEvents().size)
@@ -54,14 +59,15 @@ class CaptionsTest {
 
     @Test
     fun `ledger validation catches empty captions and overlaps`() {
-        val ledger = SemanticLedger(
-            listOf(
-                SemanticEvent("a", SemanticKind.DIALOGUE, TimeRange(0, 2000), "", "Ana", SemanticPriority.CRITICAL),
-                SemanticEvent("b", SemanticKind.DIALOGUE, TimeRange(1000, 3000), "hola", "Beto"),
-                SemanticEvent("c", SemanticKind.DIALOGUE, TimeRange(4000, 5000), "sin hablante"),
-            ),
-            timelineMs = 6000,
-        )
+        val ledger =
+            SemanticLedger(
+                listOf(
+                    SemanticEvent("a", SemanticKind.DIALOGUE, TimeRange(0, 2000), "", "Ana", SemanticPriority.CRITICAL),
+                    SemanticEvent("b", SemanticKind.DIALOGUE, TimeRange(1000, 3000), "hola", "Beto"),
+                    SemanticEvent("c", SemanticKind.DIALOGUE, TimeRange(4000, 5000), "sin hablante"),
+                ),
+                timelineMs = 6000,
+            )
         val codes = ledger.validate().map { it.code }
         assertTrue("empty-caption-text" in codes)
         assertTrue("overlapping-dialogue" in codes)
@@ -71,14 +77,15 @@ class CaptionsTest {
 
     @Test
     fun `ledger coalesce merges adjacent same speaker`() {
-        val ledger = SemanticLedger(
-            listOf(
-                SemanticEvent("a", SemanticKind.DIALOGUE, TimeRange(0, 1000), "hola", "Ana"),
-                SemanticEvent("b", SemanticKind.DIALOGUE, TimeRange(1100, 2000), "mundo", "Ana"),
-                SemanticEvent("c", SemanticKind.DIALOGUE, TimeRange(5000, 6000), "lejos", "Ana"),
-            ),
-            timelineMs = 7000,
-        )
+        val ledger =
+            SemanticLedger(
+                listOf(
+                    SemanticEvent("a", SemanticKind.DIALOGUE, TimeRange(0, 1000), "hola", "Ana"),
+                    SemanticEvent("b", SemanticKind.DIALOGUE, TimeRange(1100, 2000), "mundo", "Ana"),
+                    SemanticEvent("c", SemanticKind.DIALOGUE, TimeRange(5000, 6000), "lejos", "Ana"),
+                ),
+                timelineMs = 7000,
+            )
         val merged = ledger.coalesce(maxGapMs = 200)
         assertEquals(2, merged.events.size)
         assertEquals("hola mundo", merged.events.first().text)
@@ -87,10 +94,11 @@ class CaptionsTest {
 
     @Test
     fun `ledger fingerprint is deterministic and content sensitive`() {
-        fun build(text: String) = SemanticLedger(
-            listOf(SemanticEvent("a", SemanticKind.DIALOGUE, TimeRange(0, 1000), text, "Ana")),
-            timelineMs = 2000,
-        )
+        fun build(text: String) =
+            SemanticLedger(
+                listOf(SemanticEvent("a", SemanticKind.DIALOGUE, TimeRange(0, 1000), text, "Ana")),
+                timelineMs = 2000,
+            )
         assertEquals(build("hola").fingerprint(), build("hola").fingerprint())
         assertTrue(build("hola").fingerprint() != build("chau").fingerprint())
     }
@@ -116,19 +124,26 @@ class CaptionsTest {
         val beto = words("Muy bien gracias por preguntar", startMs = 1600, speaker = "Beto")
         val result = CaptionSegmenter.segment(ana + beto)
         assertTrue(result.cues.size >= 2)
-        assertTrue(result.cues.none { cue ->
-            cue.text.contains("Hola") && cue.text.contains("Muy")
-        })
+        assertTrue(
+            result.cues.none { cue ->
+                cue.text.contains("Hola") && cue.text.contains("Muy")
+            },
+        )
     }
 
     @Test
     fun `segmenter prefers sentence boundaries`() {
-        val input = words(
-            "Primera frase completa y clara. Segunda frase tambien completa. Tercera frase para cerrar el ejemplo.",
-            wordMs = 350,
-        )
+        val input =
+            words(
+                "Primera frase completa y clara. Segunda frase tambien completa. Tercera frase para cerrar el ejemplo.",
+                wordMs = 350,
+            )
         val result = CaptionSegmenter.segment(input)
-        val firstCueText = result.cues.first().text.replace("\n", " ")
+        val firstCueText =
+            result.cues
+                .first()
+                .text
+                .replace("\n", " ")
         assertTrue(
             firstCueText.endsWith(".") || result.cues.size == 1,
             "first cue should end at sentence boundary: $firstCueText",
@@ -163,15 +178,16 @@ class CaptionsTest {
 
     @Test
     fun `sdh captions label speakers and bracket sounds`() {
-        val ledger = SemanticLedger(
-            listOf(
-                SemanticEvent("d1", SemanticKind.DIALOGUE, TimeRange(0, 3000), "Hola, ¿cómo estás?", "Ana"),
-                SemanticEvent("s1", SemanticKind.SOUND_EFFECT, TimeRange(3200, 4000), "puerta que se cierra"),
-                SemanticEvent("m1", SemanticKind.MUSIC, TimeRange(4200, 6000), "música tensa"),
-                SemanticEvent("d2", SemanticKind.DIALOGUE, TimeRange(6200, 9000), "Todo bien por acá.", "Beto"),
-            ),
-            timelineMs = 10_000,
-        )
+        val ledger =
+            SemanticLedger(
+                listOf(
+                    SemanticEvent("d1", SemanticKind.DIALOGUE, TimeRange(0, 3000), "Hola, ¿cómo estás?", "Ana"),
+                    SemanticEvent("s1", SemanticKind.SOUND_EFFECT, TimeRange(3200, 4000), "puerta que se cierra"),
+                    SemanticEvent("m1", SemanticKind.MUSIC, TimeRange(4200, 6000), "música tensa"),
+                    SemanticEvent("d2", SemanticKind.DIALOGUE, TimeRange(6200, 9000), "Todo bien por acá.", "Beto"),
+                ),
+                timelineMs = 10_000,
+            )
         val cues = SdhCaptions.fromLedger(ledger)
         assertTrue(cues.any { it.text.contains("ANA:") }, "speaker label missing: ${cues.map { it.text }}")
         assertTrue(cues.any { it.text.contains("[puerta que se cierra]") })
@@ -191,10 +207,11 @@ class CaptionsTest {
         assertEquals(ReadingVerdict.COMFORTABLE, SdhCaptions.verdict(slow))
         assertEquals(2000L, SdhCaptions.requiredDurationMs(40, 20.0))
 
-        val tight = listOf(
-            CaptionCue(0, TimeRange(0, 1000), listOf("x".repeat(40))),
-            CaptionCue(1, TimeRange(4000, 6000), listOf("segunda")),
-        )
+        val tight =
+            listOf(
+                CaptionCue(0, TimeRange(0, 1000), listOf("x".repeat(40))),
+                CaptionCue(1, TimeRange(4000, 6000), listOf("segunda")),
+            )
         val (repaired, unrepaired) = SdhCaptions.repairTiming(tight)
         assertTrue(unrepaired.isEmpty())
         assertTrue(repaired.first().range.durationMs >= 2000)
@@ -202,10 +219,11 @@ class CaptionsTest {
 
     @Test
     fun `repair reports unrepairable cues without shifting`() {
-        val cues = listOf(
-            CaptionCue(0, TimeRange(0, 1000), listOf("x".repeat(60))),
-            CaptionCue(1, TimeRange(1100, 3000), listOf("pegada")),
-        )
+        val cues =
+            listOf(
+                CaptionCue(0, TimeRange(0, 1000), listOf("x".repeat(60))),
+                CaptionCue(1, TimeRange(1100, 3000), listOf("pegada")),
+            )
         val (_, unrepaired) = SdhCaptions.repairTiming(cues, allowShift = false)
         assertEquals(listOf(0), unrepaired)
         val (shifted, unrepairedShift) = SdhCaptions.repairTiming(cues, allowShift = true)
@@ -215,9 +233,14 @@ class CaptionsTest {
 
     @Test
     fun `pseudo words preserve text and timing bounds`() {
-        val event = SemanticEvent(
-            "d", SemanticKind.DIALOGUE, TimeRange(1000, 5000), "uno dos tres cuatro", "Ana",
-        )
+        val event =
+            SemanticEvent(
+                "d",
+                SemanticKind.DIALOGUE,
+                TimeRange(1000, 5000),
+                "uno dos tres cuatro",
+                "Ana",
+            )
         val pseudo = SdhCaptions.pseudoWords(event)
         assertEquals(listOf("uno", "dos", "tres", "cuatro"), pseudo.map { it.text })
         assertEquals(1000L, pseudo.first().startMs)

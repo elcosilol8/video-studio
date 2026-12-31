@@ -20,10 +20,15 @@ class MotionCoreTest {
 
     @Test
     fun monotonicEasingsNeverGoBackwards() {
-        val monotonic = listOf(
-            Easing.LINEAR, Easing.OUT_CUBIC, Easing.IN_OUT_QUART,
-            Easing.OUT_EXPO, Easing.IN_OUT_SINE, Easing.OUT_CIRC,
-        )
+        val monotonic =
+            listOf(
+                Easing.LINEAR,
+                Easing.OUT_CUBIC,
+                Easing.IN_OUT_QUART,
+                Easing.OUT_EXPO,
+                Easing.IN_OUT_SINE,
+                Easing.OUT_CIRC,
+            )
         for (easing in monotonic) {
             var prev = -1.0
             for (i in 0..100) {
@@ -169,9 +174,13 @@ class MotionCoreTest {
 
     @Test
     fun pathMathOperations() {
-        val square = listOf(
-            Vec2(0.0, 0.0), Vec2(10.0, 0.0), Vec2(10.0, 10.0), Vec2(0.0, 10.0),
-        )
+        val square =
+            listOf(
+                Vec2(0.0, 0.0),
+                Vec2(10.0, 0.0),
+                Vec2(10.0, 10.0),
+                Vec2(0.0, 10.0),
+            )
         assertEquals(40.0, PathMath.length(square, closed = true), 1e-9)
         assertEquals(100.0, abs(PathMath.polygonArea(square)), 1e-9)
         assertEquals(Vec2(5.0, 5.0).x, PathMath.polygonCentroid(square).x, 1e-9)
@@ -183,9 +192,11 @@ class MotionCoreTest {
         assertEquals(8, resampled.size)
         val clipped = PathMath.clipToRect(square, Rect2(0.0, 0.0, 5.0, 10.0))
         assertEquals(50.0, abs(PathMath.polygonArea(clipped)), 0.01)
-        val simplified = PathMath.simplify(
-            listOf(Vec2(0.0, 0.0), Vec2(5.0, 0.01), Vec2(10.0, 0.0)), 0.1,
-        )
+        val simplified =
+            PathMath.simplify(
+                listOf(Vec2(0.0, 0.0), Vec2(5.0, 0.01), Vec2(10.0, 0.0)),
+                0.1,
+            )
         assertEquals(2, simplified.size)
         val star = PathMath.star(Vec2.ZERO, 10.0, 4.0, 5)
         assertEquals(10, star.size)

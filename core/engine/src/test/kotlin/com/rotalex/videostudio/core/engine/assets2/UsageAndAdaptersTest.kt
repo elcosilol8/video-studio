@@ -8,26 +8,31 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class UsageAndAdaptersTest {
-
     private fun catalog(): AssetCatalog {
         val catalog = AssetCatalog()
         catalog.add(
             Fixtures.asset(
-                id = "root", projectIds = setOf("proj-1", "proj-2")
-            )
+                id = "root",
+                projectIds = setOf("proj-1", "proj-2"),
+            ),
         )
         catalog.add(
             Fixtures.asset(
-                id = "proxy", name = "proxy.mp4", hashSeed = 2,
-                parentId = AssetId("root"), role = AssetRole.PROXY,
-                sizeBytes = 5_000_000
-            )
+                id = "proxy",
+                name = "proxy.mp4",
+                hashSeed = 2,
+                parentId = AssetId("root"),
+                role = AssetRole.PROXY,
+                sizeBytes = 5_000_000,
+            ),
         )
         catalog.add(
             Fixtures.asset(
-                id = "orphan", name = "suelto.mp4", hashSeed = 3,
-                lastAccessedAtMs = Fixtures.NOW - 200 * Fixtures.DAY
-            )
+                id = "orphan",
+                name = "suelto.mp4",
+                hashSeed = 3,
+                lastAccessedAtMs = Fixtures.NOW - 200 * Fixtures.DAY,
+            ),
         )
         return catalog
     }
@@ -38,12 +43,14 @@ class UsageAndAdaptersTest {
         val graph = UsageGraph.fromCatalog(catalog)
         assertEquals(3, graph.referenceCount)
         assertEquals(
-            setOf("proj-1", "proj-2"), graph.projectsUsing(AssetId("root"))
+            setOf("proj-1", "proj-2"),
+            graph.projectsUsing(AssetId("root")),
         )
         assertTrue(graph.isReferenced(AssetId("root")))
         assertFalse(graph.isReferenced(AssetId("orphan")))
         assertEquals(
-            listOf("orphan"), graph.orphans(catalog).map { it.id.value }
+            listOf("orphan"),
+            graph.orphans(catalog).map { it.id.value },
         )
         assertEquals(AssetId("root"), graph.mostUsed(1).first().first)
         assertEquals(1, graph.removeFrom("proj-1"))
@@ -54,24 +61,31 @@ class UsageAndAdaptersTest {
     fun `deletion impact analysis`() {
         val catalog = catalog()
         val graph = UsageGraph.fromCatalog(catalog)
-        val rootImpact = ImpactAnalysis.deletionImpact(
-            catalog.get(AssetId("root"))!!, catalog, graph
-        )
+        val rootImpact =
+            ImpactAnalysis.deletionImpact(
+                catalog.get(AssetId("root"))!!,
+                catalog,
+                graph,
+            )
         assertFalse(rootImpact.safeToDelete)
         assertEquals(listOf(AssetId("proxy")), rootImpact.derivedAssets)
         assertEquals(2, rootImpact.projectsAffected.size)
         assertTrue(rootImpact.reasons.isNotEmpty())
 
-        val orphanImpact = ImpactAnalysis.deletionImpact(
-            catalog.get(AssetId("orphan"))!!, catalog, graph
-        )
+        val orphanImpact =
+            ImpactAnalysis.deletionImpact(
+                catalog.get(AssetId("orphan"))!!,
+                catalog,
+                graph,
+            )
         assertTrue(orphanImpact.safeToDelete)
         assertEquals(
             listOf(AssetId("proxy")),
-            ImpactAnalysis.transitiveDependents(AssetId("root"), catalog)
+            ImpactAnalysis.transitiveDependents(AssetId("root"), catalog),
         )
         assertEquals(
-            55_000_000L, ImpactAnalysis.subtreeBytes(AssetId("root"), catalog)
+            55_000_000L,
+            ImpactAnalysis.subtreeBytes(AssetId("root"), catalog),
         )
     }
 
@@ -80,26 +94,35 @@ class UsageAndAdaptersTest {
         val catalog = AssetCatalog()
         catalog.add(
             Fixtures.asset(
-                id = "a", parentId = AssetId("b"), role = AssetRole.PROXY
-            )
+                id = "a",
+                parentId = AssetId("b"),
+                role = AssetRole.PROXY,
+            ),
         )
         catalog.add(
             Fixtures.asset(
-                id = "b", name = "b.mp4", hashSeed = 2,
-                parentId = AssetId("a"), role = AssetRole.PROXY
-            )
+                id = "b",
+                name = "b.mp4",
+                hashSeed = 2,
+                parentId = AssetId("a"),
+                role = AssetRole.PROXY,
+            ),
         )
         catalog.add(
             Fixtures.asset(
-                id = "c", name = "c.mp4", hashSeed = 3,
-                parentId = AssetId("ghost"), role = AssetRole.PROXY
-            )
+                id = "c",
+                name = "c.mp4",
+                hashSeed = 3,
+                parentId = AssetId("ghost"),
+                role = AssetRole.PROXY,
+            ),
         )
         val cycles = ImpactAnalysis.findLineageCycles(catalog)
         assertEquals(1, cycles.size)
         assertEquals(setOf("a", "b"), cycles.first().map { it.value }.toSet())
         assertEquals(
-            listOf("c"), ImpactAnalysis.brokenLineage(catalog).map { it.id.value }
+            listOf("c"),
+            ImpactAnalysis.brokenLineage(catalog).map { it.id.value },
         )
         assertTrue(ImpactAnalysis.topologicalOrder(catalog.all()).isErr)
 
@@ -130,16 +153,23 @@ class UsageAndAdaptersTest {
         assertTrue(key.endsWith(".mp4"))
         assertEquals(hash, StorageKeys.hashFromOriginalKey(key))
         assertNull(StorageKeys.hashFromOriginalKey("random/key"))
-        val variant = PlannedVariant(
-            id = "web-r0", kind = VariantKind.TRANSCODE, role = AssetRole.TRANSCODE,
-            container = ContainerFormat.WEBM, videoCodec = VideoCodec.VP9,
-            audioCodec = AudioCodec.OPUS, imageFormat = null,
-            dimensions = Dimensions.HD, frameRate = Rational.FPS_30,
-            videoBitrateBps = 1_000_000, audioBitrateBps = 96_000,
-            estimatedBytes = 1000
-        )
+        val variant =
+            PlannedVariant(
+                id = "web-r0",
+                kind = VariantKind.TRANSCODE,
+                role = AssetRole.TRANSCODE,
+                container = ContainerFormat.WEBM,
+                videoCodec = VideoCodec.VP9,
+                audioCodec = AudioCodec.OPUS,
+                imageFormat = null,
+                dimensions = Dimensions.HD,
+                frameRate = Rational.FPS_30,
+                videoBitrateBps = 1_000_000,
+                audioBitrateBps = 96_000,
+                estimatedBytes = 1000,
+            )
         assertTrue(
-            StorageKeys.variantKey("acc-1", hash, variant).endsWith("web-r0.webm")
+            StorageKeys.variantKey("acc-1", hash, variant).endsWith("web-r0.webm"),
         )
         assertTrue(StorageKeys.quarantineKey("acc-1", hash).contains("quarantine"))
     }
@@ -176,13 +206,15 @@ class UsageAndAdaptersTest {
         assertTrue(scanner.scan("hola".toByteArray(), "clip.mp4").isClean)
         assertEquals(
             ScanVerdict.INFECTED,
-            scanner.scan(
-                "xx EICAR-STANDARD-ANTIVIRUS-TEST-FILE yy".toByteArray(), "clip.mp4"
-            ).verdict
+            scanner
+                .scan(
+                    "xx EICAR-STANDARD-ANTIVIRUS-TEST-FILE yy".toByteArray(),
+                    "clip.mp4",
+                ).verdict,
         )
         assertEquals(
             ScanVerdict.SUSPICIOUS,
-            scanner.scan("hola".toByteArray(), "setup.exe").verdict
+            scanner.scan("hola".toByteArray(), "setup.exe").verdict,
         )
 
         val decoder = FakeGrayscaleDecoder(32, 32)
@@ -208,10 +240,11 @@ class UsageAndAdaptersTest {
         assertTrue(done.all { it.state == TranscodeState.SUCCEEDED })
         assertTrue(done.all { it.outputKey != null })
 
-        val failing = FakeTranscodeExecutor(
-            stepRatio = 1.0,
-            failingVariantIds = setOf(plan.variants.first().id)
-        )
+        val failing =
+            FakeTranscodeExecutor(
+                stepRatio = 1.0,
+                failingVariantIds = setOf(plan.variants.first().id),
+            )
         val failJob = failing.submit("k", plan).getOrNull()!!
         val failStatus = failing.status(failJob).getOrNull()!!
         assertEquals(1, failStatus.count { it.state == TranscodeState.FAILED })
@@ -220,8 +253,10 @@ class UsageAndAdaptersTest {
         val cancelJob = cancelling.submit("k", plan).getOrNull()!!
         assertTrue(cancelling.cancel(cancelJob).isOk)
         assertTrue(
-            cancelling.status(cancelJob).getOrNull()!!
-                .all { it.state == TranscodeState.CANCELLED }
+            cancelling
+                .status(cancelJob)
+                .getOrNull()!!
+                .all { it.state == TranscodeState.CANCELLED },
         )
         assertTrue(executor.status("nope").isErr)
     }
@@ -230,19 +265,25 @@ class UsageAndAdaptersTest {
     fun `import service end to end`() {
         val catalog = AssetCatalog()
         val storage = InMemoryObjectStorage()
-        val service = AssetImportService(
-            catalog = catalog,
-            storage = storage,
-            prober = FakeProber(),
-            scanner = FakeMalwareScanner()
-        )
+        val service =
+            AssetImportService(
+                catalog = catalog,
+                storage = storage,
+                prober = FakeProber(),
+                scanner = FakeMalwareScanner(),
+            )
         val bytes = Fixtures.mp4Header() + ByteArray(100_000) { (it % 97).toByte() }
-        val outcome = service.importBytes(
-            accountId = "acc-1", fileName = "Atardecer Final.mp4",
-            bytes = bytes, declaredMime = MimeType.parse("video/mp4"),
-            licenseId = LicenseId("lic-1"), ownerId = "jessica",
-            tags = setOf("Drone"), nowMs = Fixtures.NOW
-        )
+        val outcome =
+            service.importBytes(
+                accountId = "acc-1",
+                fileName = "Atardecer Final.mp4",
+                bytes = bytes,
+                declaredMime = MimeType.parse("video/mp4"),
+                licenseId = LicenseId("lic-1"),
+                ownerId = "jessica",
+                tags = setOf("Drone"),
+                nowMs = Fixtures.NOW,
+            )
         assertEquals(ImportDecision.ACCEPT, outcome.verdict.decision)
         assertNotNull(outcome.asset)
         assertEquals(AssetStatus.ACTIVE, outcome.asset?.status)
@@ -251,24 +292,34 @@ class UsageAndAdaptersTest {
         assertEquals(1, catalog.size)
 
         // Same bytes again: duplicate warning, unique name, still catalogued.
-        val second = service.importBytes(
-            accountId = "acc-1", fileName = "Atardecer Final.mp4",
-            bytes = bytes, declaredMime = MimeType.parse("video/mp4"),
-            licenseId = LicenseId("lic-1"), ownerId = "jessica",
-            tags = emptySet(), nowMs = Fixtures.NOW + 1000
-        )
+        val second =
+            service.importBytes(
+                accountId = "acc-1",
+                fileName = "Atardecer Final.mp4",
+                bytes = bytes,
+                declaredMime = MimeType.parse("video/mp4"),
+                licenseId = LicenseId("lic-1"),
+                ownerId = "jessica",
+                tags = emptySet(),
+                nowMs = Fixtures.NOW + 1000,
+            )
         assertNotNull(second.verdict.duplicateOf)
         assertTrue(second.asset!!.name.contains("(2)"))
 
         // Infected content is rejected and not stored.
-        val infected = service.importBytes(
-            accountId = "acc-1", fileName = "evil.mp4",
-            bytes = Fixtures.mp4Header() +
-                "EICAR-STANDARD-ANTIVIRUS-TEST-FILE".toByteArray(),
-            declaredMime = MimeType.parse("video/mp4"),
-            licenseId = null, ownerId = "jessica",
-            tags = emptySet(), nowMs = Fixtures.NOW
-        )
+        val infected =
+            service.importBytes(
+                accountId = "acc-1",
+                fileName = "evil.mp4",
+                bytes =
+                    Fixtures.mp4Header() +
+                        "EICAR-STANDARD-ANTIVIRUS-TEST-FILE".toByteArray(),
+                declaredMime = MimeType.parse("video/mp4"),
+                licenseId = null,
+                ownerId = "jessica",
+                tags = emptySet(),
+                nowMs = Fixtures.NOW,
+            )
         assertEquals(ImportDecision.REJECT, infected.verdict.decision)
         assertNull(infected.asset)
         assertEquals(2, catalog.size)

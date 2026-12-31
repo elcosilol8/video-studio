@@ -20,12 +20,22 @@ import kotlin.math.pow
 
 /** Easing between two remap keyframes. */
 public enum class RemapEasing {
-    LINEAR, HOLD, EASE_IN, EASE_OUT, EASE_IN_OUT,
-    EASE_IN_CUBIC, EASE_OUT_CUBIC, EASE_IN_OUT_CUBIC, SMOOTHSTEP,
+    LINEAR,
+    HOLD,
+    EASE_IN,
+    EASE_OUT,
+    EASE_IN_OUT,
+    EASE_IN_CUBIC,
+    EASE_OUT_CUBIC,
+    EASE_IN_OUT_CUBIC,
+    SMOOTHSTEP,
 }
 
 /** Applies [easing] to segment-local progress [t] (0..1). */
-public fun applyRemapEasing(easing: RemapEasing, t: Double): Double {
+public fun applyRemapEasing(
+    easing: RemapEasing,
+    t: Double,
+): Double {
     val x = t.coerceIn(0.0, 1.0)
     return when (easing) {
         RemapEasing.LINEAR -> x
@@ -33,19 +43,28 @@ public fun applyRemapEasing(easing: RemapEasing, t: Double): Double {
         RemapEasing.EASE_IN -> x * x
         RemapEasing.EASE_OUT -> 1.0 - (1.0 - x) * (1.0 - x)
         RemapEasing.EASE_IN_OUT ->
-            if (x < 0.5) 2.0 * x * x
-            else 1.0 - (-2.0 * x + 2.0).pow(2) / 2.0
+            if (x < 0.5) {
+                2.0 * x * x
+            } else {
+                1.0 - (-2.0 * x + 2.0).pow(2) / 2.0
+            }
         RemapEasing.EASE_IN_CUBIC -> x * x * x
         RemapEasing.EASE_OUT_CUBIC -> 1.0 - (1.0 - x).pow(3)
         RemapEasing.EASE_IN_OUT_CUBIC ->
-            if (x < 0.5) 4.0 * x * x * x
-            else 1.0 - (-2.0 * x + 2.0).pow(3) / 2.0
+            if (x < 0.5) {
+                4.0 * x * x * x
+            } else {
+                1.0 - (-2.0 * x + 2.0).pow(3) / 2.0
+            }
         RemapEasing.SMOOTHSTEP -> x * x * (3.0 - 2.0 * x)
     }
 }
 
 /** Derivative of [applyRemapEasing] at [t] (for instantaneous speed). */
-public fun remapEasingDerivative(easing: RemapEasing, t: Double): Double {
+public fun remapEasingDerivative(
+    easing: RemapEasing,
+    t: Double,
+): Double {
     val x = t.coerceIn(0.0, 1.0)
     return when (easing) {
         RemapEasing.LINEAR -> 1.0
@@ -118,21 +137,24 @@ public class TimeRemap(
 
     /** True when source time never decreases (no reverse segments). */
     public val isMonotonicForward: Boolean
-        get() = keyframes.zipWithNext().all {
-            it.second.sourceTime >= it.first.sourceTime
-        }
+        get() =
+            keyframes.zipWithNext().all {
+                it.second.sourceTime >= it.first.sourceTime
+            }
 
     /** True when any segment is a freeze (equal source times). */
     public val hasFreeze: Boolean
-        get() = keyframes.zipWithNext().any {
-            it.second.sourceTime == it.first.sourceTime
-        }
+        get() =
+            keyframes.zipWithNext().any {
+                it.second.sourceTime == it.first.sourceTime
+            }
 
     /** True when any segment plays backwards. */
     public val hasReverse: Boolean
-        get() = keyframes.zipWithNext().any {
-            it.second.sourceTime < it.first.sourceTime
-        }
+        get() =
+            keyframes.zipWithNext().any {
+                it.second.sourceTime < it.first.sourceTime
+            }
 
     private fun segmentAt(outputSeconds: Double): Int {
         if (keyframes.size == 1) return 0
@@ -192,8 +214,9 @@ public class TimeRemap(
     public fun averageSpeed(): Double {
         val out = outputDuration.toDouble()
         if (out <= 0.0) return 0.0
-        val src = keyframes.last().sourceTime.toDouble() -
-            keyframes.first().sourceTime.toDouble()
+        val src =
+            keyframes.last().sourceTime.toDouble() -
+                keyframes.first().sourceTime.toDouble()
         return src / out
     }
 
@@ -209,25 +232,34 @@ public class TimeRemap(
     ): List<RemapSample> {
         require(sourceFrameCount >= 1) { "source must have frames" }
         val startOut = keyframes.first().outputTime
-        val frameTotal = (outputDuration * Rational(
-            outputRate.numerator, outputRate.denominator,
-        )).ceilToLong().coerceAtLeast(1)
+        val frameTotal =
+            (
+                outputDuration *
+                    Rational(
+                        outputRate.numerator,
+                        outputRate.denominator,
+                    )
+            ).ceilToLong().coerceAtLeast(1)
         val out = ArrayList<RemapSample>()
         for (index in 0 until frameTotal) {
             val outputTime = startOut + outputRate.timeOfFrame(index)
             val sourceSeconds = sourceTimeAt(outputTime.toDouble())
             val exactFrame = sourceSeconds * sourceRate.fps
-            val nearest = Math.round(exactFrame)
-                .coerceIn(0, sourceFrameCount - 1)
-            out += RemapSample(
-                outputIndex = index,
-                outputTime = outputTime,
-                sourceTimeSeconds = sourceSeconds,
-                sourceFrame = nearest,
-                subFrameFraction = (exactFrame - nearest)
-                    .coerceIn(-0.5, 0.5),
-                speed = speedAt(outputTime.toDouble()),
-            )
+            val nearest =
+                Math
+                    .round(exactFrame)
+                    .coerceIn(0, sourceFrameCount - 1)
+            out +=
+                RemapSample(
+                    outputIndex = index,
+                    outputTime = outputTime,
+                    sourceTimeSeconds = sourceSeconds,
+                    sourceFrame = nearest,
+                    subFrameFraction =
+                        (exactFrame - nearest)
+                            .coerceIn(-0.5, 0.5),
+                    speed = speedAt(outputTime.toDouble()),
+                )
         }
         return out
     }
@@ -243,7 +275,9 @@ public class TimeRemap(
 
     /** Frames shown more than once by [plan], with repeat counts. */
     public fun repeatedFrames(plan: List<RemapSample>): Map<Long, Int> =
-        plan.groupingBy { it.sourceFrame }.eachCount()
+        plan
+            .groupingBy { it.sourceFrame }
+            .eachCount()
             .filterValues { it > 1 }
 
     /**
@@ -269,11 +303,14 @@ public class TimeRemap(
             var tHi = 1.0
             repeat(60) {
                 val tMid = (tLo + tHi) / 2.0
-                val value = srcA + (srcB - srcA) *
-                    applyRemapEasing(a.easingToNext, tMid)
+                val value =
+                    srcA + (srcB - srcA) *
+                        applyRemapEasing(a.easingToNext, tMid)
                 if ((srcB > srcA) == (value < sourceSeconds)) {
                     tLo = tMid
-                } else tHi = tMid
+                } else {
+                    tHi = tMid
+                }
             }
             val t = (tLo + tHi) / 2.0
             out += a.outputTime.toDouble() +
@@ -283,21 +320,28 @@ public class TimeRemap(
     }
 
     /** Copy with all output times shifted by [offset]. */
-    public fun shifted(offset: Rational): TimeRemap = TimeRemap(
-        keyframes.map { it.copy(outputTime = it.outputTime + offset) },
-    )
+    public fun shifted(offset: Rational): TimeRemap =
+        TimeRemap(
+            keyframes.map { it.copy(outputTime = it.outputTime + offset) },
+        )
 
     /** Copy scaled in output time by [factor] around the first keyframe. */
     public fun scaledOutput(factor: Double): TimeRemap {
         require(factor > 0.0) { "factor must be positive" }
         val anchor = keyframes.first().outputTime.toDouble()
-        return TimeRemap(keyframes.map { kf ->
-            val scaled = anchor +
-                (kf.outputTime.toDouble() - anchor) * factor
-            kf.copy(outputTime = Rational.fromMillis(
-                Math.round(scaled * 1000.0),
-            ))
-        })
+        return TimeRemap(
+            keyframes.map { kf ->
+                val scaled =
+                    anchor +
+                        (kf.outputTime.toDouble() - anchor) * factor
+                kf.copy(
+                    outputTime =
+                        Rational.fromMillis(
+                            Math.round(scaled * 1000.0),
+                        ),
+                )
+            },
+        )
     }
 
     /** Validation problems (empty when well-formed for a source). */
@@ -317,10 +361,13 @@ public class TimeRemap(
             }
         }
         for (i in 0 until keyframes.lastIndex) {
-            val speed = speedAt(
-                (keyframes[i].outputTime.toDouble() +
-                    keyframes[i + 1].outputTime.toDouble()) / 2.0,
-            )
+            val speed =
+                speedAt(
+                    (
+                        keyframes[i].outputTime.toDouble() +
+                            keyframes[i + 1].outputTime.toDouble()
+                    ) / 2.0,
+                )
             if (abs(speed) > 100.0) {
                 problems += "segment $i speed $speed exceeds 100x"
             }
@@ -330,12 +377,13 @@ public class TimeRemap(
 
     public companion object {
         /** Identity remap over [duration] (normal speed). */
-        public fun identity(duration: Rational): TimeRemap = TimeRemap(
-            listOf(
-                RemapKeyframe(Rational.ZERO, Rational.ZERO),
-                RemapKeyframe(duration, duration),
-            ),
-        )
+        public fun identity(duration: Rational): TimeRemap =
+            TimeRemap(
+                listOf(
+                    RemapKeyframe(Rational.ZERO, Rational.ZERO),
+                    RemapKeyframe(duration, duration),
+                ),
+            )
 
         /** Constant speed: [speed]x over [sourceDuration] of source. */
         public fun constantSpeed(
@@ -344,9 +392,10 @@ public class TimeRemap(
         ): TimeRemap {
             require(speed != 0.0) { "speed must not be zero" }
             val outSeconds = sourceDuration.toDouble() / abs(speed)
-            val outDuration = Rational.fromMillis(
-                Math.round(outSeconds * 1000.0),
-            )
+            val outDuration =
+                Rational.fromMillis(
+                    Math.round(outSeconds * 1000.0),
+                )
             return if (speed > 0) {
                 TimeRemap(
                     listOf(
@@ -365,7 +414,10 @@ public class TimeRemap(
         }
 
         /** Freeze frame: hold source time [at] for [duration]. */
-        public fun freeze(at: Rational, duration: Rational): TimeRemap =
+        public fun freeze(
+            at: Rational,
+            duration: Rational,
+        ): TimeRemap =
             TimeRemap(
                 listOf(
                     RemapKeyframe(Rational.ZERO, at, RemapEasing.HOLD),
@@ -391,8 +443,8 @@ public class TimeRemap(
             val outRampEnd = rampStart.toDouble() + rampOutput
             val tailSource = sourceDuration.toDouble() - rampEnd.toDouble()
             val outEnd = outRampEnd + tailSource
-            fun seconds(value: Double): Rational =
-                Rational.fromMillis(Math.round(value * 1000.0))
+
+            fun seconds(value: Double): Rational = Rational.fromMillis(Math.round(value * 1000.0))
             return TimeRemap(
                 listOf(
                     RemapKeyframe(Rational.ZERO, Rational.ZERO, easing),
@@ -407,14 +459,16 @@ public class TimeRemap(
         public fun boomerang(
             sourceDuration: Rational,
             easing: RemapEasing = RemapEasing.EASE_IN_OUT,
-        ): TimeRemap = TimeRemap(
-            listOf(
-                RemapKeyframe(Rational.ZERO, Rational.ZERO, easing),
-                RemapKeyframe(sourceDuration, sourceDuration, easing),
-                RemapKeyframe(
-                    sourceDuration * 2L, Rational.ZERO,
+        ): TimeRemap =
+            TimeRemap(
+                listOf(
+                    RemapKeyframe(Rational.ZERO, Rational.ZERO, easing),
+                    RemapKeyframe(sourceDuration, sourceDuration, easing),
+                    RemapKeyframe(
+                        sourceDuration * 2L,
+                        Rational.ZERO,
+                    ),
                 ),
-            ),
-        )
+            )
     }
 }

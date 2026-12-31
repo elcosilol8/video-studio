@@ -11,10 +11,14 @@ class DeepeningTest {
 
     @Test
     fun treemapTilesWithoutOverlap() {
-        val data = listOf(
-            Datum("Video", 42.0), Datum("Audio", 26.0), Datum("Texto", 18.0),
-            Datum("Datos", 9.0), Datum("Otro", 5.0),
-        )
+        val data =
+            listOf(
+                Datum("Video", 42.0),
+                Datum("Audio", 26.0),
+                Datum("Texto", 18.0),
+                Datum("Datos", 9.0),
+                Datum("Otro", 5.0),
+            )
         val plot = box.inset(16.0, 60.0)
         val cells = Treemap.layout(data, plot)
         assertEquals(5, cells.size)
@@ -34,29 +38,32 @@ class DeepeningTest {
 
     @Test
     fun sankeyScatterCandlesBoxplot() {
-        val flows = listOf(
-            SankeyFlow("Ads", "Ventas", 30.0),
-            SankeyFlow("Ads", "Leads", 18.0),
-            SankeyFlow("Orgánico", "Ventas", 22.0),
-            SankeyFlow("Orgánico", "Leads", 26.0),
-        )
+        val flows =
+            listOf(
+                SankeyFlow("Ads", "Ventas", 30.0),
+                SankeyFlow("Ads", "Leads", 18.0),
+                SankeyFlow("Orgánico", "Ventas", 22.0),
+                SankeyFlow("Orgánico", "Leads", 26.0),
+            )
         val sankey = SankeyEngine(flows, box.inset(8.0, 70.0))
         assertTrue(sankey.frameAt(1.6).commands.isNotEmpty())
         assertEquals(
             sankey.frameAt(1.6).contentHash(),
             sankey.frameAt(1.6).contentHash(),
         )
-        val points = (0 until 24).map { i ->
-            ScatterPoint(i.toDouble(), i * 1.7 + sin(i * 1.3) * 4.0, (i % 4) / 3.0)
-        }
+        val points =
+            (0 until 24).map { i ->
+                ScatterPoint(i.toDouble(), i * 1.7 + sin(i * 1.3) * 4.0, (i % 4) / 3.0)
+            }
         val scatter = ScatterEngine(points, box.inset(44.0, 70.0))
         assertTrue(scatter.correlation() > 0.9)
         assertTrue(scatter.trend().first > 1.2)
         assertTrue(scatter.frameAt(1.8).commands.isNotEmpty())
-        val candles = (0 until 14).map { i ->
-            val base = 100.0 + i * 2.4 + sin(i.toDouble()) * 5.0
-            Candle(base, base + 7.0, base - 6.0, base + if (i % 3 == 0) -3.5 else 4.2)
-        }
+        val candles =
+            (0 until 14).map { i ->
+                val base = 100.0 + i * 2.4 + sin(i.toDouble()) * 5.0
+                Candle(base, base + 7.0, base - 6.0, base + if (i % 3 == 0) -3.5 else 4.2)
+            }
         val candleEngine = CandlestickEngine(candles, box.inset(44.0, 70.0))
         assertEquals(11, candleEngine.movingAverage().count { it != null })
         assertTrue(candleEngine.frameAt(1.8).commands.isNotEmpty())
@@ -64,10 +71,13 @@ class DeepeningTest {
         assertEquals(5.0, stats.median, 1e-9)
         assertTrue(stats.outliers.contains(40.0))
         assertTrue(
-            BoxPlot.frameAt(
-                listOf("A" to listOf(2.0, 4.0, 5.0, 7.0), "B" to listOf(3.0, 6.0, 9.0, 12.0)),
-                box.inset(52.0, 150.0), 1.4,
-            ).commands.isNotEmpty(),
+            BoxPlot
+                .frameAt(
+                    listOf("A" to listOf(2.0, 4.0, 5.0, 7.0), "B" to listOf(3.0, 6.0, 9.0, 12.0)),
+                    box.inset(52.0, 150.0),
+                    1.4,
+                ).commands
+                .isNotEmpty(),
         )
     }
 
@@ -96,22 +106,25 @@ class DeepeningTest {
         assertTrue(sparks.frameAt(0.3).commands.isNotEmpty())
         assertTrue(sparks.frameAt(2.0).commands.isEmpty())
         val ribbon = RibbonTrailEngine()
-        val frame = ribbon.frameAt(1.4) { time ->
-            Vec2(135.0 + sin(time * 2.6) * 90.0, 240.0 + sin(time * 3.7) * 70.0)
-        }
+        val frame =
+            ribbon.frameAt(1.4) { time ->
+                Vec2(135.0 + sin(time * 2.6) * 90.0, 240.0 + sin(time * 3.7) * 70.0)
+            }
         assertTrue(frame.commands.isNotEmpty())
         val countdown = CountdownEngine(box.center, fromSeconds = 5)
         assertTrue(countdown.frameAt(1.2).commands.isNotEmpty())
         assertTrue(countdown.frameAt(5.4).commands.isNotEmpty())
-        val quote = QuoteCardEngine(
-            "La disciplina es elegir entre lo que querés ahora y lo que querés más.",
-            "Abraham Lincoln",
-            box.inset(16.0, 60.0),
-        )
+        val quote =
+            QuoteCardEngine(
+                "La disciplina es elegir entre lo que querés ahora y lo que querés más.",
+                "Abraham Lincoln",
+                box.inset(16.0, 60.0),
+            )
         assertTrue(quote.frameAt(2.4).commands.isNotEmpty())
         assertTrue(
             verticalTextFrame("MOTION", Vec2(26.0, 240.0), 22.0, 1.0)
-                .commands.isNotEmpty(),
+                .commands
+                .isNotEmpty(),
         )
     }
 
@@ -147,9 +160,10 @@ class DeepeningTest {
     @Test
     fun delaunayHullTruchetMazeCellularJulia() {
         val rng = Rng(7L)
-        val points = List(26) {
-            Vec2(20.0 + rng.nextDouble() * 230.0, 40.0 + rng.nextDouble() * 400.0)
-        }
+        val points =
+            List(26) {
+                Vec2(20.0 + rng.nextDouble() * 230.0, 40.0 + rng.nextDouble() * 400.0)
+            }
         val triangles = Delaunay.triangulate(points)
         assertTrue(triangles.size >= 30, "triangles ${triangles.size}")
         assertTrue(triangles.all { it.a in points.indices && it.b in points.indices })
@@ -186,18 +200,19 @@ class DeepeningTest {
         assertEquals(LatheProfiles.VASE.size * 24, vase.vertices.size)
         assertTrue(vase.triangles.isNotEmpty())
         val renderer = SoftwareRenderer(box.inset(10.0, 70.0))
-        val frame = renderer.renderAt(
-            1.0,
-            listOf(
-                SceneObject(
-                    vase,
-                    rotation = Vec3(0.0, 0.6, 0.0),
-                    scale = 1.15,
-                    color = Rgba.fromHex("#7209B7"),
+        val frame =
+            renderer.renderAt(
+                1.0,
+                listOf(
+                    SceneObject(
+                        vase,
+                        rotation = Vec3(0.0, 0.6, 0.0),
+                        scale = 1.15,
+                        color = Rgba.fromHex("#7209B7"),
+                    ),
                 ),
-            ),
-            Camera3D.orbit(0.4),
-        )
+                Camera3D.orbit(0.4),
+            )
         assertTrue(frame.commands.isNotEmpty())
         assertTrue(
             wireframeGlobeFrame(box.center, 104.0, 1.8).commands.isNotEmpty(),
@@ -226,7 +241,11 @@ class DeepeningTest {
 class AudioAnalysisTest {
     private val box = Rect2(0.0, 0.0, 270.0, 480.0)
 
-    private fun tone(freq: Double, seconds: Double, amp: Double = 0.7): DoubleArray =
+    private fun tone(
+        freq: Double,
+        seconds: Double,
+        amp: Double = 0.7,
+    ): DoubleArray =
         DoubleArray((seconds * 44100).toInt()) {
             sin(TAU * freq * it / 44100.0) * amp
         }
@@ -297,7 +316,9 @@ class AudioAnalysisTest {
         )
         val normalized = Loudness.normalizeToLufs(quiet, targetLufs = -14.0)
         assertEquals(
-            -14.0, Loudness.integratedLufsMono(normalized), 1.6,
+            -14.0,
+            Loudness.integratedLufsMono(normalized),
+            1.6,
         )
         assertTrue(peakAmplitude(normalized) <= 0.90)
         val curve = Loudness.momentaryCurve(tone(440.0, 2.0, amp = 0.5))
@@ -333,8 +354,10 @@ class AudioAnalysisTest {
         assertEquals(60, peaks.size)
         assertTrue(peaks.all { it.first <= 0.0 && it.second >= 0.0 })
         assertTrue(
-            Timbre.waveformFrame(tone(220.0, 1.0), box.inset(16.0, 170.0), 0.5)
-                .commands.isNotEmpty(),
+            Timbre
+                .waveformFrame(tone(220.0, 1.0), box.inset(16.0, 170.0), 0.5)
+                .commands
+                .isNotEmpty(),
         )
     }
 }

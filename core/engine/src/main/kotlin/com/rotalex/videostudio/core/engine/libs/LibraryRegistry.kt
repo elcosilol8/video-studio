@@ -17,282 +17,356 @@ object LibraryCatalog {
 
     private fun targets(vararg targets: LibTarget): Set<LibTarget> = targets.toSet()
 
-    private val CMP_TARGETS = targets(
-        LibTarget.JVM, LibTarget.ANDROID, LibTarget.IOS_ARM64, LibTarget.IOS_SIMULATOR_ARM64,
-        LibTarget.MACOS_ARM64, LibTarget.MACOS_X64, LibTarget.JS, LibTarget.WASM_JS,
-    )
+    private val CMP_TARGETS =
+        targets(
+            LibTarget.JVM,
+            LibTarget.ANDROID,
+            LibTarget.IOS_ARM64,
+            LibTarget.IOS_SIMULATOR_ARM64,
+            LibTarget.MACOS_ARM64,
+            LibTarget.MACOS_X64,
+            LibTarget.JS,
+            LibTarget.WASM_JS,
+        )
 
-    val COMPOTTIE = LibraryDescriptor(
-        id = "compottie",
-        displayName = "Compottie",
-        role = LibraryRole.LOTTIE_RENDERER,
-        group = "io.github.alexzhirkevich",
-        artifact = "compottie",
-        version = SemVer(2, 4, 0),
-        license = LicenseExpression.Single(License.MIT),
-        targets = CMP_TARGETS,
-        maintenance = MaintenanceStatus.ACTIVE,
-        lastReleaseIso = "2026-12-01",
-        investigatedOnIso = INVESTIGATED_ON,
-        approxSizeKb = null,
-        nativeCode = false,
-        transitiveDeps = listOf(
-            "org.jetbrains.compose.foundation:foundation",
-            "org.jetbrains.kotlinx:kotlinx-serialization-json",
-            "org.jetbrains.kotlinx:kotlinx-coroutines-core",
-        ),
-        repositoryUrl = "https://github.com/AlexZhirkevich/compottie",
-        notes = "Pure-Kotlin renderer since v2.0 (no platform delegates); compottie-lite drops expressions at ~half size; compottie-dot adds dotLottie; compottie-network adds Ktor loading. Lottie 1.0 compliance badge.",
-        risks = listOf(
-            "Single-maintainer project (~700 stars)",
-            "Feature parity is per supported_features.md, not full After Effects",
-            "Compose Multiplatform version lockstep (compatibility table per release)",
-        ),
-    )
+    val COMPOTTIE =
+        LibraryDescriptor(
+            id = "compottie",
+            displayName = "Compottie",
+            role = LibraryRole.LOTTIE_RENDERER,
+            group = "io.github.alexzhirkevich",
+            artifact = "compottie",
+            version = SemVer(2, 4, 0),
+            license = LicenseExpression.Single(License.MIT),
+            targets = CMP_TARGETS,
+            maintenance = MaintenanceStatus.ACTIVE,
+            lastReleaseIso = "2026-12-01",
+            investigatedOnIso = INVESTIGATED_ON,
+            approxSizeKb = null,
+            nativeCode = false,
+            transitiveDeps =
+                listOf(
+                    "org.jetbrains.compose.foundation:foundation",
+                    "org.jetbrains.kotlinx:kotlinx-serialization-json",
+                    "org.jetbrains.kotlinx:kotlinx-coroutines-core",
+                ),
+            repositoryUrl = "https://github.com/AlexZhirkevich/compottie",
+            notes = "Pure-Kotlin renderer since v2.0 (no platform delegates); compottie-lite drops expressions at ~half size; compottie-dot adds dotLottie; compottie-network adds Ktor loading. Lottie 1.0 compliance badge.",
+            risks =
+                listOf(
+                    "Single-maintainer project (~700 stars)",
+                    "Feature parity is per supported_features.md, not full After Effects",
+                    "Compose Multiplatform version lockstep (compatibility table per release)",
+                ),
+        )
 
-    val COMPOTTIE_LITE = COMPOTTIE.copy(
-        id = "compottie-lite",
-        artifact = "compottie-lite",
-        notes = "Same renderer without expressions support; about 2x smaller. Default choice when LottieAuditor finds no expressions.",
-    )
+    val COMPOTTIE_LITE =
+        COMPOTTIE.copy(
+            id = "compottie-lite",
+            artifact = "compottie-lite",
+            notes = "Same renderer without expressions support; about 2x smaller. Default choice when LottieAuditor finds no expressions.",
+        )
 
-    val LOTTIE_ANDROID = LibraryDescriptor(
-        id = "lottie-android",
-        displayName = "Airbnb Lottie (Android)",
-        role = LibraryRole.LOTTIE_RENDERER,
-        group = "com.airbnb.android",
-        artifact = "lottie",
-        version = SemVer(6, 6, 0),
-        license = LicenseExpression.Single(License.APACHE_2),
-        targets = targets(LibTarget.ANDROID),
-        maintenance = MaintenanceStatus.ACTIVE,
-        lastReleaseIso = "2026-01-01",
-        investigatedOnIso = INVESTIGATED_ON,
-        approxSizeKb = null,
-        nativeCode = false,
-        repositoryUrl = "https://github.com/airbnb/lottie-android",
-        notes = "Rejected: Android-only delegate; no JVM/desktop/iOS-shared path, so renders would differ per platform and the factory could not run headless on JVM.",
-        risks = listOf("Android only"),
-    )
+    val LOTTIE_ANDROID =
+        LibraryDescriptor(
+            id = "lottie-android",
+            displayName = "Airbnb Lottie (Android)",
+            role = LibraryRole.LOTTIE_RENDERER,
+            group = "com.airbnb.android",
+            artifact = "lottie",
+            version = SemVer(6, 6, 0),
+            license = LicenseExpression.Single(License.APACHE_2),
+            targets = targets(LibTarget.ANDROID),
+            maintenance = MaintenanceStatus.ACTIVE,
+            lastReleaseIso = "2026-01-01",
+            investigatedOnIso = INVESTIGATED_ON,
+            approxSizeKb = null,
+            nativeCode = false,
+            repositoryUrl = "https://github.com/airbnb/lottie-android",
+            notes = "Rejected: Android-only delegate; no JVM/desktop/iOS-shared path, so renders would differ per platform and the factory could not run headless on JVM.",
+            risks = listOf("Android only"),
+        )
 
-    val QUICKJS_KT = LibraryDescriptor(
-        id = "quickjs-kt",
-        displayName = "quickjs-kt",
-        role = LibraryRole.JS_ENGINE,
-        group = "io.github.dokar3",
-        artifact = "quickjs-kt",
-        version = SemVer(1, 1, 0),
-        license = LicenseExpression.Single(License.APACHE_2),
-        targets = targets(
-            LibTarget.JVM, LibTarget.ANDROID, LibTarget.IOS_ARM64, LibTarget.IOS_SIMULATOR_ARM64,
-            LibTarget.MACOS_ARM64, LibTarget.MACOS_X64, LibTarget.LINUX_X64, LibTarget.LINUX_ARM64,
-            LibTarget.MINGW_X64,
-        ),
-        maintenance = MaintenanceStatus.ACTIVE,
-        lastReleaseIso = "2026-12-18",
-        investigatedOnIso = INVESTIGATED_ON,
-        approxSizeKb = null,
-        nativeCode = true,
-        transitiveDeps = listOf("org.jetbrains.kotlinx:kotlinx-coroutines-core"),
-        repositoryUrl = "https://github.com/dokar3/quickjs-kt",
-        notes = "Idiomatic Kotlin QuickJS binding: coroutine async, ES modules with lazy loading + bytecode cache, interruption/timeouts, QuickJS 2025-04-26, Android 64KB page size. Chosen for ad-hoc preset/plugin scripts.",
-        risks = listOf(
-            "Native QuickJS per ABI (JNI on JVM/Android, cinterop on Native)",
-            "Younger/smaller than Zipline (~170 stars); API still moving (1.1.x)",
-            "Desktop JVM unit tests need the -jvm artifact, not the Android one",
-        ),
-    )
+    val QUICKJS_KT =
+        LibraryDescriptor(
+            id = "quickjs-kt",
+            displayName = "quickjs-kt",
+            role = LibraryRole.JS_ENGINE,
+            group = "io.github.dokar3",
+            artifact = "quickjs-kt",
+            version = SemVer(1, 1, 0),
+            license = LicenseExpression.Single(License.APACHE_2),
+            targets =
+                targets(
+                    LibTarget.JVM,
+                    LibTarget.ANDROID,
+                    LibTarget.IOS_ARM64,
+                    LibTarget.IOS_SIMULATOR_ARM64,
+                    LibTarget.MACOS_ARM64,
+                    LibTarget.MACOS_X64,
+                    LibTarget.LINUX_X64,
+                    LibTarget.LINUX_ARM64,
+                    LibTarget.MINGW_X64,
+                ),
+            maintenance = MaintenanceStatus.ACTIVE,
+            lastReleaseIso = "2026-12-18",
+            investigatedOnIso = INVESTIGATED_ON,
+            approxSizeKb = null,
+            nativeCode = true,
+            transitiveDeps = listOf("org.jetbrains.kotlinx:kotlinx-coroutines-core"),
+            repositoryUrl = "https://github.com/dokar3/quickjs-kt",
+            notes = "Idiomatic Kotlin QuickJS binding: coroutine async, ES modules with lazy loading + bytecode cache, interruption/timeouts, QuickJS 2025-04-26, Android 64KB page size. Chosen for ad-hoc preset/plugin scripts.",
+            risks =
+                listOf(
+                    "Native QuickJS per ABI (JNI on JVM/Android, cinterop on Native)",
+                    "Younger/smaller than Zipline (~170 stars); API still moving (1.1.x)",
+                    "Desktop JVM unit tests need the -jvm artifact, not the Android one",
+                ),
+        )
 
-    val ZIPLINE = LibraryDescriptor(
-        id = "zipline",
-        displayName = "Zipline (Cash App)",
-        role = LibraryRole.JS_ENGINE,
-        group = "app.cash.zipline",
-        artifact = "zipline",
-        version = SemVer(1, 28, 0),
-        license = LicenseExpression.Single(License.APACHE_2),
-        targets = targets(
-            LibTarget.JVM, LibTarget.ANDROID, LibTarget.IOS_ARM64, LibTarget.IOS_SIMULATOR_ARM64,
-            LibTarget.MACOS_ARM64, LibTarget.MACOS_X64, LibTarget.LINUX_X64,
-        ),
-        maintenance = MaintenanceStatus.ACTIVE,
-        lastReleaseIso = "2026-09-29",
-        investigatedOnIso = INVESTIGATED_ON,
-        approxSizeKb = null,
-        nativeCode = true,
-        transitiveDeps = listOf(
-            "org.jetbrains.kotlinx:kotlinx-coroutines-core",
-            "org.jetbrains.kotlinx:kotlinx-serialization-json",
-            "com.squareup.okio:okio",
-        ),
-        repositoryUrl = "https://github.com/cashapp/zipline",
-        notes = "Alternative kept documented: best-in-class for signed downloadable Kotlin/JS bundles (Ed25519/ECDSA manifest verification, source maps). Not chosen as primary because its model is compiled guest modules, not arbitrary preset scripts; revisit if downloadable preset packs ship.",
-        risks = listOf(
-            "Guest code must be Kotlin/JS compiled to .zipline bundles",
-            "Heavier loader/manifest machinery than ad-hoc evaluation needs",
-        ),
-    )
+    val ZIPLINE =
+        LibraryDescriptor(
+            id = "zipline",
+            displayName = "Zipline (Cash App)",
+            role = LibraryRole.JS_ENGINE,
+            group = "app.cash.zipline",
+            artifact = "zipline",
+            version = SemVer(1, 28, 0),
+            license = LicenseExpression.Single(License.APACHE_2),
+            targets =
+                targets(
+                    LibTarget.JVM,
+                    LibTarget.ANDROID,
+                    LibTarget.IOS_ARM64,
+                    LibTarget.IOS_SIMULATOR_ARM64,
+                    LibTarget.MACOS_ARM64,
+                    LibTarget.MACOS_X64,
+                    LibTarget.LINUX_X64,
+                ),
+            maintenance = MaintenanceStatus.ACTIVE,
+            lastReleaseIso = "2026-09-29",
+            investigatedOnIso = INVESTIGATED_ON,
+            approxSizeKb = null,
+            nativeCode = true,
+            transitiveDeps =
+                listOf(
+                    "org.jetbrains.kotlinx:kotlinx-coroutines-core",
+                    "org.jetbrains.kotlinx:kotlinx-serialization-json",
+                    "com.squareup.okio:okio",
+                ),
+            repositoryUrl = "https://github.com/cashapp/zipline",
+            notes = "Alternative kept documented: best-in-class for signed downloadable Kotlin/JS bundles (Ed25519/ECDSA manifest verification, source maps). Not chosen as primary because its model is compiled guest modules, not arbitrary preset scripts; revisit if downloadable preset packs ship.",
+            risks =
+                listOf(
+                    "Guest code must be Kotlin/JS compiled to .zipline bundles",
+                    "Heavier loader/manifest machinery than ad-hoc evaluation needs",
+                ),
+        )
 
-    val CHICORY = LibraryDescriptor(
-        id = "chicory",
-        displayName = "Chicory",
-        role = LibraryRole.WASM_RUNTIME,
-        group = "com.dylibso.chicory",
-        artifact = "runtime",
-        version = SemVer(1, 7, 5),
-        license = LicenseExpression.Single(License.APACHE_2),
-        targets = targets(LibTarget.JVM, LibTarget.ANDROID),
-        maintenance = MaintenanceStatus.ACTIVE,
-        lastReleaseIso = "2026-03-01",
-        investigatedOnIso = INVESTIGATED_ON,
-        approxSizeKb = null,
-        nativeCode = false,
-        repositoryUrl = "https://github.com/dylibso/chicory",
-        notes = "JVM-native Wasm runtime, zero JNI; interpreter + AOT compiler to Java bytecode; WASI preview1 module; used by Bazel 8 bootstrapping. Chosen for JVM/desktop factory nodes.",
-        risks = listOf(
-            "JVM only (no iOS/Native/JS targets)",
-            "AOT compiler output must be validated per module for determinism",
-        ),
-    )
+    val CHICORY =
+        LibraryDescriptor(
+            id = "chicory",
+            displayName = "Chicory",
+            role = LibraryRole.WASM_RUNTIME,
+            group = "com.dylibso.chicory",
+            artifact = "runtime",
+            version = SemVer(1, 7, 5),
+            license = LicenseExpression.Single(License.APACHE_2),
+            targets = targets(LibTarget.JVM, LibTarget.ANDROID),
+            maintenance = MaintenanceStatus.ACTIVE,
+            lastReleaseIso = "2026-03-01",
+            investigatedOnIso = INVESTIGATED_ON,
+            approxSizeKb = null,
+            nativeCode = false,
+            repositoryUrl = "https://github.com/dylibso/chicory",
+            notes = "JVM-native Wasm runtime, zero JNI; interpreter + AOT compiler to Java bytecode; WASI preview1 module; used by Bazel 8 bootstrapping. Chosen for JVM/desktop factory nodes.",
+            risks =
+                listOf(
+                    "JVM only (no iOS/Native/JS targets)",
+                    "AOT compiler output must be validated per module for determinism",
+                ),
+        )
 
-    val CHASM = LibraryDescriptor(
-        id = "chasm",
-        displayName = "Chasm",
-        role = LibraryRole.WASM_RUNTIME,
-        group = "io.github.charlietap.chasm",
-        artifact = "chasm",
-        version = SemVer(2, 5, 0),
-        license = LicenseExpression.Or(
-            LicenseExpression.Single(License.MIT),
-            LicenseExpression.Single(License.APACHE_2),
-        ),
-        targets = targets(
-            LibTarget.JVM, LibTarget.ANDROID, LibTarget.IOS_ARM64, LibTarget.IOS_SIMULATOR_ARM64,
-            LibTarget.MACOS_ARM64, LibTarget.LINUX_X64, LibTarget.LINUX_ARM64,
-            LibTarget.MINGW_X64, LibTarget.JS, LibTarget.WASM_JS,
-        ),
-        maintenance = MaintenanceStatus.ACTIVE,
-        lastReleaseIso = "2026-09-16",
-        investigatedOnIso = INVESTIGATED_ON,
-        approxSizeKb = null,
-        nativeCode = false,
-        repositoryUrl = "https://github.com/CharlieTap/chasm",
-        notes = "KMP Wasm runtime targeting Wasm 3.0 minus Memory64 and vector instructions; GC, tail calls, typed function references, exceptions; Gradle plugin generates typesafe interfaces; JS targets delegate to the host VM. Chosen where KMP targets are required.",
-        risks = listOf(
-            "Interpreter performance below Chicory AOT / native runtimes",
-            "No Memory64, no SIMD: policy must reject such modules (WasmValidator does)",
-            "2.0 was a breaking release; pin and re-audit on upgrade",
-        ),
-    )
+    val CHASM =
+        LibraryDescriptor(
+            id = "chasm",
+            displayName = "Chasm",
+            role = LibraryRole.WASM_RUNTIME,
+            group = "io.github.charlietap.chasm",
+            artifact = "chasm",
+            version = SemVer(2, 5, 0),
+            license =
+                LicenseExpression.Or(
+                    LicenseExpression.Single(License.MIT),
+                    LicenseExpression.Single(License.APACHE_2),
+                ),
+            targets =
+                targets(
+                    LibTarget.JVM,
+                    LibTarget.ANDROID,
+                    LibTarget.IOS_ARM64,
+                    LibTarget.IOS_SIMULATOR_ARM64,
+                    LibTarget.MACOS_ARM64,
+                    LibTarget.LINUX_X64,
+                    LibTarget.LINUX_ARM64,
+                    LibTarget.MINGW_X64,
+                    LibTarget.JS,
+                    LibTarget.WASM_JS,
+                ),
+            maintenance = MaintenanceStatus.ACTIVE,
+            lastReleaseIso = "2026-09-16",
+            investigatedOnIso = INVESTIGATED_ON,
+            approxSizeKb = null,
+            nativeCode = false,
+            repositoryUrl = "https://github.com/CharlieTap/chasm",
+            notes = "KMP Wasm runtime targeting Wasm 3.0 minus Memory64 and vector instructions; GC, tail calls, typed function references, exceptions; Gradle plugin generates typesafe interfaces; JS targets delegate to the host VM. Chosen where KMP targets are required.",
+            risks =
+                listOf(
+                    "Interpreter performance below Chicory AOT / native runtimes",
+                    "No Memory64, no SIMD: policy must reject such modules (WasmValidator does)",
+                    "2.0 was a breaking release; pin and re-audit on upgrade",
+                ),
+        )
 
-    val KWASM = LibraryDescriptor(
-        id = "kwasm",
-        displayName = "kwasm (Heapy)",
-        role = LibraryRole.WASM_RUNTIME,
-        group = "io.heapy.kwasm",
-        artifact = "kwasm-core",
-        version = SemVer(0, 1, 0, listOf("SNAPSHOT")),
-        license = LicenseExpression.Single(License.APACHE_2),
-        targets = targets(LibTarget.JVM, LibTarget.IOS_ARM64, LibTarget.MACOS_ARM64, LibTarget.LINUX_X64),
-        maintenance = MaintenanceStatus.ACTIVE,
-        lastReleaseIso = "2026-07-18",
-        investigatedOnIso = INVESTIGATED_ON,
-        approxSizeKb = null,
-        nativeCode = false,
-        repositoryUrl = "https://github.com/Heapy/kwasm",
-        notes = "Rejected for now: experimental 0.1.0-SNAPSHOT, unpublished, no complete Wasm 3.0 conformance claim, independent security review open. Interesting native-suspension design; re-audit at first stable release.",
-        risks = listOf("Unpublished snapshot", "Security review open"),
-    )
+    val KWASM =
+        LibraryDescriptor(
+            id = "kwasm",
+            displayName = "kwasm (Heapy)",
+            role = LibraryRole.WASM_RUNTIME,
+            group = "io.heapy.kwasm",
+            artifact = "kwasm-core",
+            version = SemVer(0, 1, 0, listOf("SNAPSHOT")),
+            license = LicenseExpression.Single(License.APACHE_2),
+            targets = targets(LibTarget.JVM, LibTarget.IOS_ARM64, LibTarget.MACOS_ARM64, LibTarget.LINUX_X64),
+            maintenance = MaintenanceStatus.ACTIVE,
+            lastReleaseIso = "2026-07-18",
+            investigatedOnIso = INVESTIGATED_ON,
+            approxSizeKb = null,
+            nativeCode = false,
+            repositoryUrl = "https://github.com/Heapy/kwasm",
+            notes = "Rejected for now: experimental 0.1.0-SNAPSHOT, unpublished, no complete Wasm 3.0 conformance claim, independent security review open. Interesting native-suspension design; re-audit at first stable release.",
+            risks = listOf("Unpublished snapshot", "Security review open"),
+        )
 
-    val COIL = LibraryDescriptor(
-        id = "coil",
-        displayName = "Coil 3",
-        role = LibraryRole.IMAGE_LOADER,
-        group = "io.coil-kt.coil3",
-        artifact = "coil-compose",
-        version = SemVer(3, 7, 0),
-        license = LicenseExpression.Single(License.APACHE_2),
-        targets = CMP_TARGETS,
-        maintenance = MaintenanceStatus.ACTIVE,
-        lastReleaseIso = "2026-12-08",
-        investigatedOnIso = INVESTIGATED_ON,
-        approxSizeKb = null,
-        nativeCode = false,
-        transitiveDeps = listOf(
-            "org.jetbrains.kotlinx:kotlinx-coroutines-core",
-            "com.squareup.okio:okio",
-        ),
-        repositoryUrl = "https://github.com/coil-kt/coil",
-        notes = "KMP image loading for UI surfaces; network stack pluggable (OkHttp/Ktor); SVG multiplatform, GIF/video Android-only. Render-factory decode stays behind ImageDecoder for determinism.",
-        risks = listOf(
-            "UI-lifecycle oriented; not a frame-exact render decoder",
-            "Android minSdk 23",
-        ),
-    )
+    val COIL =
+        LibraryDescriptor(
+            id = "coil",
+            displayName = "Coil 3",
+            role = LibraryRole.IMAGE_LOADER,
+            group = "io.coil-kt.coil3",
+            artifact = "coil-compose",
+            version = SemVer(3, 7, 0),
+            license = LicenseExpression.Single(License.APACHE_2),
+            targets = CMP_TARGETS,
+            maintenance = MaintenanceStatus.ACTIVE,
+            lastReleaseIso = "2026-12-08",
+            investigatedOnIso = INVESTIGATED_ON,
+            approxSizeKb = null,
+            nativeCode = false,
+            transitiveDeps =
+                listOf(
+                    "org.jetbrains.kotlinx:kotlinx-coroutines-core",
+                    "com.squareup.okio:okio",
+                ),
+            repositoryUrl = "https://github.com/coil-kt/coil",
+            notes = "KMP image loading for UI surfaces; network stack pluggable (OkHttp/Ktor); SVG multiplatform, GIF/video Android-only. Render-factory decode stays behind ImageDecoder for determinism.",
+            risks =
+                listOf(
+                    "UI-lifecycle oriented; not a frame-exact render decoder",
+                    "Android minSdk 23",
+                ),
+        )
 
-    val HARFBUZZ_KMP = LibraryDescriptor(
-        id = "harfbuzz-kmp",
-        displayName = "harfbuzz-kmp (Enaium)",
-        role = LibraryRole.FONT_SHAPER,
-        group = "cn.enaium.harfbuzz",
-        artifact = "harfbuzz-kmp",
-        version = SemVer(1, 0, 0, listOf("fixed", "15", "2", "0")),
-        license = LicenseExpression.Single(License.UNKNOWN.copy(spdxId = "LicenseRef-Unverified")),
-        targets = targets(
-            LibTarget.JVM, LibTarget.ANDROID, LibTarget.IOS_ARM64, LibTarget.MACOS_ARM64,
-            LibTarget.LINUX_X64, LibTarget.MINGW_X64, LibTarget.JS, LibTarget.WASM_JS,
-            LibTarget.ANDROID_NATIVE_ARM64,
-        ),
-        maintenance = MaintenanceStatus.ACTIVE,
-        lastReleaseIso = "2026-12-13",
-        investigatedOnIso = INVESTIGATED_ON,
-        approxSizeKb = null,
-        nativeCode = true,
-        repositoryUrl = "https://github.com/Enaium/harfbuzz-kmp",
-        notes = "Real HarfBuzz 15.2.0 shaping for KMP (JNI on JVM/Android, embedded native, Emscripten on web). Optional backend behind TextShaper only: project created 2026-12-13, license not verified from Maven metadata, klibs locked to Kotlin 2.4.21. Verify license + survive releases before depending on it.",
-        risks = listOf(
-            "Brand new (Dec 2026), single maintainer",
-            "License unverified in this investigation",
-            "Kotlin/Native version lockstep (IrLinkageError on mismatch)",
-        ),
-    )
+    val HARFBUZZ_KMP =
+        LibraryDescriptor(
+            id = "harfbuzz-kmp",
+            displayName = "harfbuzz-kmp (Enaium)",
+            role = LibraryRole.FONT_SHAPER,
+            group = "cn.enaium.harfbuzz",
+            artifact = "harfbuzz-kmp",
+            version = SemVer(1, 0, 0, listOf("fixed", "15", "2", "0")),
+            license = LicenseExpression.Single(License.UNKNOWN.copy(spdxId = "LicenseRef-Unverified")),
+            targets =
+                targets(
+                    LibTarget.JVM,
+                    LibTarget.ANDROID,
+                    LibTarget.IOS_ARM64,
+                    LibTarget.MACOS_ARM64,
+                    LibTarget.LINUX_X64,
+                    LibTarget.MINGW_X64,
+                    LibTarget.JS,
+                    LibTarget.WASM_JS,
+                    LibTarget.ANDROID_NATIVE_ARM64,
+                ),
+            maintenance = MaintenanceStatus.ACTIVE,
+            lastReleaseIso = "2026-12-13",
+            investigatedOnIso = INVESTIGATED_ON,
+            approxSizeKb = null,
+            nativeCode = true,
+            repositoryUrl = "https://github.com/Enaium/harfbuzz-kmp",
+            notes = "Real HarfBuzz 15.2.0 shaping for KMP (JNI on JVM/Android, embedded native, Emscripten on web). Optional backend behind TextShaper only: project created 2026-12-13, license not verified from Maven metadata, klibs locked to Kotlin 2.4.21. Verify license + survive releases before depending on it.",
+            risks =
+                listOf(
+                    "Brand new (Dec 2026), single maintainer",
+                    "License unverified in this investigation",
+                    "Kotlin/Native version lockstep (IrLinkageError on mismatch)",
+                ),
+        )
 
-    val KORAU = LibraryDescriptor(
-        id = "korau",
-        displayName = "korau (KorGE)",
-        role = LibraryRole.AUDIO_CODEC,
-        group = "com.soywiz.korlibs.korau",
-        artifact = "korau",
-        version = SemVer(4, 0, 10),
-        license = LicenseExpression.Single(License.MIT),
-        targets = targets(
-            LibTarget.JVM, LibTarget.ANDROID, LibTarget.IOS_ARM64,
-            LibTarget.MACOS_ARM64, LibTarget.LINUX_X64, LibTarget.JS,
-        ),
-        maintenance = MaintenanceStatus.DORMANT,
-        lastReleaseIso = "2023-08-01",
-        investigatedOnIso = INVESTIGATED_ON,
-        approxSizeKb = null,
-        nativeCode = false,
-        repositoryUrl = "https://github.com/korlibs/korge-next",
-        notes = "Rejected: last release Aug 2023. Library exists but is not a good option; PCM/WAV owned here, compressed decode via platform/FFmpeg backend.",
-        risks = listOf("Dormant since 2023"),
-    )
+    val KORAU =
+        LibraryDescriptor(
+            id = "korau",
+            displayName = "korau (KorGE)",
+            role = LibraryRole.AUDIO_CODEC,
+            group = "com.soywiz.korlibs.korau",
+            artifact = "korau",
+            version = SemVer(4, 0, 10),
+            license = LicenseExpression.Single(License.MIT),
+            targets =
+                targets(
+                    LibTarget.JVM,
+                    LibTarget.ANDROID,
+                    LibTarget.IOS_ARM64,
+                    LibTarget.MACOS_ARM64,
+                    LibTarget.LINUX_X64,
+                    LibTarget.JS,
+                ),
+            maintenance = MaintenanceStatus.DORMANT,
+            lastReleaseIso = "2023-08-01",
+            investigatedOnIso = INVESTIGATED_ON,
+            approxSizeKb = null,
+            nativeCode = false,
+            repositoryUrl = "https://github.com/korlibs/korge-next",
+            notes = "Rejected: last release Aug 2023. Library exists but is not a good option; PCM/WAV owned here, compressed decode via platform/FFmpeg backend.",
+            risks = listOf("Dormant since 2023"),
+        )
 
-    val ALL: List<LibraryDescriptor> = listOf(
-        COMPOTTIE, COMPOTTIE_LITE, LOTTIE_ANDROID, QUICKJS_KT, ZIPLINE,
-        CHICORY, CHASM, KWASM, COIL, HARFBUZZ_KMP, KORAU,
-    )
+    val ALL: List<LibraryDescriptor> =
+        listOf(
+            COMPOTTIE,
+            COMPOTTIE_LITE,
+            LOTTIE_ANDROID,
+            QUICKJS_KT,
+            ZIPLINE,
+            CHICORY,
+            CHASM,
+            KWASM,
+            COIL,
+            HARFBUZZ_KMP,
+            KORAU,
+        )
 
     /** The chosen primary per role (documented decision, not computed). */
-    val CHOSEN: Map<LibraryRole, LibraryDescriptor> = mapOf(
-        LibraryRole.LOTTIE_RENDERER to COMPOTTIE,
-        LibraryRole.JS_ENGINE to QUICKJS_KT,
-        LibraryRole.WASM_RUNTIME to CHICORY,
-        LibraryRole.IMAGE_LOADER to COIL,
-    )
+    val CHOSEN: Map<LibraryRole, LibraryDescriptor> =
+        mapOf(
+            LibraryRole.LOTTIE_RENDERER to COMPOTTIE,
+            LibraryRole.JS_ENGINE to QUICKJS_KT,
+            LibraryRole.WASM_RUNTIME to CHICORY,
+            LibraryRole.IMAGE_LOADER to COIL,
+        )
 
     fun byId(id: String): LibraryDescriptor? = ALL.firstOrNull { it.id == id }
+
     fun byRole(role: LibraryRole): List<LibraryDescriptor> = ALL.filter { it.role == role }
 }
 
@@ -341,20 +415,22 @@ object LibraryAudit {
         }
         for ((role, chosen) in LibraryCatalog.CHOSEN) {
             if (chosen !in catalog) continue
-            val scored = LibrarySelector.score(
-                chosen,
-                requiredTargets = requiredTargets,
-                allowMissingTargets = when (role) {
-                    // JVM factory nodes run Chicory; KMP targets use Chasm.
-                    LibraryRole.WASM_RUNTIME -> VIDEO_STUDIO_TARGETS - LibTarget.JVM - LibTarget.ANDROID
-                    LibraryRole.LOTTIE_RENDERER, LibraryRole.IMAGE_LOADER ->
-                        setOf(LibTarget.LINUX_X64, LibTarget.MINGW_X64)
-                    // On wasmJs the host browser engine runs preset JS;
-                    // QuickJS covers every native/JVM target.
-                    LibraryRole.JS_ENGINE -> setOf(LibTarget.WASM_JS)
-                    else -> emptySet()
-                },
-            )
+            val scored =
+                LibrarySelector.score(
+                    chosen,
+                    requiredTargets = requiredTargets,
+                    allowMissingTargets =
+                        when (role) {
+                            // JVM factory nodes run Chicory; KMP targets use Chasm.
+                            LibraryRole.WASM_RUNTIME -> VIDEO_STUDIO_TARGETS - LibTarget.JVM - LibTarget.ANDROID
+                            LibraryRole.LOTTIE_RENDERER, LibraryRole.IMAGE_LOADER ->
+                                setOf(LibTarget.LINUX_X64, LibTarget.MINGW_X64)
+                            // On wasmJs the host browser engine runs preset JS;
+                            // QuickJS covers every native/JVM target.
+                            LibraryRole.JS_ENGINE -> setOf(LibTarget.WASM_JS)
+                            else -> emptySet()
+                        },
+                )
             if (!scored.acceptable) {
                 blockers += "chosen $role ${chosen.id} no longer acceptable: ${scored.blockers.joinToString()}"
             }
@@ -428,7 +504,10 @@ object VersionCatalog {
     }
 
     /** Drift between catalog pins and a versions.toml on disk. */
-    fun drift(libraries: List<LibraryDescriptor>, toml: String): List<String> {
+    fun drift(
+        libraries: List<LibraryDescriptor>,
+        toml: String,
+    ): List<String> {
         val onDisk = parseVersions(toml)
         val problems = mutableListOf<String>()
         for (library in libraries) {
@@ -454,64 +533,71 @@ object Sbom {
         applicationVersion: String,
         generatedOnIso: String,
     ): JsonValue.Obj {
-        val components = libraries.sortedBy { it.coordinate }.map { library ->
-            jsonObj {
-                put("type", "library")
-                put("bom-ref", "pkg:maven/${library.group}/${library.artifact}@${library.version}")
-                put("name", library.artifact)
-                put("group", library.group)
-                put("version", library.version.toString())
-                put("purl", "pkg:maven/${library.group}/${library.artifact}@${library.version}")
-                put(
-                    "licenses",
-                    JsonValue.Arr(
-                        library.license.licenses().sortedBy { it.spdxId }.map { license ->
-                            jsonObj {
-                                put(
-                                    "license",
-                                    jsonObj {
-                                        put("id", license.spdxId)
-                                        put("name", license.name)
-                                    },
-                                )
-                            }
-                        },
-                    ),
-                )
-                if (library.repositoryUrl.isNotEmpty()) {
+        val components =
+            libraries.sortedBy { it.coordinate }.map { library ->
+                jsonObj {
+                    put("type", "library")
+                    put("bom-ref", "pkg:maven/${library.group}/${library.artifact}@${library.version}")
+                    put("name", library.artifact)
+                    put("group", library.group)
+                    put("version", library.version.toString())
+                    put("purl", "pkg:maven/${library.group}/${library.artifact}@${library.version}")
                     put(
-                        "externalReferences",
+                        "licenses",
+                        JsonValue.Arr(
+                            library.license.licenses().sortedBy { it.spdxId }.map { license ->
+                                jsonObj {
+                                    put(
+                                        "license",
+                                        jsonObj {
+                                            put("id", license.spdxId)
+                                            put("name", license.name)
+                                        },
+                                    )
+                                }
+                            },
+                        ),
+                    )
+                    if (library.repositoryUrl.isNotEmpty()) {
+                        put(
+                            "externalReferences",
+                            JsonValue.Arr(
+                                listOf(
+                                    jsonObj {
+                                        put("type", "vcs")
+                                        put("url", library.repositoryUrl)
+                                    },
+                                ),
+                            ),
+                        )
+                    }
+                    put(
+                        "properties",
                         JsonValue.Arr(
                             listOf(
                                 jsonObj {
-                                    put("type", "vcs")
-                                    put("url", library.repositoryUrl)
+                                    put("name", "video-studio:role")
+                                    put("value", library.role.name)
+                                },
+                                jsonObj {
+                                    put("name", "video-studio:targets")
+                                    put(
+                                        "value",
+                                        library.targets
+                                            .map { it.gradleName }
+                                            .sorted()
+                                            .joinToString(","),
+                                    )
+                                },
+                                jsonObj {
+                                    put("name", "video-studio:investigated")
+                                    put("value", library.investigatedOnIso)
                                 },
                             ),
                         ),
                     )
                 }
-                put(
-                    "properties",
-                    JsonValue.Arr(
-                        listOf(
-                            jsonObj {
-                                put("name", "video-studio:role")
-                                put("value", library.role.name)
-                            },
-                            jsonObj {
-                                put("name", "video-studio:targets")
-                                put("value", library.targets.map { it.gradleName }.sorted().joinToString(","))
-                            },
-                            jsonObj {
-                                put("name", "video-studio:investigated")
-                                put("value", library.investigatedOnIso)
-                            },
-                        ),
-                    ),
-                )
             }
-        }
         return jsonObj {
             put("bomFormat", "CycloneDX")
             put("specVersion", "1.5")
@@ -558,8 +644,10 @@ object Sbom {
     }
 
     fun licenseSummary(libraries: List<LibraryDescriptor>): Map<String, Int> =
-        libraries.flatMap { it.license.licenses() }
-            .groupingBy { it.spdxId }.eachCount()
+        libraries
+            .flatMap { it.license.licenses() }
+            .groupingBy { it.spdxId }
+            .eachCount()
             .toSortedMap()
 }
 
@@ -577,13 +665,17 @@ data class AdapterSet(
     val audio: AudioDecoder,
     val shaper: TextShaper,
 ) {
-    fun healthReport(): List<AdapterHealth> = listOf(
-        lottie.health(), js.health(), wasm.health(),
-        image.health(), audio.health(), shaper.health(),
-    )
+    fun healthReport(): List<AdapterHealth> =
+        listOf(
+            lottie.health(),
+            js.health(),
+            wasm.health(),
+            image.health(),
+            audio.health(),
+            shaper.health(),
+        )
 
-    fun degradedAdapters(): List<AdapterHealth> =
-        healthReport().filter { it.state == AdapterState.DEGRADED }
+    fun degradedAdapters(): List<AdapterHealth> = healthReport().filter { it.state == AdapterState.DEGRADED }
 
     fun allUsable(): Boolean = healthReport().all { it.usable }
 
@@ -593,14 +685,19 @@ data class AdapterSet(
 
     companion object {
         /** Tests/CI/offline: every backend is the deterministic fake. */
-        fun fakes(seed: Long = 42, timeSeconds: Double = 0.0, frame: Long = 0): AdapterSet = AdapterSet(
-            lottie = FakeLottieRenderer(),
-            js = FakeJsEngine(JsStandardBindings.registry(seed, timeSeconds, frame)),
-            wasm = FakeWasmRuntime(),
-            image = FakeImageDecoder(),
-            audio = FakeAudioDecoder(),
-            shaper = FakeTextShaper(),
-        )
+        fun fakes(
+            seed: Long = 42,
+            timeSeconds: Double = 0.0,
+            frame: Long = 0,
+        ): AdapterSet =
+            AdapterSet(
+                lottie = FakeLottieRenderer(),
+                js = FakeJsEngine(JsStandardBindings.registry(seed, timeSeconds, frame)),
+                wasm = FakeWasmRuntime(),
+                image = FakeImageDecoder(),
+                audio = FakeAudioDecoder(),
+                shaper = FakeTextShaper(),
+            )
     }
 }
 
@@ -609,16 +706,29 @@ data class AdapterSet(
  * module registers real adapters; anything unregistered falls back to
  * the fake only when policy allows it, and the fallback is reported.
  */
-class AdapterResolver(private val preference: BackendPreference) {
+class AdapterResolver(
+    private val preference: BackendPreference,
+) {
     private val realAdapters = mutableMapOf<LibraryRole, LibraryAdapter>()
 
-    fun registerReal(role: LibraryRole, adapter: LibraryAdapter): AdapterResolver = apply {
-        realAdapters[role] = adapter
-    }
+    fun registerReal(
+        role: LibraryRole,
+        adapter: LibraryAdapter,
+    ): AdapterResolver =
+        apply {
+            realAdapters[role] = adapter
+        }
 
-    data class Resolution(val adapter: LibraryAdapter, val isFake: Boolean, val note: String)
+    data class Resolution(
+        val adapter: LibraryAdapter,
+        val isFake: Boolean,
+        val note: String,
+    )
 
-    fun resolve(role: LibraryRole, fakeFactory: () -> LibraryAdapter): LibResult<Resolution> {
+    fun resolve(
+        role: LibraryRole,
+        fakeFactory: () -> LibraryAdapter,
+    ): LibResult<Resolution> {
         val real = realAdapters[role]
         return when {
             preference == BackendPreference.FAKE_ONLY ->
@@ -630,7 +740,8 @@ class AdapterResolver(private val preference: BackendPreference) {
             else ->
                 LibResult.Ok(
                     Resolution(
-                        fakeFactory(), true,
+                        fakeFactory(),
+                        true,
                         "real adapter for $role unavailable; deterministic fake in use (degraded)",
                     ),
                 )
@@ -642,45 +753,58 @@ class AdapterResolver(private val preference: BackendPreference) {
 // Zip reading (dotLottie containers, preset packs) — stored + deflate
 // ---------------------------------------------------------------------------
 
-data class ZipEntry(val name: String, val method: Int, val compressedSize: Int, val uncompressedSize: Int, val crc32: Long)
+data class ZipEntry(
+    val name: String,
+    val method: Int,
+    val compressedSize: Int,
+    val uncompressedSize: Int,
+    val crc32: Long,
+)
 
 object ZipReader {
-    fun listEntries(bytes: ByteArray): LibResult<List<ZipEntry>> = LibResult.catching {
-        readCentralDirectory(bytes).map { it.first }
-    }
+    fun listEntries(bytes: ByteArray): LibResult<List<ZipEntry>> =
+        LibResult.catching {
+            readCentralDirectory(bytes).map { it.first }
+        }
 
-    fun readEntry(bytes: ByteArray, name: String): LibResult<ByteArray> = LibResult.catching {
-        val directory = readCentralDirectory(bytes)
-        val (entry, localOffset) = directory.firstOrNull { it.first.name == name }
-            ?: libFail(LibError.InvalidInput("zip entry '$name' not found"))
-        val reader = ByteReader(bytes, localOffset)
-        val signature = reader.u32le()
-        if (signature != 0x04034b50L) libFail(LibError.ParseFailure("bad local file header", localOffset))
-        reader.skip(2) // version
-        reader.skip(2) // flags
-        val method = reader.u16le()
-        reader.skip(4) // time/date
-        reader.skip(4) // crc
-        reader.skip(4) // compressed size
-        reader.skip(4) // uncompressed size
-        val nameLength = reader.u16le()
-        val extraLength = reader.u16le()
-        reader.skip(nameLength + extraLength)
-        val compressed = reader.bytes(entry.compressedSize)
-        val data = when (method) {
-            0 -> compressed
-            8 -> inflate(compressed, entry.uncompressedSize)
-            else -> libFail(LibError.Unsupported("zip compression method $method", "zip"))
+    fun readEntry(
+        bytes: ByteArray,
+        name: String,
+    ): LibResult<ByteArray> =
+        LibResult.catching {
+            val directory = readCentralDirectory(bytes)
+            val (entry, localOffset) =
+                directory.firstOrNull { it.first.name == name }
+                    ?: libFail(LibError.InvalidInput("zip entry '$name' not found"))
+            val reader = ByteReader(bytes, localOffset)
+            val signature = reader.u32le()
+            if (signature != 0x04034b50L) libFail(LibError.ParseFailure("bad local file header", localOffset))
+            reader.skip(2) // version
+            reader.skip(2) // flags
+            val method = reader.u16le()
+            reader.skip(4) // time/date
+            reader.skip(4) // crc
+            reader.skip(4) // compressed size
+            reader.skip(4) // uncompressed size
+            val nameLength = reader.u16le()
+            val extraLength = reader.u16le()
+            reader.skip(nameLength + extraLength)
+            val compressed = reader.bytes(entry.compressedSize)
+            val data =
+                when (method) {
+                    0 -> compressed
+                    8 -> inflate(compressed, entry.uncompressedSize)
+                    else -> libFail(LibError.Unsupported("zip compression method $method", "zip"))
+                }
+            if (data.size != entry.uncompressedSize) {
+                libFail(LibError.ParseFailure("zip entry size ${data.size} != ${entry.uncompressedSize}", localOffset))
+            }
+            val crc = Deterministic.crc32(data).toLong() and 0xFFFFFFFFL
+            if (crc != entry.crc32) {
+                libFail(LibError.ParseFailure("zip entry '$name' CRC mismatch", localOffset))
+            }
+            data
         }
-        if (data.size != entry.uncompressedSize) {
-            libFail(LibError.ParseFailure("zip entry size ${data.size} != ${entry.uncompressedSize}", localOffset))
-        }
-        val crc = Deterministic.crc32(data).toLong() and 0xFFFFFFFFL
-        if (crc != entry.crc32) {
-            libFail(LibError.ParseFailure("zip entry '$name' CRC mismatch", localOffset))
-        }
-        data
-    }
 
     private fun readCentralDirectory(bytes: ByteArray): List<Pair<ZipEntry, Int>> {
         // End of central directory record: scan backwards for signature.
@@ -729,7 +853,10 @@ object ZipReader {
         return entries
     }
 
-    private fun inflate(compressed: ByteArray, expectedSize: Int): ByteArray {
+    private fun inflate(
+        compressed: ByteArray,
+        expectedSize: Int,
+    ): ByteArray {
         val inflater = java.util.zip.Inflater(true)
         try {
             inflater.setInput(compressed)
@@ -768,10 +895,11 @@ object DotLottieLoader {
                 for (animation in manifest.animations) {
                     val path = DotLottie.animationPath(animation.id)
                     when (val entry = ZipReader.readEntry(bytes, path)) {
-                        is LibResult.Ok -> when (val parsed = LottieParser.parse(entry.value.decodeToString())) {
-                            is LibResult.Ok -> compositions[animation.id] = parsed.value
-                            is LibResult.Err -> failure = parsed.error
-                        }
+                        is LibResult.Ok ->
+                            when (val parsed = LottieParser.parse(entry.value.decodeToString())) {
+                                is LibResult.Ok -> compositions[animation.id] = parsed.value
+                                is LibResult.Err -> failure = parsed.error
+                            }
                         is LibResult.Err -> failure = entry.error
                     }
                     if (failure != null) break
@@ -779,10 +907,13 @@ object DotLottieLoader {
                 if (failure != null) {
                     LibResult.Err(failure)
                 } else {
-                    val images = ZipReader.listEntries(bytes).valueOrNull()
-                        ?.map { it.name }
-                        ?.filter { it.startsWith("images/") }
-                        ?: emptyList()
+                    val images =
+                        ZipReader
+                            .listEntries(bytes)
+                            .valueOrNull()
+                            ?.map { it.name }
+                            ?.filter { it.startsWith("images/") }
+                            ?: emptyList()
                     LibResult.Ok(Loaded(manifest, compositions, images))
                 }
             }

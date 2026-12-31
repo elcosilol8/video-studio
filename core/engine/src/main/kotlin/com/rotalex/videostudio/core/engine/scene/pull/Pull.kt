@@ -16,8 +16,13 @@ import java.util.concurrent.Future
  */
 
 @JvmInline
-value class NodeId(val v: String) {
-    init { require(v.isNotBlank()) { "NodeId vacío" } }
+value class NodeId(
+    val v: String,
+) {
+    init {
+        require(v.isNotBlank()) { "NodeId vacío" }
+    }
+
     override fun toString(): String = v
 }
 
@@ -25,18 +30,28 @@ value class NodeId(val v: String) {
 sealed interface RoiPolicy {
     /** Misma ROI (color, opacidad, composite alineado). */
     data object Same : RoiPolicy
+
     /** ROI expandida por halo (blur, sombra, deformación): lee de más, escribe el núcleo. */
-    data class Expand(val margin: Int) : RoiPolicy {
-        init { require(margin >= 0) { "margen negativo: $margin" } }
+    data class Expand(
+        val margin: Int,
+    ) : RoiPolicy {
+        init {
+            require(margin >= 0) { "margen negativo: $margin" }
+        }
     }
+
     /** Canvas completo (normalizar, fondo global): ignora la ROI pedida. */
     data object FullCanvas : RoiPolicy
 
-    fun roiFor(outputRoi: Roi, canvas: Roi): Roi = when (this) {
-        Same -> outputRoi
-        is Expand -> outputRoi.expand(margin).clampTo(canvas)
-        FullCanvas -> canvas
-    }
+    fun roiFor(
+        outputRoi: Roi,
+        canvas: Roi,
+    ): Roi =
+        when (this) {
+            Same -> outputRoi
+            is Expand -> outputRoi.expand(margin).clampTo(canvas)
+            FullCanvas -> canvas
+        }
 }
 
 data class NodeDef(
@@ -53,29 +68,34 @@ data class NodeDef(
         require(kind.isNotBlank()) { "kind vacío en $id" }
         require(version >= 1) { "version debe ser >= 1 en $id" }
     }
+
     fun policyFor(port: String): RoiPolicy = inputPolicies[port] ?: RoiPolicy.Same
 }
 
-class Graph(nodes: List<NodeDef>) {
+class Graph(
+    nodes: List<NodeDef>,
+) {
     val nodes: Map<NodeId, NodeDef>
 
     init {
         val dup = nodes.groupBy { it.id }.filterValues { it.size > 1 }.keys
         require(dup.isEmpty()) { "nodos duplicados: $dup" }
         this.nodes = nodes.associateBy { it.id }
-        for (n in nodes) for ((port, src) in n.inputs) {
-            require(src in this.nodes) { "${n.id}.$port -> nodo inexistente $src" }
+        for (n in nodes) {
+            for ((port, src) in n.inputs) {
+                require(src in this.nodes) { "${n.id}.$port -> nodo inexistente $src" }
+            }
         }
         val cycle = findCycle()
         require(cycle == null) { "ciclo en el grafo: ${cycle?.joinToString(" -> ")}" }
     }
 
-    fun node(id: NodeId): NodeDef =
-        nodes[id] ?: throw IllegalArgumentException("nodo inexistente: $id")
+    fun node(id: NodeId): NodeDef = nodes[id] ?: throw IllegalArgumentException("nodo inexistente: $id")
 
     /** Ancestros de [id] incluyéndolo, en orden topológico determinista. */
     fun reachableTopo(id: NodeId): List<NodeId> {
         val seen = LinkedHashSet<NodeId>()
+
         fun visit(n: NodeId) {
             if (!seen.add(n)) return
             // Puertos ordenados: el recorrido no depende del orden de inserción.
@@ -86,6 +106,7 @@ class Graph(nodes: List<NodeDef>) {
         // de un DFS postorden:
         val out = ArrayList<NodeId>()
         val done = HashSet<NodeId>()
+
         fun post(n: NodeId) {
             if (!done.add(n)) return
             for ((_, src) in node(n).inputs.toSortedMap()) post(src)
@@ -98,15 +119,18 @@ class Graph(nodes: List<NodeDef>) {
     private fun findCycle(): List<NodeId>? {
         val color = HashMap<NodeId, Int>() // 1=en pila, 2=terminado
         val stack = ArrayList<NodeId>()
+
         fun dfs(id: NodeId): List<NodeId>? {
-            color[id] = 1; stack += id
+            color[id] = 1
+            stack += id
             for (src in node(id).inputs.values) {
                 when (color[src]) {
                     1 -> return stack.subList(stack.indexOf(src), stack.size) + src
                     null -> dfs(src)?.let { return it }
                 }
             }
-            stack.removeAt(stack.lastIndex); color[id] = 2
+            stack.removeAt(stack.lastIndex)
+            color[id] = 2
             return null
         }
         for (id in nodes.keys.sortedBy { it.v }) {
@@ -119,17 +143,33 @@ class Graph(nodes: List<NodeDef>) {
 /** Backend de caché de imágenes: memoria o disco, misma interfaz. */
 interface ImageCache {
     fun get(key: String): ImageBuffer?
-    fun put(key: String, img: ImageBuffer): PutResult
+
+    fun put(
+        key: String,
+        img: ImageBuffer,
+    ): PutResult
 }
 
-class MemoryImageCache(val store: CasStore<ImageBuffer>) : ImageCache {
+class MemoryImageCache(
+    val store: CasStore<ImageBuffer>,
+) : ImageCache {
     override fun get(key: String): ImageBuffer? = store.get(key)
-    override fun put(key: String, img: ImageBuffer): PutResult = store.put(key, img)
+
+    override fun put(
+        key: String,
+        img: ImageBuffer,
+    ): PutResult = store.put(key, img)
 }
 
-class DiskImageCache(val disk: DiskCas) : ImageCache {
+class DiskImageCache(
+    val disk: DiskCas,
+) : ImageCache {
     override fun get(key: String): ImageBuffer? = disk.get(key)
-    override fun put(key: String, img: ImageBuffer): PutResult = disk.put(key, img)
+
+    override fun put(
+        key: String,
+        img: ImageBuffer,
+    ): PutResult = disk.put(key, img)
 }
 
 /**
@@ -159,12 +199,16 @@ class PullEvaluator(
     private val canvas: Roi,
     private val fn: NodeFn,
 ) {
-    init { require(!canvas.isEmpty) { "canvas vacío" } }
+    init {
+        require(!canvas.isEmpty) { "canvas vacío" }
+    }
 
     var stats: PullStats = PullStats()
         private set
 
-    fun resetStats() { stats = PullStats() }
+    fun resetStats() {
+        stats = PullStats()
+    }
 
     /**
      * Clave CAS completa: contexto (account/density/…), kind+versión, params
@@ -183,11 +227,19 @@ class PullEvaluator(
         h.string(node.kind).int(node.version).stringMap(node.params)
         h.int(frame).roi(roi)
         h.int(inputHashes.size)
-        for ((port, hash) in inputHashes.toSortedMap()) { h.string(port); h.string(hash) }
+        for ((port, hash) in inputHashes.toSortedMap()) {
+            h.string(port)
+            h.string(hash)
+        }
         return h.build()
     }
 
-    private data class MemoKey(val id: NodeId, val frame: Int, val roi: Roi, val ctx: EvalContext)
+    private data class MemoKey(
+        val id: NodeId,
+        val frame: Int,
+        val roi: Roi,
+        val ctx: EvalContext,
+    )
 
     private class Session {
         val memo = HashMap<MemoKey, ImageBuffer>()
@@ -195,12 +247,23 @@ class PullEvaluator(
     }
 
     /** Evalúa [id] en [frame]/[roi]; solo toca ancestros de [id]. */
-    fun pull(id: NodeId, frame: Int, roi: Roi, ctx: EvalContext): ImageBuffer {
+    fun pull(
+        id: NodeId,
+        frame: Int,
+        roi: Roi,
+        ctx: EvalContext,
+    ): ImageBuffer {
         require(roi.w > 0 && roi.h > 0) { "ROI de salida vacía: $roi" }
         return pullIn(Session(), id, frame, roi, ctx)
     }
 
-    private fun pullIn(s: Session, id: NodeId, frame: Int, roi: Roi, ctx: EvalContext): ImageBuffer {
+    private fun pullIn(
+        s: Session,
+        id: NodeId,
+        frame: Int,
+        roi: Roi,
+        ctx: EvalContext,
+    ): ImageBuffer {
         val memoKey = MemoKey(id, frame, roi, ctx)
         s.memo[memoKey]?.let { return it } // diamante: ancestro compartido, una sola vez
 
@@ -215,27 +278,30 @@ class PullEvaluator(
 
         val key = nodeKey(node, inputs.mapValues { hashImage(it.value) }, frame, roi, ctx)
         cache.get(key)?.let { hit ->
-            stats = stats.copy(
-                casHits = stats.casHits + 1,
-                cutoffHits = stats.cutoffHits + if (inputRecomputed) 1 else 0,
-            )
+            stats =
+                stats.copy(
+                    casHits = stats.casHits + 1,
+                    cutoffHits = stats.cutoffHits + if (inputRecomputed) 1 else 0,
+                )
             s.memo[memoKey] = hit
             return hit
         }
 
-        val out = try {
-            fn(node, inputs, frame, roi, ctx)
-        } catch (e: Exception) {
-            throw IllegalStateException("fn falló en nodo $id (${node.kind}) frame=$frame roi=$roi", e)
-        }
+        val out =
+            try {
+                fn(node, inputs, frame, roi, ctx)
+            } catch (e: Exception) {
+                throw IllegalStateException("fn falló en nodo $id (${node.kind}) frame=$frame roi=$roi", e)
+            }
         require(out.w == roi.w && out.h == roi.h) {
             "nodo $id (${node.kind}) devolvió ${out.w}x${out.h}, se pidió ${roi.w}x${roi.h}"
         }
         s.recomputed += memoKey
-        stats = stats.copy(
-            computed = stats.computed + 1,
-            computedByNode = stats.computedByNode + (id to (stats.computedByNode[id] ?: 0) + 1),
-        )
+        stats =
+            stats.copy(
+                computed = stats.computed + 1,
+                computedByNode = stats.computedByNode + (id to (stats.computedByNode[id] ?: 0) + 1),
+            )
         cache.put(key, out) // si el CAS rechaza por cuota/pins, el resultado igual vale
         s.memo[memoKey] = out
         return out
@@ -245,7 +311,13 @@ class PullEvaluator(
      * Evalúa por tiles alineados a grilla global y ensambla. Cada tile es una
      * entrada CAS propia: mover la ROI unos píxeles reusa los tiles interiores.
      */
-    fun pullTiled(id: NodeId, frame: Int, roi: Roi, tile: Int, ctx: EvalContext): ImageBuffer {
+    fun pullTiled(
+        id: NodeId,
+        frame: Int,
+        roi: Roi,
+        tile: Int,
+        ctx: EvalContext,
+    ): ImageBuffer {
         val tiles = roi.tilesAligned(tile)
         if (tiles.size == 1 && tiles[0] == roi) return pull(id, frame, roi, ctx)
         val session = Session()
@@ -260,16 +332,22 @@ class PullEvaluator(
      * y DiskCas sincronizan; la fn del llamador es su responsabilidad.
      */
     fun pullTiledParallel(
-        id: NodeId, frame: Int, roi: Roi, tile: Int, ctx: EvalContext, threads: Int,
+        id: NodeId,
+        frame: Int,
+        roi: Roi,
+        tile: Int,
+        ctx: EvalContext,
+        threads: Int,
     ): ImageBuffer {
         require(threads >= 1) { "threads debe ser >= 1" }
         val tiles = roi.tilesAligned(tile)
         if (threads == 1 || tiles.size <= 1) return pullTiled(id, frame, roi, tile, ctx)
         val pool = Executors.newFixedThreadPool(minOf(threads, tiles.size))
         try {
-            val futures: List<Pair<Roi, Future<ImageBuffer>>> = tiles.map { t ->
-                t to pool.submit<ImageBuffer> { pull(id, frame, t, ctx) }
-            }
+            val futures: List<Pair<Roi, Future<ImageBuffer>>> =
+                tiles.map { t ->
+                    t to pool.submit<ImageBuffer> { pull(id, frame, t, ctx) }
+                }
             val parts = futures.associate { (t, f) -> t to f.get() }
             return ImageBuffer.assemble(roi, parts)
         } finally {
@@ -279,7 +357,10 @@ class PullEvaluator(
 
     /** Varios frames de la misma salida (preview/scrub): comparte el CAS entre frames. */
     fun pullFrames(
-        id: NodeId, frames: IntRange, roi: Roi, ctx: EvalContext,
+        id: NodeId,
+        frames: IntRange,
+        roi: Roi,
+        ctx: EvalContext,
     ): Map<Int, ImageBuffer> = frames.associateWith { pull(id, it, roi, ctx) }
 
     /** Plan sin ejecutar: ancestros en orden de cálculo. */

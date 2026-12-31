@@ -1,6 +1,6 @@
 package com.rotalex.videostudio.core.engine.segments
-import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Test
 
 class SegmentPlannerTest {
     @Test fun planInvariant0() {
@@ -241,7 +241,10 @@ class SegmentPlannerTest {
         assertEquals(2700L, cursor)
     }
 
-    @Test fun defaultGopIs60() { assertEquals(60, SegmentPlannerConfig.DEFAULT_GOP_SIZE) }
+    @Test fun defaultGopIs60() {
+        assertEquals(60, SegmentPlannerConfig.DEFAULT_GOP_SIZE)
+    }
+
     @Test fun alignFunctions() {
         assertEquals(120L, SegmentPlanner.alignUp(61L, 60))
         assertEquals(60L, SegmentPlanner.alignUp(60L, 60))
@@ -249,11 +252,13 @@ class SegmentPlannerTest {
         assertEquals(120L, SegmentPlanner.alignNearest(95L, 60))
         assertEquals(60L, SegmentPlanner.alignNearest(85L, 60))
     }
+
     @Test fun sceneCutSnapsToGopGrid() {
         val plan = SegmentPlanner.plan(1800L, FrameRate.FPS_30, sceneCuts = listOf(305L))
         assertTrue(plan.segments.any { it.range.startFrame == 300L })
         assertTrue(plan.isFullyGopAligned())
     }
+
     @Test fun segmentAtFindsContainingSegment() {
         val plan = SegmentPlanner.plan(1800L, FrameRate.FPS_30)
         assertEquals(0, plan.segmentAt(0L)?.index)
@@ -261,6 +266,7 @@ class SegmentPlannerTest {
         assertNull(plan.segmentAt(1800L))
         assertNull(plan.segmentAt(-1L))
     }
+
     @Test fun splitAndMergeRoundTrip() {
         val plan = SegmentPlanner.plan(1800L, FrameRate.FPS_30)
         val split = SegmentPlanner.splitSegment(plan, 0, 150L)
@@ -270,6 +276,7 @@ class SegmentPlannerTest {
         assertEquals(plan.segments.size, merged.segments.size)
         assertEquals(1800L, merged.totalFrames)
     }
+
     @Test fun replanTailKeepsHeadBoundaries() {
         val plan = SegmentPlanner.plan(1800L, FrameRate.FPS_30)
         val replanned = SegmentPlanner.replanTail(plan, 3600L, 900L)
@@ -277,17 +284,21 @@ class SegmentPlannerTest {
         assertEquals(plan.segments[0].range, replanned.segments[0].range)
         assertEquals(plan.segments[1].range, replanned.segments[1].range)
     }
+
     @Test fun frameRateMath() {
         assertEquals(1_000_000L, FrameRate.FPS_30.microsForFrames(30L))
         assertEquals(30L, FrameRate.FPS_30.frameAtMicros(1_000_000L))
         assertEquals(2_000_000L, FrameRate.FPS_60.microsForFrames(120L))
     }
+
     @Test fun frameRangeOps() {
-        val a = FrameRange(0L, 300L); val b = FrameRange(300L, 600L)
+        val a = FrameRange(0L, 300L)
+        val b = FrameRange(300L, 600L)
         assertFalse(a.overlaps(b))
         assertEquals(FrameRange(0L, 600L), a.union(b))
         assertEquals(FrameRange(150L, 300L), a.intersect(FrameRange(150L, 450L)))
         assertNull(a.intersect(b))
-        assertTrue(a.contains(299L)); assertFalse(a.contains(300L))
+        assertTrue(a.contains(299L))
+        assertFalse(a.contains(300L))
     }
 }

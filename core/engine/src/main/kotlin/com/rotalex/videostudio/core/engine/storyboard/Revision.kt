@@ -33,8 +33,11 @@ data class SceneDiff(
 ) {
     val dialogueWordDelta: Int get() = newDialogueWords - oldDialogueWords
     val isUnchanged: Boolean
-        get() = kind == ChangeKind.UNCHANGED && !headingChanged &&
-            addedElements.isEmpty() && removedElements.isEmpty()
+        get() =
+            kind == ChangeKind.UNCHANGED &&
+                !headingChanged &&
+                addedElements.isEmpty() &&
+                removedElements.isEmpty()
 }
 
 /** Whole-draft diff summary. */
@@ -54,18 +57,19 @@ data class ScriptDiff(
     val unchangedScenes: List<SceneDiff>
         get() = scenes.filter { it.isUnchanged }
     val durationDeltaSeconds: Double
-        get() = StoryboardMath.seconds3(
-            newEstimatedSeconds - oldEstimatedSeconds,
-        )
+        get() =
+            StoryboardMath.seconds3(
+                newEstimatedSeconds - oldEstimatedSeconds,
+            )
 
     /** True when nothing changed at scene/element level. */
     val isIdentical: Boolean
-        get() = scenes.all { it.isUnchanged } &&
-            oldSceneCount == newSceneCount
+        get() =
+            scenes.all { it.isUnchanged } &&
+                oldSceneCount == newSceneCount
 }
 
 object ScriptRevision {
-
     /**
      * Diffs [old] against [new]. Matching prefers explicit scene numbers,
      * then identical headings, then same ordinal position.
@@ -117,20 +121,25 @@ object ScriptRevision {
                 )
             }
         }
-        val ordered = diffs.sortedWith(
-            compareBy(
-                { it.newNumber ?: Int.MAX_VALUE },
-                { it.oldNumber ?: Int.MAX_VALUE },
-            ),
-        )
+        val ordered =
+            diffs.sortedWith(
+                compareBy(
+                    { it.newNumber ?: Int.MAX_VALUE },
+                    { it.oldNumber ?: Int.MAX_VALUE },
+                ),
+            )
         return ScriptDiff(
             scenes = ordered,
             oldSceneCount = old.sceneCount,
             newSceneCount = new.sceneCount,
-            oldEstimatedSeconds = NarrationTiming.timeScript(old, profile)
-                .totalSeconds,
-            newEstimatedSeconds = NarrationTiming.timeScript(new, profile)
-                .totalSeconds,
+            oldEstimatedSeconds =
+                NarrationTiming
+                    .timeScript(old, profile)
+                    .totalSeconds,
+            newEstimatedSeconds =
+                NarrationTiming
+                    .timeScript(new, profile)
+                    .totalSeconds,
         )
     }
 
@@ -138,7 +147,10 @@ object ScriptRevision {
      * Scene matching as (old, new) pairs. Greedy in three passes:
      * explicit numbers, identical heading+location, same position.
      */
-    fun matchScenes(old: Script, new: Script): List<Pair<Scene?, Scene?>> {
+    fun matchScenes(
+        old: Script,
+        new: Script,
+    ): List<Pair<Scene?, Scene?>> {
         val pairs = mutableListOf<Pair<Scene, Scene>>()
         val usedOld = mutableSetOf<Int>()
         val usedNew = mutableSetOf<Int>()
@@ -146,9 +158,10 @@ object ScriptRevision {
         // Pass 1: explicit numbers.
         for (oldScene in old.scenes) {
             val explicit = oldScene.explicitNumber ?: continue
-            val candidate = new.scenes.firstOrNull {
-                it.explicitNumber == explicit && it.number !in usedNew
-            } ?: continue
+            val candidate =
+                new.scenes.firstOrNull {
+                    it.explicitNumber == explicit && it.number !in usedNew
+                } ?: continue
             pairs.add(oldScene to candidate)
             usedOld.add(oldScene.number)
             usedNew.add(candidate.number)
@@ -156,13 +169,15 @@ object ScriptRevision {
         // Pass 2: identical rendered heading, nearest position wins.
         for (oldScene in old.scenes) {
             if (oldScene.number in usedOld) continue
-            val candidates = new.scenes.filter {
-                it.number !in usedNew &&
-                    it.heading.render() == oldScene.heading.render()
-            }
-            val candidate = candidates.minByOrNull {
-                kotlin.math.abs(it.number - oldScene.number)
-            } ?: continue
+            val candidates =
+                new.scenes.filter {
+                    it.number !in usedNew &&
+                        it.heading.render() == oldScene.heading.render()
+                }
+            val candidate =
+                candidates.minByOrNull {
+                    kotlin.math.abs(it.number - oldScene.number)
+                } ?: continue
             pairs.add(oldScene to candidate)
             usedOld.add(oldScene.number)
             usedNew.add(candidate.number)
@@ -170,10 +185,12 @@ object ScriptRevision {
         // Pass 3: same ordinal position with same location.
         for (oldScene in old.scenes) {
             if (oldScene.number in usedOld) continue
-            val candidate = new.scenes.firstOrNull {
-                it.number == oldScene.number && it.number !in usedNew &&
-                    it.heading.locationKey == oldScene.heading.locationKey
-            } ?: continue
+            val candidate =
+                new.scenes.firstOrNull {
+                    it.number == oldScene.number &&
+                        it.number !in usedNew &&
+                        it.heading.locationKey == oldScene.heading.locationKey
+                } ?: continue
             pairs.add(oldScene to candidate)
             usedOld.add(oldScene.number)
             usedNew.add(candidate.number)
@@ -182,7 +199,10 @@ object ScriptRevision {
     }
 
     /** Element-level diff of a matched scene pair via LCS alignment. */
-    fun diffScene(old: Scene, new: Scene): SceneDiff {
+    fun diffScene(
+        old: Scene,
+        new: Scene,
+    ): SceneDiff {
         val oldSigs = old.elements.map { signature(it) }
         val newSigs = new.elements.map { signature(it) }
         val lcs = lcsTable(oldSigs, newSigs)
@@ -217,13 +237,16 @@ object ScriptRevision {
         }
         val headingChanged = old.heading.render() != new.heading.render()
         val moved = old.number != new.number
-        val kind = when {
-            added.isEmpty() && removed.isEmpty() && !headingChanged &&
-                !moved -> ChangeKind.UNCHANGED
-            added.isEmpty() && removed.isEmpty() && !headingChanged ->
-                ChangeKind.MOVED
-            else -> ChangeKind.MODIFIED
-        }
+        val kind =
+            when {
+                added.isEmpty() &&
+                    removed.isEmpty() &&
+                    !headingChanged &&
+                    !moved -> ChangeKind.UNCHANGED
+                added.isEmpty() && removed.isEmpty() && !headingChanged ->
+                    ChangeKind.MOVED
+                else -> ChangeKind.MODIFIED
+            }
         return SceneDiff(
             oldNumber = old.number,
             newNumber = new.number,
@@ -238,35 +261,46 @@ object ScriptRevision {
 
     /** Normalized element signature for alignment. */
     fun signature(element: ScriptElement): String {
-        val text = element.text.lowercase()
-            .replace(Regex("\\s+"), " ").trim()
+        val text =
+            element.text
+                .lowercase()
+                .replace(Regex("\\s+"), " ")
+                .trim()
         return element.kind.name + "|" + (element.character ?: "") + "|" + text
     }
 
     /** LCS length table for two signature lists. */
-    fun lcsTable(a: List<String>, b: List<String>): Array<IntArray> {
+    fun lcsTable(
+        a: List<String>,
+        b: List<String>,
+    ): Array<IntArray> {
         val table = Array(a.size + 1) { IntArray(b.size + 1) }
         for (i in 1..a.size) {
             for (j in 1..b.size) {
-                table[i][j] = if (a[i - 1] == b[j - 1]) {
-                    table[i - 1][j - 1] + 1
-                } else {
-                    maxOf(table[i - 1][j], table[i][j - 1])
-                }
+                table[i][j] =
+                    if (a[i - 1] == b[j - 1]) {
+                        table[i - 1][j - 1] + 1
+                    } else {
+                        maxOf(table[i - 1][j], table[i][j - 1])
+                    }
             }
         }
         return table
     }
 
     /** Similarity 0..1 between two scenes (element signature overlap). */
-    fun sceneSimilarity(a: Scene, b: Scene): Double {
+    fun sceneSimilarity(
+        a: Scene,
+        b: Scene,
+    ): Double {
         val aSigs = a.elements.map { signature(it) }
         val bSigs = b.elements.map { signature(it) }
         if (aSigs.isEmpty() && bSigs.isEmpty()) return 1.0
         if (aSigs.isEmpty() || bSigs.isEmpty()) return 0.0
         val lcs = lcsTable(aSigs, bSigs)[aSigs.size][bSigs.size]
         return StoryboardMath.roundTo(
-            2.0 * lcs / (aSigs.size + bSigs.size), 4,
+            2.0 * lcs / (aSigs.size + bSigs.size),
+            4,
         )
     }
 
@@ -274,22 +308,31 @@ object ScriptRevision {
     fun diffMarkdown(diff: ScriptDiff): String {
         val sb = StringBuilder()
         sb.append(Markdown.heading(1, "Diferencias entre versiones"))
-        sb.append("- Escenas: ").append(diff.oldSceneCount)
-            .append(" → ").append(diff.newSceneCount).append('\n')
-        sb.append("- Duración estimada: ")
+        sb
+            .append("- Escenas: ")
+            .append(diff.oldSceneCount)
+            .append(" → ")
+            .append(diff.newSceneCount)
+            .append('\n')
+        sb
+            .append("- Duración estimada: ")
             .append(StoryboardMath.formatTimecode(diff.oldEstimatedSeconds))
             .append(" → ")
             .append(StoryboardMath.formatTimecode(diff.newEstimatedSeconds))
             .append(" (")
             .append(
                 if (diff.durationDeltaSeconds >= 0) "+" else "",
-            )
-            .append(JsonWriter.formatNumber(diff.durationDeltaSeconds))
+            ).append(JsonWriter.formatNumber(diff.durationDeltaSeconds))
             .append(" s)\n")
-        sb.append("- Añadidas: ").append(diff.addedScenes.size)
-            .append(" · Eliminadas: ").append(diff.removedScenes.size)
-            .append(" · Modificadas: ").append(diff.modifiedScenes.size)
-            .append(" · Sin cambios: ").append(diff.unchangedScenes.size)
+        sb
+            .append("- Añadidas: ")
+            .append(diff.addedScenes.size)
+            .append(" · Eliminadas: ")
+            .append(diff.removedScenes.size)
+            .append(" · Modificadas: ")
+            .append(diff.modifiedScenes.size)
+            .append(" · Sin cambios: ")
+            .append(diff.unchangedScenes.size)
             .append("\n\n")
         sb.append(
             Markdown.table(
@@ -312,7 +355,10 @@ object ScriptRevision {
      * order given by [newOrder] (scene numbers), renumbered. Scenes not
      * listed keep their relative order at the end.
      */
-    fun reorderScenes(script: Script, newOrder: List<Int>): Script {
+    fun reorderScenes(
+        script: Script,
+        newOrder: List<Int>,
+    ): Script {
         val byNumber = script.scenes.associateBy { it.number }
         val ordered = mutableListOf<Scene>()
         val used = mutableSetOf<Int>()
@@ -324,9 +370,10 @@ object ScriptRevision {
             if (used.add(scene.number)) ordered.add(scene)
         }
         return script.copy(
-            scenes = ordered.mapIndexed { i, scene ->
-                scene.renumbered(i + 1)
-            },
+            scenes =
+                ordered.mapIndexed { i, scene ->
+                    scene.renumbered(i + 1)
+                },
         )
     }
 
@@ -336,13 +383,14 @@ object ScriptRevision {
      */
     fun renumberExplicit(script: Script): Pair<Script, Map<String, String>> {
         val mapping = LinkedHashMap<String, String>()
-        val scenes = script.scenes.mapIndexed { i, scene ->
-            val newExplicit = (i + 1).toString()
-            if (scene.explicitNumber != null) {
-                mapping[scene.explicitNumber] = newExplicit
+        val scenes =
+            script.scenes.mapIndexed { i, scene ->
+                val newExplicit = (i + 1).toString()
+                if (scene.explicitNumber != null) {
+                    mapping[scene.explicitNumber] = newExplicit
+                }
+                scene.copy(explicitNumber = newExplicit)
             }
-            scene.copy(explicitNumber = newExplicit)
-        }
         return script.copy(scenes = scenes) to mapping
     }
 }

@@ -28,10 +28,11 @@ public class ReportJsonTest {
 
     @Test
     public fun `human report declares context defaults`() {
-        val report = Fixtures.check(
-            context = AccountContext.defaults("hazlo-ahora"),
-            measurements = null,
-        )
+        val report =
+            Fixtures.check(
+                context = AccountContext.defaults("hazlo-ahora"),
+                measurements = null,
+            )
         val text = renderHumanReport(report)
         assertTrue(text.contains("product=defaults"))
         assertTrue(text.contains("default: PRODUCT.md missing"))
@@ -40,20 +41,24 @@ public class ReportJsonTest {
 
     @Test
     public fun `human report shows waived and stale sections`() {
-        val palette = Palette(
-            Fixtures.palette().colors + PaletteColor(
-                "accent-2",
-                RgbColor.parse("#4CC9F0"),
-                ColorRole.ACCENT,
-            ),
-        )
-        val design = Fixtures.design(
-            palette = palette,
-            waivers = listOf(
-                Waiver("D-02", WaiverScope.Video, "data series color"),
-                Waiver("D-05", WaiverScope.Video, "old kicker waiver"),
-            ),
-        )
+        val palette =
+            Palette(
+                Fixtures.palette().colors +
+                    PaletteColor(
+                        "accent-2",
+                        RgbColor.parse("#4CC9F0"),
+                        ColorRole.ACCENT,
+                    ),
+            )
+        val design =
+            Fixtures.design(
+                palette = palette,
+                waivers =
+                    listOf(
+                        Waiver("D-02", WaiverScope.Video, "data series color"),
+                        Waiver("D-05", WaiverScope.Video, "old kicker waiver"),
+                    ),
+            )
         val text = renderHumanReport(Fixtures.check(design, measurements = null))
         assertTrue(text.contains("waived:"))
         assertTrue(text.contains("waived: data series color"))
@@ -78,13 +83,15 @@ public class ReportJsonTest {
 
     @Test
     public fun `json report carries findings and waivers`() {
-        val design = Fixtures.design(
-            scenes = listOf(Fixtures.scene(idea = null)),
-            waivers = listOf(Waiver("D-09", WaiverScope.Video, "unused")),
-        )
-        val json = parseJson(
-            renderJsonReport(Fixtures.check(design, measurements = null)),
-        ) as JsonValue.Obj
+        val design =
+            Fixtures.design(
+                scenes = listOf(Fixtures.scene(idea = null)),
+                waivers = listOf(Waiver("D-09", WaiverScope.Video, "unused")),
+            )
+        val json =
+            parseJson(
+                renderJsonReport(Fixtures.check(design, measurements = null)),
+            ) as JsonValue.Obj
         val findings = (json["findings"] as JsonValue.Arr).items.map { it as JsonValue.Obj }
         assertTrue(findings.any { (it["rule"] as JsonValue.Str).value == "D-01" })
         val waivers = json["waivers"] as JsonValue.Obj
@@ -94,13 +101,14 @@ public class ReportJsonTest {
 
     @Test
     public fun `json writer escapes strings`() {
-        val value = jsonObject(
-            "quote" to "say \"hi\"".json(),
-            "newline" to "a\nb".json(),
-            "backslash" to "a\\b".json(),
-            "accent" to "Hacé".json(),
-            "control" to "".json(),
-        )
+        val value =
+            jsonObject(
+                "quote" to "say \"hi\"".json(),
+                "newline" to "a\nb".json(),
+                "backslash" to "a\\b".json(),
+                "accent" to "Hacé".json(),
+                "control" to "".json(),
+            )
         val text = writeJson(value, pretty = false)
         assertTrue(text.contains("\\\"hi\\\""))
         assertTrue(text.contains("a\\nb"))
@@ -134,9 +142,10 @@ public class ReportJsonTest {
 
     @Test
     public fun `json parser reads full grammar`() {
-        val parsed = parseJson(
-            """{"a":[1,-2.5e2,true,false,null,"xA"],"b":{"c":"d"}}""",
-        ) as JsonValue.Obj
+        val parsed =
+            parseJson(
+                """{"a":[1,-2.5e2,true,false,null,"xA"],"b":{"c":"d"}}""",
+            ) as JsonValue.Obj
         val array = (parsed["a"] as JsonValue.Arr).items
         assertEquals(1.0, (array[0] as JsonValue.Num).value)
         assertEquals(-250.0, (array[1] as JsonValue.Num).value)
@@ -159,10 +168,11 @@ public class ReportJsonTest {
 
     @Test
     public fun `json round trip preserves report`() {
-        val report = Fixtures.check(
-            Fixtures.design(scenes = listOf(Fixtures.scene(idea = null))),
-            measurements = null,
-        )
+        val report =
+            Fixtures.check(
+                Fixtures.design(scenes = listOf(Fixtures.scene(idea = null))),
+                measurements = null,
+            )
         val once = renderJsonReport(report)
         val twice = writeJson(parseJson(once))
         assertEquals(once, twice)
@@ -170,9 +180,10 @@ public class ReportJsonTest {
 
     @Test
     public fun `gate json and line render`() {
-        val gate = evaluateGate(
-            Fixtures.check(Fixtures.design(scenes = listOf(Fixtures.scene(idea = null))), measurements = null),
-        )
+        val gate =
+            evaluateGate(
+                Fixtures.check(Fixtures.design(scenes = listOf(Fixtures.scene(idea = null))), measurements = null),
+            )
         val json = gateToJson(gate, GatePolicy.STANDARD)
         assertEquals("fail", (json["decision"] as JsonValue.Str).value)
         assertEquals(false, (json["mayShip"] as JsonValue.Bool).value)

@@ -12,20 +12,38 @@ package com.rotalex.videostudio.core.engine.engine2.kernel
  * and it runs identically in CI without a GPU.
  */
 
-enum class UniformType(val code: String) {
-    FLOAT("float"), FLOAT2("float2"), FLOAT3("float3"), FLOAT4("float4"),
-    INT("int"), BOOL("bool"), MAT3("float3x3"), MAT4("float4x4"), SHADER("shader");
+enum class UniformType(
+    val code: String,
+) {
+    FLOAT("float"),
+    FLOAT2("float2"),
+    FLOAT3("float3"),
+    FLOAT4("float4"),
+    INT("int"),
+    BOOL("bool"),
+    MAT3("float3x3"),
+    MAT4("float4x4"),
+    SHADER("shader"),
+    ;
 
     companion object {
         fun fromCode(code: String): UniformType? = entries.firstOrNull { it.code == code }
     }
 }
 
-data class UniformDecl(val name: String, val type: UniformType, val arraySize: Int = 0) {
+data class UniformDecl(
+    val name: String,
+    val type: UniformType,
+    val arraySize: Int = 0,
+) {
     val isArray: Boolean get() = arraySize > 0
 }
 
-data class SkSlProblem(val line: Int, val code: String, val message: String) {
+data class SkSlProblem(
+    val line: Int,
+    val code: String,
+    val message: String,
+) {
     override fun toString(): String = "line $line [$code] $message"
 }
 
@@ -36,28 +54,33 @@ data class SkSlReport(
     val lineCount: Int,
 ) {
     val isValid: Boolean get() = problems.isEmpty()
-    fun render(): String = buildString {
-        appendLine("sksl lines=$lineCount uniforms=${uniforms.size} functions=$functions valid=$isValid")
-        uniforms.forEach { appendLine("  uniform ${it.type.code} ${it.name}" + if (it.isArray) "[${it.arraySize}]" else "") }
-        problems.forEach { appendLine("  $it") }
-    }
+
+    fun render(): String =
+        buildString {
+            appendLine("sksl lines=$lineCount uniforms=${uniforms.size} functions=$functions valid=$isValid")
+            uniforms.forEach { appendLine("  uniform ${it.type.code} ${it.name}" + if (it.isArray) "[${it.arraySize}]" else "") }
+            problems.forEach { appendLine("  $it") }
+        }
 }
 
 object SkSlValidator {
-    private val forbidden = mapOf(
-        "dFdx" to "derivatives are not deterministic across GPUs",
-        "dFdy" to "derivatives are not deterministic across GPUs",
-        "fwidth" to "derivatives are not deterministic across GPUs",
-        "texture" to "raw texture() bypasses the engine sampler contract; use child shaders",
-        "gl_FragColor" to "GLSL-ism; SkSL main returns half4",
-        "gl_Position" to "vertex output not available in fragment SkSL",
-        "discard" to "discard breaks tile determinism accounting",
-        "while" to "unbounded loops are forbidden; use bounded for",
-        "do" to "unbounded loops are forbidden; use bounded for",
-    )
+    private val forbidden =
+        mapOf(
+            "dFdx" to "derivatives are not deterministic across GPUs",
+            "dFdy" to "derivatives are not deterministic across GPUs",
+            "fwidth" to "derivatives are not deterministic across GPUs",
+            "texture" to "raw texture() bypasses the engine sampler contract; use child shaders",
+            "gl_FragColor" to "GLSL-ism; SkSL main returns half4",
+            "gl_Position" to "vertex output not available in fragment SkSL",
+            "discard" to "discard breaks tile determinism accounting",
+            "while" to "unbounded loops are forbidden; use bounded for",
+            "do" to "unbounded loops are forbidden; use bounded for",
+        )
 
     private val uniformPattern =
-        Regex("""^\s*uniform\s+(float|float2|float3|float4|int|bool|float3x3|float4x4|shader)\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:\[\s*(\d+)\s*\])?\s*;""")
+        Regex(
+            """^\s*uniform\s+(float|float2|float3|float4|int|bool|float3x3|float4x4|shader)\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:\[\s*(\d+)\s*\])?\s*;""",
+        )
     private val functionPattern =
         Regex("""^\s*(half4|float4|float|float2|float3|int|bool|void)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(""")
     private val forPattern = Regex("""\bfor\s*\(\s*(?:int|float)\s+\w+\s*=\s*[^;]+;\s*\w+\s*(?:<|<=)\s*(\d+)\s*;""")
@@ -90,12 +113,13 @@ object SkSlValidator {
             val blockStart = line.indexOf("/*")
             if (blockStart >= 0) {
                 val blockEnd = line.indexOf("*/", blockStart + 2)
-                line = if (blockEnd >= 0) {
-                    line.removeRange(blockStart, blockEnd + 2)
-                } else {
-                    inBlockComment = true
-                    line.substring(0, blockStart)
-                }
+                line =
+                    if (blockEnd >= 0) {
+                        line.removeRange(blockStart, blockEnd + 2)
+                    } else {
+                        inBlockComment = true
+                        line.substring(0, blockStart)
+                    }
             }
             val commentAt = line.indexOf("//")
             if (commentAt >= 0) line = line.substring(0, commentAt)
@@ -141,7 +165,12 @@ object SkSlValidator {
             }
 
             if (Regex("""\bfor\s*\(""").containsMatchIn(line)) {
-                val bound = forPattern.find(line)?.groupValues?.get(1)?.toIntOrNull()
+                val bound =
+                    forPattern
+                        .find(line)
+                        ?.groupValues
+                        ?.get(1)
+                        ?.toIntOrNull()
                 if (bound == null) {
                     problems += SkSlProblem(lineNo, "loop_bound", "for loop must have a literal bound")
                 } else if (bound > MAX_LOOP_ITERATIONS) {
@@ -154,10 +183,12 @@ object SkSlValidator {
             ) {
                 // Time must arrive as frame-derived uniform with an explicit
                 // name so determinism audits can find it.
-                problems += SkSlProblem(
-                    lineNo, "time_uniform",
-                    "name time uniforms uFrameTime (frame-derived), not wall-clock style names",
-                )
+                problems +=
+                    SkSlProblem(
+                        lineNo,
+                        "time_uniform",
+                        "name time uniforms uFrameTime (frame-derived), not wall-clock style names",
+                    )
             }
         }
         if (inBlockComment) problems += SkSlProblem(lines.size, "comment", "unterminated block comment")
@@ -181,17 +212,22 @@ object SkSlValidator {
      * Check that a host-side uniform binding map exactly matches the
      * shader's declarations: no missing, no extras, no type mismatches.
      */
-    fun checkBindings(report: SkSlReport, bindings: Map<String, UniformType>): List<SkSlProblem> {
+    fun checkBindings(
+        report: SkSlReport,
+        bindings: Map<String, UniformType>,
+    ): List<SkSlProblem> {
         val problems = mutableListOf<SkSlProblem>()
         for (uniform in report.uniforms) {
             val bound = bindings[uniform.name]
             if (bound == null) {
                 problems += SkSlProblem(0, "unbound_uniform", "uniform '${uniform.name}' has no host binding")
             } else if (bound != uniform.type) {
-                problems += SkSlProblem(
-                    0, "uniform_type",
-                    "uniform '${uniform.name}' declared ${uniform.type.code} but bound as ${bound.code}",
-                )
+                problems +=
+                    SkSlProblem(
+                        0,
+                        "uniform_type",
+                        "uniform '${uniform.name}' declared ${uniform.type.code} but bound as ${bound.code}",
+                    )
             }
         }
         for (name in bindings.keys) {

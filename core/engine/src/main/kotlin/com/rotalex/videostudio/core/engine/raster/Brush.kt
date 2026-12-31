@@ -20,15 +20,19 @@ enum class TileMode {
 }
 
 /** Maps a normalized coordinate [t] through [mode]; null means transparent (Decal outside). */
-fun tileCoordinate(t: Double, mode: TileMode): Double? = when (mode) {
-    TileMode.Clamp -> clamp01(t)
-    TileMode.Repeat -> t - floor(t)
-    TileMode.Mirror -> {
-        val period = t - 2.0 * floor(t / 2.0)
-        if (period <= 1.0) period else 2.0 - period
+fun tileCoordinate(
+    t: Double,
+    mode: TileMode,
+): Double? =
+    when (mode) {
+        TileMode.Clamp -> clamp01(t)
+        TileMode.Repeat -> t - floor(t)
+        TileMode.Mirror -> {
+            val period = t - 2.0 * floor(t / 2.0)
+            if (period <= 1.0) period else 2.0 - period
+        }
+        TileMode.Decal -> if (t in 0.0..1.0) t else null
     }
-    TileMode.Decal -> if (t in 0.0..1.0) t else null
-}
 
 /**
  * A paint source sampled in user space: given a user-space point, produce a
@@ -37,7 +41,10 @@ fun tileCoordinate(t: Double, mode: TileMode): Double? = when (mode) {
  */
 sealed interface Brush {
     /** Color at user-space point ([x], [y]). */
-    fun sample(x: Double, y: Double): ArgbColor
+    fun sample(
+        x: Double,
+        y: Double,
+    ): ArgbColor
 
     /** True when the brush is a single opaque color (fast path hint). */
     fun isOpaqueSolid(): Boolean = false
@@ -46,13 +53,19 @@ sealed interface Brush {
     fun solidColorOrNull(): ArgbColor? = null
 
     /** This brush with alpha scaled by [factor]. */
-    fun withAlphaFactor(factor: Double): Brush =
-        if (factor >= 1.0) this else AlphaBrush(this, clamp01(factor))
+    fun withAlphaFactor(factor: Double): Brush = if (factor >= 1.0) this else AlphaBrush(this, clamp01(factor))
 
     /** Uniform color. */
-    data class Solid(val color: ArgbColor) : Brush {
-        override fun sample(x: Double, y: Double): ArgbColor = color
+    data class Solid(
+        val color: ArgbColor,
+    ) : Brush {
+        override fun sample(
+            x: Double,
+            y: Double,
+        ): ArgbColor = color
+
         override fun isOpaqueSolid(): Boolean = color.isOpaque()
+
         override fun solidColorOrNull(): ArgbColor = color
     }
 
@@ -67,7 +80,10 @@ sealed interface Brush {
             require(stops.isNotEmpty()) { "linear gradient needs stops" }
         }
 
-        override fun sample(x: Double, y: Double): ArgbColor {
+        override fun sample(
+            x: Double,
+            y: Double,
+        ): ArgbColor {
             val axis = end - start
             val lenSq = axis.lengthSquared()
             if (lenSq == 0.0) return stops.last().color
@@ -94,7 +110,10 @@ sealed interface Brush {
             require(radius > 0.0) { "radial gradient radius must be positive" }
         }
 
-        override fun sample(x: Double, y: Double): ArgbColor {
+        override fun sample(
+            x: Double,
+            y: Double,
+        ): ArgbColor {
             val origin = focal ?: center
             val distance = Vec2(x, y).distanceTo(origin)
             val t = distance / radius
@@ -113,7 +132,10 @@ sealed interface Brush {
             require(stops.isNotEmpty()) { "sweep gradient needs stops" }
         }
 
-        override fun sample(x: Double, y: Double): ArgbColor {
+        override fun sample(
+            x: Double,
+            y: Double,
+        ): ArgbColor {
             var angle = atan2(y - center.y, x - center.x) - startAngle
             val twoPi = 2.0 * kotlin.math.PI
             angle %= twoPi
@@ -132,7 +154,10 @@ sealed interface Brush {
         val tileModeY: TileMode = TileMode.Repeat,
         val transform: Transform = Transform.IDENTITY,
     ) : Brush {
-        override fun sample(x: Double, y: Double): ArgbColor {
+        override fun sample(
+            x: Double,
+            y: Double,
+        ): ArgbColor {
             val inverse = transform.inverseOrNull() ?: return ArgbColor.TRANSPARENT
             val p = inverse.map(Vec2(x, y))
             val u = tileCoordinate(p.x / image.width, tileModeX) ?: return ArgbColor.TRANSPARENT
@@ -146,8 +171,10 @@ sealed interface Brush {
         }
 
         override fun equals(other: Any?): Boolean =
-            other is Pattern && image.contentEquals(other.image) &&
-                tileModeX == other.tileModeX && tileModeY == other.tileModeY &&
+            other is Pattern &&
+                image.contentEquals(other.image) &&
+                tileModeX == other.tileModeX &&
+                tileModeY == other.tileModeY &&
                 transform == other.transform
 
         override fun hashCode(): Int {
@@ -160,17 +187,27 @@ sealed interface Brush {
     }
 
     /** Wrapper scaling the alpha of [inner]. */
-    data class AlphaBrush(val inner: Brush, val factor: Double) : Brush {
-        override fun sample(x: Double, y: Double): ArgbColor =
-            inner.sample(x, y).withAlphaFactor(factor)
+    data class AlphaBrush(
+        val inner: Brush,
+        val factor: Double,
+    ) : Brush {
+        override fun sample(
+            x: Double,
+            y: Double,
+        ): ArgbColor = inner.sample(x, y).withAlphaFactor(factor)
 
-        override fun withAlphaFactor(factor: Double): Brush =
-            AlphaBrush(inner, clamp01(this.factor * factor))
+        override fun withAlphaFactor(factor: Double): Brush = AlphaBrush(inner, clamp01(this.factor * factor))
     }
 
     /** Wrapper sampling [inner] in a transformed space (brush-local transform). */
-    data class TransformedBrush(val inner: Brush, val transform: Transform) : Brush {
-        override fun sample(x: Double, y: Double): ArgbColor {
+    data class TransformedBrush(
+        val inner: Brush,
+        val transform: Transform,
+    ) : Brush {
+        override fun sample(
+            x: Double,
+            y: Double,
+        ): ArgbColor {
             val inverse = transform.inverseOrNull() ?: return ArgbColor.TRANSPARENT
             val p = inverse.map(Vec2(x, y))
             return inner.sample(p.x, p.y)
@@ -182,26 +219,51 @@ sealed interface Brush {
         fun solid(color: ArgbColor): Brush = Solid(color)
 
         /** Two-color linear gradient. */
-        fun linear(start: Vec2, end: Vec2, from: ArgbColor, to: ArgbColor): Brush =
-            LinearGradient(start, end, listOf(GradientStop(0.0, from), GradientStop(1.0, to)))
+        fun linear(
+            start: Vec2,
+            end: Vec2,
+            from: ArgbColor,
+            to: ArgbColor,
+        ): Brush = LinearGradient(start, end, listOf(GradientStop(0.0, from), GradientStop(1.0, to)))
 
         /** Vertical gradient across [rect]. */
-        fun vertical(rect: Rect, colors: List<ArgbColor>): Brush = LinearGradient(
-            Vec2(rect.left, rect.top), Vec2(rect.left, rect.bottom), evenStops(colors),
-        )
+        fun vertical(
+            rect: Rect,
+            colors: List<ArgbColor>,
+        ): Brush =
+            LinearGradient(
+                Vec2(rect.left, rect.top),
+                Vec2(rect.left, rect.bottom),
+                evenStops(colors),
+            )
 
         /** Horizontal gradient across [rect]. */
-        fun horizontal(rect: Rect, colors: List<ArgbColor>): Brush = LinearGradient(
-            Vec2(rect.left, rect.top), Vec2(rect.right, rect.top), evenStops(colors),
-        )
+        fun horizontal(
+            rect: Rect,
+            colors: List<ArgbColor>,
+        ): Brush =
+            LinearGradient(
+                Vec2(rect.left, rect.top),
+                Vec2(rect.right, rect.top),
+                evenStops(colors),
+            )
 
         /** Diagonal gradient across [rect], top-left to bottom-right. */
-        fun diagonal(rect: Rect, colors: List<ArgbColor>): Brush = LinearGradient(
-            Vec2(rect.left, rect.top), Vec2(rect.right, rect.bottom), evenStops(colors),
-        )
+        fun diagonal(
+            rect: Rect,
+            colors: List<ArgbColor>,
+        ): Brush =
+            LinearGradient(
+                Vec2(rect.left, rect.top),
+                Vec2(rect.right, rect.bottom),
+                evenStops(colors),
+            )
 
         /** Radial gradient filling [rect] (radius = half diagonal). */
-        fun radialIn(rect: Rect, colors: List<ArgbColor>): Brush {
+        fun radialIn(
+            rect: Rect,
+            colors: List<ArgbColor>,
+        ): Brush {
             val center = rect.center()
             val radius = center.distanceTo(Vec2(rect.right, rect.bottom))
             return RadialGradient(center, maxOf(radius, 1.0), evenStops(colors))
@@ -210,37 +272,40 @@ sealed interface Brush {
 }
 
 /** Human-readable brush kind for diagnostics and cost estimation. */
-fun Brush.kindName(): String = when (this) {
-    is Brush.Solid -> "solid"
-    is Brush.LinearGradient -> "linear-gradient"
-    is Brush.RadialGradient -> "radial-gradient"
-    is Brush.SweepGradient -> "sweep-gradient"
-    is Brush.Pattern -> "pattern"
-    is Brush.AlphaBrush -> "alpha(${inner.kindName()})"
-    is Brush.TransformedBrush -> "transformed(${inner.kindName()})"
-}
+fun Brush.kindName(): String =
+    when (this) {
+        is Brush.Solid -> "solid"
+        is Brush.LinearGradient -> "linear-gradient"
+        is Brush.RadialGradient -> "radial-gradient"
+        is Brush.SweepGradient -> "sweep-gradient"
+        is Brush.Pattern -> "pattern"
+        is Brush.AlphaBrush -> "alpha(${inner.kindName()})"
+        is Brush.TransformedBrush -> "transformed(${inner.kindName()})"
+    }
 
 /** Relative per-pixel sampling cost (solid = 1) for the bench/analysis gate. */
-fun Brush.relativeCost(): Double = when (this) {
-    is Brush.Solid -> 1.0
-    is Brush.LinearGradient -> 2.5
-    is Brush.RadialGradient -> 3.5
-    is Brush.SweepGradient -> 4.0
-    is Brush.Pattern -> 5.0
-    is Brush.AlphaBrush -> inner.relativeCost() + 0.5
-    is Brush.TransformedBrush -> inner.relativeCost() + 1.0
-}
+fun Brush.relativeCost(): Double =
+    when (this) {
+        is Brush.Solid -> 1.0
+        is Brush.LinearGradient -> 2.5
+        is Brush.RadialGradient -> 3.5
+        is Brush.SweepGradient -> 4.0
+        is Brush.Pattern -> 5.0
+        is Brush.AlphaBrush -> inner.relativeCost() + 0.5
+        is Brush.TransformedBrush -> inner.relativeCost() + 1.0
+    }
 
 /** True when sampling this brush can produce alpha below 255. */
-fun Brush.mayBeTranslucent(): Boolean = when (this) {
-    is Brush.Solid -> !color.isOpaque()
-    is Brush.LinearGradient -> stops.any { !it.color.isOpaque() } || tileMode == TileMode.Decal
-    is Brush.RadialGradient -> stops.any { !it.color.isOpaque() } || tileMode == TileMode.Decal
-    is Brush.SweepGradient -> stops.any { !it.color.isOpaque() }
-    is Brush.Pattern -> true
-    is Brush.AlphaBrush -> factor < 1.0 || inner.mayBeTranslucent()
-    is Brush.TransformedBrush -> inner.mayBeTranslucent()
-}
+fun Brush.mayBeTranslucent(): Boolean =
+    when (this) {
+        is Brush.Solid -> !color.isOpaque()
+        is Brush.LinearGradient -> stops.any { !it.color.isOpaque() } || tileMode == TileMode.Decal
+        is Brush.RadialGradient -> stops.any { !it.color.isOpaque() } || tileMode == TileMode.Decal
+        is Brush.SweepGradient -> stops.any { !it.color.isOpaque() }
+        is Brush.Pattern -> true
+        is Brush.AlphaBrush -> factor < 1.0 || inner.mayBeTranslucent()
+        is Brush.TransformedBrush -> inner.mayBeTranslucent()
+    }
 
 /** Validates brush parameters, returning problems (empty when valid). */
 fun Brush.validate(): List<String> {

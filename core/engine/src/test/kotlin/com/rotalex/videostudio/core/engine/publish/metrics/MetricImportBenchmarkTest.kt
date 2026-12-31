@@ -22,14 +22,14 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class MetricImportBenchmarkTest {
-
     @Test
     fun `csv import maps english and spanish columns`() {
-        val csv = """
+        val csv =
+            """
             Video ID,Date,Views,Likes,Shares,Completion Rate,Unknown Column
             post-1,2026-12-30,12000,800,60,45.5%,x
             post-2,2026-12-30,3000,120,10,30.0%,y
-        """.trimIndent()
+            """.trimIndent()
         val result = MetricImport.importCsv(csv, Platform.INSTAGRAM_REELS, "acc-1")
         assertEquals(2, result.snapshots.size)
         assertEquals(listOf("Unknown Column"), result.unmappedColumns)
@@ -47,10 +47,11 @@ class MetricImportBenchmarkTest {
         assertEquals(45.5, MetricImport.parseNumber("45.5%"))
         assertNull(MetricImport.parseNumber("-"))
         assertNull(MetricImport.parseNumber(""))
-        val spanish = """
+        val spanish =
+            """
             ID del video,Fecha,Vistas,Me gusta,Guardados
             post-9,2026-12-30,"5.400",320,45
-        """.trimIndent()
+            """.trimIndent()
         val result = MetricImport.importCsv(spanish, Platform.TIKTOK, "acc")
         assertEquals(5400.0, result.snapshots.first().value("views"))
         assertEquals(45.0, result.snapshots.first().value("saves"))
@@ -58,31 +59,37 @@ class MetricImportBenchmarkTest {
 
     @Test
     fun `csv import skips rows without identity`() {
-        val csv = """
+        val csv =
+            """
             Video ID,Date,Views
             ,2026-12-30,100
             post-1,,200
             post-2,2026-12-30,300
-        """.trimIndent()
+            """.trimIndent()
         val result = MetricImport.importCsv(csv, Platform.TIKTOK, "acc")
         assertEquals(1, result.snapshots.size)
         assertEquals(2, result.skippedRows)
-        val withDefault = MetricImport.importCsv(
-            csv, Platform.TIKTOK, "acc", defaultObservedAtEpochSecond = 999,
-        )
+        val withDefault =
+            MetricImport.importCsv(
+                csv,
+                Platform.TIKTOK,
+                "acc",
+                defaultObservedAtEpochSecond = 999,
+            )
         assertEquals(2, withDefault.snapshots.size)
     }
 
     @Test
     fun `json import round trips factory format`() {
-        val json = """
+        val json =
+            """
             [
               {"platform":"instagram_reels","remote_post_id":"p1","video_id":"v1",
                "account_id":"acc","observed_at":1800000000,
                "metrics":{"views":5000,"likes":300,"bogus_metric":1}},
               {"platform":"nope","remote_post_id":"p2","observed_at":1,"metrics":{}}
             ]
-        """.trimIndent()
+            """.trimIndent()
         val result = MetricImport.importJson(json)
         assertEquals(1, result.snapshots.size)
         assertEquals(1, result.skippedRows)
@@ -98,11 +105,12 @@ class MetricImportBenchmarkTest {
         assertEquals("bottom quartile", band.quartileLabel(0.1))
         assertTrue(band.percentileOf(0.4) in 49.0..51.0)
         assertTrue(band.percentileOf(0.9) > 75.0)
-        val aggregate = MetricAggregate(
-            "acc",
-            mapOf("views" to 5000.0, "completion_rate" to 0.7, "share_rate" to 0.0005),
-            snapshotCount = 10,
-        )
+        val aggregate =
+            MetricAggregate(
+                "acc",
+                mapOf("views" to 5000.0, "completion_rate" to 0.7, "share_rate" to 0.0005),
+                snapshotCount = 10,
+            )
         val scores = Benchmarks.score(aggregate, followers = 10000)
         assertEquals("completion_rate", scores.first().metricId)
         assertEquals("share_rate", Benchmarks.weakest(aggregate, 10000)?.metricId)
@@ -115,11 +123,12 @@ class MetricImportBenchmarkTest {
     fun `series validation catches missing duplicate and spacing`() {
         val plan = SeriesPlan("s1", "Serie", totalParts = 3, platforms = setOf(Platform.TIKTOK))
         val day = 86400L
-        val posts = listOf(
-            PlannedPost("p1", "acc", "v1", setOf(Platform.TIKTOK), 0, seriesId = "s1", seriesPart = 1),
-            PlannedPost("p2", "acc", "v2", setOf(Platform.TIKTOK), 3600, seriesId = "s1", seriesPart = 2),
-            PlannedPost("p2b", "acc", "v2", setOf(Platform.TIKTOK), day, seriesId = "s1", seriesPart = 2),
-        )
+        val posts =
+            listOf(
+                PlannedPost("p1", "acc", "v1", setOf(Platform.TIKTOK), 0, seriesId = "s1", seriesPart = 1),
+                PlannedPost("p2", "acc", "v2", setOf(Platform.TIKTOK), 3600, seriesId = "s1", seriesPart = 2),
+                PlannedPost("p2b", "acc", "v2", setOf(Platform.TIKTOK), day, seriesId = "s1", seriesPart = 2),
+            )
         val codes = SeriesPlanner.validate(plan, posts).map { it.code }
         assertTrue("series.part.missing" in codes, codes.toString())
         assertTrue("series.part.duplicate" in codes)
@@ -131,11 +140,12 @@ class MetricImportBenchmarkTest {
 
     @Test
     fun `pillar rotation balances shares without repeats`() {
-        val pillars = listOf(
-            ContentPillar("habitos", "Hábitos", 0.5),
-            ContentPillar("foco", "Foco", 0.3),
-            ContentPillar("descanso", "Descanso", 0.2),
-        )
+        val pillars =
+            listOf(
+                ContentPillar("habitos", "Hábitos", 0.5),
+                ContentPillar("foco", "Foco", 0.3),
+                ContentPillar("descanso", "Descanso", 0.2),
+            )
         val planned = PillarRotation.planAhead(pillars, emptyList(), 14)
         assertEquals(14, planned.size)
         for ((a, b) in planned.zipWithNext()) {
@@ -169,12 +179,13 @@ class MetricImportBenchmarkTest {
 
     @Test
     fun `caption quality combines components`() {
-        val good = CaptionDraft(
-            hook = "3 formas de empezar sin fuerza de voluntad",
-            body = "La primera es achicar la tarea. La segunda es preparar el entorno.",
-            callToAction = "Guardalo para hoy",
-            hashtags = listOf("#habitos"),
-        )
+        val good =
+            CaptionDraft(
+                hook = "3 formas de empezar sin fuerza de voluntad",
+                body = "La primera es achicar la tarea. La segunda es preparar el entorno.",
+                callToAction = "Guardalo para hoy",
+                hashtags = listOf("#habitos"),
+            )
         val poor = CaptionDraft(hook = "Hola")
         assertTrue(
             CaptionQualityScorer.score(good).total > CaptionQualityScorer.score(poor).total,
@@ -201,11 +212,15 @@ class MetricImportBenchmarkTest {
     @Test
     fun `goal tracker computes pace and projection`() {
         val start = 1_800_000_000L
-        val goal = AccountGoal(
-            id = "g1", metricId = "followers", targetValue = 10000.0,
-            deadlineEpochSecond = start + 100 * 86400,
-            startedAtEpochSecond = start, startValue = 0.0,
-        )
+        val goal =
+            AccountGoal(
+                id = "g1",
+                metricId = "followers",
+                targetValue = 10000.0,
+                deadlineEpochSecond = start + 100 * 86400,
+                startedAtEpochSecond = start,
+                startValue = 0.0,
+            )
         val ahead = GoalTracker.progress(goal, currentValue = 6000.0, nowEpochSecond = start + 50 * 86400)
         assertEquals(0.6, ahead.progressRatio, 1e-9)
         assertTrue(ahead.paceRatio > 1.0)
@@ -217,11 +232,12 @@ class MetricImportBenchmarkTest {
 
     @Test
     fun `format playbooks rotate without immediate repeats`() {
-        val rotation = FormatPlaybooks.rotation(
-            preferredIds = listOf("mini-story", "listicle", "mistake"),
-            count = 9,
-            minGap = 2,
-        )
+        val rotation =
+            FormatPlaybooks.rotation(
+                preferredIds = listOf("mini-story", "listicle", "mistake"),
+                count = 9,
+                minGap = 2,
+            )
         assertEquals(9, rotation.size)
         for (index in 2 until rotation.size) {
             assertTrue(rotation[index].id != rotation[index - 1].id)

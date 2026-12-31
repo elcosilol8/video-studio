@@ -84,7 +84,11 @@ data class PresetContract(
         }
     }
 
-    private fun validateValue(spec: ParamSpec, value: String, validator: Validator) {
+    private fun validateValue(
+        spec: ParamSpec,
+        value: String,
+        validator: Validator,
+    ) {
         when (spec.type) {
             ParamType.STRING -> {
                 spec.maxLength?.let {
@@ -101,22 +105,29 @@ data class PresetContract(
                 validator.check(parsed != null && parsed.isFinite(), "parameter '${spec.name}' must be a number: '$value'")
                 if (parsed != null) checkRange(spec, parsed, validator)
             }
-            ParamType.BOOLEAN -> validator.check(
-                value == "true" || value == "false",
-                "parameter '${spec.name}' must be true/false: '$value'",
-            )
-            ParamType.COLOR -> validator.check(
-                value.matches(Regex("#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?")),
-                "parameter '${spec.name}' must be #RRGGBB: '$value'",
-            )
-            ParamType.ENUM -> validator.check(
-                value in spec.allowedValues,
-                "parameter '${spec.name}' must be one of ${spec.allowedValues}: '$value'",
-            )
+            ParamType.BOOLEAN ->
+                validator.check(
+                    value == "true" || value == "false",
+                    "parameter '${spec.name}' must be true/false: '$value'",
+                )
+            ParamType.COLOR ->
+                validator.check(
+                    value.matches(Regex("#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?")),
+                    "parameter '${spec.name}' must be #RRGGBB: '$value'",
+                )
+            ParamType.ENUM ->
+                validator.check(
+                    value in spec.allowedValues,
+                    "parameter '${spec.name}' must be one of ${spec.allowedValues}: '$value'",
+                )
         }
     }
 
-    private fun checkRange(spec: ParamSpec, value: Double, validator: Validator) {
+    private fun checkRange(
+        spec: ParamSpec,
+        value: Double,
+        validator: Validator,
+    ) {
         spec.minValue?.let {
             validator.check(value >= it, "parameter '${spec.name}'=$value below minimum $it")
         }
@@ -126,16 +137,24 @@ data class PresetContract(
     }
 
     /** Canonical spelling: "1.50" and "1.5" are the same parameter. */
-    private fun canonicalValue(spec: ParamSpec, value: String): String = when (spec.type) {
-        ParamType.INT -> value.toLongOrNull()?.toString() ?: value
-        ParamType.DOUBLE -> value.toDoubleOrNull()?.let { parsed ->
-            if (parsed == parsed.toLong().toDouble()) parsed.toLong().toString()
-            else parsed.toString()
-        } ?: value
-        ParamType.COLOR -> value.uppercase()
-        ParamType.BOOLEAN -> value.lowercase()
-        else -> value
-    }
+    private fun canonicalValue(
+        spec: ParamSpec,
+        value: String,
+    ): String =
+        when (spec.type) {
+            ParamType.INT -> value.toLongOrNull()?.toString() ?: value
+            ParamType.DOUBLE ->
+                value.toDoubleOrNull()?.let { parsed ->
+                    if (parsed == parsed.toLong().toDouble()) {
+                        parsed.toLong().toString()
+                    } else {
+                        parsed.toString()
+                    }
+                } ?: value
+            ParamType.COLOR -> value.uppercase()
+            ParamType.BOOLEAN -> value.lowercase()
+            else -> value
+        }
 
     /**
      * Compatibility between contract versions: adding optional params is
@@ -157,11 +176,13 @@ data class PresetContract(
             if (!spec.required && next.required && next.defaultValue == null) {
                 problems += "parameter '${spec.name}' became required without default"
             }
-            val oldMin = spec.minValue; val newMin = next.minValue
+            val oldMin = spec.minValue
+            val newMin = next.minValue
             if (oldMin != null && newMin != null && newMin > oldMin) {
                 problems += "parameter '${spec.name}' minimum tightened $oldMin -> $newMin"
             }
-            val oldMax = spec.maxValue; val newMax = next.maxValue
+            val oldMax = spec.maxValue
+            val newMax = next.maxValue
             if (oldMax != null && newMax != null && newMax < oldMax) {
                 problems += "parameter '${spec.name}' maximum tightened $oldMax -> $newMax"
             }
@@ -179,18 +200,22 @@ class PresetRegistry {
         if (existing != null && existing != contract) {
             return Outcome.err(
                 com.rotalex.videostudio.core.engine.engine2.core.StateConflict(
-                    key, "identical contract", "different contract under same identity",
-                )
+                    key,
+                    "identical contract",
+                    "different contract under same identity",
+                ),
             )
         }
         contracts[key] = contract
         return Outcome.ok(contract)
     }
 
-    fun get(presetId: String, version: Int): PresetContract? = contracts["$presetId-v$version"]
+    fun get(
+        presetId: String,
+        version: Int,
+    ): PresetContract? = contracts["$presetId-v$version"]
 
-    fun latest(presetId: String): PresetContract? =
-        contracts.values.filter { it.presetId == presetId }.maxByOrNull { it.version }
+    fun latest(presetId: String): PresetContract? = contracts.values.filter { it.presetId == presetId }.maxByOrNull { it.version }
 
     fun all(): List<PresetContract> = contracts.values.sortedBy { it.presetId + it.version }
 }

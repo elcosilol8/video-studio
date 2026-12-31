@@ -4,11 +4,11 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class QueryTimelineEdgeTest {
-
     @Test fun `query dsl parses operators`() {
-        val parsed = QueryParser.parse(
-            "audio dip tag:color status:open kind:blocker assignee:editor @client #sync is:orphaned sort:queue"
-        )
+        val parsed =
+            QueryParser.parse(
+                "audio dip tag:color status:open kind:blocker assignee:editor @client #sync is:orphaned sort:queue",
+            )
         assertTrue(parsed.isValid, parsed.errors.toString())
         val query = parsed.query
         assertEquals("audio dip", query.text)
@@ -29,11 +29,16 @@ class QueryTimelineEdgeTest {
     }
 
     @Test fun `query dsl round trip`() {
-        val original = ThreadQuery(
-            text = "audio", statuses = setOf(ThreadStatus.OPEN),
-            kinds = setOf(CommentKind.ISSUE), assigneeId = Fixtures.editor,
-            tagsAny = setOf("sync"), unresolvedOnly = true, sort = ThreadSort.NEWEST
-        )
+        val original =
+            ThreadQuery(
+                text = "audio",
+                statuses = setOf(ThreadStatus.OPEN),
+                kinds = setOf(CommentKind.ISSUE),
+                assigneeId = Fixtures.editor,
+                tagsAny = setOf("sync"),
+                unresolvedOnly = true,
+                sort = ThreadSort.NEWEST,
+            )
         val rendered = QueryParser.render(original)
         val reparsed = QueryParser.parse(rendered)
         assertTrue(reparsed.isValid, rendered)
@@ -46,10 +51,11 @@ class QueryTimelineEdgeTest {
     }
 
     @Test fun `parsed query actually searches`() {
-        val threads = listOf(
-            Fixtures.thread(id = "a", title = "Audio dip", kind = CommentKind.BLOCKER),
-            Fixtures.thread(id = "b", title = "Audio fine", kind = CommentKind.NOTE)
-        )
+        val threads =
+            listOf(
+                Fixtures.thread(id = "a", title = "Audio dip", kind = CommentKind.BLOCKER),
+                Fixtures.thread(id = "b", title = "Audio fine", kind = CommentKind.NOTE),
+            )
         val parsed = QueryParser.parse("audio kind:blocker")
         val page = ThreadSearch.search(threads, parsed.query)
         assertEquals(listOf("a"), page.hits.map { it.thread.id.value })
@@ -57,15 +63,26 @@ class QueryTimelineEdgeTest {
 
     @Test fun `thread timeline merges comments audit reactions`() {
         val service = Fixtures.service()
-        val thread = service.postThread(Fixtures.video, Fixtures.reviewer,
-            CollabService.NewThread(Anchor.GlobalAnchor, "note", "hello @editor"))
-            .valueOrNull()!!
+        val thread =
+            service
+                .postThread(
+                    Fixtures.video,
+                    Fixtures.reviewer,
+                    CollabService.NewThread(Anchor.GlobalAnchor, "note", "hello @editor"),
+                ).valueOrNull()!!
         service.reply(thread.id, Fixtures.editor, "hi back")
         val updated = service.store.thread(thread.id)!!
-        val withReaction = updated.copy(comments = updated.comments.mapIndexed { index, comment ->
-            if (index == 0) comment.toggleReaction(Fixtures.client, "👍", Fixtures.T0 + 5000)
-            else comment
-        })
+        val withReaction =
+            updated.copy(
+                comments =
+                    updated.comments.mapIndexed { index, comment ->
+                        if (index == 0) {
+                            comment.toggleReaction(Fixtures.client, "👍", Fixtures.T0 + 5000)
+                        } else {
+                            comment
+                        }
+                    },
+            )
         val timeline = ThreadTimeline.build(withReaction, service.audit)
         assertTrue(timeline.any { it is TimelineEntry.Posted })
         assertTrue(timeline.any { it is TimelineEntry.ReactionSummary })
@@ -74,19 +91,43 @@ class QueryTimelineEdgeTest {
     }
 
     @Test fun `notification presets and preview`() {
-        val samples = listOf(
-            Notification(NotificationId("n1"), Fixtures.reviewer, Fixtures.editor,
-                NotificationKind.REPLY, Fixtures.T0),
-            Notification(NotificationId("n2"), Fixtures.reviewer, Fixtures.editor,
-                NotificationKind.MENTION, Fixtures.T0),
-            Notification(NotificationId("n3"), Fixtures.reviewer, Fixtures.editor,
-                NotificationKind.DEADLINE_SOON, Fixtures.T0)
-        )
-        val all = NotificationPresets.preview(
-            NotificationPresets.all(Fixtures.reviewer), samples, Fixtures.T0)
+        val samples =
+            listOf(
+                Notification(
+                    NotificationId("n1"),
+                    Fixtures.reviewer,
+                    Fixtures.editor,
+                    NotificationKind.REPLY,
+                    Fixtures.T0,
+                ),
+                Notification(
+                    NotificationId("n2"),
+                    Fixtures.reviewer,
+                    Fixtures.editor,
+                    NotificationKind.MENTION,
+                    Fixtures.T0,
+                ),
+                Notification(
+                    NotificationId("n3"),
+                    Fixtures.reviewer,
+                    Fixtures.editor,
+                    NotificationKind.DEADLINE_SOON,
+                    Fixtures.T0,
+                ),
+            )
+        val all =
+            NotificationPresets.preview(
+                NotificationPresets.all(Fixtures.reviewer),
+                samples,
+                Fixtures.T0,
+            )
         assertEquals(3, all.immediate)
-        val quiet = NotificationPresets.preview(
-            NotificationPresets.quiet(Fixtures.reviewer), samples, Fixtures.T0)
+        val quiet =
+            NotificationPresets.preview(
+                NotificationPresets.quiet(Fixtures.reviewer),
+                samples,
+                Fixtures.T0,
+            )
         assertTrue(quiet.suppressed >= 1) // reply suppressed in quiet mode
         assertNotNull(NotificationPresets.byName("balanced", Fixtures.reviewer, -180))
         assertNull(NotificationPresets.byName("nope", Fixtures.reviewer))
@@ -101,8 +142,16 @@ class QueryTimelineEdgeTest {
         assertTrue(MarkerBuilder.build(emptyList()).isEmpty())
         assertEquals(0, ReviewPlaylist(emptyList()).size)
         assertNull(ReviewPlaylist(emptyList()).next())
-        assertTrue(EscalationEngine.sweep(emptyList(), emptyList(), emptyList(),
-            EscalationPolicy(), Fixtures.T0).isEmpty())
+        assertTrue(
+            EscalationEngine
+                .sweep(
+                    emptyList(),
+                    emptyList(),
+                    emptyList(),
+                    EscalationPolicy(),
+                    Fixtures.T0,
+                ).isEmpty(),
+        )
         assertEquals(0, CoReviewAnalytics.peakConcurrency(emptyList()).viewers)
     }
 
@@ -119,10 +168,26 @@ class QueryTimelineEdgeTest {
 
     @Test fun `gate abstain does not block all-required`() {
         var gate = GatePolicies.clientApproval(GateId("g"), Fixtures.client, Fixtures.editor)
-        gate = gate.withApproval(ApprovalRecord(
-            Fixtures.client, GateDecision.ABSTAINED, Fixtures.T0, "hash-v1")).valueOrNull()!!
-        gate = gate.withApproval(ApprovalRecord(
-            Fixtures.editor, GateDecision.APPROVED, Fixtures.T0, "hash-v1")).valueOrNull()!!
+        gate =
+            gate
+                .withApproval(
+                    ApprovalRecord(
+                        Fixtures.client,
+                        GateDecision.ABSTAINED,
+                        Fixtures.T0,
+                        "hash-v1",
+                    ),
+                ).valueOrNull()!!
+        gate =
+            gate
+                .withApproval(
+                    ApprovalRecord(
+                        Fixtures.editor,
+                        GateDecision.APPROVED,
+                        Fixtures.T0,
+                        "hash-v1",
+                    ),
+                ).valueOrNull()!!
         assertTrue(GateEvaluator.evaluate(gate, GateContext("hash-v1", Fixtures.T0)).passed)
     }
 
@@ -135,28 +200,60 @@ class QueryTimelineEdgeTest {
 
     @Test fun `audit with unicode and separators in details`() {
         val log = AuditLog()
-        log.append("a1", Fixtures.T0, Fixtures.editor, AuditAction.COMMENT_POSTED,
-            EntityKind.COMMENT, "c1", Fixtures.video,
-            mapOf("note" to "hola|chau;con=signos\ny ñandú"))
+        log.append(
+            "a1",
+            Fixtures.T0,
+            Fixtures.editor,
+            AuditAction.COMMENT_POSTED,
+            EntityKind.COMMENT,
+            "c1",
+            Fixtures.video,
+            mapOf("note" to "hola|chau;con=signos\ny ñandú"),
+        )
         assertTrue(log.verify().valid)
         assertEquals(log.fingerprint(), log.fingerprint())
     }
 
     @Test fun `digest at exact window boundary`() {
         val rule = DigestRule(Fixtures.reviewer, windowMinutes = 60)
-        val pending = listOf(Notification(
-            NotificationId("n1"), Fixtures.reviewer, Fixtures.editor,
-            NotificationKind.REPLY, Fixtures.T0, threadId = ThreadId("t1")))
-        assertNull(DigestEngine.buildIfDue(pending, rule,
-            Fixtures.T0 + TimeUnits.minutes(60) - 1))
-        assertNotNull(DigestEngine.buildIfDue(pending, rule,
-            Fixtures.T0 + TimeUnits.minutes(60)))
+        val pending =
+            listOf(
+                Notification(
+                    NotificationId("n1"),
+                    Fixtures.reviewer,
+                    Fixtures.editor,
+                    NotificationKind.REPLY,
+                    Fixtures.T0,
+                    threadId = ThreadId("t1"),
+                ),
+            )
+        assertNull(
+            DigestEngine.buildIfDue(
+                pending,
+                rule,
+                Fixtures.T0 + TimeUnits.minutes(60) - 1,
+            ),
+        )
+        assertNotNull(
+            DigestEngine.buildIfDue(
+                pending,
+                rule,
+                Fixtures.T0 + TimeUnits.minutes(60),
+            ),
+        )
     }
 
     @Test fun `presence heartbeat from past rejected`() {
         val registry = PresenceRegistry()
-        registry.join(PresenceSession(SessionId("s"), Fixtures.editor, Fixtures.video,
-            joinedAtMicros = Fixtures.T0, lastHeartbeatMicros = Fixtures.T0 + 1000))
+        registry.join(
+            PresenceSession(
+                SessionId("s"),
+                Fixtures.editor,
+                Fixtures.video,
+                joinedAtMicros = Fixtures.T0,
+                lastHeartbeatMicros = Fixtures.T0 + 1000,
+            ),
+        )
         assertTrue(registry.heartbeat(SessionId("s"), Fixtures.T0) is Outcome.Err)
         assertTrue(registry.heartbeat(SessionId("missing"), Fixtures.T0) is Outcome.Err)
     }

@@ -44,7 +44,11 @@ data class ParamDef(
     }
 
     /** Diagnósticos de un valor concreto contra este esquema. */
-    fun validate(value: Value, nodeId: NodeId, bag: DiagnosticBag) {
+    fun validate(
+        value: Value,
+        nodeId: NodeId,
+        bag: DiagnosticBag,
+    ) {
         if (value.type != type) {
             bag.error(
                 DiagnosticCode.PARAM_TYPE_MISMATCH,
@@ -57,7 +61,8 @@ data class ParamDef(
             if (!value.x.isFinite()) {
                 bag.error(
                     DiagnosticCode.PARAM_OUT_OF_RANGE,
-                    "parámetro '$name' no finito: ${value.x}", nodeId = nodeId,
+                    "parámetro '$name' no finito: ${value.x}",
+                    nodeId = nodeId,
                 )
             }
             if (min != null && value.x < min) {
@@ -123,18 +128,25 @@ data class NodeKind(
     }
 
     fun input(name: PortName): PortDef? = inputs.firstOrNull { it.name == name }
+
     fun output(name: PortName): PortDef? = outputs.firstOrNull { it.name == name }
+
     fun param(name: String): ParamDef? = params.firstOrNull { it.name == name }
+
     fun property(name: String): PropertyDef? = properties.firstOrNull { it.name == name }
 
     val primaryOutput: PortDef get() = outputs.first()
 }
 
 /** Registro de tipos de nodo conocidos por el compilador. */
-class NodeKindRegistry(kinds: Collection<NodeKind> = emptyList()) {
+class NodeKindRegistry(
+    kinds: Collection<NodeKind> = emptyList(),
+) {
     private val byName = LinkedHashMap<String, NodeKind>()
 
-    init { kinds.forEach(::register) }
+    init {
+        kinds.forEach(::register)
+    }
 
     fun register(kind: NodeKind): NodeKindRegistry {
         require(kind.name !in byName) { "kind duplicado: ${kind.name}" }
@@ -143,15 +155,21 @@ class NodeKindRegistry(kinds: Collection<NodeKind> = emptyList()) {
     }
 
     fun get(name: String): NodeKind? = byName[name]
+
     fun contains(name: String): Boolean = name in byName
+
     fun names(): Set<String> = byName.keys.toSet()
+
     fun all(): List<NodeKind> = byName.values.toList()
 
     fun copy(): NodeKindRegistry = NodeKindRegistry(byName.values)
 }
 
 /** Conexión: puerto de entrada alimentado por (nodo, puerto de salida). */
-data class Connection(val source: NodeId, val sourcePort: PortName = PortName.OUT) {
+data class Connection(
+    val source: NodeId,
+    val sourcePort: PortName = PortName.OUT,
+) {
     override fun toString(): String = "$source.$sourcePort"
 }
 
@@ -168,8 +186,11 @@ data class IrNode(
 ) {
     fun paramOrDefault(def: ParamDef): Value? = params[def.name] ?: def.default
 
-    fun propertyAt(name: String, frame: Frame, def: PropertyDef): Value =
-        properties[name]?.at(frame) ?: def.default
+    fun propertyAt(
+        name: String,
+        frame: Frame,
+        def: PropertyDef,
+    ): Value = properties[name]?.at(frame) ?: def.default
 
     /** ¿Alguna propiedad ligada está animada? */
     val hasAnimatedProperties: Boolean get() = properties.values.any { it.isAnimated }
@@ -195,18 +216,21 @@ data class CompInstance(
     val timeScale: Double = 1.0,
     val exposedParams: Map<String, Value> = emptyMap(),
 ) {
-    init { require(timeScale > 0.0 && timeScale.isFinite()) { "timeScale inválido: $timeScale" } }
+    init {
+        require(timeScale > 0.0 && timeScale.isFinite()) { "timeScale inválido: $timeScale" }
+    }
 
     /** Frame local de la precomp para un frame del padre. */
-    fun localFrame(parentFrame: Frame): Frame =
-        Frame(kotlin.math.floor((parentFrame - timeOffset) * timeScale + 0.5).toInt())
+    fun localFrame(parentFrame: Frame): Frame = Frame(kotlin.math.floor((parentFrame - timeOffset) * timeScale + 0.5).toInt())
 }
 
 /**
  * Grafo inmutable. Las consultas (topo, niveles, ancestros) son puras y
  * deterministas: desempates siempre por [NodeId].
  */
-class Graph(nodes: Collection<IrNode>) {
+class Graph(
+    nodes: Collection<IrNode>,
+) {
     val nodes: Map<NodeId, IrNode>
     private val dependentsIndex: Map<NodeId, List<NodeId>>
 
@@ -218,14 +242,18 @@ class Graph(nodes: Collection<IrNode>) {
         }
         this.nodes = map
         val dep = HashMap<NodeId, MutableList<NodeId>>()
-        for (n in map.values) for (conn in n.inputs.values) {
-            dep.getOrPut(conn.source) { mutableListOf() } += n.id
+        for (n in map.values) {
+            for (conn in n.inputs.values) {
+                dep.getOrPut(conn.source) { mutableListOf() } += n.id
+            }
         }
         dependentsIndex = dep.mapValues { (_, v) -> v.distinct().sorted() }
     }
 
     val size: Int get() = nodes.size
+
     fun node(id: NodeId): IrNode? = nodes[id]
+
     operator fun contains(id: NodeId): Boolean = id in nodes
 
     /** Nodos que dependen directamente de [id] (consumidores). */
@@ -233,8 +261,13 @@ class Graph(nodes: Collection<IrNode>) {
 
     /** Fuentes directas de [id] que existen en el grafo. */
     fun sources(id: NodeId): List<NodeId> =
-        nodes[id]?.inputs?.values?.map { it.source }?.filter { it in nodes }
-            ?.distinct()?.sorted() ?: emptyList()
+        nodes[id]
+            ?.inputs
+            ?.values
+            ?.map { it.source }
+            ?.filter { it in nodes }
+            ?.distinct()
+            ?.sorted() ?: emptyList()
 
     /** Todos los ancestros transitivos de [id] (sin incluirlo). */
     fun ancestors(id: NodeId): Set<NodeId> = closure(id) { sources(it) }
@@ -242,7 +275,10 @@ class Graph(nodes: Collection<IrNode>) {
     /** Todos los descendientes transitivos de [id] (sin incluirlo). */
     fun descendants(id: NodeId): Set<NodeId> = closure(id) { dependents(it) }
 
-    private fun closure(start: NodeId, next: (NodeId) -> List<NodeId>): Set<NodeId> {
+    private fun closure(
+        start: NodeId,
+        next: (NodeId) -> List<NodeId>,
+    ): Set<NodeId> {
         val seen = LinkedHashSet<NodeId>()
         val stack = ArrayDeque<NodeId>()
         stack.addAll(next(start))
@@ -255,8 +291,7 @@ class Graph(nodes: Collection<IrNode>) {
     }
 
     /** Subgrafo necesario para producir [output] (él + ancestros). */
-    fun reachableFrom(output: NodeId): Set<NodeId> =
-        if (output in nodes) ancestors(output) + output else emptySet()
+    fun reachableFrom(output: NodeId): Set<NodeId> = if (output in nodes) ancestors(output) + output else emptySet()
 
     /**
      * Detecta un ciclo y devuelve su camino (nodos en orden, el primero
@@ -354,14 +389,18 @@ class Graph(nodes: Collection<IrNode>) {
      * kinds/puertos desconocidos, tipos, entradas requeridas, parámetros,
      * propiedades, auto-bucles, ciclos y (si se da [output]) inalcanzables.
      */
-    fun validate(registry: NodeKindRegistry, output: NodeId? = null): DiagnosticBag {
+    fun validate(
+        registry: NodeKindRegistry,
+        output: NodeId? = null,
+    ): DiagnosticBag {
         val bag = DiagnosticBag()
         for (node in nodes.values.sortedBy { it.id }) {
             val kind = registry.get(node.kind)
             if (kind == null) {
                 bag.error(
                     DiagnosticCode.UNKNOWN_KIND,
-                    "tipo de nodo desconocido: '${node.kind}'", nodeId = node.id,
+                    "tipo de nodo desconocido: '${node.kind}'",
+                    nodeId = node.id,
                 )
                 continue
             }
@@ -380,7 +419,8 @@ class Graph(nodes: Collection<IrNode>) {
             if (output !in nodes) {
                 bag.error(
                     DiagnosticCode.OUTPUT_MISSING,
-                    "nodo de salida inexistente: $output", nodeId = output,
+                    "nodo de salida inexistente: $output",
+                    nodeId = output,
                 )
             } else {
                 val reachable = reachableFrom(output)
@@ -388,7 +428,8 @@ class Graph(nodes: Collection<IrNode>) {
                     if (id !in reachable) {
                         bag.warning(
                             DiagnosticCode.UNREACHABLE_NODE,
-                            "nodo no alcanzable desde la salida '$output'", nodeId = id,
+                            "nodo no alcanzable desde la salida '$output'",
+                            nodeId = id,
                         )
                     }
                 }
@@ -398,7 +439,10 @@ class Graph(nodes: Collection<IrNode>) {
     }
 
     private fun validateInputs(
-        node: IrNode, kind: NodeKind, registry: NodeKindRegistry, bag: DiagnosticBag,
+        node: IrNode,
+        kind: NodeKind,
+        registry: NodeKindRegistry,
+        bag: DiagnosticBag,
     ) {
         for ((port, conn) in node.inputs.entries.sortedBy { it.key }) {
             val portDef = kind.input(port)
@@ -406,14 +450,17 @@ class Graph(nodes: Collection<IrNode>) {
                 bag.error(
                     DiagnosticCode.UNKNOWN_PORT,
                     "'${kind.name}' no tiene puerto de entrada '$port'",
-                    nodeId = node.id, port = port,
+                    nodeId = node.id,
+                    port = port,
                 )
                 continue
             }
             if (conn.source == node.id) {
                 bag.error(
                     DiagnosticCode.SELF_LOOP,
-                    "nodo conectado a sí mismo en '$port'", nodeId = node.id, port = port,
+                    "nodo conectado a sí mismo en '$port'",
+                    nodeId = node.id,
+                    port = port,
                 )
                 continue
             }
@@ -422,7 +469,8 @@ class Graph(nodes: Collection<IrNode>) {
                 bag.error(
                     DiagnosticCode.UNKNOWN_NODE,
                     "entrada '$port' conecta a nodo inexistente '${conn.source}'",
-                    nodeId = node.id, port = port,
+                    nodeId = node.id,
+                    port = port,
                 )
                 continue
             }
@@ -432,7 +480,8 @@ class Graph(nodes: Collection<IrNode>) {
                 bag.error(
                     DiagnosticCode.UNKNOWN_PORT,
                     "'${sourceNode.kind}' no tiene puerto de salida '${conn.sourcePort}'",
-                    nodeId = conn.source, port = conn.sourcePort,
+                    nodeId = conn.source,
+                    port = conn.sourcePort,
                 )
                 continue
             }
@@ -440,7 +489,8 @@ class Graph(nodes: Collection<IrNode>) {
                 bag.error(
                     DiagnosticCode.TYPE_MISMATCH,
                     "'$port' espera ${portDef.type}, recibe ${outDef.type} de '${conn.source}.${conn.sourcePort}'",
-                    nodeId = node.id, port = port,
+                    nodeId = node.id,
+                    port = port,
                 )
             }
         }
@@ -449,19 +499,25 @@ class Graph(nodes: Collection<IrNode>) {
                 bag.error(
                     DiagnosticCode.MISSING_REQUIRED_INPUT,
                     "entrada requerida '${portDef.name}' (${portDef.type}) sin conectar",
-                    nodeId = node.id, port = portDef.name,
+                    nodeId = node.id,
+                    port = portDef.name,
                 )
             }
         }
     }
 
-    private fun validateParams(node: IrNode, kind: NodeKind, bag: DiagnosticBag) {
+    private fun validateParams(
+        node: IrNode,
+        kind: NodeKind,
+        bag: DiagnosticBag,
+    ) {
         for ((name, value) in node.params.entries.sortedBy { it.key }) {
             val def = kind.param(name)
             if (def == null) {
                 bag.error(
                     DiagnosticCode.UNKNOWN_PARAM,
-                    "'${kind.name}' no declara parámetro '$name'", nodeId = node.id,
+                    "'${kind.name}' no declara parámetro '$name'",
+                    nodeId = node.id,
                 )
             } else {
                 def.validate(value, node.id, bag)
@@ -471,18 +527,24 @@ class Graph(nodes: Collection<IrNode>) {
             if (def.required && def.name !in node.params && def.default == null) {
                 bag.error(
                     DiagnosticCode.PARAM_MISSING,
-                    "parámetro requerido '${def.name}' ausente", nodeId = node.id,
+                    "parámetro requerido '${def.name}' ausente",
+                    nodeId = node.id,
                 )
             }
         }
     }
 
-    private fun validateProperties(node: IrNode, kind: NodeKind, bag: DiagnosticBag) {
+    private fun validateProperties(
+        node: IrNode,
+        kind: NodeKind,
+        bag: DiagnosticBag,
+    ) {
         for ((name, _) in node.properties.entries.sortedBy { it.key }) {
             if (kind.property(name) == null) {
                 bag.error(
                     DiagnosticCode.UNKNOWN_PROPERTY,
-                    "'${kind.name}' no declara propiedad animable '$name'", nodeId = node.id,
+                    "'${kind.name}' no declara propiedad animable '$name'",
+                    nodeId = node.id,
                 )
             }
         }
@@ -498,7 +560,8 @@ class GraphBuilder {
         if (node.id in nodes) {
             diagnostics.error(
                 DiagnosticCode.DUPLICATE_NODE,
-                "nodo duplicado: '${node.id}'", nodeId = node.id,
+                "nodo duplicado: '${node.id}'",
+                nodeId = node.id,
             )
         } else {
             nodes[node.id] = node
@@ -516,14 +579,18 @@ class GraphBuilder {
 
     /** Conecta [target].[port] desde [source].[sourcePort]; detecta doble driver. */
     fun connect(
-        target: NodeId, port: PortName,
-        source: NodeId, sourcePort: PortName = PortName.OUT,
+        target: NodeId,
+        port: PortName,
+        source: NodeId,
+        sourcePort: PortName = PortName.OUT,
     ): GraphBuilder {
         val node = nodes[target]
         if (node == null) {
             diagnostics.error(
                 DiagnosticCode.UNKNOWN_NODE,
-                "conexión a nodo inexistente '$target'", nodeId = target, port = port,
+                "conexión a nodo inexistente '$target'",
+                nodeId = target,
+                port = port,
             )
             return this
         }
@@ -531,7 +598,8 @@ class GraphBuilder {
             diagnostics.error(
                 DiagnosticCode.MULTIPLE_DRIVERS,
                 "puerto '$port' ya conectado desde '${node.inputs.getValue(port)}'",
-                nodeId = target, port = port,
+                nodeId = target,
+                port = port,
             )
             return this
         }
@@ -540,5 +608,6 @@ class GraphBuilder {
     }
 
     fun build(): Graph = Graph(nodes.values)
+
     fun ids(): Set<NodeId> = nodes.keys.toSet()
 }

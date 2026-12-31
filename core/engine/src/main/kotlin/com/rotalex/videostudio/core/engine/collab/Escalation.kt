@@ -14,7 +14,7 @@ data class EscalationPolicy(
     val escalateAtPermille: Int = 900,
     val ownerAtPermille: Int = 1200,
     val expireAtPermille: Int = 2000,
-    val reminderCooldownMicros: Long = TimeUnits.hours(12)
+    val reminderCooldownMicros: Long = TimeUnits.hours(12),
 ) {
     init {
         require(remindAtPermille in 0..1000) { "remindAt outside 0..1000" }
@@ -24,13 +24,14 @@ data class EscalationPolicy(
         require(reminderCooldownMicros > 0) { "cooldown must be positive" }
     }
 
-    fun levelFor(elapsedPermille: Int): EscalationLevel = when {
-        elapsedPermille >= expireAtPermille -> EscalationLevel.AUTO_EXPIRE
-        elapsedPermille >= ownerAtPermille -> EscalationLevel.ESCALATE_OWNER
-        elapsedPermille >= escalateAtPermille -> EscalationLevel.ESCALATE_ASSIGNEE_MANAGER
-        elapsedPermille >= remindAtPermille -> EscalationLevel.REMIND
-        else -> EscalationLevel.NONE
-    }
+    fun levelFor(elapsedPermille: Int): EscalationLevel =
+        when {
+            elapsedPermille >= expireAtPermille -> EscalationLevel.AUTO_EXPIRE
+            elapsedPermille >= ownerAtPermille -> EscalationLevel.ESCALATE_OWNER
+            elapsedPermille >= escalateAtPermille -> EscalationLevel.ESCALATE_ASSIGNEE_MANAGER
+            elapsedPermille >= remindAtPermille -> EscalationLevel.REMIND
+            else -> EscalationLevel.NONE
+        }
 }
 
 data class EscalationAction(
@@ -39,21 +40,27 @@ data class EscalationAction(
     val entityId: String,
     val notifyUsers: List<UserId>,
     val reason: String,
-    val elapsedPermille: Int
+    val elapsedPermille: Int,
 )
 
 object EscalationEngine {
-
     /** Elapsed fraction of [start, deadline] at [now], permille, uncapped. */
-    fun elapsedPermille(startMicros: Long, deadlineMicros: Long, nowMicros: Long): Int {
+    fun elapsedPermille(
+        startMicros: Long,
+        deadlineMicros: Long,
+        nowMicros: Long,
+    ): Int {
         val window = deadlineMicros - startMicros
         if (window <= 0) return if (nowMicros >= deadlineMicros) 1000 else 0
         return ((nowMicros - startMicros) * 1000 / window).toInt()
     }
 
     fun forRound(
-        round: ReviewRound, policy: EscalationPolicy, nowMicros: Long,
-        ownerId: UserId? = null, lastReminderAtMicros: Long? = null
+        round: ReviewRound,
+        policy: EscalationPolicy,
+        nowMicros: Long,
+        ownerId: UserId? = null,
+        lastReminderAtMicros: Long? = null,
     ): EscalationAction? {
         if (!round.status.isActive) return null
         val deadline = round.deadlineMicros ?: return null
@@ -61,29 +68,38 @@ object EscalationEngine {
         val elapsed = elapsedPermille(start, deadline, nowMicros)
         val level = policy.levelFor(elapsed)
         if (level == EscalationLevel.NONE) return null
-        if (level == EscalationLevel.REMIND && lastReminderAtMicros != null &&
+        if (level == EscalationLevel.REMIND &&
+            lastReminderAtMicros != null &&
             nowMicros - lastReminderAtMicros < policy.reminderCooldownMicros
-        ) return null
+        ) {
+            return null
+        }
         val pending = round.pendingRequired.map { it.userId }
         if (pending.isEmpty() && level != EscalationLevel.AUTO_EXPIRE) return null
-        val notify = when (level) {
-            EscalationLevel.REMIND -> pending
-            EscalationLevel.ESCALATE_ASSIGNEE_MANAGER -> pending + round.createdBy
-            EscalationLevel.ESCALATE_OWNER ->
-                (pending + round.createdBy + listOfNotNull(ownerId)).distinct()
-            EscalationLevel.AUTO_EXPIRE -> listOf(round.createdBy) + listOfNotNull(ownerId)
-            EscalationLevel.NONE -> emptyList()
-        }
+        val notify =
+            when (level) {
+                EscalationLevel.REMIND -> pending
+                EscalationLevel.ESCALATE_ASSIGNEE_MANAGER -> pending + round.createdBy
+                EscalationLevel.ESCALATE_OWNER ->
+                    (pending + round.createdBy + listOfNotNull(ownerId)).distinct()
+                EscalationLevel.AUTO_EXPIRE -> listOf(round.createdBy) + listOfNotNull(ownerId)
+                EscalationLevel.NONE -> emptyList()
+            }
         return EscalationAction(
-            level, EntityKind.ROUND, round.id.value, notify,
+            level,
+            EntityKind.ROUND,
+            round.id.value,
+            notify,
             "round '${round.title}' at ${elapsed / 10}% of deadline, ${pending.size} pending",
-            elapsed
+            elapsed,
         )
     }
 
     fun forChangeRequest(
-        cr: ChangeRequest, policy: EscalationPolicy, nowMicros: Long,
-        ownerId: UserId? = null
+        cr: ChangeRequest,
+        policy: EscalationPolicy,
+        nowMicros: Long,
+        ownerId: UserId? = null,
     ): EscalationAction? {
         if (!cr.status.isOpen) return null
         val elapsed = elapsedPermille(cr.createdAtMicros, cr.effectiveDueMicros, nowMicros)
@@ -91,20 +107,27 @@ object EscalationEngine {
         val adjusted = if (cr.severity == Severity.BLOCKER) elapsed + 200 else elapsed
         val level = policy.levelFor(adjusted)
         if (level == EscalationLevel.NONE) return null
-        val notify = listOfNotNull(
-            cr.assigneeId, cr.reporterId,
-            if (level.ordinal >= EscalationLevel.ESCALATE_OWNER.ordinal) ownerId else null
-        ).distinct()
+        val notify =
+            listOfNotNull(
+                cr.assigneeId,
+                cr.reporterId,
+                if (level.ordinal >= EscalationLevel.ESCALATE_OWNER.ordinal) ownerId else null,
+            ).distinct()
         return EscalationAction(
-            level, EntityKind.CHANGE_REQUEST, cr.id.value, notify,
+            level,
+            EntityKind.CHANGE_REQUEST,
+            cr.id.value,
+            notify,
             "change request '${cr.title}' (${cr.severity}) at ${elapsed / 10}% of SLA",
-            elapsed
+            elapsed,
         )
     }
 
     fun forThread(
-        thread: CommentThread, policy: EscalationPolicy, nowMicros: Long,
-        staleAfterMicros: Long = TimeUnits.days(3)
+        thread: CommentThread,
+        policy: EscalationPolicy,
+        nowMicros: Long,
+        staleAfterMicros: Long = TimeUnits.days(3),
     ): EscalationAction? {
         if (!thread.status.isActive) return null
         val due = thread.dueAtMicros
@@ -113,27 +136,40 @@ object EscalationEngine {
             val level = policy.levelFor(elapsed)
             if (level == EscalationLevel.NONE) return null
             return EscalationAction(
-                level, EntityKind.THREAD, thread.id.value,
+                level,
+                EntityKind.THREAD,
+                thread.id.value,
                 listOfNotNull(thread.assigneeId, thread.createdBy).distinct(),
-                "thread '${thread.title}' at ${elapsed / 10}% of due window", elapsed
+                "thread '${thread.title}' at ${elapsed / 10}% of due window",
+                elapsed,
             )
         }
         val idle = nowMicros - thread.lastActivityMicros
         if (idle <= staleAfterMicros) return null
-        val level = if (idle > staleAfterMicros * 3) EscalationLevel.ESCALATE_ASSIGNEE_MANAGER
-            else EscalationLevel.REMIND
+        val level =
+            if (idle > staleAfterMicros * 3) {
+                EscalationLevel.ESCALATE_ASSIGNEE_MANAGER
+            } else {
+                EscalationLevel.REMIND
+            }
         return EscalationAction(
-            level, EntityKind.THREAD, thread.id.value,
+            level,
+            EntityKind.THREAD,
+            thread.id.value,
             listOfNotNull(thread.assigneeId ?: thread.createdBy),
             "thread '${thread.title}' idle for ${TimeUnits.humanize(idle)}",
-            (idle * 1000 / staleAfterMicros).toInt()
+            (idle * 1000 / staleAfterMicros).toInt(),
         )
     }
 
     /** All actions due across a video's review state, most severe first. */
     fun sweep(
-        rounds: List<ReviewRound>, crs: List<ChangeRequest>, threads: List<CommentThread>,
-        policy: EscalationPolicy, nowMicros: Long, ownerId: UserId? = null
+        rounds: List<ReviewRound>,
+        crs: List<ChangeRequest>,
+        threads: List<CommentThread>,
+        policy: EscalationPolicy,
+        nowMicros: Long,
+        ownerId: UserId? = null,
     ): List<EscalationAction> {
         val actions = mutableListOf<EscalationAction>()
         rounds.forEach { forRound(it, policy, nowMicros, ownerId)?.let(actions::add) }
@@ -142,36 +178,53 @@ object EscalationEngine {
         return actions.sortedWith(
             compareByDescending<EscalationAction> { it.level.ordinal }
                 .thenByDescending { it.elapsedPermille }
-                .thenBy { it.entityId }
+                .thenBy { it.entityId },
         )
     }
 
     /** Converts actions into notifications for the inbox/router. */
-    fun toNotifications(actions: List<EscalationAction>, nowMicros: Long, ids: IdGenerator): List<Notification> =
+    fun toNotifications(
+        actions: List<EscalationAction>,
+        nowMicros: Long,
+        ids: IdGenerator,
+    ): List<Notification> =
         actions.flatMap { action ->
             action.notifyUsers.map { user ->
                 Notification(
-                    id = NotificationId(ids.next("notif")), recipientId = user,
+                    id = NotificationId(ids.next("notif")),
+                    recipientId = user,
                     actorId = null,
-                    kind = if (action.level.ordinal >= EscalationLevel.ESCALATE_OWNER.ordinal)
-                        NotificationKind.DEADLINE_SOON else NotificationKind.APPROVAL_NEEDED,
+                    kind =
+                        if (action.level.ordinal >= EscalationLevel.ESCALATE_OWNER.ordinal) {
+                            NotificationKind.DEADLINE_SOON
+                        } else {
+                            NotificationKind.APPROVAL_NEEDED
+                        },
                     createdAtMicros = nowMicros,
                     summary = action.reason,
-                    priority = when (action.level) {
-                        EscalationLevel.AUTO_EXPIRE, EscalationLevel.ESCALATE_OWNER -> Priority.URGENT
-                        EscalationLevel.ESCALATE_ASSIGNEE_MANAGER -> Priority.HIGH
-                        else -> Priority.NORMAL
-                    }
+                    priority =
+                        when (action.level) {
+                            EscalationLevel.AUTO_EXPIRE, EscalationLevel.ESCALATE_OWNER -> Priority.URGENT
+                            EscalationLevel.ESCALATE_ASSIGNEE_MANAGER -> Priority.HIGH
+                            else -> Priority.NORMAL
+                        },
                 )
             }
         }
 
     /** Next instant at which any round crosses a new escalation level. */
-    fun nextEscalationAt(rounds: List<ReviewRound>, policy: EscalationPolicy, nowMicros: Long): Long? {
-        val thresholds = listOf(
-            policy.remindAtPermille, policy.escalateAtPermille,
-            policy.ownerAtPermille, policy.expireAtPermille
-        )
+    fun nextEscalationAt(
+        rounds: List<ReviewRound>,
+        policy: EscalationPolicy,
+        nowMicros: Long,
+    ): Long? {
+        val thresholds =
+            listOf(
+                policy.remindAtPermille,
+                policy.escalateAtPermille,
+                policy.ownerAtPermille,
+                policy.expireAtPermille,
+            )
         var next: Long? = null
         for (round in rounds) {
             if (!round.status.isActive) continue

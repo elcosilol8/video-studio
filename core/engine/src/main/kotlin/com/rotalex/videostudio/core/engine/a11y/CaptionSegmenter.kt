@@ -5,11 +5,17 @@ import kotlin.math.max
 import kotlin.math.min
 
 /** One timed word, the atomic unit the caption segmenter cuts between. */
-data class TimedWord(val text: String, val startMs: Long, val endMs: Long, val speaker: String? = null) {
+data class TimedWord(
+    val text: String,
+    val startMs: Long,
+    val endMs: Long,
+    val speaker: String? = null,
+) {
     init {
         require(text.isNotBlank()) { "word text must not be blank" }
         require(endMs >= startMs) { "word end before start" }
     }
+
     /** Duration of the spoken word. */
     val durationMs: Long get() = endMs - startMs
 }
@@ -31,6 +37,7 @@ data class CaptionConstraints(
         require(maxCps > 0.0) { "maxCps must be positive" }
         require(minGapMs >= 0L) { "minGapMs must be >= 0" }
     }
+
     /** Maximum characters a cue may hold across all its lines. */
     val maxCharsPerCue: Int get() = maxCharsPerLine * maxLines
 }
@@ -45,11 +52,18 @@ data class CaptionCue(
 ) {
     /** Full cue text with lines joined by newline. */
     val text: String get() = lines.joinToString("\n")
+
     /** Visible character count excluding line breaks. */
     val charCount: Int get() = lines.sumOf { it.length }
+
     /** Characters per second while the cue is on screen. */
-    val cps: Double get() = if (range.durationMs == 0L) Double.POSITIVE_INFINITY
-        else charCount * 1000.0 / range.durationMs
+    val cps: Double get() =
+        if (range.durationMs == 0L) {
+            Double.POSITIVE_INFINITY
+        } else {
+            charCount * 1000.0 / range.durationMs
+        }
+
     /** Words per minute while the cue is on screen. */
     val wpm: Double get() {
         val words = text.split(Regex("\\s+")).count { it.isNotBlank() }
@@ -58,7 +72,11 @@ data class CaptionCue(
 }
 
 /** Result of segmentation: cues plus the total cost the DP minimised. */
-data class SegmentationResult(val cues: List<CaptionCue>, val totalCost: Double, val relaxed: Boolean)
+data class SegmentationResult(
+    val cues: List<CaptionCue>,
+    val totalCost: Double,
+    val relaxed: Boolean,
+)
 
 /**
  * Optimal caption segmentation by dynamic programming.
@@ -70,7 +88,6 @@ data class SegmentationResult(val cues: List<CaptionCue>, val totalCost: Double,
  * O(n * maxWordsPerCue) because cue length is bounded by the char limit.
  */
 object CaptionSegmenter {
-
     private val sentenceEnd = setOf('.', '!', '?', '…')
     private val clauseEnd = setOf(',', ';', ':', '—', ')')
 
@@ -80,13 +97,17 @@ object CaptionSegmenter {
      * relaxed in a documented order and [SegmentationResult.relaxed] is set,
      * rather than dropping words.
      */
-    fun segment(words: List<TimedWord>, constraints: CaptionConstraints = CaptionConstraints()): SegmentationResult {
+    fun segment(
+        words: List<TimedWord>,
+        constraints: CaptionConstraints = CaptionConstraints(),
+    ): SegmentationResult {
         if (words.isEmpty()) return SegmentationResult(emptyList(), 0.0, relaxed = false)
         val sorted = words.sortedWith(compareBy({ it.startMs }, { it.endMs }))
         val strict = runDp(sorted, constraints, allowViolations = false)
         if (strict != null) return strict
-        val relaxed = runDp(sorted, constraints, allowViolations = true)
-            ?: error("segmentation must always succeed when violations are allowed")
+        val relaxed =
+            runDp(sorted, constraints, allowViolations = true)
+                ?: error("segmentation must always succeed when violations are allowed")
         return relaxed.copy(relaxed = true)
     }
 
@@ -163,8 +184,11 @@ object CaptionSegmenter {
         }
 
         val cps = text.length * 1000.0 / durationMs
-        if (cps > c.maxCps) violation += (cps - c.maxCps) * 25.0
-        else cost += (cps / c.maxCps) * 2.0
+        if (cps > c.maxCps) {
+            violation += (cps - c.maxCps) * 25.0
+        } else {
+            cost += (cps / c.maxCps) * 2.0
+        }
 
         if (durationMs < c.minDurationMs) violation += (c.minDurationMs - durationMs) / 50.0
         if (durationMs > c.maxDurationMs) violation += (durationMs - c.maxDurationMs) / 100.0
@@ -174,13 +198,19 @@ object CaptionSegmenter {
         if (speakers.size > 1) violation += 400.0
 
         // Break quality at the end of this cue.
-        val lastChar = slice.last().text.trimEnd().lastOrNull()
+        val lastChar =
+            slice
+                .last()
+                .text
+                .trimEnd()
+                .lastOrNull()
         if (c.preferSentenceBreaks && to < words.size) {
-            cost += when (lastChar) {
-                in sentenceEnd -> -4.0
-                in clauseEnd -> 1.0
-                else -> 7.0
-            }
+            cost +=
+                when (lastChar) {
+                    in sentenceEnd -> -4.0
+                    in clauseEnd -> 1.0
+                    else -> 7.0
+                }
             // A long pause after this word is a natural cut point.
             val pause = words[to].startMs - slice.last().endMs
             if (pause >= 400L) cost -= min(4.0, pause / 250.0)
@@ -199,21 +229,33 @@ object CaptionSegmenter {
      * characters, minimising raggedness. Returns null when impossible.
      * A single word longer than a line is hard-split as a last resort.
      */
-    fun breakLines(text: String, maxCharsPerLine: Int, maxLines: Int): List<String>? {
+    fun breakLines(
+        text: String,
+        maxCharsPerLine: Int,
+        maxLines: Int,
+    ): List<String>? {
         val words = text.split(" ").filter { it.isNotEmpty() }
         if (words.isEmpty()) return emptyList()
         if (words.any { it.length > maxCharsPerLine }) {
-            val pieces = words.flatMap { word ->
-                if (word.length <= maxCharsPerLine) listOf(word)
-                else word.chunked(maxCharsPerLine)
-            }
+            val pieces =
+                words.flatMap { word ->
+                    if (word.length <= maxCharsPerLine) {
+                        listOf(word)
+                    } else {
+                        word.chunked(maxCharsPerLine)
+                    }
+                }
             return packGreedy(pieces, maxCharsPerLine, maxLines)
         }
         // DP over words x lines minimising squared slack of all but last line.
         val n = words.size
         val prefix = IntArray(n + 1)
         for (i in words.indices) prefix[i + 1] = prefix[i] + words[i].length + 1
-        fun lineLength(from: Int, to: Int): Int = prefix[to] - prefix[from] - 1
+
+        fun lineLength(
+            from: Int,
+            to: Int,
+        ): Int = prefix[to] - prefix[from] - 1
         val infinity = Double.POSITIVE_INFINITY
         var dp = DoubleArray(n + 1) { infinity }.also { it[0] = 0.0 }
         val parents = mutableListOf<IntArray>()
@@ -250,7 +292,11 @@ object CaptionSegmenter {
         return null
     }
 
-    private fun packGreedy(pieces: List<String>, maxCharsPerLine: Int, maxLines: Int): List<String>? {
+    private fun packGreedy(
+        pieces: List<String>,
+        maxCharsPerLine: Int,
+        maxLines: Int,
+    ): List<String>? {
         val lines = mutableListOf<String>()
         var current = StringBuilder()
         for (piece in pieces) {
@@ -275,9 +321,10 @@ object CaptionSegmenter {
     ): CaptionCue {
         val slice = words.subList(from, to)
         val text = slice.joinToString(" ") { it.text }
-        val lines = breakLines(text, c.maxCharsPerLine, c.maxLines)
-            ?: listOf(text.take(c.maxCharsPerLine), text.drop(c.maxCharsPerLine).take(c.maxCharsPerLine))
-                .filter { it.isNotEmpty() }
+        val lines =
+            breakLines(text, c.maxCharsPerLine, c.maxLines)
+                ?: listOf(text.take(c.maxCharsPerLine), text.drop(c.maxCharsPerLine).take(c.maxCharsPerLine))
+                    .filter { it.isNotEmpty() }
         val start = slice.first().startMs
         var end = max(slice.last().endMs, start + 1)
         // Extend short cues toward the minimum duration when speech allows.
@@ -289,7 +336,10 @@ object CaptionSegmenter {
         return CaptionCue(index, TimeRange(start, end), lines, slice.firstNotNullOfOrNull { it.speaker })
     }
 
-    private fun applyMinGap(cues: List<CaptionCue>, c: CaptionConstraints): List<CaptionCue> {
+    private fun applyMinGap(
+        cues: List<CaptionCue>,
+        c: CaptionConstraints,
+    ): List<CaptionCue> {
         if (cues.size < 2 || c.minGapMs == 0L) return cues
         val out = cues.toMutableList()
         for (i in 0 until out.size - 1) {

@@ -15,8 +15,17 @@ import com.rotalex.videostudio.core.engine.engine2.core.UnknownEntity
  */
 
 enum class NodeOp {
-    DECODE, TRANSFORM, COMPOSITE, COLOR_GRADE, BLUR, TEXT_RENDER,
-    AUDIO_MIX, ENCODE, MUX, THUMBNAIL, ANALYZE,
+    DECODE,
+    TRANSFORM,
+    COMPOSITE,
+    COLOR_GRADE,
+    BLUR,
+    TEXT_RENDER,
+    AUDIO_MIX,
+    ENCODE,
+    MUX,
+    THUMBNAIL,
+    ANALYZE,
 }
 
 data class GraphNode(
@@ -30,7 +39,10 @@ data class GraphNode(
     val totalCost: Double get() = costPerFrame * range.length
 }
 
-data class GraphEdge(val from: String, val to: String)
+data class GraphEdge(
+    val from: String,
+    val to: String,
+)
 
 class RenderGraph {
     private val nodes = LinkedHashMap<String, GraphNode>()
@@ -49,7 +61,10 @@ class RenderGraph {
         return Outcome.ok(node)
     }
 
-    fun addEdge(from: String, to: String): Outcome<GraphEdge> {
+    fun addEdge(
+        from: String,
+        to: String,
+    ): Outcome<GraphEdge> {
         if (from !in nodes) return Outcome.err(UnknownEntity("graph_node", from))
         if (to !in nodes) return Outcome.err(UnknownEntity("graph_node", to))
         if (from == to) return Outcome.err(StateConflict(from, "no self edge", "self edge"))
@@ -65,7 +80,10 @@ class RenderGraph {
         return Outcome.ok(edge)
     }
 
-    private fun reachable(start: String, target: String): Boolean {
+    private fun reachable(
+        start: String,
+        target: String,
+    ): Boolean {
         val visited = mutableSetOf<String>()
         val stack = ArrayDeque<String>()
         stack.addLast(start)
@@ -79,11 +97,17 @@ class RenderGraph {
     }
 
     fun node(id: String): GraphNode? = nodes[id]
+
     fun nodes(): List<GraphNode> = nodes.values.sortedBy { it.id }
+
     fun edges(): List<GraphEdge> = edges.toList()
+
     fun dependencies(id: String): Set<String> = incoming[id]?.toSet() ?: emptySet()
+
     fun dependents(id: String): Set<String> = outgoing[id]?.toSet() ?: emptySet()
+
     fun sources(): List<String> = nodes.keys.filter { incoming[it].isNullOrEmpty() }.sorted()
+
     fun sinks(): List<String> = nodes.keys.filter { outgoing[it].isNullOrEmpty() }.sorted()
 
     fun topologicalOrder(): List<String> {
@@ -121,8 +145,9 @@ class RenderGraph {
                 predecessor[id] = chosen
             }
         }
-        val sink = best.entries.maxWithOrNull(compareBy<Map.Entry<String, Double>> { it.value }.thenBy { it.key })
-            ?: return emptyList<String>() to 0.0
+        val sink =
+            best.entries.maxWithOrNull(compareBy<Map.Entry<String, Double>> { it.value }.thenBy { it.key })
+                ?: return emptyList<String>() to 0.0
         val path = mutableListOf<String>()
         var current: String? = sink.key
         while (current != null) {
@@ -133,6 +158,7 @@ class RenderGraph {
     }
 
     fun totalCost(): Double = nodes.values.sumOf { it.totalCost }
+
     fun peakMemoryLowerBound(): Long = nodes.values.maxOfOrNull { it.memoryBytes } ?: 0
 
     /**
@@ -150,15 +176,18 @@ class RenderGraph {
         val assignments = mutableListOf<Assignment>()
         var now = 0.0
         while (completed.size < nodes.size) {
-            val ready = nodes.keys.filter { id ->
-                id !in completed &&
-                    running.none { it.first == id } &&
-                    dependencies(id).all { it in completed }
-            }.sortedWith(compareByDescending<String> { critical[it] ?: 0.0 }.thenBy { it })
+            val ready =
+                nodes.keys
+                    .filter { id ->
+                        id !in completed &&
+                            running.none { it.first == id } &&
+                            dependencies(id).all { it in completed }
+                    }.sortedWith(compareByDescending<String> { critical[it] ?: 0.0 }.thenBy { it })
             var assignedAny = false
             for (id in ready) {
-                val worker = (0 until workers).firstOrNull { w -> running.none { it.second == w } }
-                    ?: break
+                val worker =
+                    (0 until workers).firstOrNull { w -> running.none { it.second == w } }
+                        ?: break
                 val node = nodes.getValue(id)
                 val start = maxOf(now, workerFreeAt[worker])
                 val finish = start + node.totalCost
@@ -185,6 +214,7 @@ class RenderGraph {
 
     private fun criticalPathLengths(): Map<String, Double> {
         val memo = mutableMapOf<String, Double>()
+
         fun length(id: String): Double {
             memo[id]?.let { return it }
             val downstream = dependents(id).maxOfOrNull { length(it) } ?: 0.0
@@ -195,38 +225,58 @@ class RenderGraph {
         return nodes.keys.associateWith { length(it) }
     }
 
-    data class Assignment(val nodeId: String, val worker: Int, val start: Double, val finish: Double)
-    data class Simulation(val makespan: Double, val assignments: List<Assignment>, val workers: Int) {
-        fun render(): String = buildString {
-            appendLine("simulation workers=$workers makespan=${"%.1f".format(makespan)}")
-            for (assignment in assignments) {
+    data class Assignment(
+        val nodeId: String,
+        val worker: Int,
+        val start: Double,
+        val finish: Double,
+    )
+
+    data class Simulation(
+        val makespan: Double,
+        val assignments: List<Assignment>,
+        val workers: Int,
+    ) {
+        fun render(): String =
+            buildString {
+                appendLine("simulation workers=$workers makespan=${"%.1f".format(makespan)}")
+                for (assignment in assignments) {
+                    appendLine(
+                        "  ${assignment.nodeId} worker=${assignment.worker} " +
+                            "[${"%.1f".format(assignment.start)}, ${"%.1f".format(assignment.finish)})",
+                    )
+                }
+            }
+    }
+
+    fun render(): String =
+        buildString {
+            appendLine("render graph nodes=${nodes.size} edges=${edges.size} totalCost=${"%.1f".format(totalCost())}")
+            val (path, cost) = criticalPath()
+            appendLine("critical path cost=${"%.1f".format(cost)}: ${path.joinToString(" -> ")}")
+            for (node in nodes()) {
                 appendLine(
-                    "  ${assignment.nodeId} worker=${assignment.worker} " +
-                        "[${"%.1f".format(assignment.start)}, ${"%.1f".format(assignment.finish)})"
+                    "  ${node.id} ${node.op} frames=${node.range.length} " +
+                        "cost=${"%.1f".format(node.totalCost)} deps=${dependencies(node.id).sorted()}",
                 )
             }
         }
-    }
-
-    fun render(): String = buildString {
-        appendLine("render graph nodes=${nodes.size} edges=${edges.size} totalCost=${"%.1f".format(totalCost())}")
-        val (path, cost) = criticalPath()
-        appendLine("critical path cost=${"%.1f".format(cost)}: ${path.joinToString(" -> ")}")
-        for (node in nodes()) {
-            appendLine(
-                "  ${node.id} ${node.op} frames=${node.range.length} " +
-                    "cost=${"%.1f".format(node.totalCost)} deps=${dependencies(node.id).sorted()}"
-            )
-        }
-    }
 
     companion object {
         /** Canonical reel graph: decode -> composite -> grade -> encode -> mux. */
-        fun reelGraph(frames: Long, paramsDigest: String): RenderGraph {
+        fun reelGraph(
+            frames: Long,
+            paramsDigest: String,
+        ): RenderGraph {
             val graph = RenderGraph()
             val range = FrameRange(0, frames)
-            fun node(id: String, op: NodeOp, cost: Double, memory: Long) =
-                GraphNode(id, op, range, cost, memory, paramsDigest)
+
+            fun node(
+                id: String,
+                op: NodeOp,
+                cost: Double,
+                memory: Long,
+            ) = GraphNode(id, op, range, cost, memory, paramsDigest)
             graph.addNode(node("decode", NodeOp.DECODE, 0.4, 256L * 1024 * 1024))
             graph.addNode(node("text", NodeOp.TEXT_RENDER, 0.2, 128L * 1024 * 1024))
             graph.addNode(node("composite", NodeOp.COMPOSITE, 1.0, 512L * 1024 * 1024))

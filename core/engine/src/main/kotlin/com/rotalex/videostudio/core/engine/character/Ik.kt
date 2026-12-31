@@ -19,7 +19,12 @@ data class Ik2Result(
  * Fuera de alcance: estira hacia el target (reached=false); demasiado cerca:
  * pliega al mínimo |l1-l2|. Nunca devuelve NaN, ni con target en el origen.
  */
-fun ik2(l1: Double, l2: Double, target: Vec2, bend: Double = 1.0): Ik2Result {
+fun ik2(
+    l1: Double,
+    l2: Double,
+    target: Vec2,
+    bend: Double = 1.0,
+): Ik2Result {
     require(l1 > 0 && l2 > 0) { "longitudes deben ser positivas: $l1, $l2" }
     val sign = if (bend < 0) -1.0 else 1.0
     val dist = target.len
@@ -31,14 +36,20 @@ fun ik2(l1: Double, l2: Double, target: Vec2, bend: Double = 1.0): Ik2Result {
     val elbow = sign * acos(cosElbow)
     val shoulder = atan2(dir.y, dir.x) - atan2(l2 * sin(elbow), l1 + l2 * cos(elbow))
     return Ik2Result(
-        shoulder = shoulder, elbow = elbow,
+        shoulder = shoulder,
+        elbow = elbow,
         reached = dist in minReach..maxReach,
         clampedTarget = dir * d,
     )
 }
 
 /** IK2 con polo: el codo apunta hacia [pole] (relativo al hombro). */
-fun ik2WithPole(l1: Double, l2: Double, target: Vec2, pole: Vec2): Ik2Result {
+fun ik2WithPole(
+    l1: Double,
+    l2: Double,
+    target: Vec2,
+    pole: Vec2,
+): Ik2Result {
     val bend = if (target.cross(pole) >= 0) 1.0 else -1.0
     return ik2(l1, l2, target, bend)
 }
@@ -48,13 +59,18 @@ fun ik2WithPole(l1: Double, l2: Double, target: Vec2, pole: Vec2): Ik2Result {
  * (target absoluto) y convierte a ángulos locales respetando el padre.
  */
 fun Rig.ik2Pose(
-    pose: Pose, shoulderBone: String, elbowBone: String,
-    targetWorld: Vec2, bend: Double = 1.0, applyLimits: Boolean = true,
+    pose: Pose,
+    shoulderBone: String,
+    elbowBone: String,
+    targetWorld: Vec2,
+    bend: Double = 1.0,
+    applyLimits: Boolean = true,
 ): Pose {
     val joints = fk(pose)
     val sh = joints.getValue(shoulderBone)
-    val parentAngle = bone(shoulderBone).parent?.let { joints.getValue(it).worldAngle }
-        ?: pose.rootAngle
+    val parentAngle =
+        bone(shoulderBone).parent?.let { joints.getValue(it).worldAngle }
+            ?: pose.rootAngle
     val local = (targetWorld - sh.start).rotate(-parentAngle)
     val r = ik2(bone(shoulderBone).length, bone(elbowBone).length, local, bend)
     var out = pose.withAngles(mapOf(shoulderBone to r.shoulder, elbowBone to r.elbow))
@@ -95,11 +111,17 @@ fun fabrik(
         // Inalcanzable: estirar en línea hacia el target, sin iterar.
         val dir = (target - root).norm()
         var acc = root
-        for (i in 1..p.lastIndex) { acc += dir * lengths[i - 1]; p[i] = acc }
+        for (i in 1..p.lastIndex) {
+            acc += dir * lengths[i - 1]
+            p[i] = acc
+        }
         return FabrikResult(p.toList(), 0, false, p.last().dist(target))
     }
 
-    fun clampBend(prevDir: Vec2, dir: Vec2): Vec2 {
+    fun clampBend(
+        prevDir: Vec2,
+        dir: Vec2,
+    ): Vec2 {
         if (maxBend == null) return dir
         val a = wrapPi(dir.angle() - prevDir.angle())
         val c = a.coerceIn(-maxBend, maxBend)
@@ -131,8 +153,11 @@ fun fabrik(
 
 /** FABRIK sobre una cadena del rig: devuelve la pose con los ángulos resueltos. */
 fun Rig.fabrikPose(
-    pose: Pose, chainBones: List<String>, targetWorld: Vec2,
-    iterations: Int = 32, respectLimits: Boolean = true,
+    pose: Pose,
+    chainBones: List<String>,
+    targetWorld: Vec2,
+    iterations: Int = 32,
+    respectLimits: Boolean = true,
 ): Pose {
     require(chainBones.size >= 2) { "cadena FABRIK necesita al menos 2 huesos" }
     val joints = fk(pose)
@@ -142,8 +167,10 @@ fun Rig.fabrikPose(
     val lengths = chainBones.map { bone(it).length }
     val r = fabrik(points, lengths, targetWorld, iterations)
     val angles = HashMap(pose.angles)
-    var parentWorld = bone(chainBones.first()).parent
-        ?.let { joints.getValue(it).worldAngle } ?: pose.rootAngle
+    var parentWorld =
+        bone(chainBones.first())
+            .parent
+            ?.let { joints.getValue(it).worldAngle } ?: pose.rootAngle
     for (i in chainBones.indices) {
         val world = (r.points[i + 1] - r.points[i]).angle()
         angles[chainBones[i]] = wrapPi(world - parentWorld)

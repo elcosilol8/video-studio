@@ -30,8 +30,7 @@ public data class ScoreCard(
     public val totalActive: Int get() = p0 + p1 + p2 + p3
 
     /** One-line summary for recipe storage and reports, e.g. `87 (B) P0=0 P1=1 P2=2 P3=0 waived=1`. */
-    public fun summaryLine(): String =
-        "$score (${grade.name}) P0=$p0 P1=$p1 P2=$p2 P3=$p3 waived=$waivedCount"
+    public fun summaryLine(): String = "$score (${grade.name}) P0=$p0 P1=$p1 P2=$p2 P3=$p3 waived=$waivedCount"
 
     public companion object {
         /** Bump when weights or bands change, so stored scores stay comparable. */
@@ -40,14 +39,18 @@ public data class ScoreCard(
 }
 
 /** Grade bands: A >= 95, B >= 85, C >= 70, D >= 50, F below. Any P0 caps at D. */
-public fun gradeFor(score: Int, p0Count: Int): ScoreGrade {
-    val band = when {
-        score >= 95 -> ScoreGrade.A
-        score >= 85 -> ScoreGrade.B
-        score >= 70 -> ScoreGrade.C
-        score >= 50 -> ScoreGrade.D
-        else -> ScoreGrade.F
-    }
+public fun gradeFor(
+    score: Int,
+    p0Count: Int,
+): ScoreGrade {
+    val band =
+        when {
+            score >= 95 -> ScoreGrade.A
+            score >= 85 -> ScoreGrade.B
+            score >= 70 -> ScoreGrade.C
+            score >= 50 -> ScoreGrade.D
+            else -> ScoreGrade.F
+        }
     return if (p0Count > 0 && band.ordinal < ScoreGrade.D.ordinal) ScoreGrade.D else band
 }
 
@@ -62,9 +65,10 @@ public fun computeScore(
     rulesSkipped: Int,
 ): ScoreCard {
     val active = findings.filter { it.status == FindingStatus.FAIL || it.status == FindingStatus.WARN }
-    val counts = Severity.entries.associateWith { severity ->
-        active.count { it.severity == severity }
-    }
+    val counts =
+        Severity.entries.associateWith { severity ->
+            active.count { it.severity == severity }
+        }
     val penalty = active.sumOf { it.severity.penaltyPoints }
     val score = (100 - penalty).coerceIn(0, 100)
     return ScoreCard(
@@ -95,5 +99,7 @@ public fun findingsByScene(findings: List<Finding>): Map<String, Int> =
  * delta of the numeric score, or null when versions differ and the numbers
  * are not comparable.
  */
-public fun scoreDelta(before: ScoreCard, after: ScoreCard): Int? =
-    if (before.scoringVersion != after.scoringVersion) null else after.score - before.score
+public fun scoreDelta(
+    before: ScoreCard,
+    after: ScoreCard,
+): Int? = if (before.scoringVersion != after.scoringVersion) null else after.score - before.score

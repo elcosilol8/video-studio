@@ -1,6 +1,5 @@
 package com.rotalex.videostudio.core.engine.engine2.engine
 
-
 /**
  * Structural diff between two engine configurations, for change review:
  * "what exactly changes if we deploy this config?" Identity-relevant
@@ -8,20 +7,27 @@ package com.rotalex.videostudio.core.engine.engine2.engine
  * CAS identity space and therefore cache hit behavior.
  */
 object ConfigDiff {
-
     data class Change(
         val field: String,
         val before: String,
         val after: String,
         val identityRelevant: Boolean,
     ) {
-        fun render(): String =
-            "$field: $before -> $after" + if (identityRelevant) " [identity]" else ""
+        fun render(): String = "$field: $before -> $after" + if (identityRelevant) " [identity]" else ""
     }
 
-    fun diff(before: EngineConfig, after: EngineConfig): List<Change> {
+    fun diff(
+        before: EngineConfig,
+        after: EngineConfig,
+    ): List<Change> {
         val changes = mutableListOf<Change>()
-        fun compare(field: String, a: Any?, b: Any?, identity: Boolean = false) {
+
+        fun compare(
+            field: String,
+            a: Any?,
+            b: Any?,
+            identity: Boolean = false,
+        ) {
             if (a != b) changes += Change(field, a.toString(), b.toString(), identity)
         }
         compare("engineVersion", before.engineVersion, after.engineVersion, identity = true)
@@ -45,7 +51,10 @@ object ConfigDiff {
         return changes
     }
 
-    fun render(before: EngineConfig, after: EngineConfig): String {
+    fun render(
+        before: EngineConfig,
+        after: EngineConfig,
+    ): String {
         val changes = diff(before, after)
         if (changes.isEmpty()) return "config diff: no changes"
         return buildString {

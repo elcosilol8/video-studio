@@ -10,14 +10,21 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** Immutable 2D point/vector in user (scene) coordinates, y growing downward. */
-data class Vec2(val x: Double, val y: Double) {
+data class Vec2(
+    val x: Double,
+    val y: Double,
+) {
     operator fun plus(other: Vec2): Vec2 = Vec2(x + other.x, y + other.y)
+
     operator fun minus(other: Vec2): Vec2 = Vec2(x - other.x, y - other.y)
+
     operator fun times(scale: Double): Vec2 = Vec2(x * scale, y * scale)
+
     operator fun div(scale: Double): Vec2 {
         require(scale != 0.0) { "division by zero" }
         return Vec2(x / scale, y / scale)
     }
+
     operator fun unaryMinus(): Vec2 = Vec2(-x, -y)
 
     /** Dot product. */
@@ -42,7 +49,10 @@ data class Vec2(val x: Double, val y: Double) {
     fun distanceTo(other: Vec2): Double = (this - other).length()
 
     /** Linear interpolation toward [other]; [t] is not clamped. */
-    fun lerp(other: Vec2, t: Double): Vec2 = Vec2(x + (other.x - x) * t, y + (other.y - y) * t)
+    fun lerp(
+        other: Vec2,
+        t: Double,
+    ): Vec2 = Vec2(x + (other.x - x) * t, y + (other.y - y) * t)
 
     /** This vector rotated by [radians] clockwise (screen coordinates, y down). */
     fun rotate(radians: Double): Vec2 {
@@ -76,7 +86,10 @@ data class Vec2(val x: Double, val y: Double) {
 }
 
 /** Width/height pair. */
-data class Size2(val width: Double, val height: Double) {
+data class Size2(
+    val width: Double,
+    val height: Double,
+) {
     init {
         require(width >= 0.0 && height >= 0.0) { "negative size: $width x $height" }
     }
@@ -119,7 +132,12 @@ data class Size2(val width: Double, val height: Double) {
 }
 
 /** Edge insets, e.g. padding inside a card. */
-data class Insets(val left: Double, val top: Double, val right: Double, val bottom: Double) {
+data class Insets(
+    val left: Double,
+    val top: Double,
+    val right: Double,
+    val bottom: Double,
+) {
     /** Total horizontal inset. */
     fun horizontal(): Double = left + right
 
@@ -133,13 +151,20 @@ data class Insets(val left: Double, val top: Double, val right: Double, val bott
         fun all(value: Double): Insets = Insets(value, value, value, value)
 
         /** Symmetric insets. */
-        fun symmetric(horizontal: Double, vertical: Double): Insets =
-            Insets(horizontal, vertical, horizontal, vertical)
+        fun symmetric(
+            horizontal: Double,
+            vertical: Double,
+        ): Insets = Insets(horizontal, vertical, horizontal, vertical)
     }
 }
 
 /** Axis-aligned rectangle; [left]/[top] inclusive, [right]/[bottom] exclusive for pixels. */
-data class Rect(val left: Double, val top: Double, val right: Double, val bottom: Double) {
+data class Rect(
+    val left: Double,
+    val top: Double,
+    val right: Double,
+    val bottom: Double,
+) {
     /** Width; negative only for deliberately inverted rects. */
     val width: Double get() = right - left
 
@@ -159,95 +184,125 @@ data class Rect(val left: Double, val top: Double, val right: Double, val bottom
     fun size(): Size2 = Size2(max(0.0, width), max(0.0, height))
 
     /** True when [point] is inside, edges inclusive. */
-    fun contains(point: Vec2): Boolean =
-        point.x >= left && point.x <= right && point.y >= top && point.y <= bottom
+    fun contains(point: Vec2): Boolean = point.x >= left && point.x <= right && point.y >= top && point.y <= bottom
 
     /** True when [other] is fully inside this rect. */
-    fun contains(other: Rect): Boolean =
-        other.left >= left && other.top >= top && other.right <= right && other.bottom <= bottom
+    fun contains(other: Rect): Boolean = other.left >= left && other.top >= top && other.right <= right && other.bottom <= bottom
 
     /** True when the interiors overlap with positive area. */
-    fun intersects(other: Rect): Boolean =
-        other.left < right && other.right > left && other.top < bottom && other.bottom > top
+    fun intersects(other: Rect): Boolean = other.left < right && other.right > left && other.top < bottom && other.bottom > top
 
     /** Smallest rect containing both; empty rects are identity elements. */
     fun union(other: Rect): Rect {
         if (isEmpty()) return other
         if (other.isEmpty()) return this
         return Rect(
-            min(left, other.left), min(top, other.top),
-            max(right, other.right), max(bottom, other.bottom),
+            min(left, other.left),
+            min(top, other.top),
+            max(right, other.right),
+            max(bottom, other.bottom),
         )
     }
 
     /** Overlap of both rects, [EMPTY] when disjoint. */
     fun intersection(other: Rect): Rect {
-        val r = Rect(
-            max(left, other.left), max(top, other.top),
-            min(right, other.right), min(bottom, other.bottom),
-        )
+        val r =
+            Rect(
+                max(left, other.left),
+                max(top, other.top),
+                min(right, other.right),
+                min(bottom, other.bottom),
+            )
         return if (r.isEmpty()) EMPTY else r
     }
 
     /** Grown (or shrunk, for negative [amount]) on every side. */
-    fun inflate(amount: Double): Rect =
-        Rect(left - amount, top - amount, right + amount, bottom + amount)
+    fun inflate(amount: Double): Rect = Rect(left - amount, top - amount, right + amount, bottom + amount)
 
     /** Grown by per-side [insets]. */
-    fun inflate(insets: Insets): Rect = Rect(
-        left - insets.left, top - insets.top,
-        right + insets.right, bottom + insets.bottom,
-    )
+    fun inflate(insets: Insets): Rect =
+        Rect(
+            left - insets.left,
+            top - insets.top,
+            right + insets.right,
+            bottom + insets.bottom,
+        )
 
     /** Shrunk by [insets]; may become empty. */
-    fun deflate(insets: Insets): Rect = Rect(
-        left + insets.left, top + insets.top,
-        right - insets.right, bottom - insets.bottom,
-    )
+    fun deflate(insets: Insets): Rect =
+        Rect(
+            left + insets.left,
+            top + insets.top,
+            right - insets.right,
+            bottom - insets.bottom,
+        )
 
     /** Moved by ([dx], [dy]). */
-    fun offset(dx: Double, dy: Double): Rect = Rect(left + dx, top + dy, right + dx, bottom + dy)
+    fun offset(
+        dx: Double,
+        dy: Double,
+    ): Rect = Rect(left + dx, top + dy, right + dx, bottom + dy)
 
     /** Moved by [delta]. */
     fun offset(delta: Vec2): Rect = offset(delta.x, delta.y)
 
     /** Corners in clockwise order starting top-left. */
-    fun corners(): List<Vec2> = listOf(
-        Vec2(left, top), Vec2(right, top), Vec2(right, bottom), Vec2(left, bottom),
-    )
+    fun corners(): List<Vec2> =
+        listOf(
+            Vec2(left, top),
+            Vec2(right, top),
+            Vec2(right, bottom),
+            Vec2(left, bottom),
+        )
 
     /** Closest point of this rect to [point] (the point itself when inside). */
-    fun clampPoint(point: Vec2): Vec2 = Vec2(
-        point.x.coerceIn(min(left, right), max(left, right)),
-        point.y.coerceIn(min(top, bottom), max(top, bottom)),
-    )
+    fun clampPoint(point: Vec2): Vec2 =
+        Vec2(
+            point.x.coerceIn(min(left, right), max(left, right)),
+            point.y.coerceIn(min(top, bottom), max(top, bottom)),
+        )
 
     /** Rect with edges rounded outward to whole pixels, for dirty-region work. */
-    fun roundedOut(): Rect = Rect(
-        kotlin.math.floor(left), kotlin.math.floor(top),
-        kotlin.math.ceil(right), kotlin.math.ceil(bottom),
-    )
+    fun roundedOut(): Rect =
+        Rect(
+            kotlin.math.floor(left),
+            kotlin.math.floor(top),
+            kotlin.math.ceil(right),
+            kotlin.math.ceil(bottom),
+        )
 
     /** Linear interpolation of every edge. */
-    fun lerp(other: Rect, t: Double): Rect = Rect(
-        left + (other.left - left) * t,
-        top + (other.top - top) * t,
-        right + (other.right - right) * t,
-        bottom + (other.bottom - bottom) * t,
-    )
+    fun lerp(
+        other: Rect,
+        t: Double,
+    ): Rect =
+        Rect(
+            left + (other.left - left) * t,
+            top + (other.top - top) * t,
+            right + (other.right - right) * t,
+            bottom + (other.bottom - bottom) * t,
+        )
 
     companion object {
         val EMPTY = Rect(0.0, 0.0, 0.0, 0.0)
 
         /** Rect from origin and size. */
-        fun fromSize(origin: Vec2, size: Size2): Rect =
-            Rect(origin.x, origin.y, origin.x + size.width, origin.y + size.height)
+        fun fromSize(
+            origin: Vec2,
+            size: Size2,
+        ): Rect = Rect(origin.x, origin.y, origin.x + size.width, origin.y + size.height)
 
         /** Rect centered at [center] with [size]. */
-        fun centered(center: Vec2, size: Size2): Rect = Rect(
-            center.x - size.width / 2.0, center.y - size.height / 2.0,
-            center.x + size.width / 2.0, center.y + size.height / 2.0,
-        )
+        fun centered(
+            center: Vec2,
+            size: Size2,
+        ): Rect =
+            Rect(
+                center.x - size.width / 2.0,
+                center.y - size.height / 2.0,
+                center.x + size.width / 2.0,
+                center.y + size.height / 2.0,
+            )
 
         /** Bounding rect of [points], [EMPTY] for an empty list. */
         fun bounding(points: List<Vec2>): Rect {
@@ -257,8 +312,10 @@ data class Rect(val left: Double, val top: Double, val right: Double, val bottom
             var r = points[0].x
             var b = points[0].y
             for (p in points) {
-                l = min(l, p.x); t = min(t, p.y)
-                r = max(r, p.x); b = max(b, p.y)
+                l = min(l, p.x)
+                t = min(t, p.y)
+                r = max(r, p.x)
+                b = max(b, p.y)
             }
             return Rect(l, t, r, b)
         }
@@ -273,34 +330,40 @@ data class Rect(val left: Double, val top: Double, val right: Double, val bottom
  * Composition `t1 * t2` applies [t2] first, then [t1] (column-vector convention).
  */
 data class Transform(
-    val a: Double, val b: Double,
-    val c: Double, val d: Double,
-    val e: Double, val f: Double,
+    val a: Double,
+    val b: Double,
+    val c: Double,
+    val d: Double,
+    val e: Double,
+    val f: Double,
 ) {
     /** Maps a point. */
-    fun map(point: Vec2): Vec2 = Vec2(
-        a * point.x + c * point.y + e,
-        b * point.x + d * point.y + f,
-    )
+    fun map(point: Vec2): Vec2 =
+        Vec2(
+            a * point.x + c * point.y + e,
+            b * point.x + d * point.y + f,
+        )
 
     /** Maps a direction vector, ignoring translation. */
-    fun mapVector(vector: Vec2): Vec2 = Vec2(
-        a * vector.x + c * vector.y,
-        b * vector.x + d * vector.y,
-    )
+    fun mapVector(vector: Vec2): Vec2 =
+        Vec2(
+            a * vector.x + c * vector.y,
+            b * vector.x + d * vector.y,
+        )
 
     /** Axis-aligned bounds of the mapped rect (exact for affine maps). */
     fun mapRect(rect: Rect): Rect = Rect.bounding(rect.corners().map { map(it) })
 
     /** Composition: result applies [other] first, then this. */
-    operator fun times(other: Transform): Transform = Transform(
-        a = a * other.a + c * other.b,
-        b = b * other.a + d * other.b,
-        c = a * other.c + c * other.d,
-        d = b * other.c + d * other.d,
-        e = a * other.e + c * other.f + e,
-        f = b * other.e + d * other.f + f,
-    )
+    operator fun times(other: Transform): Transform =
+        Transform(
+            a = a * other.a + c * other.b,
+            b = b * other.a + d * other.b,
+            c = a * other.c + c * other.d,
+            d = b * other.c + d * other.d,
+            e = a * other.e + c * other.f + e,
+            f = b * other.e + d * other.f + f,
+        )
 
     /** Determinant of the linear part; 0 means non-invertible. */
     fun determinant(): Double = a * d - b * c
@@ -321,18 +384,23 @@ data class Transform(
     }
 
     /** Inverse transform; throws when singular. */
-    fun inverse(): Transform =
-        inverseOrNull() ?: throw IllegalStateException("singular transform: $this")
+    fun inverse(): Transform = inverseOrNull() ?: throw IllegalStateException("singular transform: $this")
 
     /** True when this is (within epsilon) the identity. */
     fun isIdentity(epsilon: Double = 1e-9): Boolean =
-        abs(a - 1.0) < epsilon && abs(d - 1.0) < epsilon &&
-            abs(b) < epsilon && abs(c) < epsilon && abs(e) < epsilon && abs(f) < epsilon
+        abs(a - 1.0) < epsilon &&
+            abs(d - 1.0) < epsilon &&
+            abs(b) < epsilon &&
+            abs(c) < epsilon &&
+            abs(e) < epsilon &&
+            abs(f) < epsilon
 
     /** True when the linear part is a pure translation. */
     fun isTranslationOnly(epsilon: Double = 1e-9): Boolean =
-        abs(a - 1.0) < epsilon && abs(d - 1.0) < epsilon &&
-            abs(b) < epsilon && abs(c) < epsilon
+        abs(a - 1.0) < epsilon &&
+            abs(d - 1.0) < epsilon &&
+            abs(b) < epsilon &&
+            abs(c) < epsilon
 
     /** Translation component. */
     fun translation(): Vec2 = Vec2(e, f)
@@ -350,11 +418,18 @@ data class Transform(
     fun averageScale(): Double = (scaleX() + scaleY()) / 2.0
 
     /** Component-wise interpolation; only meaningful for similar transforms. */
-    fun lerp(other: Transform, t: Double): Transform = Transform(
-        a + (other.a - a) * t, b + (other.b - b) * t,
-        c + (other.c - c) * t, d + (other.d - d) * t,
-        e + (other.e - e) * t, f + (other.f - f) * t,
-    )
+    fun lerp(
+        other: Transform,
+        t: Double,
+    ): Transform =
+        Transform(
+            a + (other.a - a) * t,
+            b + (other.b - b) * t,
+            c + (other.c - c) * t,
+            d + (other.d - d) * t,
+            e + (other.e - e) * t,
+            f + (other.f - f) * t,
+        )
 
     /** This transform with translation replaced. */
     fun withTranslation(translation: Vec2): Transform = copy(e = translation.x, f = translation.y)
@@ -363,20 +438,28 @@ data class Transform(
         val IDENTITY = Transform(1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
 
         /** Translation by ([dx], [dy]). */
-        fun translate(dx: Double, dy: Double): Transform = Transform(1.0, 0.0, 0.0, 1.0, dx, dy)
+        fun translate(
+            dx: Double,
+            dy: Double,
+        ): Transform = Transform(1.0, 0.0, 0.0, 1.0, dx, dy)
 
         /** Translation by [delta]. */
         fun translate(delta: Vec2): Transform = translate(delta.x, delta.y)
 
         /** Scale about the origin. */
-        fun scale(sx: Double, sy: Double): Transform = Transform(sx, 0.0, 0.0, sy, 0.0, 0.0)
+        fun scale(
+            sx: Double,
+            sy: Double,
+        ): Transform = Transform(sx, 0.0, 0.0, sy, 0.0, 0.0)
 
         /** Uniform scale about the origin. */
         fun scale(factor: Double): Transform = scale(factor, factor)
 
         /** Scale about [pivot]. */
-        fun scaleAbout(factor: Double, pivot: Vec2): Transform =
-            translate(pivot) * scale(factor) * translate(-pivot)
+        fun scaleAbout(
+            factor: Double,
+            pivot: Vec2,
+        ): Transform = translate(pivot) * scale(factor) * translate(-pivot)
 
         /** Rotation about the origin, clockwise for positive angles (y down). */
         fun rotate(radians: Double): Transform {
@@ -386,11 +469,16 @@ data class Transform(
         }
 
         /** Rotation about [pivot]. */
-        fun rotateAbout(radians: Double, pivot: Vec2): Transform =
-            translate(pivot) * rotate(radians) * translate(-pivot)
+        fun rotateAbout(
+            radians: Double,
+            pivot: Vec2,
+        ): Transform = translate(pivot) * rotate(radians) * translate(-pivot)
 
         /** Skew: x' = x + tanX*y, y' = tanY*x + y. */
-        fun skew(tanX: Double, tanY: Double): Transform = Transform(1.0, tanY, tanX, 1.0, 0.0, 0.0)
+        fun skew(
+            tanX: Double,
+            tanY: Double,
+        ): Transform = Transform(1.0, tanY, tanX, 1.0, 0.0, 0.0)
 
         /**
          * TRS composition used by layers: translate(position) * rotate * scale,
@@ -406,12 +494,18 @@ data class Transform(
                 Transform.scale(scale.x, scale.y) * translate(-anchor)
 
         /** Transform mapping [src] rect onto [dst] rect (axis-aligned). */
-        fun rectToRect(src: Rect, dst: Rect): Transform {
+        fun rectToRect(
+            src: Rect,
+            dst: Rect,
+        ): Transform {
             require(!src.isEmpty()) { "empty source rect" }
             val sx = dst.width / src.width
             val sy = dst.height / src.height
             return Transform(
-                sx, 0.0, 0.0, sy,
+                sx,
+                0.0,
+                0.0,
+                sy,
                 dst.left - src.left * sx,
                 dst.top - src.top * sy,
             )
@@ -423,7 +517,11 @@ data class Transform(
 fun clamp01(value: Double): Double = value.coerceIn(0.0, 1.0)
 
 /** Linear interpolation between [from] and [to]. */
-fun lerpDouble(from: Double, to: Double, t: Double): Double = from + (to - from) * t
+fun lerpDouble(
+    from: Double,
+    to: Double,
+    t: Double,
+): Double = from + (to - from) * t
 
 /** Smoothstep easing on [0, 1], clamped outside. */
 fun smoothstep(t: Double): Double {
@@ -438,7 +536,10 @@ fun degreesToRadians(degrees: Double): Double = degrees * kotlin.math.PI / 180.0
 fun radiansToDegrees(radians: Double): Double = radians * 180.0 / kotlin.math.PI
 
 /** Shortest signed angular difference from [from] to [to], in (-PI, PI]. */
-fun angleDelta(from: Double, to: Double): Double {
+fun angleDelta(
+    from: Double,
+    to: Double,
+): Double {
     var diff = (to - from) % (2.0 * kotlin.math.PI)
     if (diff > kotlin.math.PI) diff -= 2.0 * kotlin.math.PI
     if (diff <= -kotlin.math.PI) diff += 2.0 * kotlin.math.PI
@@ -446,10 +547,18 @@ fun angleDelta(from: Double, to: Double): Double {
 }
 
 /** Interpolates angles along the shortest arc. */
-fun lerpAngle(from: Double, to: Double, t: Double): Double = from + angleDelta(from, to) * t
+fun lerpAngle(
+    from: Double,
+    to: Double,
+    t: Double,
+): Double = from + angleDelta(from, to) * t
 
 /** Distance from [point] to the segment [a]-[b]. */
-fun distanceToSegment(point: Vec2, a: Vec2, b: Vec2): Double {
+fun distanceToSegment(
+    point: Vec2,
+    a: Vec2,
+    b: Vec2,
+): Double {
     val ab = b - a
     val lenSq = ab.lengthSquared()
     if (lenSq == 0.0) return point.distanceTo(a)
@@ -469,7 +578,10 @@ fun polygonSignedArea(points: List<Vec2>): Double {
 }
 
 /** Perimeter of a polyline; closes the loop when [closed]. */
-fun polylineLength(points: List<Vec2>, closed: Boolean): Double {
+fun polylineLength(
+    points: List<Vec2>,
+    closed: Boolean,
+): Double {
     if (points.size < 2) return 0.0
     var total = 0.0
     for (i in 0 until points.size - 1) total += points[i].distanceTo(points[i + 1])

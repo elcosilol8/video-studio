@@ -6,12 +6,14 @@ package com.rotalex.videostudio.core.engine.collab
  * Unknown operators are reported, never silently treated as text.
  */
 
-data class ParsedQuery(val query: ThreadQuery, val errors: List<String>) {
+data class ParsedQuery(
+    val query: ThreadQuery,
+    val errors: List<String>,
+) {
     val isValid: Boolean get() = errors.isEmpty()
 }
 
 object QueryParser {
-
     fun parse(input: String): ParsedQuery {
         val errors = mutableListOf<String>()
         val textTerms = mutableListOf<String>()
@@ -37,42 +39,67 @@ object QueryParser {
                     when (key.lowercase()) {
                         "tag" -> tagsAny = tagsAny + value.lowercase()
                         "status" -> {
-                            val parsed = ThreadStatus.entries
-                                .firstOrNull { it.name.equals(value, ignoreCase = true) }
-                            if (parsed == null) errors.add("unknown status '$value'")
-                            else statuses = statuses + parsed
+                            val parsed =
+                                ThreadStatus.entries
+                                    .firstOrNull { it.name.equals(value, ignoreCase = true) }
+                            if (parsed == null) {
+                                errors.add("unknown status '$value'")
+                            } else {
+                                statuses = statuses + parsed
+                            }
                         }
                         "kind" -> {
-                            val parsed = CommentKind.entries
-                                .firstOrNull { it.name.equals(value, ignoreCase = true) }
-                            if (parsed == null) errors.add("unknown kind '$value'")
-                            else kinds = kinds + parsed
+                            val parsed =
+                                CommentKind.entries
+                                    .firstOrNull { it.name.equals(value, ignoreCase = true) }
+                            if (parsed == null) {
+                                errors.add("unknown kind '$value'")
+                            } else {
+                                kinds = kinds + parsed
+                            }
                         }
                         "priority" -> {
                             val parsed = Priority.parse(value)
-                            if (parsed == null) errors.add("unknown priority '$value'")
-                            else priorities = priorities + parsed
-                        }
-                        "assignee" -> assignee = if (value == "none") null
-                            else runCatching { UserId(value) }.getOrElse {
-                                errors.add("invalid assignee '$value'"); null
+                            if (parsed == null) {
+                                errors.add("unknown priority '$value'")
+                            } else {
+                                priorities = priorities + parsed
                             }
-                        "author" -> author = runCatching { UserId(value) }.getOrElse {
-                            errors.add("invalid author '$value'"); null
                         }
-                        "is" -> when (value.lowercase()) {
-                            "open", "unresolved" -> unresolvedOnly = true
-                            "orphaned" -> orphanedOnly = true
-                            "resolved" -> statuses = statuses + ThreadStatus.RESOLVED
-                            "blocker" -> kinds = kinds + CommentKind.BLOCKER
-                            else -> errors.add("unknown is: filter '$value'")
-                        }
+                        "assignee" ->
+                            assignee =
+                                if (value == "none") {
+                                    null
+                                } else {
+                                    runCatching { UserId(value) }.getOrElse {
+                                        errors.add("invalid assignee '$value'")
+                                        null
+                                    }
+                                }
+                        "author" ->
+                            author =
+                                runCatching { UserId(value) }.getOrElse {
+                                    errors.add("invalid author '$value'")
+                                    null
+                                }
+                        "is" ->
+                            when (value.lowercase()) {
+                                "open", "unresolved" -> unresolvedOnly = true
+                                "orphaned" -> orphanedOnly = true
+                                "resolved" -> statuses = statuses + ThreadStatus.RESOLVED
+                                "blocker" -> kinds = kinds + CommentKind.BLOCKER
+                                else -> errors.add("unknown is: filter '$value'")
+                            }
                         "sort" -> {
-                            val parsed = ThreadSort.entries.firstOrNull {
-                                it.name.equals(value.replace('-', '_'), ignoreCase = true)
+                            val parsed =
+                                ThreadSort.entries.firstOrNull {
+                                    it.name.equals(value.replace('-', '_'), ignoreCase = true)
+                                }
+                            if (parsed == null) {
+                                errors.add("unknown sort '$value'")
+                            } else {
+                                sort = parsed
                             }
-                            if (parsed == null) errors.add("unknown sort '$value'")
-                            else sort = parsed
                         }
                         else -> errors.add("unknown operator '$key:'")
                     }
@@ -84,12 +111,18 @@ object QueryParser {
         return ParsedQuery(
             ThreadQuery(
                 text = textTerms.joinToString(" "),
-                statuses = statuses, kinds = kinds, priorities = priorities,
-                assigneeId = assignee, authorId = author, mentionedUserId = mentioned,
-                tagsAny = tagsAny, unresolvedOnly = unresolvedOnly,
-                orphanedOnly = orphanedOnly, sort = sort
+                statuses = statuses,
+                kinds = kinds,
+                priorities = priorities,
+                assigneeId = assignee,
+                authorId = author,
+                mentionedUserId = mentioned,
+                tagsAny = tagsAny,
+                unresolvedOnly = unresolvedOnly,
+                orphanedOnly = orphanedOnly,
+                sort = sort,
             ),
-            errors
+            errors,
         )
     }
 
@@ -102,7 +135,10 @@ object QueryParser {
             when {
                 c == '"' -> inQuotes = !inQuotes
                 c.isWhitespace() && !inQuotes -> {
-                    if (current.isNotEmpty()) { tokens.add(current.toString()); current.clear() }
+                    if (current.isNotEmpty()) {
+                        tokens.add(current.toString())
+                        current.clear()
+                    }
                 }
                 else -> current.append(c)
             }
@@ -112,18 +148,20 @@ object QueryParser {
     }
 
     /** Renders a query back to DSL (round-trip for saved searches). */
-    fun render(query: ThreadQuery): String = buildList {
-        if (query.text.isNotBlank()) add(query.text)
-        query.statuses.sortedBy { it.name }.forEach { add("status:${it.name.lowercase()}") }
-        query.kinds.sortedBy { it.name }.forEach { add("kind:${it.name.lowercase()}") }
-        query.priorities.sortedBy { it.name }.forEach { add("priority:${it.name.lowercase()}") }
-        query.assigneeId?.let { add("assignee:${it.value}") }
-        query.authorId?.let { add("author:${it.value}") }
-        query.mentionedUserId?.let { add("@${it.value}") }
-        query.tagsAny.sorted().forEach { add("#$it") }
-        if (query.unresolvedOnly) add("is:open")
-        if (query.orphanedOnly) add("is:orphaned")
-        if (query.sort != ThreadSort.RELEVANCE)
-            add("sort:${query.sort.name.lowercase().replace('_', '-')}")
-    }.joinToString(" ")
+    fun render(query: ThreadQuery): String =
+        buildList {
+            if (query.text.isNotBlank()) add(query.text)
+            query.statuses.sortedBy { it.name }.forEach { add("status:${it.name.lowercase()}") }
+            query.kinds.sortedBy { it.name }.forEach { add("kind:${it.name.lowercase()}") }
+            query.priorities.sortedBy { it.name }.forEach { add("priority:${it.name.lowercase()}") }
+            query.assigneeId?.let { add("assignee:${it.value}") }
+            query.authorId?.let { add("author:${it.value}") }
+            query.mentionedUserId?.let { add("@${it.value}") }
+            query.tagsAny.sorted().forEach { add("#$it") }
+            if (query.unresolvedOnly) add("is:open")
+            if (query.orphanedOnly) add("is:orphaned")
+            if (query.sort != ThreadSort.RELEVANCE) {
+                add("sort:${query.sort.name.lowercase().replace('_', '-')}")
+            }
+        }.joinToString(" ")
 }

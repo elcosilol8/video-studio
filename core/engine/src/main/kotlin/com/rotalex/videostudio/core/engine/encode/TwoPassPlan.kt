@@ -11,8 +11,10 @@ package com.rotalex.videostudio.core.engine.encode
 public enum class SizeStrategy {
     /** Plain CRF: quality-targeted, size floats. */
     CRF_ONLY,
+
     /** CRF with VBV ceiling: quality-targeted, peaks capped. */
     CRF_WITH_VBV_CAP,
+
     /** Two-pass bitrate: size-targeted, quality floats. */
     TWO_PASS_BITRATE,
 }
@@ -31,6 +33,7 @@ public data class SizeConstraint(
         require(audioBitsPerSecond >= 0L) { "audioBitsPerSecond must not be negative" }
         require(containerOverheadFraction in 0.0..0.2) { "overhead fraction out of range" }
     }
+
     /** Bytes available for video after audio and container overhead. */
     public val videoByteBudget: Long
         get() {
@@ -38,6 +41,7 @@ public data class SizeConstraint(
             val audioBytes = audioBitsPerSecond * durationSeconds / 8.0
             return (usable - audioBytes).toLong()
         }
+
     /** Video bitrate that exactly fills the budget. */
     public val targetVideoBitsPerSecond: Long
         get() = (videoByteBudget * 8.0 / durationSeconds).toLong()
@@ -58,8 +62,12 @@ public data class TwoPassPlan(
             profile.ffmpegArguments() +
             listOf("-pass", "1", "-passlogfile", passLogName, "-an", "-f", "null", "-")
     }
+
     /** ffmpeg arguments for pass 2 (final encode) as data. */
-    public fun secondPassArguments(inputName: String, outputName: String): List<String> {
+    public fun secondPassArguments(
+        inputName: String,
+        outputName: String,
+    ): List<String> {
         require(strategy == SizeStrategy.TWO_PASS_BITRATE) { "second pass only for two-pass plans" }
         return listOf("ffmpeg", "-hide_banner", "-nostdin", "-y", "-i", inputName) +
             profile.ffmpegArguments() +
@@ -82,40 +90,55 @@ public object TwoPassPlanner {
         require(constraint.videoByteBudget > 0L) { "audio alone exceeds the size limit" }
         val target = constraint.targetVideoBitsPerSecond
         return when {
-            constraint.hardLimit -> TwoPassPlan(
-                strategy = SizeStrategy.TWO_PASS_BITRATE,
-                profile = baseProfile.copy(rateControl = RateControl.Bitrate(
-                    bitsPerSecond = target,
-                    maxBitsPerSecond = (target * 1.5).toLong(),
-                    bufferBits = target * 2L,
-                )),
-                targetVideoBitsPerSecond = target,
-                estimatedFileBytes = constraint.maxFileBytes,
-                passLogName = "ffmpeg2pass",
-            )
-            crfEstimatedFileBytes > constraint.maxFileBytes -> TwoPassPlan(
-                strategy = SizeStrategy.CRF_WITH_VBV_CAP,
-                profile = baseProfile.copy(rateControl = RateControl.Bitrate(
-                    bitsPerSecond = target,
-                    maxBitsPerSecond = (target * 1.25).toLong(),
-                    bufferBits = target,
-                )),
-                targetVideoBitsPerSecond = target,
-                estimatedFileBytes = constraint.maxFileBytes,
-                passLogName = "",
-            )
-            else -> TwoPassPlan(
-                strategy = SizeStrategy.CRF_ONLY,
-                profile = baseProfile,
-                targetVideoBitsPerSecond = target,
-                estimatedFileBytes = crfEstimatedFileBytes,
-                passLogName = "",
-            )
+            constraint.hardLimit ->
+                TwoPassPlan(
+                    strategy = SizeStrategy.TWO_PASS_BITRATE,
+                    profile =
+                        baseProfile.copy(
+                            rateControl =
+                                RateControl.Bitrate(
+                                    bitsPerSecond = target,
+                                    maxBitsPerSecond = (target * 1.5).toLong(),
+                                    bufferBits = target * 2L,
+                                ),
+                        ),
+                    targetVideoBitsPerSecond = target,
+                    estimatedFileBytes = constraint.maxFileBytes,
+                    passLogName = "ffmpeg2pass",
+                )
+            crfEstimatedFileBytes > constraint.maxFileBytes ->
+                TwoPassPlan(
+                    strategy = SizeStrategy.CRF_WITH_VBV_CAP,
+                    profile =
+                        baseProfile.copy(
+                            rateControl =
+                                RateControl.Bitrate(
+                                    bitsPerSecond = target,
+                                    maxBitsPerSecond = (target * 1.25).toLong(),
+                                    bufferBits = target,
+                                ),
+                        ),
+                    targetVideoBitsPerSecond = target,
+                    estimatedFileBytes = constraint.maxFileBytes,
+                    passLogName = "",
+                )
+            else ->
+                TwoPassPlan(
+                    strategy = SizeStrategy.CRF_ONLY,
+                    profile = baseProfile,
+                    targetVideoBitsPerSecond = target,
+                    estimatedFileBytes = crfEstimatedFileBytes,
+                    passLogName = "",
+                )
         }
     }
 
     /** Minimum duration a size limit can hold at a quality bitrate floor. */
-    public fun maxDurationSeconds(maxFileBytes: Long, minVideoBitsPerSecond: Long, audioBitsPerSecond: Long): Double {
+    public fun maxDurationSeconds(
+        maxFileBytes: Long,
+        minVideoBitsPerSecond: Long,
+        audioBitsPerSecond: Long,
+    ): Double {
         require(maxFileBytes > 0L && minVideoBitsPerSecond > 0L && audioBitsPerSecond >= 0L) { "bad inputs" }
         return maxFileBytes * 8.0 / (minVideoBitsPerSecond + audioBitsPerSecond)
     }

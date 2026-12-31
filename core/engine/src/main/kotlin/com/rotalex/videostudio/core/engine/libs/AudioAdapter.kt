@@ -23,9 +23,15 @@ import kotlin.math.sqrt
  * Jessica's rule. See docs/numero-96.md.
  */
 
-enum class AudioFormat(val mime: String) {
-    WAV("audio/wav"), MP3("audio/mpeg"), FLAC("audio/flac"),
-    OGG_VORBIS("audio/ogg"), OGG_OPUS("audio/opus"), AAC("audio/aac"),
+enum class AudioFormat(
+    val mime: String,
+) {
+    WAV("audio/wav"),
+    MP3("audio/mpeg"),
+    FLAC("audio/flac"),
+    OGG_VORBIS("audio/ogg"),
+    OGG_OPUS("audio/opus"),
+    AAC("audio/aac"),
     UNKNOWN("application/octet-stream"),
 }
 
@@ -56,8 +62,16 @@ class PcmBuffer(
     val frameCount: Int get() = samples.size / channels
     val durationSeconds: Double get() = frameCount.toDouble() / sampleRate
 
-    operator fun get(frame: Int, channel: Int): Float = samples[frame * channels + channel]
-    operator fun set(frame: Int, channel: Int, value: Float) {
+    operator fun get(
+        frame: Int,
+        channel: Int,
+    ): Float = samples[frame * channels + channel]
+
+    operator fun set(
+        frame: Int,
+        channel: Int,
+        value: Float,
+    ) {
         samples[frame * channels + channel] = value.coerceIn(-1f, 1f)
     }
 
@@ -88,10 +102,19 @@ class PcmBuffer(
     }
 
     companion object {
-        fun silence(sampleRate: Int, channels: Int, seconds: Double): PcmBuffer =
-            PcmBuffer(sampleRate, channels, FloatArray((sampleRate * seconds).toInt() * channels))
+        fun silence(
+            sampleRate: Int,
+            channels: Int,
+            seconds: Double,
+        ): PcmBuffer = PcmBuffer(sampleRate, channels, FloatArray((sampleRate * seconds).toInt() * channels))
 
-        fun sine(sampleRate: Int, channels: Int, seconds: Double, frequencyHz: Double, amplitude: Double = 0.5): PcmBuffer {
+        fun sine(
+            sampleRate: Int,
+            channels: Int,
+            seconds: Double,
+            frequencyHz: Double,
+            amplitude: Double = 0.5,
+        ): PcmBuffer {
             val frames = (sampleRate * seconds).toInt()
             val samples = FloatArray(frames * channels)
             for (frame in 0 until frames) {
@@ -125,8 +148,12 @@ object AudioSniffer {
             sampleRate = wav.sampleRate,
             channels = wav.channels,
             bitDepth = wav.bitsPerSample,
-            durationSeconds = if (wav.sampleRate == 0) 0.0
-            else wav.dataBytes.toDouble() / (wav.sampleRate * wav.channels * (wav.bitsPerSample / 8).coerceAtLeast(1)),
+            durationSeconds =
+                if (wav.sampleRate == 0) {
+                    0.0
+                } else {
+                    wav.dataBytes.toDouble() / (wav.sampleRate * wav.channels * (wav.bitsPerSample / 8).coerceAtLeast(1))
+                },
             byteSize = bytes.size,
         )
     }
@@ -186,7 +213,10 @@ object AudioSniffer {
                 AudioInfo(
                     AudioFormat.OGG_OPUS,
                     if (sampleRate == 0) 48_000 else sampleRate,
-                    channels, 16, 0.0, byteSize = bytes.size,
+                    channels,
+                    16,
+                    0.0,
+                    byteSize = bytes.size,
                 )
             }
             else -> libFail(LibError.Unsupported("Ogg codec not Vorbis/Opus", "ogg"))
@@ -195,12 +225,13 @@ object AudioSniffer {
 
     private fun isMp3(bytes: ByteArray): Boolean {
         if (bytes.size >= 3 && bytes.decodeToString(0, 3) == "ID3") return true
-        return bytes.size >= 2 && bytes[0] == 0xFF.toByte() && (bytes[1].toInt() and 0xE0) == 0xE0 &&
+        return bytes.size >= 2 &&
+            bytes[0] == 0xFF.toByte() &&
+            (bytes[1].toInt() and 0xE0) == 0xE0 &&
             ((bytes[1].toInt() ushr 1) and 0x03) == 0x01 // Layer III
     }
 
-    private fun isAdts(bytes: ByteArray): Boolean =
-        bytes.size >= 2 && bytes[0] == 0xFF.toByte() && (bytes[1].toInt() and 0xF6) == 0xF0
+    private fun isAdts(bytes: ByteArray): Boolean = bytes.size >= 2 && bytes[0] == 0xFF.toByte() && (bytes[1].toInt() and 0xF6) == 0xF0
 
     data class Mp3Frame(
         val version: String,
@@ -213,23 +244,28 @@ object AudioSniffer {
 
     private val MP3_BITRATES_V1_L3 = intArrayOf(0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0)
     private val MP3_BITRATES_V2_L3 = intArrayOf(0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0)
-    private val MP3_SAMPLE_RATES = mapOf(
-        "1" to intArrayOf(44100, 48000, 32000),
-        "2" to intArrayOf(22050, 24000, 16000),
-        "2.5" to intArrayOf(11025, 12000, 8000),
-    )
+    private val MP3_SAMPLE_RATES =
+        mapOf(
+            "1" to intArrayOf(44100, 48000, 32000),
+            "2" to intArrayOf(22050, 24000, 16000),
+            "2.5" to intArrayOf(11025, 12000, 8000),
+        )
 
-    fun parseMp3FrameHeader(bytes: ByteArray, offset: Int): Mp3Frame? {
+    fun parseMp3FrameHeader(
+        bytes: ByteArray,
+        offset: Int,
+    ): Mp3Frame? {
         if (offset + 4 > bytes.size) return null
         val header = ByteReader(bytes, offset).u32be()
         if ((header ushr 21) and 0x7FF != 0x7FFL) return null
         val versionBits = ((header ushr 19) and 0x3).toInt()
-        val version = when (versionBits) {
-            3 -> "1"
-            2 -> "2"
-            0 -> "2.5"
-            else -> return null
-        }
+        val version =
+            when (versionBits) {
+                3 -> "1"
+                2 -> "2"
+                0 -> "2.5"
+                else -> return null
+            }
         val layerBits = ((header ushr 17) and 0x3).toInt()
         if (layerBits != 1) return null // Layer III only
         val bitrateIndex = ((header ushr 12) and 0xF).toInt()
@@ -249,8 +285,9 @@ object AudioSniffer {
     private fun parseMp3(bytes: ByteArray): AudioInfo {
         var offset = 0
         if (bytes.size >= 10 && bytes.decodeToString(0, 3) == "ID3") {
-            val size = ((bytes[6].toInt() and 0x7F) shl 21) or ((bytes[7].toInt() and 0x7F) shl 14) or
-                ((bytes[8].toInt() and 0x7F) shl 7) or (bytes[9].toInt() and 0x7F)
+            val size =
+                ((bytes[6].toInt() and 0x7F) shl 21) or ((bytes[7].toInt() and 0x7F) shl 14) or
+                    ((bytes[8].toInt() and 0x7F) shl 7) or (bytes[9].toInt() and 0x7F)
             offset = 10 + size
         }
         var frames = 0
@@ -292,8 +329,9 @@ object AudioSniffer {
             if (samplingIndex >= sampleRates.size) break
             sampleRate = sampleRates[samplingIndex]
             channels = ((bytes[pos + 2].toInt() and 0x1) shl 2) or ((bytes[pos + 3].toInt() ushr 6) and 0x3)
-            val frameLength = ((bytes[pos + 3].toInt() and 0x3) shl 11) or
-                ((bytes[pos + 4].toInt() and 0xFF) shl 3) or ((bytes[pos + 5].toInt() ushr 5) and 0x7)
+            val frameLength =
+                ((bytes[pos + 3].toInt() and 0x3) shl 11) or
+                    ((bytes[pos + 4].toInt() and 0xFF) shl 3) or ((bytes[pos + 5].toInt() ushr 5) and 0x7)
             if (frameLength < 7) break
             frames++
             pos += frameLength
@@ -371,32 +409,37 @@ object WavCodec {
         return WavHeader(format, channels, sampleRate, bitsPerSample, dataOffset, dataBytes)
     }
 
-    fun decode(bytes: ByteArray): LibResult<PcmBuffer> = LibResult.catching {
-        val header = parseHeader(bytes)
-        val bytesPerSample = (header.bitsPerSample / 8).coerceAtLeast(1)
-        val frameBytes = bytesPerSample * header.channels
-        val frames = header.dataBytes / frameBytes
-        val samples = FloatArray(frames * header.channels)
-        val reader = ByteReader(bytes, header.dataOffset)
-        for (i in samples.indices) {
-            samples[i] = when {
-                header.isFloat && header.bitsPerSample == 32 -> reader.f32le().coerceIn(-1f, 1f)
-                header.isFloat && header.bitsPerSample == 64 -> reader.f64le().toFloat().coerceIn(-1f, 1f)
-                header.bitsPerSample == 8 -> ((reader.u8() - 128) / 128.0).toFloat()
-                header.bitsPerSample == 16 -> (reader.i16le() / 32768.0).toFloat()
-                header.bitsPerSample == 24 -> {
-                    val value = reader.u8() or (reader.u8() shl 8) or (reader.u8() shl 16)
-                    val signed = if (value and 0x800000 != 0) value - 0x1000000 else value
-                    (signed / 8388608.0).toFloat()
-                }
-                header.bitsPerSample == 32 -> (reader.i32le() / 2147483648.0).toFloat()
-                else -> libFail(LibError.Unsupported("WAV bits per sample ${header.bitsPerSample}", "wav"))
+    fun decode(bytes: ByteArray): LibResult<PcmBuffer> =
+        LibResult.catching {
+            val header = parseHeader(bytes)
+            val bytesPerSample = (header.bitsPerSample / 8).coerceAtLeast(1)
+            val frameBytes = bytesPerSample * header.channels
+            val frames = header.dataBytes / frameBytes
+            val samples = FloatArray(frames * header.channels)
+            val reader = ByteReader(bytes, header.dataOffset)
+            for (i in samples.indices) {
+                samples[i] =
+                    when {
+                        header.isFloat && header.bitsPerSample == 32 -> reader.f32le().coerceIn(-1f, 1f)
+                        header.isFloat && header.bitsPerSample == 64 -> reader.f64le().toFloat().coerceIn(-1f, 1f)
+                        header.bitsPerSample == 8 -> ((reader.u8() - 128) / 128.0).toFloat()
+                        header.bitsPerSample == 16 -> (reader.i16le() / 32768.0).toFloat()
+                        header.bitsPerSample == 24 -> {
+                            val value = reader.u8() or (reader.u8() shl 8) or (reader.u8() shl 16)
+                            val signed = if (value and 0x800000 != 0) value - 0x1000000 else value
+                            (signed / 8388608.0).toFloat()
+                        }
+                        header.bitsPerSample == 32 -> (reader.i32le() / 2147483648.0).toFloat()
+                        else -> libFail(LibError.Unsupported("WAV bits per sample ${header.bitsPerSample}", "wav"))
+                    }
             }
+            PcmBuffer(header.sampleRate, header.channels, samples)
         }
-        PcmBuffer(header.sampleRate, header.channels, samples)
-    }
 
-    fun encode(pcm: PcmBuffer, bitsPerSample: Int = 16): ByteArray {
+    fun encode(
+        pcm: PcmBuffer,
+        bitsPerSample: Int = 16,
+    ): ByteArray {
         require(bitsPerSample in setOf(8, 16, 24, 32))
         val bytesPerSample = bitsPerSample / 8
         val dataBytes = pcm.samples.size * bytesPerSample
@@ -436,49 +479,81 @@ object WavCodec {
 
 object AudioDsp {
     fun gainDbToLinear(db: Double): Double = 10.0.pow(db / 20.0)
-    fun linearToDb(linear: Double): Double =
-        if (linear <= 0.0) Double.NEGATIVE_INFINITY else 20.0 * log10(linear)
 
-    fun applyGain(pcm: PcmBuffer, gainDb: Double): PcmBuffer {
+    fun linearToDb(linear: Double): Double = if (linear <= 0.0) Double.NEGATIVE_INFINITY else 20.0 * log10(linear)
+
+    fun applyGain(
+        pcm: PcmBuffer,
+        gainDb: Double,
+    ): PcmBuffer {
         val factor = gainDbToLinear(gainDb).toFloat()
-        return PcmBuffer(pcm.sampleRate, pcm.channels, FloatArray(pcm.samples.size) {
-            (pcm.samples[it] * factor).coerceIn(-1f, 1f)
-        })
+        return PcmBuffer(
+            pcm.sampleRate,
+            pcm.channels,
+            FloatArray(pcm.samples.size) {
+                (pcm.samples[it] * factor).coerceIn(-1f, 1f)
+            },
+        )
     }
 
-    fun normalize(pcm: PcmBuffer, targetPeakDb: Double = -1.0): PcmBuffer {
+    fun normalize(
+        pcm: PcmBuffer,
+        targetPeakDb: Double = -1.0,
+    ): PcmBuffer {
         val peak = pcm.peak()
         if (peak <= 0.0) return pcm
         val target = gainDbToLinear(targetPeakDb)
         val factor = (target / peak).toFloat()
-        return PcmBuffer(pcm.sampleRate, pcm.channels, FloatArray(pcm.samples.size) {
-            (pcm.samples[it] * factor).coerceIn(-1f, 1f)
-        })
+        return PcmBuffer(
+            pcm.sampleRate,
+            pcm.channels,
+            FloatArray(pcm.samples.size) {
+                (pcm.samples[it] * factor).coerceIn(-1f, 1f)
+            },
+        )
     }
 
     /** Soft clipping (tanh) for mix buses; deterministic, no overshoot. */
-    fun softClip(pcm: PcmBuffer, driveDb: Double = 0.0): PcmBuffer {
+    fun softClip(
+        pcm: PcmBuffer,
+        driveDb: Double = 0.0,
+    ): PcmBuffer {
         val drive = gainDbToLinear(driveDb)
-        return PcmBuffer(pcm.sampleRate, pcm.channels, FloatArray(pcm.samples.size) {
-            kotlin.math.tanh(pcm.samples[it] * drive).toFloat()
-        })
+        return PcmBuffer(
+            pcm.sampleRate,
+            pcm.channels,
+            FloatArray(pcm.samples.size) {
+                kotlin.math.tanh(pcm.samples[it] * drive).toFloat()
+            },
+        )
     }
 
-    data class MixTrack(val pcm: PcmBuffer, val gainDb: Double = 0.0, val offsetSeconds: Double = 0.0, val pan: Double = 0.0)
+    data class MixTrack(
+        val pcm: PcmBuffer,
+        val gainDb: Double = 0.0,
+        val offsetSeconds: Double = 0.0,
+        val pan: Double = 0.0,
+    )
 
-    fun mix(tracks: List<MixTrack>, sampleRate: Int, channels: Int = 2): PcmBuffer {
+    fun mix(
+        tracks: List<MixTrack>,
+        sampleRate: Int,
+        channels: Int = 2,
+    ): PcmBuffer {
         require(tracks.isNotEmpty())
-        val totalFrames = tracks.maxOf { track ->
-            (track.offsetSeconds * sampleRate).toInt() +
-                (track.pcm.frameCount.toLong() * sampleRate / track.pcm.sampleRate).toInt()
-        }
+        val totalFrames =
+            tracks.maxOf { track ->
+                (track.offsetSeconds * sampleRate).toInt() +
+                    (track.pcm.frameCount.toLong() * sampleRate / track.pcm.sampleRate).toInt()
+            }
         val out = FloatArray(totalFrames * channels)
         for (track in tracks) {
-            val resampled = if (track.pcm.sampleRate != sampleRate) {
-                resample(track.pcm, sampleRate)
-            } else {
-                track.pcm
-            }
+            val resampled =
+                if (track.pcm.sampleRate != sampleRate) {
+                    resample(track.pcm, sampleRate)
+                } else {
+                    track.pcm
+                }
             val gain = gainDbToLinear(track.gainDb)
             val pan = Numeric.clamp(track.pan, -1.0, 1.0)
             val leftGain = gain * cos((pan + 1) * Math.PI / 4)
@@ -489,12 +564,13 @@ object AudioDsp {
                 if (outFrame !in 0 until totalFrames) continue
                 for (channel in 0 until channels) {
                     val sourceChannel = min(channel, resampled.channels - 1)
-                    val channelGain = when {
-                        channels == 1 -> gain
-                        channel == 0 -> leftGain
-                        channel == 1 -> rightGain
-                        else -> gain
-                    }
+                    val channelGain =
+                        when {
+                            channels == 1 -> gain
+                            channel == 0 -> leftGain
+                            channel == 1 -> rightGain
+                            else -> gain
+                        }
                     out[outFrame * channels + channel] +=
                         (resampled[frame, sourceChannel] * channelGain).toFloat()
                 }
@@ -505,7 +581,10 @@ object AudioDsp {
     }
 
     /** Windowed-sinc resampler (Blackman window); exact length, no drift. */
-    fun resample(pcm: PcmBuffer, targetSampleRate: Int): PcmBuffer {
+    fun resample(
+        pcm: PcmBuffer,
+        targetSampleRate: Int,
+    ): PcmBuffer {
         require(targetSampleRate > 0)
         if (targetSampleRate == pcm.sampleRate) return pcm
         val ratio = targetSampleRate.toDouble() / pcm.sampleRate
@@ -524,10 +603,13 @@ object AudioDsp {
                     val distance = (inFrame - center) * cutoff
                     val sinc = if (abs(distance) < 1e-9) 1.0 else sin(Math.PI * distance) / (Math.PI * distance)
                     val windowPosition = (inFrame - center) / halfWidth
-                    val window = if (abs(windowPosition) >= 1.0) 0.0 else {
-                        0.42 - 0.5 * cos(Math.PI * (windowPosition + 1)) +
-                            0.08 * cos(2 * Math.PI * (windowPosition + 1))
-                    }
+                    val window =
+                        if (abs(windowPosition) >= 1.0) {
+                            0.0
+                        } else {
+                            0.42 - 0.5 * cos(Math.PI * (windowPosition + 1)) +
+                                0.08 * cos(2 * Math.PI * (windowPosition + 1))
+                        }
                     val weight = sinc * window
                     sum += pcm[inFrame, channel] * weight
                     weightSum += weight
@@ -541,7 +623,10 @@ object AudioDsp {
 
     enum class FadeCurve { LINEAR, EQUAL_POWER, EXPONENTIAL, S_CURVE }
 
-    fun fadeGain(progress: Double, curve: FadeCurve): Double {
+    fun fadeGain(
+        progress: Double,
+        curve: FadeCurve,
+    ): Double {
         val t = Numeric.clamp01(progress)
         return when (curve) {
             FadeCurve.LINEAR -> t
@@ -579,7 +664,11 @@ object AudioDsp {
         return PcmBuffer(pcm.sampleRate, pcm.channels, out)
     }
 
-    fun trim(pcm: PcmBuffer, startSeconds: Double, endSeconds: Double): PcmBuffer {
+    fun trim(
+        pcm: PcmBuffer,
+        startSeconds: Double,
+        endSeconds: Double,
+    ): PcmBuffer {
         val startFrame = (startSeconds * pcm.sampleRate).toInt().coerceIn(0, pcm.frameCount)
         val endFrame = (endSeconds * pcm.sampleRate).toInt().coerceIn(startFrame, pcm.frameCount)
         val samples = pcm.samples.copyOfRange(startFrame * pcm.channels, endFrame * pcm.channels)
@@ -649,14 +738,15 @@ object AudioDsp {
             val meanSquare = pcm.rms().pow(2) * pcm.channels
             return -0.691 + 10 * log10(max(meanSquare, 1e-12))
         }
-        fun loudness(energies: List<Double>): Double =
-            -0.691 + 10 * log10(max(energies.average(), 1e-12))
+
+        fun loudness(energies: List<Double>): Double = -0.691 + 10 * log10(max(energies.average(), 1e-12))
         val absoluteGated = blockEnergies.filter { -0.691 + 10 * log10(max(it, 1e-12)) > -70.0 }
         if (absoluteGated.isEmpty()) return Double.NEGATIVE_INFINITY
         val ungated = loudness(absoluteGated)
-        val relativeGated = absoluteGated.filter {
-            -0.691 + 10 * log10(max(it, 1e-12)) > ungated - 10.0
-        }
+        val relativeGated =
+            absoluteGated.filter {
+                -0.691 + 10 * log10(max(it, 1e-12)) > ungated - 10.0
+            }
         return loudness(if (relativeGated.isEmpty()) absoluteGated else relativeGated)
     }
 
@@ -671,10 +761,11 @@ object AudioDsp {
                 val y3 = pcm[frame + 2, channel].toDouble()
                 for (step in 1..3) {
                     val t = step / 4.0
-                    val value = 0.5 * (
-                        (2 * y1) + (-y0 + y2) * t +
-                            (2 * y0 - 5 * y1 + 4 * y2 - y3) * t * t +
-                            (-y0 + 3 * y1 - 3 * y2 + y3) * t * t * t
+                    val value =
+                        0.5 * (
+                            (2 * y1) + (-y0 + y2) * t +
+                                (2 * y0 - 5 * y1 + 4 * y2 - y3) * t * t +
+                                (-y0 + 3 * y1 - 3 * y2 + y3) * t * t * t
                         )
                     peak = max(peak, abs(value))
                 }
@@ -684,7 +775,11 @@ object AudioDsp {
     }
 
     /** Gain needed to hit a loudness target without exceeding a true-peak ceiling. */
-    fun loudnessGainDb(pcm: PcmBuffer, targetLufs: Double = -14.0, maxTruePeakDb: Double = -1.0): Double {
+    fun loudnessGainDb(
+        pcm: PcmBuffer,
+        targetLufs: Double = -14.0,
+        maxTruePeakDb: Double = -1.0,
+    ): Double {
         val current = integratedLoudnessLufs(pcm)
         if (current == Double.NEGATIVE_INFINITY) return 0.0
         val wanted = targetLufs - current
@@ -693,7 +788,10 @@ object AudioDsp {
     }
 
     /** Peak/RMS per bucket for waveform rendering. */
-    fun waveformPeaks(pcm: PcmBuffer, buckets: Int): List<Pair<Double, Double>> {
+    fun waveformPeaks(
+        pcm: PcmBuffer,
+        buckets: Int,
+    ): List<Pair<Double, Double>> {
         require(buckets > 0)
         if (pcm.frameCount == 0) return List(buckets) { 0.0 to 0.0 }
         return List(buckets) { bucket ->
@@ -715,13 +813,18 @@ object AudioDsp {
     }
 
     /** Silence ranges (for trimming / chapter detection), in seconds. */
-    fun silenceRanges(pcm: PcmBuffer, thresholdDb: Double = -50.0, minDurationSeconds: Double = 0.3): List<Pair<Double, Double>> {
+    fun silenceRanges(
+        pcm: PcmBuffer,
+        thresholdDb: Double = -50.0,
+        minDurationSeconds: Double = 0.3,
+    ): List<Pair<Double, Double>> {
         val threshold = gainDbToLinear(thresholdDb)
         val ranges = mutableListOf<Pair<Double, Double>>()
         var silenceStart: Int? = null
         for (frame in 0..pcm.frameCount) {
-            val silent = frame < pcm.frameCount &&
-                (0 until pcm.channels).all { abs(pcm[frame, it].toDouble()) < threshold }
+            val silent =
+                frame < pcm.frameCount &&
+                    (0 until pcm.channels).all { abs(pcm[frame, it].toDouble()) < threshold }
             if (silent && silenceStart == null) silenceStart = frame
             if (!silent && silenceStart != null) {
                 val startSeconds = silenceStart.toDouble() / pcm.sampleRate
@@ -742,7 +845,11 @@ object AudioDsp {
 
 interface AudioDecoder : LibraryAdapter {
     fun probe(bytes: ByteArray): LibResult<AudioInfo>
-    fun decode(bytes: ByteArray, targetSampleRate: Int? = null): LibResult<PcmBuffer>
+
+    fun decode(
+        bytes: ByteArray,
+        targetSampleRate: Int? = null,
+    ): LibResult<PcmBuffer>
 }
 
 /**
@@ -754,43 +861,50 @@ class FakeAudioDecoder : AudioDecoder {
     override val adapterId: String = "audio-fake"
     private var closed = false
 
-    override fun health(): AdapterHealth = AdapterHealth(
-        adapterId,
-        if (closed) AdapterState.CLOSED else AdapterState.DEGRADED,
-        libraryCoordinate = null,
-        detail = "WAV real; compressed formats synthetic PCM (no maintained KMP codec adopted)",
-        capabilities = setOf("probe", "wav-decode", "resample"),
-    )
+    override fun health(): AdapterHealth =
+        AdapterHealth(
+            adapterId,
+            if (closed) AdapterState.CLOSED else AdapterState.DEGRADED,
+            libraryCoordinate = null,
+            detail = "WAV real; compressed formats synthetic PCM (no maintained KMP codec adopted)",
+            capabilities = setOf("probe", "wav-decode", "resample"),
+        )
 
-    override fun close() { closed = true }
+    override fun close() {
+        closed = true
+    }
 
     override fun probe(bytes: ByteArray): LibResult<AudioInfo> {
         if (closed) return LibResult.Err(LibError.NotAvailable("decoder closed"))
         return AudioSniffer.sniff(bytes)
     }
 
-    override fun decode(bytes: ByteArray, targetSampleRate: Int?): LibResult<PcmBuffer> {
+    override fun decode(
+        bytes: ByteArray,
+        targetSampleRate: Int?,
+    ): LibResult<PcmBuffer> {
         if (closed) return LibResult.Err(LibError.NotAvailable("decoder closed"))
         return probe(bytes).flatMap { info ->
-            val decoded = if (info.format == AudioFormat.WAV) {
-                WavCodec.decode(bytes)
-            } else {
-                val duration = if (info.durationSeconds > 0) info.durationSeconds else 1.0
-                if (duration > 3600) {
-                    return@flatMap LibResult.Err(LibError.ResourceLimit("audio seconds", 3600, duration.toLong()))
+            val decoded =
+                if (info.format == AudioFormat.WAV) {
+                    WavCodec.decode(bytes)
+                } else {
+                    val duration = if (info.durationSeconds > 0) info.durationSeconds else 1.0
+                    if (duration > 3600) {
+                        return@flatMap LibResult.Err(LibError.ResourceLimit("audio seconds", 3600, duration.toLong()))
+                    }
+                    val hash = Deterministic.sha256(bytes)
+                    val frequency = 220.0 + (hash[0].toInt() and 0xFF)
+                    LibResult.Ok(
+                        PcmBuffer.sine(
+                            sampleRate = if (info.sampleRate > 0) info.sampleRate else 44_100,
+                            channels = info.channels.coerceIn(1, 2),
+                            seconds = duration,
+                            frequencyHz = frequency,
+                            amplitude = 0.25,
+                        ),
+                    )
                 }
-                val hash = Deterministic.sha256(bytes)
-                val frequency = 220.0 + (hash[0].toInt() and 0xFF)
-                LibResult.Ok(
-                    PcmBuffer.sine(
-                        sampleRate = if (info.sampleRate > 0) info.sampleRate else 44_100,
-                        channels = info.channels.coerceIn(1, 2),
-                        seconds = duration,
-                        frequencyHz = frequency,
-                        amplitude = 0.25,
-                    ),
-                )
-            }
             decoded.map { pcm ->
                 if (targetSampleRate != null && targetSampleRate != pcm.sampleRate) {
                     AudioDsp.resample(pcm, targetSampleRate)

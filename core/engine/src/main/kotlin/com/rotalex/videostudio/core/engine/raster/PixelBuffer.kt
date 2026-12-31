@@ -10,7 +10,11 @@ import kotlin.math.roundToInt
  * Mutable ARGB pixel buffer, row-major, straight alpha.
  * This is the rasterizer's output surface and the image source type.
  */
-class PixelBuffer(val width: Int, val height: Int, val pixels: IntArray = IntArray(width * height)) {
+class PixelBuffer(
+    val width: Int,
+    val height: Int,
+    val pixels: IntArray = IntArray(width * height),
+) {
     init {
         require(width > 0 && height > 0) { "buffer size must be positive: ${width}x$height" }
         require(pixels.size == width * height) {
@@ -25,20 +29,33 @@ class PixelBuffer(val width: Int, val height: Int, val pixels: IntArray = IntArr
     fun bounds(): Rect = Rect(0.0, 0.0, width.toDouble(), height.toDouble())
 
     /** True when (x, y) is inside. */
-    fun inBounds(x: Int, y: Int): Boolean = x in 0 until width && y in 0 until height
+    fun inBounds(
+        x: Int,
+        y: Int,
+    ): Boolean = x in 0 until width && y in 0 until height
 
     /** Pixel at (x, y); throws outside. */
-    operator fun get(x: Int, y: Int): ArgbColor {
+    operator fun get(
+        x: Int,
+        y: Int,
+    ): ArgbColor {
         require(inBounds(x, y)) { "pixel out of bounds: ($x, $y) in ${width}x$height" }
         return ArgbColor(pixels[y * width + x])
     }
 
     /** Pixel at (x, y), or [fallback] outside. */
-    fun getOr(x: Int, y: Int, fallback: ArgbColor = ArgbColor.TRANSPARENT): ArgbColor =
-        if (inBounds(x, y)) ArgbColor(pixels[y * width + x]) else fallback
+    fun getOr(
+        x: Int,
+        y: Int,
+        fallback: ArgbColor = ArgbColor.TRANSPARENT,
+    ): ArgbColor = if (inBounds(x, y)) ArgbColor(pixels[y * width + x]) else fallback
 
     /** Sets a pixel; silently ignores out-of-bounds writes (clip-friendly). */
-    operator fun set(x: Int, y: Int, color: ArgbColor) {
+    operator fun set(
+        x: Int,
+        y: Int,
+        color: ArgbColor,
+    ) {
         if (inBounds(x, y)) pixels[y * width + x] = color.argb
     }
 
@@ -48,7 +65,10 @@ class PixelBuffer(val width: Int, val height: Int, val pixels: IntArray = IntArr
     }
 
     /** Fills an axis-aligned rect, clipped to the buffer. */
-    fun fillRect(rect: Rect, color: ArgbColor) {
+    fun fillRect(
+        rect: Rect,
+        color: ArgbColor,
+    ) {
         val x0 = max(0, kotlin.math.floor(rect.left).toInt())
         val y0 = max(0, kotlin.math.floor(rect.top).toInt())
         val x1 = min(width, kotlin.math.ceil(rect.right).toInt())
@@ -136,7 +156,10 @@ class PixelBuffer(val width: Int, val height: Int, val pixels: IntArray = IntArr
     }
 
     /** Nearest-neighbor scale to a new size. */
-    fun scaledNearest(newWidth: Int, newHeight: Int): PixelBuffer {
+    fun scaledNearest(
+        newWidth: Int,
+        newHeight: Int,
+    ): PixelBuffer {
         require(newWidth > 0 && newHeight > 0) { "invalid scale target" }
         val out = PixelBuffer(newWidth, newHeight)
         for (y in 0 until newHeight) {
@@ -150,7 +173,10 @@ class PixelBuffer(val width: Int, val height: Int, val pixels: IntArray = IntArr
     }
 
     /** Bilinear scale (premultiplied interpolation, no dark fringes). */
-    fun scaledBilinear(newWidth: Int, newHeight: Int): PixelBuffer {
+    fun scaledBilinear(
+        newWidth: Int,
+        newHeight: Int,
+    ): PixelBuffer {
         require(newWidth > 0 && newHeight > 0) { "invalid scale target" }
         val out = PixelBuffer(newWidth, newHeight)
         for (y in 0 until newHeight) {
@@ -174,7 +200,10 @@ class PixelBuffer(val width: Int, val height: Int, val pixels: IntArray = IntArr
         val n = factor * factor
         for (y in 0 until outH) {
             for (x in 0 until outW) {
-                var a = 0.0; var r = 0.0; var g = 0.0; var b = 0.0
+                var a = 0.0
+                var r = 0.0
+                var g = 0.0
+                var b = 0.0
                 var samples = 0
                 for (dy in 0 until factor) {
                     for (dx in 0 until factor) {
@@ -191,12 +220,16 @@ class PixelBuffer(val width: Int, val height: Int, val pixels: IntArray = IntArr
                     }
                 }
                 val divisor = if (samples == 0) n.toDouble() else samples.toDouble()
-                a /= divisor; r /= divisor; g /= divisor; b /= divisor
-                out.pixels[y * outW + x] = if (a <= 0.0) {
-                    0
-                } else {
-                    ArgbColor.fromFloats(r / a, g / a, b / a, a).argb
-                }
+                a /= divisor
+                r /= divisor
+                g /= divisor
+                b /= divisor
+                out.pixels[y * outW + x] =
+                    if (a <= 0.0) {
+                        0
+                    } else {
+                        ArgbColor.fromFloats(r / a, g / a, b / a, a).argb
+                    }
             }
         }
         return out
@@ -205,6 +238,7 @@ class PixelBuffer(val width: Int, val height: Int, val pixels: IntArray = IntArr
     /** FNV-1a 64-bit checksum over dimensions and pixels. */
     fun checksum(): Long {
         var hash = -3750763034362895579L // FNV offset basis
+
         fun mix(value: Int) {
             for (shift in 0..24 step 8) {
                 hash = hash xor ((value ushr shift) and 0xFF).toLong()
@@ -218,31 +252,44 @@ class PixelBuffer(val width: Int, val height: Int, val pixels: IntArray = IntArr
     }
 
     /** True when size and every pixel match. */
-    fun contentEquals(other: PixelBuffer): Boolean =
-        width == other.width && height == other.height && pixels.contentEquals(other.pixels)
+    fun contentEquals(other: PixelBuffer): Boolean = width == other.width && height == other.height && pixels.contentEquals(other.pixels)
 
     /** Average color in premultiplied space, returned straight. */
     fun averageColor(): ArgbColor {
-        var a = 0.0; var r = 0.0; var g = 0.0; var b = 0.0
+        var a = 0.0
+        var r = 0.0
+        var g = 0.0
+        var b = 0.0
         for (p in pixels) {
             val c = ArgbColor(p)
             val af = c.alphaF()
-            a += af; r += c.redF() * af; g += c.greenF() * af; b += c.blueF() * af
+            a += af
+            r += c.redF() * af
+            g += c.greenF() * af
+            b += c.blueF() * af
         }
         val n = pixelCount.toDouble()
-        a /= n; r /= n; g /= n; b /= n
+        a /= n
+        r /= n
+        g /= n
+        b /= n
         if (a <= 0.0) return ArgbColor.TRANSPARENT
         return ArgbColor.fromFloats(r / a, g / a, b / a, a)
     }
 
     /** Bounds of pixels with alpha > [alphaThreshold], or null when none. */
     fun contentBounds(alphaThreshold: Int = 0): Rect? {
-        var l = width; var t = height; var r = -1; var b = -1
+        var l = width
+        var t = height
+        var r = -1
+        var b = -1
         for (y in 0 until height) {
             for (x in 0 until width) {
                 if (((pixels[y * width + x] ushr 24) and 0xFF) > alphaThreshold) {
-                    l = min(l, x); t = min(t, y)
-                    r = max(r, x); b = max(b, y)
+                    l = min(l, x)
+                    t = min(t, y)
+                    r = max(r, x)
+                    b = max(b, y)
                 }
             }
         }
@@ -325,7 +372,11 @@ class PixelBuffer(val width: Int, val height: Int, val pixels: IntArray = IntArr
 
     companion object {
         /** Buffer filled with [color]. */
-        fun filled(width: Int, height: Int, color: ArgbColor): PixelBuffer {
+        fun filled(
+            width: Int,
+            height: Int,
+            color: ArgbColor,
+        ): PixelBuffer {
             val buffer = PixelBuffer(width, height)
             buffer.fill(color)
             return buffer
@@ -351,7 +402,12 @@ class PixelBuffer(val width: Int, val height: Int, val pixels: IntArray = IntArr
         }
 
         /** Horizontal two-color gradient buffer. */
-        fun horizontalGradient(width: Int, height: Int, from: ArgbColor, to: ArgbColor): PixelBuffer {
+        fun horizontalGradient(
+            width: Int,
+            height: Int,
+            from: ArgbColor,
+            to: ArgbColor,
+        ): PixelBuffer {
             val out = PixelBuffer(width, height)
             for (x in 0 until width) {
                 val t = if (width == 1) 0.0 else x.toDouble() / (width - 1)
@@ -373,8 +429,7 @@ data class BufferDiff(
     val psnrDb: Double,
 ) {
     /** Fraction of pixels that differ at all. */
-    fun differingFraction(): Double =
-        if (totalPixels == 0) 0.0 else differingPixels.toDouble() / totalPixels
+    fun differingFraction(): Double = if (totalPixels == 0) 0.0 else differingPixels.toDouble() / totalPixels
 
     /** True when buffers are pixel-identical. */
     fun isIdentical(): Boolean = differingPixels == 0
@@ -384,18 +439,28 @@ data class BufferDiff(
 }
 
 /** Alpha-only mask, values 0.0..1.0, row-major. */
-class AlphaMask(val width: Int, val height: Int, val values: FloatArray = FloatArray(width * height)) {
+class AlphaMask(
+    val width: Int,
+    val height: Int,
+    val values: FloatArray = FloatArray(width * height),
+) {
     init {
         require(width > 0 && height > 0) { "mask size must be positive" }
         require(values.size == width * height) { "mask array size mismatch" }
     }
 
     /** Mask value at (x, y), 0 outside. */
-    operator fun get(x: Int, y: Int): Double =
-        if (x in 0 until width && y in 0 until height) values[y * width + x].toDouble() else 0.0
+    operator fun get(
+        x: Int,
+        y: Int,
+    ): Double = if (x in 0 until width && y in 0 until height) values[y * width + x].toDouble() else 0.0
 
     /** Sets a mask value (clamped), ignoring out-of-bounds. */
-    operator fun set(x: Int, y: Int, value: Double) {
+    operator fun set(
+        x: Int,
+        y: Int,
+        value: Double,
+    ) {
         if (x in 0 until width && y in 0 until height) {
             values[y * width + x] = clamp01(value).toFloat()
         }

@@ -39,27 +39,32 @@ public fun filterAssets(
     onlyFavorites: Boolean = false,
 ): List<AssetSummary> {
     var result = assets
-    result = when (kind) {
-        AssetKindFilter.ALL -> result
-        AssetKindFilter.VIDEO -> result.filter { it.kind == MediaKind.VIDEO }
-        AssetKindFilter.AUDIO -> result.filter { it.kind == MediaKind.AUDIO }
-        AssetKindFilter.IMAGE -> result.filter { it.kind == MediaKind.IMAGE }
-        AssetKindFilter.FONT -> result.filter { it.kind == MediaKind.FONT }
-        AssetKindFilter.TEMPLATE -> result.filter { it.tags.contains("template") }
-    }
+    result =
+        when (kind) {
+            AssetKindFilter.ALL -> result
+            AssetKindFilter.VIDEO -> result.filter { it.kind == MediaKind.VIDEO }
+            AssetKindFilter.AUDIO -> result.filter { it.kind == MediaKind.AUDIO }
+            AssetKindFilter.IMAGE -> result.filter { it.kind == MediaKind.IMAGE }
+            AssetKindFilter.FONT -> result.filter { it.kind == MediaKind.FONT }
+            AssetKindFilter.TEMPLATE -> result.filter { it.tags.contains("template") }
+        }
     if (onlyDownloaded) result = result.filter { it.isDownloaded }
     if (onlyFavorites) result = result.filter { it.favorite }
     val needle = query.trim().lowercase()
     if (needle.isNotEmpty()) {
-        result = result.filter { asset ->
-            asset.name.lowercase().contains(needle) ||
-                asset.tags.any { it.lowercase().contains(needle) }
-        }
+        result =
+            result.filter { asset ->
+                asset.name.lowercase().contains(needle) ||
+                    asset.tags.any { it.lowercase().contains(needle) }
+            }
     }
     return result
 }
 
-public fun sortAssets(assets: List<AssetSummary>, sort: AssetSort): List<AssetSummary> =
+public fun sortAssets(
+    assets: List<AssetSummary>,
+    sort: AssetSort,
+): List<AssetSummary> =
     when (sort) {
         AssetSort.RECENT -> assets.sortedByDescending { it.createdAtMs }
         AssetSort.NAME -> assets.sortedBy { it.name.lowercase() }
@@ -75,13 +80,14 @@ public data class AssetCollection(
     public val assetIds: List<AssetId> = emptyList(),
     public val createdAtMs: EpochMs = 0,
 ) {
-    public fun add(assetId: AssetId): AssetCollection =
-        if (assetId in assetIds) this else copy(assetIds = assetIds + assetId)
+    public fun add(assetId: AssetId): AssetCollection = if (assetId in assetIds) this else copy(assetIds = assetIds + assetId)
 
-    public fun remove(assetId: AssetId): AssetCollection =
-        copy(assetIds = assetIds - assetId)
+    public fun remove(assetId: AssetId): AssetCollection = copy(assetIds = assetIds - assetId)
 
-    public fun reorder(fromIndex: Int, toIndex: Int): AssetCollection {
+    public fun reorder(
+        fromIndex: Int,
+        toIndex: Int,
+    ): AssetCollection {
         if (fromIndex !in assetIds.indices || toIndex !in assetIds.indices) return this
         val mutable = assetIds.toMutableList()
         val moved = mutable.removeAt(fromIndex)
@@ -98,34 +104,43 @@ public data class AssetUsage(
 ) {
     public val isUsed: Boolean get() = projectIds.isNotEmpty()
     public val summary: String
-        get() = when {
-            !isUsed -> "Not used in any project"
-            projectIds.size == 1 -> "Used in 1 project"
-            else -> "Used in ${projectIds.size} projects"
-        }
+        get() =
+            when {
+                !isUsed -> "Not used in any project"
+                projectIds.size == 1 -> "Used in 1 project"
+                else -> "Used in ${projectIds.size} projects"
+            }
 }
 
 public sealed interface AssetDeleteDecision {
     public data object SafeToDelete : AssetDeleteDecision
-    public data class WarnInUse(public val usage: AssetUsage) : AssetDeleteDecision
-    public data class Blocked(public val reason: String) : AssetDeleteDecision
+
+    public data class WarnInUse(
+        public val usage: AssetUsage,
+    ) : AssetDeleteDecision
+
+    public data class Blocked(
+        public val reason: String,
+    ) : AssetDeleteDecision
 }
 
 public fun assetDeleteDecision(
     asset: AssetSummary,
     usage: AssetUsage,
     role: AccountRole,
-): AssetDeleteDecision = when {
-    !role.canEdit() -> AssetDeleteDecision.Blocked("Viewers cannot delete assets")
-    asset.syncState == EntitySyncState.PENDING_UPLOAD ->
-        AssetDeleteDecision.Blocked("Asset is still uploading")
-    usage.isUsed -> AssetDeleteDecision.WarnInUse(usage)
-    else -> AssetDeleteDecision.SafeToDelete
-}
+): AssetDeleteDecision =
+    when {
+        !role.canEdit() -> AssetDeleteDecision.Blocked("Viewers cannot delete assets")
+        asset.syncState == EntitySyncState.PENDING_UPLOAD ->
+            AssetDeleteDecision.Blocked("Asset is still uploading")
+        usage.isUsed -> AssetDeleteDecision.WarnInUse(usage)
+        else -> AssetDeleteDecision.SafeToDelete
+    }
 
 /** Library storage breakdown by kind, for the storage screen. */
 public fun assetBytesByKind(assets: List<AssetSummary>): Map<MediaKind, Long> =
-    assets.groupBy { it.kind }
+    assets
+        .groupBy { it.kind }
         .mapValues { (_, list) -> list.sumOf { it.sizeBytes } }
 
 /**
@@ -145,11 +160,12 @@ public fun assetFetchDecision(
     if (!neededForEditing) return AssetFetch.THUMBNAIL_ONLY
     return when (networkDecision(connectivity, prefs, NetworkWorkKind.ASSET_DOWNLOAD)) {
         NetworkDecision.Allowed -> AssetFetch.ORIGINAL
-        else -> if (asset.sizeBytes <= 5 * Bytes.MB) {
-            AssetFetch.ORIGINAL
-        } else {
-            AssetFetch.DEFER
-        }
+        else ->
+            if (asset.sizeBytes <= 5 * Bytes.MB) {
+                AssetFetch.ORIGINAL
+            } else {
+                AssetFetch.DEFER
+            }
     }
 }
 

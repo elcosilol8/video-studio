@@ -7,7 +7,9 @@ package com.rotalex.videostudio.core.engine.design
  */
 
 /** Severity ladder for scoring; P0 blocks delivery, P3 is a nit. */
-public enum class Severity(public val penaltyPoints: Int) {
+public enum class Severity(
+    public val penaltyPoints: Int,
+) {
     P0(40),
     P1(15),
     P2(5),
@@ -45,8 +47,7 @@ public enum class RuleId(
 
     public companion object {
         /** Looks a rule up by its stable code (`D-07`); null for unknown codes. */
-        public fun fromCode(code: String): RuleId? =
-            entries.firstOrNull { it.code.equals(code.trim(), ignoreCase = true) }
+        public fun fromCode(code: String): RuleId? = entries.firstOrNull { it.code.equals(code.trim(), ignoreCase = true) }
 
         public val DECLARED: List<RuleId> = entries.filter { !it.measured }
         public val MEASURED: List<RuleId> = entries.filter { it.measured }
@@ -82,11 +83,12 @@ public data class Finding(
     public val isAdvisory: Boolean get() = status == FindingStatus.WARN
 
     /** Location label for human reports: `scene/element`, `scene`, or `video`. */
-    public fun location(): String = when {
-        sceneId != null && elementId != null -> "$sceneId/$elementId"
-        sceneId != null -> sceneId
-        else -> "video"
-    }
+    public fun location(): String =
+        when {
+            sceneId != null && elementId != null -> "$sceneId/$elementId"
+            sceneId != null -> sceneId
+            else -> "video"
+        }
 }
 
 /**
@@ -103,12 +105,13 @@ public data class RuleResult(
     public val activeFindings: List<Finding>
         get() = findings.filter { it.status != FindingStatus.WAIVED }
 
-    public fun detailSummary(): String = when (status) {
-        FindingStatus.PASS -> "ok"
-        FindingStatus.SKIP -> "not checked"
-        FindingStatus.WAIVED -> "${findings.size} waived"
-        else -> activeFindings.joinToString("; ") { "${it.location()}: ${it.detail}" }
-    }
+    public fun detailSummary(): String =
+        when (status) {
+            FindingStatus.PASS -> "ok"
+            FindingStatus.SKIP -> "not checked"
+            FindingStatus.WAIVED -> "${findings.size} waived"
+            else -> activeFindings.joinToString("; ") { "${it.location()}: ${it.detail}" }
+        }
 }
 
 /**
@@ -151,24 +154,28 @@ public data class DesignThresholds(
  * Fonts that read as "no decision was made" when they show up as the display
  * face without a reason in DESIGN.md (rule D-06). Body use is fine.
  */
-public val DEFAULT_LOOKING_FONTS: Set<String> = setOf(
-    "inter",
-    "roboto",
-    "arial",
-    "helvetica",
-    "open sans",
-    "system-ui",
-    "sans-serif",
-    "default",
-)
+public val DEFAULT_LOOKING_FONTS: Set<String> =
+    setOf(
+        "inter",
+        "roboto",
+        "arial",
+        "helvetica",
+        "open sans",
+        "system-ui",
+        "sans-serif",
+        "default",
+    )
 
 /** Normalizes a font family name for comparison: lowercase, trimmed, unquoted. */
 public fun normalizeFontName(name: String): String =
-    name.trim().trim('"', '\'').lowercase().replace(Regex("\\s+"), " ")
+    name
+        .trim()
+        .trim('"', '\'')
+        .lowercase()
+        .replace(Regex("\\s+"), " ")
 
 /** True when [fontFamily] is a default-looking face per [DEFAULT_LOOKING_FONTS]. */
-public fun isDefaultLookingFont(fontFamily: String): Boolean =
-    normalizeFontName(fontFamily) in DEFAULT_LOOKING_FONTS
+public fun isDefaultLookingFont(fontFamily: String): Boolean = normalizeFontName(fontFamily) in DEFAULT_LOOKING_FONTS
 
 /**
  * Aggregates findings of one rule into a [RuleResult]. Precedence is
@@ -183,13 +190,14 @@ public fun aggregateRule(
     measuredSummary: String? = null,
     thresholdSummary: String? = null,
 ): RuleResult {
-    val status = when {
-        findings.any { it.status == FindingStatus.FAIL } -> FindingStatus.FAIL
-        findings.any { it.status == FindingStatus.WARN } -> FindingStatus.WARN
-        findings.isNotEmpty() -> FindingStatus.WAIVED
-        skipped -> FindingStatus.SKIP
-        else -> FindingStatus.PASS
-    }
+    val status =
+        when {
+            findings.any { it.status == FindingStatus.FAIL } -> FindingStatus.FAIL
+            findings.any { it.status == FindingStatus.WARN } -> FindingStatus.WARN
+            findings.isNotEmpty() -> FindingStatus.WAIVED
+            skipped -> FindingStatus.SKIP
+            else -> FindingStatus.PASS
+        }
     return RuleResult(
         rule = rule,
         status = status,

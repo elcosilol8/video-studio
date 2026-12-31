@@ -30,11 +30,9 @@ public data class TeamInvite(
     public val expiresAtMs: EpochMs,
     public val state: InviteState = InviteState.PENDING,
 ) {
-    public fun isExpiredAt(nowMs: EpochMs): Boolean =
-        state == InviteState.PENDING && nowMs > expiresAtMs
+    public fun isExpiredAt(nowMs: EpochMs): Boolean = state == InviteState.PENDING && nowMs > expiresAtMs
 
-    public fun effectiveState(nowMs: EpochMs): InviteState =
-        if (isExpiredAt(nowMs)) InviteState.EXPIRED else state
+    public fun effectiveState(nowMs: EpochMs): InviteState = if (isExpiredAt(nowMs)) InviteState.EXPIRED else state
 
     public fun inviteUrl(): String = DeepLinks.inviteUrl(code)
 }
@@ -44,11 +42,10 @@ public data class TeamState(
     public val invites: List<TeamInvite> = emptyList(),
 ) {
     public val owners: List<TeamMember> get() = members.filter { it.isOwner }
-    public fun member(userId: String): TeamMember? =
-        members.firstOrNull { it.userId == userId }
 
-    public fun pendingInvites(nowMs: EpochMs): List<TeamInvite> =
-        invites.filter { it.effectiveState(nowMs) == InviteState.PENDING }
+    public fun member(userId: String): TeamMember? = members.firstOrNull { it.userId == userId }
+
+    public fun pendingInvites(nowMs: EpochMs): List<TeamInvite> = invites.filter { it.effectiveState(nowMs) == InviteState.PENDING }
 
     /**
      * Inviting validates: inviter role, plan member cap (counting pending
@@ -86,18 +83,23 @@ public data class TeamState(
         return ok(copy(invites = invites + invite))
     }
 
-    public fun revokeInvite(inviteId: String, actorRole: AccountRole): AppResult<TeamState> {
+    public fun revokeInvite(
+        inviteId: String,
+        actorRole: AccountRole,
+    ): AppResult<TeamState> {
         if (!actorRole.canManageMembers()) return err(AppError.Forbidden("revoke_invite"))
-        val invite = invites.firstOrNull { it.id == inviteId }
-            ?: return err(AppError.NotFound("invite", inviteId))
+        val invite =
+            invites.firstOrNull { it.id == inviteId }
+                ?: return err(AppError.NotFound("invite", inviteId))
         if (invite.state != InviteState.PENDING) {
             return err(AppError.Conflict("invite is not pending"))
         }
         return ok(
             copy(
-                invites = invites.map {
-                    if (it.id == inviteId) it.copy(state = InviteState.REVOKED) else it
-                },
+                invites =
+                    invites.map {
+                        if (it.id == inviteId) it.copy(state = InviteState.REVOKED) else it
+                    },
             ),
         )
     }
@@ -121,14 +123,18 @@ public data class TeamState(
         }
         return ok(
             copy(
-                members = members.map {
-                    if (it.userId == userId) it.copy(role = newRole) else it
-                },
+                members =
+                    members.map {
+                        if (it.userId == userId) it.copy(role = newRole) else it
+                    },
             ),
         )
     }
 
-    public fun removeMember(userId: String, actorRole: AccountRole): AppResult<TeamState> {
+    public fun removeMember(
+        userId: String,
+        actorRole: AccountRole,
+    ): AppResult<TeamState> {
         if (!actorRole.canManageMembers()) return err(AppError.Forbidden("remove_member"))
         val member = member(userId) ?: return err(AppError.NotFound("member", userId))
         if (member.isOwner && owners.size <= 1) {
@@ -146,17 +152,20 @@ public data class TeamState(
         newMember: TeamMember,
         nowMs: EpochMs,
     ): AppResult<TeamState> {
-        val invite = invites.firstOrNull { it.code == code }
-            ?: return err(AppError.NotFound("invite", code))
+        val invite =
+            invites.firstOrNull { it.code == code }
+                ?: return err(AppError.NotFound("invite", code))
         return when (invite.effectiveState(nowMs)) {
-            InviteState.PENDING -> ok(
-                copy(
-                    members = members + newMember.copy(role = invite.role),
-                    invites = invites.map {
-                        if (it.id == invite.id) it.copy(state = InviteState.ACCEPTED) else it
-                    },
-                ),
-            )
+            InviteState.PENDING ->
+                ok(
+                    copy(
+                        members = members + newMember.copy(role = invite.role),
+                        invites =
+                            invites.map {
+                                if (it.id == invite.id) it.copy(state = InviteState.ACCEPTED) else it
+                            },
+                    ),
+                )
             InviteState.EXPIRED -> err(AppError.Validation("invite", "invite expired"))
             InviteState.REVOKED -> err(AppError.Validation("invite", "invite revoked"))
             else -> err(AppError.Conflict("invite already used"))
@@ -215,20 +224,29 @@ public fun buildThreads(comments: List<Comment>): List<CommentThread> {
             compareBy<Comment> { it.resolved }
                 .thenBy { it.atVideoMs ?: Long.MAX_VALUE }
                 .thenBy { it.createdAtMs },
-        )
-        .map { root ->
+        ).map { root ->
             CommentThread(
                 root = root,
-                replies = (repliesByParent[root.id] ?: emptyList())
-                    .sortedBy { it.createdAtMs },
+                replies =
+                    (repliesByParent[root.id] ?: emptyList())
+                        .sortedBy { it.createdAtMs },
             )
         }
 }
 
 public enum class ActivityKind {
-    PROJECT_CREATED, PROJECT_RENAMED, VIDEO_ADDED, VIDEO_EDITED,
-    RENDER_COMPLETED, RENDER_FAILED, COMMENT_ADDED, MEMBER_JOINED,
-    MEMBER_INVITED, PUBLISHED, ASSET_UPLOADED, PROJECT_ARCHIVED,
+    PROJECT_CREATED,
+    PROJECT_RENAMED,
+    VIDEO_ADDED,
+    VIDEO_EDITED,
+    RENDER_COMPLETED,
+    RENDER_FAILED,
+    COMMENT_ADDED,
+    MEMBER_JOINED,
+    MEMBER_INVITED,
+    PUBLISHED,
+    ASSET_UPLOADED,
+    PROJECT_ARCHIVED,
 }
 
 public data class ActivityEntry(
@@ -267,7 +285,8 @@ public fun activePresence(
     projectId: ProjectId,
     nowMs: EpochMs,
     timeoutMs: Long = 60_000,
-): List<PresenceEntry> = entries
-    .filter { it.projectId == projectId && nowMs - it.lastSeenAtMs <= timeoutMs }
-    .distinctBy { it.userId }
-    .sortedBy { it.displayName.lowercase() }
+): List<PresenceEntry> =
+    entries
+        .filter { it.projectId == projectId && nowMs - it.lastSeenAtMs <= timeoutMs }
+        .distinctBy { it.userId }
+        .sortedBy { it.displayName.lowercase() }

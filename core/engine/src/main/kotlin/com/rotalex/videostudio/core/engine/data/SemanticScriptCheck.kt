@@ -43,17 +43,20 @@ data class ScriptCheckReport(
 ) {
     /** Errors only. */
     val errors: List<ScriptFinding> get() = findings.filter { it.severity == CheckSeverity.ERROR }
+
     /** True when there are no errors. */
     val passes: Boolean get() = errors.isEmpty()
+
     /** Score 0..100: errors cost 15, warnings 4, info 1. */
     val score: Int get() {
         var penalty = 0
         for (finding in findings) {
-            penalty += when (finding.severity) {
-                CheckSeverity.ERROR -> 15
-                CheckSeverity.WARNING -> 4
-                CheckSeverity.INFO -> 1
-            }
+            penalty +=
+                when (finding.severity) {
+                    CheckSeverity.ERROR -> 15
+                    CheckSeverity.WARNING -> 4
+                    CheckSeverity.INFO -> 1
+                }
         }
         return max(0, 100 - penalty)
     }
@@ -67,13 +70,28 @@ data class ScriptCheckReport(
  * pixels. Rules are explicit and configurable; no opaque scoring model.
  */
 object SemanticScriptCheck {
-
     private val numberPattern = Regex("""\d+([.,]\d+)?\s*(%|por ciento|percent|x|veces|segundos|seconds|minutos|minutes)?""")
-    private val ctaPatterns = listOf(
-        "seguime", "seguí", "follow", "suscribite", "subscribe", "comentá", "comment",
-        "guardá", "save this", "compartí", "share", "probalo", "try it", "link",
-        "hacelo ahora", "do it now", "empezá", "start now",
-    )
+    private val ctaPatterns =
+        listOf(
+            "seguime",
+            "seguí",
+            "follow",
+            "suscribite",
+            "subscribe",
+            "comentá",
+            "comment",
+            "guardá",
+            "save this",
+            "compartí",
+            "share",
+            "probalo",
+            "try it",
+            "link",
+            "hacelo ahora",
+            "do it now",
+            "empezá",
+            "start now",
+        )
 
     /** Runs all checks over [ledger] with [config]. */
     fun check(
@@ -81,9 +99,10 @@ object SemanticScriptCheck {
         config: ScriptCheckConfig = ScriptCheckConfig(),
     ): ScriptCheckReport {
         val findings = mutableListOf<ScriptFinding>()
-        val speech = ledger.events.filter {
-            it.kind == SemanticKind.DIALOGUE || it.kind == SemanticKind.NARRATION
-        }
+        val speech =
+            ledger.events.filter {
+                it.kind == SemanticKind.DIALOGUE || it.kind == SemanticKind.NARRATION
+            }
         val fullText = speech.joinToString(" ") { it.text }
         val words = tokenize(fullText)
         val speechMs = speech.sumOf { it.range.durationMs }
@@ -100,9 +119,10 @@ object SemanticScriptCheck {
         checkLedgerHealth(ledger, findings)
 
         return ScriptCheckReport(
-            findings = findings.sortedWith(
-                compareBy({ it.severity.ordinal }, { it.timeMs ?: 0L }, { it.code })
-            ),
+            findings =
+                findings.sortedWith(
+                    compareBy({ it.severity.ordinal }, { it.timeMs ?: 0L }, { it.code }),
+                ),
             wordCount = words.size,
             estimatedDurationMs = ledger.timelineMs,
             wordsPerMinute = wpm,
@@ -123,30 +143,40 @@ object SemanticScriptCheck {
             return
         }
         if (firstSpeech.range.startMs > config.maxHookMs) {
-            findings += ScriptFinding(
-                CheckSeverity.WARNING, "late-hook",
-                "first speech at ${firstSpeech.range.startMs}ms, hook budget ${config.maxHookMs}ms",
-                firstSpeech.id, firstSpeech.range.startMs,
-            )
+            findings +=
+                ScriptFinding(
+                    CheckSeverity.WARNING,
+                    "late-hook",
+                    "first speech at ${firstSpeech.range.startMs}ms, hook budget ${config.maxHookMs}ms",
+                    firstSpeech.id,
+                    firstSpeech.range.startMs,
+                )
         }
         val firstSentence = sentences(firstSpeech.text).firstOrNull().orEmpty()
         if (tokenize(firstSentence).size > 14) {
-            findings += ScriptFinding(
-                CheckSeverity.INFO, "long-hook-sentence",
-                "opening sentence has ${tokenize(firstSentence).size} words; hooks land faster short",
-                firstSpeech.id, firstSpeech.range.startMs,
-            )
+            findings +=
+                ScriptFinding(
+                    CheckSeverity.INFO,
+                    "long-hook-sentence",
+                    "opening sentence has ${tokenize(firstSentence).size} words; hooks land faster short",
+                    firstSpeech.id,
+                    firstSpeech.range.startMs,
+                )
         }
-        val hasVisualHook = ledger.events.any {
-            it.range.startMs <= config.maxHookMs &&
-                (it.kind == SemanticKind.IMPORTANT_VISUAL || it.kind == SemanticKind.ON_SCREEN_TEXT)
-        }
+        val hasVisualHook =
+            ledger.events.any {
+                it.range.startMs <= config.maxHookMs &&
+                    (it.kind == SemanticKind.IMPORTANT_VISUAL || it.kind == SemanticKind.ON_SCREEN_TEXT)
+            }
         if (!hasVisualHook) {
-            findings += ScriptFinding(
-                CheckSeverity.INFO, "no-visual-hook",
-                "no important visual or on-screen text in the first ${config.maxHookMs}ms",
-                null, 0L,
-            )
+            findings +=
+                ScriptFinding(
+                    CheckSeverity.INFO,
+                    "no-visual-hook",
+                    "no important visual or on-screen text in the first ${config.maxHookMs}ms",
+                    null,
+                    0L,
+                )
         }
     }
 
@@ -159,16 +189,20 @@ object SemanticScriptCheck {
     ) {
         if (wordCount == 0 || speechMs == 0L) return
         if (wpm > config.maxWordsPerMinute) {
-            findings += ScriptFinding(
-                CheckSeverity.WARNING, "speech-too-fast",
-                "pace ${wpm.toInt()} wpm exceeds ${config.maxWordsPerMinute.toInt()} wpm",
-            )
+            findings +=
+                ScriptFinding(
+                    CheckSeverity.WARNING,
+                    "speech-too-fast",
+                    "pace ${wpm.toInt()} wpm exceeds ${config.maxWordsPerMinute.toInt()} wpm",
+                )
         }
         if (wpm < config.minWordsPerMinute) {
-            findings += ScriptFinding(
-                CheckSeverity.INFO, "speech-slow",
-                "pace ${wpm.toInt()} wpm below ${config.minWordsPerMinute.toInt()} wpm",
-            )
+            findings +=
+                ScriptFinding(
+                    CheckSeverity.INFO,
+                    "speech-slow",
+                    "pace ${wpm.toInt()} wpm below ${config.minWordsPerMinute.toInt()} wpm",
+                )
         }
     }
 
@@ -181,19 +215,30 @@ object SemanticScriptCheck {
             for (sentence in sentences(event.text)) {
                 val count = tokenize(sentence).size
                 if (count > config.maxSentenceWords) {
-                    findings += ScriptFinding(
-                        CheckSeverity.WARNING, "long-sentence",
-                        "sentence of $count words (max ${config.maxSentenceWords}): \"${sentence.take(60)}...\"",
-                        event.id, event.range.startMs,
-                    )
+                    findings +=
+                        ScriptFinding(
+                            CheckSeverity.WARNING,
+                            "long-sentence",
+                            "sentence of $count words (max ${config.maxSentenceWords}): \"${sentence.take(60)}...\"",
+                            event.id,
+                            event.range.startMs,
+                        )
                 }
             }
-            if (event.text.isNotBlank() && !event.text.trim().last().let { it in ".!?…" }) {
-                findings += ScriptFinding(
-                    CheckSeverity.INFO, "unterminated-speech",
-                    "speech event does not end with terminal punctuation",
-                    event.id, event.range.startMs,
-                )
+            if (event.text.isNotBlank() &&
+                !event.text
+                    .trim()
+                    .last()
+                    .let { it in ".!?…" }
+            ) {
+                findings +=
+                    ScriptFinding(
+                        CheckSeverity.INFO,
+                        "unterminated-speech",
+                        "speech event does not end with terminal punctuation",
+                        event.id,
+                        event.range.startMs,
+                    )
             }
         }
     }
@@ -203,19 +248,22 @@ object SemanticScriptCheck {
         config: ScriptCheckConfig,
         findings: MutableList<ScriptFinding>,
     ) {
-        val gaps = ledger.gaps(
-            setOf(SemanticKind.DIALOGUE, SemanticKind.NARRATION, SemanticKind.MUSIC),
-            config.maxSilenceGapMs,
-        )
+        val gaps =
+            ledger.gaps(
+                setOf(SemanticKind.DIALOGUE, SemanticKind.NARRATION, SemanticKind.MUSIC),
+                config.maxSilenceGapMs,
+            )
         for (gap in gaps) {
             // Intro/outro silence is less harmful than mid-video dead air.
             val midVideo = gap.startMs > 1_000L && gap.endMs < ledger.timelineMs - 1_000L
-            findings += ScriptFinding(
-                if (midVideo) CheckSeverity.WARNING else CheckSeverity.INFO,
-                "silence-gap",
-                "no speech or music for ${gap.durationMs}ms starting at ${gap.startMs}ms",
-                null, gap.startMs,
-            )
+            findings +=
+                ScriptFinding(
+                    if (midVideo) CheckSeverity.WARNING else CheckSeverity.INFO,
+                    "silence-gap",
+                    "no speech or music for ${gap.durationMs}ms starting at ${gap.startMs}ms",
+                    null,
+                    gap.startMs,
+                )
         }
     }
 
@@ -230,16 +278,20 @@ object SemanticScriptCheck {
         for (event in speech) {
             val numbers = numberPattern.findAll(event.text).map { it.value.trim() }.toList()
             for (number in numbers) {
-                val shown = onScreen.any { textEvent ->
-                    textEvent.range.overlaps(event.range.expanded(1_500L)) &&
-                        textEvent.text.contains(number.filter { it.isDigit() }.take(3))
-                }
+                val shown =
+                    onScreen.any { textEvent ->
+                        textEvent.range.overlaps(event.range.expanded(1_500L)) &&
+                            textEvent.text.contains(number.filter { it.isDigit() }.take(3))
+                    }
                 if (!shown && number.any { it.isDigit() }) {
-                    findings += ScriptFinding(
-                        CheckSeverity.WARNING, "number-not-shown",
-                        "spoken number \"$number\" has no matching on-screen text",
-                        event.id, event.range.startMs,
-                    )
+                    findings +=
+                        ScriptFinding(
+                            CheckSeverity.WARNING,
+                            "number-not-shown",
+                            "spoken number \"$number\" has no matching on-screen text",
+                            event.id,
+                            event.range.startMs,
+                        )
                 }
             }
         }
@@ -254,10 +306,12 @@ object SemanticScriptCheck {
         val lowered = fullText.lowercase()
         val tail = lowered.takeLast(max(80, lowered.length / 4))
         if (ctaPatterns.none { tail.contains(it) }) {
-            findings += ScriptFinding(
-                CheckSeverity.WARNING, "missing-cta",
-                "no call to action detected in the closing quarter of the script",
-            )
+            findings +=
+                ScriptFinding(
+                    CheckSeverity.WARNING,
+                    "missing-cta",
+                    "no call to action detected in the closing quarter of the script",
+                )
         }
     }
 
@@ -270,19 +324,24 @@ object SemanticScriptCheck {
             if (event.range.durationMs == 0L) continue
             val cps = event.text.trim().length * 1000.0 / event.range.durationMs
             if (cps > config.maxCaptionCps) {
-                findings += ScriptFinding(
-                    CheckSeverity.WARNING, "caption-cps",
-                    "speech needs ${cps.toInt()} cps captions (max ${config.maxCaptionCps.toInt()})",
-                    event.id, event.range.startMs,
-                )
+                findings +=
+                    ScriptFinding(
+                        CheckSeverity.WARNING,
+                        "caption-cps",
+                        "speech needs ${cps.toInt()} cps captions (max ${config.maxCaptionCps.toInt()})",
+                        event.id,
+                        event.range.startMs,
+                    )
             }
         }
         val overlapping = speech.zipWithNext().any { (a, b) -> a.range.overlaps(b.range) }
         if (overlapping) {
-            findings += ScriptFinding(
-                CheckSeverity.INFO, "overlapping-speech",
-                "speech events overlap; captions will need speaker labels",
-            )
+            findings +=
+                ScriptFinding(
+                    CheckSeverity.INFO,
+                    "overlapping-speech",
+                    "speech events overlap; captions will need speaker labels",
+                )
         }
     }
 
@@ -294,51 +353,59 @@ object SemanticScriptCheck {
         val lowered = fullText.lowercase()
         for (phrase in config.forbiddenPhrases) {
             if (lowered.contains(phrase.lowercase())) {
-                findings += ScriptFinding(
-                    CheckSeverity.ERROR, "forbidden-phrase",
-                    "script contains forbidden phrase \"$phrase\"",
-                )
+                findings +=
+                    ScriptFinding(
+                        CheckSeverity.ERROR,
+                        "forbidden-phrase",
+                        "script contains forbidden phrase \"$phrase\"",
+                    )
             }
         }
         for (phrase in config.requiredPhrases) {
             if (!lowered.contains(phrase.lowercase())) {
-                findings += ScriptFinding(
-                    CheckSeverity.ERROR, "missing-required-phrase",
-                    "script is missing required phrase \"$phrase\"",
-                )
+                findings +=
+                    ScriptFinding(
+                        CheckSeverity.ERROR,
+                        "missing-required-phrase",
+                        "script is missing required phrase \"$phrase\"",
+                    )
             }
         }
     }
 
-    private fun checkLedgerHealth(ledger: SemanticLedger, findings: MutableList<ScriptFinding>) {
+    private fun checkLedgerHealth(
+        ledger: SemanticLedger,
+        findings: MutableList<ScriptFinding>,
+    ) {
         for (issue in ledger.validate()) {
-            findings += ScriptFinding(
-                when (issue.severity) {
-                    SemanticPriority.CRITICAL, SemanticPriority.HIGH -> CheckSeverity.ERROR
-                    SemanticPriority.NORMAL -> CheckSeverity.WARNING
-                    else -> CheckSeverity.INFO
-                },
-                "ledger-${issue.code}",
-                issue.message,
-                issue.eventId,
-            )
+            findings +=
+                ScriptFinding(
+                    when (issue.severity) {
+                        SemanticPriority.CRITICAL, SemanticPriority.HIGH -> CheckSeverity.ERROR
+                        SemanticPriority.NORMAL -> CheckSeverity.WARNING
+                        else -> CheckSeverity.INFO
+                    },
+                    "ledger-${issue.code}",
+                    issue.message,
+                    issue.eventId,
+                )
         }
         val coverage = ledger.coverage()
         if (coverage.uncoveredCriticalIds.isNotEmpty()) {
-            findings += ScriptFinding(
-                CheckSeverity.ERROR, "uncovered-critical",
-                "critical events without text: ${coverage.uncoveredCriticalIds.joinToString()}",
-            )
+            findings +=
+                ScriptFinding(
+                    CheckSeverity.ERROR,
+                    "uncovered-critical",
+                    "critical events without text: ${coverage.uncoveredCriticalIds.joinToString()}",
+                )
         }
     }
 
     /** Splits text into sentences on terminal punctuation. */
-    fun sentences(text: String): List<String> =
-        text.split(Regex("(?<=[.!?…])\\s+")).map { it.trim() }.filter { it.isNotEmpty() }
+    fun sentences(text: String): List<String> = text.split(Regex("(?<=[.!?…])\\s+")).map { it.trim() }.filter { it.isNotEmpty() }
 
     /** Word tokens of a text. */
-    fun tokenize(text: String): List<String> =
-        text.lowercase().split(Regex("[^\\p{L}\\p{N}']+")).filter { it.isNotEmpty() }
+    fun tokenize(text: String): List<String> = text.lowercase().split(Regex("[^\\p{L}\\p{N}']+")).filter { it.isNotEmpty() }
 
     /**
      * Flesch-style reading ease adapted by syllable heuristic (vowel
@@ -369,10 +436,30 @@ object SemanticScriptCheck {
 
     /** Repetition check: most repeated content word and its share. */
     fun repetition(text: String): Pair<String, Double>? {
-        val stopWords = setOf(
-            "el", "la", "los", "las", "de", "que", "y", "en", "un", "una", "es",
-            "the", "a", "an", "and", "of", "to", "in", "is", "you", "it",
-        )
+        val stopWords =
+            setOf(
+                "el",
+                "la",
+                "los",
+                "las",
+                "de",
+                "que",
+                "y",
+                "en",
+                "un",
+                "una",
+                "es",
+                "the",
+                "a",
+                "an",
+                "and",
+                "of",
+                "to",
+                "in",
+                "is",
+                "you",
+                "it",
+            )
         val words = tokenize(text).filter { it !in stopWords && it.length > 2 }
         if (words.isEmpty()) return null
         val counts = words.groupingBy { it }.eachCount()
@@ -381,5 +468,8 @@ object SemanticScriptCheck {
     }
 
     /** Absolute difference helper for callers comparing scores. */
-    internal fun scoreDelta(a: ScriptCheckReport, b: ScriptCheckReport): Int = abs(a.score - b.score)
+    internal fun scoreDelta(
+        a: ScriptCheckReport,
+        b: ScriptCheckReport,
+    ): Int = abs(a.score - b.score)
 }

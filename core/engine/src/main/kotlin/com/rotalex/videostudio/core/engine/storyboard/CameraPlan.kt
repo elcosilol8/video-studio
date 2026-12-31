@@ -26,9 +26,11 @@ data class SensorFormat(
 
     val diagonalMm: Double get() = sqrt(widthMm * widthMm + heightMm * heightMm)
     val aspect: AspectRatio
-        get() = AspectRatio(
-            (widthMm * 100).toInt(), (heightMm * 100).toInt(),
-        )
+        get() =
+            AspectRatio(
+                (widthMm * 100).toInt(),
+                (heightMm * 100).toInt(),
+            )
 
     companion object {
         val FULL_FRAME = SensorFormat(36.0, 24.0, "full-frame")
@@ -49,21 +51,29 @@ data class Framing(
 )
 
 object CameraGeometry {
-
     /** Horizontal field of view in degrees. */
-    fun horizontalFov(lensMm: Double, sensor: SensorFormat): Double {
+    fun horizontalFov(
+        lensMm: Double,
+        sensor: SensorFormat,
+    ): Double {
         require(lensMm > 0) { "lensMm must be > 0" }
         return Math.toDegrees(2 * atan(sensor.widthMm / (2 * lensMm)))
     }
 
     /** Vertical field of view in degrees. */
-    fun verticalFov(lensMm: Double, sensor: SensorFormat): Double {
+    fun verticalFov(
+        lensMm: Double,
+        sensor: SensorFormat,
+    ): Double {
         require(lensMm > 0) { "lensMm must be > 0" }
         return Math.toDegrees(2 * atan(sensor.heightMm / (2 * lensMm)))
     }
 
     /** Diagonal field of view in degrees. */
-    fun diagonalFov(lensMm: Double, sensor: SensorFormat): Double {
+    fun diagonalFov(
+        lensMm: Double,
+        sensor: SensorFormat,
+    ): Double {
         require(lensMm > 0) { "lensMm must be > 0" }
         return Math.toDegrees(2 * atan(sensor.diagonalMm / (2 * lensMm)))
     }
@@ -88,9 +98,11 @@ object CameraGeometry {
             verticalFovDegrees = StoryboardMath.roundTo(vFov, 2),
             frameWidthAtSubjectM = StoryboardMath.roundTo(frameWidth, 3),
             frameHeightAtSubjectM = StoryboardMath.roundTo(frameHeight, 3),
-            subjectHeightRatio = StoryboardMath.roundTo(
-                subjectHeightM / frameHeight, 4,
-            ),
+            subjectHeightRatio =
+                StoryboardMath.roundTo(
+                    subjectHeightM / frameHeight,
+                    4,
+                ),
         )
     }
 
@@ -98,18 +110,19 @@ object CameraGeometry {
      * Target subject-height ratio per shot size (fraction of frame
      * height the subject should fill). Planning convention.
      */
-    fun targetSubjectRatio(size: ShotSize): Double = when (size) {
-        ShotSize.EXTREME_WIDE -> 0.12
-        ShotSize.WIDE -> 0.30
-        ShotSize.FULL -> 0.85
-        ShotSize.MEDIUM_WIDE -> 1.05
-        ShotSize.MEDIUM -> 1.35
-        ShotSize.MEDIUM_CLOSE_UP -> 1.90
-        ShotSize.CLOSE_UP -> 2.80
-        ShotSize.EXTREME_CLOSE_UP -> 4.50
-        ShotSize.INSERT -> 1.20
-        ShotSize.CUTAWAY -> 1.90
-    }
+    fun targetSubjectRatio(size: ShotSize): Double =
+        when (size) {
+            ShotSize.EXTREME_WIDE -> 0.12
+            ShotSize.WIDE -> 0.30
+            ShotSize.FULL -> 0.85
+            ShotSize.MEDIUM_WIDE -> 1.05
+            ShotSize.MEDIUM -> 1.35
+            ShotSize.MEDIUM_CLOSE_UP -> 1.90
+            ShotSize.CLOSE_UP -> 2.80
+            ShotSize.EXTREME_CLOSE_UP -> 4.50
+            ShotSize.INSERT -> 1.20
+            ShotSize.CUTAWAY -> 1.90
+        }
 
     /**
      * Camera distance (metres) so a subject of [subjectHeightM] fills
@@ -159,20 +172,26 @@ object CameraGeometry {
         require(lensMm > 0 && aperture > 0 && distanceM > 0) {
             "lens, aperture and distance must be > 0"
         }
-        val hyperfocalMm = lensMm * lensMm /
-            (aperture * circleOfConfusionMm) + lensMm
+        val hyperfocalMm =
+            lensMm * lensMm /
+                (aperture * circleOfConfusionMm) + lensMm
         val distanceMm = distanceM * 1000
-        val nearMm = distanceMm * (hyperfocalMm - lensMm) /
-            (hyperfocalMm + distanceMm - 2 * lensMm)
+        val nearMm =
+            distanceMm * (hyperfocalMm - lensMm) /
+                (hyperfocalMm + distanceMm - 2 * lensMm)
         val farDenominator = hyperfocalMm - distanceMm
-        val farMm = if (farDenominator <= 0) {
-            Double.POSITIVE_INFINITY
-        } else {
-            distanceMm * (hyperfocalMm - lensMm) / farDenominator
-        }
+        val farMm =
+            if (farDenominator <= 0) {
+                Double.POSITIVE_INFINITY
+            } else {
+                distanceMm * (hyperfocalMm - lensMm) / farDenominator
+            }
         return StoryboardMath.roundTo(nearMm / 1000, 3) to
-            if (farMm.isInfinite()) Double.POSITIVE_INFINITY
-            else StoryboardMath.roundTo(farMm / 1000, 3)
+            if (farMm.isInfinite()) {
+                Double.POSITIVE_INFINITY
+            } else {
+                StoryboardMath.roundTo(farMm / 1000, 3)
+            }
     }
 
     /** Hyperfocal distance in metres. */
@@ -188,9 +207,11 @@ object CameraGeometry {
 }
 
 /** 2D point in metres on the set floor plan (x right, y away). */
-data class FloorPoint(val x: Double, val y: Double) {
-    fun distanceTo(other: FloorPoint): Double =
-        sqrt((x - other.x) * (x - other.x) + (y - other.y) * (y - other.y))
+data class FloorPoint(
+    val x: Double,
+    val y: Double,
+) {
+    fun distanceTo(other: FloorPoint): Double = sqrt((x - other.x) * (x - other.x) + (y - other.y) * (y - other.y))
 }
 
 /** A planned camera position for one shot. */
@@ -216,12 +237,15 @@ data class CameraPosition(
 }
 
 object AxisPlanner {
-
     /**
      * Side of the axis a point lies on: sign of the cross product
      * (b-a) x (p-a). 0 when collinear.
      */
-    fun sideOfAxis(a: FloorPoint, b: FloorPoint, p: FloorPoint): Int {
+    fun sideOfAxis(
+        a: FloorPoint,
+        b: FloorPoint,
+        p: FloorPoint,
+    ): Int {
         val cross = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)
         return when {
             cross > 1e-9 -> 1
@@ -259,67 +283,80 @@ object AxisPlanner {
             base: FloorPoint,
             alongAxis: Double,
             perpendicular: Double,
-        ): FloorPoint = FloorPoint(
-            StoryboardMath.roundTo(
-                base.x + ux * alongAxis + px * perpendicular, 3,
-            ),
-            StoryboardMath.roundTo(
-                base.y + uy * alongAxis + py * perpendicular, 3,
-            ),
-        )
+        ): FloorPoint =
+            FloorPoint(
+                StoryboardMath.roundTo(
+                    base.x + ux * alongAxis + px * perpendicular,
+                    3,
+                ),
+                StoryboardMath.roundTo(
+                    base.y + uy * alongAxis + py * perpendicular,
+                    3,
+                ),
+            )
 
-        val masterDistance = CameraGeometry.distanceForShotSize(
-            ShotSize.WIDE, 24.0, sensor,
-        )
-        val otsDistance = CameraGeometry.distanceForShotSize(
-            ShotSize.MEDIUM_CLOSE_UP, 40.0, sensor,
-        )
-        val cuDistance = CameraGeometry.distanceForShotSize(
-            ShotSize.CLOSE_UP, 50.0, sensor,
-        )
+        val masterDistance =
+            CameraGeometry.distanceForShotSize(
+                ShotSize.WIDE,
+                24.0,
+                sensor,
+            )
+        val otsDistance =
+            CameraGeometry.distanceForShotSize(
+                ShotSize.MEDIUM_CLOSE_UP,
+                40.0,
+                sensor,
+            )
+        val cuDistance =
+            CameraGeometry.distanceForShotSize(
+                ShotSize.CLOSE_UP,
+                50.0,
+                sensor,
+            )
 
-        val positions = listOf(
-            // Master two-shot, perpendicular to the axis midpoint.
-            CameraPosition(
-                shotId = StoryboardIds.shotId(sceneNumber, 1),
-                position = offset(mid, 0.0, masterDistance),
-                lookAt = mid,
-                lensMm = 24,
-                sideOfAxis = side,
-            ),
-            // Over B's shoulder onto A.
-            CameraPosition(
-                shotId = StoryboardIds.shotId(sceneNumber, 2),
-                position = offset(b, axisLength * 0.18, otsDistance * 0.55),
-                lookAt = a,
-                lensMm = 40,
-                sideOfAxis = side,
-            ),
-            // Over A's shoulder onto B.
-            CameraPosition(
-                shotId = StoryboardIds.shotId(sceneNumber, 3),
-                position = offset(a, -axisLength * 0.18, otsDistance * 0.55),
-                lookAt = b,
-                lensMm = 40,
-                sideOfAxis = side,
-            ),
-            // Close-up A.
-            CameraPosition(
-                shotId = StoryboardIds.shotId(sceneNumber, 4),
-                position = offset(a, axisLength * 0.30, cuDistance),
-                lookAt = a,
-                lensMm = 50,
-                sideOfAxis = side,
-            ),
-            // Close-up B.
-            CameraPosition(
-                shotId = StoryboardIds.shotId(sceneNumber, 5),
-                position = offset(b, -axisLength * 0.30, cuDistance),
-                lookAt = b,
-                lensMm = 50,
-                sideOfAxis = side,
-            ),
-        )
+        val positions =
+            listOf(
+                // Master two-shot, perpendicular to the axis midpoint.
+                CameraPosition(
+                    shotId = StoryboardIds.shotId(sceneNumber, 1),
+                    position = offset(mid, 0.0, masterDistance),
+                    lookAt = mid,
+                    lensMm = 24,
+                    sideOfAxis = side,
+                ),
+                // Over B's shoulder onto A.
+                CameraPosition(
+                    shotId = StoryboardIds.shotId(sceneNumber, 2),
+                    position = offset(b, axisLength * 0.18, otsDistance * 0.55),
+                    lookAt = a,
+                    lensMm = 40,
+                    sideOfAxis = side,
+                ),
+                // Over A's shoulder onto B.
+                CameraPosition(
+                    shotId = StoryboardIds.shotId(sceneNumber, 3),
+                    position = offset(a, -axisLength * 0.18, otsDistance * 0.55),
+                    lookAt = b,
+                    lensMm = 40,
+                    sideOfAxis = side,
+                ),
+                // Close-up A.
+                CameraPosition(
+                    shotId = StoryboardIds.shotId(sceneNumber, 4),
+                    position = offset(a, axisLength * 0.30, cuDistance),
+                    lookAt = a,
+                    lensMm = 50,
+                    sideOfAxis = side,
+                ),
+                // Close-up B.
+                CameraPosition(
+                    shotId = StoryboardIds.shotId(sceneNumber, 5),
+                    position = offset(b, -axisLength * 0.30, cuDistance),
+                    lookAt = b,
+                    lensMm = 50,
+                    sideOfAxis = side,
+                ),
+            )
         // Verify the plan never crosses the axis (construction guarantee,
         // checked so a future edit cannot silently break the rule).
         for (position in positions) {
@@ -350,10 +387,13 @@ object AxisPlanner {
             } else if (side != establishedSide) {
                 findings.add(
                     Finding(
-                        "axis-crossed", Severity.WARNING,
+                        "axis-crossed",
+                        Severity.WARNING,
                         "Camera for ${position.shotId} is on the opposite " +
                             "side of the axis of action",
-                        0, -1, position.shotId,
+                        0,
+                        -1,
+                        position.shotId,
                     ),
                 )
             }

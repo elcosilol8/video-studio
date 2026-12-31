@@ -33,56 +33,72 @@ data class ResourceVector(
     // Components may go negative in intermediate arithmetic (free =
     // capacity - inUse); requests and capacities validate non-negativity
     // at their own boundaries via [isNonNegative].
-    fun isNonNegative(): Boolean =
-        cpuSlots >= 0 && memoryBytes >= 0 && encodeSlots >= 0 && ioSlots >= 0 && gpuSlots >= 0
+    fun isNonNegative(): Boolean = cpuSlots >= 0 && memoryBytes >= 0 && encodeSlots >= 0 && ioSlots >= 0 && gpuSlots >= 0
 
-    operator fun plus(other: ResourceVector): ResourceVector = ResourceVector(
-        cpuSlots + other.cpuSlots, memoryBytes + other.memoryBytes,
-        encodeSlots + other.encodeSlots, ioSlots + other.ioSlots, gpuSlots + other.gpuSlots,
-    )
+    operator fun plus(other: ResourceVector): ResourceVector =
+        ResourceVector(
+            cpuSlots + other.cpuSlots,
+            memoryBytes + other.memoryBytes,
+            encodeSlots + other.encodeSlots,
+            ioSlots + other.ioSlots,
+            gpuSlots + other.gpuSlots,
+        )
 
-    operator fun minus(other: ResourceVector): ResourceVector = ResourceVector(
-        cpuSlots - other.cpuSlots, memoryBytes - other.memoryBytes,
-        encodeSlots - other.encodeSlots, ioSlots - other.ioSlots, gpuSlots - other.gpuSlots,
-    )
+    operator fun minus(other: ResourceVector): ResourceVector =
+        ResourceVector(
+            cpuSlots - other.cpuSlots,
+            memoryBytes - other.memoryBytes,
+            encodeSlots - other.encodeSlots,
+            ioSlots - other.ioSlots,
+            gpuSlots - other.gpuSlots,
+        )
 
     /** True when [other] fits inside this vector component-wise. */
     fun covers(other: ResourceVector): Boolean =
-        cpuSlots >= other.cpuSlots && memoryBytes >= other.memoryBytes &&
-            encodeSlots >= other.encodeSlots && ioSlots >= other.ioSlots && gpuSlots >= other.gpuSlots
+        cpuSlots >= other.cpuSlots &&
+            memoryBytes >= other.memoryBytes &&
+            encodeSlots >= other.encodeSlots &&
+            ioSlots >= other.ioSlots &&
+            gpuSlots >= other.gpuSlots
 
-    fun isZero(): Boolean =
-        cpuSlots == 0 && memoryBytes == 0L && encodeSlots == 0 && ioSlots == 0 && gpuSlots == 0
+    fun isZero(): Boolean = cpuSlots == 0 && memoryBytes == 0L && encodeSlots == 0 && ioSlots == 0 && gpuSlots == 0
 
     /** First component where [other] exceeds this vector, for diagnostics. */
-    fun firstShortfall(other: ResourceVector): Pair<String, Pair<Long, Long>>? = when {
-        other.cpuSlots > cpuSlots -> "cpu_slots" to (other.cpuSlots.toLong() to cpuSlots.toLong())
-        other.memoryBytes > memoryBytes -> "memory_bytes" to (other.memoryBytes to memoryBytes)
-        other.encodeSlots > encodeSlots -> "encode_slots" to (other.encodeSlots.toLong() to encodeSlots.toLong())
-        other.ioSlots > ioSlots -> "io_slots" to (other.ioSlots.toLong() to ioSlots.toLong())
-        other.gpuSlots > gpuSlots -> "gpu_slots" to (other.gpuSlots.toLong() to gpuSlots.toLong())
-        else -> null
-    }
+    fun firstShortfall(other: ResourceVector): Pair<String, Pair<Long, Long>>? =
+        when {
+            other.cpuSlots > cpuSlots -> "cpu_slots" to (other.cpuSlots.toLong() to cpuSlots.toLong())
+            other.memoryBytes > memoryBytes -> "memory_bytes" to (other.memoryBytes to memoryBytes)
+            other.encodeSlots > encodeSlots -> "encode_slots" to (other.encodeSlots.toLong() to encodeSlots.toLong())
+            other.ioSlots > ioSlots -> "io_slots" to (other.ioSlots.toLong() to ioSlots.toLong())
+            other.gpuSlots > gpuSlots -> "gpu_slots" to (other.gpuSlots.toLong() to gpuSlots.toLong())
+            else -> null
+        }
 
     fun scaled(factor: Int): ResourceVector {
         require(factor >= 0)
         return ResourceVector(
-            cpuSlots * factor, memoryBytes * factor, encodeSlots * factor,
-            ioSlots * factor, gpuSlots * factor,
+            cpuSlots * factor,
+            memoryBytes * factor,
+            encodeSlots * factor,
+            ioSlots * factor,
+            gpuSlots * factor,
         )
     }
 
     /** Utilization of [capacity] per component in [0,1]; 0 when capacity is 0. */
-    fun utilizationOf(capacity: ResourceVector): Map<String, Double> = linkedMapOf(
-        "cpu_slots" to ratio(cpuSlots.toLong(), capacity.cpuSlots.toLong()),
-        "memory_bytes" to ratio(memoryBytes, capacity.memoryBytes),
-        "encode_slots" to ratio(encodeSlots.toLong(), capacity.encodeSlots.toLong()),
-        "io_slots" to ratio(ioSlots.toLong(), capacity.ioSlots.toLong()),
-        "gpu_slots" to ratio(gpuSlots.toLong(), capacity.gpuSlots.toLong()),
-    )
+    fun utilizationOf(capacity: ResourceVector): Map<String, Double> =
+        linkedMapOf(
+            "cpu_slots" to ratio(cpuSlots.toLong(), capacity.cpuSlots.toLong()),
+            "memory_bytes" to ratio(memoryBytes, capacity.memoryBytes),
+            "encode_slots" to ratio(encodeSlots.toLong(), capacity.encodeSlots.toLong()),
+            "io_slots" to ratio(ioSlots.toLong(), capacity.ioSlots.toLong()),
+            "gpu_slots" to ratio(gpuSlots.toLong(), capacity.gpuSlots.toLong()),
+        )
 
-    private fun ratio(used: Long, total: Long): Double =
-        if (total <= 0) 0.0 else used.toDouble() / total.toDouble()
+    private fun ratio(
+        used: Long,
+        total: Long,
+    ): Double = if (total <= 0) 0.0 else used.toDouble() / total.toDouble()
 
     companion object {
         val ZERO = ResourceVector()
@@ -101,6 +117,7 @@ data class Reservation(
     val state: ReservationState,
 ) {
     fun isLiveAt(now: LogicalTime): Boolean = state == ReservationState.ACTIVE && now < expiresAt
+
     fun remainingMillis(now: LogicalTime): Long = maxOf(0L, expiresAt - now)
 }
 
@@ -119,10 +136,20 @@ data class ReservationRequest(
 }
 
 sealed interface ReserveOutcome {
-    data class Granted(val reservation: Reservation) : ReserveOutcome
+    data class Granted(
+        val reservation: Reservation,
+    ) : ReserveOutcome
+
     /** Not granted now; [retryAfterMillis] is a deterministic hint, not a promise. */
-    data class Deferred(val reason: String, val blockingResource: String, val retryAfterMillis: Long) : ReserveOutcome
-    data class Rejected(val error: com.rotalex.videostudio.core.engine.engine2.core.EngineError) : ReserveOutcome
+    data class Deferred(
+        val reason: String,
+        val blockingResource: String,
+        val retryAfterMillis: Long,
+    ) : ReserveOutcome
+
+    data class Rejected(
+        val error: com.rotalex.videostudio.core.engine.engine2.core.EngineError,
+    ) : ReserveOutcome
 }
 
 /**
@@ -142,17 +169,20 @@ class ReservationLedger(
 
     fun capacity(): ResourceVector = capacity
 
-    fun quotaFor(account: AccountId): ResourceVector? =
-        perAccountQuota[account.value] ?: defaultAccountQuota
+    fun quotaFor(account: AccountId): ResourceVector? = perAccountQuota[account.value] ?: defaultAccountQuota
 
     /** Resources currently held by live reservations (after expiring stale ones). */
     fun inUse(now: LogicalTime): ResourceVector {
         expireStale(now)
-        return reservations.values.filter { it.state == ReservationState.ACTIVE }
+        return reservations.values
+            .filter { it.state == ReservationState.ACTIVE }
             .fold(ResourceVector.ZERO) { acc, r -> acc + r.resources }
     }
 
-    fun inUseBy(account: AccountId, now: LogicalTime): ResourceVector {
+    fun inUseBy(
+        account: AccountId,
+        now: LogicalTime,
+    ): ResourceVector {
         expireStale(now)
         return reservations.values
             .filter { it.state == ReservationState.ACTIVE && it.account == account }
@@ -161,7 +191,10 @@ class ReservationLedger(
 
     fun available(now: LogicalTime): ResourceVector = capacity - inUse(now)
 
-    fun tryReserve(request: ReservationRequest, now: LogicalTime): ReserveOutcome {
+    fun tryReserve(
+        request: ReservationRequest,
+        now: LogicalTime,
+    ): ReserveOutcome {
         expireStale(now)
         // A request that can never fit is rejected, not deferred forever.
         capacity.firstShortfall(request.resources)?.let { (resource, amounts) ->
@@ -172,7 +205,7 @@ class ReservationLedger(
             // if it fits alone but not alongside current holdings, defer.
             quota.firstShortfall(request.resources)?.let { (resource, amounts) ->
                 return ReserveOutcome.Rejected(
-                    QuotaExceeded(request.account.value, resource, amounts.first, amounts.second)
+                    QuotaExceeded(request.account.value, resource, amounts.first, amounts.second),
                 )
             }
             val held = inUseBy(request.account, now)
@@ -196,21 +229,25 @@ class ReservationLedger(
             )
         }
         sequence++
-        val reservation = Reservation(
-            id = Ids.sequential("res", sequence),
-            account = request.account,
-            owner = request.owner,
-            resources = request.resources,
-            grantedAt = now,
-            expiresAt = now + request.leaseMillis,
-            state = ReservationState.ACTIVE,
-        )
+        val reservation =
+            Reservation(
+                id = Ids.sequential("res", sequence),
+                account = request.account,
+                owner = request.owner,
+                resources = request.resources,
+                grantedAt = now,
+                expiresAt = now + request.leaseMillis,
+                state = ReservationState.ACTIVE,
+            )
         reservations[reservation.id] = reservation
         grantedTotal++
         return ReserveOutcome.Granted(reservation)
     }
 
-    fun release(id: String, now: LogicalTime): Outcome<Reservation> {
+    fun release(
+        id: String,
+        now: LogicalTime,
+    ): Outcome<Reservation> {
         expireStale(now)
         val current = reservations[id] ?: return Outcome.err(UnknownEntity("reservation", id))
         return when (current.state) {
@@ -227,7 +264,11 @@ class ReservationLedger(
     }
 
     /** Extend a live lease; expired leases cannot be resurrected. */
-    fun renew(id: String, extraMillis: Long, now: LogicalTime): Outcome<Reservation> {
+    fun renew(
+        id: String,
+        extraMillis: Long,
+        now: LogicalTime,
+    ): Outcome<Reservation> {
         require(extraMillis > 0)
         expireStale(now)
         val current = reservations[id] ?: return Outcome.err(UnknownEntity("reservation", id))
@@ -239,14 +280,18 @@ class ReservationLedger(
         return Outcome.ok(updated)
     }
 
-    fun get(id: String, now: LogicalTime): Reservation? {
+    fun get(
+        id: String,
+        now: LogicalTime,
+    ): Reservation? {
         expireStale(now)
         return reservations[id]
     }
 
     fun liveReservations(now: LogicalTime): List<Reservation> {
         expireStale(now)
-        return reservations.values.filter { it.state == ReservationState.ACTIVE }
+        return reservations.values
+            .filter { it.state == ReservationState.ACTIVE }
             .sortedBy { it.id }
     }
 
@@ -265,7 +310,10 @@ class ReservationLedger(
     }
 
     /** Drop terminal records older than [retentionMillis] to bound memory. */
-    fun pruneTerminal(now: LogicalTime, retentionMillis: Long): Int {
+    fun pruneTerminal(
+        now: LogicalTime,
+        retentionMillis: Long,
+    ): Int {
         val before = reservations.size
         reservations.entries.removeAll { (_, r) ->
             r.state != ReservationState.ACTIVE && now - r.expiresAt > retentionMillis
@@ -274,9 +322,10 @@ class ReservationLedger(
     }
 
     fun millisUntilNextExpiry(now: LogicalTime): Long {
-        val next = reservations.values
-            .filter { it.state == ReservationState.ACTIVE }
-            .minOfOrNull { it.expiresAt.millis }
+        val next =
+            reservations.values
+                .filter { it.state == ReservationState.ACTIVE }
+                .minOfOrNull { it.expiresAt.millis }
         return if (next == null) 0L else maxOf(0L, next - now.millis)
     }
 
@@ -288,24 +337,26 @@ class ReservationLedger(
         val utilization: Map<String, Double>,
     )
 
-    fun stats(now: LogicalTime): LedgerStats = LedgerStats(
-        granted = grantedTotal,
-        deferred = deferredTotal,
-        expired = expiredTotal,
-        live = liveReservations(now).size,
-        utilization = inUse(now).utilizationOf(capacity),
-    )
+    fun stats(now: LogicalTime): LedgerStats =
+        LedgerStats(
+            granted = grantedTotal,
+            deferred = deferredTotal,
+            expired = expiredTotal,
+            live = liveReservations(now).size,
+            utilization = inUse(now).utilizationOf(capacity),
+        )
 
-    fun render(now: LogicalTime): String = buildString {
-        val s = stats(now)
-        appendLine("reservations live=${s.live} granted=${s.granted} deferred=${s.deferred} expired=${s.expired}")
-        for ((resource, util) in s.utilization) {
-            appendLine("  $resource utilization=${"%.3f".format(util)}")
+    fun render(now: LogicalTime): String =
+        buildString {
+            val s = stats(now)
+            appendLine("reservations live=${s.live} granted=${s.granted} deferred=${s.deferred} expired=${s.expired}")
+            for ((resource, util) in s.utilization) {
+                appendLine("  $resource utilization=${"%.3f".format(util)}")
+            }
+            for (r in liveReservations(now)) {
+                appendLine("  ${r.id} account=${r.account} owner=${r.owner} expires_in=${r.remainingMillis(now)}ms")
+            }
         }
-        for (r in liveReservations(now)) {
-            appendLine("  ${r.id} account=${r.account} owner=${r.owner} expires_in=${r.remainingMillis(now)}ms")
-        }
-    }
 }
 
 /**

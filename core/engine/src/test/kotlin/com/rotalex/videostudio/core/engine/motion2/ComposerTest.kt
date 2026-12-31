@@ -7,7 +7,11 @@ import org.junit.jupiter.api.Test
 class ComposerTest {
     private val box = Rect2(0.0, 0.0, 270.0, 480.0)
 
-    private fun solidClip(id: String, color: Rgba, duration: Double): SceneClip =
+    private fun solidClip(
+        id: String,
+        color: Rgba,
+        duration: Double,
+    ): SceneClip =
         SceneClip(id, duration) { t ->
             val b = FrameBuilder()
             b.rect(box, Paint(color))
@@ -17,18 +21,21 @@ class ComposerTest {
 
     @Test
     fun timelineChainsWithOverlap() {
-        val timeline = MotionTimeline(
-            clips = listOf(
-                solidClip("a", Rgba.fromHex("#F72585"), 2.0),
-                solidClip("b", Rgba.fromHex("#4CC9F0"), 2.0),
-                solidClip("c", Rgba.fromHex("#FFC300"), 1.5),
-            ),
-            transitions = listOf(
-                ClipTransition(TransitionKind.WIPE_RIGHT, 0.5),
-                ClipTransition(TransitionKind.IRIS_CIRCLE, 0.4),
-            ),
-            box = box,
-        )
+        val timeline =
+            MotionTimeline(
+                clips =
+                    listOf(
+                        solidClip("a", Rgba.fromHex("#F72585"), 2.0),
+                        solidClip("b", Rgba.fromHex("#4CC9F0"), 2.0),
+                        solidClip("c", Rgba.fromHex("#FFC300"), 1.5),
+                    ),
+                transitions =
+                    listOf(
+                        ClipTransition(TransitionKind.WIPE_RIGHT, 0.5),
+                        ClipTransition(TransitionKind.IRIS_CIRCLE, 0.4),
+                    ),
+                box = box,
+            )
         assertEquals(2.0 + 2.0 + 1.5 - 0.9, timeline.totalDuration, 1e-9)
         assertEquals(listOf(0.0, 1.5, 3.1), timeline.clipStarts)
         assertEquals(0, timeline.clipIndexAt(0.4))
@@ -48,27 +55,33 @@ class ComposerTest {
 
     @Test
     fun layersAndContactSheet() {
-        val composed = composeLayers(
-            listOf(
-                FrameLayer({ t -> solidClip("bg", Rgba.fromHex("#0A1128"), 3.0).frameAt(t) }),
-                FrameLayer(
-                    { t -> solidClip("fg", Rgba.fromHex("#F72585"), 3.0).frameAt(t) },
-                    alpha = 0.5, offset = Vec2(10.0, -6.0), scale = 0.8,
+        val composed =
+            composeLayers(
+                listOf(
+                    FrameLayer({ t -> solidClip("bg", Rgba.fromHex("#0A1128"), 3.0).frameAt(t) }),
+                    FrameLayer(
+                        { t -> solidClip("fg", Rgba.fromHex("#F72585"), 3.0).frameAt(t) },
+                        alpha = 0.5,
+                        offset = Vec2(10.0, -6.0),
+                        scale = 0.8,
+                    ),
                 ),
-            ),
-            t = 1.0,
-        )
+                t = 1.0,
+            )
         assertTrue(composed.commands.size >= 4)
-        val sheet = contactSheet(
-            frameAt = { t -> solidClip("x", Rgba.fromHex("#7209B7"), 3.0).frameAt(t) },
-            durationSeconds = 3.0,
-            box = Rect2(0.0, 0.0, 540.0, 480.0),
-            cols = 4, rows = 3,
-        )
+        val sheet =
+            contactSheet(
+                frameAt = { t -> solidClip("x", Rgba.fromHex("#7209B7"), 3.0).frameAt(t) },
+                durationSeconds = 3.0,
+                box = Rect2(0.0, 0.0, 540.0, 480.0),
+                cols = 4,
+                rows = 3,
+            )
         assertTrue(sheet.commands.size > 24)
         val faded = fadeCommands(composed.commands, 0.5)
         assertTrue(
-            faded.filterIsInstance<DrawCommand.RectCmd>()
+            faded
+                .filterIsInstance<DrawCommand.RectCmd>()
                 .all { it.paint.color.a <= 0.51 },
         )
     }
@@ -98,12 +111,13 @@ class ComposerTest {
             solidClip("ok", Rgba.fromHex("#0A1128"), 3.0).frameAt(t)
         }
         assertTrue(MotionQa.boundsIssues(good(1.0), box).isEmpty())
-        val escaping = MotionFrame(
-            0.0,
-            listOf(
-                DrawCommand.Circle(Vec2(-200.0, 240.0), 60.0, Paint(Rgba.WHITE)),
-            ),
-        )
+        val escaping =
+            MotionFrame(
+                0.0,
+                listOf(
+                    DrawCommand.Circle(Vec2(-200.0, 240.0), 60.0, Paint(Rgba.WHITE)),
+                ),
+            )
         assertTrue(MotionQa.boundsIssues(escaping, box).isNotEmpty())
         assertTrue(MotionQa.meanLuminance(good(1.0)) < 0.2)
         val strobe: (Double) -> MotionFrame = { t ->
@@ -117,16 +131,23 @@ class ComposerTest {
         }
         assertTrue(MotionQa.frozenIssues(frozen, 3.0).isNotEmpty())
         assertTrue(MotionQa.frozenIssues(good, 3.0).isEmpty())
-        val lowContrast = MotionFrame(
-            0.0,
-            listOf(
-                DrawCommand.Text(
-                    "texto", Vec2(20.0, 40.0), 20.0, 0.0, 1.0, 1.0,
-                    monospace = false, bold = false,
-                    paint = Paint(Rgba.fromHex("#1B2748")),
+        val lowContrast =
+            MotionFrame(
+                0.0,
+                listOf(
+                    DrawCommand.Text(
+                        "texto",
+                        Vec2(20.0, 40.0),
+                        20.0,
+                        0.0,
+                        1.0,
+                        1.0,
+                        monospace = false,
+                        bold = false,
+                        paint = Paint(Rgba.fromHex("#1B2748")),
+                    ),
                 ),
-            ),
-        )
+            )
         assertTrue(
             MotionQa.contrastIssues(lowContrast, Rgba.fromHex("#0A1128")).isNotEmpty(),
         )

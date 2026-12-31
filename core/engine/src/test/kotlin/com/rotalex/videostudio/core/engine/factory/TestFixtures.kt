@@ -14,9 +14,15 @@ object TestFixtures {
     ) {
         val accountService: AccountService =
             AccountService(accounts, ids, rng, audit)
-        val catalogService: CatalogService = CatalogService(
-            catalog, accounts, accountService, ids, audit, activity,
-        )
+        val catalogService: CatalogService =
+            CatalogService(
+                catalog,
+                accounts,
+                accountService,
+                ids,
+                audit,
+                activity,
+            )
 
         fun createAccount(
             plan: PlanTier = PlanTier.STUDIO,
@@ -25,32 +31,55 @@ object TestFixtures {
             email: String = "owner@example.com",
         ): AccountService.CreatedAccount =
             accountService.createAccount(
-                email, "Owner User", name, kind, plan, NOW,
+                email,
+                "Owner User",
+                name,
+                kind,
+                plan,
+                NOW,
             )
 
         fun addMember(
-            accountId: String, ownerUserId: String, email: String,
-            role: Role, name: String = "Member",
+            accountId: String,
+            ownerUserId: String,
+            email: String,
+            role: Role,
+            name: String = "Member",
         ): Membership {
-            val (_, rawToken) = accountService.inviteMember(
-                accountId, ownerUserId, email, role, nowEpochSec = NOW,
-            )
+            val (_, rawToken) =
+                accountService.inviteMember(
+                    accountId,
+                    ownerUserId,
+                    email,
+                    role,
+                    nowEpochSec = NOW,
+                )
             return accountService.acceptInvitation(rawToken, email, name, NOW + 60)
         }
     }
 
     fun membership(
-        ids: IdFactory, accountId: String, userId: String, role: Role,
+        ids: IdFactory,
+        accountId: String,
+        userId: String,
+        role: Role,
         status: MembershipStatus = MembershipStatus.ACTIVE,
         grants: List<PermissionGrant> = emptyList(),
-    ): Membership = Membership(
-        id = ids.next(IdKind.MEMBERSHIP), accountId = accountId,
-        userId = userId, role = role, status = status,
-        joinedAtEpochSec = NOW, extraGrants = grants,
-    )
+    ): Membership =
+        Membership(
+            id = ids.next(IdKind.MEMBERSHIP),
+            accountId = accountId,
+            userId = userId,
+            role = role,
+            status = status,
+            joinedAtEpochSec = NOW,
+            extraGrants = grants,
+        )
 
     fun actor(
-        accountId: String, userId: String, role: Role,
+        accountId: String,
+        userId: String,
+        role: Role,
         grants: List<PermissionGrant> = emptyList(),
         customRole: CustomRole? = null,
         elevated: Boolean = false,
@@ -58,7 +87,8 @@ object TestFixtures {
     ): ActorContext {
         val ids = IdFactory(1234L)
         return ActorContext(
-            userId = userId, accountId = accountId,
+            userId = userId,
+            accountId = accountId,
             membership = membership(ids, accountId, userId, role, grants = grants),
             customRole = customRole,
             isAiAgent = role == Role.AI_AGENT,

@@ -93,7 +93,10 @@ fun phaser(
     return softClip(out)
 }
 
-private fun sampleAt(samples: DoubleArray, position: Double): Double {
+private fun sampleAt(
+    samples: DoubleArray,
+    position: Double,
+): Double {
     if (position < 0.0 || samples.isEmpty()) return 0.0
     val index = floor(position).toInt()
     if (index >= samples.size - 1) return samples.lastOrNull() ?: 0.0
@@ -121,11 +124,12 @@ fun compressor(
         val coeff = if (level > envelope) attackCoeff else releaseCoeff
         envelope = coeff * envelope + (1.0 - coeff) * level
         val envDb = 20.0 * kotlin.math.log10(max(1e-9, envelope))
-        val gainDb = if (envDb > thresholdDb) {
-            (thresholdDb - envDb) * (1.0 - 1.0 / ratio)
-        } else {
-            0.0
-        }
+        val gainDb =
+            if (envDb > thresholdDb) {
+                (thresholdDb - envDb) * (1.0 - 1.0 / ratio)
+            } else {
+                0.0
+            }
         out[i] = samples[i] * 10.0.pow(gainDb / 20.0) * makeup
     }
     return out
@@ -138,10 +142,15 @@ fun limiter(
     sampleRate: Int = 44100,
 ): DoubleArray {
     val ceiling = 10.0.pow(ceilingDb / 20.0)
-    val compressed = compressor(
-        samples, thresholdDb = ceilingDb, ratio = 20.0,
-        attackSeconds = 0.001, releaseSeconds = 0.08, sampleRate = sampleRate,
-    )
+    val compressed =
+        compressor(
+            samples,
+            thresholdDb = ceilingDb,
+            ratio = 20.0,
+            attackSeconds = 0.001,
+            releaseSeconds = 0.08,
+            sampleRate = sampleRate,
+        )
     return DoubleArray(compressed.size) { clamp(compressed[it], -ceiling, ceiling) }
 }
 
@@ -275,9 +284,10 @@ fun threeBandEq(
     val low = Biquad.lowpass(220.0, 0.707, sampleRate).processAll(samples)
     val high = Biquad.highpass(3800.0, 0.707, sampleRate).processAll(samples)
     val midSource = DoubleArray(samples.size) { samples[it] - low[it] - high[it] }
-    val out = DoubleArray(samples.size) {
-        low[it] * gain(lowDb) + midSource[it] * gain(midDb) + high[it] * gain(highDb)
-    }
+    val out =
+        DoubleArray(samples.size) {
+            low[it] * gain(lowDb) + midSource[it] * gain(midDb) + high[it] * gain(highDb)
+        }
     return softClip(out)
 }
 
@@ -290,8 +300,12 @@ fun convexHull(points: List<Vec2>): List<Vec2> {
     if (points.size <= 1) return points
     val sorted = points.distinct().sortedWith(compareBy({ it.x }, { it.y }))
     if (sorted.size <= 2) return sorted
-    fun cross(o: Vec2, a: Vec2, b: Vec2): Double =
-        (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x)
+
+    fun cross(
+        o: Vec2,
+        a: Vec2,
+        b: Vec2,
+    ): Double = (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x)
     val lower = ArrayList<Vec2>()
     for (p in sorted) {
         while (lower.size >= 2 &&
@@ -315,24 +329,37 @@ fun convexHull(points: List<Vec2>): List<Vec2> {
     return lower + upper
 }
 
-data class DelaunayTriangle(val a: Int, val b: Int, val c: Int)
+data class DelaunayTriangle(
+    val a: Int,
+    val b: Int,
+    val c: Int,
+)
 
 /** Delaunay triangulation by Bowyer-Watson. */
 object Delaunay {
-    private data class Tri(val a: Vec2, val b: Vec2, val c: Vec2)
+    private data class Tri(
+        val a: Vec2,
+        val b: Vec2,
+        val c: Vec2,
+    )
 
-    private fun circumcircleContains(tri: Tri, p: Vec2): Boolean {
+    private fun circumcircleContains(
+        tri: Tri,
+        p: Vec2,
+    ): Boolean {
         val ax = tri.a.x - p.x
         val ay = tri.a.y - p.y
         val bx = tri.b.x - p.x
         val by = tri.b.y - p.y
         val cx = tri.c.x - p.x
         val cy = tri.c.y - p.y
-        val det = (ax * ax + ay * ay) * (bx * cy - cx * by) -
-            (bx * bx + by * by) * (ax * cy - cx * ay) +
-            (cx * cx + cy * cy) * (ax * by - bx * ay)
-        val orientation = (tri.b.x - tri.a.x) * (tri.c.y - tri.a.y) -
-            (tri.b.y - tri.a.y) * (tri.c.x - tri.a.x)
+        val det =
+            (ax * ax + ay * ay) * (bx * cy - cx * by) -
+                (bx * bx + by * by) * (ax * cy - cx * ay) +
+                (cx * cx + cy * cy) * (ax * by - bx * ay)
+        val orientation =
+            (tri.b.x - tri.a.x) * (tri.c.y - tri.a.y) -
+                (tri.b.y - tri.a.y) * (tri.c.x - tri.a.x)
         return if (orientation > 0.0) det > 0.0 else det < 0.0
     }
 
@@ -344,11 +371,12 @@ object Delaunay {
         val maxY = points.maxOf { it.y }
         val span = max(maxX - minX, maxY - minY) * 20.0 + 100.0
         val mid = Vec2((minX + maxX) / 2.0, (minY + maxY) / 2.0)
-        val superTri = Tri(
-            Vec2(mid.x - span, mid.y - span),
-            Vec2(mid.x + span, mid.y - span),
-            Vec2(mid.x, mid.y + span),
-        )
+        val superTri =
+            Tri(
+                Vec2(mid.x - span, mid.y - span),
+                Vec2(mid.x + span, mid.y - span),
+                Vec2(mid.x, mid.y + span),
+            )
         var triangles = listOf(superTri)
         for (point in points) {
             val bad = triangles.filter { circumcircleContains(it, point) }
@@ -358,20 +386,22 @@ object Delaunay {
             val directed = HashMap<Pair<Vec2, Vec2>, Pair<Vec2, Vec2>>()
             for (tri in bad) {
                 for (edge in listOf(tri.a to tri.b, tri.b to tri.c, tri.c to tri.a)) {
-                    val key = if (edge.first.x < edge.second.x ||
-                        (edge.first.x == edge.second.x && edge.first.y < edge.second.y)
-                    ) {
-                        edge
-                    } else {
-                        edge.second to edge.first
-                    }
+                    val key =
+                        if (edge.first.x < edge.second.x ||
+                            (edge.first.x == edge.second.x && edge.first.y < edge.second.y)
+                        ) {
+                            edge
+                        } else {
+                            edge.second to edge.first
+                        }
                     edgeCounts[key] = (edgeCounts[key] ?: 0) + 1
                     directed[key] = edge
                 }
             }
-            val boundary = edgeCounts.entries
-                .filter { it.value == 1 }
-                .map { directed.getValue(it.key) }
+            val boundary =
+                edgeCounts.entries
+                    .filter { it.value == 1 }
+                    .map { directed.getValue(it.key) }
             triangles = triangles.filter { it !in bad } +
                 boundary.map { Tri(it.first, it.second, point) }
         }
@@ -393,14 +423,17 @@ object Delaunay {
             val local = Easing.OUT_CUBIC.apply(windowProgress(t, i * 0.012, 0.45))
             if (local <= 0.0) return@forEachIndexed
             val centroid = (points[tri.a] + points[tri.b] + points[tri.c]) / 3.0
-            val scaled = listOf(tri.a, tri.b, tri.c).map {
-                centroid.lerpTo(points[it], local)
-            }
+            val scaled =
+                listOf(tri.a, tri.b, tri.c).map {
+                    centroid.lerpTo(points[it], local)
+                }
             if (fill) {
                 b.polygon(scaled, Paint(palette[i % palette.size].scaleAlpha(0.55)))
             }
             b.polyline(
-                scaled, Paint(Rgba.WHITE.scaleAlpha(0.75), 1.4, false), closed = true,
+                scaled,
+                Paint(Rgba.WHITE.scaleAlpha(0.75), 1.4, false),
+                closed = true,
             )
         }
         for (p in points) {
@@ -433,31 +466,49 @@ object Truchet {
                 if (local <= 0.0) continue
                 val x = box.left + col * tileW
                 val y = box.top + row * tileH
-                val paint = Paint(
-                    (if ((row + col) % 5 == 0) accent else color).scaleAlpha(0.92),
-                    strokeWidth = min(tileW, tileH) * 0.16, filled = false,
-                )
+                val paint =
+                    Paint(
+                        (if ((row + col) % 5 == 0) accent else color).scaleAlpha(0.92),
+                        strokeWidth = min(tileW, tileH) * 0.16,
+                        filled = false,
+                    )
                 val radius = tileW / 2.0 * local
                 if (!flipped) {
                     b.add(
                         DrawCommand.Arc(
-                            Vec2(x, y), radius, 0.0, PI / 2.0, paint,
+                            Vec2(x, y),
+                            radius,
+                            0.0,
+                            PI / 2.0,
+                            paint,
                         ),
                     )
                     b.add(
                         DrawCommand.Arc(
-                            Vec2(x + tileW, y + tileH), radius, PI, PI / 2.0, paint,
+                            Vec2(x + tileW, y + tileH),
+                            radius,
+                            PI,
+                            PI / 2.0,
+                            paint,
                         ),
                     )
                 } else {
                     b.add(
                         DrawCommand.Arc(
-                            Vec2(x + tileW, y), radius, PI / 2.0, PI / 2.0, paint,
+                            Vec2(x + tileW, y),
+                            radius,
+                            PI / 2.0,
+                            PI / 2.0,
+                            paint,
                         ),
                     )
                     b.add(
                         DrawCommand.Arc(
-                            Vec2(x, y + tileH), radius, -PI / 2.0, PI / 2.0, paint,
+                            Vec2(x, y + tileH),
+                            radius,
+                            -PI / 2.0,
+                            PI / 2.0,
+                            paint,
                         ),
                     )
                 }
@@ -549,12 +600,13 @@ class Maze(
         }
         val solve = Easing.IN_OUT_CUBIC.apply(windowProgress(t, 1.15, 1.3))
         if (solve > 0.0 && solution.size >= 2) {
-            val points = solution.map { cell ->
-                Vec2(
-                    box.left + (cell % cols + 0.5) * cellW,
-                    box.top + (cell / cols + 0.5) * cellH,
-                )
-            }
+            val points =
+                solution.map { cell ->
+                    Vec2(
+                        box.left + (cell % cols + 0.5) * cellW,
+                        box.top + (cell / cols + 0.5) * cellH,
+                    )
+                }
             b.polyline(
                 PathMath.prefix(points, solve),
                 Paint(pathColor, 4.4, false),
@@ -568,7 +620,12 @@ class Maze(
 
 /** Elementary cellular automaton (rule 30/90/110...) as growing rows. */
 object CellularAutomaton {
-    fun generations(rule: Int, width: Int, count: Int, seed: Long = 59L): List<BooleanArray> {
+    fun generations(
+        rule: Int,
+        width: Int,
+        count: Int,
+        seed: Long = 59L,
+    ): List<BooleanArray> {
         val rng = Rng(seed)
         var row = BooleanArray(width) { rng.nextDouble() < 0.32 }
         val out = ArrayList<BooleanArray>()
@@ -579,8 +636,9 @@ object CellularAutomaton {
                 val left = row[(i - 1 + width) % width]
                 val center = row[i]
                 val right = row[(i + 1) % width]
-                val index = (if (left) 4 else 0) + (if (center) 2 else 0) +
-                    (if (right) 1 else 0)
+                val index =
+                    (if (left) 4 else 0) + (if (center) 2 else 0) +
+                        (if (right) 1 else 0)
                 next[i] = (rule shr index) and 1 == 1
             }
             row = next
@@ -617,7 +675,11 @@ object CellularAutomaton {
 
 /** Escape-time fractal field (Julia) rendered as coarse alpha cells. */
 object JuliaField {
-    fun escapeIterations(z: Vec2, c: Vec2, maxIterations: Int): Int {
+    fun escapeIterations(
+        z: Vec2,
+        c: Vec2,
+        maxIterations: Int,
+    ): Int {
         var zx = z.x
         var zy = z.y
         var i = 0
@@ -630,18 +692,26 @@ object JuliaField {
         return i
     }
 
-    fun frameAt(box: Rect2, t: Double, cols: Int = 45, rows: Int = 72): MotionFrame {
+    fun frameAt(
+        box: Rect2,
+        t: Double,
+        cols: Int = 45,
+        rows: Int = 72,
+    ): MotionFrame {
         val angle = t * 0.22
         val c = Vec2(-0.745 + 0.16 * cos(angle), 0.113 + 0.16 * sin(angle))
         val cellW = box.width / cols
         val cellH = box.height / rows
-        val ramp = ColorRamp(
-            listOf(
-                0.0 to Rgba.fromHex("#0A1128"), 0.3 to Rgba.fromHex("#7209B7"),
-                0.55 to Rgba.fromHex("#F72585"), 0.8 to Rgba.fromHex("#FFC300"),
-                1.0 to Rgba.WHITE,
-            ),
-        )
+        val ramp =
+            ColorRamp(
+                listOf(
+                    0.0 to Rgba.fromHex("#0A1128"),
+                    0.3 to Rgba.fromHex("#7209B7"),
+                    0.55 to Rgba.fromHex("#F72585"),
+                    0.8 to Rgba.fromHex("#FFC300"),
+                    1.0 to Rgba.WHITE,
+                ),
+            )
         val b = FrameBuilder()
         for (row in 0 until rows) {
             for (col in 0 until cols) {
@@ -665,7 +735,10 @@ object JuliaField {
 // ---------------------------------------------------------------------------
 
 /** Surface of revolution from a 2D profile (vases, bottles, chess pieces). */
-fun latheMesh(profile: List<Vec2>, segments: Int = 28): Mesh {
+fun latheMesh(
+    profile: List<Vec2>,
+    segments: Int = 28,
+): Mesh {
     require(profile.size >= 2) { "profile needs 2+ points" }
     val vertices = ArrayList<Vec3>()
     for ((radius, y) in profile) {
@@ -690,21 +763,41 @@ fun latheMesh(profile: List<Vec2>, segments: Int = 28): Mesh {
 }
 
 object LatheProfiles {
-    val VASE: List<Vec2> = listOf(
-        Vec2(0.001, -1.0), Vec2(0.55, -1.0), Vec2(0.78, -0.72),
-        Vec2(0.86, -0.25), Vec2(0.66, 0.28), Vec2(0.40, 0.58),
-        Vec2(0.38, 0.86), Vec2(0.52, 1.0), Vec2(0.001, 1.0),
-    )
-    val BOTTLE: List<Vec2> = listOf(
-        Vec2(0.001, -1.0), Vec2(0.62, -1.0), Vec2(0.68, -0.4),
-        Vec2(0.68, 0.25), Vec2(0.30, 0.72), Vec2(0.26, 1.05),
-        Vec2(0.34, 1.12), Vec2(0.001, 1.12),
-    )
-    val PAWN: List<Vec2> = listOf(
-        Vec2(0.001, -1.0), Vec2(0.72, -1.0), Vec2(0.72, -0.86),
-        Vec2(0.42, -0.62), Vec2(0.36, -0.05), Vec2(0.58, 0.12),
-        Vec2(0.58, 0.30), Vec2(0.30, 0.44), Vec2(0.001, 0.44),
-    )
+    val VASE: List<Vec2> =
+        listOf(
+            Vec2(0.001, -1.0),
+            Vec2(0.55, -1.0),
+            Vec2(0.78, -0.72),
+            Vec2(0.86, -0.25),
+            Vec2(0.66, 0.28),
+            Vec2(0.40, 0.58),
+            Vec2(0.38, 0.86),
+            Vec2(0.52, 1.0),
+            Vec2(0.001, 1.0),
+        )
+    val BOTTLE: List<Vec2> =
+        listOf(
+            Vec2(0.001, -1.0),
+            Vec2(0.62, -1.0),
+            Vec2(0.68, -0.4),
+            Vec2(0.68, 0.25),
+            Vec2(0.30, 0.72),
+            Vec2(0.26, 1.05),
+            Vec2(0.34, 1.12),
+            Vec2(0.001, 1.12),
+        )
+    val PAWN: List<Vec2> =
+        listOf(
+            Vec2(0.001, -1.0),
+            Vec2(0.72, -1.0),
+            Vec2(0.72, -0.86),
+            Vec2(0.42, -0.62),
+            Vec2(0.36, -0.05),
+            Vec2(0.58, 0.12),
+            Vec2(0.58, 0.30),
+            Vec2(0.30, 0.44),
+            Vec2(0.001, 0.44),
+        )
 }
 
 /** Rotating wireframe globe with latitude/longitude and city dots. */
@@ -719,7 +812,8 @@ fun wireframeGlobeFrame(
     val spin = t * 0.45
     b.circle(center, radius, Paint(color.scaleAlpha(0.10)))
     b.circle(
-        center, radius,
+        center,
+        radius,
         Paint(color.scaleAlpha(0.9), strokeWidth = 2.2, filled = false),
     )
     // Latitudes.
@@ -729,7 +823,10 @@ fun wireframeGlobeFrame(
         val y = center.y - radius * sin(lat)
         b.add(
             DrawCommand.Ellipse(
-                Vec2(center.x, y), ringRadius, ringRadius * 0.28, 0.0,
+                Vec2(center.x, y),
+                ringRadius,
+                ringRadius * 0.28,
+                0.0,
                 Paint(color.scaleAlpha(0.5), strokeWidth = 1.4, filled = false),
             ),
         )
@@ -741,19 +838,30 @@ fun wireframeGlobeFrame(
         val front = sin(phase) >= 0.0
         b.add(
             DrawCommand.Ellipse(
-                center, max(1.0, width), radius, 0.0,
+                center,
+                max(1.0, width),
+                radius,
+                0.0,
                 Paint(
                     color.scaleAlpha(if (front) 0.75 else 0.22),
-                    strokeWidth = 1.4, filled = false,
+                    strokeWidth = 1.4,
+                    filled = false,
                 ),
             ),
         )
     }
     // City dots at fixed lat/lon, visible on the front hemisphere.
-    val cities = listOf(
-        -34.6 to -58.4, 40.4 to -3.7, 19.4 to -99.1, -33.4 to -70.6,
-        4.7 to -74.1, -12.0 to -77.0, 51.5 to -0.1, 35.7 to 139.7,
-    )
+    val cities =
+        listOf(
+            -34.6 to -58.4,
+            40.4 to -3.7,
+            19.4 to -99.1,
+            -33.4 to -70.6,
+            4.7 to -74.1,
+            -12.0 to -77.0,
+            51.5 to -0.1,
+            35.7 to 139.7,
+        )
     for ((latDeg, lonDeg) in cities) {
         val lat = latDeg * PI / 180.0
         val lon = lonDeg * PI / 180.0 + spin
@@ -788,20 +896,34 @@ object StickActions {
         val sway = sin(beat * PI) * 16.0
         val base = engine.poseAt(t, centerX + sway * 0.4, groundY - bounce, Locomotion.IDLE)
         val armSwing = sin(beat * TAU) * 0.9
-        val handL = base.shoulderL + Vec2(
-            -height * 0.30 + cos(armSwing) * height * 0.10,
-            -height * 0.34 + sin(armSwing) * height * 0.16,
-        )
-        val handR = base.shoulderR + Vec2(
-            height * 0.30 - cos(armSwing) * height * 0.10,
-            -height * 0.34 - sin(armSwing) * height * 0.16,
-        )
-        val elbowL = twoBoneIk(
-            base.shoulderL, handL, height * 0.17, height * 0.16, bendSign = -1.0,
-        )
-        val elbowR = twoBoneIk(
-            base.shoulderR, handR, height * 0.17, height * 0.16, bendSign = 1.0,
-        )
+        val handL =
+            base.shoulderL +
+                Vec2(
+                    -height * 0.30 + cos(armSwing) * height * 0.10,
+                    -height * 0.34 + sin(armSwing) * height * 0.16,
+                )
+        val handR =
+            base.shoulderR +
+                Vec2(
+                    height * 0.30 - cos(armSwing) * height * 0.10,
+                    -height * 0.34 - sin(armSwing) * height * 0.16,
+                )
+        val elbowL =
+            twoBoneIk(
+                base.shoulderL,
+                handL,
+                height * 0.17,
+                height * 0.16,
+                bendSign = -1.0,
+            )
+        val elbowR =
+            twoBoneIk(
+                base.shoulderR,
+                handR,
+                height * 0.17,
+                height * 0.16,
+                bendSign = 1.0,
+            )
         return base.copy(elbowL = elbowL, handL = handL, elbowR = elbowR, handR = handR)
     }
 
@@ -813,7 +935,8 @@ object StickActions {
     ): MotionFrame {
         val b = FrameBuilder()
         b.line(
-            Vec2(centerX - 110.0, groundY), Vec2(centerX + 110.0, groundY),
+            Vec2(centerX - 110.0, groundY),
+            Vec2(centerX + 110.0, groundY),
             Paint(Rgba.WHITE.scaleAlpha(0.5), 3.0, false),
         )
         b.addAll(engine.renderPose(dancePose(engine, t, centerX, groundY), t).commands)
@@ -823,7 +946,9 @@ object StickActions {
             val x = centerX + (if (i % 2 == 0) -1.0 else 1.0) * (54.0 + life * 34.0)
             val y = groundY - 180.0 * 0.92 - life * 74.0
             b.text(
-                "♪", Vec2(x, y), 24.0 + life * 8.0,
+                "♪",
+                Vec2(x, y),
+                24.0 + life * 8.0,
                 Paint(Rgba.fromHex("#FFC300").scaleAlpha(1.0 - life)),
             )
         }
@@ -847,21 +972,27 @@ object StickActions {
         val hip = Vec2(centerX + height * 0.10, hipY)
         val head = shoulder + Vec2(-height * 0.13, -height * 0.05)
         val hand = Vec2(handX, groundY)
-        val elbow = Vec2(
-            handX + height * 0.10 * (1.0 - cycle) + height * 0.02,
-            (shoulderY + groundY) / 2.0,
-        )
+        val elbow =
+            Vec2(
+                handX + height * 0.10 * (1.0 - cycle) + height * 0.02,
+                (shoulderY + groundY) / 2.0,
+            )
         val knee = hip.lerpTo(Vec2(toeX, groundY), 0.52) + Vec2(0.0, -height * 0.015)
         return StickSkeleton(
             headCenter = head,
             headRadius = height * 0.115,
             neck = shoulder + Vec2(-height * 0.03, 0.0),
             hip = hip,
-            shoulderL = shoulder, shoulderR = shoulder + Vec2(6.0, 3.0),
-            elbowL = elbow, elbowR = elbow + Vec2(8.0, 2.0),
-            handL = hand, handR = hand + Vec2(14.0, 0.0),
-            kneeL = knee, kneeR = knee + Vec2(8.0, 2.0),
-            footL = Vec2(toeX, groundY), footR = Vec2(toeX + 12.0, groundY),
+            shoulderL = shoulder,
+            shoulderR = shoulder + Vec2(6.0, 3.0),
+            elbowL = elbow,
+            elbowR = elbow + Vec2(8.0, 2.0),
+            handL = hand,
+            handR = hand + Vec2(14.0, 0.0),
+            kneeL = knee,
+            kneeR = knee + Vec2(8.0, 2.0),
+            footL = Vec2(toeX, groundY),
+            footR = Vec2(toeX + 12.0, groundY),
         )
     }
 
@@ -874,7 +1005,8 @@ object StickActions {
     ): MotionFrame {
         val b = FrameBuilder()
         b.line(
-            Vec2(centerX - 120.0, groundY), Vec2(centerX + 150.0, groundY),
+            Vec2(centerX - 120.0, groundY),
+            Vec2(centerX + 150.0, groundY),
             Paint(Rgba.WHITE.scaleAlpha(0.5), 3.0, false),
         )
         val cycle = wrap01(t / 2.6)
@@ -882,18 +1014,29 @@ object StickActions {
         val release = windowProgress(cycle, 0.34, 0.10)
         val base = engine.poseAt(t, centerX, groundY, Locomotion.IDLE)
         val height = 180.0
-        val handTarget = when {
-            release > 0.0 -> base.shoulderR + Vec2(
-                height * 0.42, -height * 0.30 + release * height * 0.22,
+        val handTarget =
+            when {
+                release > 0.0 ->
+                    base.shoulderR +
+                        Vec2(
+                            height * 0.42,
+                            -height * 0.30 + release * height * 0.22,
+                        )
+                else ->
+                    base.shoulderR +
+                        Vec2(
+                            lerp(height * 0.20, -height * 0.26, Easing.IN_OUT_CUBIC.apply(windup)),
+                            lerp(height * 0.30, -height * 0.38, Easing.IN_OUT_CUBIC.apply(windup)),
+                        )
+            }
+        val elbowR =
+            twoBoneIk(
+                base.shoulderR,
+                handTarget,
+                height * 0.17,
+                height * 0.16,
+                bendSign = 1.0,
             )
-            else -> base.shoulderR + Vec2(
-                lerp(height * 0.20, -height * 0.26, Easing.IN_OUT_CUBIC.apply(windup)),
-                lerp(height * 0.30, -height * 0.38, Easing.IN_OUT_CUBIC.apply(windup)),
-            )
-        }
-        val elbowR = twoBoneIk(
-            base.shoulderR, handTarget, height * 0.17, height * 0.16, bendSign = 1.0,
-        )
         val pose = base.copy(elbowR = elbowR, handR = handTarget)
         b.addAll(engine.renderPose(pose, t).commands)
         // Ball: in hand before release, projectile after.
@@ -905,19 +1048,22 @@ object StickActions {
             val vx = 165.0
             val vy = -235.0
             val gravity = 430.0
-            val pos = Vec2(
-                start.x + vx * flight,
-                start.y + vy * flight + 0.5 * gravity * flight * flight,
-            )
+            val pos =
+                Vec2(
+                    start.x + vx * flight,
+                    start.y + vy * flight + 0.5 * gravity * flight * flight,
+                )
             if (pos.y < groundY) {
                 for (ghost in 1..4) {
                     val ghostTime = max(0.0, flight - ghost * 0.045)
-                    val ghostPos = Vec2(
-                        start.x + vx * ghostTime,
-                        start.y + vy * ghostTime + 0.5 * gravity * ghostTime * ghostTime,
-                    )
+                    val ghostPos =
+                        Vec2(
+                            start.x + vx * ghostTime,
+                            start.y + vy * ghostTime + 0.5 * gravity * ghostTime * ghostTime,
+                        )
                     b.circle(
-                        ghostPos, 11.0 - ghost * 1.6,
+                        ghostPos,
+                        11.0 - ghost * 1.6,
                         Paint(Rgba.fromHex("#F72585").scaleAlpha(0.30 - ghost * 0.055)),
                     )
                 }
@@ -952,7 +1098,10 @@ object Varint {
         return ByteArray(out.size) { out[it] }
     }
 
-    fun decode(bytes: ByteArray, offset: Int = 0): Pair<Long, Int> {
+    fun decode(
+        bytes: ByteArray,
+        offset: Int = 0,
+    ): Pair<Long, Int> {
         var result = 0L
         var shift = 0
         var index = offset
@@ -967,11 +1116,9 @@ object Varint {
         throw IllegalArgumentException("truncated varint")
     }
 
-    fun zigzag(value: Int): Long =
-        if (value >= 0) value.toLong() * 2 else -value.toLong() * 2 - 1
+    fun zigzag(value: Int): Long = if (value >= 0) value.toLong() * 2 else -value.toLong() * 2 - 1
 
-    fun unzigzag(value: Long): Int =
-        if (value % 2L == 0L) (value / 2).toInt() else (-(value + 1) / 2).toInt()
+    fun unzigzag(value: Long): Int = if (value % 2L == 0L) (value / 2).toInt() else (-(value + 1) / 2).toInt()
 }
 
 /** Run-length encoding for quantized coefficient index streams. */

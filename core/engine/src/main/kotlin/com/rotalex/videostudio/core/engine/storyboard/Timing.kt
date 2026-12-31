@@ -47,17 +47,17 @@ data class VoiceProfile(
 
     /** Average syllables per word used to convert WPM to syllable rate. */
     val avgSyllablesPerWord: Double
-        get() = when (language) {
-            NarrationLanguage.SPANISH -> 2.1
-            NarrationLanguage.ENGLISH -> 1.45
-        }
+        get() =
+            when (language) {
+                NarrationLanguage.SPANISH -> 2.1
+                NarrationLanguage.ENGLISH -> 1.45
+            }
 
     val syllablesPerSecond: Double
         get() = wordsPerMinute * avgSyllablesPerWord / 60.0
 
     /** Same profile at a different rate (clamped to the valid range). */
-    fun withWpm(wpm: Double): VoiceProfile =
-        copy(wordsPerMinute = StoryboardMath.clamp(wpm, 60.0, 320.0))
+    fun withWpm(wpm: Double): VoiceProfile = copy(wordsPerMinute = StoryboardMath.clamp(wpm, 60.0, 320.0))
 
     companion object {
         /** Calm Spanish narration (documentary pace). */
@@ -86,12 +86,13 @@ data class TimingEstimate(
     val totalSeconds: Double,
     val effectiveWpm: Double,
 ) {
-    fun rounded(): TimingEstimate = copy(
-        articulationSeconds = StoryboardMath.seconds3(articulationSeconds),
-        pauseSeconds = StoryboardMath.seconds3(pauseSeconds),
-        totalSeconds = StoryboardMath.seconds3(totalSeconds),
-        effectiveWpm = StoryboardMath.roundTo(effectiveWpm, 1),
-    )
+    fun rounded(): TimingEstimate =
+        copy(
+            articulationSeconds = StoryboardMath.seconds3(articulationSeconds),
+            pauseSeconds = StoryboardMath.seconds3(pauseSeconds),
+            totalSeconds = StoryboardMath.seconds3(totalSeconds),
+            effectiveWpm = StoryboardMath.roundTo(effectiveWpm, 1),
+        )
 }
 
 /** Timing of one scene: dialogue, action allowance and total. */
@@ -118,7 +119,6 @@ data class ScriptTiming(
 }
 
 object NarrationTiming {
-
     /**
      * Estimates spoken duration of [text] under [profile].
      * Blank text estimates to zero (not the minimum utterance).
@@ -152,19 +152,27 @@ object NarrationTiming {
     }
 
     /** Pause time contributed by punctuation in [text]. */
-    fun pauseSeconds(text: String, profile: VoiceProfile): Double {
+    fun pauseSeconds(
+        text: String,
+        profile: VoiceProfile,
+    ): Double {
         var pauses = 0.0
         var i = 0
         while (i < text.length) {
             val ch = text[i]
             when {
                 ch == '…' -> pauses += profile.ellipsisPauseSeconds
-                ch == '.' && i + 2 < text.length &&
-                    text[i + 1] == '.' && text[i + 2] == '.' -> {
+                ch == '.' &&
+                    i + 2 < text.length &&
+                    text[i + 1] == '.' &&
+                    text[i + 2] == '.' -> {
                     pauses += profile.ellipsisPauseSeconds
                     i += 2
                 }
-                ch == '.' || ch == '!' || ch == '?' || ch == '¡' ||
+                ch == '.' ||
+                    ch == '!' ||
+                    ch == '?' ||
+                    ch == '¡' ||
                     ch == '¿' -> {
                     // Decimal points and abbreviations do not pause.
                     val prev = if (i > 0) text[i - 1] else ' '
@@ -174,7 +182,10 @@ object NarrationTiming {
                         pauses += profile.sentencePauseSeconds
                     }
                 }
-                ch == ',' || ch == ';' || ch == ':' || ch == '—' ||
+                ch == ',' ||
+                    ch == ';' ||
+                    ch == ':' ||
+                    ch == '—' ||
                     ch == '–' -> pauses += profile.clausePauseSeconds
                 ch == '\n' -> pauses += profile.paragraphPauseSeconds
             }
@@ -182,7 +193,8 @@ object NarrationTiming {
         }
         // The final sentence pause is not heard; remove one if present.
         val trimmed = text.trimEnd()
-        if (trimmed.endsWith(".") || trimmed.endsWith("!") ||
+        if (trimmed.endsWith(".") ||
+            trimmed.endsWith("!") ||
             trimmed.endsWith("?")
         ) {
             pauses = max(0.0, pauses - profile.sentencePauseSeconds)
@@ -201,15 +213,26 @@ object NarrationTiming {
      * All-caps tokens of 2+ letters count one syllable per letter
      * (acronyms are spelled out), except a small pronounceable set.
      */
-    fun countSyllables(word: String, language: NarrationLanguage): Int {
+    fun countSyllables(
+        word: String,
+        language: NarrationLanguage,
+    ): Int {
         val clean = word.trim().trim('\'', '’', '-', '"', '«', '»')
         if (clean.isEmpty()) return 0
-        if (clean.length >= 2 && TextMetrics.isAllCaps(clean) &&
+        if (clean.length >= 2 &&
+            TextMetrics.isAllCaps(clean) &&
             clean.all { it.isLetter() }
         ) {
-            val pronounceable = setOf(
-                "NASA", "FIFA", "OTAN", "ONU", "IVA", "LASER", "RADAR",
-            )
+            val pronounceable =
+                setOf(
+                    "NASA",
+                    "FIFA",
+                    "OTAN",
+                    "ONU",
+                    "IVA",
+                    "LASER",
+                    "RADAR",
+                )
             if (clean.uppercase() !in pronounceable) return clean.length
         }
         val lower = clean.lowercase()
@@ -219,26 +242,28 @@ object NarrationTiming {
         }.coerceAtLeast(1)
     }
 
-    private fun isSpanishStrong(ch: Char): Boolean =
-        ch in "aeoáéó"
+    private fun isSpanishStrong(ch: Char): Boolean = ch in "aeoáéó"
 
-    private fun isSpanishWeak(ch: Char): Boolean =
-        ch in "iuü"
+    private fun isSpanishWeak(ch: Char): Boolean = ch in "iuü"
 
-    private fun isSpanishAccentedWeak(ch: Char): Boolean =
-        ch == 'í' || ch == 'ú'
+    private fun isSpanishAccentedWeak(ch: Char): Boolean = ch == 'í' || ch == 'ú'
 
     private fun spanishSyllables(word: String): Int {
         // Normalize silent u: que/qui/gue/gui -> qe/qi/ge/gi for counting.
-        val w = word
-            .replace("que", "qe").replace("qui", "qi")
-            .replace("gue", "ge").replace("gui", "gi")
+        val w =
+            word
+                .replace("que", "qe")
+                .replace("qui", "qi")
+                .replace("gue", "ge")
+                .replace("gui", "gi")
         var count = 0
         var i = 0
+
         fun vowelAt(idx: Int): Char? {
             if (idx >= w.length) return null
             val ch = w[idx]
-            if (isSpanishStrong(ch) || isSpanishWeak(ch) ||
+            if (isSpanishStrong(ch) ||
+                isSpanishWeak(ch) ||
                 isSpanishAccentedWeak(ch)
             ) {
                 return ch
@@ -259,12 +284,13 @@ object NarrationTiming {
             var prev: Char = v
             while (true) {
                 val next = vowelAt(j) ?: break
-                val merges = when {
-                    isSpanishAccentedWeak(prev) || isSpanishAccentedWeak(next) ->
-                        false
-                    isSpanishStrong(prev) && isSpanishStrong(next) -> false
-                    else -> true
-                }
+                val merges =
+                    when {
+                        isSpanishAccentedWeak(prev) || isSpanishAccentedWeak(next) ->
+                            false
+                        isSpanishStrong(prev) && isSpanishStrong(next) -> false
+                        else -> true
+                    }
                 if (!merges) break
                 prev = next
                 j++
@@ -277,8 +303,10 @@ object NarrationTiming {
     }
 
     private fun englishSyllables(word: String): Int {
-        val w = word.filter { it.isLetter() || it == '\'' }
-            .replace("'", "")
+        val w =
+            word
+                .filter { it.isLetter() || it == '\'' }
+                .replace("'", "")
         if (w.isEmpty()) return 0
         if (w.length <= 3) return 1
         var count = 0
@@ -290,15 +318,21 @@ object NarrationTiming {
         }
         // Silent final e, except consonant+le ("table", "little").
         if (w.endsWith("e") && count > 1) {
-            val leEnding = w.endsWith("le") && w.length > 2 &&
-                w[w.length - 3] !in "aeiouy"
+            val leEnding =
+                w.endsWith("le") &&
+                    w.length > 2 &&
+                    w[w.length - 3] !in "aeiouy"
             if (!leEnding) count--
         }
         // -ed / -es endings that add no syllable.
         if ((w.endsWith("ed") || w.endsWith("es")) && count > 1) {
             val before = w[w.length - 3]
-            if (before !in "aeiou" && before != 't' && before != 'd' &&
-                before != 's' && before != 'x' && before != 'z'
+            if (before !in "aeiou" &&
+                before != 't' &&
+                before != 'd' &&
+                before != 's' &&
+                before != 'x' &&
+                before != 'z'
             ) {
                 // already counted via vowel group; no adjustment needed
             }
@@ -311,7 +345,10 @@ object NarrationTiming {
      * Handles integers up to 999,999, decimals with `.`/`,` and percents.
      * Years (1000..2999) read as full numbers, matching narration style.
      */
-    fun expandNumbers(text: String, language: NarrationLanguage): String {
+    fun expandNumbers(
+        text: String,
+        language: NarrationLanguage,
+    ): String {
         val regex = Regex("""\d{1,3}(?:[.,]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?%?""")
         return regex.replace(text) { match ->
             val token = match.value
@@ -319,18 +356,22 @@ object NarrationTiming {
             val body = token.removeSuffix("%")
             val spoken = speakNumberToken(body, language)
             if (percent) {
-                spoken + if (language == NarrationLanguage.SPANISH) {
-                    " por ciento"
-                } else {
-                    " percent"
-                }
+                spoken +
+                    if (language == NarrationLanguage.SPANISH) {
+                        " por ciento"
+                    } else {
+                        " percent"
+                    }
             } else {
                 spoken
             }
         }
     }
 
-    private fun speakNumberToken(token: String, language: NarrationLanguage): String {
+    private fun speakNumberToken(
+        token: String,
+        language: NarrationLanguage,
+    ): String {
         // Thousands separators: 1.234.567 or 1,234,567 (groups of three).
         val thousands = Regex("""\d{1,3}([.,]\d{3})+""")
         if (thousands.matches(token)) {
@@ -338,13 +379,14 @@ object NarrationTiming {
             val value = digits.toLongOrNull() ?: return token
             return speakInteger(value, language)
         }
-        val decimalSep = when {
-            token.contains('.') && token.contains(',') ->
-                if (token.lastIndexOf(',') > token.lastIndexOf('.')) ',' else '.'
-            token.contains(',') -> ','
-            token.contains('.') -> '.'
-            else -> null
-        }
+        val decimalSep =
+            when {
+                token.contains('.') && token.contains(',') ->
+                    if (token.lastIndexOf(',') > token.lastIndexOf('.')) ',' else '.'
+                token.contains(',') -> ','
+                token.contains('.') -> '.'
+                else -> null
+            }
         if (decimalSep == null) {
             val value = token.toLongOrNull() ?: return token
             return speakInteger(value, language)
@@ -354,22 +396,29 @@ object NarrationTiming {
         val intPart = parts[0].filter { it.isDigit() }.toLongOrNull() ?: 0L
         val fracDigits = parts[1].filter { it.isDigit() }
         val joiner = if (language == NarrationLanguage.SPANISH) "coma" else "point"
-        val fracSpoken = fracDigits.map { d ->
-            speakInteger((d - '0').toLong(), language)
-        }.joinToString(" ")
+        val fracSpoken =
+            fracDigits
+                .map { d ->
+                    speakInteger((d - '0').toLong(), language)
+                }.joinToString(" ")
         return speakInteger(intPart, language) + " " + joiner + " " + fracSpoken
     }
 
     /** Spoken form of an integer 0..999,999 (larger: digit by digit). */
-    fun speakInteger(value: Long, language: NarrationLanguage): String {
+    fun speakInteger(
+        value: Long,
+        language: NarrationLanguage,
+    ): String {
         if (value < 0) {
             val minus = if (language == NarrationLanguage.SPANISH) "menos" else "minus"
             return minus + " " + speakInteger(-value, language)
         }
         if (value > 999_999) {
-            return value.toString().map { d ->
-                speakInteger((d - '0').toLong(), language)
-            }.joinToString(" ")
+            return value
+                .toString()
+                .map { d ->
+                    speakInteger((d - '0').toLong(), language)
+                }.joinToString(" ")
         }
         return when (language) {
             NarrationLanguage.SPANISH -> spanishInteger(value.toInt())
@@ -378,23 +427,66 @@ object NarrationTiming {
     }
 
     private fun spanishInteger(n: Int): String {
-        val units = listOf(
-            "cero", "uno", "dos", "tres", "cuatro", "cinco", "seis",
-            "siete", "ocho", "nueve", "diez", "once", "doce", "trece",
-            "catorce", "quince", "dieciséis", "diecisiete", "dieciocho",
-            "diecinueve", "veinte", "veintiuno", "veintidós", "veintitrés",
-            "veinticuatro", "veinticinco", "veintiséis", "veintisiete",
-            "veintiocho", "veintinueve",
-        )
-        val tens = listOf(
-            "", "", "", "treinta", "cuarenta", "cincuenta", "sesenta",
-            "setenta", "ochenta", "noventa",
-        )
-        val hundreds = listOf(
-            "", "ciento", "doscientos", "trescientos", "cuatrocientos",
-            "quinientos", "seiscientos", "setecientos", "ochocientos",
-            "novecientos",
-        )
+        val units =
+            listOf(
+                "cero",
+                "uno",
+                "dos",
+                "tres",
+                "cuatro",
+                "cinco",
+                "seis",
+                "siete",
+                "ocho",
+                "nueve",
+                "diez",
+                "once",
+                "doce",
+                "trece",
+                "catorce",
+                "quince",
+                "dieciséis",
+                "diecisiete",
+                "dieciocho",
+                "diecinueve",
+                "veinte",
+                "veintiuno",
+                "veintidós",
+                "veintitrés",
+                "veinticuatro",
+                "veinticinco",
+                "veintiséis",
+                "veintisiete",
+                "veintiocho",
+                "veintinueve",
+            )
+        val tens =
+            listOf(
+                "",
+                "",
+                "",
+                "treinta",
+                "cuarenta",
+                "cincuenta",
+                "sesenta",
+                "setenta",
+                "ochenta",
+                "noventa",
+            )
+        val hundreds =
+            listOf(
+                "",
+                "ciento",
+                "doscientos",
+                "trescientos",
+                "cuatrocientos",
+                "quinientos",
+                "seiscientos",
+                "setecientos",
+                "ochocientos",
+                "novecientos",
+            )
+
         fun under1000(x: Int): String {
             if (x == 100) return "cien"
             val parts = mutableListOf<String>()
@@ -422,21 +514,50 @@ object NarrationTiming {
     }
 
     private fun englishInteger(n: Int): String {
-        val units = listOf(
-            "zero", "one", "two", "three", "four", "five", "six", "seven",
-            "eight", "nine", "ten", "eleven", "twelve", "thirteen",
-            "fourteen", "fifteen", "sixteen", "seventeen", "eighteen",
-            "nineteen",
-        )
-        val tens = listOf(
-            "", "", "twenty", "thirty", "forty", "fifty", "sixty",
-            "seventy", "eighty", "ninety",
-        )
-        fun under100(x: Int): String = when {
-            x < 20 -> units[x]
-            x % 10 == 0 -> tens[x / 10]
-            else -> tens[x / 10] + "-" + units[x % 10]
-        }
+        val units =
+            listOf(
+                "zero",
+                "one",
+                "two",
+                "three",
+                "four",
+                "five",
+                "six",
+                "seven",
+                "eight",
+                "nine",
+                "ten",
+                "eleven",
+                "twelve",
+                "thirteen",
+                "fourteen",
+                "fifteen",
+                "sixteen",
+                "seventeen",
+                "eighteen",
+                "nineteen",
+            )
+        val tens =
+            listOf(
+                "",
+                "",
+                "twenty",
+                "thirty",
+                "forty",
+                "fifty",
+                "sixty",
+                "seventy",
+                "eighty",
+                "ninety",
+            )
+
+        fun under100(x: Int): String =
+            when {
+                x < 20 -> units[x]
+                x % 10 == 0 -> tens[x / 10]
+                else -> tens[x / 10] + "-" + units[x % 10]
+            }
+
         fun under1000(x: Int): String {
             val h = x / 100
             val rest = x % 100
@@ -473,19 +594,22 @@ object NarrationTiming {
             }
         }
         val actionWords = scene.actionWordCount
-        val action = if (actionWords == 0) {
-            0.0
-        } else {
-            StoryboardMath.clamp(
-                actionWords * actionSecondsPerWord,
-                minActionSeconds, maxActionSeconds,
-            )
-        }
-        val transition = if (scene.closingTransition != null) {
-            transitionSeconds
-        } else {
-            0.0
-        }
+        val action =
+            if (actionWords == 0) {
+                0.0
+            } else {
+                StoryboardMath.clamp(
+                    actionWords * actionSecondsPerWord,
+                    minActionSeconds,
+                    maxActionSeconds,
+                )
+            }
+        val transition =
+            if (scene.closingTransition != null) {
+                transitionSeconds
+            } else {
+                0.0
+            }
         return SceneTiming(
             sceneNumber = scene.number,
             dialogueSeconds = StoryboardMath.seconds3(dialogue),
@@ -505,12 +629,14 @@ object NarrationTiming {
         return ScriptTiming(
             scenes = scenes,
             totalSeconds = StoryboardMath.seconds3(scenes.sumOf { it.totalSeconds }),
-            dialogueSeconds = StoryboardMath.seconds3(
-                scenes.sumOf { it.dialogueSeconds },
-            ),
-            actionSeconds = StoryboardMath.seconds3(
-                scenes.sumOf { it.actionSeconds },
-            ),
+            dialogueSeconds =
+                StoryboardMath.seconds3(
+                    scenes.sumOf { it.dialogueSeconds },
+                ),
+            actionSeconds =
+                StoryboardMath.seconds3(
+                    scenes.sumOf { it.actionSeconds },
+                ),
         )
     }
 
@@ -532,8 +658,9 @@ object NarrationTiming {
         val articulationBudget = targetSeconds - base.pauseSeconds
         if (articulationBudget <= 0.05) return null
         // syllables / (wpm * avgSyl / 60) = budget  =>  solve for wpm.
-        val wpm = base.syllableCount * 60.0 /
-            (articulationBudget * profile.avgSyllablesPerWord)
+        val wpm =
+            base.syllableCount * 60.0 /
+                (articulationBudget * profile.avgSyllablesPerWord)
         if (wpm < minWpm || wpm > maxWpm) return null
         return StoryboardMath.roundTo(wpm, 1)
     }
@@ -571,6 +698,7 @@ object NarrationTiming {
         if (tokens.isEmpty()) return emptyList()
         val chunks = mutableListOf<String>()
         var current = mutableListOf<String>()
+
         fun flush() {
             if (current.isNotEmpty()) {
                 chunks.add(current.joinToString(" "))
@@ -579,14 +707,18 @@ object NarrationTiming {
         }
         for (token in tokens) {
             val candidate = (current + token).joinToString(" ")
-            val wouldOverflow = current.isNotEmpty() &&
-                (current.size >= maxWords || candidate.length > maxChars)
+            val wouldOverflow =
+                current.isNotEmpty() &&
+                    (current.size >= maxWords || candidate.length > maxChars)
             if (wouldOverflow) flush()
             current.add(token)
             // Prefer breaking right after clause/sentence punctuation.
-            if (token.endsWith(",") || token.endsWith(";") ||
-                token.endsWith(":") || token.endsWith(".") ||
-                token.endsWith("!") || token.endsWith("?")
+            if (token.endsWith(",") ||
+                token.endsWith(";") ||
+                token.endsWith(":") ||
+                token.endsWith(".") ||
+                token.endsWith("!") ||
+                token.endsWith("?")
             ) {
                 if (current.size >= 3) flush()
             }
@@ -605,37 +737,44 @@ object NarrationTiming {
         profile: VoiceProfile = VoiceProfile.ES_DEFAULT,
     ): List<WordTiming> {
         val expanded = expandNumbers(text, profile.language)
-        val rawWords = expanded.trim().split(Regex("\\s+"))
-            .filter { it.isNotEmpty() }
+        val rawWords =
+            expanded
+                .trim()
+                .split(Regex("\\s+"))
+                .filter { it.isNotEmpty() }
         if (rawWords.isEmpty()) return emptyList()
-        val weights = rawWords.map { token ->
-            val clean = token.trim(',', '.', ';', ':', '!', '?', '¡', '¿')
-            val syllables = max(1, countSyllables(clean, profile.language))
-            var weight = syllables.toDouble()
-            if (token.endsWith(",") || token.endsWith(";") ||
-                token.endsWith(":")
-            ) {
-                weight += profile.clausePauseSeconds *
-                    profile.syllablesPerSecond
+        val weights =
+            rawWords.map { token ->
+                val clean = token.trim(',', '.', ';', ':', '!', '?', '¡', '¿')
+                val syllables = max(1, countSyllables(clean, profile.language))
+                var weight = syllables.toDouble()
+                if (token.endsWith(",") ||
+                    token.endsWith(";") ||
+                    token.endsWith(":")
+                ) {
+                    weight += profile.clausePauseSeconds *
+                        profile.syllablesPerSecond
+                }
+                if (token.endsWith(".") ||
+                    token.endsWith("!") ||
+                    token.endsWith("?")
+                ) {
+                    weight += profile.sentencePauseSeconds *
+                        profile.syllablesPerSecond
+                }
+                weight
             }
-            if (token.endsWith(".") || token.endsWith("!") ||
-                token.endsWith("?")
-            ) {
-                weight += profile.sentencePauseSeconds *
-                    profile.syllablesPerSecond
-            }
-            weight
-        }
         val totalWeight = weights.sum()
         val totalSeconds = estimate(text, profile).totalSeconds
         val result = mutableListOf<WordTiming>()
         var cursor = 0.0
         for ((i, token) in rawWords.withIndex()) {
-            val span = if (totalWeight > 0) {
-                totalSeconds * weights[i] / totalWeight
-            } else {
-                0.0
-            }
+            val span =
+                if (totalWeight > 0) {
+                    totalSeconds * weights[i] / totalWeight
+                } else {
+                    0.0
+                }
             result.add(
                 WordTiming(
                     word = token,
@@ -660,10 +799,14 @@ object NarrationTiming {
     }
 
     /** Signed drift of [actual] vs [target] as a ratio (0.1 = 10% over). */
-    fun driftRatio(actualSeconds: Double, targetSeconds: Double): Double {
+    fun driftRatio(
+        actualSeconds: Double,
+        targetSeconds: Double,
+    ): Double {
         if (targetSeconds <= 0) return 0.0
         return StoryboardMath.roundTo(
-            (actualSeconds - targetSeconds) / targetSeconds, 4,
+            (actualSeconds - targetSeconds) / targetSeconds,
+            4,
         )
     }
 

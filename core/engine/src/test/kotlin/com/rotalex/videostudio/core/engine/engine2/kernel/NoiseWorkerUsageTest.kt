@@ -2,12 +2,12 @@ package com.rotalex.videostudio.core.engine.engine2.kernel
 
 import com.rotalex.videostudio.core.engine.engine2.cas.AccountId
 import com.rotalex.videostudio.core.engine.engine2.cas.ActivityLedger
+import com.rotalex.videostudio.core.engine.engine2.cas.AlphaMode
 import com.rotalex.videostudio.core.engine.engine2.cas.Canvas
 import com.rotalex.videostudio.core.engine.engine2.cas.CasEntryMeta
 import com.rotalex.videostudio.core.engine.engine2.cas.CasKeyComponents
 import com.rotalex.videostudio.core.engine.engine2.cas.CasKeyV2
 import com.rotalex.videostudio.core.engine.engine2.cas.ChunkKind
-import com.rotalex.videostudio.core.engine.engine2.cas.AlphaMode
 import com.rotalex.videostudio.core.engine.engine2.cas.ColorSpace
 import com.rotalex.videostudio.core.engine.engine2.cas.Density
 import com.rotalex.videostudio.core.engine.engine2.cas.FrameRate
@@ -26,7 +26,6 @@ import org.junit.jupiter.api.Test
 import kotlin.math.abs
 
 class NoiseWorkerUsageTest {
-
     @Test
     fun noiseDeterministicAndBounded() {
         val seed = NoiseFields.seedFrom("fondo-neon")
@@ -41,7 +40,7 @@ class NoiseWorkerUsageTest {
         }
         // Different seed, different field.
         assertFalse(
-            NoiseFields.fbm(1.5, 2.5, seed) == NoiseFields.fbm(1.5, 2.5, seed + 1)
+            NoiseFields.fbm(1.5, 2.5, seed) == NoiseFields.fbm(1.5, 2.5, seed + 1),
         )
     }
 
@@ -87,25 +86,44 @@ class NoiseWorkerUsageTest {
         assertEquals(0, registry.totalCapacity().cpuSlots)
     }
 
-    private fun meta(account: String, start: Long, size: Long, density: Density = Density.X1): CasEntryMeta {
-        val key = CasKeyV2(
-            CasKeyComponents(
-                AccountId(account), ProjectId("p1"), ChunkKind.FRAMES, density,
-                Canvas.VERTICAL_1080, start, start + 60, FrameRate.FPS_30,
-                ColorSpace.SRGB, AlphaMode.OPAQUE, "preset-x", 1,
-                Hashing.sha256Hex("p"), Hashing.sha256Hex("a"), "2.0.0", "h264-reel-v1",
+    private fun meta(
+        account: String,
+        start: Long,
+        size: Long,
+        density: Density = Density.X1,
+    ): CasEntryMeta {
+        val key =
+            CasKeyV2(
+                CasKeyComponents(
+                    AccountId(account),
+                    ProjectId("p1"),
+                    ChunkKind.FRAMES,
+                    density,
+                    Canvas.VERTICAL_1080,
+                    start,
+                    start + 60,
+                    FrameRate.FPS_30,
+                    ColorSpace.SRGB,
+                    AlphaMode.OPAQUE,
+                    "preset-x",
+                    1,
+                    Hashing.sha256Hex("p"),
+                    Hashing.sha256Hex("a"),
+                    "2.0.0",
+                    "h264-reel-v1",
+                ),
             )
-        )
         return CasEntryMeta(key, Hashing.sha256Hex("b$start"), size, LogicalTime(0), LogicalTime(0), 0, 0, 0, emptySet())
     }
 
     @Test
     fun usageAccountingPerAccount() {
-        val metas = listOf(
-            meta("cuenta-a", 0, 100),
-            meta("cuenta-a", 60, 200, Density.X2),
-            meta("cuenta-b", 0, 50),
-        )
+        val metas =
+            listOf(
+                meta("cuenta-a", 0, 100),
+                meta("cuenta-a", 60, 200, Density.X2),
+                meta("cuenta-b", 0, 50),
+            )
         val usage = UsageAccounting.perAccount(metas)
         assertEquals(2, usage.size)
         val a = usage.first { it.account == "cuenta-a" }

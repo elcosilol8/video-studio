@@ -11,19 +11,30 @@ import java.io.File
 import java.nio.file.Files
 
 class CasStoreGcTest {
-
-    private fun key(account: String = "cuenta-a", start: Long = 0, density: Density = Density.X1): CasKeyV2 =
+    private fun key(
+        account: String = "cuenta-a",
+        start: Long = 0,
+        density: Density = Density.X1,
+    ): CasKeyV2 =
         CasKeyV2(
             CasKeyComponents(
-                account = AccountId(account), project = ProjectId("proyecto-1"),
-                kind = ChunkKind.FRAMES, density = density, canvas = Canvas.VERTICAL_1080,
-                frameStart = start, frameEndExclusive = start + 60,
-                frameRate = FrameRate.FPS_30, colorSpace = ColorSpace.SRGB,
-                alpha = AlphaMode.OPAQUE, presetId = "preset-x", presetVersion = 1,
+                account = AccountId(account),
+                project = ProjectId("proyecto-1"),
+                kind = ChunkKind.FRAMES,
+                density = density,
+                canvas = Canvas.VERTICAL_1080,
+                frameStart = start,
+                frameEndExclusive = start + 60,
+                frameRate = FrameRate.FPS_30,
+                colorSpace = ColorSpace.SRGB,
+                alpha = AlphaMode.OPAQUE,
+                presetId = "preset-x",
+                presetVersion = 1,
                 paramsDigest = Hashing.sha256Hex("params"),
                 assetsDigest = Hashing.sha256Hex("assets"),
-                engineVersion = "2.0.0", encoderProfile = "h264-reel-v1",
-            )
+                engineVersion = "2.0.0",
+                encoderProfile = "h264-reel-v1",
+            ),
         )
 
     @Test
@@ -123,12 +134,13 @@ class CasStoreGcTest {
         store.pin(pinned)
         store.acquire(referenced)
         val gc = GarbageCollector(GcPolicy(graceMillis = 10_000, byteBudget = 400))
-        val report = gc.run(
-            store,
-            listOf(GcRoot("manifest:m1", setOf(manifestKey.digest))),
-            LogicalTime(100_000),
-            dryRun = false,
-        )
+        val report =
+            gc.run(
+                store,
+                listOf(GcRoot("manifest:m1", setOf(manifestKey.digest))),
+                LogicalTime(100_000),
+                dryRun = false,
+            )
         assertEquals(listOf(garbage.digest), report.removedDigests)
         assertTrue(store.contains(pinned))
         assertTrue(store.contains(referenced))
@@ -173,13 +185,14 @@ class CasStoreGcTest {
         store.put(a1, ByteArray(100), LogicalTime(0))
         store.put(a2, ByteArray(100), LogicalTime(1000))
         store.put(b1, ByteArray(100), LogicalTime(0))
-        val gc = GarbageCollector(
-            GcPolicy(
-                graceMillis = Long.MAX_VALUE,
-                byteBudget = Long.MAX_VALUE,
-                perAccountByteBudget = mapOf("cuenta-a" to 100L),
+        val gc =
+            GarbageCollector(
+                GcPolicy(
+                    graceMillis = Long.MAX_VALUE,
+                    byteBudget = Long.MAX_VALUE,
+                    perAccountByteBudget = mapOf("cuenta-a" to 100L),
+                ),
             )
-        )
         gc.run(store, emptyList(), LogicalTime(10_000), dryRun = false)
         assertEquals(100L, store.stats().byAccount["cuenta-a"])
         assertEquals(100L, store.stats().byAccount["cuenta-b"])
@@ -273,9 +286,12 @@ class CasStoreGcTest {
 
     @Test
     fun manifestCodecRoundTripAndTamper() {
-        val manifest = RenderManifest.fromKeys(
-            "m1", listOf(key(start = 0), key(start = 60)), LogicalTime(1234),
-        )
+        val manifest =
+            RenderManifest.fromKeys(
+                "m1",
+                listOf(key(start = 0), key(start = 60)),
+                LogicalTime(1234),
+            )
         val encoded = ManifestCodec.encode(manifest)
         assertEquals(manifest, ManifestCodec.decode(encoded))
         val tampered = encoded.replace("m1", "m2")
@@ -284,18 +300,30 @@ class CasStoreGcTest {
 }
 
 class LegacyCutoverTest {
-
     @Test
     fun gateRejectsLegacyAndCounts() {
         val gate = LegacyGate()
-        val valid = CasKeyV2(
-            CasKeyComponents(
-                AccountId("cuenta-a"), ProjectId("p1"), ChunkKind.FRAMES, Density.X1,
-                Canvas.VERTICAL_1080, 0, 60, FrameRate.FPS_30, ColorSpace.SRGB,
-                AlphaMode.OPAQUE, "preset-x", 1, Hashing.sha256Hex("p"),
-                Hashing.sha256Hex("a"), "2.0.0", "h264-reel-v1",
+        val valid =
+            CasKeyV2(
+                CasKeyComponents(
+                    AccountId("cuenta-a"),
+                    ProjectId("p1"),
+                    ChunkKind.FRAMES,
+                    Density.X1,
+                    Canvas.VERTICAL_1080,
+                    0,
+                    60,
+                    FrameRate.FPS_30,
+                    ColorSpace.SRGB,
+                    AlphaMode.OPAQUE,
+                    "preset-x",
+                    1,
+                    Hashing.sha256Hex("p"),
+                    Hashing.sha256Hex("a"),
+                    "2.0.0",
+                    "h264-reel-v1",
+                ),
             )
-        )
         assertTrue(gate.admit(valid.toTransportString(), "producer-1", LogicalTime(0)).isOk)
         assertFalse(gate.admit("cas1:old", "producer-2", LogicalTime(1000)).isOk)
         assertFalse(gate.admit(Hashing.sha256Hex("bare"), "producer-2", LogicalTime(2000)).isOk)
@@ -308,9 +336,10 @@ class LegacyCutoverTest {
 
     @Test
     fun scannerClassifies() {
-        val report = LegacyScanner.scan(
-            listOf("cas1:old", Hashing.sha256Hex("x"), "garbage", "preset/params/0-60")
-        )
+        val report =
+            LegacyScanner.scan(
+                listOf("cas1:old", Hashing.sha256Hex("x"), "garbage", "preset/params/0-60"),
+            )
         assertEquals(3, report.legacy)
         assertEquals(1, report.malformed)
         assertFalse(report.isClean)
@@ -338,18 +367,20 @@ class LegacyCutoverTest {
 
     @Test
     fun migrationPlannerBlocksUnknownIdentity() {
-        val plan = MigrationPlanner.plan(
-            legacyEntries = listOf("cas1:a" to 100L, "cas1:b" to 200L),
-            identityFor = { null },
-            purgeUnreferenced = false,
-        )
+        val plan =
+            MigrationPlanner.plan(
+                legacyEntries = listOf("cas1:a" to 100L, "cas1:b" to 200L),
+                identityFor = { null },
+                purgeUnreferenced = false,
+            )
         assertEquals(2, plan.blockedCount)
         assertEquals(300L, plan.totalLegacyBytes)
-        val purgePlan = MigrationPlanner.plan(
-            legacyEntries = listOf("cas1:a" to 100L),
-            identityFor = { null },
-            purgeUnreferenced = true,
-        )
+        val purgePlan =
+            MigrationPlanner.plan(
+                legacyEntries = listOf("cas1:a" to 100L),
+                identityFor = { null },
+                purgeUnreferenced = true,
+            )
         assertEquals(1, purgePlan.purgeCount)
     }
 }

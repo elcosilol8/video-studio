@@ -13,7 +13,11 @@ object SearchQueryParser {
         val warnings: List<String>,
     )
 
-    fun parse(raw: String, accountId: String, limit: Int = 50): ParsedQuery {
+    fun parse(
+        raw: String,
+        accountId: String,
+        limit: Int = 50,
+    ): ParsedQuery {
         val warnings = mutableListOf<String>()
         val freeTerms = mutableListOf<String>()
         val excluded = mutableListOf<String>()
@@ -37,9 +41,10 @@ object SearchQueryParser {
                     val value = token.substringAfter(':')
                     when (field) {
                         "tag" -> tagsAll += TagRules.normalize(value)
-                        "tags" -> value.split(',').forEach {
-                            tagsAny += TagRules.normalize(it)
-                        }
+                        "tags" ->
+                            value.split(',').forEach {
+                                tagsAny += TagRules.normalize(it)
+                            }
                         "status" -> statuses += value.uppercase()
                         "kind", "type" -> kinds += value.lowercase()
                         "owner" -> owner = value
@@ -60,17 +65,18 @@ object SearchQueryParser {
                             }
                         }
                         "sort" -> {
-                            sort = when (value.lowercase()) {
-                                "newest", "recent" -> SearchSort.NEWEST
-                                "oldest" -> SearchSort.OLDEST
-                                "title" -> SearchSort.TITLE_ASC
-                                "popular" -> SearchSort.POPULARITY
-                                "relevance" -> SearchSort.RELEVANCE
-                                else -> {
-                                    warnings += "unknown sort: $value"
-                                    SearchSort.RELEVANCE
+                            sort =
+                                when (value.lowercase()) {
+                                    "newest", "recent" -> SearchSort.NEWEST
+                                    "oldest" -> SearchSort.OLDEST
+                                    "title" -> SearchSort.TITLE_ASC
+                                    "popular" -> SearchSort.POPULARITY
+                                    "relevance" -> SearchSort.RELEVANCE
+                                    else -> {
+                                        warnings += "unknown sort: $value"
+                                        SearchSort.RELEVANCE
+                                    }
                                 }
-                            }
                         }
                         else -> warnings += "unknown field: $field"
                     }
@@ -79,13 +85,20 @@ object SearchQueryParser {
             }
         }
         return ParsedQuery(
-            query = SearchQuery(
-                text = freeTerms.joinToString(" "),
-                accountId = accountId, kinds = kinds, statuses = statuses,
-                tagsAll = tagsAll, tagsAny = tagsAny, ownerUserId = owner,
-                createdAfterEpochSec = after, createdBeforeEpochSec = before,
-                sort = sort, limit = limit,
-            ),
+            query =
+                SearchQuery(
+                    text = freeTerms.joinToString(" "),
+                    accountId = accountId,
+                    kinds = kinds,
+                    statuses = statuses,
+                    tagsAll = tagsAll,
+                    tagsAny = tagsAny,
+                    ownerUserId = owner,
+                    createdAfterEpochSec = after,
+                    createdBeforeEpochSec = before,
+                    sort = sort,
+                    limit = limit,
+                ),
             excludedTerms = excluded,
             warnings = warnings,
         )
@@ -117,14 +130,18 @@ object SearchQueryParser {
 
     /** Applies excluded terms as a post-filter over search hits. */
     fun applyExclusions(
-        hits: List<SearchHit>, excludedTerms: List<String>,
+        hits: List<SearchHit>,
+        excludedTerms: List<String>,
     ): List<SearchHit> {
         if (excludedTerms.isEmpty()) return hits
         val normalized = excludedTerms.map { it.lowercase() }
         return hits.filter { hit ->
-            val haystack = (hit.document.title + " " +
-                hit.document.description + " " +
-                hit.document.tags.joinToString(" ")).lowercase()
+            val haystack =
+                (
+                    hit.document.title + " " +
+                        hit.document.description + " " +
+                        hit.document.tags.joinToString(" ")
+                ).lowercase()
             normalized.none { it in haystack }
         }
     }
@@ -132,60 +149,73 @@ object SearchQueryParser {
 
 /** CSV / Markdown report rendering for catalog and account data. */
 object FactoryReports {
-    fun videosCsv(videos: List<CatalogVideo>): String = buildString {
-        appendLine("id,title,status,kind,project_id,tags,versions,storage_bytes,created_at")
-        for (video in videos.sortedBy { it.createdAtEpochSec }) {
-            appendLine(
-                listOf(
-                    video.id, video.title, video.status.name, video.kind.name,
-                    video.projectId, video.tags.sorted().joinToString("|"),
-                    video.versionCount.toString(), video.storageBytes.toString(),
-                    FactoryTime.formatEpochSec(video.createdAtEpochSec),
-                ).joinToString(",") { TextRules.escapeCsv(it) },
-            )
+    fun videosCsv(videos: List<CatalogVideo>): String =
+        buildString {
+            appendLine("id,title,status,kind,project_id,tags,versions,storage_bytes,created_at")
+            for (video in videos.sortedBy { it.createdAtEpochSec }) {
+                appendLine(
+                    listOf(
+                        video.id,
+                        video.title,
+                        video.status.name,
+                        video.kind.name,
+                        video.projectId,
+                        video.tags.sorted().joinToString("|"),
+                        video.versionCount.toString(),
+                        video.storageBytes.toString(),
+                        FactoryTime.formatEpochSec(video.createdAtEpochSec),
+                    ).joinToString(",") { TextRules.escapeCsv(it) },
+                )
+            }
         }
-    }
 
-    fun projectsMarkdown(projects: List<Project>): String = buildString {
-        appendLine("| Project | Status | Kind | Videos | Storage |")
-        appendLine("|---|---|---|---:|---:|")
-        for (project in projects.sortedBy { it.name.lowercase() }) {
-            appendLine(
-                "| ${TextRules.escapeMarkdown(project.name)} | ${project.status} " +
-                    "| ${project.kind} | ${project.videoCount} " +
-                    "| ${TextRules.humanBytes(project.storageBytes)} |",
-            )
+    fun projectsMarkdown(projects: List<Project>): String =
+        buildString {
+            appendLine("| Project | Status | Kind | Videos | Storage |")
+            appendLine("|---|---|---|---:|---:|")
+            for (project in projects.sortedBy { it.name.lowercase() }) {
+                appendLine(
+                    "| ${TextRules.escapeMarkdown(project.name)} | ${project.status} " +
+                        "| ${project.kind} | ${project.videoCount} " +
+                        "| ${TextRules.humanBytes(project.storageBytes)} |",
+                )
+            }
         }
-    }
 
     fun membersCsv(
-        memberships: List<Membership>, usersById: Map<String, UserProfile>,
-    ): String = buildString {
-        appendLine("user_id,email,name,role,status,joined_at,last_active")
-        for (membership in memberships.sortedBy { it.joinedAtEpochSec }) {
-            val user = usersById[membership.userId]
-            appendLine(
-                listOf(
-                    membership.userId, user?.email ?: "", user?.displayName ?: "",
-                    membership.role.name, membership.status.name,
-                    FactoryTime.formatEpochSec(membership.joinedAtEpochSec),
-                    membership.lastActiveAtEpochSec
-                        ?.let { FactoryTime.formatEpochSec(it) } ?: "",
-                ).joinToString(",") { TextRules.escapeCsv(it) },
-            )
+        memberships: List<Membership>,
+        usersById: Map<String, UserProfile>,
+    ): String =
+        buildString {
+            appendLine("user_id,email,name,role,status,joined_at,last_active")
+            for (membership in memberships.sortedBy { it.joinedAtEpochSec }) {
+                val user = usersById[membership.userId]
+                appendLine(
+                    listOf(
+                        membership.userId,
+                        user?.email ?: "",
+                        user?.displayName ?: "",
+                        membership.role.name,
+                        membership.status.name,
+                        FactoryTime.formatEpochSec(membership.joinedAtEpochSec),
+                        membership.lastActiveAtEpochSec
+                            ?.let { FactoryTime.formatEpochSec(it) } ?: "",
+                    ).joinToString(",") { TextRules.escapeCsv(it) },
+                )
+            }
         }
-    }
 
-    fun quotaMarkdown(statuses: List<QuotaStatus>): String = buildString {
-        appendLine("| Dimension | Used | Limit | % |")
-        appendLine("|---|---:|---:|---:|")
-        for (status in statuses) {
-            appendLine(
-                "| ${status.dimension.displayName} " +
-                    "| ${status.dimension.format(status.effectiveUsed)} " +
-                    "| ${if (status.unlimited) "∞" else status.dimension.format(status.limit)} " +
-                    "| ${if (status.unlimited) "-" else status.percentUsed.toString()} |",
-            )
+    fun quotaMarkdown(statuses: List<QuotaStatus>): String =
+        buildString {
+            appendLine("| Dimension | Used | Limit | % |")
+            appendLine("|---|---:|---:|---:|")
+            for (status in statuses) {
+                appendLine(
+                    "| ${status.dimension.displayName} " +
+                        "| ${status.dimension.format(status.effectiveUsed)} " +
+                        "| ${if (status.unlimited) "∞" else status.dimension.format(status.limit)} " +
+                        "| ${if (status.unlimited) "-" else status.percentUsed.toString()} |",
+                )
+            }
         }
-    }
 }

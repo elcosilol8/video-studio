@@ -11,10 +11,12 @@ class TypographyDataTest {
 
     @Test
     fun wrapRespectsWidthAndSplitsLongWords() {
-        val lines = TextLayout.wrap(
-            "la constancia vence al talento cuando el talento no se esfuerza",
-            maxWidth = 150.0, fontSize = 20.0,
-        )
+        val lines =
+            TextLayout.wrap(
+                "la constancia vence al talento cuando el talento no se esfuerza",
+                maxWidth = 150.0,
+                fontSize = 20.0,
+            )
         assertTrue(lines.size >= 3)
         for (line in lines) {
             assertTrue(ApproxMetrics.measure(line, 20.0) <= 150.0 + 0.01, line)
@@ -26,10 +28,13 @@ class TypographyDataTest {
 
     @Test
     fun fitFontSizeFitsBox() {
-        val size = TextLayout.fitFontSize(
-            "Hacé lo que importa", Rect2(0.0, 0.0, 220.0, 120.0),
-            minSize = 10.0, maxSize = 80.0,
-        )
+        val size =
+            TextLayout.fitFontSize(
+                "Hacé lo que importa",
+                Rect2(0.0, 0.0, 220.0, 120.0),
+                minSize = 10.0,
+                maxSize = 80.0,
+            )
         val lines = TextLayout.wrap("Hacé lo que importa", 220.0, size)
         assertTrue(lines.size * ApproxMetrics.lineHeight(size) <= 120.0 + 0.5)
         assertTrue(size > 18.0)
@@ -37,9 +42,12 @@ class TypographyDataTest {
 
     @Test
     fun distributeTimingsCoversDurationAndMarksKeywords() {
-        val words = TextLayout.distributeTimings(
-            "la constancia vence", 3.0, keywords = setOf("constancia"),
-        )
+        val words =
+            TextLayout.distributeTimings(
+                "la constancia vence",
+                3.0,
+                keywords = setOf("constancia"),
+            )
         assertEquals(3, words.size)
         assertEquals(0.0, words.first().startSeconds, 1e-9)
         assertEquals(3.0, words.last().endSeconds, 1e-9)
@@ -50,9 +58,12 @@ class TypographyDataTest {
 
     @Test
     fun keywordEngineSpringsInAtSpokenTime() {
-        val words = TextLayout.distributeTimings(
-            "la constancia vence", 2.4, keywords = setOf("constancia"),
-        )
+        val words =
+            TextLayout.distributeTimings(
+                "la constancia vence",
+                2.4,
+                keywords = setOf("constancia"),
+            )
         val engine = KeywordEngine(words, box.inset(16.0, 90.0))
         val keyword = words[1]
         assertEquals(null, engine.activeKeywordAt(keyword.startSeconds - 0.05))
@@ -65,10 +76,13 @@ class TypographyDataTest {
 
     @Test
     fun maskRevealProgressesPerLine() {
-        val engine = MaskRevealEngine(
-            listOf("HACÉ", "LO QUE", "IMPORTA"), box.inset(16.0, 130.0),
-            fontSize = 50.0, fillWordIndex = 1,
-        )
+        val engine =
+            MaskRevealEngine(
+                listOf("HACÉ", "LO QUE", "IMPORTA"),
+                box.inset(16.0, 130.0),
+                fontSize = 50.0,
+                fillWordIndex = 1,
+            )
         val start = engine.lineStatesAt(0.0)
         assertTrue(start.all { it.progress == 0.0 })
         val end = engine.lineStatesAt(1.0)
@@ -81,9 +95,14 @@ class TypographyDataTest {
 
     @Test
     fun splitScrambleLocksToFinalText() {
-        val engine = SplitTextEngine(
-            "HAZLO", Vec2(20.0, 240.0), 40.0, scramble = true, seed = 4L,
-        )
+        val engine =
+            SplitTextEngine(
+                "HAZLO",
+                Vec2(20.0, 240.0),
+                40.0,
+                scramble = true,
+                seed = 4L,
+            )
         val settled = engine.glyphsAt(3.0)
         assertEquals("HAZLO", settled.map { it.char }.joinToString(""))
         assertTrue(settled.all { it.alpha == 1.0 })
@@ -96,9 +115,13 @@ class TypographyDataTest {
 
     @Test
     fun textOnPathPlacesGlyphsAlongCircle() {
-        val engine = TextOnPathEngine.circle(
-            "HAZLO AHORA", box.center, 90.0, 24.0,
-        )
+        val engine =
+            TextOnPathEngine.circle(
+                "HAZLO AHORA",
+                box.center,
+                90.0,
+                24.0,
+            )
         val glyphs = engine.glyphsAt(offset = 0.0, reveal = 1.0)
         assertEquals(10, glyphs.size) // space skipped
         for (glyph in glyphs) {
@@ -112,10 +135,11 @@ class TypographyDataTest {
 
     @Test
     fun typewriterTypesAndFinishes() {
-        val engine = TypewriterEngine(
-            listOf("fun main() {", "  println(1)", "}"),
-            Vec2(16.0, 120.0),
-        )
+        val engine =
+            TypewriterEngine(
+                listOf("fun main() {", "  println(1)", "}"),
+                Vec2(16.0, 120.0),
+            )
         val start = engine.stateAt(0.0)
         assertFalse(start.done)
         val end = engine.stateAt(engine.totalDuration + 1.0)
@@ -153,10 +177,12 @@ class TypographyDataTest {
 
     @Test
     fun headlineAccentsAndSettles() {
-        val engine = HeadlineEngine(
-            "Menos excusas más acción", box.inset(16.0, 130.0),
-            accentWords = setOf("acción"),
-        )
+        val engine =
+            HeadlineEngine(
+                "Menos excusas más acción",
+                box.inset(16.0, 130.0),
+                accentWords = setOf("acción"),
+            )
         val settled = engine.placementsAt(4.0)
         assertEquals(4, settled.size)
         assertTrue(settled.all { it.alpha == 1.0 })
@@ -198,10 +224,11 @@ class TypographyDataTest {
 
     @Test
     fun monotoneCubicDoesNotOvershoot() {
-        val curve = MonotoneCubic(
-            listOf(0.0, 1.0, 2.0, 3.0, 4.0),
-            listOf(0.0, 10.0, 10.0, 10.0, 40.0),
-        )
+        val curve =
+            MonotoneCubic(
+                listOf(0.0, 1.0, 2.0, 3.0, 4.0),
+                listOf(0.0, 10.0, 10.0, 10.0, 40.0),
+            )
         for (i in 0..200) {
             val v = curve.valueAt(i / 50.0)
             assertTrue(v in -0.01..40.01, "overshoot $v")
@@ -225,10 +252,12 @@ class TypographyDataTest {
 
     @Test
     fun donutFractionsAndSlices() {
-        val engine = DonutEngine(
-            listOf(Datum("A", 50.0), Datum("B", 30.0), Datum("C", 20.0)),
-            box.center, 90.0,
-        )
+        val engine =
+            DonutEngine(
+                listOf(Datum("A", 50.0), Datum("B", 30.0), Datum("C", 20.0)),
+                box.center,
+                90.0,
+            )
         val slices = engine.slicesAt(5.0)
         assertEquals(1.0, slices.sumOf { it.fraction }, 1e-9)
         assertTrue(slices.all { it.sweepAngle > 0.0 })
@@ -238,11 +267,13 @@ class TypographyDataTest {
 
     @Test
     fun radarAndGauge() {
-        val radar = RadarEngine(
-            listOf("A", "B", "C", "D"),
-            listOf("Hoy" to listOf(1.0, 0.5, 0.8, 0.3)),
-            box.center, 100.0,
-        )
+        val radar =
+            RadarEngine(
+                listOf("A", "B", "C", "D"),
+                listOf("Hoy" to listOf(1.0, 0.5, 0.8, 0.3)),
+                box.center,
+                100.0,
+            )
         val polygon = radar.seriesPolygon(0, 5.0)
         assertEquals(4, polygon.size)
         assertEquals(100.0, polygon[0].distanceTo(box.center), 1.0)
@@ -259,10 +290,12 @@ class TypographyDataTest {
         val check = DrawOn.check(box.center, 90.0, 1.0, Rgba.WHITE)
         assertTrue(check.isNotEmpty())
         assertTrue(DrawOn.check(box.center, 90.0, 0.0, Rgba.WHITE).isEmpty())
-        val route = DrawOn.route(
-            listOf(Vec2(30.0, 400.0), Vec2(120.0, 300.0), Vec2(220.0, 180.0)),
-            phase = 0.7, color = Rgba.fromHex("#FFC300"),
-        )
+        val route =
+            DrawOn.route(
+                listOf(Vec2(30.0, 400.0), Vec2(120.0, 300.0), Vec2(220.0, 180.0)),
+                phase = 0.7,
+                color = Rgba.fromHex("#FFC300"),
+            )
         assertTrue(route.size > 3)
         val arrow = DrawOn.arrow(Vec2(30.0, 400.0), Vec2(220.0, 160.0), 1.0, Rgba.WHITE, curve = 40.0)
         assertTrue(arrow.size >= 3)
@@ -270,14 +303,15 @@ class TypographyDataTest {
 
     @Test
     fun raceInterpolatesAndReorders() {
-        val engine = RaceEngine(
-            listOf(
-                mapOf("Ana" to 10.0, "Beto" to 90.0),
-                mapOf("Ana" to 110.0, "Beto" to 95.0),
-            ),
-            Rect2(70.0, 120.0, 160.0, 160.0),
-            secondsPerSnapshot = 2.0,
-        )
+        val engine =
+            RaceEngine(
+                listOf(
+                    mapOf("Ana" to 10.0, "Beto" to 90.0),
+                    mapOf("Ana" to 110.0, "Beto" to 95.0),
+                ),
+                Rect2(70.0, 120.0, 160.0, 160.0),
+                secondsPerSnapshot = 2.0,
+            )
         assertEquals(10.0, engine.valuesAt(0.0).getValue("Ana"), 1e-9)
         assertEquals(110.0, engine.valuesAt(2.0).getValue("Ana"), 1e-9)
         val mid = engine.valuesAt(1.0).getValue("Ana")
@@ -289,37 +323,42 @@ class TypographyDataTest {
 
     @Test
     fun waterfallHeatmapFunnelSlope() {
-        val waterfall = WaterfallEngine(
-            listOf(Datum("Inicio", 100.0), Datum("Ventas", 40.0), Datum("Costos", -25.0)),
-            box.inset(30.0, 140.0),
-        )
+        val waterfall =
+            WaterfallEngine(
+                listOf(Datum("Inicio", 100.0), Datum("Ventas", 40.0), Datum("Costos", -25.0)),
+                box.inset(30.0, 140.0),
+            )
         val bars = waterfall.barsAt(5.0)
         assertEquals(115.0, bars.last().cumulative, 1e-9)
         assertFalse(bars[2].positive)
-        val heatmap = HeatmapEngine(
-            List(4) { r -> List(4) { c -> (r * 4 + c).toDouble() } },
-            box.inset(30.0, 140.0),
-        )
+        val heatmap =
+            HeatmapEngine(
+                List(4) { r -> List(4) { c -> (r * 4 + c).toDouble() } },
+                box.inset(30.0, 140.0),
+            )
         assertTrue(heatmap.frameAt(5.0).commands.size >= 16)
         assertTrue(heatmap.frameAt(0.0).commands.isEmpty())
-        val funnel = FunnelEngine(
-            listOf(Datum("Vistas", 1000.0), Datum("Ventas", 100.0)),
-            box.inset(30.0, 140.0),
-        )
+        val funnel =
+            FunnelEngine(
+                listOf(Datum("Vistas", 1000.0), Datum("Ventas", 100.0)),
+                box.inset(30.0, 140.0),
+            )
         assertTrue(funnel.frameAt(5.0).commands.isNotEmpty())
-        val slope = SlopeEngine(
-            listOf(Triple("Foco", 40.0, 82.0), Triple("Ruido", 70.0, 25.0)),
-            box.inset(60.0, 140.0),
-        )
+        val slope =
+            SlopeEngine(
+                listOf(Triple("Foco", 40.0, 82.0), Triple("Ruido", 70.0, 25.0)),
+                box.inset(60.0, 140.0),
+            )
         assertTrue(slope.frameAt(5.0).commands.isNotEmpty())
     }
 
     @Test
     fun lineChartDrawsOn() {
-        val engine = LineChartEngine(
-            listOf(0.0 to 10.0, 1.0 to 40.0, 2.0 to 30.0, 3.0 to 90.0),
-            box.inset(44.0, 140.0),
-        )
+        val engine =
+            LineChartEngine(
+                listOf(0.0 to 10.0, 1.0 to 40.0, 2.0 to 30.0, 3.0 to 90.0),
+                box.inset(44.0, 140.0),
+            )
         assertTrue(engine.visiblePointsAt(0.0).size <= 2)
         val full = engine.visiblePointsAt(5.0)
         assertTrue(full.size > 40)

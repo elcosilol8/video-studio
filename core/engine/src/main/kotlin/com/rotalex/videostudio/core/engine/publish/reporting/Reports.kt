@@ -25,19 +25,24 @@ import com.rotalex.videostudio.core.engine.publish.metrics.PeriodComparison
 sealed interface JsonValue {
     fun render(indent: Int = 0): String
 
-    data class Obj(val fields: List<Pair<String, JsonValue>>) : JsonValue {
+    data class Obj(
+        val fields: List<Pair<String, JsonValue>>,
+    ) : JsonValue {
         override fun render(indent: Int): String {
             if (fields.isEmpty()) return "{}"
             val pad = "  ".repeat(indent + 1)
             val closingPad = "  ".repeat(indent)
-            val body = fields.joinToString(",\n") { (key, value) ->
-                "$pad${Str(key).render()}: ${value.render(indent + 1)}"
-            }
+            val body =
+                fields.joinToString(",\n") { (key, value) ->
+                    "$pad${Str(key).render()}: ${value.render(indent + 1)}"
+                }
             return "{\n$body\n$closingPad}"
         }
     }
 
-    data class Arr(val items: List<JsonValue>) : JsonValue {
+    data class Arr(
+        val items: List<JsonValue>,
+    ) : JsonValue {
         override fun render(indent: Int): String {
             if (items.isEmpty()) return "[]"
             if (items.all { it is Num || it is Bool || it is Null }) {
@@ -50,20 +55,27 @@ sealed interface JsonValue {
         }
     }
 
-    data class Str(val value: String) : JsonValue {
+    data class Str(
+        val value: String,
+    ) : JsonValue {
         override fun render(indent: Int): String = "\"" + escapeJson(value) + "\""
     }
 
-    data class Num(val value: Double) : JsonValue {
-        override fun render(indent: Int): String = when {
-            value.isNaN() || value.isInfinite() -> "null"
-            value == value.toLong().toDouble() && kotlin.math.abs(value) < 1e15 ->
-                value.toLong().toString()
-            else -> formatDecimal(value, 6).trimEnd('0').trimEnd('.')
-        }
+    data class Num(
+        val value: Double,
+    ) : JsonValue {
+        override fun render(indent: Int): String =
+            when {
+                value.isNaN() || value.isInfinite() -> "null"
+                value == value.toLong().toDouble() && kotlin.math.abs(value) < 1e15 ->
+                    value.toLong().toString()
+                else -> formatDecimal(value, 6).trimEnd('0').trimEnd('.')
+            }
     }
 
-    data class Bool(val value: Boolean) : JsonValue {
+    data class Bool(
+        val value: Boolean,
+    ) : JsonValue {
         override fun render(indent: Int): String = value.toString()
     }
 
@@ -72,25 +84,27 @@ sealed interface JsonValue {
     }
 }
 
-fun escapeJson(text: String): String = buildString {
-    for (char in text) {
-        when (char) {
-            '"' -> append("\\\"")
-            '\\' -> append("\\\\")
-            '\n' -> append("\\n")
-            '\r' -> append("\\r")
-            '\t' -> append("\\t")
-            '\b' -> append("\\b")
-            '\u000C' -> append("\\f")
-            else -> if (char < ' ') {
-                append("\\u")
-                append(char.code.toString(16).padStart(4, '0'))
-            } else {
-                append(char)
+fun escapeJson(text: String): String =
+    buildString {
+        for (char in text) {
+            when (char) {
+                '"' -> append("\\\"")
+                '\\' -> append("\\\\")
+                '\n' -> append("\\n")
+                '\r' -> append("\\r")
+                '\t' -> append("\\t")
+                '\b' -> append("\\b")
+                '\u000C' -> append("\\f")
+                else ->
+                    if (char < ' ') {
+                        append("\\u")
+                        append(char.code.toString(16).padStart(4, '0'))
+                    } else {
+                        append(char)
+                    }
             }
         }
     }
-}
 
 /** Small strict JSON parser for import paths (metrics, calendar files). */
 object JsonParser {
@@ -101,7 +115,9 @@ object JsonParser {
         return if (cursor.atEnd()) value else null
     }
 
-    private class Cursor(private val text: String) {
+    private class Cursor(
+        private val text: String,
+    ) {
         private var index = 0
 
         fun atEnd(): Boolean = index >= text.length
@@ -124,7 +140,10 @@ object JsonParser {
             }
         }
 
-        private fun parseLiteral(word: String, value: JsonValue): JsonValue? {
+        private fun parseLiteral(
+            word: String,
+            value: JsonValue,
+        ): JsonValue? {
             if (!text.startsWith(word, index)) return null
             index += word.length
             return value
@@ -233,17 +252,17 @@ object JsonParser {
     }
 }
 
-fun JsonValue.objField(name: String): JsonValue? =
-    (this as? JsonValue.Obj)?.fields?.firstOrNull { it.first == name }?.second
+fun JsonValue.objField(name: String): JsonValue? = (this as? JsonValue.Obj)?.fields?.firstOrNull { it.first == name }?.second
 
 fun JsonValue.asString(): String? = (this as? JsonValue.Str)?.value
+
 fun JsonValue.asDouble(): Double? = (this as? JsonValue.Num)?.value
+
 fun JsonValue.asList(): List<JsonValue> = (this as? JsonValue.Arr)?.items ?: emptyList()
 
 /** RFC 4180 CSV writing and parsing (quoted fields, embedded commas/newlines). */
 object Csv {
-    fun render(rows: List<List<String>>): String =
-        rows.joinToString("\r\n") { row -> row.joinToString(",") { escape(it) } } + "\r\n"
+    fun render(rows: List<List<String>>): String = rows.joinToString("\r\n") { row -> row.joinToString(",") { escape(it) } } + "\r\n"
 
     fun escape(field: String): String =
         if (field.any { it == ',' || it == '"' || it == '\n' || it == '\r' }) {
@@ -314,9 +333,10 @@ object IcsExporter {
             builder.appendLine("DTSTART:" + icsTimestamp(post.epochSecond))
             builder.appendLine("DTEND:" + icsTimestamp(post.epochSecond + durationMinutes * 60L))
             builder.appendLine(
-                "SUMMARY:" + escapeText(
-                    "Publish ${post.videoId} on ${post.platforms.joinToString { it.id }}",
-                ),
+                "SUMMARY:" +
+                    escapeText(
+                        "Publish ${post.videoId} on ${post.platforms.joinToString { it.id }}",
+                    ),
             )
             if (post.topic.isNotBlank()) {
                 builder.appendLine("DESCRIPTION:" + escapeText(post.topic))
@@ -332,16 +352,17 @@ object IcsExporter {
         calendarName: String,
         generatedAtEpochSecond: Long,
     ): String {
-        val posts = slots.map { slot ->
-            PlannedPost(
-                id = slot.key.replace(Regex("[^A-Za-z0-9-]"), "-"),
-                accountId = slot.accountId,
-                videoId = slot.label.ifBlank { slot.ruleId },
-                platforms = slot.platforms,
-                epochSecond = slot.epochSecond,
-                slotKey = slot.key,
-            )
-        }
+        val posts =
+            slots.map { slot ->
+                PlannedPost(
+                    id = slot.key.replace(Regex("[^A-Za-z0-9-]"), "-"),
+                    accountId = slot.accountId,
+                    videoId = slot.label.ifBlank { slot.ruleId },
+                    platforms = slot.platforms,
+                    epochSecond = slot.epochSecond,
+                    slotKey = slot.key,
+                )
+            }
         return exportPosts(posts, calendarName, generatedAtEpochSecond)
     }
 
@@ -351,11 +372,12 @@ object IcsExporter {
         return iso.replace("-", "").replace(":", "")
     }
 
-    fun escapeText(text: String): String = text
-        .replace("\\", "\\\\")
-        .replace(";", "\\;")
-        .replace(",", "\\,")
-        .replace("\n", "\\n")
+    fun escapeText(text: String): String =
+        text
+            .replace("\\", "\\\\")
+            .replace(";", "\\;")
+            .replace(",", "\\,")
+            .replace("\n", "\\n")
 
     /** Folds lines at 75 octets per RFC 5545 (continuation starts with space). */
     fun foldLines(content: String): String {
@@ -409,11 +431,12 @@ object ReportBuilder {
             builder.appendLine("## ${comparisonHeader(language)}")
             builder.appendLine()
             for (delta in comparison.deltas.filter { it.absoluteChange != 0.0 }) {
-                val arrow = when {
-                    delta.improved -> "▲"
-                    delta.absoluteChange == 0.0 -> "="
-                    else -> "▼"
-                }
+                val arrow =
+                    when {
+                        delta.improved -> "▲"
+                        delta.absoluteChange == 0.0 -> "="
+                        else -> "▼"
+                    }
                 builder.appendLine(
                     "- $arrow ${delta.metricId}: ${formatDecimal(delta.before, 1)} → " +
                         "${formatDecimal(delta.after, 1)} (${formatPercent(delta.relativeChange)})",
@@ -425,11 +448,12 @@ object ReportBuilder {
             builder.appendLine("## ${recommendationsHeader(language)}")
             builder.appendLine()
             for (recommendation in recommendations) {
-                val marker = when (recommendation.priority) {
-                    RecommendationPriority.HIGH -> "🔴"
-                    RecommendationPriority.MEDIUM -> "🟡"
-                    RecommendationPriority.LOW -> "⚪"
-                }
+                val marker =
+                    when (recommendation.priority) {
+                        RecommendationPriority.HIGH -> "🔴"
+                        RecommendationPriority.MEDIUM -> "🟡"
+                        RecommendationPriority.LOW -> "⚪"
+                    }
                 builder.appendLine("- $marker **${recommendation.title}**: ${recommendation.action}")
             }
         }
@@ -458,54 +482,67 @@ object ReportBuilder {
         return builder.toString().trimEnd()
     }
 
-    fun metricsCsv(aggregates: List<MetricAggregate>, metricIds: List<String>): String {
+    fun metricsCsv(
+        aggregates: List<MetricAggregate>,
+        metricIds: List<String>,
+    ): String {
         val header = listOf("key", "posts") + metricIds
-        val rows = aggregates.map { aggregate ->
-            listOf(aggregate.key, aggregate.snapshotCount.toString()) +
-                metricIds.map { formatDecimal(aggregate.value(it), 4) }
-        }
+        val rows =
+            aggregates.map { aggregate ->
+                listOf(aggregate.key, aggregate.snapshotCount.toString()) +
+                    metricIds.map { formatDecimal(aggregate.value(it), 4) }
+            }
         return Csv.render(listOf(header) + rows)
     }
 
-    fun aggregateJson(aggregate: MetricAggregate): String = JsonValue.Obj(
-        listOf(
-            "key" to JsonValue.Str(aggregate.key),
-            "posts" to JsonValue.Num(aggregate.snapshotCount.toDouble()),
-            "metrics" to JsonValue.Obj(
-                aggregate.values.entries.sortedBy { it.key }
-                    .map { (metricId, value) -> metricId to JsonValue.Num(value) },
-            ),
-            "engagement_rate" to JsonValue.Num(aggregate.engagementRate),
-        ),
-    ).render()
+    fun aggregateJson(aggregate: MetricAggregate): String =
+        JsonValue
+            .Obj(
+                listOf(
+                    "key" to JsonValue.Str(aggregate.key),
+                    "posts" to JsonValue.Num(aggregate.snapshotCount.toDouble()),
+                    "metrics" to
+                        JsonValue.Obj(
+                            aggregate.values.entries
+                                .sortedBy { it.key }
+                                .map { (metricId, value) -> metricId to JsonValue.Num(value) },
+                        ),
+                    "engagement_rate" to JsonValue.Num(aggregate.engagementRate),
+                ),
+            ).render()
 
-    private fun title(language: String): String = when (language) {
-        "en" -> "Weekly report"
-        "pt" -> "Relatório semanal"
-        else -> "Reporte semanal"
-    }
+    private fun title(language: String): String =
+        when (language) {
+            "en" -> "Weekly report"
+            "pt" -> "Relatório semanal"
+            else -> "Reporte semanal"
+        }
 
-    private fun metricHeader(language: String): String = when (language) {
-        "en" -> "Metric"
-        "pt" -> "Métrica"
-        else -> "Métrica"
-    }
+    private fun metricHeader(language: String): String =
+        when (language) {
+            "en" -> "Metric"
+            "pt" -> "Métrica"
+            else -> "Métrica"
+        }
 
-    private fun valueHeader(language: String): String = when (language) {
-        "en" -> "Value"
-        "pt" -> "Valor"
-        else -> "Valor"
-    }
+    private fun valueHeader(language: String): String =
+        when (language) {
+            "en" -> "Value"
+            "pt" -> "Valor"
+            else -> "Valor"
+        }
 
-    private fun comparisonHeader(language: String): String = when (language) {
-        "en" -> "Versus previous period"
-        "pt" -> "Contra o período anterior"
-        else -> "Contra el período anterior"
-    }
+    private fun comparisonHeader(language: String): String =
+        when (language) {
+            "en" -> "Versus previous period"
+            "pt" -> "Contra o período anterior"
+            else -> "Contra el período anterior"
+        }
 
-    private fun recommendationsHeader(language: String): String = when (language) {
-        "en" -> "Recommendations"
-        "pt" -> "Recomendações"
-        else -> "Recomendaciones"
-    }
+    private fun recommendationsHeader(language: String): String =
+        when (language) {
+            "en" -> "Recommendations"
+            "pt" -> "Recomendações"
+            else -> "Recomendaciones"
+        }
 }

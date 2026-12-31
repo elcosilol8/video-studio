@@ -35,20 +35,25 @@ data class ClipPlacement(
         return sourceStart + offset * speedNum / speedDen
     }
 
-    fun overlaps(other: ClipPlacement): Boolean =
-        trackId == other.trackId && outputRange.overlaps(other.outputRange)
+    fun overlaps(other: ClipPlacement): Boolean = trackId == other.trackId && outputRange.overlaps(other.outputRange)
 }
 
-class TimelineModel(clips: List<ClipPlacement>) {
+class TimelineModel(
+    clips: List<ClipPlacement>,
+) {
     private val clipsByTrack: Map<String, List<ClipPlacement>> =
         clips.groupBy { it.trackId }.mapValues { (_, v) -> v.sortedBy { it.outputStart } }
 
     fun clips(trackId: String): List<ClipPlacement> = clipsByTrack[trackId] ?: emptyList()
+
     fun tracks(): List<String> = clipsByTrack.keys.sorted()
+
     fun allClips(): List<ClipPlacement> = clipsByTrack.values.flatten().sortedBy { it.outputStart }
 
-    fun clipAt(trackId: String, frame: Long): ClipPlacement? =
-        clips(trackId).firstOrNull { frame in it.outputRange }
+    fun clipAt(
+        trackId: String,
+        frame: Long,
+    ): ClipPlacement? = clips(trackId).firstOrNull { frame in it.outputRange }
 
     fun durationFrames(): Long = allClips().maxOfOrNull { it.outputRange.endExclusive } ?: 0
 
@@ -83,7 +88,10 @@ sealed interface EditOp {
     /** Output ranges whose pixels may change because of this edit. */
     fun dirtyRanges(timeline: TimelineModel): List<FrameRange>
 
-    data class TrimClip(val clipId: String, val newLengthFrames: Long) : EditOp {
+    data class TrimClip(
+        val clipId: String,
+        val newLengthFrames: Long,
+    ) : EditOp {
         override fun dirtyRanges(timeline: TimelineModel): List<FrameRange> {
             val clip = timeline.allClips().firstOrNull { it.clipId == clipId } ?: return emptyList()
             val start = minOf(clip.outputStart + newLengthFrames, clip.outputRange.endExclusive)
@@ -92,19 +100,25 @@ sealed interface EditOp {
         }
     }
 
-    data class MoveClip(val clipId: String, val newOutputStart: Long) : EditOp {
+    data class MoveClip(
+        val clipId: String,
+        val newOutputStart: Long,
+    ) : EditOp {
         override fun dirtyRanges(timeline: TimelineModel): List<FrameRange> {
             val clip = timeline.allClips().firstOrNull { it.clipId == clipId } ?: return emptyList()
             return FrameRange.coalesce(
                 listOf(
                     clip.outputRange,
                     FrameRange(newOutputStart, newOutputStart + clip.lengthFrames),
-                )
+                ),
             )
         }
     }
 
-    data class SplitClip(val clipId: String, val atOutputFrame: Long) : EditOp {
+    data class SplitClip(
+        val clipId: String,
+        val atOutputFrame: Long,
+    ) : EditOp {
         override fun dirtyRanges(timeline: TimelineModel): List<FrameRange> {
             // A pure split changes no pixels; only metadata. Dirty nothing.
             val clip = timeline.allClips().firstOrNull { it.clipId == clipId } ?: return emptyList()
@@ -113,7 +127,9 @@ sealed interface EditOp {
     }
 
     /** Delete and close the gap: everything after shifts earlier. */
-    data class RippleDelete(val clipId: String) : EditOp {
+    data class RippleDelete(
+        val clipId: String,
+    ) : EditOp {
         override fun dirtyRanges(timeline: TimelineModel): List<FrameRange> {
             val clip = timeline.allClips().firstOrNull { it.clipId == clipId } ?: return emptyList()
             val duration = timeline.durationFrames()
@@ -121,18 +137,25 @@ sealed interface EditOp {
         }
     }
 
-    data class ChangeSpeed(val clipId: String, val speedNum: Long, val speedDen: Long) : EditOp {
+    data class ChangeSpeed(
+        val clipId: String,
+        val speedNum: Long,
+        val speedDen: Long,
+    ) : EditOp {
         override fun dirtyRanges(timeline: TimelineModel): List<FrameRange> {
             val clip = timeline.allClips().firstOrNull { it.clipId == clipId } ?: return emptyList()
             // Speed change alters every frame of the clip and shifts the rest
             // of the track if length changes; conservatively dirty to track end.
-            val trackEnd = timeline.clips(clip.trackId).maxOfOrNull { it.outputRange.endExclusive }
-                ?: clip.outputRange.endExclusive
+            val trackEnd =
+                timeline.clips(clip.trackId).maxOfOrNull { it.outputRange.endExclusive }
+                    ?: clip.outputRange.endExclusive
             return listOf(FrameRange(clip.outputStart, trackEnd))
         }
     }
 
-    data class ReplaceAsset(val clipId: String) : EditOp {
+    data class ReplaceAsset(
+        val clipId: String,
+    ) : EditOp {
         override fun dirtyRanges(timeline: TimelineModel): List<FrameRange> {
             val clip = timeline.allClips().firstOrNull { it.clipId == clipId } ?: return emptyList()
             return listOf(clip.outputRange)
@@ -140,22 +163,28 @@ sealed interface EditOp {
     }
 
     /** Global parameter change (grade, caption style): everything is dirty. */
-    data class GlobalChange(val reason: String) : EditOp {
-        override fun dirtyRanges(timeline: TimelineModel): List<FrameRange> =
-            listOf(FrameRange(0, timeline.durationFrames()))
+    data class GlobalChange(
+        val reason: String,
+    ) : EditOp {
+        override fun dirtyRanges(timeline: TimelineModel): List<FrameRange> = listOf(FrameRange(0, timeline.durationFrames()))
     }
 }
 
 object EditPlanner {
     /** Combined dirty ranges for a batch of edits, coalesced. */
-    fun dirtyForBatch(timeline: TimelineModel, ops: List<EditOp>): List<FrameRange> =
-        FrameRange.coalesce(ops.flatMap { it.dirtyRanges(timeline) })
+    fun dirtyForBatch(
+        timeline: TimelineModel,
+        ops: List<EditOp>,
+    ): List<FrameRange> = FrameRange.coalesce(ops.flatMap { it.dirtyRanges(timeline) })
 
     /**
      * Apply a trim/move/split/ripple to produce the new timeline model.
      * Returns null for an invalid operation.
      */
-    fun apply(timeline: TimelineModel, op: EditOp): TimelineModel? {
+    fun apply(
+        timeline: TimelineModel,
+        op: EditOp,
+    ): TimelineModel? {
         val clips = timeline.allClips().toMutableList()
         when (op) {
             is EditOp.TrimClip -> {
@@ -178,12 +207,13 @@ object EditPlanner {
                 val leftLength = op.atOutputFrame - clip.outputStart
                 val rightSource = clip.sourceFrameAt(op.atOutputFrame)
                 clips[index] = clip.copy(lengthFrames = leftLength)
-                clips += clip.copy(
-                    clipId = clip.clipId + "-b",
-                    outputStart = op.atOutputFrame,
-                    sourceStart = rightSource,
-                    lengthFrames = clip.lengthFrames - leftLength,
-                )
+                clips +=
+                    clip.copy(
+                        clipId = clip.clipId + "-b",
+                        outputStart = op.atOutputFrame,
+                        sourceStart = rightSource,
+                        lengthFrames = clip.lengthFrames - leftLength,
+                    )
             }
             is EditOp.RippleDelete -> {
                 val clip = clips.firstOrNull { it.clipId == op.clipId } ?: return null
@@ -202,9 +232,12 @@ object EditPlanner {
                 // Keep source span constant: new length scales inversely.
                 val sourceSpan = clip.lengthFrames * clip.speedNum / clip.speedDen
                 val newLength = maxOf(1, sourceSpan * op.speedDen / op.speedNum)
-                clips[index] = clip.copy(
-                    speedNum = op.speedNum, speedDen = op.speedDen, lengthFrames = newLength,
-                )
+                clips[index] =
+                    clip.copy(
+                        speedNum = op.speedNum,
+                        speedDen = op.speedDen,
+                        lengthFrames = newLength,
+                    )
             }
             is EditOp.ReplaceAsset -> {
                 if (clips.none { it.clipId == op.clipId }) return null

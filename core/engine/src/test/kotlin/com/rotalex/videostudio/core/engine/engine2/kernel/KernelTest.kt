@@ -12,17 +12,29 @@ import org.junit.jupiter.api.Test
 import kotlin.math.abs
 
 class KernelGateTest {
+    private fun fingerprint(): EnvFingerprint =
+        EnvFingerprint(
+            "cpu-a",
+            8,
+            16L * 1024 * 1024 * 1024,
+            "Linux",
+            "6.8",
+            "21",
+            "2.0.0",
+            "nvme",
+        )
 
-    private fun fingerprint(): EnvFingerprint = EnvFingerprint(
-        "cpu-a", 8, 16L * 1024 * 1024 * 1024, "Linux", "6.8", "21", "2.0.0", "nvme",
-    )
-
-    private fun measurement(name: String, base: Double, swap: Boolean = false): Measurement {
+    private fun measurement(
+        name: String,
+        base: Double,
+        swap: Boolean = false,
+    ): Measurement {
         val builder = MeasurementBuilder(name, fingerprint())
         val durations = listOf(1.0, 1.01, 0.99, 1.005, 0.995, 1.002, 0.998, 1.001, 0.999)
         durations.forEachIndexed { i, factor ->
             builder.sampleMillis(
-                base * factor, LogicalTime(i * 1000L),
+                base * factor,
+                LogicalTime(i * 1000L),
                 swapInPages = if (swap && i == 1) 5 else 0,
             )
         }
@@ -34,14 +46,15 @@ class KernelGateTest {
         parity: ParityResult = ParityResult(0.001, 0.0001, 0, 10000, 1.0 / 255),
         compileMillis: Double = 100.0,
         swap: Boolean = false,
-    ): KernelCandidate = KernelCandidate(
-        spec = KernelSpec("blur", 1, "gaussian blur", 4_000_000, 4_000_000, expectedCallsPerRender = 1800),
-        backend = KernelBackend.SKSL_GPU,
-        parity = parity,
-        compileMillis = compileMillis,
-        residentMemoryBytes = 10_000_000,
-        measurement = measurement("blur-sksl", speedupBase, swap),
-    )
+    ): KernelCandidate =
+        KernelCandidate(
+            spec = KernelSpec("blur", 1, "gaussian blur", 4_000_000, 4_000_000, expectedCallsPerRender = 1800),
+            backend = KernelBackend.SKSL_GPU,
+            parity = parity,
+            compileMillis = compileMillis,
+            residentMemoryBytes = 10_000_000,
+            measurement = measurement("blur-sksl", speedupBase, swap),
+        )
 
     @Test
     fun gateAdoptsProvenKernel() {
@@ -114,7 +127,6 @@ class KernelGateTest {
 }
 
 class ReferenceKernelsTest {
-
     @Test
     fun boxBlurSolidStaysSolid() {
         val image = RgbaImage.solid(16, 16, 0.25f, 0.5f, 0.75f)
@@ -149,14 +161,18 @@ class ReferenceKernelsTest {
     @Test
     fun colorGradeExposureAndSaturation() {
         val image = RgbaImage.solid(4, 4, 0.25f, 0.25f, 0.25f)
-        val brighter = ReferenceKernels.colorGrade(
-            image, ReferenceKernels.ColorGrade(exposureEv = 1.0),
-        )
+        val brighter =
+            ReferenceKernels.colorGrade(
+                image,
+                ReferenceKernels.ColorGrade(exposureEv = 1.0),
+            )
         assertEquals(0.5f, brighter.get(0, 0, 0), 0.01f)
         val color = RgbaImage.solid(4, 4, 1f, 0f, 0f)
-        val gray = ReferenceKernels.colorGrade(
-            color, ReferenceKernels.ColorGrade(saturation = 0.0),
-        )
+        val gray =
+            ReferenceKernels.colorGrade(
+                color,
+                ReferenceKernels.ColorGrade(saturation = 0.0),
+            )
         assertEquals(gray.get(0, 0, 0), gray.get(0, 0, 1), 1e-6f)
         assertEquals(gray.get(0, 0, 1), gray.get(0, 0, 2), 1e-6f)
     }
@@ -183,9 +199,14 @@ class ReferenceKernelsTest {
 
     @Test
     fun imageOpsHistogramOtsuMorphology() {
-        val image = RgbaImage(10, 10, FloatArray(400) { i ->
-            if ((i / 4) % 10 < 5) 0f else 1f
-        })
+        val image =
+            RgbaImage(
+                10,
+                10,
+                FloatArray(400) { i ->
+                    if ((i / 4) % 10 < 5) 0f else 1f
+                },
+            )
         // Fix alpha channel to 1.
         for (i in image.pixels.indices step 4) image.pixels[i + 3] = 1f
         val threshold = ImageOps.otsuThreshold(image)
@@ -211,20 +232,22 @@ class ReferenceKernelsTest {
         assertEquals(0f, mask[0], 1e-6f)
         val coverage = SdfShapes.coverage(circle, 100.0, 100.0)
         assertEquals(Math.PI * 400 / 10_000, coverage, 0.01)
-        val blended = SdfShapes.smoothUnion(
-            SdfShapes.circle(Vec2(40.0, 50.0), 15.0),
-            SdfShapes.circle(Vec2(60.0, 50.0), 15.0),
-            smoothness = 10.0,
-        )
+        val blended =
+            SdfShapes.smoothUnion(
+                SdfShapes.circle(Vec2(40.0, 50.0), 15.0),
+                SdfShapes.circle(Vec2(60.0, 50.0), 15.0),
+                smoothness = 10.0,
+            )
         assertTrue(blended.distance(Vec2(50.0, 50.0)) < 0)
     }
 
     @Test
     fun audioKernels() {
         val sampleRate = 48000
-        val sine = DoubleArray(sampleRate) { i ->
-            0.5 * kotlin.math.sin(2 * Math.PI * 440 * i / sampleRate)
-        }
+        val sine =
+            DoubleArray(sampleRate) { i ->
+                0.5 * kotlin.math.sin(2 * Math.PI * 440 * i / sampleRate)
+            }
         assertEquals(0.5, AudioKernels.peak(sine), 0.01)
         assertEquals(0.5 / kotlin.math.sqrt(2.0), AudioKernels.rms(sine), 0.01)
         val lufs = AudioKernels.integratedLufs(sine, sampleRate)
@@ -242,8 +265,8 @@ class ReferenceKernelsTest {
 }
 
 class SkSlValidatorTest {
-
-    private val validShader = """
+    private val validShader =
+        """
         uniform float uFrameTime;
         uniform float2 uResolution;
         uniform float4 uColor;
@@ -252,7 +275,7 @@ class SkSlValidatorTest {
             float pulse = 0.5 + 0.5 * sin(uFrameTime);
             return half4(uColor.rgb * pulse * uv.x, uColor.a);
         }
-    """.trimIndent()
+        """.trimIndent()
 
     @Test
     fun validShaderPasses() {
@@ -264,13 +287,14 @@ class SkSlValidatorTest {
 
     @Test
     fun forbiddenConstructsRejected() {
-        val shader = """
+        val shader =
+            """
             uniform float uFrameTime;
             half4 main(float2 coord) {
                 float d = dFdx(coord.x) + uFrameTime;
                 return half4(d, d, d, 1.0);
             }
-        """.trimIndent()
+            """.trimIndent()
         val report = SkSlValidator.validate(shader)
         assertFalse(report.isValid)
         assertTrue(report.problems.any { it.code.startsWith("forbidden") })
@@ -286,14 +310,15 @@ class SkSlValidatorTest {
 
     @Test
     fun boundedLoopOkHugeLoopRejected() {
-        val ok = """
+        val ok =
+            """
             uniform float uFrameTime;
             half4 main(float2 coord) {
                 float acc = 0.0;
                 for (int i = 0; i < 16; i++) { acc += uFrameTime; }
                 return half4(acc, acc, acc, 1.0);
             }
-        """.trimIndent()
+            """.trimIndent()
         assertTrue(SkSlValidator.validate(ok).isValid)
         val huge = ok.replace("< 16", "< 100000")
         assertFalse(SkSlValidator.validate(huge).isValid)
@@ -302,11 +327,12 @@ class SkSlValidatorTest {
     @Test
     fun bindingCheck() {
         val report = SkSlValidator.validate(validShader)
-        val good = mapOf(
-            "uFrameTime" to UniformType.FLOAT,
-            "uResolution" to UniformType.FLOAT2,
-            "uColor" to UniformType.FLOAT4,
-        )
+        val good =
+            mapOf(
+                "uFrameTime" to UniformType.FLOAT,
+                "uResolution" to UniformType.FLOAT2,
+                "uColor" to UniformType.FLOAT4,
+            )
         assertTrue(SkSlValidator.checkBindings(report, good).isEmpty())
         val missing = good - "uColor"
         assertTrue(SkSlValidator.checkBindings(report, missing).isNotEmpty())
@@ -316,10 +342,15 @@ class SkSlValidatorTest {
 
     @Test
     fun jniSpecValidation() {
-        val good = JniBridgeSpec(
-            "blur-v1", "videostudio_kernels", "Java_com_rotalex_Blur_run",
-            JniBridgeSpec.Ownership.CALLER_OWNS, JniBridgeSpec.Ownership.CALLER_OWNS, true,
-        )
+        val good =
+            JniBridgeSpec(
+                "blur-v1",
+                "videostudio_kernels",
+                "Java_com_rotalex_Blur_run",
+                JniBridgeSpec.Ownership.CALLER_OWNS,
+                JniBridgeSpec.Ownership.CALLER_OWNS,
+                true,
+            )
         assertTrue(good.validate().isEmpty())
         val bad = good.copy(symbol = "blur_run")
         assertTrue(bad.validate().isNotEmpty())

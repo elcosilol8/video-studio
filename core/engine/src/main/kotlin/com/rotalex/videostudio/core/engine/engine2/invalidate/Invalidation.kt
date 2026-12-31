@@ -23,7 +23,9 @@ data class InvalidationNode(
     val kind: NodeKind,
     val range: FrameRange,
 ) {
-    init { require(id.isNotBlank()) }
+    init {
+        require(id.isNotBlank())
+    }
 }
 
 /**
@@ -54,18 +56,23 @@ data class DirtySet(
     val byNode: Map<String, List<FrameRange>>,
 ) {
     fun isClean(nodeId: String): Boolean = byNode[nodeId].isNullOrEmpty()
+
     fun rangesFor(nodeId: String): List<FrameRange> = byNode[nodeId] ?: emptyList()
+
     fun dirtyFrames(nodeId: String): Long = FrameRange.totalLength(rangesFor(nodeId))
+
     fun totalDirtyFrames(): Long = byNode.values.sumOf { FrameRange.totalLength(it) }
+
     fun dirtyNodes(): Set<String> = byNode.filterValues { it.isNotEmpty() }.keys
 
-    fun render(): String = buildString {
-        appendLine("dirty nodes=${dirtyNodes().size} frames=${totalDirtyFrames()}")
-        for ((node, ranges) in byNode.entries.sortedBy { it.key }) {
-            if (ranges.isEmpty()) continue
-            appendLine("  $node: " + ranges.joinToString(" ") { "[${it.start},${it.endExclusive})" })
+    fun render(): String =
+        buildString {
+            appendLine("dirty nodes=${dirtyNodes().size} frames=${totalDirtyFrames()}")
+            for ((node, ranges) in byNode.entries.sortedBy { it.key }) {
+                if (ranges.isEmpty()) continue
+                appendLine("  $node: " + ranges.joinToString(" ") { "[${it.start},${it.endExclusive})" })
+            }
         }
-    }
 }
 
 class InvalidationGraph {
@@ -108,7 +115,9 @@ class InvalidationGraph {
     }
 
     fun node(id: String): InvalidationNode? = nodes[id]
+
     fun nodes(): List<InvalidationNode> = nodes.values.sortedBy { it.id }
+
     fun edges(): List<InvalidationEdge> = edges.toList()
 
     fun dependentsOf(id: String): Set<String> {
@@ -134,7 +143,11 @@ class InvalidationGraph {
             if (id !in nodes) return Outcome.err(UnknownEntity("node", id))
         }
         val dirty = mutableMapOf<String, MutableList<FrameRange>>()
-        fun addDirty(nodeId: String, ranges: List<FrameRange>): Boolean {
+
+        fun addDirty(
+            nodeId: String,
+            ranges: List<FrameRange>,
+        ): Boolean {
             val node = nodes[nodeId] ?: return false
             val clipped = ranges.mapNotNull { it.intersect(node.range) }
             if (clipped.isEmpty()) return false
@@ -205,7 +218,10 @@ object ChunkInvalidation {
             }
     }
 
-    fun plan(chunkRanges: List<FrameRange>, dirty: List<FrameRange>): Plan {
+    fun plan(
+        chunkRanges: List<FrameRange>,
+        dirty: List<FrameRange>,
+    ): Plan {
         val coalescedDirty = FrameRange.coalesce(dirty)
         val rerender = mutableListOf<FrameRange>()
         val reuse = mutableListOf<FrameRange>()

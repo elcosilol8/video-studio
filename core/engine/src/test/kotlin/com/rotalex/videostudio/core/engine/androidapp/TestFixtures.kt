@@ -19,39 +19,41 @@ internal object Fixtures {
         role: AccountRole = AccountRole.OWNER,
         plan: PlanTier = PlanTier.PRO,
         id: AccountId = accountId,
-    ): AccountSummary = AccountSummary(
-        id = id,
-        displayName = "Jessica Rios",
-        email = "jessica@example.com",
-        role = role,
-        plan = plan,
-    )
+    ): AccountSummary =
+        AccountSummary(
+            id = id,
+            displayName = "Jessica Rios",
+            email = "jessica@example.com",
+            role = role,
+            plan = plan,
+        )
 
     fun tokens(
         issuedAtMs: Long = NOW,
         accessLifetimeMs: Long = 3600_000,
         refreshLifetimeMs: Long = 30L * 24 * 3600 * 1000,
-    ): TokenSet = TokenSet(
-        accessExpiresAtMs = issuedAtMs + accessLifetimeMs,
-        refreshExpiresAtMs = issuedAtMs + refreshLifetimeMs,
-        scopes = setOf("projects", "render"),
-        issuedAtMs = issuedAtMs,
-    )
+    ): TokenSet =
+        TokenSet(
+            accessExpiresAtMs = issuedAtMs + accessLifetimeMs,
+            refreshExpiresAtMs = issuedAtMs + refreshLifetimeMs,
+            scopes = setOf("projects", "render"),
+            issuedAtMs = issuedAtMs,
+        )
 
-    fun signedInState(): SessionState.SignedIn =
-        SessionState.SignedIn(account(), tokens(), NOW)
+    fun signedInState(): SessionState.SignedIn = SessionState.SignedIn(account(), tokens(), NOW)
 
     fun spec(
         durationMs: Long = 60_000,
         heightPx: Int = 1920,
         widthPx: Int = 1080,
         fps: Int = 30,
-    ): RenderSpec = RenderSpec(
-        widthPx = widthPx,
-        heightPx = heightPx,
-        fps = fps,
-        durationMs = durationMs,
-    )
+    ): RenderSpec =
+        RenderSpec(
+            widthPx = widthPx,
+            heightPx = heightPx,
+            fps = fps,
+            durationMs = durationMs,
+        )
 
     fun job(
         id: RenderJobId = jobId,
@@ -60,18 +62,19 @@ internal object Fixtures {
         target: RenderTarget = RenderTarget.LOCAL_DEVICE,
         createdAtMs: Long = NOW,
         title: String = "Launch teaser",
-    ): RenderJob = RenderJob(
-        id = id,
-        accountId = accountId,
-        projectId = projectId,
-        videoId = videoId,
-        title = title,
-        spec = spec(),
-        target = target,
-        priority = priority,
-        phase = phase,
-        createdAtMs = createdAtMs,
-    )
+    ): RenderJob =
+        RenderJob(
+            id = id,
+            accountId = accountId,
+            projectId = projectId,
+            videoId = videoId,
+            title = title,
+            spec = spec(),
+            target = target,
+            priority = priority,
+            phase = phase,
+            createdAtMs = createdAtMs,
+        )
 
     fun mutation(
         id: String = "op-1",
@@ -80,15 +83,16 @@ internal object Fixtures {
         createdAtMs: Long = NOW,
         payload: String = """{"title":"New"}""",
         dependsOn: Set<OperationId> = emptySet(),
-    ): Mutation = Mutation(
-        id = OperationId(id),
-        accountId = accountId,
-        kind = kind,
-        entityId = entityId,
-        payload = payload,
-        createdAtMs = createdAtMs,
-        dependsOn = dependsOn,
-    )
+    ): Mutation =
+        Mutation(
+            id = OperationId(id),
+            accountId = accountId,
+            kind = kind,
+            entityId = entityId,
+            payload = payload,
+            createdAtMs = createdAtMs,
+            dependsOn = dependsOn,
+        )
 
     fun project(
         id: ProjectId = projectId,
@@ -98,35 +102,38 @@ internal object Fixtures {
         archived: Boolean = false,
         trashed: Boolean = false,
         tags: List<String> = emptyList(),
-    ): ProjectSummary = ProjectSummary(
-        id = id,
-        accountId = accountId,
-        title = title,
-        videoCount = 3,
-        favorite = favorite,
-        archived = archived,
-        trashed = trashed,
-        tags = tags,
-        createdAtMs = NOW - 86_400_000,
-        updatedAtMs = updatedAtMs,
-    )
+    ): ProjectSummary =
+        ProjectSummary(
+            id = id,
+            accountId = accountId,
+            title = title,
+            videoCount = 3,
+            favorite = favorite,
+            archived = archived,
+            trashed = trashed,
+            tags = tags,
+            createdAtMs = NOW - 86_400_000,
+            updatedAtMs = updatedAtMs,
+        )
 
     fun video(
         durationMs: Long = 45_000,
         widthPx: Int = 1080,
         heightPx: Int = 1920,
-    ): VideoSummary = VideoSummary(
-        id = videoId,
-        projectId = projectId,
-        title = "Launch teaser",
-        durationMs = durationMs,
-        widthPx = widthPx,
-        heightPx = heightPx,
-        createdAtMs = NOW,
-        updatedAtMs = NOW,
-    )
+    ): VideoSummary =
+        VideoSummary(
+            id = videoId,
+            projectId = projectId,
+            title = "Launch teaser",
+            durationMs = durationMs,
+            widthPx = widthPx,
+            heightPx = heightPx,
+            createdAtMs = NOW,
+            updatedAtMs = NOW,
+        )
 
     fun navSignedIn(): NavState =
-        NavState.initial(signedIn = true, onboardingDone = true)
+        NavState
+            .initial(signedIn = true, onboardingDone = true)
             .onSignedIn(accountId)
 }

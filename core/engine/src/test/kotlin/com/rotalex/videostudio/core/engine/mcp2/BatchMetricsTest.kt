@@ -11,10 +11,15 @@ class BatchMetricsTest {
     private fun fixture(): Triple<OperationExecutor, DemoSeed, Grant> {
         val executor = OperationExecutor()
         val seed = executor.state.seedDemo(now)
-        val agent = Grant.forRole(
-            "grant_agent", seed.accountId, "agent_1", PrincipalKind.AI_AGENT,
-            Role.PUBLISHER, issuedAtMs = now - 1_000,
-        )
+        val agent =
+            Grant.forRole(
+                "grant_agent",
+                seed.accountId,
+                "agent_1",
+                PrincipalKind.AI_AGENT,
+                Role.PUBLISHER,
+                issuedAtMs = now - 1_000,
+            )
         return Triple(executor, seed, agent)
     }
 
@@ -22,25 +27,27 @@ class BatchMetricsTest {
     fun `batch plan aggregates cost and rejects unbatchable tools`() {
         val (executor, seed, agent) = fixture()
         val batch = BatchExecutor(executor)
-        val plan = batch.plan(
-            BatchRequest(
-                listOf(
-                    BatchItem(
-                        "videos.create",
-                        jObj("projectId" to jStr(seed.projectId), "title" to jStr("Uno")),
-                    ),
-                    BatchItem(
-                        "publish.now",
-                        jObj(
-                            "projectId" to jStr(seed.projectId),
-                            "videoId" to jStr(seed.videoId),
-                            "channelId" to jStr(seed.channelId),
+        val plan =
+            batch.plan(
+                BatchRequest(
+                    listOf(
+                        BatchItem(
+                            "videos.create",
+                            jObj("projectId" to jStr(seed.projectId), "title" to jStr("Uno")),
+                        ),
+                        BatchItem(
+                            "publish.now",
+                            jObj(
+                                "projectId" to jStr(seed.projectId),
+                                "videoId" to jStr(seed.videoId),
+                                "channelId" to jStr(seed.channelId),
+                            ),
                         ),
                     ),
                 ),
-            ),
-            agent, now,
-        )
+                agent,
+                now,
+            )
         assertFalse(plan.allOk)
         assertEquals("not_batchable", plan.itemPlans[1].failure!!.code)
         assertTrue(plan.totalEstimatedCostUnits > 0)
@@ -51,26 +58,29 @@ class BatchMetricsTest {
         val (executor, seed, agent) = fixture()
         val batch = BatchExecutor(executor)
         val before = executor.state.count(Collection.VIDEOS, seed.accountId)
-        val report = batch.apply(
-            BatchRequest(
-                listOf(
-                    BatchItem(
-                        "videos.create",
-                        jObj("projectId" to jStr(seed.projectId), "title" to jStr("Uno")),
+        val report =
+            batch
+                .apply(
+                    BatchRequest(
+                        listOf(
+                            BatchItem(
+                                "videos.create",
+                                jObj("projectId" to jStr(seed.projectId), "title" to jStr("Uno")),
+                            ),
+                            BatchItem(
+                                "videos.create",
+                                jObj("projectId" to jStr("prj_missing"), "title" to jStr("Dos")),
+                            ),
+                            BatchItem(
+                                "videos.create",
+                                jObj("projectId" to jStr(seed.projectId), "title" to jStr("Tres")),
+                            ),
+                        ),
                     ),
-                    BatchItem(
-                        "videos.create",
-                        jObj("projectId" to jStr("prj_missing"), "title" to jStr("Dos")),
-                    ),
-                    BatchItem(
-                        "videos.create",
-                        jObj("projectId" to jStr(seed.projectId), "title" to jStr("Tres")),
-                    ),
-                ),
-            ),
-            agent, now,
-            requirePlan = false,
-        ).getOrThrow()
+                    agent,
+                    now,
+                    requirePlan = false,
+                ).getOrThrow()
         assertEquals(2, report.succeeded)
         assertEquals(1, report.failed)
         assertFalse(report.rolledBack)
@@ -82,23 +92,26 @@ class BatchMetricsTest {
         val (executor, seed, agent) = fixture()
         val batch = BatchExecutor(executor)
         val before = executor.state.count(Collection.VIDEOS, seed.accountId)
-        val report = batch.apply(
-            BatchRequest(
-                listOf(
-                    BatchItem(
-                        "videos.create",
-                        jObj("projectId" to jStr(seed.projectId), "title" to jStr("Uno")),
+        val report =
+            batch
+                .apply(
+                    BatchRequest(
+                        listOf(
+                            BatchItem(
+                                "videos.create",
+                                jObj("projectId" to jStr(seed.projectId), "title" to jStr("Uno")),
+                            ),
+                            BatchItem(
+                                "videos.create",
+                                jObj("projectId" to jStr("prj_missing"), "title" to jStr("Dos")),
+                            ),
+                        ),
+                        mode = BatchMode.ATOMIC_STATE,
                     ),
-                    BatchItem(
-                        "videos.create",
-                        jObj("projectId" to jStr("prj_missing"), "title" to jStr("Dos")),
-                    ),
-                ),
-                mode = BatchMode.ATOMIC_STATE,
-            ),
-            agent, now,
-            requirePlan = false,
-        ).getOrThrow()
+                    agent,
+                    now,
+                    requirePlan = false,
+                ).getOrThrow()
         assertTrue(report.rolledBack)
         assertEquals(before, executor.state.count(Collection.VIDEOS, seed.accountId))
         // Audit still records the attempt.
@@ -111,18 +124,20 @@ class BatchMetricsTest {
         val (executor, seed, agent) = fixture()
         val batch = BatchExecutor(executor)
         val before = executor.state.count(Collection.VIDEOS, seed.accountId)
-        val outcome = batch.apply(
-            BatchRequest(
-                listOf(
-                    BatchItem(
-                        "videos.create",
-                        jObj("projectId" to jStr(seed.projectId), "title" to jStr("Uno")),
+        val outcome =
+            batch.apply(
+                BatchRequest(
+                    listOf(
+                        BatchItem(
+                            "videos.create",
+                            jObj("projectId" to jStr(seed.projectId), "title" to jStr("Uno")),
+                        ),
+                        BatchItem("videos.create", jObj("projectId" to jStr(seed.projectId))),
                     ),
-                    BatchItem("videos.create", jObj("projectId" to jStr(seed.projectId))),
                 ),
-            ),
-            agent, now,
-        )
+                agent,
+                now,
+            )
         assertFalse(outcome.isOk)
         assertEquals("batch_plan_failed", outcome.failureOrNull()!!.code)
         assertEquals(before, executor.state.count(Collection.VIDEOS, seed.accountId))
@@ -134,7 +149,10 @@ class BatchMetricsTest {
         executor.call(CallRequest("projects.list", JsonObject.EMPTY, agent, now))
         executor.call(
             CallRequest(
-                "videos.list", jObj("projectId" to jStr(seed.projectId)), agent, now,
+                "videos.list",
+                jObj("projectId" to jStr(seed.projectId)),
+                agent,
+                now,
             ),
         )
         executor.call(CallRequest("publish.now", JsonObject.EMPTY, agent, now)) // invalid args
@@ -182,20 +200,27 @@ class ImportExportTest {
         val source = OperationExecutor()
         val seed = source.state.seedDemo(now)
         // Save a recipe into the source account.
-        val human = Grant.forRole(
-            "g", seed.accountId, "human_1", PrincipalKind.HUMAN,
-            Role.OWNER, issuedAtMs = now - 1,
-        )
-        source.call(
-            CallRequest(
-                "recipes.save",
-                jObj(
-                    "name" to jStr("audit-review"),
-                    "definition" to RecipeCodec.encode(BuiltInRecipes.auditReview),
+        val human =
+            Grant.forRole(
+                "g",
+                seed.accountId,
+                "human_1",
+                PrincipalKind.HUMAN,
+                Role.OWNER,
+                issuedAtMs = now - 1,
+            )
+        source
+            .call(
+                CallRequest(
+                    "recipes.save",
+                    jObj(
+                        "name" to jStr("audit-review"),
+                        "definition" to RecipeCodec.encode(BuiltInRecipes.auditReview),
+                    ),
+                    human,
+                    now,
                 ),
-                human, now,
-            ),
-        ).getOrThrow()
+            ).getOrThrow()
 
         val bundle = BundleService.export(source.state, seed.accountId, now)
         assertTrue(bundle.verifyChecksum())
@@ -204,12 +229,21 @@ class ImportExportTest {
 
         val target = FactoryState()
         target.insert(
-            Collection.ACCOUNTS, "acc_target",
-            jObj("name" to jStr("Target")), now, explicitId = "acc_target",
+            Collection.ACCOUNTS,
+            "acc_target",
+            jObj("name" to jStr("Target")),
+            now,
+            explicitId = "acc_target",
         )
-        val report = BundleService.import(
-            target, "acc_target", decoded, ImportConflictMode.FAIL, now,
-        ).getOrThrow()
+        val report =
+            BundleService
+                .import(
+                    target,
+                    "acc_target",
+                    decoded,
+                    ImportConflictMode.FAIL,
+                    now,
+                ).getOrThrow()
         assertEquals(1, report.importedRecipes.size)
         assertEquals(1, report.importedPresets.size)
 
@@ -217,14 +251,26 @@ class ImportExportTest {
         assertFalse(
             BundleService.import(target, "acc_target", decoded, ImportConflictMode.FAIL, now).isOk,
         )
-        val skipped = BundleService.import(
-            target, "acc_target", decoded, ImportConflictMode.SKIP, now,
-        ).getOrThrow()
+        val skipped =
+            BundleService
+                .import(
+                    target,
+                    "acc_target",
+                    decoded,
+                    ImportConflictMode.SKIP,
+                    now,
+                ).getOrThrow()
         assertEquals(0, skipped.totalImported)
         assertTrue(skipped.skipped.isNotEmpty())
-        val renamed = BundleService.import(
-            target, "acc_target", decoded, ImportConflictMode.RENAME, now,
-        ).getOrThrow()
+        val renamed =
+            BundleService
+                .import(
+                    target,
+                    "acc_target",
+                    decoded,
+                    ImportConflictMode.RENAME,
+                    now,
+                ).getOrThrow()
         assertEquals(2, renamed.totalImported)
         assertTrue(renamed.renamed.isNotEmpty())
     }
@@ -234,10 +280,11 @@ class ImportExportTest {
         val source = OperationExecutor()
         val seed = source.state.seedDemo(now)
         val bundle = BundleService.export(source.state, seed.accountId, now)
-        val tampered = bundle.toJson().with(
-            "payload",
-            bundle.payloadJson().with("presets", jArr()),
-        )
+        val tampered =
+            bundle.toJson().with(
+                "payload",
+                bundle.payloadJson().with("presets", jArr()),
+            )
         assertFalse(BundleService.decode(tampered).isOk)
     }
 }

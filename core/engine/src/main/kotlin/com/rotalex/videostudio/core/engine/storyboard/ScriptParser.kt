@@ -34,6 +34,7 @@ data class ParseResult(
     val sourceLines: Int,
 ) {
     val hasErrors: Boolean get() = diagnostics.any { it.severity == Severity.ERROR }
+
     fun report(): CheckReport = CheckReport(diagnostics)
 }
 
@@ -46,54 +47,59 @@ data class ParserOptions(
 )
 
 object ScriptParser {
+    private val headingPrefixes =
+        listOf(
+            "INT./EXT." to SceneHeadingKind.INT_EXT,
+            "INT/EXT." to SceneHeadingKind.INT_EXT,
+            "INT./EXT" to SceneHeadingKind.INT_EXT,
+            "I/E." to SceneHeadingKind.INT_EXT,
+            "INT." to SceneHeadingKind.INT,
+            "EXT." to SceneHeadingKind.EXT,
+            "EST." to SceneHeadingKind.EST,
+            "INT " to SceneHeadingKind.INT,
+            "EXT " to SceneHeadingKind.EXT,
+        )
 
-    private val headingPrefixes = listOf(
-        "INT./EXT." to SceneHeadingKind.INT_EXT,
-        "INT/EXT." to SceneHeadingKind.INT_EXT,
-        "INT./EXT" to SceneHeadingKind.INT_EXT,
-        "I/E." to SceneHeadingKind.INT_EXT,
-        "INT." to SceneHeadingKind.INT,
-        "EXT." to SceneHeadingKind.EXT,
-        "EST." to SceneHeadingKind.EST,
-        "INT " to SceneHeadingKind.INT,
-        "EXT " to SceneHeadingKind.EXT,
-    )
+    private val spanishPrefixes =
+        listOf(
+            "INTERIOR." to SceneHeadingKind.INT,
+            "EXTERIOR." to SceneHeadingKind.EXT,
+            "INT:" to SceneHeadingKind.INT,
+            "EXT:" to SceneHeadingKind.EXT,
+        )
 
-    private val spanishPrefixes = listOf(
-        "INTERIOR." to SceneHeadingKind.INT,
-        "EXTERIOR." to SceneHeadingKind.EXT,
-        "INT:" to SceneHeadingKind.INT,
-        "EXT:" to SceneHeadingKind.EXT,
-    )
-
-    private val timeLabels: Map<String, TimeOfDay> = mapOf(
-        "DAY" to TimeOfDay.DAY,
-        "DÍA" to TimeOfDay.DAY,
-        "DIA" to TimeOfDay.DAY,
-        "NIGHT" to TimeOfDay.NIGHT,
-        "NOCHE" to TimeOfDay.NIGHT,
-        "DAWN" to TimeOfDay.DAWN,
-        "AMANECER" to TimeOfDay.DAWN,
-        "DUSK" to TimeOfDay.DUSK,
-        "ATARDECER" to TimeOfDay.DUSK,
-        "MORNING" to TimeOfDay.MORNING,
-        "MAÑANA" to TimeOfDay.MORNING,
-        "MANANA" to TimeOfDay.MORNING,
-        "EVENING" to TimeOfDay.EVENING,
-        "TARDE" to TimeOfDay.EVENING,
-        "CONTINUOUS" to TimeOfDay.CONTINUOUS,
-        "CONTINUO" to TimeOfDay.CONTINUOUS,
-        "LATER" to TimeOfDay.LATER,
-        "MÁS TARDE" to TimeOfDay.LATER,
-        "MAS TARDE" to TimeOfDay.LATER,
-        "SAME" to TimeOfDay.SAME,
-        "MISMO" to TimeOfDay.SAME,
-        "MAGIC HOUR" to TimeOfDay.DUSK,
-        "GOLDEN HOUR" to TimeOfDay.DUSK,
-    )
+    private val timeLabels: Map<String, TimeOfDay> =
+        mapOf(
+            "DAY" to TimeOfDay.DAY,
+            "DÍA" to TimeOfDay.DAY,
+            "DIA" to TimeOfDay.DAY,
+            "NIGHT" to TimeOfDay.NIGHT,
+            "NOCHE" to TimeOfDay.NIGHT,
+            "DAWN" to TimeOfDay.DAWN,
+            "AMANECER" to TimeOfDay.DAWN,
+            "DUSK" to TimeOfDay.DUSK,
+            "ATARDECER" to TimeOfDay.DUSK,
+            "MORNING" to TimeOfDay.MORNING,
+            "MAÑANA" to TimeOfDay.MORNING,
+            "MANANA" to TimeOfDay.MORNING,
+            "EVENING" to TimeOfDay.EVENING,
+            "TARDE" to TimeOfDay.EVENING,
+            "CONTINUOUS" to TimeOfDay.CONTINUOUS,
+            "CONTINUO" to TimeOfDay.CONTINUOUS,
+            "LATER" to TimeOfDay.LATER,
+            "MÁS TARDE" to TimeOfDay.LATER,
+            "MAS TARDE" to TimeOfDay.LATER,
+            "SAME" to TimeOfDay.SAME,
+            "MISMO" to TimeOfDay.SAME,
+            "MAGIC HOUR" to TimeOfDay.DUSK,
+            "GOLDEN HOUR" to TimeOfDay.DUSK,
+        )
 
     /** Parses [source] into a [Script]; see file docs for the grammar. */
-    fun parse(source: String, options: ParserOptions = ParserOptions()): ParseResult {
+    fun parse(
+        source: String,
+        options: ParserOptions = ParserOptions(),
+    ): ParseResult {
         val diagnostics = mutableListOf<Finding>()
         val lines = source.replace("\r\n", "\n").replace('\r', '\n').split("\n")
 
@@ -121,13 +127,19 @@ object ScriptParser {
             elements = mutableListOf()
         }
 
-        fun addElement(element: ScriptElement, notes: List<String>) {
+        fun addElement(
+            element: ScriptElement,
+            notes: List<String>,
+        ) {
             elements.add(element)
             if (options.extractInlineNotes) {
                 for (note in notes) {
                     elements.add(
                         ScriptElement(
-                            ElementKind.NOTE, note, null, element.lineNumber,
+                            ElementKind.NOTE,
+                            note,
+                            null,
+                            element.lineNumber,
                         ),
                     )
                 }
@@ -160,9 +172,11 @@ object ScriptParser {
                 if (currentHeading == null) {
                     diagnostics.add(
                         Finding(
-                            "section-before-scene", Severity.INFO,
+                            "section-before-scene",
+                            Severity.INFO,
                             "Section '$text' appears before the first scene",
-                            0, -1,
+                            0,
+                            -1,
                         ),
                     )
                 } else {
@@ -199,15 +213,21 @@ object ScriptParser {
                 // opening scene so nothing is silently dropped.
                 diagnostics.add(
                     Finding(
-                        "content-before-first-scene", Severity.WARNING,
+                        "content-before-first-scene",
+                        Severity.WARNING,
                         "Content before first scene heading kept in a " +
                             "synthetic opening scene: '${line.take(40)}'",
-                        0, -1,
+                        0,
+                        -1,
                     ),
                 )
-                currentHeading = SceneHeading(
-                    SceneHeadingKind.UNKNOWN, "OPENING", TimeOfDay.UNKNOWN, "",
-                )
+                currentHeading =
+                    SceneHeading(
+                        SceneHeadingKind.UNKNOWN,
+                        "OPENING",
+                        TimeOfDay.UNKNOWN,
+                        "",
+                    )
                 currentExplicit = null
                 currentStartLine = lineNo
             }
@@ -235,7 +255,10 @@ object ScriptParser {
                 val text = line.removePrefix("~").trim()
                 elements.add(
                     ScriptElement(
-                        ElementKind.LYRIC, text, pendingCharacter, lineNo,
+                        ElementKind.LYRIC,
+                        text,
+                        pendingCharacter,
+                        lineNo,
                     ),
                 )
                 continue
@@ -244,7 +267,8 @@ object ScriptParser {
             if (line.startsWith("!")) {
                 val (text, notes) = extractNotes(line.removePrefix("!").trim())
                 addElement(
-                    ScriptElement(ElementKind.ACTION, text, null, lineNo), notes,
+                    ScriptElement(ElementKind.ACTION, text, null, lineNo),
+                    notes,
                 )
                 pendingCharacter = null
                 continue
@@ -255,7 +279,8 @@ object ScriptParser {
                     ScriptElement(
                         ElementKind.NOTE,
                         line.substring(2, line.length - 2).trim(),
-                        null, lineNo,
+                        null,
+                        lineNo,
                     ),
                 )
                 pendingCharacter = null
@@ -269,9 +294,11 @@ object ScriptParser {
                 if (pendingCharacter.isEmpty()) {
                     diagnostics.add(
                         Finding(
-                            "empty-character-cue", Severity.ERROR,
+                            "empty-character-cue",
+                            Severity.ERROR,
                             "Forced character cue is empty (line $lineNo)",
-                            scenes.size + 1, -1,
+                            scenes.size + 1,
+                            -1,
                         ),
                     )
                     pendingCharacter = null
@@ -286,14 +313,18 @@ object ScriptParser {
                         ScriptElement(
                             ElementKind.PARENTHETICAL,
                             line.substring(1, line.length - 1).trim(),
-                            pendingCharacter, lineNo,
+                            pendingCharacter,
+                            lineNo,
                         ),
                     )
                 } else {
                     val (text, notes) = extractNotes(line)
                     addElement(
                         ScriptElement(
-                            ElementKind.DIALOGUE, text, pendingCharacter, lineNo,
+                            ElementKind.DIALOGUE,
+                            text,
+                            pendingCharacter,
+                            lineNo,
                         ),
                         notes,
                     )
@@ -322,15 +353,19 @@ object ScriptParser {
             // previous source line was adjacent (wrapped paragraph).
             val (text, notes) = extractNotes(line)
             val prev = elements.lastOrNull()
-            if (prev != null && prev.kind == ElementKind.ACTION &&
-                prev.lineNumber == lineNo - 1 && notes.isEmpty()
+            if (prev != null &&
+                prev.kind == ElementKind.ACTION &&
+                prev.lineNumber == lineNo - 1 &&
+                notes.isEmpty()
             ) {
-                elements[elements.lastIndex] = prev.copy(
-                    text = prev.text + " " + text,
-                )
+                elements[elements.lastIndex] =
+                    prev.copy(
+                        text = prev.text + " " + text,
+                    )
             } else {
                 addElement(
-                    ScriptElement(ElementKind.ACTION, text, null, lineNo), notes,
+                    ScriptElement(ElementKind.ACTION, text, null, lineNo),
+                    notes,
                 )
             }
         }
@@ -339,8 +374,11 @@ object ScriptParser {
         if (scenes.isEmpty()) {
             diagnostics.add(
                 Finding(
-                    "no-scenes", Severity.ERROR,
-                    "Script contains no scenes", 0, -1,
+                    "no-scenes",
+                    Severity.ERROR,
+                    "Script contains no scenes",
+                    0,
+                    -1,
                 ),
             )
         }
@@ -348,44 +386,55 @@ object ScriptParser {
             if (scene.elements.isEmpty()) {
                 diagnostics.add(
                     Finding(
-                        "empty-scene", Severity.WARNING,
+                        "empty-scene",
+                        Severity.WARNING,
                         "Scene ${scene.number} (${scene.heading.render()}) " +
                             "has no elements",
-                        scene.number, -1,
+                        scene.number,
+                        -1,
                     ),
                 )
             }
             if (scene.heading.location.isBlank()) {
                 diagnostics.add(
                     Finding(
-                        "missing-location", Severity.WARNING,
+                        "missing-location",
+                        Severity.WARNING,
                         "Scene ${scene.number} heading has no location",
-                        scene.number, -1,
+                        scene.number,
+                        -1,
                     ),
                 )
             }
         }
         val explicit = scenes.mapNotNull { it.explicitNumber }
-        val dupExplicit = explicit.groupingBy { it }.eachCount()
-            .filterValues { it > 1 }.keys
+        val dupExplicit =
+            explicit
+                .groupingBy { it }
+                .eachCount()
+                .filterValues { it > 1 }
+                .keys
         for (dup in dupExplicit.sorted()) {
             diagnostics.add(
                 Finding(
-                    "duplicate-scene-number", Severity.WARNING,
+                    "duplicate-scene-number",
+                    Severity.WARNING,
                     "Explicit scene number #$dup# is used more than once",
-                    0, -1,
+                    0,
+                    -1,
                 ),
             )
         }
 
         val title = metadata["Title"] ?: metadata["title"] ?: "Untitled"
         val author = metadata["Author"] ?: metadata["author"] ?: ""
-        val script = Script(
-            title = title,
-            author = author,
-            metadata = metadata.toMap(),
-            scenes = scenes,
-        )
+        val script =
+            Script(
+                title = title,
+                author = author,
+                metadata = metadata.toMap(),
+                scenes = scenes,
+            )
         return ParseResult(script, diagnostics, pageBreaks, lines.size)
     }
 
@@ -400,10 +449,19 @@ object ScriptParser {
         lines: List<String>,
         metadata: MutableMap<String, String>,
     ): Int {
-        val knownKeys = setOf(
-            "title", "author", "authors", "draft date", "contact",
-            "credit", "source", "notes", "copyright", "revision",
-        )
+        val knownKeys =
+            setOf(
+                "title",
+                "author",
+                "authors",
+                "draft date",
+                "contact",
+                "credit",
+                "source",
+                "notes",
+                "copyright",
+                "revision",
+            )
         var i = 0
         var lastKey: String? = null
         var sawKnown = false
@@ -466,11 +524,12 @@ object ScriptParser {
             rest = text.removePrefix(".").trim()
         } else {
             val upper = text.uppercase()
-            val prefixes = if (options.recognizeSpanishHeadings) {
-                headingPrefixes + spanishPrefixes
-            } else {
-                headingPrefixes
-            }
+            val prefixes =
+                if (options.recognizeSpanishHeadings) {
+                    headingPrefixes + spanishPrefixes
+                } else {
+                    headingPrefixes
+                }
             for ((prefix, k) in prefixes) {
                 if (upper.startsWith(prefix)) {
                     kind = k
@@ -514,7 +573,9 @@ object ScriptParser {
     ): Boolean {
         val t = line.trim()
         if (t.isEmpty() || t.length > options.maxCharacterCueLength) return false
-        if (t.endsWith(".") || t.endsWith(":") || t.endsWith("!") ||
+        if (t.endsWith(".") ||
+            t.endsWith(":") ||
+            t.endsWith("!") ||
             t.endsWith("?")
         ) {
             return false
@@ -527,7 +588,10 @@ object ScriptParser {
         return true
     }
 
-    private fun nextNonBlankIsDialogue(lines: List<String>, from: Int): Boolean {
+    private fun nextNonBlankIsDialogue(
+        lines: List<String>,
+        from: Int,
+    ): Boolean {
         if (from >= lines.size) return false
         val next = lines[from].trim()
         if (next.isEmpty()) return false
@@ -575,7 +639,11 @@ object ScriptParser {
         }
         for ((k, v) in script.metadata) {
             if (k.equals("Title", true) || k.equals("Author", true)) continue
-            sb.append(k).append(": ").append(v).append('\n')
+            sb
+                .append(k)
+                .append(": ")
+                .append(v)
+                .append('\n')
         }
         if (sb.isNotEmpty()) sb.append('\n')
 

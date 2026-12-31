@@ -30,6 +30,7 @@ public data class ManifestEntry(
             require(contentDigestHex.isNotEmpty()) { "ready segment must carry a content digest" }
         }
     }
+
     /** True when this entry can be used by a stream-copy concat. */
     public val isUsable: Boolean
         get() = state == SegmentObjectState.READY || state == SegmentObjectState.VERIFIED
@@ -57,23 +58,30 @@ public data class SegmentManifest(
         }
         require(cursor == totalFrames) { "manifest covers $cursor of $totalFrames frames" }
     }
+
     /** Merkle root committing to the ordered segment keys. */
     public val rootHex: String get() = CasKeys.manifestRoot(entries.map { it.key })
+
     /** CAS key of this manifest's canonical serialization. */
     public val manifestKey: CasKey
         get() = CasKeys.contentKey(CasObjectKind.MANIFEST, SegmentManifestCodec.serialize(this).encodeToByteArray())
+
     /** Sum of encoded segment bytes (ready entries only). */
     public val totalBytes: Long get() = entries.filter { it.isUsable }.sumOf { it.byteSize }
+
     /** Entries still missing a usable object. */
     public fun missingEntries(): List<ManifestEntry> = entries.filter { !it.isUsable }
+
     /** True when every segment is usable for concat. */
     public fun isComplete(): Boolean = entries.all { it.isUsable }
+
     /** Completion fraction in [0,1] weighted by frames, not segment count. */
     public fun frameCompletion(): Double {
         if (totalFrames == 0L) return 1.0
         val done = entries.filter { it.isUsable }.sumOf { it.range.frameCount }
         return done.toDouble() / totalFrames.toDouble()
     }
+
     /** Copy with one entry replaced; index must match the entry. */
     public fun withEntry(entry: ManifestEntry): SegmentManifest {
         require(entry.segmentIndex in entries.indices) { "entry index out of bounds" }
@@ -81,12 +89,19 @@ public data class SegmentManifest(
         copy[entry.segmentIndex] = entry
         return copy(entries = copy)
     }
+
     /** Copy with one entry moved to [state], keeping size/digest unless cleared. */
-    public fun withState(segmentIndex: Int, state: SegmentObjectState): SegmentManifest {
+    public fun withState(
+        segmentIndex: Int,
+        state: SegmentObjectState,
+    ): SegmentManifest {
         val entry = entries[segmentIndex]
-        val updated = if (state == SegmentObjectState.PLANNED || state == SegmentObjectState.EVICTED) {
-            entry.copy(state = state, byteSize = 0L, contentDigestHex = "")
-        } else entry.copy(state = state)
+        val updated =
+            if (state == SegmentObjectState.PLANNED || state == SegmentObjectState.EVICTED) {
+                entry.copy(state = state, byteSize = 0L, contentDigestHex = "")
+            } else {
+                entry.copy(state = state)
+            }
         return withEntry(updated)
     }
 }
@@ -100,6 +115,7 @@ public data class ManifestDiff(
 ) {
     /** Segments that must be (re)encoded to go from old to new. */
     public val encodeWorkIndexes: List<Int> get() = (changedIndexes + addedIndexes).sorted()
+
     /** Fraction of new-manifest segments reused verbatim. */
     public fun reuseFraction(newSegmentCount: Int): Double =
         if (newSegmentCount == 0) 1.0 else reusedIndexes.size.toDouble() / newSegmentCount.toDouble()
@@ -114,9 +130,10 @@ public object SegmentManifests {
         engineVersion: String,
         keyFor: (PlannedSegment) -> CasKey,
     ): SegmentManifest {
-        val entries = plan.segments.map { segment ->
-            ManifestEntry(segment.index, segment.range, keyFor(segment), SegmentObjectState.PLANNED, 0L, "")
-        }
+        val entries =
+            plan.segments.map { segment ->
+                ManifestEntry(segment.index, segment.range, keyFor(segment), SegmentObjectState.PLANNED, 0L, "")
+            }
         return SegmentManifest(projectFingerprint, plan.totalFrames, plan.frameRate, plan.config.gopSize, entries, engineVersion)
     }
 
@@ -125,7 +142,10 @@ public object SegmentManifests {
      * range and its content key survive, which is exactly the condition for
      * the old encoded bytes to be valid in the new timeline.
      */
-    public fun diff(old: SegmentManifest, new: SegmentManifest): ManifestDiff {
+    public fun diff(
+        old: SegmentManifest,
+        new: SegmentManifest,
+    ): ManifestDiff {
         val oldByRange = old.entries.associateBy { it.range }
         val reused = mutableListOf<Int>()
         val changed = mutableListOf<Int>()
@@ -135,8 +155,14 @@ public object SegmentManifests {
             val previous = oldByRange[entry.range]
             when {
                 previous == null -> added.add(entry.segmentIndex)
-                previous.key == entry.key && previous.isUsable -> { reused.add(entry.segmentIndex); matchedOld.add(previous.segmentIndex) }
-                else -> { changed.add(entry.segmentIndex); matchedOld.add(previous.segmentIndex) }
+                previous.key == entry.key && previous.isUsable -> {
+                    reused.add(entry.segmentIndex)
+                    matchedOld.add(previous.segmentIndex)
+                }
+                else -> {
+                    changed.add(entry.segmentIndex)
+                    matchedOld.add(previous.segmentIndex)
+                }
             }
         }
         val removed = old.entries.map { it.segmentIndex }.filter { it !in matchedOld }
@@ -144,16 +170,26 @@ public object SegmentManifests {
     }
 
     /** Applies reuse: copies size/digest/state from [old] into matching [new] entries. */
-    public fun applyReuse(old: SegmentManifest, new: SegmentManifest): SegmentManifest {
+    public fun applyReuse(
+        old: SegmentManifest,
+        new: SegmentManifest,
+    ): SegmentManifest {
         val diff = diff(old, new)
         val oldByRange = old.entries.associateBy { it.range }
-        val entries = new.entries.map { entry ->
-            if (entry.segmentIndex in diff.reusedIndexes) {
-                val previous = oldByRange.getValue(entry.range)
-                entry.copy(state = previous.state, byteSize = previous.byteSize,
-                    contentDigestHex = previous.contentDigestHex, encodeMillis = previous.encodeMillis)
-            } else entry
-        }
+        val entries =
+            new.entries.map { entry ->
+                if (entry.segmentIndex in diff.reusedIndexes) {
+                    val previous = oldByRange.getValue(entry.range)
+                    entry.copy(
+                        state = previous.state,
+                        byteSize = previous.byteSize,
+                        contentDigestHex = previous.contentDigestHex,
+                        encodeMillis = previous.encodeMillis,
+                    )
+                } else {
+                    entry
+                }
+            }
         return new.copy(entries = entries)
     }
 }
@@ -171,18 +207,32 @@ public object SegmentManifestCodec {
         sb.append("project=").append(manifest.projectFingerprint).append('\n')
         sb.append("engine=").append(manifest.createdByEngine).append('\n')
         sb.append("totalFrames=").append(manifest.totalFrames).append('\n')
-        sb.append("frameRate=").append(manifest.frameRate.numerator).append('/').append(manifest.frameRate.denominator).append('\n')
+        sb
+            .append("frameRate=")
+            .append(manifest.frameRate.numerator)
+            .append('/')
+            .append(manifest.frameRate.denominator)
+            .append('\n')
         sb.append("gopSize=").append(manifest.gopSize).append('\n')
         sb.append("segments=").append(manifest.entries.size).append('\n')
         for (entry in manifest.entries) {
-            sb.append("segment ").append(entry.segmentIndex)
-                .append(' ').append(entry.range.startFrame)
-                .append(' ').append(entry.range.endFrameExclusive)
-                .append(' ').append(entry.key.text)
-                .append(' ').append(entry.state.name)
-                .append(' ').append(entry.byteSize)
-                .append(' ').append(entry.contentDigestHex.ifEmpty { "-" })
-                .append(' ').append(entry.encodeMillis)
+            sb
+                .append("segment ")
+                .append(entry.segmentIndex)
+                .append(' ')
+                .append(entry.range.startFrame)
+                .append(' ')
+                .append(entry.range.endFrameExclusive)
+                .append(' ')
+                .append(entry.key.text)
+                .append(' ')
+                .append(entry.state.name)
+                .append(' ')
+                .append(entry.byteSize)
+                .append(' ')
+                .append(entry.contentDigestHex.ifEmpty { "-" })
+                .append(' ')
+                .append(entry.encodeMillis)
                 .append('\n')
         }
         sb.append("root=").append(manifest.rootHex).append('\n')
@@ -199,7 +249,10 @@ public object SegmentManifestCodec {
         for (line in lines.drop(1)) {
             when {
                 line.startsWith("segment ") -> segmentLines.add(line)
-                line.startsWith("root=") -> { require(root == null) { "duplicate root" }; root = line.removePrefix("root=") }
+                line.startsWith("root=") -> {
+                    require(root == null) { "duplicate root" }
+                    root = line.removePrefix("root=")
+                }
                 else -> {
                     val eq = line.indexOf('=')
                     require(eq > 0) { "malformed header line: $line" }
@@ -211,39 +264,45 @@ public object SegmentManifestCodec {
                 }
             }
         }
+
         fun required(name: String): String = header[name] ?: throw IllegalArgumentException("missing header field: $name")
         val rateParts = required("frameRate").split('/')
         require(rateParts.size == 2) { "bad frameRate" }
-        val entries = segmentLines.map { line ->
-            val parts = line.split(' ')
-            require(parts.size == 9) { "malformed segment line: $line" }
-            val key = CasKey.parse(parts[4]) ?: throw IllegalArgumentException("bad segment key: ${parts[4]}")
-            ManifestEntry(
-                segmentIndex = parts[1].toIntOrNull() ?: throw IllegalArgumentException("bad index"),
-                range = FrameRange(
-                    parts[2].toLongOrNull() ?: throw IllegalArgumentException("bad start frame"),
-                    parts[3].toLongOrNull() ?: throw IllegalArgumentException("bad end frame"),
-                ),
-                key = key,
-                state = SegmentObjectState.entries.firstOrNull { it.name == parts[5] }
-                    ?: throw IllegalArgumentException("bad state: ${parts[5]}"),
-                byteSize = parts[6].toLongOrNull() ?: throw IllegalArgumentException("bad byteSize"),
-                contentDigestHex = if (parts[7] == "-") "" else parts[7],
-                encodeMillis = parts[8].toLongOrNull() ?: throw IllegalArgumentException("bad encodeMillis"),
-            )
-        }
+        val entries =
+            segmentLines.map { line ->
+                val parts = line.split(' ')
+                require(parts.size == 9) { "malformed segment line: $line" }
+                val key = CasKey.parse(parts[4]) ?: throw IllegalArgumentException("bad segment key: ${parts[4]}")
+                ManifestEntry(
+                    segmentIndex = parts[1].toIntOrNull() ?: throw IllegalArgumentException("bad index"),
+                    range =
+                        FrameRange(
+                            parts[2].toLongOrNull() ?: throw IllegalArgumentException("bad start frame"),
+                            parts[3].toLongOrNull() ?: throw IllegalArgumentException("bad end frame"),
+                        ),
+                    key = key,
+                    state =
+                        SegmentObjectState.entries.firstOrNull { it.name == parts[5] }
+                            ?: throw IllegalArgumentException("bad state: ${parts[5]}"),
+                    byteSize = parts[6].toLongOrNull() ?: throw IllegalArgumentException("bad byteSize"),
+                    contentDigestHex = if (parts[7] == "-") "" else parts[7],
+                    encodeMillis = parts[8].toLongOrNull() ?: throw IllegalArgumentException("bad encodeMillis"),
+                )
+            }
         require(entries.size == (required("segments").toIntOrNull() ?: -1)) { "segment count mismatch" }
-        val manifest = SegmentManifest(
-            projectFingerprint = required("project"),
-            totalFrames = required("totalFrames").toLongOrNull() ?: throw IllegalArgumentException("bad totalFrames"),
-            frameRate = FrameRate(
-                rateParts[0].toIntOrNull() ?: throw IllegalArgumentException("bad fps numerator"),
-                rateParts[1].toIntOrNull() ?: throw IllegalArgumentException("bad fps denominator"),
-            ),
-            gopSize = required("gopSize").toIntOrNull() ?: throw IllegalArgumentException("bad gopSize"),
-            entries = entries,
-            createdByEngine = required("engine"),
-        )
+        val manifest =
+            SegmentManifest(
+                projectFingerprint = required("project"),
+                totalFrames = required("totalFrames").toLongOrNull() ?: throw IllegalArgumentException("bad totalFrames"),
+                frameRate =
+                    FrameRate(
+                        rateParts[0].toIntOrNull() ?: throw IllegalArgumentException("bad fps numerator"),
+                        rateParts[1].toIntOrNull() ?: throw IllegalArgumentException("bad fps denominator"),
+                    ),
+                gopSize = required("gopSize").toIntOrNull() ?: throw IllegalArgumentException("bad gopSize"),
+                entries = entries,
+                createdByEngine = required("engine"),
+            )
         require(root != null) { "missing root line" }
         require(root == manifest.rootHex) { "manifest root mismatch: content was altered" }
         return manifest

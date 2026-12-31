@@ -11,8 +11,10 @@ import org.junit.jupiter.api.Test
 import kotlin.math.abs
 
 class TemporalTest {
-
-    private fun frame(color: Rgba, size: Int = 4): Array<Rgba> = Array(size) { color }
+    private fun frame(
+        color: Rgba,
+        size: Int = 4,
+    ): Array<Rgba> = Array(size) { color }
 
     @Test
     fun `echo dependencies span past frames`() {
@@ -26,18 +28,21 @@ class TemporalTest {
 
     @Test
     fun `echo operators combine copies`() {
-        val frames = listOf(
-            frame(Rgba(1f, 0f, 0f, 1f)),
-            frame(Rgba(0f, 1f, 0f, 1f)),
-            frame(Rgba(0f, 0f, 1f, 1f)),
-        )
+        val frames =
+            listOf(
+                frame(Rgba(1f, 0f, 0f, 1f)),
+                frame(Rgba(0f, 1f, 0f, 1f)),
+                frame(Rgba(0f, 0f, 1f, 1f)),
+            )
         val maximum = Echo.combine(frames, EchoParams(operator = EchoOperator.MAXIMUM))
         assertEquals(Rgba(1f, 1f, 1f, 1f), maximum[0])
         val minimum = Echo.combine(frames, EchoParams(operator = EchoOperator.MINIMUM))
         assertEquals(Rgba(0f, 0f, 0f, 1f), minimum[0])
-        val average = Echo.combine(
-            frames, EchoParams(operator = EchoOperator.AVERAGE, decay = 1.0),
-        )
+        val average =
+            Echo.combine(
+                frames,
+                EchoParams(operator = EchoOperator.AVERAGE, decay = 1.0),
+            )
         assertEquals(1f / 3f, average[0].r, 0.001f)
         val behind = Echo.combine(frames, EchoParams(operator = EchoOperator.COMPOSITE_BEHIND))
         assertEquals(1f, behind[0].r, 0.001f) // current frame on top, opaque
@@ -65,9 +70,10 @@ class TemporalTest {
         assertEquals(4, samples.size)
         assertEquals(1.0, samples.sumOf { it.second }, 1e-9)
         assertTrue(samples.first().first < 10.0 && samples.last().first > 10.0)
-        val blurred = Echo.accumulate(
-            listOf(frame(Rgba.BLACK) to 1.0, frame(Rgba.WHITE) to 1.0)
-        )
+        val blurred =
+            Echo.accumulate(
+                listOf(frame(Rgba.BLACK) to 1.0, frame(Rgba.WHITE) to 1.0),
+            )
         assertEquals(0.5f, blurred[0].r, 0.001f)
     }
 
@@ -95,14 +101,15 @@ class TemporalTest {
 
     @Test
     fun `time remap speed freeze reverse and inverse`() {
-        val remap = TimeRemap(
-            listOf(
-                RemapKeyframe(0, 0),
-                RemapKeyframe(1000, 2000), // 2x
-                RemapKeyframe(2000, 2000), // freeze
-                RemapKeyframe(3000, 1000), // reverse
+        val remap =
+            TimeRemap(
+                listOf(
+                    RemapKeyframe(0, 0),
+                    RemapKeyframe(1000, 2000), // 2x
+                    RemapKeyframe(2000, 2000), // freeze
+                    RemapKeyframe(3000, 1000), // reverse
+                ),
             )
-        )
         assertEquals(1000L, remap.sourceTimeAt(500))
         assertEquals(2000L, remap.sourceTimeAt(1500))
         assertEquals(2.0, remap.speedAt(500), 0.001)
@@ -155,9 +162,10 @@ class TemporalTest {
         val report = ChromaKey.report(pixels, params)
         assertTrue(report.transparentRatio > 0.0)
         assertTrue(report.opaqueRatio > 0.0)
-        val suggested = ChromaKey.suggestParams(
-            listOf(Rgba(0.05f, 0.95f, 0.05f), Rgba(0.1f, 0.9f, 0.1f), Rgba(0f, 1f, 0f))
-        )
+        val suggested =
+            ChromaKey.suggestParams(
+                listOf(Rgba(0.05f, 0.95f, 0.05f), Rgba(0.1f, 0.9f, 0.1f), Rgba(0f, 1f, 0f)),
+            )
         assertTrue(suggested.keyColor.g > 0.85f)
         assertTrue(suggested.similarity in 0.05..0.8)
     }
@@ -228,20 +236,25 @@ class TemporalTest {
         val ambientLight = Lighting25D.irradiance(Vec3.ZERO, Vec3(0.0, 0.0, -1.0), ambient)
         assertEquals(0.3f, ambientLight.r, 0.001f)
 
-        val point = listOf(
-            Light25D("p", LightKind.POINT, intensity = 1.0, position = Vec3(0.0, 0.0, -500.0))
-        )
+        val point =
+            listOf(
+                Light25D("p", LightKind.POINT, intensity = 1.0, position = Vec3(0.0, 0.0, -500.0)),
+            )
         val lit = Lighting25D.irradiance(Vec3(0.0, 0.0, 1000.0), Vec3(0.0, 0.0, -1.0), point)
         assertTrue(lit.r > 0.0f)
         val backFacing = Lighting25D.irradiance(Vec3(0.0, 0.0, 1000.0), Vec3(0.0, 0.0, 1.0), point)
         assertEquals(0f, backFacing.r, 0.001f)
 
-        val spot = listOf(
-            Light25D(
-                "s", LightKind.SPOT, position = Vec3(0.0, 0.0, 0.0),
-                direction = Vec3(0.0, 0.0, 1.0), coneAngleDeg = 20.0,
+        val spot =
+            listOf(
+                Light25D(
+                    "s",
+                    LightKind.SPOT,
+                    position = Vec3(0.0, 0.0, 0.0),
+                    direction = Vec3(0.0, 0.0, 1.0),
+                    coneAngleDeg = 20.0,
+                ),
             )
-        )
         val inCone = Lighting25D.irradiance(Vec3(0.0, 0.0, 1000.0), Vec3(0.0, 0.0, -1.0), spot)
         val outCone = Lighting25D.irradiance(Vec3(900.0, 0.0, 1000.0), Vec3(0.0, 0.0, -1.0), spot)
         assertTrue(inCone.r > outCone.r)
@@ -250,16 +263,20 @@ class TemporalTest {
     @Test
     fun `shadow quad projection and softness`() {
         val layer = Layer25D("card", Vec3(0.0, 0.0, 1000.0), 200.0, 200.0, castsShadow = true)
-        val light = Light25D(
-            "sun", LightKind.PARALLEL, direction = Vec3(0.5, 0.0, 1.0), castsShadow = true,
-        )
+        val light =
+            Light25D(
+                "sun",
+                LightKind.PARALLEL,
+                direction = Vec3(0.5, 0.0, 1.0),
+                castsShadow = true,
+            )
         val quad = Lighting25D.shadowQuad(layer, light, receiverZ = 2000.0)
         assertNotNull(quad)
         assertEquals(4, quad!!.size)
         assertTrue(quad.all { it.z == 2000.0 })
         assertTrue(quad.first().x > -100.0) // shifted by light direction
         assertNull(
-            Lighting25D.shadowQuad(layer, Light25D("amb", LightKind.AMBIENT), 2000.0)
+            Lighting25D.shadowQuad(layer, Light25D("amb", LightKind.AMBIENT), 2000.0),
         )
         assertTrue(Lighting25D.shadowBlurPx(1000.0, 3000.0) > Lighting25D.shadowBlurPx(1000.0, 1200.0))
         assertTrue(Lighting25D.shadowOpacity(0.8, 48.0) < 0.8)

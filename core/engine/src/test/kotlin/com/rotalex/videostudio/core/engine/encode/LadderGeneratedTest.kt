@@ -1,7 +1,7 @@
 package com.rotalex.videostudio.core.engine.encode
-import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.Assertions.*
 import com.rotalex.videostudio.core.engine.segments.FrameRate
+import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Test
 
 class LadderGeneratedTest {
     @Test fun ladderSource0_1080x1920() {
@@ -149,6 +149,7 @@ class LadderGeneratedTest {
             }
         }
     }
+
     @Test fun budgetChoice() {
         val source = LadderSource(1080, 1920, FrameRate.FPS_30, 900L)
         val estimates = LadderEstimation.estimateLadder(source, EncodeLadder.build(source))

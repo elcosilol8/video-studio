@@ -15,16 +15,20 @@ import com.rotalex.videostudio.core.engine.scene.ir.*
 sealed interface TrackSource {
     /** Tipo de puerto que produce; debe coincidir con la propiedad destino. */
     val valueType: PortType
+
     fun canonical(): String
 
     /** Materializa como Property<Value> lista para ligar al nodo. */
     fun toProperty(context: () -> ExprEnv): Property<Value>
 
-    data class Constant(val value: Value) : TrackSource {
+    data class Constant(
+        val value: Value,
+    ) : TrackSource {
         override val valueType: PortType get() = value.type
+
         override fun canonical(): String = "const(${value.canonical()})"
-        override fun toProperty(context: () -> ExprEnv): Property<Value> =
-            Property.Constant(value) { it.canonical() }
+
+        override fun toProperty(context: () -> ExprEnv): Property<Value> = Property.Constant(value) { it.canonical() }
     }
 
     data class ScalarKeys(
@@ -32,8 +36,9 @@ sealed interface TrackSource {
         val extrapolation: Extrapolation = Extrapolation.CLAMP,
     ) : TrackSource {
         override val valueType: PortType = PortType.SCALAR
-        override fun canonical(): String =
-            Property.scalarKeys(keys, extrapolation).canonical()
+
+        override fun canonical(): String = Property.scalarKeys(keys, extrapolation).canonical()
+
         override fun toProperty(context: () -> ExprEnv): Property<Value> =
             Property.valueKeys(
                 keys.map { Keyframe(it.frame, Value.Scalar(it.value), it.easingToNext, it.interpolation) },
@@ -46,7 +51,9 @@ sealed interface TrackSource {
         val extrapolation: Extrapolation = Extrapolation.CLAMP,
     ) : TrackSource {
         override val valueType: PortType = PortType.VEC2
+
         override fun canonical(): String = Property.vec2Keys(keys, extrapolation).canonical()
+
         override fun toProperty(context: () -> ExprEnv): Property<Value> =
             Property.valueKeys(
                 keys.map { Keyframe(it.frame, it.value as Value, it.easingToNext, it.interpolation) },
@@ -59,7 +66,9 @@ sealed interface TrackSource {
         val extrapolation: Extrapolation = Extrapolation.CLAMP,
     ) : TrackSource {
         override val valueType: PortType = PortType.COLOR
+
         override fun canonical(): String = Property.colorKeys(keys, extrapolation).canonical()
+
         override fun toProperty(context: () -> ExprEnv): Property<Value> =
             Property.valueKeys(
                 keys.map { Keyframe(it.frame, it.value as Value, it.easingToNext, it.interpolation) },
@@ -67,9 +76,13 @@ sealed interface TrackSource {
             )
     }
 
-    data class TextKeys(val keys: List<Keyframe<String>>) : TrackSource {
+    data class TextKeys(
+        val keys: List<Keyframe<String>>,
+    ) : TrackSource {
         override val valueType: PortType = PortType.TEXT
+
         override fun canonical(): String = Property.textKeys(keys).canonical()
+
         override fun toProperty(context: () -> ExprEnv): Property<Value> =
             Property.valueKeys(
                 keys.map {
@@ -78,9 +91,13 @@ sealed interface TrackSource {
             )
     }
 
-    data class BoolKeys(val keys: List<Keyframe<Boolean>>) : TrackSource {
+    data class BoolKeys(
+        val keys: List<Keyframe<Boolean>>,
+    ) : TrackSource {
         override val valueType: PortType = PortType.BOOL
+
         override fun canonical(): String = Property.boolKeys(keys).canonical()
+
         override fun toProperty(context: () -> ExprEnv): Property<Value> =
             Property.valueKeys(
                 keys.map {
@@ -90,13 +107,17 @@ sealed interface TrackSource {
     }
 
     /** Expresión escalar; se parsea/valida en compilación, no antes. */
-    data class Expression(val source: String) : TrackSource {
+    data class Expression(
+        val source: String,
+    ) : TrackSource {
         override val valueType: PortType = PortType.SCALAR
-        override fun canonical(): String = try {
-            "expr(${ExprParser.parse(source).canonical()})"
-        } catch (e: ExprException) {
-            "expr-invalid(${Value.escape(source)})"
-        }
+
+        override fun canonical(): String =
+            try {
+                "expr(${ExprParser.parse(source).canonical()})"
+            } catch (e: ExprException) {
+                "expr-invalid(${Value.escape(source)})"
+            }
 
         override fun toProperty(context: () -> ExprEnv): Property<Value> {
             val expr = ExprParser.parse(source)
@@ -163,18 +184,23 @@ data class SceneDoc(
     val durationSeconds: Double get() = fps.durationSeconds(durationFrames)
 
     fun layer(id: LayerId): LayerDoc? = layers.firstOrNull { it.id == id }
+
     fun track(id: TrackId): TrackDoc? = tracks.firstOrNull { it.id == id }
+
     fun cue(id: CueId): CueDoc? = cues.firstOrNull { it.id == id }
 
-    fun tracksFor(layer: LayerId, property: String): List<TrackDoc> =
-        tracks.filter { it.layer == layer && it.property == property }
+    fun tracksFor(
+        layer: LayerId,
+        property: String,
+    ): List<TrackDoc> = tracks.filter { it.layer == layer && it.property == property }
 
     /** Entorno de expresiones de la escena (sin frame; se inyecta al evaluar). */
-    fun exprEnv(): ExprEnv = ExprEnv(
-        vars = variables,
-        fps = fps,
-        durationFrames = durationFrames,
-    )
+    fun exprEnv(): ExprEnv =
+        ExprEnv(
+            vars = variables,
+            fps = fps,
+            durationFrames = durationFrames,
+        )
 
     /**
      * Validación estructural del documento (sin registro de kinds):
@@ -235,14 +261,16 @@ data class SceneDoc(
                     bag.error(
                         DiagnosticCode.UNKNOWN_LAYER,
                         "layer '${layer.id}'.$port referencia layer inexistente '$ref'",
-                        layerId = layer.id, port = port,
+                        layerId = layer.id,
+                        port = port,
                     )
                 }
                 if (ref == layer.id) {
                     bag.error(
                         DiagnosticCode.SELF_LOOP,
                         "layer '${layer.id}' se referencia a sí mismo en '$port'",
-                        layerId = layer.id, port = port,
+                        layerId = layer.id,
+                        port = port,
                     )
                 }
             }
@@ -261,13 +289,15 @@ data class SceneDoc(
                 bag.error(
                     DiagnosticCode.TRACK_TARGET_MISSING,
                     "track '${track.id}' apunta a layer inexistente '${track.layer}'",
-                    trackId = track.id, layerId = track.layer,
+                    trackId = track.id,
+                    layerId = track.layer,
                 )
             }
             if (track.range != null && track.range.isEmpty) {
                 bag.error(
                     DiagnosticCode.INVALID_RANGE,
-                    "track '${track.id}' con rango vacío", trackId = track.id,
+                    "track '${track.id}' con rango vacío",
+                    trackId = track.id,
                 )
             }
             validateTrackKeys(track, bag)
@@ -278,16 +308,19 @@ data class SceneDoc(
             if (group.size < 2) continue
             val layerRange = layer(target.first)?.range
             val ranges = group.map { it to (it.range ?: layerRange) }
-            for (i in ranges.indices) for (j in i + 1 until ranges.size) {
-                val (a, ra) = ranges[i]
-                val (b, rb) = ranges[j]
-                if (ra != null && rb != null && ra.overlaps(rb)) {
-                    bag.error(
-                        DiagnosticCode.TRACK_OVERLAP,
-                        "tracks '${a.id}' y '${b.id}' escriben '${target.first}.${target.second}' " +
-                            "en frames solapados",
-                        trackId = b.id, layerId = target.first,
-                    )
+            for (i in ranges.indices) {
+                for (j in i + 1 until ranges.size) {
+                    val (a, ra) = ranges[i]
+                    val (b, rb) = ranges[j]
+                    if (ra != null && rb != null && ra.overlaps(rb)) {
+                        bag.error(
+                            DiagnosticCode.TRACK_OVERLAP,
+                            "tracks '${a.id}' y '${b.id}' escriben '${target.first}.${target.second}' " +
+                                "en frames solapados",
+                            trackId = b.id,
+                            layerId = target.first,
+                        )
+                    }
                 }
             }
         }
@@ -303,19 +336,24 @@ data class SceneDoc(
             if (cue.label.isBlank()) {
                 bag.warning(
                     DiagnosticCode.CUE_OUTSIDE_DURATION,
-                    "cue '${cue.id}' sin etiqueta", cueId = cue.id,
+                    "cue '${cue.id}' sin etiqueta",
+                    cueId = cue.id,
                 )
             }
         }
         return bag
     }
 
-    private fun validateTrackKeys(track: TrackDoc, bag: DiagnosticBag) {
+    private fun validateTrackKeys(
+        track: TrackDoc,
+        bag: DiagnosticBag,
+    ) {
         fun <T> checkKeys(keys: List<Keyframe<T>>) {
             if (keys.isEmpty()) {
                 bag.error(
                     DiagnosticCode.INVALID_RANGE,
-                    "track '${track.id}' sin keyframes", trackId = track.id,
+                    "track '${track.id}' sin keyframes",
+                    trackId = track.id,
                 )
                 return
             }
@@ -323,7 +361,8 @@ data class SceneDoc(
             for (f in dup) {
                 bag.error(
                     DiagnosticCode.KEYFRAME_DUPLICATE,
-                    "track '${track.id}': keyframes duplicados en $f", trackId = track.id,
+                    "track '${track.id}': keyframes duplicados en $f",
+                    trackId = track.id,
                 )
             }
         }

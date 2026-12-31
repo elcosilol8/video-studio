@@ -1,7 +1,6 @@
 package com.rotalex.videostudio.core.engine.cli2
 
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -15,30 +14,69 @@ class ServiceDispatchTest {
     @BeforeEach fun setUp() {
         now = 1_700_000_000_000L
         factory = InMemoryFactory(seed = 11, clock = { now })
-        dispatcher = Dispatcher(factory, clock = { now },
-            confirmer = { true })
+        dispatcher =
+            Dispatcher(
+                factory,
+                clock = { now },
+                confirmer = { true },
+            )
     }
 
-    private fun run(vararg argv: String): DispatchResult =
-        dispatcher.execute(argv.toList())
+    private fun run(vararg argv: String): DispatchResult = dispatcher.execute(argv.toList())
+
     private fun okJson(vararg argv: String): JsonValue.Obj {
         val result = run(*argv, "--format", "json")
-        assertEquals(0, result.exitCode,
-            "expected ok for ${argv.joinToString(" ")}: ${result.stderr} ${result.stdout}")
+        assertEquals(
+            0,
+            result.exitCode,
+            "expected ok for ${argv.joinToString(" ")}: ${result.stderr} ${result.stdout}",
+        )
         return (Json.parse(result.stdout) as JsonValue.Obj).obj("data")!!
     }
+
     private fun seedAccountProject() {
-        assertEquals(0, run("account", "create", "hazlo",
-            "--plan", "creator").exitCode)
-        assertEquals(0, run("project", "create", "reels", "-a", "hazlo",
-            "--preset", "story-arc").exitCode)
+        assertEquals(
+            0,
+            run(
+                "account",
+                "create",
+                "hazlo",
+                "--plan",
+                "creator",
+            ).exitCode,
+        )
+        assertEquals(
+            0,
+            run(
+                "project",
+                "create",
+                "reels",
+                "-a",
+                "hazlo",
+                "--preset",
+                "story-arc",
+            ).exitCode,
+        )
     }
 
     @Test fun fullFactoryFlow() {
         seedAccountProject()
-        val video = okJson("video", "create", "dia-1", "--project", "reels",
-            "--title", "Día 1", "--duration", "45s",
-            "--caption", "Hola #hazloahora", "--tag", "reel")
+        val video =
+            okJson(
+                "video",
+                "create",
+                "dia-1",
+                "--project",
+                "reels",
+                "--title",
+                "Día 1",
+                "--duration",
+                "45s",
+                "--caption",
+                "Hola #hazloahora",
+                "--tag",
+                "reel",
+            )
         assertEquals("draft", video.str("status"))
         assertEquals("story-arc", video.str("preset")) // project default
         assertEquals(1350L, video.long("frames"))
@@ -57,19 +95,49 @@ class ServiceDispatchTest {
         assertEquals("done", done.str("status"))
         assertEquals("ready", okJson("video", "show", "dia-1").str("status"))
 
-        val scheduled = okJson("schedule", "add", "dia-1",
-            "--platform", "instagram", "--date", "2027-01-04", "--time", "19:00")
+        val scheduled =
+            okJson(
+                "schedule",
+                "add",
+                "dia-1",
+                "--platform",
+                "instagram",
+                "--date",
+                "2027-01-04",
+                "--time",
+                "19:00",
+            )
         assertEquals("scheduled", scheduled.str("status"))
         // Same slot again conflicts.
-        assertEquals(ExitCode.CONFLICT.code, run("schedule", "add", "dia-1",
-            "--platform", "instagram", "--date", "2027-01-04",
-            "--time", "19:10").exitCode)
+        assertEquals(
+            ExitCode.CONFLICT.code,
+            run(
+                "schedule",
+                "add",
+                "dia-1",
+                "--platform",
+                "instagram",
+                "--date",
+                "2027-01-04",
+                "--time",
+                "19:10",
+            ).exitCode,
+        )
 
-        val published = okJson("publish", "now", "dia-1",
-            "--platform", "threads", "--yes")
+        val published =
+            okJson(
+                "publish",
+                "now",
+                "dia-1",
+                "--platform",
+                "threads",
+                "--yes",
+            )
         assertEquals("published", published.str("status"))
-        assertEquals("published",
-            okJson("video", "show", "dia-1").str("status"))
+        assertEquals(
+            "published",
+            okJson("video", "show", "dia-1").str("status"),
+        )
     }
 
     @Test fun quotasAndPermissions() {
@@ -88,14 +156,29 @@ class ServiceDispatchTest {
 
     @Test fun memberLifecycle() {
         seedAccountProject()
-        val invited = okJson("account", "member", "invite", "hazlo",
-            "editor@example.com", "--role", "editor")
+        val invited =
+            okJson(
+                "account",
+                "member",
+                "invite",
+                "hazlo",
+                "editor@example.com",
+                "--role",
+                "editor",
+            )
         assertEquals("editor", invited.str("role"))
         assertEquals(false, invited.bool("accepted"))
         val badEmail = run("account", "member", "invite", "hazlo", "nope")
         assertEquals(ExitCode.VALIDATION.code, badEmail.exitCode)
-        val removed = okJson("account", "member", "remove", "hazlo",
-            "editor@example.com", "--yes")
+        val removed =
+            okJson(
+                "account",
+                "member",
+                "remove",
+                "hazlo",
+                "editor@example.com",
+                "--yes",
+            )
         assertEquals("editor@example.com", removed.str("email"))
     }
 
@@ -120,8 +203,10 @@ class ServiceDispatchTest {
         val items = order.arr("items").map { (it as JsonValue.Obj).str("videoId") }
         val videos = factory.listVideos().valueOrNull()!!
         val slugById = videos.associate { it.id to it.slug }
-        assertEquals(listOf("dia-2", "dia-3", "dia-1"),
-            items.map { slugById[it] })
+        assertEquals(
+            listOf("dia-2", "dia-3", "dia-1"),
+            items.map { slugById[it] },
+        )
 
         val stats = okJson("queue", "stats")
         assertEquals(3L, stats.long("queued"))
@@ -129,8 +214,10 @@ class ServiceDispatchTest {
 
         // Cancel + retry round trip.
         val firstJob = (order.arr("items")[0] as JsonValue.Obj).str("id")!!
-        assertEquals("cancelled",
-            okJson("render", "cancel", firstJob, "--yes").str("status"))
+        assertEquals(
+            "cancelled",
+            okJson("render", "cancel", firstJob, "--yes").str("status"),
+        )
         val retried = okJson("render", "retry", firstJob)
         assertEquals("queued", retried.str("status"))
         assertEquals(2L, retried.long("attempt"))
@@ -138,19 +225,52 @@ class ServiceDispatchTest {
 
     @Test fun listFilteringSortingPaginationThroughCli() {
         seedAccountProject()
-        for (i in 1..5) run("video", "create", "dia-$i", "--project", "reels",
-            "--duration", "${30 + i * 5}s")
-        val page = okJson("video", "list", "--project", "reels",
-            "--filter", "durationMs>=40000", "--sort", "-durationMs",
-            "--limit", "2", "--fields", "slug,durationMs")
+        for (i in 1..5) {
+            run(
+                "video",
+                "create",
+                "dia-$i",
+                "--project",
+                "reels",
+                "--duration",
+                "${30 + i * 5}s",
+            )
+        }
+        val page =
+            okJson(
+                "video",
+                "list",
+                "--project",
+                "reels",
+                "--filter",
+                "durationMs>=40000",
+                "--sort",
+                "-durationMs",
+                "--limit",
+                "2",
+                "--fields",
+                "slug,durationMs",
+            )
         assertEquals(4L, page.long("total"))
         val items = page.arr("items").map { it as JsonValue.Obj }
         assertEquals("dia-5", items[0].str("slug"))
         assertEquals(setOf("slug", "durationMs"), items[0].fields.keys)
         val cursor = page.str("nextCursor")!!
-        val next = okJson("video", "list", "--project", "reels",
-            "--filter", "durationMs>=40000", "--sort", "-durationMs",
-            "--limit", "2", "--cursor", cursor)
+        val next =
+            okJson(
+                "video",
+                "list",
+                "--project",
+                "reels",
+                "--filter",
+                "durationMs>=40000",
+                "--sort",
+                "-durationMs",
+                "--limit",
+                "2",
+                "--cursor",
+                cursor,
+            )
         assertEquals(2, next.arr("items").size)
         val badFilter = run("video", "list", "--filter", "stats=draft")
         assertEquals(ExitCode.USAGE.code, badFilter.exitCode)
@@ -158,47 +278,96 @@ class ServiceDispatchTest {
 
     @Test fun dryRunDoesNotMutate() {
         seedAccountProject()
-        val plan = okJson("video", "create", "dia-9", "--project", "reels",
-            "--dry-run")
+        val plan =
+            okJson(
+                "video",
+                "create",
+                "dia-9",
+                "--project",
+                "reels",
+                "--dry-run",
+            )
         assertEquals(true, plan.bool("dryRun"))
         assertTrue(plan.arr("plan").isNotEmpty())
-        assertEquals(ExitCode.NOT_FOUND.code,
-            run("video", "show", "dia-9").exitCode)
+        assertEquals(
+            ExitCode.NOT_FOUND.code,
+            run("video", "show", "dia-9").exitCode,
+        )
     }
 
     @Test fun destructiveNeedsConfirmation() {
         seedAccountProject()
-        val noInput = Dispatcher(factory, clock = { now },
-            confirmer = { true })
-        val refused = noInput.execute(listOf("project", "archive", "reels",
-            "--no-input"))
+        val noInput =
+            Dispatcher(
+                factory,
+                clock = { now },
+                confirmer = { true },
+            )
+        val refused =
+            noInput.execute(
+                listOf(
+                    "project",
+                    "archive",
+                    "reels",
+                    "--no-input",
+                ),
+            )
         assertEquals(ExitCode.USAGE.code, refused.exitCode)
         assertTrue(refused.stderr.contains("confirmation"))
-        val confirmed = noInput.execute(listOf("project", "archive", "reels",
-            "--yes"))
+        val confirmed =
+            noInput.execute(
+                listOf(
+                    "project",
+                    "archive",
+                    "reels",
+                    "--yes",
+                ),
+            )
         assertEquals(0, confirmed.exitCode)
     }
 
     @Test fun idempotencyKeyDedupes() {
         seedAccountProject()
         run("video", "create", "dia-1", "--project", "reels")
-        val first = okJson("render", "enqueue", "dia-1",
-            "--idempotency-key", "abc-123")
-        val second = okJson("render", "enqueue", "dia-1",
-            "--idempotency-key", "abc-123")
+        val first =
+            okJson(
+                "render",
+                "enqueue",
+                "dia-1",
+                "--idempotency-key",
+                "abc-123",
+            )
+        val second =
+            okJson(
+                "render",
+                "enqueue",
+                "dia-1",
+                "--idempotency-key",
+                "abc-123",
+            )
         assertEquals(first.str("id"), second.str("id"))
         assertEquals(1, factory.listRenders().valueOrNull()!!.size)
     }
 
     @Test fun captionRulesThroughCli() {
-        val check = okJson("publish", "check",
-            "hola " + "x".repeat(600) + " #a #a",
-            "--platform", "threads")
+        val check =
+            okJson(
+                "publish",
+                "check",
+                "hola " + "x".repeat(600) + " #a #a",
+                "--platform",
+                "threads",
+            )
         assertEquals(false, check.bool("valid"))
         assertTrue(check.arr("problems").size >= 2)
-        val fitted = okJson("publish", "fit",
-            "palabra ".repeat(100) + "#hazloahora",
-            "--platform", "threads")
+        val fitted =
+            okJson(
+                "publish",
+                "fit",
+                "palabra ".repeat(100) + "#hazloahora",
+                "--platform",
+                "threads",
+            )
         assertEquals(true, fitted.bool("valid"))
         assertTrue(fitted.str("caption")!!.contains("#hazloahora"))
         assertTrue(fitted.long("length")!! <= 500)
@@ -207,19 +376,46 @@ class ServiceDispatchTest {
     @Test fun analyticsFlow() {
         seedAccountProject()
         run("video", "create", "dia-1", "--project", "reels")
-        okJson("analytics", "record", "dia-1", "--date", "2027-01-04",
-            "--views", "1000", "--likes", "50", "--comments", "10",
-            "--shares", "5", "--saves", "20")
-        okJson("analytics", "record", "dia-1", "--date", "2027-01-05",
-            "--platform", "threads", "--views", "200", "--likes", "30")
+        okJson(
+            "analytics",
+            "record",
+            "dia-1",
+            "--date",
+            "2027-01-04",
+            "--views",
+            "1000",
+            "--likes",
+            "50",
+            "--comments",
+            "10",
+            "--shares",
+            "5",
+            "--saves",
+            "20",
+        )
+        okJson(
+            "analytics",
+            "record",
+            "dia-1",
+            "--date",
+            "2027-01-05",
+            "--platform",
+            "threads",
+            "--views",
+            "200",
+            "--likes",
+            "30",
+        )
         val summary = okJson("analytics", "summary", "-a", "hazlo")
         assertEquals(1200L, summary.long("totalViews"))
         assertEquals(115L, summary.long("totalInteractions"))
         val trend = okJson("analytics", "trend", "-a", "hazlo")
         assertTrue(trend.str("sparkline")!!.isNotEmpty())
         val videos = okJson("analytics", "videos", "-a", "hazlo")
-        assertEquals(1200L,
-            (videos.arr("items")[0] as JsonValue.Obj).long("views"))
+        assertEquals(
+            1200L,
+            (videos.arr("items")[0] as JsonValue.Obj).long("views"),
+        )
     }
 
     @Test fun configCommands() {
@@ -256,8 +452,10 @@ class ServiceDispatchTest {
         assertEquals(0, script.exitCode)
         assertTrue(script.stdout.contains("complete -F _vs vs"))
         val candidates = okJson("completion", "complete", "video", "cr")
-        val values = candidates.arr("items")
-            .map { (it as JsonValue.Obj).str("value") }
+        val values =
+            candidates
+                .arr("items")
+                .map { (it as JsonValue.Obj).str("value") }
         assertTrue("create" in values, values.toString())
         val search = okJson("search", "dia", "-a", "hazlo-ahora")
         assertTrue(search.long("total")!! >= 6)
@@ -270,14 +468,24 @@ class ServiceDispatchTest {
 
     @Test fun tuiSnapshotAndDemo() {
         factory.seedDemo()
-        val snapshot = run("tui", "--snapshot", "--screen", "renders",
-            "--width", "100", "--height", "24")
+        val snapshot =
+            run(
+                "tui",
+                "--snapshot",
+                "--screen",
+                "renders",
+                "--width",
+                "100",
+                "--height",
+                "24",
+            )
         assertEquals(0, snapshot.exitCode, snapshot.stderr)
         assertTrue(snapshot.stdout.contains("Renders"))
         assertTrue(snapshot.stdout.contains("Dashboard"))
         val demoFactory = InMemoryFactory(seed = 5, clock = { now })
-        val demo = Dispatcher(demoFactory, clock = { now })
-            .execute(listOf("demo"))
+        val demo =
+            Dispatcher(demoFactory, clock = { now })
+                .execute(listOf("demo"))
         assertEquals(0, demo.exitCode, demo.stderr)
         assertTrue(demo.stdout.contains("video-studio"))
     }
@@ -308,7 +516,12 @@ class ServiceDispatchTest {
         assertTrue(human.stdout.contains("dia-1"))
         assertTrue(human.stdout.contains("slug"))
         val csv = run("video", "list", "-a", "hazlo-ahora", "--format", "csv")
-        assertTrue(csv.stdout.lines().first().contains("slug"))
+        assertTrue(
+            csv.stdout
+                .lines()
+                .first()
+                .contains("slug"),
+        )
         val yaml = run("account", "show", "hazlo-ahora", "--format", "yaml")
         assertTrue(yaml.stdout.contains("slug: hazlo-ahora"))
     }
@@ -317,8 +530,10 @@ class ServiceDispatchTest {
         seedAccountProject()
         run("video", "create", "dia-1", "--project", "reels")
         val audit = okJson("audit", "--limit", "10")
-        val actions = audit.arr("items")
-            .map { (it as JsonValue.Obj).str("action") }
+        val actions =
+            audit
+                .arr("items")
+                .map { (it as JsonValue.Obj).str("action") }
         assertTrue("account.create" in actions)
         assertTrue("video.create" in actions)
     }
@@ -341,8 +556,17 @@ class ServiceDispatchTest {
         val refused = run("publish", "now", "dia-1", "--platform", "instagram")
         assertEquals(ExitCode.USAGE.code, refused.exitCode)
         assertTrue(refused.stderr.contains("approval"))
-        assertEquals(0, run("publish", "now", "dia-1",
-            "--platform", "instagram", "--yes").exitCode)
+        assertEquals(
+            0,
+            run(
+                "publish",
+                "now",
+                "dia-1",
+                "--platform",
+                "instagram",
+                "--yes",
+            ).exitCode,
+        )
     }
 
     @Test fun versionsAndSnapshot() {

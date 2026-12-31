@@ -26,6 +26,7 @@ data class PolicyCondition(
             else -> require(value != null) { "$operator needs a value" }
         }
     }
+
     fun matches(attributes: Map<String, String>): Boolean {
         val actual = attributes[attribute]
         return when (operator) {
@@ -36,21 +37,25 @@ data class PolicyCondition(
             ConditionOperator.NOT_IN -> actual == null || actual !in values
             ConditionOperator.CONTAINS -> actual != null && value != null && actual.contains(value)
             ConditionOperator.GREATER_THAN -> {
-                val a = actual?.toDoubleOrNull(); val b = value?.toDoubleOrNull()
+                val a = actual?.toDoubleOrNull()
+                val b = value?.toDoubleOrNull()
                 a != null && b != null && a > b
             }
             ConditionOperator.LESS_THAN -> {
-                val a = actual?.toDoubleOrNull(); val b = value?.toDoubleOrNull()
+                val a = actual?.toDoubleOrNull()
+                val b = value?.toDoubleOrNull()
                 a != null && b != null && a < b
             }
         }
     }
-    fun describe(): String = when (operator) {
-        ConditionOperator.IN, ConditionOperator.NOT_IN ->
-            "$attribute $operator ${values.joinToString(",", "[", "]")}"
-        ConditionOperator.EXISTS -> "$attribute EXISTS"
-        else -> "$attribute $operator $value"
-    }
+
+    fun describe(): String =
+        when (operator) {
+            ConditionOperator.IN, ConditionOperator.NOT_IN ->
+                "$attribute $operator ${values.joinToString(",", "[", "]")}"
+            ConditionOperator.EXISTS -> "$attribute EXISTS"
+            else -> "$attribute $operator $value"
+        }
 }
 
 data class FactoryPolicy(
@@ -70,8 +75,12 @@ data class FactoryPolicy(
         require(name.isNotBlank()) { "policy name required" }
         require(permissions.isNotEmpty()) { "policy must target at least one permission" }
     }
-    fun appliesTo(permission: Permission, attributes: Map<String, String>): Boolean =
-        enabled && permission in permissions && conditions.all { it.matches(attributes) }
+
+    fun appliesTo(
+        permission: Permission,
+        attributes: Map<String, String>,
+    ): Boolean = enabled && permission in permissions && conditions.all { it.matches(attributes) }
+
     fun describe(): String =
         "$effect ${permissions.joinToString { it.key() }} when " +
             conditions.joinToString(" AND ") { it.describe() }
@@ -89,18 +98,23 @@ object PolicyEngine {
      * targets the permission, at least one must match (allowlist mode).
      */
     fun evaluate(
-        policies: List<FactoryPolicy>, permission: Permission,
+        policies: List<FactoryPolicy>,
+        permission: Permission,
         attributes: Map<String, String>,
     ): PolicyDecision {
-        val targeting = policies.filter { it.enabled && permission in it.permissions }
-            .sortedByDescending { it.priority }
-        val matched = targeting.filter { policy ->
-            policy.conditions.all { it.matches(attributes) }
-        }
+        val targeting =
+            policies
+                .filter { it.enabled && permission in it.permissions }
+                .sortedByDescending { it.priority }
+        val matched =
+            targeting.filter { policy ->
+                policy.conditions.all { it.matches(attributes) }
+            }
         val matchedDeny = matched.filter { it.effect == PolicyEffect.DENY }
         if (matchedDeny.isNotEmpty()) {
             return PolicyDecision(
-                false, matchedDeny,
+                false,
+                matchedDeny,
                 "blocked by policy '${matchedDeny.first().name}'",
             )
         }
@@ -111,7 +125,8 @@ object PolicyEngine {
                 PolicyDecision(true, matchedAllow, "allowed by policy '${matchedAllow.first().name}'")
             } else {
                 PolicyDecision(
-                    false, emptyList(),
+                    false,
+                    emptyList(),
                     "no allow policy matched for ${permission.key()}",
                 )
             }
@@ -121,20 +136,30 @@ object PolicyEngine {
 
     /** Full check: role permission first, then policies narrow it. */
     fun authorize(
-        actor: ActorContext, permission: Permission,
-        scope: PermissionScope, policies: List<FactoryPolicy>,
-        attributes: Map<String, String>, nowEpochSec: Long,
+        actor: ActorContext,
+        permission: Permission,
+        scope: PermissionScope,
+        policies: List<FactoryPolicy>,
+        attributes: Map<String, String>,
+        nowEpochSec: Long,
     ): AuthorizationDecision {
         val base = Authorization.evaluate(actor, permission, scope, nowEpochSec)
         if (!base.allowed) return base
-        val enriched = attributes + mapOf(
-            "actor.role" to (actor.role?.name ?: "NONE"),
-            "actor.isAiAgent" to actor.isAiAgent.toString(),
-            "actor.accountId" to actor.accountId,
-            "time.hourUtc" to FactoryTime.fromEpochSec(nowEpochSec).hour.toString(),
-            "time.dayOfWeek" to FactoryTime.fromEpochSec(nowEpochSec).date.dayOfWeek().toString(),
-            "permission.risk" to permission.risk.name,
-        )
+        val enriched =
+            attributes +
+                mapOf(
+                    "actor.role" to (actor.role?.name ?: "NONE"),
+                    "actor.isAiAgent" to actor.isAiAgent.toString(),
+                    "actor.accountId" to actor.accountId,
+                    "time.hourUtc" to FactoryTime.fromEpochSec(nowEpochSec).hour.toString(),
+                    "time.dayOfWeek" to
+                        FactoryTime
+                            .fromEpochSec(nowEpochSec)
+                            .date
+                            .dayOfWeek()
+                            .toString(),
+                    "permission.risk" to permission.risk.name,
+                )
         val policy = evaluate(policies, permission, enriched)
         return if (policy.allowed) {
             base.copy(reason = base.reason + "; " + policy.reason)
@@ -144,52 +169,71 @@ object PolicyEngine {
     }
 
     /** Built-in policy templates accounts can enable with one click. */
-    fun templates(ids: IdFactory, accountId: String, createdBy: String, nowEpochSec: Long): List<FactoryPolicy> =
+    fun templates(
+        ids: IdFactory,
+        accountId: String,
+        createdBy: String,
+        nowEpochSec: Long,
+    ): List<FactoryPolicy> =
         listOf(
             FactoryPolicy(
-                id = ids.next(IdKind.POLICY), accountId = accountId,
+                id = ids.next(IdKind.POLICY),
+                accountId = accountId,
                 name = "AI agents cannot publish",
                 effect = PolicyEffect.DENY,
                 permissions = setOf(Permission.VIDEO_PUBLISH, Permission.PUBLISH_SCHEDULE),
-                conditions = listOf(
-                    PolicyCondition("actor.isAiAgent", ConditionOperator.EQUALS, "true"),
-                ),
-                createdByUserId = createdBy, createdAtEpochSec = nowEpochSec,
+                conditions =
+                    listOf(
+                        PolicyCondition("actor.isAiAgent", ConditionOperator.EQUALS, "true"),
+                    ),
+                createdByUserId = createdBy,
+                createdAtEpochSec = nowEpochSec,
             ),
             FactoryPolicy(
-                id = ids.next(IdKind.POLICY), accountId = accountId,
+                id = ids.next(IdKind.POLICY),
+                accountId = accountId,
                 name = "No weekend publishing",
                 effect = PolicyEffect.DENY,
                 permissions = setOf(Permission.PUBLISH_SCHEDULE),
-                conditions = listOf(
-                    PolicyCondition(
-                        "time.dayOfWeek", ConditionOperator.IN, values = listOf("5", "6"),
+                conditions =
+                    listOf(
+                        PolicyCondition(
+                            "time.dayOfWeek",
+                            ConditionOperator.IN,
+                            values = listOf("5", "6"),
+                        ),
                     ),
-                ),
                 enabled = false,
-                createdByUserId = createdBy, createdAtEpochSec = nowEpochSec,
+                createdByUserId = createdBy,
+                createdAtEpochSec = nowEpochSec,
             ),
             FactoryPolicy(
-                id = ids.next(IdKind.POLICY), accountId = accountId,
+                id = ids.next(IdKind.POLICY),
+                accountId = accountId,
                 name = "Client projects require review to export",
                 effect = PolicyEffect.DENY,
                 permissions = setOf(Permission.EXPORT_CREATE),
-                conditions = listOf(
-                    PolicyCondition("project.kind", ConditionOperator.EQUALS, "CLIENT"),
-                    PolicyCondition("video.reviewStatus", ConditionOperator.NOT_EQUALS, "APPROVED"),
-                ),
-                createdByUserId = createdBy, createdAtEpochSec = nowEpochSec,
+                conditions =
+                    listOf(
+                        PolicyCondition("project.kind", ConditionOperator.EQUALS, "CLIENT"),
+                        PolicyCondition("video.reviewStatus", ConditionOperator.NOT_EQUALS, "APPROVED"),
+                    ),
+                createdByUserId = createdBy,
+                createdAtEpochSec = nowEpochSec,
             ),
             FactoryPolicy(
-                id = ids.next(IdKind.POLICY), accountId = accountId,
+                id = ids.next(IdKind.POLICY),
+                accountId = accountId,
                 name = "Guests only see shared resources",
                 effect = PolicyEffect.DENY,
                 permissions = setOf(Permission.PROJECT_READ, Permission.VIDEO_READ),
-                conditions = listOf(
-                    PolicyCondition("actor.role", ConditionOperator.EQUALS, "GUEST"),
-                    PolicyCondition("resource.sharedWithActor", ConditionOperator.NOT_EQUALS, "true"),
-                ),
-                createdByUserId = createdBy, createdAtEpochSec = nowEpochSec,
+                conditions =
+                    listOf(
+                        PolicyCondition("actor.role", ConditionOperator.EQUALS, "GUEST"),
+                        PolicyCondition("resource.sharedWithActor", ConditionOperator.NOT_EQUALS, "true"),
+                    ),
+                createdByUserId = createdBy,
+                createdAtEpochSec = nowEpochSec,
             ),
         )
 }

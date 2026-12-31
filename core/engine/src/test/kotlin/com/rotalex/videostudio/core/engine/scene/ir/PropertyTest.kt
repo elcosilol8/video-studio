@@ -4,7 +4,6 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class PropertyTest {
-
     @Test fun `constante ignora el frame`() {
         val p = Property.scalarConstant(3.5)
         assertEquals(3.5, p.at(Frame(-100)), 0.0)
@@ -28,22 +27,24 @@ class PropertyTest {
     }
 
     @Test fun `easing por segmento`() {
-        val p = Property.scalarKeys(
-            listOf(
-                Keyframe(Frame(0), 0.0, Easing.EASE_IN),
-                Keyframe(Frame(10), 1.0, Easing.Linear),
-                Keyframe(Frame(20), 2.0),
-            ),
-        )
+        val p =
+            Property.scalarKeys(
+                listOf(
+                    Keyframe(Frame(0), 0.0, Easing.EASE_IN),
+                    Keyframe(Frame(10), 1.0, Easing.Linear),
+                    Keyframe(Frame(20), 2.0),
+                ),
+            )
         assertTrue(p.at(Frame(5)) < 0.5, "ease-in arranca lento")
         assertEquals(1.5, p.at(Frame(15)), 1e-12, "segundo segmento lineal")
     }
 
     @Test fun `hold no interpola`() {
-        val p = scalarKeys {
-            hold(0, 1.0)
-            key(10, 2.0)
-        }
+        val p =
+            scalarKeys {
+                hold(0, 1.0)
+                key(10, 2.0)
+            }
         assertEquals(1.0, p.at(Frame(9)), 0.0)
         assertEquals(2.0, p.at(Frame(10)), 0.0)
     }
@@ -94,34 +95,38 @@ class PropertyTest {
     }
 
     @Test fun `vec2 y color interpolan por canal`() {
-        val v = Property.vec2Keys(
-            listOf(
-                Keyframe(Frame(0), Value.Vec2(0.0, 10.0)),
-                Keyframe(Frame(10), Value.Vec2(10.0, 0.0)),
-            ),
-        )
+        val v =
+            Property.vec2Keys(
+                listOf(
+                    Keyframe(Frame(0), Value.Vec2(0.0, 10.0)),
+                    Keyframe(Frame(10), Value.Vec2(10.0, 0.0)),
+                ),
+            )
         assertEquals(Value.Vec2(5.0, 5.0), v.at(Frame(5)))
-        val c = Property.colorKeys(
-            listOf(
-                Keyframe(Frame(0), Value.Color.BLACK),
-                Keyframe(Frame(10), Value.Color.WHITE),
-            ),
-        )
+        val c =
+            Property.colorKeys(
+                listOf(
+                    Keyframe(Frame(0), Value.Color.BLACK),
+                    Keyframe(Frame(10), Value.Color.WHITE),
+                ),
+            )
         val mid = c.at(Frame(5))
         assertEquals(0.5, mid.r, 1e-12)
         assertEquals(1.0, mid.a, 1e-12)
     }
 
     @Test fun `texto y bool son hold`() {
-        val t = Property.textKeys(
-            listOf(Keyframe(Frame(0), "hola"), Keyframe(Frame(10), "chau")),
-        )
+        val t =
+            Property.textKeys(
+                listOf(Keyframe(Frame(0), "hola"), Keyframe(Frame(10), "chau")),
+            )
         assertEquals("hola", t.at(Frame(9)))
         assertEquals("chau", t.at(Frame(10)))
         assertEquals("hola", t.at(Frame(-5)))
-        val b = Property.boolKeys(
-            listOf(Keyframe(Frame(0), false), Keyframe(Frame(5), true)),
-        )
+        val b =
+            Property.boolKeys(
+                listOf(Keyframe(Frame(0), false), Keyframe(Frame(5), true)),
+            )
         assertFalse(b.at(Frame(4)))
         assertTrue(b.at(Frame(5)))
     }

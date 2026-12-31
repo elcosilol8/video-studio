@@ -12,11 +12,18 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class EncodeTest {
-
-    private fun segment(index: Int, start: Long, frames: Long = 120): EncodeSegment =
+    private fun segment(
+        index: Int,
+        start: Long,
+        frames: Long = 120,
+    ): EncodeSegment =
         EncodeSegment(
-            index, FrameRange(start, start + frames), EncodeProfile.H264_REEL,
-            Canvas.VERTICAL_1080, Density.X1, FrameRate.FPS_30,
+            index,
+            FrameRange(start, start + frames),
+            EncodeProfile.H264_REEL,
+            Canvas.VERTICAL_1080,
+            Density.X1,
+            FrameRate.FPS_30,
         )
 
     @Test
@@ -33,10 +40,15 @@ class EncodeTest {
 
     @Test
     fun segmentPlannerKeyframeAligned() {
-        val segments = SegmentPlanner.plan(
-            FrameRange(0, 1800), EncodeProfile.H264_REEL,
-            Canvas.VERTICAL_1080, Density.X1, FrameRate.FPS_30, targetSegmentFrames = 100,
-        )
+        val segments =
+            SegmentPlanner.plan(
+                FrameRange(0, 1800),
+                EncodeProfile.H264_REEL,
+                Canvas.VERTICAL_1080,
+                Density.X1,
+                FrameRate.FPS_30,
+                targetSegmentFrames = 100,
+            )
         assertEquals(emptyList<String>(), SegmentPlanner.validate(segments, FrameRange(0, 1800)))
         assertTrue(segments.all { it.keyframeAligned })
         assertEquals(1800L, segments.sumOf { it.frames })
@@ -72,9 +84,10 @@ class EncodeTest {
 
     @Test
     fun poolBackpressureAndRetry() {
-        val pool = EncodePool(
-            EncodePoolConfig(workers = 1, maxQueued = 1, maxInFlightPerAccount = 1, maxAttempts = 2)
-        )
+        val pool =
+            EncodePool(
+                EncodePoolConfig(workers = 1, maxQueued = 1, maxInFlightPerAccount = 1, maxAttempts = 2),
+            )
         val a = AccountId("cuenta-a")
         val task = pool.submit(a, segment(0, 0), LogicalTime(0)).valueOrNull()!!
         assertFalse(pool.submit(a, segment(1, 120), LogicalTime(0)).isOk)
@@ -105,10 +118,11 @@ class EncodeTest {
 
     @Test
     fun concatStreamCopyWhenUniform() {
-        val outputs = listOf(
-            SegmentOutput(segment(0, 0), 1000, 120, true, "digest-a"),
-            SegmentOutput(segment(1, 120), 1000, 120, true, "digest-a"),
-        )
+        val outputs =
+            listOf(
+                SegmentOutput(segment(0, 0), 1000, 120, true, "digest-a"),
+                SegmentOutput(segment(1, 120), 1000, 120, true, "digest-a"),
+            )
         val plan = ConcatPlanner.plan(outputs, FrameRange(0, 240)).valueOrNull()!!
         assertEquals(ConcatStrategy.STREAM_COPY, plan.strategy)
         assertEquals(240L, plan.totalFrames)
@@ -116,18 +130,20 @@ class EncodeTest {
 
     @Test
     fun concatReencodeWhenMixedOrNonKeyframe() {
-        val mixed = listOf(
-            SegmentOutput(segment(0, 0), 1000, 120, true, "digest-a"),
-            SegmentOutput(segment(1, 120), 1000, 120, true, "digest-b"),
-        )
+        val mixed =
+            listOf(
+                SegmentOutput(segment(0, 0), 1000, 120, true, "digest-a"),
+                SegmentOutput(segment(1, 120), 1000, 120, true, "digest-b"),
+            )
         assertEquals(
             ConcatStrategy.REENCODE,
             ConcatPlanner.plan(mixed, FrameRange(0, 240)).valueOrNull()?.strategy,
         )
-        val nonKeyframe = listOf(
-            SegmentOutput(segment(0, 0), 1000, 120, true, "digest-a"),
-            SegmentOutput(segment(1, 120), 1000, 120, false, "digest-a"),
-        )
+        val nonKeyframe =
+            listOf(
+                SegmentOutput(segment(0, 0), 1000, 120, true, "digest-a"),
+                SegmentOutput(segment(1, 120), 1000, 120, false, "digest-a"),
+            )
         assertEquals(
             ConcatStrategy.REENCODE,
             ConcatPlanner.plan(nonKeyframe, FrameRange(0, 240)).valueOrNull()?.strategy,
@@ -136,10 +152,11 @@ class EncodeTest {
 
     @Test
     fun concatRejectsGapsAndShortSegments() {
-        val gap = listOf(
-            SegmentOutput(segment(0, 0), 1000, 120, true, "d"),
-            SegmentOutput(segment(1, 240), 1000, 120, true, "d"),
-        )
+        val gap =
+            listOf(
+                SegmentOutput(segment(0, 0), 1000, 120, true, "d"),
+                SegmentOutput(segment(1, 240), 1000, 120, true, "d"),
+            )
         assertFalse(ConcatPlanner.plan(gap, FrameRange(0, 360)).isOk)
         val short = listOf(SegmentOutput(segment(0, 0), 1000, 119, true, "d"))
         assertFalse(ConcatPlanner.plan(short, FrameRange(0, 120)).isOk)
@@ -148,11 +165,17 @@ class EncodeTest {
     @Test
     fun outputVerificationGate() {
         val expectation = OutputVerifier.reelExpectation(frames = 1800, durationMillis = 60_000)
-        val good = OutputProbe(
-            frames = 1800, durationMillis = 60_050, width = 1080, height = 1920,
-            loudness = Loudness(-14.2, -1.5, 8.0), hasAudio = true, hasVideo = true,
-            fileBytes = 90_000_000,
-        )
+        val good =
+            OutputProbe(
+                frames = 1800,
+                durationMillis = 60_050,
+                width = 1080,
+                height = 1920,
+                loudness = Loudness(-14.2, -1.5, 8.0),
+                hasAudio = true,
+                hasVideo = true,
+                fileBytes = 90_000_000,
+            )
         assertTrue(OutputVerifier.verify(expectation, good).ok)
         val loud = good.copy(loudness = Loudness(-8.0, -0.2, 8.0))
         val loudResult = OutputVerifier.verify(expectation, loud)
@@ -165,14 +188,15 @@ class EncodeTest {
 
     @Test
     fun thumbnailPlanning() {
-        val candidates = (0 until 100).map { i ->
-            FrameStats(
-                frame = i * 18L,
-                meanLuma = if (i == 0) 0.01 else 0.55,
-                lumaVariance = 0.1,
-                sharpness = if (i == 50) 1.0 else 0.5,
-            )
-        }
+        val candidates =
+            (0 until 100).map { i ->
+                FrameStats(
+                    frame = i * 18L,
+                    meanLuma = if (i == 0) 0.01 else 0.55,
+                    lumaVariance = 0.1,
+                    sharpness = if (i == 50) 1.0 else 0.5,
+                )
+            }
         val cover = ThumbnailPlanner.pickCover(candidates)
         assertEquals(50 * 18L, cover?.frame)
         val previews = ThumbnailPlanner.pickPreviews(candidates, 5, 1800)

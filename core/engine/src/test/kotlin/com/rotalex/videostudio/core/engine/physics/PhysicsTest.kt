@@ -133,10 +133,16 @@ class FieldsTest {
         val field = Fields.curl(GradientNoise(11L), scale = 0.01, strength = 100.0, octaves = 2)
         val eps = 5.0
         val center = Vec2(100.0, 100.0)
-        val dFxDx = (field.sample(center + Vec2(eps, 0.0), 0.0).x -
-            field.sample(center - Vec2(eps, 0.0), 0.0).x) / (2 * eps)
-        val dFyDy = (field.sample(center + Vec2(0.0, eps), 0.0).y -
-            field.sample(center - Vec2(0.0, eps), 0.0).y) / (2 * eps)
+        val dFxDx =
+            (
+                field.sample(center + Vec2(eps, 0.0), 0.0).x -
+                    field.sample(center - Vec2(eps, 0.0), 0.0).x
+            ) / (2 * eps)
+        val dFyDy =
+            (
+                field.sample(center + Vec2(0.0, eps), 0.0).y -
+                    field.sample(center - Vec2(0.0, eps), 0.0).y
+            ) / (2 * eps)
         val divergence = dFxDx + dFyDy
         val gradientScale = abs(dFxDx) + abs(dFyDy)
         assertTrue(
@@ -213,9 +219,12 @@ class SdfTest {
         val star = Sdf2D.star(Vec2.ZERO, 10.0, 5, 0.5)
         assertTrue(star.distance(Vec2.ZERO) < 0.0)
         assertTrue(star.distance(Vec2(20.0, 0.0)) > 0.0)
-        val triangle = Sdf2D.triangle(
-            Vec2(0.0, 0.0), Vec2(10.0, 0.0), Vec2(0.0, 10.0),
-        )
+        val triangle =
+            Sdf2D.triangle(
+                Vec2(0.0, 0.0),
+                Vec2(10.0, 0.0),
+                Vec2(0.0, 10.0),
+            )
         assertTrue(triangle.distance(Vec2(1.0, 1.0)) < 0.0)
         assertTrue(triangle.distance(Vec2(9.0, 9.0)) > 0.0)
     }
@@ -276,10 +285,14 @@ class XpbdTest {
     @Test
     fun `rope hangs and cloth settles`() {
         val solver = XpbdSolver(substeps = 20, damping = 0.5)
-        val rope = XpbdSolver.rope(
-            solver, Vec2.ZERO, Vec2(1.0, 0.0),
-            segmentLength = 5.0, segments = 10,
-        )
+        val rope =
+            XpbdSolver.rope(
+                solver,
+                Vec2.ZERO,
+                Vec2(1.0, 0.0),
+                segmentLength = 5.0,
+                segments = 10,
+            )
         repeat(600) { solver.step(1.0 / 60.0) }
         val end = solver.position(rope.last())
         assertTrue(end.y > 40.0, "end=$end")
@@ -344,9 +357,13 @@ class BoidsTest {
     @Test
     fun `spatial hash radius query`() {
         val hash = SpatialHash(10.0)
-        val points = listOf(
-            Vec2(0.0, 0.0), Vec2(5.0, 0.0), Vec2(50.0, 50.0), Vec2(-5.0, 0.0),
-        )
+        val points =
+            listOf(
+                Vec2(0.0, 0.0),
+                Vec2(5.0, 0.0),
+                Vec2(50.0, 50.0),
+                Vec2(-5.0, 0.0),
+            )
         hash.rebuild(points)
         assertEquals(listOf(0, 1, 3), hash.queryRadius(Vec2.ZERO, 10.0))
         assertEquals(1, hash.nearest(Vec2(4.0, 0.0), 10.0, exclude = 0))
@@ -354,10 +371,11 @@ class BoidsTest {
 
     @Test
     fun `flock stays in speed range and polarizes`() {
-        val flock = BoidFlock(
-            BoidParams(perceptionRadius = 60.0, maxSpeed = 100.0, minSpeed = 50.0),
-            seed = 42L,
-        )
+        val flock =
+            BoidFlock(
+                BoidParams(perceptionRadius = 60.0, maxSpeed = 100.0, minSpeed = 50.0),
+                seed = 42L,
+            )
         flock.spawn(60, Vec2(0.0, 0.0), Vec2(400.0, 400.0))
         repeat(300) {
             flock.step(
@@ -400,10 +418,11 @@ class BoidsTest {
 
 class ParticleSimTest {
     private fun sim(seed: Long = 42L): ParticleSim {
-        val sim = ParticleSim(
-            ParticleSimConfig(gravity = Vec2(0.0, 50.0), drag = 0.1),
-            seed = seed,
-        )
+        val sim =
+            ParticleSim(
+                ParticleSimConfig(gravity = Vec2(0.0, 50.0), drag = 0.1),
+                seed = seed,
+            )
         sim.addEmitter(
             Emitter(
                 position = Vec2(100.0, 0.0),
@@ -456,15 +475,16 @@ class ParticleSimTest {
     @Test
     fun `bounds bounce wrap kill`() {
         fun bounded(mode: BoundsMode): ParticleSim {
-            val sim = ParticleSim(
-                ParticleSimConfig(
-                    gravity = Vec2.ZERO,
-                    boundsMin = Vec2.ZERO,
-                    boundsMax = Vec2(100.0, 100.0),
-                    boundsMode = mode,
-                    restitution = 1.0,
-                ),
-            )
+            val sim =
+                ParticleSim(
+                    ParticleSimConfig(
+                        gravity = Vec2.ZERO,
+                        boundsMin = Vec2.ZERO,
+                        boundsMax = Vec2(100.0, 100.0),
+                        boundsMode = mode,
+                        restitution = 1.0,
+                    ),
+                )
             sim.addParticle(
                 Particle(Vec2(95.0, 50.0), Vec2(600.0, 0.0), lifetime = 10.0),
             )
@@ -478,7 +498,12 @@ class ParticleSimTest {
 
         val wrap = bounded(BoundsMode.WRAP)
         wrap.step(1.0 / 60.0)
-        assertTrue(wrap.particlesSnapshot().single().position.x < 20.0)
+        assertTrue(
+            wrap
+                .particlesSnapshot()
+                .single()
+                .position.x < 20.0,
+        )
 
         val kill = bounded(BoundsMode.KILL)
         kill.step(1.0 / 60.0)

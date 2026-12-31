@@ -20,61 +20,91 @@ enum class TrackMatteMode { NONE, ALPHA, ALPHA_INVERTED, LUMA, LUMA_INVERTED }
  * instead of silently resampling.
  */
 object MatteAlgebra {
-
-    private fun requireSameSize(a: FloatArray, b: FloatArray) {
+    private fun requireSameSize(
+        a: FloatArray,
+        b: FloatArray,
+    ) {
         require(a.size == b.size) { "matte sizes differ: ${a.size} vs ${b.size}" }
     }
 
     /** Fuzzy union: max(a, b). */
-    fun union(a: FloatArray, b: FloatArray): FloatArray {
+    fun union(
+        a: FloatArray,
+        b: FloatArray,
+    ): FloatArray {
         requireSameSize(a, b)
         return FloatArray(a.size) { max(a[it], b[it]) }
     }
 
     /** Fuzzy intersection: min(a, b). */
-    fun intersect(a: FloatArray, b: FloatArray): FloatArray {
+    fun intersect(
+        a: FloatArray,
+        b: FloatArray,
+    ): FloatArray {
         requireSameSize(a, b)
         return FloatArray(a.size) { min(a[it], b[it]) }
     }
 
     /** Product intersection: a*b (softer than min at partial edges). */
-    fun multiply(a: FloatArray, b: FloatArray): FloatArray {
+    fun multiply(
+        a: FloatArray,
+        b: FloatArray,
+    ): FloatArray {
         requireSameSize(a, b)
         return FloatArray(a.size) { a[it] * b[it] }
     }
 
     /** Screen union: a + b - a*b. */
-    fun screen(a: FloatArray, b: FloatArray): FloatArray {
+    fun screen(
+        a: FloatArray,
+        b: FloatArray,
+    ): FloatArray {
         requireSameSize(a, b)
         return FloatArray(a.size) { a[it] + b[it] - a[it] * b[it] }
     }
 
     /** Difference: a cut by b, a*(1-b). */
-    fun subtract(a: FloatArray, b: FloatArray): FloatArray {
+    fun subtract(
+        a: FloatArray,
+        b: FloatArray,
+    ): FloatArray {
         requireSameSize(a, b)
         return FloatArray(a.size) { a[it] * (1f - b[it]) }
     }
 
     /** Symmetric difference: a + b - 2ab. */
-    fun xor(a: FloatArray, b: FloatArray): FloatArray {
+    fun xor(
+        a: FloatArray,
+        b: FloatArray,
+    ): FloatArray {
         requireSameSize(a, b)
         return FloatArray(a.size) { a[it] + b[it] - 2f * a[it] * b[it] }
     }
 
     /** Absolute difference |a-b|. */
-    fun difference(a: FloatArray, b: FloatArray): FloatArray {
+    fun difference(
+        a: FloatArray,
+        b: FloatArray,
+    ): FloatArray {
         requireSameSize(a, b)
         return FloatArray(a.size) { kotlin.math.abs(a[it] - b[it]) }
     }
 
     /** Adds mattes, clamped to 1. */
-    fun addClamped(a: FloatArray, b: FloatArray): FloatArray {
+    fun addClamped(
+        a: FloatArray,
+        b: FloatArray,
+    ): FloatArray {
         requireSameSize(a, b)
         return FloatArray(a.size) { min(1f, a[it] + b[it]) }
     }
 
     /** Weighted average matte: a*(1-t) + b*t. */
-    fun mix(a: FloatArray, b: FloatArray, t: Float): FloatArray {
+    fun mix(
+        a: FloatArray,
+        b: FloatArray,
+        t: Float,
+    ): FloatArray {
         requireSameSize(a, b)
         val w = t.coerceIn(0f, 1f)
         return FloatArray(a.size) { a[it] * (1f - w) + b[it] * w }
@@ -93,31 +123,42 @@ object MatteAlgebra {
     }
 
     /** Extracts a matte channel from straight RGBA pixels. */
-    fun extract(pixels: Array<Rgba>, source: MatteSource): FloatArray = FloatArray(pixels.size) { i ->
-        val pixel = pixels[i]
-        when (source) {
-            MatteSource.ALPHA -> pixel.a
-            MatteSource.LUMA -> pixel.luma * pixel.a
-            MatteSource.RED -> pixel.r * pixel.a
-            MatteSource.GREEN -> pixel.g * pixel.a
-            MatteSource.BLUE -> pixel.b * pixel.a
-        }.coerceIn(0f, 1f)
-    }
+    fun extract(
+        pixels: Array<Rgba>,
+        source: MatteSource,
+    ): FloatArray =
+        FloatArray(pixels.size) { i ->
+            val pixel = pixels[i]
+            when (source) {
+                MatteSource.ALPHA -> pixel.a
+                MatteSource.LUMA -> pixel.luma * pixel.a
+                MatteSource.RED -> pixel.r * pixel.a
+                MatteSource.GREEN -> pixel.g * pixel.a
+                MatteSource.BLUE -> pixel.b * pixel.a
+            }.coerceIn(0f, 1f)
+        }
 
     /** Matte for a track-matte mode from the matte layer's pixels. */
-    fun trackMatte(pixels: Array<Rgba>, mode: TrackMatteMode): FloatArray? = when (mode) {
-        TrackMatteMode.NONE -> null
-        TrackMatteMode.ALPHA -> extract(pixels, MatteSource.ALPHA)
-        TrackMatteMode.ALPHA_INVERTED -> Feather.invert(extract(pixels, MatteSource.ALPHA))
-        TrackMatteMode.LUMA -> extract(pixels, MatteSource.LUMA)
-        TrackMatteMode.LUMA_INVERTED -> Feather.invert(extract(pixels, MatteSource.LUMA))
-    }
+    fun trackMatte(
+        pixels: Array<Rgba>,
+        mode: TrackMatteMode,
+    ): FloatArray? =
+        when (mode) {
+            TrackMatteMode.NONE -> null
+            TrackMatteMode.ALPHA -> extract(pixels, MatteSource.ALPHA)
+            TrackMatteMode.ALPHA_INVERTED -> Feather.invert(extract(pixels, MatteSource.ALPHA))
+            TrackMatteMode.LUMA -> extract(pixels, MatteSource.LUMA)
+            TrackMatteMode.LUMA_INVERTED -> Feather.invert(extract(pixels, MatteSource.LUMA))
+        }
 
     /**
      * Applies coverage to pixels: alpha multiplied by matte, colour kept
      * straight. This is what a track matte does to the layer below it.
      */
-    fun applyToPixels(pixels: Array<Rgba>, matte: FloatArray): Array<Rgba> {
+    fun applyToPixels(
+        pixels: Array<Rgba>,
+        matte: FloatArray,
+    ): Array<Rgba> {
         require(pixels.size == matte.size) { "pixel/matte size mismatch" }
         return Array(pixels.size) { i ->
             pixels[i].copy(a = (pixels[i].a * matte[i]).coerceIn(0f, 1f))
@@ -128,7 +169,10 @@ object MatteAlgebra {
      * Stencil test summary: how many pixels pass a coverage threshold.
      * Used by QA to assert a matte actually reveals/hides what it should.
      */
-    fun passRatio(matte: FloatArray, threshold: Float = 0.5f): Double {
+    fun passRatio(
+        matte: FloatArray,
+        threshold: Float = 0.5f,
+    ): Double {
         if (matte.isEmpty()) return 0.0
         return matte.count { it >= threshold }.toDouble() / matte.size
     }
@@ -137,7 +181,11 @@ object MatteAlgebra {
      * Thresholds a matte into a binary stencil with optional soft band:
      * values below [low] become 0, above [high] become 1, linear between.
      */
-    fun threshold(matte: FloatArray, low: Float, high: Float): FloatArray {
+    fun threshold(
+        matte: FloatArray,
+        low: Float,
+        high: Float,
+    ): FloatArray {
         require(high > low) { "high must exceed low" }
         return FloatArray(matte.size) { i ->
             ((matte[i] - low) / (high - low)).coerceIn(0f, 1f)
@@ -148,7 +196,12 @@ object MatteAlgebra {
      * Levels remap: input black/white points and gamma, like a levels
      * effect applied to a matte (the classic way to clean a key).
      */
-    fun levels(matte: FloatArray, inputBlack: Float, inputWhite: Float, gamma: Double = 1.0): FloatArray {
+    fun levels(
+        matte: FloatArray,
+        inputBlack: Float,
+        inputWhite: Float,
+        gamma: Double = 1.0,
+    ): FloatArray {
         require(inputWhite > inputBlack) { "inputWhite must exceed inputBlack" }
         require(gamma > 0.0) { "gamma must be positive" }
         return FloatArray(matte.size) { i ->
@@ -161,7 +214,10 @@ object MatteAlgebra {
      * Temporal matte smoothing: exponential moving average across frames to
      * kill matte chatter. [alpha] is the weight of the newest frame.
      */
-    fun temporalSmooth(frames: List<FloatArray>, alpha: Float): List<FloatArray> {
+    fun temporalSmooth(
+        frames: List<FloatArray>,
+        alpha: Float,
+    ): List<FloatArray> {
         require(alpha in 0f..1f) { "alpha must be in 0..1" }
         if (frames.isEmpty()) return emptyList()
         val out = mutableListOf<FloatArray>()
@@ -179,7 +235,12 @@ object MatteAlgebra {
      * Matte dilation/erosion by [radius] pixels (max/min filter, separable
      * via two 1D passes). Positive radius grows the matte, negative shrinks.
      */
-    fun morph(matte: FloatArray, width: Int, height: Int, radius: Int): FloatArray {
+    fun morph(
+        matte: FloatArray,
+        width: Int,
+        height: Int,
+        radius: Int,
+    ): FloatArray {
         require(matte.size == width * height) { "matte size mismatch" }
         if (radius == 0) return matte.copyOf()
         val grow = radius > 0

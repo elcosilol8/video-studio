@@ -15,18 +15,19 @@ enum class StorageTier(
     val centsPerGibMonth: Double,
     /** Typical first-byte latency class. */
     val retrievalLatencyMs: Long,
-    val minStorageDays: Int
+    val minStorageDays: Int,
 ) {
     HOT("hot", 2.3, 50, 0),
     WARM("warm", 1.25, 200, 30),
     COLD("cold", 0.4, 3_600_000, 90),
-    ARCHIVE("archive", 0.1, 43_200_000, 180);
+    ARCHIVE("archive", 0.1, 43_200_000, 180),
+    ;
 
     /** Monthly cost in cents for [bytes] stored in this tier. */
-    fun monthlyCostCents(bytes: Long): Double =
-        ByteSize(bytes).gib * centsPerGibMonth
+    fun monthlyCostCents(bytes: Long): Double = ByteSize(bytes).gib * centsPerGibMonth
 
     fun isColderThan(other: StorageTier): Boolean = ordinal > other.ordinal
+
     fun isHotterThan(other: StorageTier): Boolean = ordinal < other.ordinal
 
     companion object {
@@ -40,13 +41,12 @@ data class TierPlacement(
     val tier: StorageTier,
     val sinceMs: Long,
     val replicas: Int = 1,
-    val region: String = "default"
+    val region: String = "default",
 ) {
     fun daysInTier(nowMs: Long): Long = daysBetween(sinceMs, nowMs)
 
     /** Early-deletion fee exposure when leaving before the minimum duration. */
-    fun earlyExitDays(nowMs: Long): Long =
-        maxOf(0L, tier.minStorageDays - daysInTier(nowMs))
+    fun earlyExitDays(nowMs: Long): Long = maxOf(0L, tier.minStorageDays - daysInTier(nowMs))
 }
 
 /**
@@ -71,9 +71,12 @@ data class LifecycleRule(
     val requireNoLegalHold: Boolean = true,
     val requireNotInProject: Boolean = false,
     val tagsAny: Set<String> = emptySet(),
-    val tagsNone: Set<String> = emptySet()
+    val tagsNone: Set<String> = emptySet(),
 ) {
-    fun matches(asset: AssetRecord, nowMs: Long): Boolean {
+    fun matches(
+        asset: AssetRecord,
+        nowMs: Long,
+    ): Boolean {
         if (kinds != null && asset.kind !in kinds) return false
         if (roles != null && asset.role !in roles) return false
         if (statuses != null && asset.status !in statuses) return false
@@ -112,7 +115,7 @@ data class RetentionPolicy(
     /** Derived variants may be regenerated, so they age out faster. */
     val derivedMaxIdleDays: Long = 90,
     val keepPinnedForever: Boolean = true,
-    val keepLicensedForever: Boolean = false
+    val keepLicensedForever: Boolean = false,
 ) {
     fun validate(): ValidationReport {
         val issues = IssueCollector()
@@ -120,8 +123,9 @@ data class RetentionPolicy(
         if (trashGraceDays < 0) issues.error("retention.grace", "trashGraceDays", "negative")
         if (originalMinKeepDays < minKeepDays) {
             issues.warning(
-                "retention.original", "originalMinKeepDays",
-                "originals kept less than the general minimum"
+                "retention.original",
+                "originalMinKeepDays",
+                "originals kept less than the general minimum",
             )
         }
         return issues.build()
@@ -136,44 +140,60 @@ data class LifecycleDecision(
     val fromTier: StorageTier?,
     val toTier: StorageTier?,
     val reason: String,
-    val estimatedMonthlySavingCents: Double
+    val estimatedMonthlySavingCents: Double,
 )
 
 object LifecycleEngine {
-
     /** Sensible default policy set for a video factory catalog. */
-    fun defaultRules(): List<LifecycleRule> = listOf(
-        LifecycleRule(
-            id = "purge-old-trash", action = LifecycleAction.PURGE,
-            statuses = setOf(AssetStatus.TRASHED), minIdleDays = 30
-        ),
-        LifecycleRule(
-            id = "derived-to-cold", action = LifecycleAction.MOVE_TO_TIER,
-            targetTier = StorageTier.COLD,
-            roles = setOf(
-                AssetRole.PROXY, AssetRole.TRANSCODE, AssetRole.SPRITE,
-                AssetRole.WAVEFORM, AssetRole.PREVIEW
+    fun defaultRules(): List<LifecycleRule> =
+        listOf(
+            LifecycleRule(
+                id = "purge-old-trash",
+                action = LifecycleAction.PURGE,
+                statuses = setOf(AssetStatus.TRASHED),
+                minIdleDays = 30,
             ),
-            minIdleDays = 90
-        ),
-        LifecycleRule(
-            id = "idle-originals-to-warm", action = LifecycleAction.MOVE_TO_TIER,
-            targetTier = StorageTier.WARM,
-            roles = setOf(AssetRole.ORIGINAL), minIdleDays = 60
-        ),
-        LifecycleRule(
-            id = "very-idle-to-cold", action = LifecycleAction.MOVE_TO_TIER,
-            targetTier = StorageTier.COLD, minIdleDays = 365
-        ),
-        LifecycleRule(
-            id = "ancient-to-archive", action = LifecycleAction.MOVE_TO_TIER,
-            targetTier = StorageTier.ARCHIVE, minIdleDays = 730, minAgeDays = 730
-        ),
-        LifecycleRule(
-            id = "quarantine-review", action = LifecycleAction.NOTIFY,
-            statuses = setOf(AssetStatus.QUARANTINED), minAgeDays = 14
+            LifecycleRule(
+                id = "derived-to-cold",
+                action = LifecycleAction.MOVE_TO_TIER,
+                targetTier = StorageTier.COLD,
+                roles =
+                    setOf(
+                        AssetRole.PROXY,
+                        AssetRole.TRANSCODE,
+                        AssetRole.SPRITE,
+                        AssetRole.WAVEFORM,
+                        AssetRole.PREVIEW,
+                    ),
+                minIdleDays = 90,
+            ),
+            LifecycleRule(
+                id = "idle-originals-to-warm",
+                action = LifecycleAction.MOVE_TO_TIER,
+                targetTier = StorageTier.WARM,
+                roles = setOf(AssetRole.ORIGINAL),
+                minIdleDays = 60,
+            ),
+            LifecycleRule(
+                id = "very-idle-to-cold",
+                action = LifecycleAction.MOVE_TO_TIER,
+                targetTier = StorageTier.COLD,
+                minIdleDays = 365,
+            ),
+            LifecycleRule(
+                id = "ancient-to-archive",
+                action = LifecycleAction.MOVE_TO_TIER,
+                targetTier = StorageTier.ARCHIVE,
+                minIdleDays = 730,
+                minAgeDays = 730,
+            ),
+            LifecycleRule(
+                id = "quarantine-review",
+                action = LifecycleAction.NOTIFY,
+                statuses = setOf(AssetStatus.QUARANTINED),
+                minAgeDays = 14,
+            ),
         )
-    )
 
     /**
      * Evaluates rules over assets. Retention policy vetoes destructive
@@ -185,7 +205,7 @@ object LifecycleEngine {
         placements: Map<AssetId, TierPlacement>,
         rules: List<LifecycleRule>,
         retention: RetentionPolicy,
-        nowMs: Long
+        nowMs: Long,
     ): List<LifecycleDecision> {
         val decisions = ArrayList<LifecycleDecision>()
         for (asset in assets) {
@@ -202,7 +222,7 @@ object LifecycleEngine {
         }
         return decisions.sortedWith(
             compareByDescending<LifecycleDecision> { it.estimatedMonthlySavingCents }
-                .thenBy { it.assetId.value }
+                .thenBy { it.assetId.value },
         )
     }
 
@@ -211,7 +231,7 @@ object LifecycleEngine {
         placement: TierPlacement?,
         rule: LifecycleRule,
         retention: RetentionPolicy,
-        nowMs: Long
+        nowMs: Long,
     ): LifecycleDecision? {
         val fromTier = placement?.tier ?: StorageTier.HOT
         when (rule.action) {
@@ -221,14 +241,20 @@ object LifecycleEngine {
                 if (asset.ageDays(nowMs) < retention.minKeepDays) return null
                 if (asset.status == AssetStatus.TRASHED &&
                     asset.idleDays(nowMs) < retention.trashGraceDays
-                ) return null
+                ) {
+                    return null
+                }
                 if (asset.isOriginal && asset.ageDays(nowMs) < retention.originalMinKeepDays) {
                     return null
                 }
                 return LifecycleDecision(
-                    asset.id, rule.id, rule.action, fromTier, null,
+                    asset.id,
+                    rule.id,
+                    rule.action,
+                    fromTier,
+                    null,
                     "retention expired for ${asset.name}",
-                    fromTier.monthlyCostCents(asset.sizeBytes)
+                    fromTier.monthlyCostCents(asset.sizeBytes),
                 )
             }
             LifecycleAction.TRASH -> {
@@ -240,8 +266,13 @@ object LifecycleEngine {
                 }
                 if (retention.keepLicensedForever && asset.licenseId != null) return null
                 return LifecycleDecision(
-                    asset.id, rule.id, rule.action, fromTier, null,
-                    "idle ${asset.idleDays(nowMs)}d, moved to trash", 0.0
+                    asset.id,
+                    rule.id,
+                    rule.action,
+                    fromTier,
+                    null,
+                    "idle ${asset.idleDays(nowMs)}d, moved to trash",
+                    0.0,
                 )
             }
             LifecycleAction.MOVE_TO_TIER -> {
@@ -251,48 +282,61 @@ object LifecycleEngine {
                     // Only reheat assets that are actually being used.
                     return null
                 }
-                val saving = fromTier.monthlyCostCents(asset.sizeBytes) -
-                    target.monthlyCostCents(asset.sizeBytes)
+                val saving =
+                    fromTier.monthlyCostCents(asset.sizeBytes) -
+                        target.monthlyCostCents(asset.sizeBytes)
                 return LifecycleDecision(
-                    asset.id, rule.id, rule.action, fromTier, target,
-                    "idle ${asset.idleDays(nowMs)}d: $fromTier -> $target", saving
+                    asset.id,
+                    rule.id,
+                    rule.action,
+                    fromTier,
+                    target,
+                    "idle ${asset.idleDays(nowMs)}d: $fromTier -> $target",
+                    saving,
                 )
             }
             LifecycleAction.NOTIFY -> {
                 return LifecycleDecision(
-                    asset.id, rule.id, rule.action, fromTier, fromTier,
-                    "needs review: ${asset.name} (${asset.status})", 0.0
+                    asset.id,
+                    rule.id,
+                    rule.action,
+                    fromTier,
+                    fromTier,
+                    "needs review: ${asset.name} (${asset.status})",
+                    0.0,
                 )
             }
         }
     }
 
     /** Total monthly saving of a decision set, in cents. */
-    fun totalMonthlySavingCents(decisions: List<LifecycleDecision>): Double =
-        decisions.sumOf { it.estimatedMonthlySavingCents }
+    fun totalMonthlySavingCents(decisions: List<LifecycleDecision>): Double = decisions.sumOf { it.estimatedMonthlySavingCents }
 }
 
 /** Per-account storage quota and usage. */
 data class StorageQuota(
     val accountId: String,
     val limitBytes: Long,
-    val softLimitRatio: Double = 0.9
+    val softLimitRatio: Double = 0.9,
 ) {
     init {
         require(limitBytes >= 0) { "negative quota" }
         require(softLimitRatio in 0.0..1.0) { "soft limit ratio out of range" }
     }
 
-    fun usageRatio(usedBytes: Long): Double =
-        if (limitBytes == 0L) 1.0 else usedBytes.toDouble() / limitBytes
+    fun usageRatio(usedBytes: Long): Double = if (limitBytes == 0L) 1.0 else usedBytes.toDouble() / limitBytes
 
     fun remainingBytes(usedBytes: Long): Long = maxOf(0L, limitBytes - usedBytes)
 
     fun isOverSoftLimit(usedBytes: Long): Boolean = usageRatio(usedBytes) >= softLimitRatio
+
     fun isOverHardLimit(usedBytes: Long): Boolean = usedBytes > limitBytes
 
     /** Whether adding [additionalBytes] fits, and by how much it overflows. */
-    fun checkAddition(usedBytes: Long, additionalBytes: Long): AssetResult<Long> {
+    fun checkAddition(
+        usedBytes: Long,
+        additionalBytes: Long,
+    ): AssetResult<Long> {
         val projected = usedBytes + additionalBytes
         return if (projected <= limitBytes) {
             AssetResult.ok(limitBytes - projected)
@@ -303,8 +347,8 @@ data class StorageQuota(
                 listOf(
                     "used=${ByteSize(usedBytes).human()}",
                     "limit=${ByteSize(limitBytes).human()}",
-                    "addition=${ByteSize(additionalBytes).human()}"
-                )
+                    "addition=${ByteSize(additionalBytes).human()}",
+                ),
             )
         }
     }
@@ -319,10 +363,9 @@ data class UsageReport(
     val bytesByKind: Map<MediaKind, Long>,
     val bytesByStatus: Map<AssetStatus, Long>,
     val monthlyCostCents: Double,
-    val deduplicatedBytes: Long
+    val deduplicatedBytes: Long,
 ) {
-    fun costByTierCents(): Map<StorageTier, Double> =
-        bytesByTier.mapValues { (tier, bytes) -> tier.monthlyCostCents(bytes) }
+    fun costByTierCents(): Map<StorageTier, Double> = bytesByTier.mapValues { (tier, bytes) -> tier.monthlyCostCents(bytes) }
 
     fun summaryLine(): String =
         "$accountId: $assetCount assets, ${ByteSize(totalBytes).human()}, " +
@@ -330,11 +373,10 @@ data class UsageReport(
 }
 
 object UsageAccounting {
-
     fun report(
         accountId: String,
         assets: List<AssetRecord>,
-        placements: Map<AssetId, TierPlacement>
+        placements: Map<AssetId, TierPlacement>,
     ): UsageReport {
         val scope = assets.filter { it.accountId == accountId && it.status != AssetStatus.PURGED }
         val bytesByTier = HashMap<StorageTier, Long>()
@@ -359,7 +401,7 @@ object UsageAccounting {
             bytesByKind = bytesByKind,
             bytesByStatus = bytesByStatus,
             monthlyCostCents = monthlyCost,
-            deduplicatedBytes = dedup.storedBytes()
+            deduplicatedBytes = dedup.storedBytes(),
         )
     }
 
@@ -367,7 +409,10 @@ object UsageAccounting {
      * Linear-regression growth forecast from (timestampMs, usedBytes)
      * samples. Returns projected bytes at [atMs], or null with <2 samples.
      */
-    fun forecastBytes(samples: List<Pair<Long, Long>>, atMs: Long): Long? {
+    fun forecastBytes(
+        samples: List<Pair<Long, Long>>,
+        atMs: Long,
+    ): Long? {
         if (samples.size < 2) return null
         val sorted = samples.sortedBy { it.first }
         val t0 = sorted.first().first
@@ -393,7 +438,7 @@ object UsageAccounting {
     fun daysUntilQuota(
         samples: List<Pair<Long, Long>>,
         quotaBytes: Long,
-        nowMs: Long
+        nowMs: Long,
     ): Long? {
         val current = forecastBytes(samples, nowMs) ?: return null
         if (current >= quotaBytes) return 0
@@ -404,7 +449,11 @@ object UsageAccounting {
     }
 
     /** Compound growth projection for capacity planning. */
-    fun compoundProjection(currentBytes: Long, monthlyGrowthRatio: Double, months: Int): Long {
+    fun compoundProjection(
+        currentBytes: Long,
+        monthlyGrowthRatio: Double,
+        months: Int,
+    ): Long {
         require(months >= 0) { "negative months" }
         return (currentBytes * (1.0 + monthlyGrowthRatio).pow(months)).roundToLong()
     }
@@ -415,20 +464,23 @@ object UsageAccounting {
  * better eviction candidate (large, idle, derived, rarely accessed).
  */
 object EvictionPlanner {
-
-    fun score(asset: AssetRecord, nowMs: Long): Double {
+    fun score(
+        asset: AssetRecord,
+        nowMs: Long,
+    ): Double {
         if (asset.pinned || asset.legalHold) return Double.NEGATIVE_INFINITY
         if (asset.status == AssetStatus.PURGED) return Double.NEGATIVE_INFINITY
         val sizeScore = kotlin.math.ln(1.0 + asset.sizeBytes.toDouble()) / kotlin.math.ln(10.0)
         val idleScore = minOf(asset.idleDays(nowMs), 730L).toDouble() / 365.0
         val accessPenalty = kotlin.math.ln(1.0 + asset.accessCount.toDouble())
-        val roleBonus = when (asset.role) {
-            AssetRole.ORIGINAL -> 0.0
-            AssetRole.PROXY, AssetRole.TRANSCODE, AssetRole.PREVIEW -> 2.0
-            AssetRole.SPRITE, AssetRole.WAVEFORM -> 1.5
-            AssetRole.THUMBNAIL, AssetRole.POSTER -> 1.0
-            else -> 0.5
-        }
+        val roleBonus =
+            when (asset.role) {
+                AssetRole.ORIGINAL -> 0.0
+                AssetRole.PROXY, AssetRole.TRANSCODE, AssetRole.PREVIEW -> 2.0
+                AssetRole.SPRITE, AssetRole.WAVEFORM -> 1.5
+                AssetRole.THUMBNAIL, AssetRole.POSTER -> 1.0
+                else -> 0.5
+            }
         val projectPenalty = if (asset.projectIds.isNotEmpty()) 3.0 else 0.0
         return sizeScore + idleScore * 2.0 + roleBonus - accessPenalty - projectPenalty
     }
@@ -442,15 +494,16 @@ object EvictionPlanner {
         assets: List<AssetRecord>,
         bytesToFree: Long,
         nowMs: Long,
-        allowOriginals: Boolean = false
+        allowOriginals: Boolean = false,
     ): List<AssetRecord> {
         if (bytesToFree <= 0) return emptyList()
-        val candidates = assets
-            .filter { it.status == AssetStatus.ACTIVE || it.status == AssetStatus.ARCHIVED }
-            .filter { allowOriginals || !it.isOriginal }
-            .map { it to score(it, nowMs) }
-            .filter { it.second != Double.NEGATIVE_INFINITY }
-            .sortedByDescending { it.second }
+        val candidates =
+            assets
+                .filter { it.status == AssetStatus.ACTIVE || it.status == AssetStatus.ARCHIVED }
+                .filter { allowOriginals || !it.isOriginal }
+                .map { it to score(it, nowMs) }
+                .filter { it.second != Double.NEGATIVE_INFINITY }
+                .sortedByDescending { it.second }
         val selected = ArrayList<AssetRecord>()
         var freed = 0L
         for ((asset, _) in candidates) {
@@ -468,20 +521,23 @@ data class RestoreEstimate(
     val fromTier: StorageTier,
     val sizeBytes: Long,
     val waitMs: Long,
-    val retrievalCostCents: Double
+    val retrievalCostCents: Double,
 )
 
 object RestorePlanner {
-
     /** Indicative retrieval price per GiB in USD cents by tier. */
-    private val retrievalCentsPerGib = mapOf(
-        StorageTier.HOT to 0.0,
-        StorageTier.WARM to 1.0,
-        StorageTier.COLD to 3.0,
-        StorageTier.ARCHIVE to 2.5
-    )
+    private val retrievalCentsPerGib =
+        mapOf(
+            StorageTier.HOT to 0.0,
+            StorageTier.WARM to 1.0,
+            StorageTier.COLD to 3.0,
+            StorageTier.ARCHIVE to 2.5,
+        )
 
-    fun estimate(asset: AssetRecord, placement: TierPlacement?): RestoreEstimate {
+    fun estimate(
+        asset: AssetRecord,
+        placement: TierPlacement?,
+    ): RestoreEstimate {
         val tier = placement?.tier ?: StorageTier.HOT
         val cost = ByteSize(asset.sizeBytes).gib * (retrievalCentsPerGib[tier] ?: 0.0)
         return RestoreEstimate(
@@ -489,19 +545,18 @@ object RestorePlanner {
             fromTier = tier,
             sizeBytes = asset.sizeBytes,
             waitMs = tier.retrievalLatencyMs,
-            retrievalCostCents = cost
+            retrievalCostCents = cost,
         )
     }
 
     fun estimateBatch(
         assets: List<AssetRecord>,
-        placements: Map<AssetId, TierPlacement>
+        placements: Map<AssetId, TierPlacement>,
     ): List<RestoreEstimate> = assets.map { estimate(it, placements[it.id]) }
 
     /** Assets that must be restored before a render can start. */
     fun blockingRestores(
         assets: List<AssetRecord>,
-        placements: Map<AssetId, TierPlacement>
-    ): List<RestoreEstimate> =
-        estimateBatch(assets, placements).filter { it.fromTier.ordinal >= StorageTier.COLD.ordinal }
+        placements: Map<AssetId, TierPlacement>,
+    ): List<RestoreEstimate> = estimateBatch(assets, placements).filter { it.fromTier.ordinal >= StorageTier.COLD.ordinal }
 }

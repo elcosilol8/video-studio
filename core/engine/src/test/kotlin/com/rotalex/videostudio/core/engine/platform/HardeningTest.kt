@@ -2,7 +2,6 @@ package com.rotalex.videostudio.core.engine.platform
 
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
-import kotlin.math.abs
 
 class HardeningTest {
     @Test
@@ -22,10 +21,11 @@ class HardeningTest {
     @Test
     fun extractionPlanGuards() {
         val limits = ExtractionLimits(100, 10_000_000, 5_000_000, 50.0, setOf("json", "png"))
-        val good = planExtraction(
-            listOf(ArchiveEntryInfo("a.json", 100, 500, false), ArchiveEntryInfo("img/b.png", 1000, 1200, false)),
-            limits,
-        )
+        val good =
+            planExtraction(
+                listOf(ArchiveEntryInfo("a.json", 100, 500, false), ArchiveEntryInfo("img/b.png", 1000, 1200, false)),
+                limits,
+            )
         assertTrue(good.ok)
         val bomb = planExtraction(listOf(ArchiveEntryInfo("a.json", 100, 1_000_000, false)), limits)
         assertFalse(bomb.ok)
@@ -100,5 +100,4 @@ class HardeningTest {
         assertEquals("mp4", sniffContentType(mp4)?.id)
         assertNull(sniffContentType(byteArrayOf(0, 1, 2, 3, -1, -2)))
     }
-
 }

@@ -3,7 +3,6 @@ package com.rotalex.videostudio.core.engine.motion2
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.sin
 
 /**
@@ -17,10 +16,22 @@ import kotlin.math.sin
 
 interface TextMetrics {
     /** Advance width of [text] at [fontSize]. */
-    fun measure(text: String, fontSize: Double, monospace: Boolean = false, bold: Boolean = false): Double
-    fun charWidth(ch: Char, fontSize: Double, monospace: Boolean = false, bold: Boolean = false): Double =
-        measure(ch.toString(), fontSize, monospace, bold)
+    fun measure(
+        text: String,
+        fontSize: Double,
+        monospace: Boolean = false,
+        bold: Boolean = false,
+    ): Double
+
+    fun charWidth(
+        ch: Char,
+        fontSize: Double,
+        monospace: Boolean = false,
+        bold: Boolean = false,
+    ): Double = measure(ch.toString(), fontSize, monospace, bold)
+
     fun lineHeight(fontSize: Double): Double = fontSize * 1.22
+
     fun ascent(fontSize: Double): Double = fontSize * 0.8
 }
 
@@ -29,26 +40,32 @@ interface TextMetrics {
  * Ratios approximate a humanist sans; backends replace with real metrics.
  */
 object ApproxMetrics : TextMetrics {
-    override fun measure(text: String, fontSize: Double, monospace: Boolean, bold: Boolean): Double {
+    override fun measure(
+        text: String,
+        fontSize: Double,
+        monospace: Boolean,
+        bold: Boolean,
+    ): Double {
         if (monospace) return text.length * fontSize * 0.6
         var sum = 0.0
         for (ch in text) sum += ratio(ch)
         return sum * fontSize * if (bold) 1.04 else 1.0
     }
 
-    private fun ratio(ch: Char): Double = when {
-        ch == ' ' -> 0.28
-        ch in "iljtf.,:;!|'`" -> 0.30
-        ch in "mwMW" -> 0.88
-        ch in "OQCG" -> 0.78
-        ch.isUpperCase() -> 0.68
-        ch.isDigit() -> 0.56
-        ch in "-–—" -> 0.40
-        ch in "()[]{}<>" -> 0.38
-        ch in "áéíóúüñÁÉÍÓÚÜÑ" -> 0.54
-        ch in "¿?¡!" -> 0.36
-        else -> 0.54
-    }
+    private fun ratio(ch: Char): Double =
+        when {
+            ch == ' ' -> 0.28
+            ch in "iljtf.,:;!|'`" -> 0.30
+            ch in "mwMW" -> 0.88
+            ch in "OQCG" -> 0.78
+            ch.isUpperCase() -> 0.68
+            ch.isDigit() -> 0.56
+            ch in "-–—" -> 0.40
+            ch in "()[]{}<>" -> 0.38
+            ch in "áéíóúüñÁÉÍÓÚÜÑ" -> 0.54
+            ch in "¿?¡!" -> 0.36
+            else -> 0.54
+        }
 }
 
 data class GlyphPlacement(
@@ -85,10 +102,16 @@ data class TimedWord(
     val keyword: Boolean = false,
 ) {
     val duration: Double get() = max(0.0, endSeconds - startSeconds)
+
     fun progressAt(t: Double): Double =
-        if (duration <= 0.0) (if (t >= startSeconds) 1.0 else 0.0)
-        else clamp01((t - startSeconds) / duration)
+        if (duration <= 0.0) {
+            (if (t >= startSeconds) 1.0 else 0.0)
+        } else {
+            clamp01((t - startSeconds) / duration)
+        }
+
     fun isActiveAt(t: Double): Boolean = t >= startSeconds && t < endSeconds
+
     fun hasStartedAt(t: Double): Boolean = t >= startSeconds
 }
 
@@ -109,6 +132,7 @@ object TextLayout {
                 continue
             }
             var current = StringBuilder()
+
             fun flush() {
                 if (current.isNotEmpty()) {
                     lines.add(current.toString())
@@ -170,11 +194,16 @@ object TextLayout {
 
     enum class Align { LEFT, CENTER, RIGHT }
 
-    fun lineOriginX(box: Rect2, lineWidth: Double, align: Align): Double = when (align) {
-        Align.LEFT -> box.left
-        Align.CENTER -> box.left + (box.width - lineWidth) / 2.0
-        Align.RIGHT -> box.right - lineWidth
-    }
+    fun lineOriginX(
+        box: Rect2,
+        lineWidth: Double,
+        align: Align,
+    ): Double =
+        when (align) {
+            Align.LEFT -> box.left
+            Align.CENTER -> box.left + (box.width - lineWidth) / 2.0
+            Align.RIGHT -> box.right - lineWidth
+        }
 
     /** Places wrapped lines; returns (line text, baseline origin, width). */
     fun layoutBlock(
@@ -196,8 +225,7 @@ object TextLayout {
     }
 
     /** Splits into words keeping offsets; punctuation stays attached. */
-    fun words(text: String): List<String> =
-        text.split(Regex("\\s+")).filter { it.isNotEmpty() }
+    fun words(text: String): List<String> = text.split(Regex("\\s+")).filter { it.isNotEmpty() }
 
     /** Evenly distributes word timings over [duration] weighted by length. */
     fun distributeTimings(
@@ -213,10 +241,13 @@ object TextLayout {
         var cursor = startAt
         return ws.mapIndexed { i, w ->
             val d = duration * weights[i] / total
-            val tw = TimedWord(
-                w, cursor, cursor + d,
-                keyword = keywords.any { it.equals(w.trim('.', ',', '!', '?'), true) },
-            )
+            val tw =
+                TimedWord(
+                    w,
+                    cursor,
+                    cursor + d,
+                    keyword = keywords.any { it.equals(w.trim('.', ',', '!', '?'), true) },
+                )
             cursor += d
             tw
         }
@@ -242,10 +273,11 @@ class KeywordEngine(
     private val style: KeywordStyle = KeywordStyle(),
     private val metrics: TextMetrics = ApproxMetrics,
 ) {
-    init { require(words.isNotEmpty()) { "words empty" } }
+    init {
+        require(words.isNotEmpty()) { "words empty" }
+    }
 
-    fun activeKeywordAt(t: Double): TimedWord? =
-        words.lastOrNull { it.keyword && it.hasStartedAt(t) }
+    fun activeKeywordAt(t: Double): TimedWord? = words.lastOrNull { it.keyword && it.hasStartedAt(t) }
 
     fun placementsAt(t: Double): List<WordPlacement> {
         val keyword = activeKeywordAt(t)
@@ -253,27 +285,29 @@ class KeywordEngine(
         val out = ArrayList<WordPlacement>()
         // Context line(s) above center, revealed word by word with voice.
         val contextText = context.joinToString(" ") { it.word }
-        val lines = if (contextText.isBlank()) {
-            emptyList()
-        } else {
-            TextLayout.layoutBlock(
-                contextText,
-                Rect2(box.left, box.top, box.width, box.height * 0.42),
-                style.contextSize,
-                metrics = metrics,
-            )
-        }
+        val lines =
+            if (contextText.isBlank()) {
+                emptyList()
+            } else {
+                TextLayout.layoutBlock(
+                    contextText,
+                    Rect2(box.left, box.top, box.width, box.height * 0.42),
+                    style.contextSize,
+                    metrics = metrics,
+                )
+            }
         var wordCursor = 0
         for ((line, origin, _) in lines) {
             var x = origin.x
             for (w in TextLayout.words(line)) {
                 val timed = context.getOrNull(wordCursor)
                 val started = timed?.hasStartedAt(t) ?: true
-                val enter = if (timed == null) {
-                    1.0
-                } else {
-                    Easing.OUT_CUBIC.apply(windowProgress(t, timed.startSeconds, 0.22))
-                }
+                val enter =
+                    if (timed == null) {
+                        1.0
+                    } else {
+                        Easing.OUT_CUBIC.apply(windowProgress(t, timed.startSeconds, 0.22))
+                    }
                 val width = metrics.measure(w, style.contextSize)
                 out.add(
                     WordPlacement(
@@ -294,11 +328,12 @@ class KeywordEngine(
             val local = t - keyword.startSeconds
             val scale = style.spring.valueAt(local, 0.3, 1.0)
             val alpha = clamp01(local / 0.08)
-            val dim = if (local > style.dimAfterSeconds) {
-                clamp01(1.0 - (local - style.dimAfterSeconds) / 0.5) * 0.55 + 0.45
-            } else {
-                1.0
-            }
+            val dim =
+                if (local > style.dimAfterSeconds) {
+                    clamp01(1.0 - (local - style.dimAfterSeconds) / 0.5) * 0.55 + 0.45
+                } else {
+                    1.0
+                }
             val w = metrics.measure(keyword.word, style.keywordSize, bold = true)
             out.add(
                 WordPlacement(
@@ -322,9 +357,12 @@ class KeywordEngine(
         for (p in placementsAt(t)) {
             if (p.alpha <= 0.01) continue
             b.text(
-                p.word, p.origin, p.fontSize,
+                p.word,
+                p.origin,
+                p.fontSize,
                 Paint(p.color.scaleAlpha(p.alpha)),
-                scaleX = p.scale, scaleY = p.scale,
+                scaleX = p.scale,
+                scaleY = p.scale,
                 bold = p.highlighted,
             )
         }
@@ -358,11 +396,12 @@ class MaskRevealEngine(
         val totalH = lines.size * lh
         val startTop = box.top + max(0.0, (box.height - totalH) / 2.0)
         return lines.mapIndexed { i, line ->
-            val local = windowProgress(
-                clamp01(phase),
-                i * stagger,
-                max(0.05, 1.0 - stagger * max(0, lines.size - 1)),
-            )
+            val local =
+                windowProgress(
+                    clamp01(phase),
+                    i * stagger,
+                    max(0.05, 1.0 - stagger * max(0, lines.size - 1)),
+                )
             val eased = Easing.OUT_QUART.apply(local)
             val w = metrics.measure(line, fontSize, bold = true)
             val x = box.left + (box.width - w) / 2.0
@@ -373,16 +412,20 @@ class MaskRevealEngine(
                 origin = Vec2(x, baseline + rise),
                 clip = Rect2(box.left, startTop + i * lh, box.width, lh),
                 progress = eased,
-                fillFraction = if (i == fillWordIndex) {
-                    Easing.IN_OUT_CUBIC.apply(windowProgress(phase, 0.45, 0.5))
-                } else {
-                    1.0
-                },
+                fillFraction =
+                    if (i == fillWordIndex) {
+                        Easing.IN_OUT_CUBIC.apply(windowProgress(phase, 0.45, 0.5))
+                    } else {
+                        1.0
+                    },
             )
         }
     }
 
-    fun frameAt(t: Double, phase: Double): MotionFrame {
+    fun frameAt(
+        t: Double,
+        phase: Double,
+    ): MotionFrame {
         val b = FrameBuilder()
         for (s in lineStatesAt(phase)) {
             if (s.progress <= 0.0) continue
@@ -390,8 +433,11 @@ class MaskRevealEngine(
             if (s.fillFraction < 1.0) {
                 // Hollow pass: stroke-only text, then filled pass clipped by fill.
                 b.text(
-                    s.text, s.origin, fontSize,
-                    Paint(color, strokeWidth = 1.4, filled = false), bold = true,
+                    s.text,
+                    s.origin,
+                    fontSize,
+                    Paint(color, strokeWidth = 1.4, filled = false),
+                    bold = true,
                 )
                 val w = metrics.measure(s.text, fontSize, bold = true)
                 val fillClip = Rect2(s.origin.x, s.clip.top, w * s.fillFraction, s.clip.height)
@@ -436,41 +482,50 @@ class SplitTextEngine(
         return text.mapIndexed { i, ch ->
             val local = t - delays[i]
             val w = widths[i]
-            val placement = if (ch == ' ') {
-                GlyphPlacement(ch, i, Vec2(x, origin.y), fontSize, alpha = 0.0)
-            } else if (local < 0.0) {
-                GlyphPlacement(ch, i, Vec2(x, origin.y), fontSize, alpha = 0.0)
-            } else {
-                val scale = spring.valueAt(local, 0.0, 1.0)
-                val rise = (1.0 - Easing.OUT_CUBIC.apply(clamp01(local / 0.3))) * fontSize * 0.6
-                val shown = if (scramble && local < 0.32) {
-                    val step = (local / 0.04).toInt()
-                    val idx = (hash01(seed, i.toLong(), step.toLong()) *
-                        SCRAMBLE_CHARS.length).toInt() % SCRAMBLE_CHARS.length
-                    SCRAMBLE_CHARS[idx]
+            val placement =
+                if (ch == ' ') {
+                    GlyphPlacement(ch, i, Vec2(x, origin.y), fontSize, alpha = 0.0)
+                } else if (local < 0.0) {
+                    GlyphPlacement(ch, i, Vec2(x, origin.y), fontSize, alpha = 0.0)
                 } else {
-                    ch
+                    val scale = spring.valueAt(local, 0.0, 1.0)
+                    val rise = (1.0 - Easing.OUT_CUBIC.apply(clamp01(local / 0.3))) * fontSize * 0.6
+                    val shown =
+                        if (scramble && local < 0.32) {
+                            val step = (local / 0.04).toInt()
+                            val idx =
+                                (
+                                    hash01(seed, i.toLong(), step.toLong()) *
+                                        SCRAMBLE_CHARS.length
+                                ).toInt() % SCRAMBLE_CHARS.length
+                            SCRAMBLE_CHARS[idx]
+                        } else {
+                            ch
+                        }
+                    GlyphPlacement(
+                        char = shown,
+                        index = i,
+                        origin = Vec2(x + w * (1.0 - scale) / 2.0, origin.y + rise),
+                        fontSize = fontSize,
+                        rotation =
+                            (1.0 - clamp01(local / 0.4)) *
+                                hashSigned(seed, i.toLong()) * 0.35,
+                        scaleX = scale,
+                        scaleY = scale,
+                        alpha = clamp01(local / 0.06),
+                        color = color,
+                    )
                 }
-                GlyphPlacement(
-                    char = shown,
-                    index = i,
-                    origin = Vec2(x + w * (1.0 - scale) / 2.0, origin.y + rise),
-                    fontSize = fontSize,
-                    rotation = (1.0 - clamp01(local / 0.4)) *
-                        hashSigned(seed, i.toLong()) * 0.35,
-                    scaleX = scale,
-                    scaleY = scale,
-                    alpha = clamp01(local / 0.06),
-                    color = color,
-                )
-            }
             x += w
             placement
         }
     }
 
     /** Exit: characters fall and fade in reverse stagger. */
-    fun exitGlyphsAt(t: Double, exitStart: Double): List<GlyphPlacement> {
+    fun exitGlyphsAt(
+        t: Double,
+        exitStart: Double,
+    ): List<GlyphPlacement> {
         val base = glyphsAt(10.0) // settled state
         return base.map { g ->
             val local = t - exitStart - (text.length - 1 - g.index) * staggerSeconds * 0.7
@@ -479,10 +534,12 @@ class SplitTextEngine(
             } else {
                 val f = clamp01(local / 0.35)
                 g.copy(
-                    origin = g.origin + Vec2(
-                        hashSigned(seed, g.index.toLong() + 99) * 14.0 * f,
-                        f * f * fontSize * 1.4,
-                    ),
+                    origin =
+                        g.origin +
+                            Vec2(
+                                hashSigned(seed, g.index.toLong() + 99) * 14.0 * f,
+                                f * f * fontSize * 1.4,
+                            ),
                     rotation = hashSigned(seed, g.index.toLong() + 7) * f * 0.9,
                     alpha = 1.0 - f,
                 )
@@ -495,9 +552,14 @@ class SplitTextEngine(
         for (g in glyphsAt(t)) {
             if (g.alpha <= 0.01 || g.char == ' ') continue
             b.text(
-                g.char.toString(), g.origin, g.fontSize,
+                g.char.toString(),
+                g.origin,
+                g.fontSize,
                 Paint(g.color.scaleAlpha(g.alpha)),
-                rotation = g.rotation, scaleX = g.scaleX, scaleY = g.scaleY, bold = true,
+                rotation = g.rotation,
+                scaleX = g.scaleX,
+                scaleY = g.scaleY,
+                bold = true,
             )
         }
         return b.build(t, "split-text")
@@ -520,14 +582,15 @@ fun waveGlyphs(
     return text.mapIndexed { i, ch ->
         val w = metrics.charWidth(ch, fontSize, bold = true)
         val phase = i / wavelengthChars * TAU - t * speed
-        val g = GlyphPlacement(
-            char = ch,
-            index = i,
-            origin = Vec2(x, origin.y + sin(phase) * amplitude),
-            fontSize = fontSize,
-            rotation = cos(phase) * amplitude * 0.012,
-            color = color,
-        )
+        val g =
+            GlyphPlacement(
+                char = ch,
+                index = i,
+                origin = Vec2(x, origin.y + sin(phase) * amplitude),
+                fontSize = fontSize,
+                rotation = cos(phase) * amplitude * 0.012,
+                color = color,
+            )
         x += w
         g
     }
@@ -543,20 +606,29 @@ class RotatingWordEngine(
     private val rollSeconds: Double = 0.38,
     private val metrics: TextMetrics = ApproxMetrics,
 ) {
-    init { require(words.isNotEmpty()) { "words empty" } }
+    init {
+        require(words.isNotEmpty()) { "words empty" }
+    }
+
     val cycleSeconds: Double get() = holdSeconds + rollSeconds
 
-    data class SlotState(val current: String, val next: String?, val roll: Double, val index: Int)
+    data class SlotState(
+        val current: String,
+        val next: String?,
+        val roll: Double,
+        val index: Int,
+    )
 
     fun stateAt(t: Double): SlotState {
         val cycle = max(0.0, t) / cycleSeconds
         val index = cycle.toInt() % words.size
         val local = (cycle - cycle.toInt()) * cycleSeconds
-        val roll = if (local < holdSeconds) {
-            0.0
-        } else {
-            Easing.IN_OUT_CUBIC.apply((local - holdSeconds) / rollSeconds)
-        }
+        val roll =
+            if (local < holdSeconds) {
+                0.0
+            } else {
+                Easing.IN_OUT_CUBIC.apply((local - holdSeconds) / rollSeconds)
+            }
         return SlotState(
             current = words[index],
             next = if (roll > 0.0) words[(index + 1) % words.size] else null,
@@ -571,11 +643,19 @@ class RotatingWordEngine(
         val lh = metrics.lineHeight(fontSize)
         val clip = Rect2(center.x - 400.0, center.y - lh * 0.62, 800.0, lh * 1.24)
         b.clip(clip.corners())
-        fun drawWord(word: String, yOffset: Double, alpha: Double) {
+
+        fun drawWord(
+            word: String,
+            yOffset: Double,
+            alpha: Double,
+        ) {
             val w = metrics.measure(word, fontSize, bold = true)
             b.text(
-                word, Vec2(center.x - w / 2.0, center.y + yOffset), fontSize,
-                Paint(color.scaleAlpha(alpha)), bold = true,
+                word,
+                Vec2(center.x - w / 2.0, center.y + yOffset),
+                fontSize,
+                Paint(color.scaleAlpha(alpha)),
+                bold = true,
             )
         }
         drawWord(s.current, -s.roll * lh, 1.0 - s.roll * 0.6)
@@ -636,12 +716,18 @@ class TextOnPathEngine(
     private val closed: Boolean = false,
     private val letterSpacing: Double = 0.0,
 ) {
-    init { require(path.size >= 2) { "path needs 2+ points" } }
+    init {
+        require(path.size >= 2) { "path needs 2+ points" }
+    }
+
     val pathLength: Double get() = PathMath.length(path, closed)
     private val widths = text.map { metrics.charWidth(it, fontSize, bold = true) + letterSpacing }
     val textLength: Double get() = widths.sum()
 
-    fun glyphsAt(offset: Double = 0.0, reveal: Double = 1.0): List<GlyphPlacement> {
+    fun glyphsAt(
+        offset: Double = 0.0,
+        reveal: Double = 1.0,
+    ): List<GlyphPlacement> {
         val visible = textLength * clamp01(reveal)
         var cursor = offset
         val out = ArrayList<GlyphPlacement>()
@@ -671,13 +757,22 @@ class TextOnPathEngine(
         return out
     }
 
-    fun frameAt(t: Double, offset: Double, reveal: Double = 1.0): MotionFrame {
+    fun frameAt(
+        t: Double,
+        offset: Double,
+        reveal: Double = 1.0,
+    ): MotionFrame {
         val b = FrameBuilder()
         for (g in glyphsAt(offset, reveal)) {
             b.text(
-                g.char.toString(), g.origin, g.fontSize,
+                g.char.toString(),
+                g.origin,
+                g.fontSize,
                 Paint(g.color.scaleAlpha(g.alpha)),
-                rotation = g.rotation, scaleX = g.scaleX, scaleY = g.scaleY, bold = true,
+                rotation = g.rotation,
+                scaleX = g.scaleX,
+                scaleY = g.scaleY,
+                bold = true,
             )
         }
         return b.build(t, "text-on-path")
@@ -691,11 +786,15 @@ class TextOnPathEngine(
             fontSize: Double,
             color: Rgba = Rgba.WHITE,
             metrics: TextMetrics = ApproxMetrics,
-        ): TextOnPathEngine = TextOnPathEngine(
-            text,
-            PathMath.circlePoints(center, radius, 128, start = -Math.PI / 2.0),
-            fontSize, color, metrics, closed = true,
-        )
+        ): TextOnPathEngine =
+            TextOnPathEngine(
+                text,
+                PathMath.circlePoints(center, radius, 128, start = -Math.PI / 2.0),
+                fontSize,
+                color,
+                metrics,
+                closed = true,
+            )
 
         fun bezier(
             text: String,
@@ -703,9 +802,14 @@ class TextOnPathEngine(
             fontSize: Double,
             color: Rgba = Rgba.WHITE,
             metrics: TextMetrics = ApproxMetrics,
-        ): TextOnPathEngine = TextOnPathEngine(
-            text, curve.sampleByArcLength(96), fontSize, color, metrics,
-        )
+        ): TextOnPathEngine =
+            TextOnPathEngine(
+                text,
+                curve.sampleByArcLength(96),
+                fontSize,
+                color,
+                metrics,
+            )
     }
 }
 
@@ -740,10 +844,15 @@ class TypewriterEngine(
     private val seed: Long = 7L,
     private val metrics: TextMetrics = ApproxMetrics,
 ) {
-    init { require(charsPerSecond > 0.0) { "cps > 0" } }
+    init {
+        require(charsPerSecond > 0.0) { "cps > 0" }
+    }
 
     /** Absolute time at which character [index] of line [line] appears. */
-    fun charTime(line: Int, index: Int): Double {
+    fun charTime(
+        line: Int,
+        index: Int,
+    ): Double {
         var t = 0.0
         for (l in 0 until line) {
             t += lineDuration(l) + linePauseSeconds
@@ -755,15 +864,19 @@ class TypewriterEngine(
         return t + local
     }
 
-    fun charDelay(line: Int, index: Int): Double {
+    fun charDelay(
+        line: Int,
+        index: Int,
+    ): Double {
         val base = 1.0 / charsPerSecond
         val jitter = 0.55 + hash01(seed, line.toLong(), index.toLong()) * 0.9
         val ch = lines.getOrNull(line)?.getOrNull(index)
-        val punctPause = when (ch) {
-            '.', ',', ';', ':' -> 2.2
-            ' ' -> 0.7
-            else -> 1.0
-        }
+        val punctPause =
+            when (ch) {
+                '.', ',', ';', ':' -> 2.2
+                ' ' -> 0.7
+                else -> 1.0
+            }
         return base * jitter * punctPause
     }
 
@@ -809,14 +922,15 @@ class TypewriterEngine(
     }
 
     /** Simple deterministic syntax tinting for code lines. */
-    fun tokenColor(token: String): Rgba = when {
-        token in KEYWORDS -> Rgba.fromHex("#FF7B72")
-        token.startsWith("\"") || token.startsWith("'") -> Rgba.fromHex("#A5D6FF")
-        token.all { it.isDigit() || it == '.' } && token.isNotEmpty() -> Rgba.fromHex("#79C0FF")
-        token.startsWith("//") -> Rgba.fromHex("#8B949E")
-        token.firstOrNull()?.isUpperCase() == true -> Rgba.fromHex("#FFA657")
-        else -> color
-    }
+    fun tokenColor(token: String): Rgba =
+        when {
+            token in KEYWORDS -> Rgba.fromHex("#FF7B72")
+            token.startsWith("\"") || token.startsWith("'") -> Rgba.fromHex("#A5D6FF")
+            token.all { it.isDigit() || it == '.' } && token.isNotEmpty() -> Rgba.fromHex("#79C0FF")
+            token.startsWith("//") -> Rgba.fromHex("#8B949E")
+            token.firstOrNull()?.isUpperCase() == true -> Rgba.fromHex("#FFA657")
+            else -> color
+        }
 
     fun frameAt(t: Double): MotionFrame {
         val state = stateAt(t)
@@ -841,8 +955,13 @@ class TypewriterEngine(
                         }
                     }
                     b.text(
-                        tok, Vec2(x, y), fontSize, Paint(tokenColor(tok)),
-                        scaleX = scale, scaleY = scale, monospace = true,
+                        tok,
+                        Vec2(x, y),
+                        fontSize,
+                        Paint(tokenColor(tok)),
+                        scaleX = scale,
+                        scaleY = scale,
+                        monospace = true,
                     )
                 }
                 x += metrics.measure(tok, fontSize, monospace = true)
@@ -850,8 +969,9 @@ class TypewriterEngine(
         }
         if (state.cursorVisible && lines.isNotEmpty()) {
             val cw = metrics.measure("M", fontSize, monospace = true)
-            val cx = origin.x + metrics.measure("$ ", fontSize, monospace = true) +
-                state.cursorColumn * cw
+            val cx =
+                origin.x + metrics.measure("$ ", fontSize, monospace = true) +
+                    state.cursorColumn * cw
             val cy = origin.y + state.cursorLine * lh
             b.rect(
                 Rect2(cx, cy - fontSize * 0.82, cw * 0.9, fontSize * 1.02),
@@ -862,12 +982,37 @@ class TypewriterEngine(
     }
 
     companion object {
-        val KEYWORDS = setOf(
-            "fun", "val", "var", "class", "object", "if", "else", "when", "for",
-            "while", "return", "import", "package", "data", "sealed", "interface",
-            "private", "public", "override", "suspend", "async", "await", "let",
-            "const", "function", "def", "print", "println",
-        )
+        val KEYWORDS =
+            setOf(
+                "fun",
+                "val",
+                "var",
+                "class",
+                "object",
+                "if",
+                "else",
+                "when",
+                "for",
+                "while",
+                "return",
+                "import",
+                "package",
+                "data",
+                "sealed",
+                "interface",
+                "private",
+                "public",
+                "override",
+                "suspend",
+                "async",
+                "await",
+                "let",
+                "const",
+                "function",
+                "def",
+                "print",
+                "println",
+            )
         val BRACES = setOf("{", "}", "(", ")", "[", "]")
     }
 }
@@ -912,21 +1057,24 @@ class KaraokeEngine(
         }
         if (current.isNotEmpty()) lines.add(current)
         val lh = metrics.lineHeight(fontSize)
-        val startY = box.top + max(0.0, (box.height - lines.size * lh) / 2.0) +
-            metrics.ascent(fontSize)
+        val startY =
+            box.top + max(0.0, (box.height - lines.size * lh) / 2.0) +
+                metrics.ascent(fontSize)
         val out = ArrayList<WordState>()
         lines.forEachIndexed { li, line ->
-            val lineW = line.sumOf { metrics.measure(it.word, fontSize, bold = true) } +
-                spaceW * max(0, line.size - 1)
+            val lineW =
+                line.sumOf { metrics.measure(it.word, fontSize, bold = true) } +
+                    spaceW * max(0, line.size - 1)
             var x = box.left + (box.width - lineW) / 2.0
             for (w in line) {
                 val ww = metrics.measure(w.word, fontSize, bold = true)
                 val fill = w.progressAt(t)
-                val pop = if (w.isActiveAt(t)) {
-                    1.0 + 0.14 * sin(fill * Math.PI)
-                } else {
-                    1.0
-                }
+                val pop =
+                    if (w.isActiveAt(t)) {
+                        1.0 + 0.14 * sin(fill * Math.PI)
+                    } else {
+                        1.0
+                    }
                 out.add(
                     WordState(
                         word = w,
@@ -947,18 +1095,31 @@ class KaraokeEngine(
         val b = FrameBuilder()
         for (s in statesAt(t)) {
             b.text(
-                s.word.word, s.origin, fontSize, Paint(baseColor),
-                scaleX = s.scale, scaleY = s.scale, bold = true,
+                s.word.word,
+                s.origin,
+                fontSize,
+                Paint(baseColor),
+                scaleX = s.scale,
+                scaleY = s.scale,
+                bold = true,
             )
             if (s.fill > 0.0) {
-                val clip = Rect2(
-                    s.origin.x - 2.0, s.origin.y - fontSize,
-                    (s.width + 4.0) * s.fill, fontSize * 1.5,
-                )
+                val clip =
+                    Rect2(
+                        s.origin.x - 2.0,
+                        s.origin.y - fontSize,
+                        (s.width + 4.0) * s.fill,
+                        fontSize * 1.5,
+                    )
                 b.clip(clip.corners())
                 b.text(
-                    s.word.word, s.origin, fontSize, Paint(highlightColor),
-                    scaleX = s.scale, scaleY = s.scale, bold = true,
+                    s.word.word,
+                    s.origin,
+                    fontSize,
+                    Paint(highlightColor),
+                    scaleX = s.scale,
+                    scaleY = s.scale,
+                    bold = true,
                 )
                 b.restore()
             }
@@ -979,54 +1140,63 @@ fun emphasisUnderline(
     if (p <= 0.0) return emptyList()
     val y = wordBox.bottom + 4.0
     return when (style) {
-        UnderlineStyle.SOLID -> listOf(
-            DrawCommand.Line(
-                Vec2(wordBox.left, y),
-                Vec2(wordBox.left + wordBox.width * p, y),
-                Paint(color, strokeWidth = 3.0, filled = false),
-            ),
-        )
+        UnderlineStyle.SOLID ->
+            listOf(
+                DrawCommand.Line(
+                    Vec2(wordBox.left, y),
+                    Vec2(wordBox.left + wordBox.width * p, y),
+                    Paint(color, strokeWidth = 3.0, filled = false),
+                ),
+            )
         UnderlineStyle.WAVY -> {
-            val pts = (0..40).map { i ->
-                val f = i / 40.0 * p
-                Vec2(
-                    wordBox.left + wordBox.width * f,
-                    y + sin(f * wordBox.width / 7.0) * 2.2,
-                )
-            }
+            val pts =
+                (0..40).map { i ->
+                    val f = i / 40.0 * p
+                    Vec2(
+                        wordBox.left + wordBox.width * f,
+                        y + sin(f * wordBox.width / 7.0) * 2.2,
+                    )
+                }
             listOf(DrawCommand.Polyline(pts, false, Paint(color, 2.4, filled = false)))
         }
-        UnderlineStyle.MARKER -> listOf(
-            DrawCommand.RectCmd(
-                Rect2(wordBox.left - 3.0, wordBox.top + wordBox.height * 0.45,
-                    (wordBox.width + 6.0) * p, wordBox.height * 0.62),
-                3.0,
-                Paint(color.scaleAlpha(0.38)),
-            ),
-        )
+        UnderlineStyle.MARKER ->
+            listOf(
+                DrawCommand.RectCmd(
+                    Rect2(
+                        wordBox.left - 3.0,
+                        wordBox.top + wordBox.height * 0.45,
+                        (wordBox.width + 6.0) * p,
+                        wordBox.height * 0.62,
+                    ),
+                    3.0,
+                    Paint(color.scaleAlpha(0.38)),
+                ),
+            )
         UnderlineStyle.HAND -> {
             val noise = Noise2D(seed)
-            val pts = (0..32).map { i ->
-                val f = i / 32.0 * p
-                Vec2(
-                    wordBox.left + wordBox.width * f,
-                    y + noise.value(f * 6.0, 0.0) * 1.6,
-                )
-            }
+            val pts =
+                (0..32).map { i ->
+                    val f = i / 32.0 * p
+                    Vec2(
+                        wordBox.left + wordBox.width * f,
+                        y + noise.value(f * 6.0, 0.0) * 1.6,
+                    )
+                }
             listOf(DrawCommand.Polyline(pts, false, Paint(color, 3.2, filled = false)))
         }
-        UnderlineStyle.DOUBLE -> listOf(
-            DrawCommand.Line(
-                Vec2(wordBox.left, y),
-                Vec2(wordBox.left + wordBox.width * p, y),
-                Paint(color, strokeWidth = 2.0, filled = false),
-            ),
-            DrawCommand.Line(
-                Vec2(wordBox.left, y + 5.0),
-                Vec2(wordBox.left + wordBox.width * p, y + 5.0),
-                Paint(color, strokeWidth = 2.0, filled = false),
-            ),
-        )
+        UnderlineStyle.DOUBLE ->
+            listOf(
+                DrawCommand.Line(
+                    Vec2(wordBox.left, y),
+                    Vec2(wordBox.left + wordBox.width * p, y),
+                    Paint(color, strokeWidth = 2.0, filled = false),
+                ),
+                DrawCommand.Line(
+                    Vec2(wordBox.left, y + 5.0),
+                    Vec2(wordBox.left + wordBox.width * p, y + 5.0),
+                    Paint(color, strokeWidth = 2.0, filled = false),
+                ),
+            )
     }
 }
 
@@ -1042,22 +1212,24 @@ class CounterEngine(
     private val suffix: String = "",
     private val easing: Easing = Easing.OUT_EXPO,
 ) {
-    fun valueAt(t: Double): Double =
-        lerp(from, to, easing.apply(windowProgress(t, 0.0, durationSeconds)))
+    fun valueAt(t: Double): Double = lerp(from, to, easing.apply(windowProgress(t, 0.0, durationSeconds)))
 
     fun textAt(t: Double): String {
         val v = valueAt(t)
         val factor = Math.pow(10.0, decimals.toDouble())
         val rounded = kotlin.math.round(v * factor) / factor
-        val body = if (decimals == 0) {
-            groupThousands(rounded.toLong())
-        } else {
-            val intPart = rounded.toLong()
-            val frac = abs(rounded - intPart)
-            val fracText = (kotlin.math.round(frac * factor).toLong())
-                .toString().padStart(decimals, '0')
-            groupThousands(intPart) + "." + fracText
-        }
+        val body =
+            if (decimals == 0) {
+                groupThousands(rounded.toLong())
+            } else {
+                val intPart = rounded.toLong()
+                val frac = abs(rounded - intPart)
+                val fracText =
+                    (kotlin.math.round(frac * factor).toLong())
+                        .toString()
+                        .padStart(decimals, '0')
+                groupThousands(intPart) + "." + fracText
+            }
         return prefix + body + suffix
     }
 
@@ -1089,15 +1261,17 @@ class HeadlineEngine(
     fun placementsAt(t: Double): List<WordPlacement> {
         val lines = TextLayout.wrap(text, box.width, fontSize, metrics)
         val lh = metrics.lineHeight(fontSize)
-        val startY = box.top + max(0.0, (box.height - lines.size * lh) / 2.0) +
-            metrics.ascent(fontSize)
+        val startY =
+            box.top + max(0.0, (box.height - lines.size * lh) / 2.0) +
+                metrics.ascent(fontSize)
         val out = ArrayList<WordPlacement>()
         var index = 0
         lines.forEachIndexed { li, line ->
             val ws = TextLayout.words(line)
             val spaceW = metrics.measure(" ", fontSize, bold = true)
-            val lineW = ws.sumOf { metrics.measure(it, fontSize, bold = true) } +
-                spaceW * max(0, ws.size - 1)
+            val lineW =
+                ws.sumOf { metrics.measure(it, fontSize, bold = true) } +
+                    spaceW * max(0, ws.size - 1)
             var x = box.left + (box.width - lineW) / 2.0
             for (w in ws) {
                 val ww = metrics.measure(w, fontSize, bold = true)
@@ -1105,16 +1279,19 @@ class HeadlineEngine(
                 val local = t - delay
                 val spring = SpringSpec(210.0, 0.62)
                 val scale = if (local < 0.0) 0.0 else spring.valueAt(local, 0.4, 1.0)
-                val drop = if (local < 0.0) {
-                    -fontSize * 0.9
-                } else {
-                    (1.0 - Easing.OUT_BOUNCE.apply(clamp01(local / 0.55))) * -fontSize * 0.9
-                }
-                val rot = hashSigned(seed, index.toLong()) * 0.10 *
-                    (1.0 - clamp01(local / 0.5))
-                val isAccent = accentWords.any {
-                    it.equals(w.trim('.', ',', '!', '?', ':'), true)
-                }
+                val drop =
+                    if (local < 0.0) {
+                        -fontSize * 0.9
+                    } else {
+                        (1.0 - Easing.OUT_BOUNCE.apply(clamp01(local / 0.55))) * -fontSize * 0.9
+                    }
+                val rot =
+                    hashSigned(seed, index.toLong()) * 0.10 *
+                        (1.0 - clamp01(local / 0.5))
+                val isAccent =
+                    accentWords.any {
+                        it.equals(w.trim('.', ',', '!', '?', ':'), true)
+                    }
                 out.add(
                     WordPlacement(
                         word = w,
@@ -1141,9 +1318,14 @@ class HeadlineEngine(
         for (p in placementsAt(t)) {
             if (p.alpha <= 0.01) continue
             b.text(
-                p.word, p.origin, p.fontSize,
+                p.word,
+                p.origin,
+                p.fontSize,
                 Paint(p.color.scaleAlpha(p.alpha)),
-                rotation = p.rotation, scaleX = p.scale, scaleY = p.scale, bold = true,
+                rotation = p.rotation,
+                scaleX = p.scale,
+                scaleY = p.scale,
+                bold = true,
             )
         }
         return b.build(t, "headline")

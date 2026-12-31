@@ -71,7 +71,11 @@ public class GenerationGate {
      * Publishes [value] if [generation] is current, running [sink] with it.
      * Returns true when the sink ran.
      */
-    public fun <T> publishIfCurrent(generation: Long, value: T, sink: (T) -> Unit): Boolean {
+    public fun <T> publishIfCurrent(
+        generation: Long,
+        value: T,
+        sink: (T) -> Unit,
+    ): Boolean {
         if (!tryPublish(generation)) return false
         sink(value)
         return true
@@ -100,7 +104,11 @@ public class GenerationGate {
  * token whose generation is older than the given one.
  */
 public class InFlightRegistry {
-    private class Entry(val generation: Long, val token: CancellationToken, val label: String)
+    private class Entry(
+        val generation: Long,
+        val token: CancellationToken,
+        val label: String,
+    )
 
     private val entries = ArrayList<Entry>()
     private var completed: Long = 0L
@@ -116,7 +124,10 @@ public class InFlightRegistry {
     public val cancelledCount: Long get() = cancelled
 
     /** Registers work; returns its token. */
-    public fun register(generation: Long, label: String): CancellationToken {
+    public fun register(
+        generation: Long,
+        label: String,
+    ): CancellationToken {
         val token = CancellationToken()
         entries.add(Entry(generation, token, label))
         return token
@@ -156,8 +167,7 @@ public class InFlightRegistry {
     }
 
     /** Labels of in-flight work for [generation], in registration order. */
-    public fun labelsFor(generation: Long): List<String> =
-        entries.filter { it.generation == generation }.map { it.label }
+    public fun labelsFor(generation: Long): List<String> = entries.filter { it.generation == generation }.map { it.label }
 
     /** Oldest in-flight generation, or null when idle. */
     public fun oldestGeneration(): Long? = entries.minOfOrNull { it.generation }
@@ -225,7 +235,9 @@ public class LatestWinsMailbox<T> {
  * has been stable for [quietNanos]. Time is injected by the caller so the
  * behavior is deterministic under test.
  */
-public class SettleDebouncer(public val quietNanos: Long) {
+public class SettleDebouncer(
+    public val quietNanos: Long,
+) {
     init {
         require(quietNanos >= 0L) { "quietNanos must be >= 0" }
     }
@@ -235,7 +247,10 @@ public class SettleDebouncer(public val quietNanos: Long) {
     private var settledFrame: Long = -1L
 
     /** Records a scrub move to [frame] at [nowNanos]. */
-    public fun onMove(frame: Long, nowNanos: Long) {
+    public fun onMove(
+        frame: Long,
+        nowNanos: Long,
+    ) {
         lastFrame = frame
         lastMoveNanos = nowNanos
     }
@@ -247,8 +262,7 @@ public class SettleDebouncer(public val quietNanos: Long) {
     }
 
     /** Frame awaiting settle, or null. */
-    public fun pendingFrame(): Long? =
-        if (lastFrame >= 0L && lastFrame != settledFrame) lastFrame else null
+    public fun pendingFrame(): Long? = if (lastFrame >= 0L && lastFrame != settledFrame) lastFrame else null
 
     /** Marks [frame] settled so it is not requested again. */
     public fun markSettled(frame: Long) {

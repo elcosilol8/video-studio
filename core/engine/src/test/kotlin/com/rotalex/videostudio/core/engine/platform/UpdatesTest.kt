@@ -2,12 +2,11 @@ package com.rotalex.videostudio.core.engine.platform
 
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
-import kotlin.math.abs
 
 class UpdatesTest {
-
     private val key = ByteArray(32) { 21 }
     private val now = 1_700_000_000_000L
+
     private fun manifest(
         version: String = "1.1.0",
         channel: UpdateChannel = UpdateChannel.STABLE,
@@ -22,15 +21,19 @@ class UpdatesTest {
         schemaVersion = 20,
         requiresRestart = true,
         mandatory = mandatory,
-        artifacts = listOf(
-            UpdateArtifact("linux", "x64", "https://example.com/app.tar.gz", 1000, "a".repeat(64)),
-            UpdateArtifact("android", "universal", "https://example.com/app.apk", 2000, "b".repeat(64)),
-        ),
+        artifacts =
+            listOf(
+                UpdateArtifact("linux", "x64", "https://example.com/app.tar.gz", 1000, "a".repeat(64)),
+                UpdateArtifact("android", "universal", "https://example.com/app.apk", 2000, "b".repeat(64)),
+            ),
         releaseNotes = "## Novedades\n- Algo",
         signatureHex = "",
     ).sign(key)
-    private fun prefs(channel: UpdateChannel = UpdateChannel.STABLE, prerelease: Boolean = false) =
-        UpdatePreferences(channel, prerelease, autoDownload = true, autoInstall = false, meteredConnection = false)
+
+    private fun prefs(
+        channel: UpdateChannel = UpdateChannel.STABLE,
+        prerelease: Boolean = false,
+    ) = UpdatePreferences(channel, prerelease, autoDownload = true, autoInstall = false, meteredConnection = false)
 
     @Test
     fun semVerParsingAndOrdering() {
@@ -102,9 +105,12 @@ class UpdatesTest {
     fun rolloutIsMonotonic() {
         var previous = emptySet<String>()
         for (percent in listOf(0.0, 1.0, 5.0, 25.0, 50.0, 100.0)) {
-            val included = (0 until 500).map { "install-$it" }.filter { install ->
-                decideUpdate(SemVer.parse("1.0.0"), manifest(rollout = percent), install, "linux", "x64", prefs(), key).shouldUpdate
-            }.toSet()
+            val included =
+                (0 until 500)
+                    .map { "install-$it" }
+                    .filter { install ->
+                        decideUpdate(SemVer.parse("1.0.0"), manifest(rollout = percent), install, "linux", "x64", prefs(), key).shouldUpdate
+                    }.toSet()
             assertTrue(included.containsAll(previous), "rollout $percent lost installs")
             previous = included
         }
@@ -113,11 +119,16 @@ class UpdatesTest {
 
     @Test
     fun mandatoryBypassesRollout() {
-        val decision = decideUpdate(
-            SemVer.parse("1.0.0"),
-            manifest(rollout = 0.0, mandatory = true),
-            "install-x", "linux", "x64", prefs(), key,
-        )
+        val decision =
+            decideUpdate(
+                SemVer.parse("1.0.0"),
+                manifest(rollout = 0.0, mandatory = true),
+                "install-x",
+                "linux",
+                "x64",
+                prefs(),
+                key,
+            )
         assertEquals(UpdateDecisionKind.MANDATORY_UPDATE, decision.kind)
         assertTrue(shouldAutoDownload(decision, prefs().copy(meteredConnection = true)))
     }
@@ -143,5 +154,4 @@ class UpdatesTest {
         assertEquals(100.0, schedule.percentAt(30))
         assertEquals(7, schedule.fullyRolledOutAtDay())
     }
-
 }

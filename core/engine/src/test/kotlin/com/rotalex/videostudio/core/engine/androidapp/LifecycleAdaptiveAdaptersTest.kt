@@ -6,11 +6,13 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class LifecycleRestoreTest {
-
     private fun appState(): AppState {
         var nav = Fixtures.navSignedIn()
-        nav = (nav.navigate(Destination.ProjectDetail(Fixtures.projectId))
-            as NavResult.Applied).state
+        nav =
+            (
+                nav.navigate(Destination.ProjectDetail(Fixtures.projectId))
+                    as NavResult.Applied
+            ).state
         return AppState(
             nav = nav,
             session = Fixtures.signedInState(),
@@ -20,19 +22,21 @@ class LifecycleRestoreTest {
 
     @Test
     fun `saved state codec round trips`() {
-        val saved = captureSavedState(
-            app = appState(),
-            editor = EditorSessionState(
-                projectId = Fixtures.projectId,
-                videoId = Fixtures.videoId,
-                playheadMs = 12_000,
-                selection = TimelineSelection(setOf("clip-1"), "clip-1"),
-                panel = EditorPanel.TEXT,
-            ),
-            projectListQuery = "launch",
-            projectListScrollIndex = 7,
-            nowMs = Fixtures.NOW,
-        )
+        val saved =
+            captureSavedState(
+                app = appState(),
+                editor =
+                    EditorSessionState(
+                        projectId = Fixtures.projectId,
+                        videoId = Fixtures.videoId,
+                        playheadMs = 12_000,
+                        selection = TimelineSelection(setOf("clip-1"), "clip-1"),
+                        panel = EditorPanel.TEXT,
+                    ),
+                projectListQuery = "launch",
+                projectListScrollIndex = 7,
+                nowMs = Fixtures.NOW,
+            )
         val decoded = SavedStateCodec.decode(SavedStateCodec.encode(saved))
         assertEquals(saved, decoded)
     }
@@ -40,12 +44,13 @@ class LifecycleRestoreTest {
     @Test
     fun `restore after process death returns to same screen`() {
         val saved = captureSavedState(appState(), null, "", 0, Fixtures.NOW)
-        val outcome = restoreSavedState(
-            SavedStateCodec.encode(saved),
-            Fixtures.NOW + 60_000,
-            Fixtures.signedInState(),
-            onboardingDone = true,
-        )
+        val outcome =
+            restoreSavedState(
+                SavedStateCodec.encode(saved),
+                Fixtures.NOW + 60_000,
+                Fixtures.signedInState(),
+                onboardingDone = true,
+            )
         assertTrue(outcome is RestoreOutcome.Restored)
         val restored = outcome as RestoreOutcome.Restored
         assertTrue(restored.nav.current is Destination.ProjectDetail)
@@ -54,12 +59,13 @@ class LifecycleRestoreTest {
     @Test
     fun `stale or corrupt saved state starts fresh`() {
         val saved = captureSavedState(appState(), null, "", 0, Fixtures.NOW)
-        val stale = restoreSavedState(
-            SavedStateCodec.encode(saved),
-            Fixtures.NOW + 48L * 3600 * 1000,
-            Fixtures.signedInState(),
-            onboardingDone = true,
-        )
+        val stale =
+            restoreSavedState(
+                SavedStateCodec.encode(saved),
+                Fixtures.NOW + 48L * 3600 * 1000,
+                Fixtures.signedInState(),
+                onboardingDone = true,
+            )
         assertTrue(stale is RestoreOutcome.FreshStart)
         assertTrue(
             restoreSavedState("garbage", Fixtures.NOW, Fixtures.signedInState(), true)
@@ -74,23 +80,25 @@ class LifecycleRestoreTest {
     @Test
     fun `signed out restore never lands on account screens`() {
         val saved = captureSavedState(appState(), null, "", 0, Fixtures.NOW)
-        val outcome = restoreSavedState(
-            SavedStateCodec.encode(saved),
-            Fixtures.NOW + 1_000,
-            SessionState.SignedOut,
-            onboardingDone = true,
-        ) as RestoreOutcome.Restored
+        val outcome =
+            restoreSavedState(
+                SavedStateCodec.encode(saved),
+                Fixtures.NOW + 1_000,
+                SessionState.SignedOut,
+                onboardingDone = true,
+            ) as RestoreOutcome.Restored
         assertTrue(outcome.nav.current is Destination.SignIn)
         assertFalse(outcome.nav.containsRoute("project"))
     }
 
     @Test
     fun `saved state trimming drops selection before navigation`() {
-        val huge = SavedAppState(
-            navEncoded = "x".repeat(1_000),
-            editorSelection = List(5_000) { "clip-$it-with-a-long-identifier" },
-            projectListQuery = "q".repeat(5_000),
-        )
+        val huge =
+            SavedAppState(
+                navEncoded = "x".repeat(1_000),
+                editorSelection = List(5_000) { "clip-$it-with-a-long-identifier" },
+                projectListQuery = "q".repeat(5_000),
+            )
         assertFalse(huge.fitsSavedStateLimit(limitBytes = 10_000))
         val trimmed = huge.trimmedToFit(limitBytes = 10_000)
         assertTrue(trimmed.editorSelection.isEmpty())
@@ -100,24 +108,33 @@ class LifecycleRestoreTest {
 
     @Test
     fun `lifecycle actions table`() {
-        val resumed = lifecycleActions(
-            AppLifecyclePhase.STARTED, AppLifecyclePhase.RESUMED,
-            editorDirty = false, previewPlaying = false,
-        )
+        val resumed =
+            lifecycleActions(
+                AppLifecyclePhase.STARTED,
+                AppLifecyclePhase.RESUMED,
+                editorDirty = false,
+                previewPlaying = false,
+            )
         assertTrue(resumed.contains(LifecycleAction.CheckTokenExpiry))
         assertTrue(resumed.contains(LifecycleAction.StartSyncIfNeeded))
 
-        val paused = lifecycleActions(
-            AppLifecyclePhase.RESUMED, AppLifecyclePhase.PAUSED,
-            editorDirty = true, previewPlaying = true,
-        )
+        val paused =
+            lifecycleActions(
+                AppLifecyclePhase.RESUMED,
+                AppLifecyclePhase.PAUSED,
+                editorDirty = true,
+                previewPlaying = true,
+            )
         assertTrue(paused.contains(LifecycleAction.PausePreview))
         assertTrue(paused.contains(LifecycleAction.FlushAutosave))
 
-        val stopped = lifecycleActions(
-            AppLifecyclePhase.PAUSED, AppLifecyclePhase.STOPPED,
-            editorDirty = false, previewPlaying = false,
-        )
+        val stopped =
+            lifecycleActions(
+                AppLifecyclePhase.PAUSED,
+                AppLifecyclePhase.STOPPED,
+                editorDirty = false,
+                previewPlaying = false,
+            )
         assertTrue(stopped.contains(LifecycleAction.CaptureSavedState))
     }
 
@@ -136,15 +153,18 @@ class LifecycleRestoreTest {
             coldStartRoute(true, Fixtures.signedInState(), null, Fixtures.NOW),
         )
         val saved = captureSavedState(appState(), null, "", 0, Fixtures.NOW)
-        val restored = coldStartRoute(
-            true, Fixtures.signedInState(), SavedStateCodec.encode(saved), Fixtures.NOW,
-        )
+        val restored =
+            coldStartRoute(
+                true,
+                Fixtures.signedInState(),
+                SavedStateCodec.encode(saved),
+                Fixtures.NOW,
+            )
         assertTrue(restored is ColdStartRoute.RestoredScreen)
     }
 }
 
 class AdaptiveLayoutTest {
-
     @Test
     fun `window size classes`() {
         assertEquals(WidthClass.COMPACT, WindowMetrics(400, 800).widthClass)
@@ -187,14 +207,16 @@ class AdaptiveLayoutTest {
         assertEquals(
             PaneLayout.SUPPORTING_PANE,
             paneLayoutFor(
-                tablet, flat,
+                tablet,
+                flat,
                 Destination.Editor(Fixtures.projectId, Fixtures.videoId),
             ),
         )
         assertEquals(
             PaneLayout.TABLETOP,
             paneLayoutFor(
-                phone, tabletop,
+                phone,
+                tabletop,
                 Destination.Editor(Fixtures.projectId, Fixtures.videoId),
             ),
         )
@@ -246,7 +268,6 @@ class AdaptiveLayoutTest {
 }
 
 class FeatureFlagsUpdateTest {
-
     @Test
     fun `flag defaults explicit values and rollout bucketing`() {
         val empty = RemoteConfig()
@@ -256,13 +277,15 @@ class FeatureFlagsUpdateTest {
         val explicit = RemoteConfig(values = mapOf("cloud_render" to "true"))
         assertTrue(explicit.isEnabled(Flags.CLOUD_RENDER, Fixtures.accountId))
 
-        val rolloutAll = RemoteConfig(
-            values = mapOf("cloud_render.rollout" to "100"),
-        )
+        val rolloutAll =
+            RemoteConfig(
+                values = mapOf("cloud_render.rollout" to "100"),
+            )
         assertTrue(rolloutAll.isEnabled(Flags.CLOUD_RENDER, Fixtures.accountId))
-        val rolloutNone = RemoteConfig(
-            values = mapOf("cloud_render.rollout" to "0"),
-        )
+        val rolloutNone =
+            RemoteConfig(
+                values = mapOf("cloud_render.rollout" to "0"),
+            )
         assertFalse(rolloutNone.isEnabled(Flags.CLOUD_RENDER, Fixtures.accountId))
 
         // Bucketing is stable for the same account.
@@ -307,21 +330,24 @@ class FeatureFlagsUpdateTest {
         assertEquals(3, shortcuts.size)
         assertTrue(shortcuts.any { it.shortLabel.contains("2") })
 
-        val widget = widgetState(
-            projects = listOf(Fixtures.project()),
-            renderQueue = RenderQueueState(jobs = listOf(Fixtures.job())),
-            nowMs = Fixtures.NOW,
-        )
+        val widget =
+            widgetState(
+                projects = listOf(Fixtures.project()),
+                renderQueue = RenderQueueState(jobs = listOf(Fixtures.job())),
+                nowMs = Fixtures.NOW,
+            )
         assertTrue(widget.headline.contains("Rendering"))
-        val idle = widgetState(
-            listOf(Fixtures.project()), RenderQueueState(), Fixtures.NOW,
-        )
+        val idle =
+            widgetState(
+                listOf(Fixtures.project()),
+                RenderQueueState(),
+                Fixtures.NOW,
+            )
         assertTrue(idle.headline.contains("Continue"))
     }
 }
 
 class LibraryAdaptersTest {
-
     @Test
     fun `fake work scheduler unique policies`() {
         val scheduler = FakeWorkScheduler()
@@ -348,11 +374,12 @@ class LibraryAdaptersTest {
             ok(HttpResponse(200, "{}")),
         )
         var refreshes = 0
-        val client = ApiClient(http, tokenStore, Fixtures.accountId) {
-            refreshes++
-            tokenStore.save(Fixtures.accountId, "new-token", "refresh-2")
-            ok("new-token")
-        }
+        val client =
+            ApiClient(http, tokenStore, Fixtures.accountId) {
+                refreshes++
+                tokenStore.save(Fixtures.accountId, "new-token", "refresh-2")
+                ok("new-token")
+            }
         val response = client.post("/sync/push", "[]", idempotencyKey = "op-1")
         assertTrue(response.isOk)
         assertEquals(1, refreshes)
@@ -383,13 +410,15 @@ class LibraryAdaptersTest {
             ),
         )
         val client = ApiClient(http, tokenStore, Fixtures.accountId) { ok("token") }
-        val verdicts = client.pushMutations(
-            listOf(
-                Fixtures.mutation(id = "op-1"),
-                Fixtures.mutation(id = "op-2", entityId = "prj-2"),
-                Fixtures.mutation(id = "op-3", entityId = "prj-3"),
-            ),
-        ).valueOrNull()!!
+        val verdicts =
+            client
+                .pushMutations(
+                    listOf(
+                        Fixtures.mutation(id = "op-1"),
+                        Fixtures.mutation(id = "op-2", entityId = "prj-2"),
+                        Fixtures.mutation(id = "op-3", entityId = "prj-3"),
+                    ),
+                ).valueOrNull()!!
         assertEquals(3, verdicts.size)
         assertTrue(verdicts[0] is PushVerdict.Acked)
         assertTrue(verdicts[1] is PushVerdict.Conflict)

@@ -14,7 +14,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class EnginePipelineTest {
-
     private fun pipeline(): Pair<EnginePipeline, InMemoryCasStore> {
         val store = InMemoryCasStore()
         val config = EngineConfig.default("2.0.0", cpuCores = 4, ramBytes = 8L * 1024 * 1024 * 1024)
@@ -26,17 +25,19 @@ class EnginePipelineTest {
         density: Density = Density.X1,
         frames: Long = 600,
     ): RenderRequest {
-        val template = EnginePipeline.template(
-            account = AccountId(account),
-            project = ProjectId("proyecto-1"),
-            density = density,
-            presetId = "preset-x",
-            presetVersion = 1,
-            paramsDigest = Hashing.sha256Hex("params"),
-            assetsDigest = Hashing.sha256Hex("assets"),
-            engineVersion = "2.0.0",
-            profile = EncodeProfile.H264_REEL,
-        ).valueOrNull()!!
+        val template =
+            EnginePipeline
+                .template(
+                    account = AccountId(account),
+                    project = ProjectId("proyecto-1"),
+                    density = density,
+                    presetId = "preset-x",
+                    presetVersion = 1,
+                    paramsDigest = Hashing.sha256Hex("params"),
+                    assetsDigest = Hashing.sha256Hex("assets"),
+                    engineVersion = "2.0.0",
+                    profile = EncodeProfile.H264_REEL,
+                ).valueOrNull()!!
         return RenderRequest(
             account = AccountId(account),
             project = ProjectId("proyecto-1"),
@@ -110,9 +111,13 @@ class EnginePipelineTest {
         val req = request(frames = 120)
         pipeline.storeChunk(req, FrameRange(0, 60), ByteArray(100), LogicalTime(0))
         pipeline.storeChunk(req, FrameRange(60, 120), ByteArray(100), LogicalTime(0))
-        val manifest = pipeline.registerManifest(
-            "m1", req, listOf(FrameRange(0, 60), FrameRange(60, 120)), LogicalTime(0),
-        )
+        val manifest =
+            pipeline.registerManifest(
+                "m1",
+                req,
+                listOf(FrameRange(0, 60), FrameRange(60, 120)),
+                LogicalTime(0),
+            )
         assertTrue(manifest.isOk)
         val report = pipeline.maybeCollectGarbage(LogicalTime(10_000_000), dryRun = false, force = true)
         assertEquals(0, report?.removedDigests?.size)
@@ -131,16 +136,17 @@ class EnginePipelineTest {
     @Test
     fun checkpointResumeLifecycle() {
         val templateDigest = Hashing.sha256Hex("template")
-        var checkpoint = Checkpoint(
-            jobLabel = "reel-1",
-            account = AccountId("cuenta-a"),
-            project = ProjectId("proyecto-1"),
-            templateDigest = templateDigest,
-            totalRange = FrameRange(0, 600),
-            completedChunks = emptyMap(),
-            createdAt = LogicalTime(0),
-            updatedAt = LogicalTime(0),
-        )
+        var checkpoint =
+            Checkpoint(
+                jobLabel = "reel-1",
+                account = AccountId("cuenta-a"),
+                project = ProjectId("proyecto-1"),
+                templateDigest = templateDigest,
+                totalRange = FrameRange(0, 600),
+                completedChunks = emptyMap(),
+                createdAt = LogicalTime(0),
+                updatedAt = LogicalTime(0),
+            )
         checkpoint = checkpoint.withChunk(Hashing.sha256Hex("c1"), FrameRange(0, 300), LogicalTime(1000))
         val encoded = checkpoint.encode()
         val decoded = Checkpoint.decode(encoded)
@@ -185,10 +191,17 @@ class EnginePipelineTest {
         assertFalse(layer.isVisibleAt(400))
         val scene = SceneSpec("s1", FrameRange(0, 300), listOf(layer))
         assertEquals(1, scene.visibleLayersAt(150).size)
-        val particles = ParticleSystem(
-            seed = 42, count = 100, originX = 540.0, originY = 960.0,
-            spread = 5.0, gravityPerFrame = 0.1, lifeFrames = 90, startFrame = 0,
-        )
+        val particles =
+            ParticleSystem(
+                seed = 42,
+                count = 100,
+                originX = 540.0,
+                originY = 960.0,
+                spread = 5.0,
+                gravityPerFrame = 0.1,
+                lifeFrames = 90,
+                startFrame = 0,
+            )
         val atFrame50a = particles.particlesAt(50)
         val atFrame50b = particles.particlesAt(50)
         assertEquals(atFrame50a, atFrame50b)

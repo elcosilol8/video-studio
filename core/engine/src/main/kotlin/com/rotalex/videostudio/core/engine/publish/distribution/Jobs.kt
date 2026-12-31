@@ -84,19 +84,24 @@ data class PublishJob(
     val lastErrorCode: String? = null,
 ) {
     val idempotencyKey: String
-        get() = idempotencyKey(
-            accountId = target.accountId,
-            platformId = target.platform.id,
-            videoId = videoId,
-            scheduledEpochSecond = scheduledEpochSecond,
-            captionDigest = textDigest(caption.text),
-        )
+        get() =
+            idempotencyKey(
+                accountId = target.accountId,
+                platformId = target.platform.id,
+                videoId = videoId,
+                scheduledEpochSecond = scheduledEpochSecond,
+                captionDigest = textDigest(caption.text),
+            )
 
     val isTerminal: Boolean
-        get() = state in setOf(
-            JobState.VERIFIED, JobState.FAILED_FINAL,
-            JobState.CANCELLED, JobState.REJECTED,
-        )
+        get() =
+            state in
+                setOf(
+                    JobState.VERIFIED,
+                    JobState.FAILED_FINAL,
+                    JobState.CANCELLED,
+                    JobState.REJECTED,
+                )
 
     val isAwaitingHuman: Boolean get() = state == JobState.PENDING_APPROVAL
 
@@ -117,38 +122,66 @@ data class PublishJob(
     }
 
     companion object {
-        val LEGAL_TRANSITIONS: Map<JobState, Set<JobState>> = mapOf(
-            JobState.DRAFT to setOf(
-                JobState.PENDING_APPROVAL, JobState.APPROVED, JobState.CANCELLED,
-            ),
-            JobState.PENDING_APPROVAL to setOf(
-                JobState.APPROVED, JobState.REJECTED, JobState.CANCELLED, JobState.DRAFT,
-            ),
-            JobState.APPROVED to setOf(
-                JobState.SCHEDULED, JobState.UPLOADING, JobState.CANCELLED, JobState.DRAFT,
-            ),
-            JobState.SCHEDULED to setOf(
-                JobState.UPLOADING, JobState.CANCELLED, JobState.DRAFT,
-            ),
-            JobState.UPLOADING to setOf(
-                JobState.PROCESSING, JobState.PUBLISHED,
-                JobState.FAILED_RETRYABLE, JobState.FAILED_FINAL,
-            ),
-            JobState.PROCESSING to setOf(
-                JobState.PUBLISHED, JobState.FAILED_RETRYABLE, JobState.FAILED_FINAL,
-            ),
-            JobState.PUBLISHED to setOf(JobState.VERIFYING, JobState.VERIFIED),
-            JobState.VERIFYING to setOf(
-                JobState.VERIFIED, JobState.FAILED_RETRYABLE, JobState.FAILED_FINAL,
-            ),
-            JobState.FAILED_RETRYABLE to setOf(
-                JobState.SCHEDULED, JobState.UPLOADING, JobState.CANCELLED, JobState.FAILED_FINAL,
-            ),
-            JobState.FAILED_FINAL to setOf(JobState.DRAFT),
-            JobState.VERIFIED to emptySet(),
-            JobState.CANCELLED to setOf(JobState.DRAFT),
-            JobState.REJECTED to setOf(JobState.DRAFT),
-        )
+        val LEGAL_TRANSITIONS: Map<JobState, Set<JobState>> =
+            mapOf(
+                JobState.DRAFT to
+                    setOf(
+                        JobState.PENDING_APPROVAL,
+                        JobState.APPROVED,
+                        JobState.CANCELLED,
+                    ),
+                JobState.PENDING_APPROVAL to
+                    setOf(
+                        JobState.APPROVED,
+                        JobState.REJECTED,
+                        JobState.CANCELLED,
+                        JobState.DRAFT,
+                    ),
+                JobState.APPROVED to
+                    setOf(
+                        JobState.SCHEDULED,
+                        JobState.UPLOADING,
+                        JobState.CANCELLED,
+                        JobState.DRAFT,
+                    ),
+                JobState.SCHEDULED to
+                    setOf(
+                        JobState.UPLOADING,
+                        JobState.CANCELLED,
+                        JobState.DRAFT,
+                    ),
+                JobState.UPLOADING to
+                    setOf(
+                        JobState.PROCESSING,
+                        JobState.PUBLISHED,
+                        JobState.FAILED_RETRYABLE,
+                        JobState.FAILED_FINAL,
+                    ),
+                JobState.PROCESSING to
+                    setOf(
+                        JobState.PUBLISHED,
+                        JobState.FAILED_RETRYABLE,
+                        JobState.FAILED_FINAL,
+                    ),
+                JobState.PUBLISHED to setOf(JobState.VERIFYING, JobState.VERIFIED),
+                JobState.VERIFYING to
+                    setOf(
+                        JobState.VERIFIED,
+                        JobState.FAILED_RETRYABLE,
+                        JobState.FAILED_FINAL,
+                    ),
+                JobState.FAILED_RETRYABLE to
+                    setOf(
+                        JobState.SCHEDULED,
+                        JobState.UPLOADING,
+                        JobState.CANCELLED,
+                        JobState.FAILED_FINAL,
+                    ),
+                JobState.FAILED_FINAL to setOf(JobState.DRAFT),
+                JobState.VERIFIED to emptySet(),
+                JobState.CANCELLED to setOf(JobState.DRAFT),
+                JobState.REJECTED to setOf(JobState.DRAFT),
+            )
     }
 }
 
@@ -183,16 +216,20 @@ object ApprovalGate {
         return when (job.approvalMode) {
             ApprovalMode.PER_POST, ApprovalMode.PER_BATCH ->
                 job.transition(JobState.PENDING_APPROVAL, atEpochSecond, actorId, "awaiting approval")
-            ApprovalMode.AUTO_IF_GATES_PASS -> if (gates.allPassed) {
-                job.copy(
-                    approval = ApprovalRecord("system:auto", atEpochSecond, approved = true, note = "gates passed"),
-                ).transition(JobState.APPROVED, atEpochSecond, "system:auto", "auto-approved: gates passed")
-            } else {
-                job.transition(
-                    JobState.PENDING_APPROVAL, atEpochSecond, actorId,
-                    "gates failed: " + gates.failures.joinToString { it.gate },
-                )
-            }
+            ApprovalMode.AUTO_IF_GATES_PASS ->
+                if (gates.allPassed) {
+                    job
+                        .copy(
+                            approval = ApprovalRecord("system:auto", atEpochSecond, approved = true, note = "gates passed"),
+                        ).transition(JobState.APPROVED, atEpochSecond, "system:auto", "auto-approved: gates passed")
+                } else {
+                    job.transition(
+                        JobState.PENDING_APPROVAL,
+                        atEpochSecond,
+                        actorId,
+                        "gates failed: " + gates.failures.joinToString { it.gate },
+                    )
+                }
         }
     }
 
@@ -209,9 +246,10 @@ object ApprovalGate {
         if (job.approvalMode == ApprovalMode.PER_BATCH) {
             require(batchId != null) { "per-batch approval needs a batch id" }
         }
-        return job.copy(
-            approval = ApprovalRecord(approverId, atEpochSecond, approved = true, note = note, batchId = batchId),
-        ).transition(JobState.APPROVED, atEpochSecond, approverId, note.ifBlank { "approved" })
+        return job
+            .copy(
+                approval = ApprovalRecord(approverId, atEpochSecond, approved = true, note = note, batchId = batchId),
+            ).transition(JobState.APPROVED, atEpochSecond, approverId, note.ifBlank { "approved" })
     }
 
     fun reject(
@@ -224,9 +262,10 @@ object ApprovalGate {
             "only pending jobs can be rejected, job ${job.id} is ${job.state}"
         }
         require(reason.isNotBlank()) { "a rejection needs a reason the creator can act on" }
-        return job.copy(
-            approval = ApprovalRecord(approverId, atEpochSecond, approved = false, note = reason),
-        ).transition(JobState.REJECTED, atEpochSecond, approverId, reason)
+        return job
+            .copy(
+                approval = ApprovalRecord(approverId, atEpochSecond, approved = false, note = reason),
+            ).transition(JobState.REJECTED, atEpochSecond, approverId, reason)
     }
 
     /** Approves a whole batch atomically: all pending or none change. */
@@ -265,7 +304,10 @@ data class RetryPolicy(
         require(jitterRatio in 0.0..1.0) { "jitterRatio out of range" }
     }
 
-    fun delaySeconds(jobId: String, attempt: Int): Long {
+    fun delaySeconds(
+        jobId: String,
+        attempt: Int,
+    ): Long {
         require(attempt >= 1) { "attempt numbering starts at 1" }
         val exponential = baseDelaySeconds * Math.pow(multiplier, (attempt - 1).toDouble())
         val capped = minOf(exponential, maxDelaySeconds.toDouble())
@@ -274,11 +316,16 @@ data class RetryPolicy(
         return maxOf(1L, (capped + jitter).toLong())
     }
 
-    fun nextAttemptEpoch(jobId: String, attempt: Int, failedAtEpochSecond: Long): Long =
-        failedAtEpochSecond + delaySeconds(jobId, attempt)
+    fun nextAttemptEpoch(
+        jobId: String,
+        attempt: Int,
+        failedAtEpochSecond: Long,
+    ): Long = failedAtEpochSecond + delaySeconds(jobId, attempt)
 
-    fun shouldRetry(attemptsSoFar: Int, retryable: Boolean): Boolean =
-        retryable && attemptsSoFar < maxAttempts
+    fun shouldRetry(
+        attemptsSoFar: Int,
+        retryable: Boolean,
+    ): Boolean = retryable && attemptsSoFar < maxAttempts
 }
 
 /**
@@ -312,7 +359,10 @@ class TokenBucket(
         return tokens
     }
 
-    fun tryAcquire(nowEpochSecond: Long, cost: Double = 1.0): Boolean {
+    fun tryAcquire(
+        nowEpochSecond: Long,
+        cost: Double = 1.0,
+    ): Boolean {
         require(cost > 0) { "cost must be positive" }
         refill(nowEpochSecond)
         if (tokens < cost) return false
@@ -321,7 +371,10 @@ class TokenBucket(
     }
 
     /** Seconds until [cost] tokens are available; 0 when already available. */
-    fun secondsUntilAvailable(nowEpochSecond: Long, cost: Double = 1.0): Long {
+    fun secondsUntilAvailable(
+        nowEpochSecond: Long,
+        cost: Double = 1.0,
+    ): Long {
         refill(nowEpochSecond)
         if (tokens >= cost) return 0
         return kotlin.math.ceil((cost - tokens) / refillPerSecond).toLong()
@@ -381,12 +434,16 @@ data class ReleasePlan(
 
     /** Jobs that may start now given the policy and current states. */
     fun startableJobs(nowEpochSecond: Long): List<PublishJob> {
-        val due = jobs.filter {
-            (it.state == JobState.APPROVED || it.state == JobState.SCHEDULED ||
-                it.state == JobState.FAILED_RETRYABLE) &&
-                it.scheduledEpochSecond <= nowEpochSecond &&
-                (it.nextAttemptEpochSecond == null || it.nextAttemptEpochSecond <= nowEpochSecond)
-        }
+        val due =
+            jobs.filter {
+                (
+                    it.state == JobState.APPROVED ||
+                        it.state == JobState.SCHEDULED ||
+                        it.state == JobState.FAILED_RETRYABLE
+                ) &&
+                    it.scheduledEpochSecond <= nowEpochSecond &&
+                    (it.nextAttemptEpochSecond == null || it.nextAttemptEpochSecond <= nowEpochSecond)
+            }
         return when (policy) {
             FanoutPolicy.ALL_OR_NOTHING, FanoutPolicy.BEST_EFFORT -> due
             FanoutPolicy.PRIMARY_FIRST -> {
@@ -414,10 +471,12 @@ data class ReleasePlan(
         return when {
             succeeded.size == total -> "published on all $total platform(s)"
             failed.size == total -> "failed on all $total platform(s)"
-            isComplete -> "partial: ${succeeded.size}/$total published, " +
-                "${failed.size} failed (${failed.joinToString { it.target.platform.id }})"
-            else -> "in progress: ${succeeded.size}/$total published, " +
-                "${jobs.count { !it.isTerminal }} pending"
+            isComplete ->
+                "partial: ${succeeded.size}/$total published, " +
+                    "${failed.size} failed (${failed.joinToString { it.target.platform.id }})"
+            else ->
+                "in progress: ${succeeded.size}/$total published, " +
+                    "${jobs.count { !it.isTerminal }} pending"
         }
     }
 }
@@ -445,17 +504,19 @@ object FanoutPlanner {
         val jobs = mutableListOf<PublishJob>()
         for (target in targets) {
             if (!seen.add(target.accountId to target.platform)) continue
-            val caption = captions[target.platform]
-                ?: throw IllegalArgumentException("no adapted caption for ${target.platform}")
-            jobs += PublishJob(
-                id = "$releaseId-${target.platform.id}",
-                videoId = videoId,
-                target = target,
-                caption = caption,
-                scheduledEpochSecond = scheduledEpochSecond + jobs.size * staggerSeconds,
-                approvalMode = approvalMode,
-                coverAssetId = coverAssetId,
-            )
+            val caption =
+                captions[target.platform]
+                    ?: throw IllegalArgumentException("no adapted caption for ${target.platform}")
+            jobs +=
+                PublishJob(
+                    id = "$releaseId-${target.platform.id}",
+                    videoId = videoId,
+                    target = target,
+                    caption = caption,
+                    scheduledEpochSecond = scheduledEpochSecond + jobs.size * staggerSeconds,
+                    approvalMode = approvalMode,
+                    coverAssetId = coverAssetId,
+                )
         }
         return ReleasePlan(releaseId, videoId, jobs, policy, primaryPlatform)
     }
@@ -463,7 +524,8 @@ object FanoutPlanner {
     /** Deduplicates a job list by idempotency key, keeping the earliest. */
     fun deduplicate(jobs: List<PublishJob>): List<PublishJob> {
         val seen = mutableSetOf<String>()
-        return jobs.sortedBy { it.scheduledEpochSecond }
+        return jobs
+            .sortedBy { it.scheduledEpochSecond }
             .filter { seen.add(it.idempotencyKey) }
     }
 }
@@ -498,49 +560,58 @@ data class VerificationReport(
  * is triggered immediately instead of discovered days later.
  */
 object PostPublishVerifier {
-    fun verify(job: PublishJob, snapshot: RemotePostSnapshot): VerificationReport {
+    fun verify(
+        job: PublishJob,
+        snapshot: RemotePostSnapshot,
+    ): VerificationReport {
         val findings = mutableListOf<VerificationFinding>()
         val remoteCaption = snapshot.captionText
         when {
-            remoteCaption == null || remoteCaption.isBlank() -> findings += VerificationFinding(
-                code = "verify.caption.missing",
-                message = "published post has no caption",
-                fixable = true,
-            )
-            normalise(remoteCaption) != normalise(job.caption.text) -> findings += VerificationFinding(
-                code = "verify.caption.mismatch",
-                message = "published caption differs from the approved caption",
-                fixable = true,
-            )
+            remoteCaption == null || remoteCaption.isBlank() ->
+                findings +=
+                    VerificationFinding(
+                        code = "verify.caption.missing",
+                        message = "published post has no caption",
+                        fixable = true,
+                    )
+            normalise(remoteCaption) != normalise(job.caption.text) ->
+                findings +=
+                    VerificationFinding(
+                        code = "verify.caption.mismatch",
+                        message = "published caption differs from the approved caption",
+                        fixable = true,
+                    )
         }
         if (job.coverAssetId != null && !snapshot.coverPresent) {
-            findings += VerificationFinding(
-                code = "verify.cover.missing",
-                message = "custom cover is not present on the published post",
-                fixable = false,
-            )
+            findings +=
+                VerificationFinding(
+                    code = "verify.cover.missing",
+                    message = "custom cover is not present on the published post",
+                    fixable = false,
+                )
         }
         if (snapshot.visibility.equals("private", ignoreCase = true)) {
-            findings += VerificationFinding(
-                code = "verify.visibility.private",
-                message = "post is private; expected public",
-                fixable = true,
-            )
+            findings +=
+                VerificationFinding(
+                    code = "verify.visibility.private",
+                    message = "post is private; expected public",
+                    fixable = true,
+                )
         }
         val publishedAt = snapshot.publishedEpochSecond
         if (publishedAt != null && kotlin.math.abs(publishedAt - job.scheduledEpochSecond) > 3600) {
-            findings += VerificationFinding(
-                code = "verify.timing.drift",
-                message = "published ${publishedAt - job.scheduledEpochSecond}s from the scheduled instant",
-                fixable = false,
-            )
+            findings +=
+                VerificationFinding(
+                    code = "verify.timing.drift",
+                    message = "published ${publishedAt - job.scheduledEpochSecond}s from the scheduled instant",
+                    fixable = false,
+                )
         }
         return VerificationReport(job.id, findings)
     }
 
     /** Whitespace-insensitive comparison: platforms reflow captions. */
-    fun normalise(text: String): String =
-        text.trim().replace(Regex("\\s+"), " ")
+    fun normalise(text: String): String = text.trim().replace(Regex("\\s+"), " ")
 }
 
 /** Append-only audit trail for every publish decision. */
@@ -569,7 +640,10 @@ class AuditLog {
         return entry
     }
 
-    fun recordTransition(job: PublishJob, transition: StateTransition): AuditEntry =
+    fun recordTransition(
+        job: PublishJob,
+        transition: StateTransition,
+    ): AuditEntry =
         record(
             atEpochSecond = transition.atEpochSecond,
             actorId = transition.actorId,
@@ -584,13 +658,16 @@ class AuditLog {
 
     fun byActor(actorId: String): List<AuditEntry> = entries.filter { it.actorId == actorId }
 
-    fun inWindow(startEpochSecond: Long, endEpochSecond: Long): List<AuditEntry> =
-        entries.filter { it.atEpochSecond in startEpochSecond until endEpochSecond }
+    fun inWindow(
+        startEpochSecond: Long,
+        endEpochSecond: Long,
+    ): List<AuditEntry> = entries.filter { it.atEpochSecond in startEpochSecond until endEpochSecond }
 
     /** One line per entry, stable format for diffing and grepping. */
-    fun render(): String = entries.joinToString("\n") { entry ->
-        "#${entry.sequence} ${entry.atEpochSecond} ${entry.actorId} ${entry.action}" +
-            (entry.jobId?.let { " job=$it" } ?: "") +
-            if (entry.detail.isNotBlank()) " ${entry.detail}" else ""
-    }
+    fun render(): String =
+        entries.joinToString("\n") { entry ->
+            "#${entry.sequence} ${entry.atEpochSecond} ${entry.actorId} ${entry.action}" +
+                (entry.jobId?.let { " job=$it" } ?: "") +
+                if (entry.detail.isNotBlank()) " ${entry.detail}" else ""
+        }
 }

@@ -37,8 +37,11 @@ object LayerCompositor {
         options: ComposeOptions = ComposeOptions(),
     ): PixelBuffer {
         val canvas = PixelBuffer.filled(scene.width, scene.height, scene.background)
-        val matteSources = SceneGraph.flatten(scene)
-            .mapNotNull { it.layer.matte?.sourceLayerId }.toSet()
+        val matteSources =
+            SceneGraph
+                .flatten(scene)
+                .mapNotNull { it.layer.matte?.sourceLayerId }
+                .toSet()
         for (layer in scene.layers) {
             if (!layer.isRenderableAt(frame)) continue
             if (layer.id in matteSources && isMatteSourcePosition(scene, layer.id)) continue
@@ -47,7 +50,10 @@ object LayerCompositor {
         return canvas
     }
 
-    private fun isMatteSourcePosition(scene: Scene, id: LayerId): Boolean {
+    private fun isMatteSourcePosition(
+        scene: Scene,
+        id: LayerId,
+    ): Boolean {
         val index = scene.layers.indexOfFirst { it.id == id }
         if (index <= 0) return false
         return scene.layers[index - 1].matte?.sourceLayerId == id
@@ -66,8 +72,10 @@ object LayerCompositor {
             applyAdjustment(canvas, layer)
             return
         }
-        val needsOffscreen = layer.activeEffects().any { it.kind != EffectKind.DropShadow } ||
-            layer.matte != null || layer.masks.isNotEmpty()
+        val needsOffscreen =
+            layer.activeEffects().any { it.kind != EffectKind.DropShadow } ||
+                layer.matte != null ||
+                layer.masks.isNotEmpty()
         if (!needsOffscreen) {
             // Fast path: compose subtree (opacity/blend handled by alpha layer).
             val list = SceneComposer.composeSubtree(layer, frame, resolver, options)
@@ -77,15 +85,20 @@ object LayerCompositor {
         }
         // Offscreen path: render without opacity/blend (applied at composite),
         // then masks -> matte -> effects -> composite, canonical order.
-        val stripped = layer.copy(
-            opacity = 1.0, blendMode = BlendMode.Normal,
-            masks = emptyList(), matte = null,
-            effects = layer.effects.filter { it.kind == EffectKind.DropShadow },
-        )
-        var buffer = rasterizer.rasterize(
-            SceneComposer.composeSubtree(stripped, frame, resolver, options),
-            scene.width, scene.height,
-        )
+        val stripped =
+            layer.copy(
+                opacity = 1.0,
+                blendMode = BlendMode.Normal,
+                masks = emptyList(),
+                matte = null,
+                effects = layer.effects.filter { it.kind == EffectKind.DropShadow },
+            )
+        var buffer =
+            rasterizer.rasterize(
+                SceneComposer.composeSubtree(stripped, frame, resolver, options),
+                scene.width,
+                scene.height,
+            )
         for (mask in layer.masks) {
             buffer = applyMask(buffer, mask, layer, scene, rasterizer)
         }
@@ -93,13 +106,17 @@ object LayerCompositor {
         if (matte != null) {
             val source = SceneGraph.find(scene, matte.sourceLayerId)
             if (source != null) {
-                val matteBuffer = rasterizer.rasterize(
-                    SceneComposer.composeSubtree(
-                        source.copy(opacity = 1.0, blendMode = BlendMode.Normal),
-                        frame, resolver, options,
-                    ),
-                    scene.width, scene.height,
-                )
+                val matteBuffer =
+                    rasterizer.rasterize(
+                        SceneComposer.composeSubtree(
+                            source.copy(opacity = 1.0, blendMode = BlendMode.Normal),
+                            frame,
+                            resolver,
+                            options,
+                        ),
+                        scene.width,
+                        scene.height,
+                    )
                 buffer = applyTrackMatte(buffer, matteBuffer, matte.type)
             }
         }
@@ -128,66 +145,97 @@ object LayerCompositor {
                 val src = ArgbColor(layer.pixels[y * layer.width + x])
                 if (src.isTransparent() && blendMode == BlendMode.Normal) continue
                 val index = ty * backdrop.width + tx
-                backdrop.pixels[index] = BlendMath.compositePacked(
-                    blendMode, src, backdrop.pixels[index], opacity,
-                )
+                backdrop.pixels[index] =
+                    BlendMath.compositePacked(
+                        blendMode,
+                        src,
+                        backdrop.pixels[index],
+                        opacity,
+                    )
             }
         }
     }
 
     /** Applies one layer effect to a buffer, returning the result. */
-    fun applyEffect(buffer: PixelBuffer, effect: EffectInstance): PixelBuffer =
+    fun applyEffect(
+        buffer: PixelBuffer,
+        effect: EffectInstance,
+    ): PixelBuffer =
         when (effect.kind) {
-            EffectKind.Blur -> BufferEffects.gaussianBlur(
-                buffer, effect.param("radius", 8.0) / 2.0,
-            )
-            EffectKind.Sharpen -> BufferEffects.sharpen(buffer, effect.param("amount", 1.0))
-            EffectKind.Glow -> BufferEffects.glow(
-                buffer, effect.param("radius", 16.0), effect.param("strength", 0.6),
-            )
-            EffectKind.Outline -> BufferEffects.outline(
-                buffer,
-                effect.param("radius", 3.0).roundToInt().coerceAtLeast(1),
-                ArgbColor.BLACK,
-            )
-            EffectKind.Saturation -> BufferEffects.saturation(
-                buffer, effect.param("amount", 1.0),
-            )
-            EffectKind.BrightnessContrast -> BufferEffects.brightnessContrast(
-                buffer, effect.param("brightness", 0.0), effect.param("contrast", 1.0),
-            )
-            EffectKind.ColorAdjust -> BufferEffects.colorMatrix(
-                buffer,
-                ColorMatrix.saturation(effect.param("saturation", 1.0)) *
-                    ColorMatrix.brightnessContrast(
-                        effect.param("brightness", 0.0), effect.param("contrast", 1.0),
-                    ),
-            )
-            EffectKind.HueRotate -> BufferEffects.colorMatrix(
-                buffer, ColorMatrix.hueRotate(effect.param("degrees", 0.0)),
-            )
-            EffectKind.Vignette -> BufferEffects.vignette(
-                buffer, effect.param("strength", 0.5),
-            )
-            EffectKind.Posterize -> BufferEffects.posterize(
-                buffer, effect.param("levels", 6.0).roundToInt().coerceAtLeast(2),
-            )
-            EffectKind.Pixelate -> BufferEffects.pixelate(
-                buffer, effect.param("blockSize", 8.0).roundToInt().coerceAtLeast(1),
-            )
-            EffectKind.Noise -> BufferEffects.noise(
-                buffer, effect.param("amount", 0.15),
-                effect.param("seed", 42.0).toLong(),
-            )
-            EffectKind.DropShadow -> {
-                val shadow = BufferEffects.dropShadow(
+            EffectKind.Blur ->
+                BufferEffects.gaussianBlur(
                     buffer,
-                    Shadow(
-                        Vec2(effect.param("offsetX", 0.0), effect.param("offsetY", 6.0)),
-                        effect.param("blur", 12.0),
-                        ArgbColor.BLACK.withAlphaFactor(effect.param("alpha", 0.35)),
-                    ),
+                    effect.param("radius", 8.0) / 2.0,
                 )
+            EffectKind.Sharpen -> BufferEffects.sharpen(buffer, effect.param("amount", 1.0))
+            EffectKind.Glow ->
+                BufferEffects.glow(
+                    buffer,
+                    effect.param("radius", 16.0),
+                    effect.param("strength", 0.6),
+                )
+            EffectKind.Outline ->
+                BufferEffects.outline(
+                    buffer,
+                    effect.param("radius", 3.0).roundToInt().coerceAtLeast(1),
+                    ArgbColor.BLACK,
+                )
+            EffectKind.Saturation ->
+                BufferEffects.saturation(
+                    buffer,
+                    effect.param("amount", 1.0),
+                )
+            EffectKind.BrightnessContrast ->
+                BufferEffects.brightnessContrast(
+                    buffer,
+                    effect.param("brightness", 0.0),
+                    effect.param("contrast", 1.0),
+                )
+            EffectKind.ColorAdjust ->
+                BufferEffects.colorMatrix(
+                    buffer,
+                    ColorMatrix.saturation(effect.param("saturation", 1.0)) *
+                        ColorMatrix.brightnessContrast(
+                            effect.param("brightness", 0.0),
+                            effect.param("contrast", 1.0),
+                        ),
+                )
+            EffectKind.HueRotate ->
+                BufferEffects.colorMatrix(
+                    buffer,
+                    ColorMatrix.hueRotate(effect.param("degrees", 0.0)),
+                )
+            EffectKind.Vignette ->
+                BufferEffects.vignette(
+                    buffer,
+                    effect.param("strength", 0.5),
+                )
+            EffectKind.Posterize ->
+                BufferEffects.posterize(
+                    buffer,
+                    effect.param("levels", 6.0).roundToInt().coerceAtLeast(2),
+                )
+            EffectKind.Pixelate ->
+                BufferEffects.pixelate(
+                    buffer,
+                    effect.param("blockSize", 8.0).roundToInt().coerceAtLeast(1),
+                )
+            EffectKind.Noise ->
+                BufferEffects.noise(
+                    buffer,
+                    effect.param("amount", 0.15),
+                    effect.param("seed", 42.0).toLong(),
+                )
+            EffectKind.DropShadow -> {
+                val shadow =
+                    BufferEffects.dropShadow(
+                        buffer,
+                        Shadow(
+                            Vec2(effect.param("offsetX", 0.0), effect.param("offsetY", 6.0)),
+                            effect.param("blur", 12.0),
+                            ArgbColor.BLACK.withAlphaFactor(effect.param("alpha", 0.35)),
+                        ),
+                    )
                 val spread = (shadow.width - buffer.width) / 2
                 val out = PixelBuffer(buffer.width, buffer.height)
                 compositeOver(out, shadow, BlendMode.Normal, 1.0, -spread, -spread)
@@ -197,7 +245,10 @@ object LayerCompositor {
         }
 
     /** Applies adjustment-layer effects to the backdrop in place. */
-    fun applyAdjustment(canvas: PixelBuffer, layer: Layer) {
+    fun applyAdjustment(
+        canvas: PixelBuffer,
+        layer: Layer,
+    ) {
         var current = canvas
         for (effect in layer.activeEffects()) {
             current = applyEffect(current, effect)
@@ -219,20 +270,23 @@ object LayerCompositor {
         rasterizer: Rasterizer = SoftwareRasterizer(2),
     ): PixelBuffer {
         val world = SceneComposer.worldTransform(scene, layer.id) ?: layer.transform
-        val maskList = DisplayList(
-            listOf(
-                DrawOp.SetTransform(world),
-                DrawOp.FillPath(mask.path, Paint.fill(ArgbColor.WHITE)),
-            ),
-        )
+        val maskList =
+            DisplayList(
+                listOf(
+                    DrawOp.SetTransform(world),
+                    DrawOp.FillPath(mask.path, Paint.fill(ArgbColor.WHITE)),
+                ),
+            )
         val maskBuffer = rasterizer.rasterize(maskList, buffer.width, buffer.height)
         var alphaMask = AlphaMask.fromBuffer(maskBuffer)
         if (mask.feather > 0.0) {
             val blurred = BufferEffects.gaussianBlur(maskBuffer, mask.feather / 2.0)
             alphaMask = AlphaMask.fromBuffer(blurred)
         }
-        val invert = mask.inverted || mask.mode == MaskMode.Subtract ||
-            mask.mode == MaskMode.Difference
+        val invert =
+            mask.inverted ||
+                mask.mode == MaskMode.Subtract ||
+                mask.mode == MaskMode.Difference
         val masked = BufferEffects.applyMask(buffer, alphaMask, invert)
         return if (mask.opacity < 1.0) {
             BufferEffects.blendBuffers(buffer, masked, mask.opacity)
@@ -250,10 +304,11 @@ object LayerCompositor {
         require(layer.width == matte.width && layer.height == matte.height) {
             "matte size mismatch"
         }
-        val mask = when (type) {
-            MatteType.Alpha, MatteType.AlphaInverted -> AlphaMask.fromBuffer(matte)
-            MatteType.Luma, MatteType.LumaInverted -> AlphaMask.fromLuminance(matte)
-        }
+        val mask =
+            when (type) {
+                MatteType.Alpha, MatteType.AlphaInverted -> AlphaMask.fromBuffer(matte)
+                MatteType.Luma, MatteType.LumaInverted -> AlphaMask.fromLuminance(matte)
+            }
         val invert = type == MatteType.AlphaInverted || type == MatteType.LumaInverted
         return BufferEffects.applyMask(layer, mask, invert)
     }

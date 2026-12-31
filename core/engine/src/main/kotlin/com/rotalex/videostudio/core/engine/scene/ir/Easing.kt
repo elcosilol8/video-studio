@@ -18,6 +18,7 @@ import kotlin.math.sqrt
  */
 sealed interface Easing {
     fun apply(t: Double): Double
+
     val canonicalName: String
 
     /** Derivada numérica (diferencias centrales); útil para velocidad/blur. */
@@ -42,12 +43,14 @@ sealed interface Easing {
 
     data object Linear : Easing {
         override fun apply(t: Double): Double = t.coerceIn(0.0, 1.0)
+
         override val canonicalName: String = "linear"
     }
 
     /** Mantiene el valor inicial hasta el final del segmento (keyframe duro). */
     data object Hold : Easing {
         override fun apply(t: Double): Double = if (t >= 1.0) 1.0 else 0.0
+
         override val canonicalName: String = "hold"
     }
 
@@ -56,6 +59,7 @@ sealed interface Easing {
             val x = t.coerceIn(0.0, 1.0)
             return x * x * (3.0 - 2.0 * x)
         }
+
         override val canonicalName: String = "smoothstep"
     }
 
@@ -64,10 +68,12 @@ sealed interface Easing {
             val x = t.coerceIn(0.0, 1.0)
             return x * x * x * (x * (x * 6.0 - 15.0) + 10.0)
         }
+
         override val canonicalName: String = "smootherstep"
     }
 
     enum class Family { SINE, QUAD, CUBIC, QUART, QUINT, EXPO, CIRC, BACK, ELASTIC, BOUNCE }
+
     enum class Direction { IN, OUT, IN_OUT }
 
     /** Familia estándar (easings.net) con dirección; [overshoot] solo BACK. */
@@ -87,26 +93,30 @@ sealed interface Easing {
                 Direction.IN -> easeIn(x)
                 Direction.OUT -> 1.0 - easeIn(1.0 - x)
                 Direction.IN_OUT ->
-                    if (x < 0.5) easeIn(2.0 * x) / 2.0
-                    else 1.0 - easeIn(2.0 - 2.0 * x) / 2.0
+                    if (x < 0.5) {
+                        easeIn(2.0 * x) / 2.0
+                    } else {
+                        1.0 - easeIn(2.0 - 2.0 * x) / 2.0
+                    }
             }
         }
 
-        private fun easeIn(x: Double): Double = when (family) {
-            Family.SINE -> 1.0 - cos(x * PI / 2.0)
-            Family.QUAD -> x * x
-            Family.CUBIC -> x * x * x
-            Family.QUART -> x * x * x * x
-            Family.QUINT -> x * x * x * x * x
-            Family.EXPO -> 2.0.pow(10.0 * x - 10.0)
-            Family.CIRC -> 1.0 - sqrt(1.0 - x * x)
-            Family.BACK -> (overshoot + 1.0) * x * x * x - overshoot * x * x
-            Family.ELASTIC -> {
-                val c4 = 2.0 * PI / 3.0
-                -(2.0.pow(10.0 * x - 10.0)) * sin((x * 10.0 - 10.75) * c4)
+        private fun easeIn(x: Double): Double =
+            when (family) {
+                Family.SINE -> 1.0 - cos(x * PI / 2.0)
+                Family.QUAD -> x * x
+                Family.CUBIC -> x * x * x
+                Family.QUART -> x * x * x * x
+                Family.QUINT -> x * x * x * x * x
+                Family.EXPO -> 2.0.pow(10.0 * x - 10.0)
+                Family.CIRC -> 1.0 - sqrt(1.0 - x * x)
+                Family.BACK -> (overshoot + 1.0) * x * x * x - overshoot * x * x
+                Family.ELASTIC -> {
+                    val c4 = 2.0 * PI / 3.0
+                    -(2.0.pow(10.0 * x - 10.0)) * sin((x * 10.0 - 10.75) * c4)
+                }
+                Family.BOUNCE -> 1.0 - bounceOut(1.0 - x)
             }
-            Family.BOUNCE -> 1.0 - bounceOut(1.0 - x)
-        }
 
         private fun bounceOut(x: Double): Double {
             val n1 = 7.5625
@@ -125,7 +135,12 @@ sealed interface Easing {
      * Inversión x(u)=t por Newton con fallback a bisección (determinista,
      * tolerancia fija: mismo resultado en toda JVM IEEE-754).
      */
-    data class CubicBezier(val x1: Double, val y1: Double, val x2: Double, val y2: Double) : Easing {
+    data class CubicBezier(
+        val x1: Double,
+        val y1: Double,
+        val x2: Double,
+        val y2: Double,
+    ) : Easing {
         init {
             require(x1 in 0.0..1.0 && x2 in 0.0..1.0) {
                 "cubic-bezier: x1/x2 fuera de [0,1]: $x1,$x2"
@@ -194,7 +209,10 @@ sealed interface Easing {
     enum class Jump { END, START, NONE, BOTH }
 
     /** steps() de CSS: cuantiza el progreso en [count] escalones. */
-    data class Steps(val count: Int, val jump: Jump = Jump.END) : Easing {
+    data class Steps(
+        val count: Int,
+        val jump: Jump = Jump.END,
+    ) : Easing {
         init {
             require(count >= 1) { "steps: count < 1" }
             require(jump != Jump.NONE || count >= 2) { "steps(none) exige count >= 2" }
@@ -221,16 +239,19 @@ sealed interface Easing {
         val EASE_OUT = Standard(Family.CUBIC, Direction.OUT)
         val EASE_IN_OUT = Standard(Family.CUBIC, Direction.IN_OUT)
 
-        private val NAMED: Map<String, Easing> = buildMap {
-            put("linear", Linear)
-            put("hold", Hold)
-            put("smoothstep", SmoothStep)
-            put("smootherstep", SmootherStep)
-            for (f in Family.entries) for (d in Direction.entries) {
-                val e = Standard(f, d)
-                put(e.canonicalName, e)
+        private val NAMED: Map<String, Easing> =
+            buildMap {
+                put("linear", Linear)
+                put("hold", Hold)
+                put("smoothstep", SmoothStep)
+                put("smootherstep", SmootherStep)
+                for (f in Family.entries) {
+                    for (d in Direction.entries) {
+                        val e = Standard(f, d)
+                        put(e.canonicalName, e)
+                    }
+                }
             }
-        }
 
         /**
          * Parsea el nombre canónico (inverso exacto de [canonicalName]).
@@ -250,23 +271,25 @@ sealed interface Easing {
             }
             STEPS_REGEX.matchEntire(s)?.let { m ->
                 val n = m.groupValues[1].toIntOrNull() ?: return null
-                val jump = when (m.groupValues[2]) {
-                    "", "end" -> Jump.END
-                    "start" -> Jump.START
-                    "none" -> Jump.NONE
-                    "both" -> Jump.BOTH
-                    else -> return null
-                }
+                val jump =
+                    when (m.groupValues[2]) {
+                        "", "end" -> Jump.END
+                        "start" -> Jump.START
+                        "none" -> Jump.NONE
+                        "both" -> Jump.BOTH
+                        else -> return null
+                    }
                 if (n < 1 || (jump == Jump.NONE && n < 2)) return null
                 return Steps(n, jump)
             }
             BACK_REGEX.matchEntire(s)?.let { m ->
-                val dir = when (m.groupValues[1]) {
-                    "in" -> Direction.IN
-                    "out" -> Direction.OUT
-                    "in-out" -> Direction.IN_OUT
-                    else -> return null
-                }
+                val dir =
+                    when (m.groupValues[1]) {
+                        "in" -> Direction.IN
+                        "out" -> Direction.OUT
+                        "in-out" -> Direction.IN_OUT
+                        else -> return null
+                    }
                 val over = m.groupValues[2].toDoubleOrNull() ?: return null
                 return Standard(Family.BACK, dir, over)
             }

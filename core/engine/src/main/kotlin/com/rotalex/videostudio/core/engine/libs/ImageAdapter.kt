@@ -17,7 +17,10 @@ import kotlin.math.roundToInt
  * Glide/Picasso rejected: Android-only. See docs/numero-96.md.
  */
 
-enum class ImageFormat(val mime: String, val extensions: List<String>) {
+enum class ImageFormat(
+    val mime: String,
+    val extensions: List<String>,
+) {
     PNG("image/png", listOf("png")),
     JPEG("image/jpeg", listOf("jpg", "jpeg")),
     GIF("image/gif", listOf("gif")),
@@ -37,7 +40,13 @@ enum class ImageFormat(val mime: String, val extensions: List<String>) {
     }
 }
 
-enum class ExifOrientation(val code: Int, val swapAxes: Boolean, val flipHorizontal: Boolean, val flipVertical: Boolean, val rotateDegrees: Int) {
+enum class ExifOrientation(
+    val code: Int,
+    val swapAxes: Boolean,
+    val flipHorizontal: Boolean,
+    val flipVertical: Boolean,
+    val rotateDegrees: Int,
+) {
     NORMAL(1, false, false, false, 0),
     FLIP_HORIZONTAL(2, false, true, false, 0),
     ROTATE_180(3, false, false, false, 180),
@@ -91,18 +100,21 @@ object ImageSniffer {
     }
 
     fun isPng(b: ByteArray): Boolean =
-        b.size >= 8 && b[0] == 0x89.toByte() && b[1] == 0x50.toByte() && b[2] == 0x4E.toByte() &&
-            b[3] == 0x47.toByte() && b[4] == 0x0D.toByte() && b[5] == 0x0A.toByte() &&
-            b[6] == 0x1A.toByte() && b[7] == 0x0A.toByte()
+        b.size >= 8 &&
+            b[0] == 0x89.toByte() &&
+            b[1] == 0x50.toByte() &&
+            b[2] == 0x4E.toByte() &&
+            b[3] == 0x47.toByte() &&
+            b[4] == 0x0D.toByte() &&
+            b[5] == 0x0A.toByte() &&
+            b[6] == 0x1A.toByte() &&
+            b[7] == 0x0A.toByte()
 
-    fun isJpeg(b: ByteArray): Boolean =
-        b.size >= 3 && b[0] == 0xFF.toByte() && b[1] == 0xD8.toByte() && b[2] == 0xFF.toByte()
+    fun isJpeg(b: ByteArray): Boolean = b.size >= 3 && b[0] == 0xFF.toByte() && b[1] == 0xD8.toByte() && b[2] == 0xFF.toByte()
 
-    fun isGif(b: ByteArray): Boolean =
-        b.size >= 6 && b.decodeToString(0, 6) in setOf("GIF87a", "GIF89a")
+    fun isGif(b: ByteArray): Boolean = b.size >= 6 && b.decodeToString(0, 6) in setOf("GIF87a", "GIF89a")
 
-    fun isWebP(b: ByteArray): Boolean =
-        b.size >= 12 && b.decodeToString(0, 4) == "RIFF" && b.decodeToString(8, 12) == "WEBP"
+    fun isWebP(b: ByteArray): Boolean = b.size >= 12 && b.decodeToString(0, 4) == "RIFF" && b.decodeToString(8, 12) == "WEBP"
 
     fun isBmp(b: ByteArray): Boolean = b.size >= 2 && b[0] == 'B'.code.toByte() && b[1] == 'M'.code.toByte()
 
@@ -153,14 +165,15 @@ object ImageSniffer {
             }
         }
         if (width <= 0 || height <= 0) libFail(LibError.ParseFailure("PNG missing IHDR dimensions", 8))
-        val channels = when (colorType) {
-            0 -> 1
-            2 -> 3
-            3 -> 1
-            4 -> 2
-            6 -> 4
-            else -> libFail(LibError.Unsupported("PNG color type $colorType", "png"))
-        }
+        val channels =
+            when (colorType) {
+                0 -> 1
+                2 -> 3
+                3 -> 1
+                4 -> 2
+                6 -> 4
+                else -> libFail(LibError.Unsupported("PNG color type $colorType", "png"))
+            }
         return ImageInfo(
             format = ImageFormat.PNG,
             width = width,
@@ -233,17 +246,20 @@ object ImageSniffer {
     /** Minimal TIFF/EXIF walk for the Orientation tag (0x0112). */
     fun parseExifOrientation(tiff: ByteArray): ExifOrientation {
         if (tiff.size < 8) return ExifOrientation.NORMAL
-        val littleEndian = when (tiff.decodeToString(0, 2)) {
-            "II" -> true
-            "MM" -> false
-            else -> return ExifOrientation.NORMAL
-        }
+        val littleEndian =
+            when (tiff.decodeToString(0, 2)) {
+                "II" -> true
+                "MM" -> false
+                else -> return ExifOrientation.NORMAL
+            }
+
         fun u16(offset: Int): Int {
             if (offset + 2 > tiff.size) return 0
             val a = tiff[offset].toInt() and 0xFF
             val b = tiff[offset + 1].toInt() and 0xFF
             return if (littleEndian) a or (b shl 8) else (a shl 8) or b
         }
+
         fun u32(offset: Int): Long {
             if (offset + 4 > tiff.size) return 0
             var value = 0L
@@ -401,11 +417,12 @@ object ImageSniffer {
             width = abs(width),
             height = height,
             bitDepth = if (bitCount >= 24) 8 else bitCount,
-            channels = when (bitCount) {
-                32 -> 4
-                24 -> 3
-                else -> 1
-            },
+            channels =
+                when (bitCount) {
+                    32 -> 4
+                    24 -> 3
+                    else -> 1
+                },
             hasAlpha = bitCount == 32,
             byteSize = bytes.size,
         )
@@ -417,7 +434,12 @@ object ImageSniffer {
         // Walk boxes looking for ispe (image spatial extents) inside meta/iprp/ipco.
         var width = 0
         var height = 0
-        fun walk(start: Int, end: Int, depth: Int) {
+
+        fun walk(
+            start: Int,
+            end: Int,
+            depth: Int,
+        ) {
             if (depth > 6) return
             var pos = start
             while (pos + 8 <= end && pos + 8 <= bytes.size) {
@@ -456,15 +478,18 @@ object ImageSniffer {
 
     private fun parseSvg(bytes: ByteArray): ImageInfo {
         val text = bytes.decodeToString(0, min(bytes.size, 8192))
-        val svgTag = Regex("""<svg[^>]*>""").find(text)?.value
-            ?: libFail(LibError.ParseFailure("SVG missing <svg> tag", 0))
-        fun attr(name: String): String? =
-            Regex("""$name\s*=\s*"([^"]*)"""").find(svgTag)?.groupValues?.get(1)
+        val svgTag =
+            Regex("""<svg[^>]*>""").find(text)?.value
+                ?: libFail(LibError.ParseFailure("SVG missing <svg> tag", 0))
+
+        fun attr(name: String): String? = Regex("""$name\s*=\s*"([^"]*)"""").find(svgTag)?.groupValues?.get(1)
         val viewBox = attr("viewBox")?.split(Regex("[\\s,]+"))?.mapNotNull { it.toDoubleOrNull() }
-        val width = attr("width")?.filter { it.isDigit() || it == '.' }?.toDoubleOrNull()
-            ?: viewBox?.getOrNull(2) ?: 300.0
-        val height = attr("height")?.filter { it.isDigit() || it == '.' }?.toDoubleOrNull()
-            ?: viewBox?.getOrNull(3) ?: 150.0
+        val width =
+            attr("width")?.filter { it.isDigit() || it == '.' }?.toDoubleOrNull()
+                ?: viewBox?.getOrNull(2) ?: 300.0
+        val height =
+            attr("height")?.filter { it.isDigit() || it == '.' }?.toDoubleOrNull()
+                ?: viewBox?.getOrNull(3) ?: 150.0
         return ImageInfo(
             format = ImageFormat.SVG,
             width = width.roundToInt().coerceAtLeast(1),
@@ -517,13 +542,14 @@ object ImagePlanner {
         val sourceHeight = info.displayHeight
         val scaleX = targetWidth.toDouble() / sourceWidth
         val scaleY = targetHeight.toDouble() / sourceHeight
-        var scale = when (mode) {
-            ResizeMode.FIT -> min(scaleX, scaleY)
-            ResizeMode.FILL_CROP -> max(scaleX, scaleY)
-            ResizeMode.STRETCH -> 1.0
-            ResizeMode.FIT_WIDTH -> scaleX
-            ResizeMode.FIT_HEIGHT -> scaleY
-        }
+        var scale =
+            when (mode) {
+                ResizeMode.FIT -> min(scaleX, scaleY)
+                ResizeMode.FILL_CROP -> max(scaleX, scaleY)
+                ResizeMode.STRETCH -> 1.0
+                ResizeMode.FIT_WIDTH -> scaleX
+                ResizeMode.FIT_HEIGHT -> scaleY
+            }
         if (!allowUpscale) scale = min(scale, 1.0)
         val scaledWidth: Int
         val scaledHeight: Int
@@ -552,13 +578,25 @@ object ImagePlanner {
             sampleSize *= 2
         }
         return ResizePlan(
-            sourceWidth, sourceHeight, outWidth, outHeight,
-            scaledWidth, scaledHeight, cropX, cropY, sampleSize, mode,
+            sourceWidth,
+            sourceHeight,
+            outWidth,
+            outHeight,
+            scaledWidth,
+            scaledHeight,
+            cropX,
+            cropY,
+            sampleSize,
+            mode,
         )
     }
 
     /** Cache key: content + geometry + orientation + format version. */
-    fun cacheKey(contentHash: String, plan: ResizePlan, orientation: ExifOrientation): String =
+    fun cacheKey(
+        contentHash: String,
+        plan: ResizePlan,
+        orientation: ExifOrientation,
+    ): String =
         Deterministic.sha256Hex(
             "img|$contentHash|${plan.targetWidth}x${plan.targetHeight}|${plan.mode}|${orientation.code}|v1",
         )
@@ -566,7 +604,11 @@ object ImagePlanner {
     fun contentHash(bytes: ByteArray): String = Deterministic.sha256Hex(bytes)
 
     /** Rejects decompression bombs before any decoder runs. */
-    fun validate(info: ImageInfo, maxPixels: Long = 100_000_000, maxDimension: Int = 16_384): List<String> {
+    fun validate(
+        info: ImageInfo,
+        maxPixels: Long = 100_000_000,
+        maxDimension: Int = 16_384,
+    ): List<String> {
         val problems = mutableListOf<String>()
         if (info.width > maxDimension || info.height > maxDimension) {
             problems += "dimension ${info.width}x${info.height} exceeds $maxDimension"
@@ -588,14 +630,28 @@ object ImagePlanner {
 // ---------------------------------------------------------------------------
 
 /** RGBA8888 pixel buffer, row-major, straight alpha. */
-class PixelBuffer(val width: Int, val height: Int, val pixels: IntArray = IntArray(width * height)) {
+class PixelBuffer(
+    val width: Int,
+    val height: Int,
+    val pixels: IntArray = IntArray(width * height),
+) {
     init {
         require(width > 0 && height > 0)
         require(pixels.size == width * height)
     }
 
-    operator fun get(x: Int, y: Int): Int = pixels[y * width + x]
-    operator fun set(x: Int, y: Int, argb: Int) { pixels[y * width + x] = argb }
+    operator fun get(
+        x: Int,
+        y: Int,
+    ): Int = pixels[y * width + x]
+
+    operator fun set(
+        x: Int,
+        y: Int,
+        argb: Int,
+    ) {
+        pixels[y * width + x] = argb
+    }
 
     fun fill(argb: Int): PixelBuffer = apply { pixels.fill(argb) }
 
@@ -608,7 +664,10 @@ class PixelBuffer(val width: Int, val height: Int, val pixels: IntArray = IntArr
     }
 
     fun averageColor(): Rgba {
-        var r = 0L; var g = 0L; var b = 0L; var a = 0L
+        var r = 0L
+        var g = 0L
+        var b = 0L
+        var a = 0L
         for (pixel in pixels) {
             a += (pixel ushr 24) and 0xFF
             r += (pixel ushr 16) and 0xFF
@@ -620,10 +679,20 @@ class PixelBuffer(val width: Int, val height: Int, val pixels: IntArray = IntArr
     }
 
     companion object {
-        fun argb(a: Int, r: Int, g: Int, b: Int): Int =
-            ((a and 0xFF) shl 24) or ((r and 0xFF) shl 16) or ((g and 0xFF) shl 8) or (b and 0xFF)
+        fun argb(
+            a: Int,
+            r: Int,
+            g: Int,
+            b: Int,
+        ): Int = ((a and 0xFF) shl 24) or ((r and 0xFF) shl 16) or ((g and 0xFF) shl 8) or (b and 0xFF)
 
-        fun checkerboard(width: Int, height: Int, cell: Int, colorA: Int, colorB: Int): PixelBuffer {
+        fun checkerboard(
+            width: Int,
+            height: Int,
+            cell: Int,
+            colorA: Int,
+            colorB: Int,
+        ): PixelBuffer {
             val buffer = PixelBuffer(width, height)
             for (y in 0 until height) {
                 for (x in 0 until width) {
@@ -633,7 +702,12 @@ class PixelBuffer(val width: Int, val height: Int, val pixels: IntArray = IntArr
             return buffer
         }
 
-        fun gradient(width: Int, height: Int, from: Rgba, to: Rgba): PixelBuffer {
+        fun gradient(
+            width: Int,
+            height: Int,
+            from: Rgba,
+            to: Rgba,
+        ): PixelBuffer {
             val buffer = PixelBuffer(width, height)
             for (y in 0 until height) {
                 for (x in 0 until width) {
@@ -647,30 +721,55 @@ class PixelBuffer(val width: Int, val height: Int, val pixels: IntArray = IntArr
 }
 
 object ImageOps {
-    fun resizeBilinear(source: PixelBuffer, targetWidth: Int, targetHeight: Int): PixelBuffer {
+    fun resizeBilinear(
+        source: PixelBuffer,
+        targetWidth: Int,
+        targetHeight: Int,
+    ): PixelBuffer {
         require(targetWidth > 0 && targetHeight > 0)
         val out = PixelBuffer(targetWidth, targetHeight)
         val xRatio = source.width.toDouble() / targetWidth
         val yRatio = source.height.toDouble() / targetHeight
         for (y in 0 until targetHeight) {
             val sourceY = (y + 0.5) * yRatio - 0.5
-            val y0 = kotlin.math.floor(sourceY).toInt().coerceIn(0, source.height - 1)
+            val y0 =
+                kotlin.math
+                    .floor(sourceY)
+                    .toInt()
+                    .coerceIn(0, source.height - 1)
             val y1 = min(y0 + 1, source.height - 1)
             val fy = Numeric.clamp01(sourceY - kotlin.math.floor(sourceY))
             for (x in 0 until targetWidth) {
                 val sourceX = (x + 0.5) * xRatio - 0.5
-                val x0 = kotlin.math.floor(sourceX).toInt().coerceIn(0, source.width - 1)
+                val x0 =
+                    kotlin.math
+                        .floor(sourceX)
+                        .toInt()
+                        .coerceIn(0, source.width - 1)
                 val x1 = min(x0 + 1, source.width - 1)
                 val fx = Numeric.clamp01(sourceX - kotlin.math.floor(sourceX))
-                out[x, y] = bilinear(
-                    source[x0, y0], source[x1, y0], source[x0, y1], source[x1, y1], fx, fy,
-                )
+                out[x, y] =
+                    bilinear(
+                        source[x0, y0],
+                        source[x1, y0],
+                        source[x0, y1],
+                        source[x1, y1],
+                        fx,
+                        fy,
+                    )
             }
         }
         return out
     }
 
-    private fun bilinear(tl: Int, tr: Int, bl: Int, br: Int, fx: Double, fy: Double): Int {
+    private fun bilinear(
+        tl: Int,
+        tr: Int,
+        bl: Int,
+        br: Int,
+        fx: Double,
+        fy: Double,
+    ): Int {
         fun channel(shift: Int): Int {
             val top = Numeric.lerp(((tl ushr shift) and 0xFF).toDouble(), ((tr ushr shift) and 0xFF).toDouble(), fx)
             val bottom = Numeric.lerp(((bl ushr shift) and 0xFF).toDouble(), ((br ushr shift) and 0xFF).toDouble(), fx)
@@ -679,7 +778,13 @@ object ImageOps {
         return PixelBuffer.argb(channel(24), channel(16), channel(8), channel(0))
     }
 
-    fun crop(source: PixelBuffer, x: Int, y: Int, width: Int, height: Int): PixelBuffer {
+    fun crop(
+        source: PixelBuffer,
+        x: Int,
+        y: Int,
+        width: Int,
+        height: Int,
+    ): PixelBuffer {
         require(x >= 0 && y >= 0 && x + width <= source.width && y + height <= source.height)
         val out = PixelBuffer(width, height)
         for (row in 0 until height) {
@@ -688,23 +793,27 @@ object ImageOps {
         return out
     }
 
-    fun applyOrientation(source: PixelBuffer, orientation: ExifOrientation): PixelBuffer {
+    fun applyOrientation(
+        source: PixelBuffer,
+        orientation: ExifOrientation,
+    ): PixelBuffer {
         if (orientation == ExifOrientation.NORMAL) return source
         val outWidth = if (orientation.swapAxes) source.height else source.width
         val outHeight = if (orientation.swapAxes) source.width else source.height
         val out = PixelBuffer(outWidth, outHeight)
         for (y in 0 until source.height) {
             for (x in 0 until source.width) {
-                val (dx, dy) = when (orientation) {
-                    ExifOrientation.NORMAL -> x to y
-                    ExifOrientation.FLIP_HORIZONTAL -> (source.width - 1 - x) to y
-                    ExifOrientation.ROTATE_180 -> (source.width - 1 - x) to (source.height - 1 - y)
-                    ExifOrientation.FLIP_VERTICAL -> x to (source.height - 1 - y)
-                    ExifOrientation.TRANSPOSE -> y to x
-                    ExifOrientation.ROTATE_90 -> (source.height - 1 - y) to x
-                    ExifOrientation.TRANSVERSE -> (source.height - 1 - y) to (source.width - 1 - x)
-                    ExifOrientation.ROTATE_270 -> y to (source.width - 1 - x)
-                }
+                val (dx, dy) =
+                    when (orientation) {
+                        ExifOrientation.NORMAL -> x to y
+                        ExifOrientation.FLIP_HORIZONTAL -> (source.width - 1 - x) to y
+                        ExifOrientation.ROTATE_180 -> (source.width - 1 - x) to (source.height - 1 - y)
+                        ExifOrientation.FLIP_VERTICAL -> x to (source.height - 1 - y)
+                        ExifOrientation.TRANSPOSE -> y to x
+                        ExifOrientation.ROTATE_90 -> (source.height - 1 - y) to x
+                        ExifOrientation.TRANSVERSE -> (source.height - 1 - y) to (source.width - 1 - x)
+                        ExifOrientation.ROTATE_270 -> y to (source.width - 1 - x)
+                    }
                 out[dx, dy] = source[x, y]
             }
         }
@@ -726,16 +835,27 @@ object ImageOps {
     }
 
     /** Box blur with edge clamping; radius in pixels. */
-    fun boxBlur(source: PixelBuffer, radius: Int): PixelBuffer {
+    fun boxBlur(
+        source: PixelBuffer,
+        radius: Int,
+    ): PixelBuffer {
         require(radius >= 0)
         if (radius == 0) return PixelBuffer(source.width, source.height, source.pixels.copyOf())
         val horizontal = PixelBuffer(source.width, source.height)
         val out = PixelBuffer(source.width, source.height)
-        fun blurPass(input: PixelBuffer, output: PixelBuffer, horizontalPass: Boolean) {
+
+        fun blurPass(
+            input: PixelBuffer,
+            output: PixelBuffer,
+            horizontalPass: Boolean,
+        ) {
             val window = radius * 2 + 1
             for (y in 0 until input.height) {
                 for (x in 0 until input.width) {
-                    var a = 0; var r = 0; var g = 0; var b = 0
+                    var a = 0
+                    var r = 0
+                    var g = 0
+                    var b = 0
                     for (k in -radius..radius) {
                         val sx = if (horizontalPass) (x + k).coerceIn(0, input.width - 1) else x
                         val sy = if (horizontalPass) y else (y + k).coerceIn(0, input.height - 1)
@@ -754,7 +874,13 @@ object ImageOps {
         return out
     }
 
-    fun compositeOver(background: PixelBuffer, foreground: PixelBuffer, offsetX: Int, offsetY: Int, opacity: Double = 1.0): PixelBuffer {
+    fun compositeOver(
+        background: PixelBuffer,
+        foreground: PixelBuffer,
+        offsetX: Int,
+        offsetY: Int,
+        opacity: Double = 1.0,
+    ): PixelBuffer {
         val out = PixelBuffer(background.width, background.height, background.pixels.copyOf())
         for (y in 0 until foreground.height) {
             val dy = y + offsetY
@@ -766,6 +892,7 @@ object ImageOps {
                 val bg = out[dx, dy]
                 val fgAlpha = ((fg ushr 24) and 0xFF) / 255.0 * Numeric.clamp01(opacity)
                 if (fgAlpha <= 0.0) continue
+
                 fun blend(shift: Int): Int {
                     val f = (fg ushr shift) and 0xFF
                     val b = (bg ushr shift) and 0xFF
@@ -796,7 +923,10 @@ object ImageOps {
         return 0.2126 * r + 0.7152 * g + 0.0722 * b
     }
 
-    fun contrastRatio(a: Int, b: Int): Double {
+    fun contrastRatio(
+        a: Int,
+        b: Int,
+    ): Double {
         val la = luminance(a)
         val lb = luminance(b)
         val lighter = max(la, lb)
@@ -817,15 +947,24 @@ data class ImageDecodeRequest(
     val applyOrientation: Boolean = true,
 ) {
     override fun equals(other: Any?): Boolean =
-        other is ImageDecodeRequest && bytes.contentEquals(other.bytes) &&
-            targetWidth == other.targetWidth && targetHeight == other.targetHeight && mode == other.mode
+        other is ImageDecodeRequest &&
+            bytes.contentEquals(other.bytes) &&
+            targetWidth == other.targetWidth &&
+            targetHeight == other.targetHeight &&
+            mode == other.mode
+
     override fun hashCode(): Int = 31 * bytes.contentHashCode() + (targetWidth ?: 0)
 }
 
-data class DecodedImage(val info: ImageInfo, val pixels: PixelBuffer, val plan: ResizePlan?)
+data class DecodedImage(
+    val info: ImageInfo,
+    val pixels: PixelBuffer,
+    val plan: ResizePlan?,
+)
 
 interface ImageDecoder : LibraryAdapter {
     fun probe(bytes: ByteArray): LibResult<ImageInfo>
+
     fun decode(request: ImageDecodeRequest): LibResult<DecodedImage>
 }
 
@@ -838,15 +977,18 @@ class FakeImageDecoder : ImageDecoder {
     override val adapterId: String = "image-fake"
     private var closed = false
 
-    override fun health(): AdapterHealth = AdapterHealth(
-        adapterId,
-        if (closed) AdapterState.CLOSED else AdapterState.DEGRADED,
-        libraryCoordinate = null,
-        detail = "deterministic fake decoder (synthetic pixels, real geometry); real backend: Coil 3 / Skia",
-        capabilities = setOf("probe", "resize-plan", "orientation"),
-    )
+    override fun health(): AdapterHealth =
+        AdapterHealth(
+            adapterId,
+            if (closed) AdapterState.CLOSED else AdapterState.DEGRADED,
+            libraryCoordinate = null,
+            detail = "deterministic fake decoder (synthetic pixels, real geometry); real backend: Coil 3 / Skia",
+            capabilities = setOf("probe", "resize-plan", "orientation"),
+        )
 
-    override fun close() { closed = true }
+    override fun close() {
+        closed = true
+    }
 
     override fun probe(bytes: ByteArray): LibResult<ImageInfo> {
         if (closed) return LibResult.Err(LibError.NotAvailable("decoder closed"))
@@ -858,15 +1000,18 @@ class FakeImageDecoder : ImageDecoder {
         return probe(request.bytes).flatMap { info ->
             val problems = ImagePlanner.validate(info)
             if (problems.isNotEmpty()) {
-                return@flatMap LibResult.Err(LibError.ResourceLimit("image", 0, 0).let {
-                    LibError.InvalidInput(problems.joinToString("; "))
-                })
+                return@flatMap LibResult.Err(
+                    LibError.ResourceLimit("image", 0, 0).let {
+                        LibError.InvalidInput(problems.joinToString("; "))
+                    },
+                )
             }
-            val plan = if (request.targetWidth != null && request.targetHeight != null) {
-                ImagePlanner.plan(info, request.targetWidth, request.targetHeight, request.mode, allowUpscale = true)
-            } else {
-                null
-            }
+            val plan =
+                if (request.targetWidth != null && request.targetHeight != null) {
+                    ImagePlanner.plan(info, request.targetWidth, request.targetHeight, request.mode, allowUpscale = true)
+                } else {
+                    null
+                }
             val width = plan?.scaledWidth ?: info.displayWidth
             val height = plan?.scaledHeight ?: info.displayHeight
             if (width.toLong() * height > 64_000_000) {
@@ -887,8 +1032,13 @@ class FakeImageDecoder : ImageDecoder {
 }
 
 /** LRU memory cache with byte budget, deterministic eviction order. */
-class ImageMemoryCache(private val maxBytes: Long) {
-    init { require(maxBytes > 0) }
+class ImageMemoryCache(
+    private val maxBytes: Long,
+) {
+    init {
+        require(maxBytes > 0)
+    }
+
     private val entries = LinkedHashMap<String, DecodedImage>(16, 0.75f, true)
     private var currentBytes: Long = 0
     var hits: Int = 0
@@ -898,8 +1048,7 @@ class ImageMemoryCache(private val maxBytes: Long) {
     var evictions: Int = 0
         private set
 
-    private fun sizeOf(image: DecodedImage): Long =
-        image.pixels.width.toLong() * image.pixels.height * 4
+    private fun sizeOf(image: DecodedImage): Long = image.pixels.width.toLong() * image.pixels.height * 4
 
     fun get(key: String): DecodedImage? {
         val value = entries[key]
@@ -907,7 +1056,10 @@ class ImageMemoryCache(private val maxBytes: Long) {
         return value
     }
 
-    fun put(key: String, image: DecodedImage) {
+    fun put(
+        key: String,
+        image: DecodedImage,
+    ) {
         val size = sizeOf(image)
         if (size > maxBytes) return
         entries.remove(key)?.let { currentBytes -= sizeOf(it) }

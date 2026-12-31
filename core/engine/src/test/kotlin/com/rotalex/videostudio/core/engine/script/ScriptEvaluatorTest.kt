@@ -7,17 +7,22 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class ScriptEvaluatorTest {
-
     private val interpreter = ScriptInterpreter()
 
     private fun context(
         frame: Long = 0,
         seed: Long = 42,
         params: Map<String, ScriptValue> = emptyMap(),
-    ): ScriptFrameContext = ScriptFrameContext(
-        width = 1080, height = 1920, frameIndex = frame,
-        fps = 30.0, durationSeconds = 5.0, seed = seed, params = params,
-    )
+    ): ScriptFrameContext =
+        ScriptFrameContext(
+            width = 1080,
+            height = 1920,
+            frameIndex = frame,
+            fps = 30.0,
+            durationSeconds = 5.0,
+            seed = seed,
+            params = params,
+        )
 
     private fun run(
         source: String,
@@ -54,7 +59,8 @@ class ScriptEvaluatorTest {
 
     @Test
     fun `loops break continue and compound assignment`() {
-        val source = """
+        val source =
+            """
             let total = 0;
             for (let i = 0; i < 10; i++) {
               if (i == 3) continue;
@@ -64,19 +70,20 @@ class ScriptEvaluatorTest {
             let j = 0;
             while (j < 3) { j++; }
             return total + j;
-        """.trimIndent()
+            """.trimIndent()
         assertEquals(ScriptValue.Num(21.0), returned(source))
     }
 
     @Test
     fun `functions closures recursion and arrows`() {
-        val source = """
+        val source =
+            """
             function fib(n) { return n < 2 ? n : fib(n - 1) + fib(n - 2); }
             let counter = 0;
             let inc = () => { counter += 1; return counter; };
             inc(); inc();
             return fib(10) + inc();
-        """.trimIndent()
+            """.trimIndent()
         assertEquals(ScriptValue.Num(58.0), returned(source))
         assertThrows(ScriptException::class.java) { run("let f = (a) => a; return f();") }
         assertThrows(ScriptException::class.java) { run("let x = 1; return x();") }
@@ -84,14 +91,15 @@ class ScriptEvaluatorTest {
 
     @Test
     fun `arrays and objects`() {
-        val source = """
+        val source =
+            """
             let values = [3, 1, 2];
             push(values, 4);
             values[0] = 9;
             let config = {width: 1080};
             config.height = 1920;
             return values[0] + len(values) + config.width + config.height + len(keys(config));
-        """.trimIndent()
+            """.trimIndent()
         assertEquals(ScriptValue.Num(3015.0), returned(source))
         assertThrows(ScriptException::class.java) { run("let a = [1]; return a[5];") }
         assertThrows(ScriptException::class.java) { run("let a = [1]; a[3] = 2;") }
@@ -100,19 +108,20 @@ class ScriptEvaluatorTest {
 
     @Test
     fun `draw emits typed commands in order`() {
-        val result = run(
-            """
-            function draw() {
-              clear('#0A1128');
-              rect(80, 400, 920, 600, '#16213E', 32);
-              circle(width / 2, 1200, 40, rgb(255, 195, 0));
-              text('Hola', 80, 200, 96, '#FFFFFF', 'center', true);
-              save(); translate(10, 20); rotate(0.5);
-              line(0, 0, 100, 100, '#4CC9F0', 4);
-              restore();
-            }
-            """.trimIndent(),
-        )
+        val result =
+            run(
+                """
+                function draw() {
+                  clear('#0A1128');
+                  rect(80, 400, 920, 600, '#16213E', 32);
+                  circle(width / 2, 1200, 40, rgb(255, 195, 0));
+                  text('Hola', 80, 200, 96, '#FFFFFF', 'center', true);
+                  save(); translate(10, 20); rotate(0.5);
+                  line(0, 0, 100, 100, '#4CC9F0', 4);
+                  restore();
+                }
+                """.trimIndent(),
+            )
         assertEquals(9, result.commands.size)
         assertTrue(result.commands[0] is DrawCommand.Clear)
         val rect = result.commands[1] as DrawCommand.Rect
@@ -131,23 +140,25 @@ class ScriptEvaluatorTest {
 
     @Test
     fun `frame context globals are exact`() {
-        val result = run(
-            "return frame * 1000 + time * 30 + progress * 10 + width + height;",
-            frame = 30,
-        )
+        val result =
+            run(
+                "return frame * 1000 + time * 30 + progress * 10 + width + height;",
+                frame = 30,
+            )
         // frame 30 at 30fps: time 1s, progress 0.2
         assertEquals(ScriptValue.Num(30000.0 + 30.0 + 2.0 + 1080.0 + 1920.0), result.returnValue)
     }
 
     @Test
     fun `seeded randomness is deterministic per frame`() {
-        val source = """
+        val source =
+            """
             function draw() {
               for (let i = 0; i < 20; i++) {
                 circle(randRange(0, width), randRange(0, height), randInt(4, 24), '#FFFFFF');
               }
             }
-        """.trimIndent()
+            """.trimIndent()
         val a = run(source, frame = 7)
         val b = run(source, frame = 7)
         val c = run(source, frame = 8)
@@ -180,16 +191,18 @@ class ScriptEvaluatorTest {
 
     @Test
     fun `limits stop runaway scripts`() {
-        val stepError = assertThrows(ScriptException::class.java) {
-            run("while (true) { }", limits = ScriptLimits(maxSteps = 10_000))
-        }
+        val stepError =
+            assertThrows(ScriptException::class.java) {
+                run("while (true) { }", limits = ScriptLimits(maxSteps = 10_000))
+            }
         assertEquals("limit", stepError.phase)
-        val depthError = assertThrows(ScriptException::class.java) {
-            run(
-                "function f(n) { return f(n + 1); } return f(0);",
-                limits = ScriptLimits(maxCallDepth = 32),
-            )
-        }
+        val depthError =
+            assertThrows(ScriptException::class.java) {
+                run(
+                    "function f(n) { return f(n + 1); } return f(0);",
+                    limits = ScriptLimits(maxCallDepth = 32),
+                )
+            }
         assertEquals("limit", depthError.phase)
         assertThrows(ScriptException::class.java) {
             run(
@@ -214,10 +227,11 @@ class ScriptEvaluatorTest {
 
     @Test
     fun `params reach the script`() {
-        val result = interpreter.evaluate(
-            "return params.title;",
-            context(params = mapOf("title" to ScriptValue.Str("Hola"))),
-        )
+        val result =
+            interpreter.evaluate(
+                "return params.title;",
+                context(params = mapOf("title" to ScriptValue.Str("Hola"))),
+            )
         assertEquals(ScriptValue.Str("Hola"), result.returnValue)
     }
 
@@ -235,19 +249,21 @@ class ScriptEvaluatorTest {
 
     @Test
     fun `quickjs contract verification`() {
-        val good = QuickJsCapabilities(
-            providedGlobals = ScriptGlobals.NAMES.toSet(),
-            deterministic = true,
-            enforcesStepLimit = true,
-            enforcesMemoryLimit = true,
-            typedDrawCommands = true,
-            isolatedPerJob = true,
-        )
+        val good =
+            QuickJsCapabilities(
+                providedGlobals = ScriptGlobals.NAMES.toSet(),
+                deterministic = true,
+                enforcesStepLimit = true,
+                enforcesMemoryLimit = true,
+                typedDrawCommands = true,
+                isolatedPerJob = true,
+            )
         assertTrue(QuickJsContract.verify(good).isEmpty())
-        val bad = good.copy(
-            providedGlobals = ScriptGlobals.NAMES.toSet() - "rand" + "fetch",
-            deterministic = false,
-        )
+        val bad =
+            good.copy(
+                providedGlobals = ScriptGlobals.NAMES.toSet() - "rand" + "fetch",
+                deterministic = false,
+            )
         val problems = QuickJsContract.verify(bad)
         assertTrue(problems.any { it.contains("missing host globals") })
         assertTrue(problems.any { it.contains("forbidden globals") })

@@ -14,39 +14,69 @@ import kotlin.math.sqrt
  * but kept here because deterministic geometry is part of render identity.
  */
 
-data class Vec2(val x: Double, val y: Double) {
+data class Vec2(
+    val x: Double,
+    val y: Double,
+) {
     operator fun plus(other: Vec2): Vec2 = Vec2(x + other.x, y + other.y)
+
     operator fun minus(other: Vec2): Vec2 = Vec2(x - other.x, y - other.y)
+
     operator fun times(scale: Double): Vec2 = Vec2(x * scale, y * scale)
+
     operator fun div(scale: Double): Vec2 = Vec2(x / scale, y / scale)
+
     operator fun unaryMinus(): Vec2 = Vec2(-x, -y)
 
     fun dot(other: Vec2): Double = x * other.x + y * other.y
+
     fun cross(other: Vec2): Double = x * other.y - y * other.x
+
     fun length(): Double = sqrt(x * x + y * y)
+
     fun lengthSquared(): Double = x * x + y * y
+
     fun normalized(): Vec2 {
         val len = length()
         return if (len == 0.0) ZERO else this / len
     }
+
     fun distanceTo(other: Vec2): Double = (this - other).length()
+
     fun angle(): Double = atan2(y, x)
+
     fun rotated(radians: Double): Vec2 {
-        val c = cos(radians); val s = sin(radians)
+        val c = cos(radians)
+        val s = sin(radians)
         return Vec2(x * c - y * s, x * s + y * c)
     }
+
     fun perpendicular(): Vec2 = Vec2(-y, x)
-    fun lerp(other: Vec2, t: Double): Vec2 = this + (other - this) * t
+
+    fun lerp(
+        other: Vec2,
+        t: Double,
+    ): Vec2 = this + (other - this) * t
 
     companion object {
         val ZERO = Vec2(0.0, 0.0)
-        fun fromPolar(angleRadians: Double, length: Double): Vec2 =
-            Vec2(cos(angleRadians) * length, sin(angleRadians) * length)
+
+        fun fromPolar(
+            angleRadians: Double,
+            length: Double,
+        ): Vec2 = Vec2(cos(angleRadians) * length, sin(angleRadians) * length)
     }
 }
 
-data class Rect(val x: Double, val y: Double, val width: Double, val height: Double) {
-    init { require(width >= 0.0 && height >= 0.0) }
+data class Rect(
+    val x: Double,
+    val y: Double,
+    val width: Double,
+    val height: Double,
+) {
+    init {
+        require(width >= 0.0 && height >= 0.0)
+    }
 
     val left: Double get() = x
     val top: Double get() = y
@@ -57,34 +87,39 @@ data class Rect(val x: Double, val y: Double, val width: Double, val height: Dou
     val aspect: Double get() = if (height == 0.0) 0.0 else width / height
     val isEmpty: Boolean get() = width == 0.0 || height == 0.0
 
-    operator fun contains(point: Vec2): Boolean =
-        point.x >= left && point.x < right && point.y >= top && point.y < bottom
+    operator fun contains(point: Vec2): Boolean = point.x >= left && point.x < right && point.y >= top && point.y < bottom
 
-    fun intersects(other: Rect): Boolean =
-        left < other.right && other.left < right && top < other.bottom && other.top < bottom
+    fun intersects(other: Rect): Boolean = left < other.right && other.left < right && top < other.bottom && other.top < bottom
 
     fun intersection(other: Rect): Rect? {
-        val nx = max(left, other.left); val ny = max(top, other.top)
-        val nr = min(right, other.right); val nb = min(bottom, other.bottom)
+        val nx = max(left, other.left)
+        val ny = max(top, other.top)
+        val nr = min(right, other.right)
+        val nb = min(bottom, other.bottom)
         return if (nr > nx && nb > ny) Rect(nx, ny, nr - nx, nb - ny) else null
     }
 
     fun union(other: Rect): Rect {
-        val nx = min(left, other.left); val ny = min(top, other.top)
-        val nr = max(right, other.right); val nb = max(bottom, other.bottom)
+        val nx = min(left, other.left)
+        val ny = min(top, other.top)
+        val nr = max(right, other.right)
+        val nb = max(bottom, other.bottom)
         return Rect(nx, ny, nr - nx, nb - ny)
     }
 
-    fun inset(amount: Double): Rect =
-        Rect(x + amount, y + amount, max(0.0, width - 2 * amount), max(0.0, height - 2 * amount))
+    fun inset(amount: Double): Rect = Rect(x + amount, y + amount, max(0.0, width - 2 * amount), max(0.0, height - 2 * amount))
 
-    fun offset(dx: Double, dy: Double): Rect = Rect(x + dx, y + dy, width, height)
+    fun offset(
+        dx: Double,
+        dy: Double,
+    ): Rect = Rect(x + dx, y + dy, width, height)
 
     /** Scale to fit inside [bounds] preserving aspect, centered. */
     fun fitInside(bounds: Rect): Rect {
         if (isEmpty || bounds.isEmpty) return bounds
         val scale = min(bounds.width / width, bounds.height / height)
-        val w = width * scale; val h = height * scale
+        val w = width * scale
+        val h = height * scale
         return Rect(bounds.x + (bounds.width - w) / 2, bounds.y + (bounds.height - h) / 2, w, h)
     }
 
@@ -92,80 +127,124 @@ data class Rect(val x: Double, val y: Double, val width: Double, val height: Dou
     fun cover(bounds: Rect): Rect {
         if (isEmpty || bounds.isEmpty) return bounds
         val scale = max(bounds.width / width, bounds.height / height)
-        val w = width * scale; val h = height * scale
+        val w = width * scale
+        val h = height * scale
         return Rect(bounds.x + (bounds.width - w) / 2, bounds.y + (bounds.height - h) / 2, w, h)
     }
 
     companion object {
-        fun fromCorners(a: Vec2, b: Vec2): Rect = Rect(
-            min(a.x, b.x), min(a.y, b.y), abs(a.x - b.x), abs(a.y - b.y),
-        )
-        fun centered(center: Vec2, width: Double, height: Double): Rect =
-            Rect(center.x - width / 2, center.y - height / 2, width, height)
+        fun fromCorners(
+            a: Vec2,
+            b: Vec2,
+        ): Rect =
+            Rect(
+                min(a.x, b.x),
+                min(a.y, b.y),
+                abs(a.x - b.x),
+                abs(a.y - b.y),
+            )
+
+        fun centered(
+            center: Vec2,
+            width: Double,
+            height: Double,
+        ): Rect = Rect(center.x - width / 2, center.y - height / 2, width, height)
     }
 }
 
 /** 2D affine transform: [a b tx; c d ty]. */
 data class Affine(
-    val a: Double, val b: Double, val tx: Double,
-    val c: Double, val d: Double, val ty: Double,
+    val a: Double,
+    val b: Double,
+    val tx: Double,
+    val c: Double,
+    val d: Double,
+    val ty: Double,
 ) {
-    fun apply(point: Vec2): Vec2 = Vec2(
-        a * point.x + b * point.y + tx,
-        c * point.x + d * point.y + ty,
-    )
+    fun apply(point: Vec2): Vec2 =
+        Vec2(
+            a * point.x + b * point.y + tx,
+            c * point.x + d * point.y + ty,
+        )
 
     /** this ∘ other (other applied first). */
-    operator fun times(other: Affine): Affine = Affine(
-        a = a * other.a + b * other.c,
-        b = a * other.b + b * other.d,
-        tx = a * other.tx + b * other.ty + tx,
-        c = c * other.a + d * other.c,
-        d = c * other.b + d * other.d,
-        ty = c * other.tx + d * other.ty + ty,
-    )
+    operator fun times(other: Affine): Affine =
+        Affine(
+            a = a * other.a + b * other.c,
+            b = a * other.b + b * other.d,
+            tx = a * other.tx + b * other.ty + tx,
+            c = c * other.a + d * other.c,
+            d = c * other.b + d * other.d,
+            ty = c * other.tx + d * other.ty + ty,
+        )
 
     fun determinant(): Double = a * d - b * c
 
     fun inverse(): Affine? {
         val det = determinant()
         if (abs(det) < 1e-12) return null
-        val ia = d / det; val ib = -b / det
-        val ic = -c / det; val id = a / det
+        val ia = d / det
+        val ib = -b / det
+        val ic = -c / det
+        val id = a / det
         return Affine(
-            ia, ib, -(ia * tx + ib * ty),
-            ic, id, -(ic * tx + id * ty),
+            ia,
+            ib,
+            -(ia * tx + ib * ty),
+            ic,
+            id,
+            -(ic * tx + id * ty),
         )
     }
 
     fun applyToRect(rect: Rect): Rect {
-        val corners = listOf(
-            apply(Vec2(rect.left, rect.top)),
-            apply(Vec2(rect.right, rect.top)),
-            apply(Vec2(rect.left, rect.bottom)),
-            apply(Vec2(rect.right, rect.bottom)),
-        )
-        val minX = corners.minOf { it.x }; val maxX = corners.maxOf { it.x }
-        val minY = corners.minOf { it.y }; val maxY = corners.maxOf { it.y }
+        val corners =
+            listOf(
+                apply(Vec2(rect.left, rect.top)),
+                apply(Vec2(rect.right, rect.top)),
+                apply(Vec2(rect.left, rect.bottom)),
+                apply(Vec2(rect.right, rect.bottom)),
+            )
+        val minX = corners.minOf { it.x }
+        val maxX = corners.maxOf { it.x }
+        val minY = corners.minOf { it.y }
+        val maxY = corners.maxOf { it.y }
         return Rect(minX, minY, maxX - minX, maxY - minY)
     }
 
     companion object {
         val IDENTITY = Affine(1.0, 0.0, 0.0, 0.0, 1.0, 0.0)
-        fun translation(dx: Double, dy: Double): Affine = Affine(1.0, 0.0, dx, 0.0, 1.0, dy)
-        fun scaling(sx: Double, sy: Double): Affine = Affine(sx, 0.0, 0.0, 0.0, sy, 0.0)
+
+        fun translation(
+            dx: Double,
+            dy: Double,
+        ): Affine = Affine(1.0, 0.0, dx, 0.0, 1.0, dy)
+
+        fun scaling(
+            sx: Double,
+            sy: Double,
+        ): Affine = Affine(sx, 0.0, 0.0, 0.0, sy, 0.0)
+
         fun rotation(radians: Double): Affine {
-            val cos = cos(radians); val sin = sin(radians)
+            val cos = cos(radians)
+            val sin = sin(radians)
             return Affine(cos, -sin, 0.0, sin, cos, 0.0)
         }
-        fun rotationAbout(radians: Double, center: Vec2): Affine =
-            translation(center.x, center.y) * rotation(radians) * translation(-center.x, -center.y)
+
+        fun rotationAbout(
+            radians: Double,
+            center: Vec2,
+        ): Affine = translation(center.x, center.y) * rotation(radians) * translation(-center.x, -center.y)
     }
 }
 
 /** Cubic Bezier curve with arc-length parameterization. */
-class CubicBezier(val p0: Vec2, val p1: Vec2, val p2: Vec2, val p3: Vec2) {
-
+class CubicBezier(
+    val p0: Vec2,
+    val p1: Vec2,
+    val p2: Vec2,
+    val p3: Vec2,
+) {
     fun pointAt(t: Double): Vec2 {
         val clamped = t.coerceIn(0.0, 1.0)
         val inv = 1 - clamped
@@ -196,9 +275,13 @@ class CubicBezier(val p0: Vec2, val p1: Vec2, val p2: Vec2, val p3: Vec2) {
     }
 
     /** Parameter t at a given arc-length fraction, by binary search. */
-    fun tAtLengthFraction(fraction: Double, segments: Int = 64): Double {
+    fun tAtLengthFraction(
+        fraction: Double,
+        segments: Int = 64,
+    ): Double {
         val target = length(segments) * fraction.coerceIn(0.0, 1.0)
-        var lo = 0.0; var hi = 1.0
+        var lo = 0.0
+        var hi = 1.0
         repeat(32) {
             val mid = (lo + hi) / 2
             // Length up to mid via subdivision proportional to mid.
@@ -208,7 +291,10 @@ class CubicBezier(val p0: Vec2, val p1: Vec2, val p2: Vec2, val p3: Vec2) {
         return (lo + hi) / 2
     }
 
-    private fun partialLength(t: Double, segments: Int): Double {
+    private fun partialLength(
+        t: Double,
+        segments: Int,
+    ): Double {
         if (t <= 0.0) return 0.0
         var total = 0.0
         var previous = pointAt(0.0)
@@ -257,7 +343,8 @@ object Polygon {
         if (abs(area) < 1e-12) {
             return points.fold(Vec2.ZERO) { acc, p -> acc + p } / points.size.toDouble()
         }
-        var cx = 0.0; var cy = 0.0
+        var cx = 0.0
+        var cy = 0.0
         for (i in points.indices) {
             val a = points[i]
             val b = points[(i + 1) % points.size]
@@ -268,11 +355,15 @@ object Polygon {
         return Vec2(cx / (6 * area), cy / (6 * area))
     }
 
-    fun contains(points: List<Vec2>, point: Vec2): Boolean {
+    fun contains(
+        points: List<Vec2>,
+        point: Vec2,
+    ): Boolean {
         var inside = false
         var j = points.lastIndex
         for (i in points.indices) {
-            val a = points[i]; val b = points[j]
+            val a = points[i]
+            val b = points[j]
             if ((a.y > point.y) != (b.y > point.y)) {
                 val xAtY = a.x + (point.y - a.y) / (b.y - a.y) * (b.x - a.x)
                 if (point.x < xAtY) inside = !inside
@@ -284,8 +375,10 @@ object Polygon {
 
     fun bounds(points: List<Vec2>): Rect {
         require(points.isNotEmpty())
-        val minX = points.minOf { it.x }; val maxX = points.maxOf { it.x }
-        val minY = points.minOf { it.y }; val maxY = points.maxOf { it.y }
+        val minX = points.minOf { it.x }
+        val maxX = points.maxOf { it.x }
+        val minY = points.minOf { it.y }
+        val maxY = points.maxOf { it.y }
         return Rect(minX, minY, maxX - minX, maxY - minY)
     }
 

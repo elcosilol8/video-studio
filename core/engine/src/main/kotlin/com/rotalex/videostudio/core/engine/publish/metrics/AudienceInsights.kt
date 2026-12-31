@@ -34,7 +34,10 @@ data class SegmentStats(
 )
 
 object AudienceInsights {
-    private fun summarise(segment: String, posts: List<PostPerformance>): SegmentStats =
+    private fun summarise(
+        segment: String,
+        posts: List<PostPerformance>,
+    ): SegmentStats =
         SegmentStats(
             segment = segment,
             postCount = posts.size,
@@ -45,28 +48,45 @@ object AudienceInsights {
         )
 
     fun byPlatform(posts: List<PostPerformance>): List<SegmentStats> =
-        posts.groupBy { it.platform.id }
+        posts
+            .groupBy { it.platform.id }
             .map { (segment, group) -> summarise(segment, group) }
             .sortedByDescending { it.medianViews }
 
-    fun byWeekday(posts: List<PostPerformance>, zone: ZoneRules): List<SegmentStats> =
-        posts.groupBy { zone.toCivil(it.publishedEpochSecond).weekday }
+    fun byWeekday(
+        posts: List<PostPerformance>,
+        zone: ZoneRules,
+    ): List<SegmentStats> =
+        posts
+            .groupBy { zone.toCivil(it.publishedEpochSecond).weekday }
             .map { (weekday, group) -> summarise(weekday.name.lowercase(), group) }
             .sortedBy { Weekday.valueOf(it.segment.uppercase()).ordinal }
 
-    fun byHour(posts: List<PostPerformance>, zone: ZoneRules): List<SegmentStats> =
-        posts.groupBy { zone.toCivil(it.publishedEpochSecond).time.hour }
+    fun byHour(
+        posts: List<PostPerformance>,
+        zone: ZoneRules,
+    ): List<SegmentStats> =
+        posts
+            .groupBy { zone.toCivil(it.publishedEpochSecond).time.hour }
             .map { (hour, group) -> summarise(hour.toString().padStart(2, '0'), group) }
             .sortedBy { it.segment }
 
-    fun byTopic(posts: List<PostPerformance>, minPosts: Int = 3): List<SegmentStats> =
-        posts.groupBy { it.topic }
+    fun byTopic(
+        posts: List<PostPerformance>,
+        minPosts: Int = 3,
+    ): List<SegmentStats> =
+        posts
+            .groupBy { it.topic }
             .filter { it.value.size >= minPosts }
             .map { (segment, group) -> summarise(segment, group) }
             .sortedByDescending { it.medianViews }
 
-    fun byFormat(posts: List<PostPerformance>, minPosts: Int = 3): List<SegmentStats> =
-        posts.groupBy { it.formatId }
+    fun byFormat(
+        posts: List<PostPerformance>,
+        minPosts: Int = 3,
+    ): List<SegmentStats> =
+        posts
+            .groupBy { it.formatId }
             .filter { it.value.size >= minPosts }
             .map { (segment, group) -> summarise(segment, group) }
             .sortedByDescending { it.medianViews }
@@ -75,14 +95,17 @@ object AudienceInsights {
      * Best segment by median views among those with enough posts to mean
      * something; null when nothing qualifies.
      */
-    fun bestSegment(segments: List<SegmentStats>, minPosts: Int = 3): SegmentStats? =
-        segments.filter { it.postCount >= minPosts }.maxByOrNull { it.medianViews }
+    fun bestSegment(
+        segments: List<SegmentStats>,
+        minPosts: Int = 3,
+    ): SegmentStats? = segments.filter { it.postCount >= minPosts }.maxByOrNull { it.medianViews }
 
     /** Share of total views each platform contributes. */
     fun platformViewShare(posts: List<PostPerformance>): Map<Platform, Double> {
         val total = posts.sumOf { it.views }
         if (total <= 0) return emptyMap()
-        return posts.groupBy { it.platform }
+        return posts
+            .groupBy { it.platform }
             .mapValues { (_, group) -> group.sumOf { it.views }.toDouble() / total }
     }
 

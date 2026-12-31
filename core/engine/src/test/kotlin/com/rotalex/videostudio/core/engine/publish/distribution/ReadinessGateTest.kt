@@ -26,7 +26,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class ReadinessGateTest {
-
     private fun pkg(
         captionText: String = "3 formas de empezar\n\nGuardalo para hoy #habitos",
         loudness: Double = -14.0,
@@ -37,18 +36,34 @@ class ReadinessGateTest {
         videoId = "video-1",
         accountId = "acc-1",
         media = MediaSpec(1080, 1920, 45.0, 20_000_000, "h264", "aac", 30.0, true, loudness),
-        captions = mapOf(
-            Platform.INSTAGRAM_REELS to AdaptedCaption(
-                Platform.INSTAGRAM_REELS, captionText, null, null, emptyList(), false, false,
+        captions =
+            mapOf(
+                Platform.INSTAGRAM_REELS to
+                    AdaptedCaption(
+                        Platform.INSTAGRAM_REELS,
+                        captionText,
+                        null,
+                        null,
+                        emptyList(),
+                        false,
+                        false,
+                    ),
+                Platform.THREADS to
+                    AdaptedCaption(
+                        Platform.THREADS,
+                        captionText,
+                        null,
+                        null,
+                        emptyList(),
+                        false,
+                        false,
+                    ),
             ),
-            Platform.THREADS to AdaptedCaption(
-                Platform.THREADS, captionText, null, null, emptyList(), false, false,
+        assets =
+            listOf(
+                PackageAsset("video", AssetKind.VIDEO, "v.mp4", 20_000_000, Checksums.sha256Hex("v")),
+                PackageAsset("cover", AssetKind.COVER, "c.jpg", 200_000, Checksums.sha256Hex("c")),
             ),
-        ),
-        assets = listOf(
-            PackageAsset("video", AssetKind.VIDEO, "v.mp4", 20_000_000, Checksums.sha256Hex("v")),
-            PackageAsset("cover", AssetKind.COVER, "c.jpg", 200_000, Checksums.sha256Hex("c")),
-        ),
         subtitleTracks = subtitles,
         credits = credits,
         cover = CoverSpec(1080, 1920, 200_000, "jpg", "Empezá chico", true),
@@ -76,52 +91,60 @@ class ReadinessGateTest {
 
     @Test
     fun `sponsored caption without disclosure blocks`() {
-        val report = ReadinessGate.evaluate(
-            pkg(), ReadinessContext(sponsored = true),
-        )
+        val report =
+            ReadinessGate.evaluate(
+                pkg(),
+                ReadinessContext(sponsored = true),
+            )
         assertFalse(report.isReady)
         assertTrue(report.failedGates.any { it.startsWith("caption.") })
-        val disclosed = ReadinessGate.evaluate(
-            pkg(captionText = "Probalo\n\nGuardalo. Contenido patrocinado."),
-            ReadinessContext(sponsored = true),
-        )
+        val disclosed =
+            ReadinessGate.evaluate(
+                pkg(captionText = "Probalo\n\nGuardalo. Contenido patrocinado."),
+                ReadinessContext(sponsored = true),
+            )
         assertTrue(disclosed.isReady, disclosed.failedGates.toString())
     }
 
     @Test
     fun `unknown licence and missing subtitles block`() {
-        val credits = listOf(
-            AssetCredit("a1", "music", "Song", "Artist", LicenceKind.UNKNOWN),
-        )
-        val report = ReadinessGate.evaluate(
-            pkg(credits = credits),
-            ReadinessContext(requireSubtitles = true),
-        )
+        val credits =
+            listOf(
+                AssetCredit("a1", "music", "Song", "Artist", LicenceKind.UNKNOWN),
+            )
+        val report =
+            ReadinessGate.evaluate(
+                pkg(credits = credits),
+                ReadinessContext(requireSubtitles = true),
+            )
         assertTrue(report.failedGates.contains("credits.licences"))
         assertTrue(report.failedGates.contains("subtitles.present"))
-        val withSubtitles = ReadinessGate.evaluate(
-            pkg(
-                subtitles = listOf(
-                    SubtitleTrack(
-                        "es",
-                        listOf(SubtitleCue(0.0, 2.0, "Hola"), SubtitleCue(2.0, 4.0, "Chau")),
-                        SubtitleFormat.SRT,
-                    ),
+        val withSubtitles =
+            ReadinessGate.evaluate(
+                pkg(
+                    subtitles =
+                        listOf(
+                            SubtitleTrack(
+                                "es",
+                                listOf(SubtitleCue(0.0, 2.0, "Hola"), SubtitleCue(2.0, 4.0, "Chau")),
+                                SubtitleFormat.SRT,
+                            ),
+                        ),
                 ),
-            ),
-            ReadinessContext(requireSubtitles = true),
-        )
+                ReadinessContext(requireSubtitles = true),
+            )
         assertTrue(withSubtitles.isReady, withSubtitles.failedGates.toString())
     }
 
     @Test
     fun `utm tagging round trips and strips`() {
-        val tagged = LinkManager.tag(
-            "https://example.com/guia?ref=bio#seccion",
-            Platform.INSTAGRAM_REELS,
-            campaign = "Hábitos enero",
-            videoId = "video-1",
-        )
+        val tagged =
+            LinkManager.tag(
+                "https://example.com/guia?ref=bio#seccion",
+                Platform.INSTAGRAM_REELS,
+                campaign = "Hábitos enero",
+                videoId = "video-1",
+            )
         assertTrue(tagged.contains("utm_source=instagram_reels"))
         assertTrue(tagged.contains("ref=bio"))
         assertTrue(tagged.endsWith("#seccion"))
@@ -140,8 +163,11 @@ class ReadinessGateTest {
         val rotation = BioLinkRotation(default)
         rotation.rotate(
             BioLink(
-                "https://example.com/guia", "Guía", "video-1",
-                setAtEpochSecond = 1000, expiresAtEpochSecond = 2000,
+                "https://example.com/guia",
+                "Guía",
+                "video-1",
+                setAtEpochSecond = 1000,
+                expiresAtEpochSecond = 2000,
             ),
         )
         assertEquals("Guía", rotation.current(1500).label)
@@ -152,24 +178,28 @@ class ReadinessGateTest {
     @Test
     fun `audience insights segment by platform topic and hour`() {
         val zone = ZoneRules.BUENOS_AIRES
-        val base = zone.toEpochSecond(
-            com.rotalex.videostudio.core.engine.publish.core.CivilDateTime(
-                com.rotalex.videostudio.core.engine.publish.core.CivilDate(2026, 12, 28),
-                com.rotalex.videostudio.core.engine.publish.core.CivilTime(19, 0),
-            ),
-        )!!
-        val posts = (0 until 12).map { index ->
-            PostPerformance(
-                videoId = "v$index",
-                platform = if (index % 2 == 0) Platform.INSTAGRAM_REELS else Platform.TIKTOK,
-                publishedEpochSecond = base + index * 86400L,
-                topic = if (index % 3 == 0) "habitos" else "foco",
-                formatId = "mini-story",
-                views = 1000L + index * 500,
-                interactions = 100L,
-                completionRate = 0.5,
-            )
-        }
+        val base =
+            zone.toEpochSecond(
+                com.rotalex.videostudio.core.engine.publish.core.CivilDateTime(
+                    com.rotalex.videostudio.core.engine.publish.core
+                        .CivilDate(2026, 12, 28),
+                    com.rotalex.videostudio.core.engine.publish.core
+                        .CivilTime(19, 0),
+                ),
+            )!!
+        val posts =
+            (0 until 12).map { index ->
+                PostPerformance(
+                    videoId = "v$index",
+                    platform = if (index % 2 == 0) Platform.INSTAGRAM_REELS else Platform.TIKTOK,
+                    publishedEpochSecond = base + index * 86400L,
+                    topic = if (index % 3 == 0) "habitos" else "foco",
+                    formatId = "mini-story",
+                    views = 1000L + index * 500,
+                    interactions = 100L,
+                    completionRate = 0.5,
+                )
+            }
         val byPlatform = AudienceInsights.byPlatform(posts)
         assertEquals(2, byPlatform.size)
         assertTrue(byPlatform.all { it.postCount == 6 })

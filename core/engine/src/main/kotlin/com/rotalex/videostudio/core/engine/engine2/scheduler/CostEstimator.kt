@@ -30,11 +30,12 @@ data class OpCosts(
     val threeDMultiplier: Double = 4.0,
 ) {
     fun costOf(analysis: FrameAnalysis): Double {
-        var cost = basePerFrame +
-            perLayer * analysis.layerCount +
-            perEffect * analysis.effectCount +
-            perThousandParticles * analysis.particleCount / 1000.0 +
-            perHundredGlyphs * analysis.textGlyphs / 100.0
+        var cost =
+            basePerFrame +
+                perLayer * analysis.layerCount +
+                perEffect * analysis.effectCount +
+                perThousandParticles * analysis.particleCount / 1000.0 +
+                perHundredGlyphs * analysis.textGlyphs / 100.0
         if (analysis.hasBlur) cost *= blurMultiplier
         if (analysis.has3d) cost *= threeDMultiplier
         return cost
@@ -50,12 +51,18 @@ data class OpCosts(
                 perEffect = millisPerFrameByOp["effect"] ?: base * 0.8,
                 perThousandParticles = millisPerFrameByOp["particles"] ?: base * 0.5,
                 perHundredGlyphs = millisPerFrameByOp["text"] ?: base * 0.2,
-                blurMultiplier = if (base > 0) {
-                    max(1.0, (millisPerFrameByOp["blur"] ?: base * 2.5) / base)
-                } else 2.5,
-                threeDMultiplier = if (base > 0) {
-                    max(1.0, (millisPerFrameByOp["3d"] ?: base * 4.0) / base)
-                } else 4.0,
+                blurMultiplier =
+                    if (base > 0) {
+                        max(1.0, (millisPerFrameByOp["blur"] ?: base * 2.5) / base)
+                    } else {
+                        2.5
+                    },
+                threeDMultiplier =
+                    if (base > 0) {
+                        max(1.0, (millisPerFrameByOp["3d"] ?: base * 4.0) / base)
+                    } else {
+                        4.0
+                    },
             )
         }
     }
@@ -81,14 +88,18 @@ class CostEstimator(
     }
 
     /** Most expensive frames: where optimization or splitting matters. */
-    fun hotFrames(range: FrameRange, topN: Int): List<Pair<Long, Double>> {
+    fun hotFrames(
+        range: FrameRange,
+        topN: Int,
+    ): List<Pair<Long, Double>> {
         val scored = mutableListOf<Pair<Long, Double>>()
         var frame = range.start
         while (frame < range.endExclusive) {
             scored += frame to costOf(frame)
             frame++
         }
-        return scored.sortedWith(compareByDescending<Pair<Long, Double>> { it.second }.thenBy { it.first })
+        return scored
+            .sortedWith(compareByDescending<Pair<Long, Double>> { it.second }.thenBy { it.first })
             .take(topN)
     }
 
@@ -104,9 +115,10 @@ class CostEstimator(
             threeD: Boolean = false,
             costs: OpCosts = OpCosts(),
         ): CostEstimator {
-            val analysis = (range.start until range.endExclusive).associateWith { frame ->
-                FrameAnalysis(frame, layers, effects, particles, glyphs, blur, threeD)
-            }
+            val analysis =
+                (range.start until range.endExclusive).associateWith { frame ->
+                    FrameAnalysis(frame, layers, effects, particles, glyphs, blur, threeD)
+                }
             return CostEstimator(analysis, costs)
         }
 
@@ -117,12 +129,13 @@ class CostEstimator(
             base: FrameAnalysis,
             cutMultiplier: Double = 4.0,
         ): CostEstimator {
-            val spiked = cuts.associateWith { frame ->
-                base.copy(
-                    frame = frame,
-                    layerCount = (base.layerCount * cutMultiplier).toInt().coerceAtLeast(base.layerCount + 1),
-                )
-            }
+            val spiked =
+                cuts.associateWith { frame ->
+                    base.copy(
+                        frame = frame,
+                        layerCount = (base.layerCount * cutMultiplier).toInt().coerceAtLeast(base.layerCount + 1),
+                    )
+                }
             return CostEstimator(spiked, OpCosts(), base)
         }
     }

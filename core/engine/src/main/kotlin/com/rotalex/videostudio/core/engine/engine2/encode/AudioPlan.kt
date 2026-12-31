@@ -32,8 +32,7 @@ data class AudioTrackPlan(
     val effectiveLufs: Double get() = sourceLufs + gainDb
     val effectivePeakDb: Double get() = sourcePeakDb + gainDb
 
-    fun overlaps(other: AudioTrackPlan): Boolean =
-        startMillis < other.endMillis && other.startMillis < endMillis
+    fun overlaps(other: AudioTrackPlan): Boolean = startMillis < other.endMillis && other.startMillis < endMillis
 }
 
 data class DuckingRule(
@@ -41,13 +40,17 @@ data class DuckingRule(
     val attackMillis: Long = 80,
     val releaseMillis: Long = 300,
 ) {
-    init { require(duckDb <= 0.0) }
+    init {
+        require(duckDb <= 0.0)
+    }
 }
 
-data class GainEnvelopePoint(val atMillis: Long, val gainDb: Double)
+data class GainEnvelopePoint(
+    val atMillis: Long,
+    val gainDb: Double,
+)
 
 object AudioPlanner {
-
     /**
      * Ducking envelope for a music track under voice activity regions:
      * gain drops by [DuckingRule.duckDb] while voice is present, with
@@ -58,14 +61,14 @@ object AudioPlanner {
         voiceRegions: List<LongRange>,
         rule: DuckingRule = DuckingRule(),
     ): List<GainEnvelopePoint> {
-        val relevant = voiceRegions
-            .map { region ->
-                val start = max(region.first, music.startMillis)
-                val end = min(region.last, music.endMillis)
-                if (end > start) start..end else null
-            }
-            .filterNotNull()
-            .sortedBy { it.first }
+        val relevant =
+            voiceRegions
+                .map { region ->
+                    val start = max(region.first, music.startMillis)
+                    val end = min(region.last, music.endMillis)
+                    if (end > start) start..end else null
+                }.filterNotNull()
+                .sortedBy { it.first }
         if (relevant.isEmpty()) {
             return listOf(
                 GainEnvelopePoint(music.startMillis, 0.0),
@@ -101,7 +104,10 @@ object AudioPlanner {
     }
 
     /** Gain at a time from an envelope (linear in dB between points). */
-    fun gainAt(envelope: List<GainEnvelopePoint>, atMillis: Long): Double {
+    fun gainAt(
+        envelope: List<GainEnvelopePoint>,
+        atMillis: Long,
+    ): Double {
         if (envelope.isEmpty()) return 0.0
         if (atMillis <= envelope.first().atMillis) return envelope.first().gainDb
         if (atMillis >= envelope.last().atMillis) return envelope.last().gainDb
@@ -161,7 +167,10 @@ object AudioPlanner {
         return voiceLufs - musicLufs
     }
 
-    fun validateMix(tracks: List<AudioTrackPlan>, totalDurationMillis: Long): List<String> {
+    fun validateMix(
+        tracks: List<AudioTrackPlan>,
+        totalDurationMillis: Long,
+    ): List<String> {
         val problems = mutableListOf<String>()
         for (track in tracks) {
             if (track.endMillis > totalDurationMillis) {

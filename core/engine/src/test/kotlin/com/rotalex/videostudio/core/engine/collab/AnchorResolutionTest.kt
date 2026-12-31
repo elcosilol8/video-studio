@@ -4,7 +4,6 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class AnchorResolutionTest {
-
     private val anchor = Anchor.RangeAnchor(FrameRange(100, 160))
 
     @Test fun `insert before shifts, after keeps, inside expands`() {
@@ -59,9 +58,11 @@ class AnchorResolutionTest {
         val inside = AnchorRemapper.remap(anchor, slowMo)
         assertEquals(FrameRange(200, 321), inside.anchor.range)
         val later = Anchor.RangeAnchor(FrameRange(1500, 1510))
-        val shifted = AnchorRemapper.remap(
-            later, TimelineEdit.RetimeRange(FrameRange(0, 999), 2, 1) // 2x speed, half length
-        )
+        val shifted =
+            AnchorRemapper.remap(
+                later,
+                TimelineEdit.RetimeRange(FrameRange(0, 999), 2, 1), // 2x speed, half length
+            )
         assertEquals(FrameRange(1000, 1010), shifted.anchor.range)
     }
 
@@ -89,33 +90,44 @@ class AnchorResolutionTest {
     }
 
     @Test fun `remapAll compounds confidence and stops at orphan`() {
-        val edits = listOf(
-            TimelineEdit.InsertFrames(0, 10),
-            TimelineEdit.InsertFrames(140, 10) // inside after first shift
-        )
+        val edits =
+            listOf(
+                TimelineEdit.InsertFrames(0, 10),
+                TimelineEdit.InsertFrames(140, 10), // inside after first shift
+            )
         val result = AnchorRemapper.remapAll(anchor, edits)
         assertEquals(FrameRange(110, 180), result.anchor.range)
         assertEquals(900, result.confidencePermille)
 
-        val doomed = AnchorRemapper.remapAll(anchor, listOf(
-            TimelineEdit.DeleteFrames(FrameRange(0, 500)),
-            TimelineEdit.InsertFrames(0, 10)
-        ))
+        val doomed =
+            AnchorRemapper.remapAll(
+                anchor,
+                listOf(
+                    TimelineEdit.DeleteFrames(FrameRange(0, 500)),
+                    TimelineEdit.InsertFrames(0, 10),
+                ),
+            )
         assertTrue(doomed.orphaned)
     }
 
     @Test fun `batch remap reports moved orphaned unchanged`() {
-        val threads = listOf(
-            Fixtures.thread(id = "a", anchor = Anchor.RangeAnchor(FrameRange(100, 160))),
-            Fixtures.thread(id = "b", anchor = Anchor.RangeAnchor(FrameRange(10, 20))),
-            Fixtures.thread(id = "c", anchor = Anchor.GlobalAnchor),
-            Fixtures.thread(id = "d", status = ThreadStatus.ARCHIVED,
-                anchor = Anchor.RangeAnchor(FrameRange(100, 160)))
-        )
-        val report = AnchorRemapper.remapThreads(
-            threads, listOf(TimelineEdit.DeleteFrames(FrameRange(0, 49))),
-            timelineFrames = 1000
-        )
+        val threads =
+            listOf(
+                Fixtures.thread(id = "a", anchor = Anchor.RangeAnchor(FrameRange(100, 160))),
+                Fixtures.thread(id = "b", anchor = Anchor.RangeAnchor(FrameRange(10, 20))),
+                Fixtures.thread(id = "c", anchor = Anchor.GlobalAnchor),
+                Fixtures.thread(
+                    id = "d",
+                    status = ThreadStatus.ARCHIVED,
+                    anchor = Anchor.RangeAnchor(FrameRange(100, 160)),
+                ),
+            )
+        val report =
+            AnchorRemapper.remapThreads(
+                threads,
+                listOf(TimelineEdit.DeleteFrames(FrameRange(0, 49))),
+                timelineFrames = 1000,
+            )
         assertEquals(1, report.moved)
         assertEquals(1, report.orphaned)
         assertEquals(2, report.unchanged)
@@ -125,19 +137,22 @@ class AnchorResolutionTest {
     }
 
     @Test fun `global anchor never moves`() {
-        val result = AnchorRemapper.remap(
-            Anchor.GlobalAnchor, TimelineEdit.DeleteFrames(FrameRange(0, 9999))
-        )
+        val result =
+            AnchorRemapper.remap(
+                Anchor.GlobalAnchor,
+                TimelineEdit.DeleteFrames(FrameRange(0, 9999)),
+            )
         assertFalse(result.orphaned)
         assertEquals(Anchor.GlobalAnchor, result.anchor)
     }
 
     @Test fun `drift comparison`() {
         val before = listOf(Fixtures.thread(id = "a"), Fixtures.thread(id = "b"))
-        val after = listOf(
-            before[0].withAnchor(Anchor.RangeAnchor(FrameRange(150, 210)), false),
-            before[1]
-        )
+        val after =
+            listOf(
+                before[0].withAnchor(Anchor.RangeAnchor(FrameRange(150, 210)), false),
+                before[1],
+            )
         val drift = AnchorDrift.compare(before, after)
         assertEquals(1, drift.size)
         assertEquals(50L, drift.first().frameDelta)

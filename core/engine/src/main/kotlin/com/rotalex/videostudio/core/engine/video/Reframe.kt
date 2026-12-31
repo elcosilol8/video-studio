@@ -48,11 +48,16 @@ public data class CropRect(
     public val area: Long get() = width.toLong() * height
 
     /** True when the rect lies fully inside a [frameW]x[frameH] frame. */
-    public fun inside(frameW: Int, frameH: Int): Boolean =
-        x >= 0 && y >= 0 && right <= frameW && bottom <= frameH
+    public fun inside(
+        frameW: Int,
+        frameH: Int,
+    ): Boolean = x >= 0 && y >= 0 && right <= frameW && bottom <= frameH
 
     /** Clamps the rect inside a frame, shrinking only if larger. */
-    public fun clampedTo(frameW: Int, frameH: Int): CropRect {
+    public fun clampedTo(
+        frameW: Int,
+        frameH: Int,
+    ): CropRect {
         val w = min(width, frameW)
         val h = min(height, frameH)
         return CropRect(
@@ -73,12 +78,21 @@ public data class CropRect(
     }
 
     /** Linear interpolation towards [other] by [t] (0..1), rounded. */
-    public fun lerp(other: CropRect, t: Double): CropRect {
+    public fun lerp(
+        other: CropRect,
+        t: Double,
+    ): CropRect {
         val c = t.coerceIn(0.0, 1.0)
-        fun mix(a: Int, b: Int): Int = Math.round(a + (b - a) * c).toInt()
+
+        fun mix(
+            a: Int,
+            b: Int,
+        ): Int = Math.round(a + (b - a) * c).toInt()
         return CropRect(
-            mix(x, other.x), mix(y, other.y),
-            mix(width, other.width), mix(height, other.height),
+            mix(x, other.x),
+            mix(y, other.y),
+            mix(width, other.width),
+            mix(height, other.height),
         )
     }
 }
@@ -130,7 +144,10 @@ public data class AspectRatio(
         /** 21:9 ultrawide. */
         public val ULTRAWIDE_21_9: AspectRatio = AspectRatio(21, 9)
 
-        private fun gcd(a: Int, b: Int): Int {
+        private fun gcd(
+            a: Int,
+            b: Int,
+        ): Int {
             var x = a
             var y = b
             while (y != 0) {
@@ -160,9 +177,14 @@ public class SaliencyMap(
     }
 
     /** Saliency at grid cell ([gx], [gy]). */
-    public fun at(gx: Int, gy: Int): Double =
-        values[gy.coerceIn(0, gridHeight - 1) * gridWidth +
-            gx.coerceIn(0, gridWidth - 1)]
+    public fun at(
+        gx: Int,
+        gy: Int,
+    ): Double =
+        values[
+            gy.coerceIn(0, gridHeight - 1) * gridWidth +
+                gx.coerceIn(0, gridWidth - 1),
+        ]
 
     /** Total saliency mass. */
     public fun total(): Double = values.sum()
@@ -211,7 +233,8 @@ public class SaliencyMap(
         val peak = values.maxOrNull() ?: 0.0
         if (peak <= 0.0) return this
         return SaliencyMap(
-            gridWidth, gridHeight,
+            gridWidth,
+            gridHeight,
             DoubleArray(values.size) { values[it] / peak },
         )
     }
@@ -280,9 +303,13 @@ public class SaliencyMap(
         }
 
         /** Uniform saliency (no information): crops center themselves. */
-        public fun uniform(gridWidth: Int, gridHeight: Int): SaliencyMap =
+        public fun uniform(
+            gridWidth: Int,
+            gridHeight: Int,
+        ): SaliencyMap =
             SaliencyMap(
-                gridWidth, gridHeight,
+                gridWidth,
+                gridHeight,
                 DoubleArray(gridWidth * gridHeight) { 1.0 },
             )
 
@@ -330,7 +357,6 @@ public data class ReframeOptions(
 
 /** Crop search and temporal smoothing. Stateless. */
 public object Reframe {
-
     /**
      * Largest rect of [target] aspect fitting a [frameW]x[frameH] frame.
      */
@@ -391,7 +417,11 @@ public object Reframe {
         val maxY = max(minY, frameH - cropH - marginY)
 
         val integral = saliency.integralImage()
-        fun windowMass(x: Int, y: Int): Double {
+
+        fun windowMass(
+            x: Int,
+            y: Int,
+        ): Double {
             val gx0 = x.toDouble() / frameW * saliency.gridWidth
             val gy0 = y.toDouble() / frameH * saliency.gridHeight
             val gx1 = (x + cropW).toDouble() / frameW * saliency.gridWidth
@@ -402,8 +432,9 @@ public object Reframe {
         val (peakGx, peakGy) = saliency.peakCell()
         // Peak bonus only when the peak stands out from the mean;
         // otherwise (flat saliency) it would drag the crop to a corner.
-        val meanCell = totalMass /
-            (saliency.gridWidth * saliency.gridHeight)
+        val meanCell =
+            totalMass /
+                (saliency.gridWidth * saliency.gridHeight)
         val peakStandsOut = saliency.at(peakGx, peakGy) > meanCell * 1.5
         val peakX = (peakGx + 0.5) / saliency.gridWidth * frameW
         val peakY = (peakGy + 0.5) / saliency.gridHeight * frameH
@@ -420,16 +451,20 @@ public object Reframe {
             var x = minX
             while (x <= maxX) {
                 val massFraction = windowMass(x, y) / totalMass
-                val coversPeak = peakStandsOut &&
-                    peakX >= x && peakX < x + cropW &&
-                    peakY >= y && peakY < y + cropH
+                val coversPeak =
+                    peakStandsOut &&
+                        peakX >= x &&
+                        peakX < x + cropW &&
+                        peakY >= y &&
+                        peakY < y + cropH
                 val centerDx =
                     abs(x + cropW / 2.0 - frameW / 2.0) / frameW
                 val centerDy =
                     abs(y + cropH / 2.0 - frameH / 2.0) / frameH
-                val score = massFraction +
-                    (if (coversPeak) options.peakBonus else 0.0) -
-                    options.centerPenalty * (centerDx + centerDy)
+                val score =
+                    massFraction +
+                        (if (coversPeak) options.peakBonus else 0.0) -
+                        options.centerPenalty * (centerDx + centerDy)
                 if (score > bestScore) {
                     bestScore = score
                     bestX = x
@@ -459,7 +494,11 @@ public object Reframe {
         gy1: Double,
     ): Double {
         val stride = saliency.gridWidth + 1
-        fun sample(gx: Double, gy: Double): Double {
+
+        fun sample(
+            gx: Double,
+            gy: Double,
+        ): Double {
             val cx = gx.coerceIn(0.0, saliency.gridWidth.toDouble())
             val cy = gy.coerceIn(0.0, saliency.gridHeight.toDouble())
             val x0 = floor(cx).toInt().coerceIn(0, saliency.gridWidth - 1)
@@ -485,13 +524,15 @@ public object Reframe {
         frameH: Int,
     ): Double {
         val integral = saliency.integralImage()
-        val mass = fractionalMass(
-            saliency, integral,
-            crop.x.toDouble() / frameW * saliency.gridWidth,
-            crop.y.toDouble() / frameH * saliency.gridHeight,
-            crop.right.toDouble() / frameW * saliency.gridWidth,
-            crop.bottom.toDouble() / frameH * saliency.gridHeight,
-        )
+        val mass =
+            fractionalMass(
+                saliency,
+                integral,
+                crop.x.toDouble() / frameW * saliency.gridWidth,
+                crop.y.toDouble() / frameH * saliency.gridHeight,
+                crop.right.toDouble() / frameW * saliency.gridWidth,
+                crop.bottom.toDouble() / frameH * saliency.gridHeight,
+            )
         val total = saliency.total()
         return if (total <= 0.0) 1.0 else (mass / total).coerceIn(0.0, 1.0)
     }
@@ -526,12 +567,13 @@ public object Reframe {
             }
             cx += dx
             cy += dy
-            out += CropRect(
-                Math.round(cx).toInt(),
-                Math.round(cy).toInt(),
-                crops[i].width,
-                crops[i].height,
-            )
+            out +=
+                CropRect(
+                    Math.round(cx).toInt(),
+                    Math.round(cy).toInt(),
+                    crops[i].width,
+                    crops[i].height,
+                )
         }
         return out
     }
@@ -552,17 +594,21 @@ public object Reframe {
         var segmentStart = 0
         for (i in crops.indices) {
             if (i in cutFrames && i > segmentStart) {
-                out += smoothPath(
-                    crops.subList(segmentStart, i), alpha,
-                    maxVelocityPxPerFrame,
-                )
+                out +=
+                    smoothPath(
+                        crops.subList(segmentStart, i),
+                        alpha,
+                        maxVelocityPxPerFrame,
+                    )
                 segmentStart = i
             }
         }
-        out += smoothPath(
-            crops.subList(segmentStart, crops.size), alpha,
-            maxVelocityPxPerFrame,
-        )
+        out +=
+            smoothPath(
+                crops.subList(segmentStart, crops.size),
+                alpha,
+                maxVelocityPxPerFrame,
+            )
         return out
     }
 
@@ -576,11 +622,15 @@ public object Reframe {
         maxVelocityPxPerFrame: Double = 24.0,
         cutFrames: Set<Int> = emptySet(),
     ): List<CropRect> {
-        val raw = saliencyPerFrame.map {
-            bestCrop(it, frameW, frameH, options)
-        }
+        val raw =
+            saliencyPerFrame.map {
+                bestCrop(it, frameW, frameH, options)
+            }
         return smoothPathWithCuts(
-            raw, cutFrames, alpha, maxVelocityPxPerFrame,
+            raw,
+            cutFrames,
+            alpha,
+            maxVelocityPxPerFrame,
         ).map { it.clampedTo(frameW, frameH) }
     }
 
@@ -597,6 +647,9 @@ public object Reframe {
     }
 
     /** Scale factor from crop to an output of [outW]x[outH]. */
-    public fun outputScale(crop: CropRect, outW: Int, outH: Int): Double =
-        max(outW.toDouble() / crop.width, outH.toDouble() / crop.height)
+    public fun outputScale(
+        crop: CropRect,
+        outW: Int,
+        outH: Int,
+    ): Double = max(outW.toDouble() / crop.width, outH.toDouble() / crop.height)
 }

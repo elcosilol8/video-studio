@@ -40,337 +40,337 @@ data class MetricDefinition(
 )
 
 object MetricCatalog {
-    val all: List<MetricDefinition> = listOf(
-        MetricDefinition(
-            id = "views",
-            unit = MetricUnit.COUNT,
-            aggregation = Aggregation.SUM,
-            higherIsBetter = true,
-            description = "total plays counted by the platform",
-        ),
-        MetricDefinition(
-            id = "unique_viewers",
-            unit = MetricUnit.COUNT,
-            aggregation = Aggregation.MAX,
-            higherIsBetter = true,
-            description = "distinct accounts that watched",
-        ),
-        MetricDefinition(
-            id = "watch_time_seconds",
-            unit = MetricUnit.SECONDS,
-            aggregation = Aggregation.SUM,
-            higherIsBetter = true,
-            description = "aggregate watch time",
-        ),
-        MetricDefinition(
-            id = "average_view_duration_seconds",
-            unit = MetricUnit.SECONDS,
-            aggregation = Aggregation.MEAN,
-            higherIsBetter = true,
-            description = "mean seconds watched per view",
-        ),
-        MetricDefinition(
-            id = "completion_rate",
-            unit = MetricUnit.RATIO,
-            aggregation = Aggregation.MEAN,
-            higherIsBetter = true,
-            description = "share of views reaching the end",
-        ),
-        MetricDefinition(
-            id = "retention_3s",
-            unit = MetricUnit.RATIO,
-            aggregation = Aggregation.MEAN,
-            higherIsBetter = true,
-            description = "share still watching at 3 seconds",
-        ),
-        MetricDefinition(
-            id = "retention_50pct",
-            unit = MetricUnit.RATIO,
-            aggregation = Aggregation.MEAN,
-            higherIsBetter = true,
-            description = "share still watching at the midpoint",
-        ),
-        MetricDefinition(
-            id = "likes",
-            unit = MetricUnit.COUNT,
-            aggregation = Aggregation.SUM,
-            higherIsBetter = true,
-            description = "likes",
-        ),
-        MetricDefinition(
-            id = "comments",
-            unit = MetricUnit.COUNT,
-            aggregation = Aggregation.SUM,
-            higherIsBetter = true,
-            description = "comments",
-        ),
-        MetricDefinition(
-            id = "shares",
-            unit = MetricUnit.COUNT,
-            aggregation = Aggregation.SUM,
-            higherIsBetter = true,
-            description = "shares and sends",
-        ),
-        MetricDefinition(
-            id = "saves",
-            unit = MetricUnit.COUNT,
-            aggregation = Aggregation.SUM,
-            higherIsBetter = true,
-            description = "saves/bookmarks",
-        ),
-        MetricDefinition(
-            id = "follows",
-            unit = MetricUnit.COUNT,
-            aggregation = Aggregation.SUM,
-            higherIsBetter = true,
-            description = "new follows attributed to the post",
-        ),
-        MetricDefinition(
-            id = "unfollows",
-            unit = MetricUnit.COUNT,
-            aggregation = Aggregation.SUM,
-            higherIsBetter = false,
-            description = "unfollows attributed to the post",
-        ),
-        MetricDefinition(
-            id = "profile_visits",
-            unit = MetricUnit.COUNT,
-            aggregation = Aggregation.SUM,
-            higherIsBetter = true,
-            description = "profile visits from the post",
-        ),
-        MetricDefinition(
-            id = "link_clicks",
-            unit = MetricUnit.COUNT,
-            aggregation = Aggregation.SUM,
-            higherIsBetter = true,
-            description = "outbound link clicks",
-        ),
-        MetricDefinition(
-            id = "impressions",
-            unit = MetricUnit.COUNT,
-            aggregation = Aggregation.SUM,
-            higherIsBetter = true,
-            description = "times the post was shown",
-        ),
-        MetricDefinition(
-            id = "reach",
-            unit = MetricUnit.COUNT,
-            aggregation = Aggregation.MAX,
-            higherIsBetter = true,
-            description = "distinct accounts reached",
-        ),
-        MetricDefinition(
-            id = "engagement_rate",
-            unit = MetricUnit.RATIO,
-            aggregation = Aggregation.MEAN,
-            higherIsBetter = true,
-            description = "interactions divided by views",
-        ),
-        MetricDefinition(
-            id = "share_rate",
-            unit = MetricUnit.RATIO,
-            aggregation = Aggregation.MEAN,
-            higherIsBetter = true,
-            description = "shares divided by views",
-        ),
-        MetricDefinition(
-            id = "save_rate",
-            unit = MetricUnit.RATIO,
-            aggregation = Aggregation.MEAN,
-            higherIsBetter = true,
-            description = "saves divided by views",
-        ),
-        MetricDefinition(
-            id = "comment_rate",
-            unit = MetricUnit.RATIO,
-            aggregation = Aggregation.MEAN,
-            higherIsBetter = true,
-            description = "comments divided by views",
-        ),
-        MetricDefinition(
-            id = "follow_conversion",
-            unit = MetricUnit.RATIO,
-            aggregation = Aggregation.MEAN,
-            higherIsBetter = true,
-            description = "follows divided by profile visits",
-        ),
-        MetricDefinition(
-            id = "non_follower_view_share",
-            unit = MetricUnit.RATIO,
-            aggregation = Aggregation.MEAN,
-            higherIsBetter = true,
-            description = "share of views from non-followers",
-        ),
-        MetricDefinition(
-            id = "rewatch_rate",
-            unit = MetricUnit.RATIO,
-            aggregation = Aggregation.MEAN,
-            higherIsBetter = true,
-            description = "share of views that looped",
-        ),
-        MetricDefinition(
-            id = "skip_rate",
-            unit = MetricUnit.RATIO,
-            aggregation = Aggregation.MEAN,
-            higherIsBetter = false,
-            description = "share swiping away in the first seconds",
-        ),
-        MetricDefinition(
-            id = "negative_feedback",
-            unit = MetricUnit.COUNT,
-            aggregation = Aggregation.SUM,
-            higherIsBetter = false,
-            description = "hide/not-interested signals",
-        ),
-        MetricDefinition(
-            id = "reports",
-            unit = MetricUnit.COUNT,
-            aggregation = Aggregation.SUM,
-            higherIsBetter = false,
-            description = "policy reports against the post",
-        ),
-        MetricDefinition(
-            id = "revenue_micros",
-            unit = MetricUnit.MICROS,
-            aggregation = Aggregation.SUM,
-            higherIsBetter = true,
-            description = "attributed revenue in micro-units",
-        ),
-        MetricDefinition(
-            id = "rpm_micros",
-            unit = MetricUnit.MICROS,
-            aggregation = Aggregation.MEAN,
-            higherIsBetter = true,
-            description = "revenue per thousand views in micro-units",
-        ),
-        MetricDefinition(
-            id = "ctr",
-            unit = MetricUnit.RATIO,
-            aggregation = Aggregation.MEAN,
-            higherIsBetter = true,
-            description = "click-through rate where applicable",
-        ),
-        MetricDefinition(
-            id = "thumbnail_ctr",
-            unit = MetricUnit.RATIO,
-            aggregation = Aggregation.MEAN,
-            higherIsBetter = true,
-            description = "thumbnail click-through rate",
-        ),
-        MetricDefinition(
-            id = "audience_retention_auc",
-            unit = MetricUnit.RATIO,
-            aggregation = Aggregation.MEAN,
-            higherIsBetter = true,
-            description = "area under the retention curve",
-        ),
-        MetricDefinition(
-            id = "peak_concurrent_viewers",
-            unit = MetricUnit.COUNT,
-            aggregation = Aggregation.MAX,
-            higherIsBetter = true,
-            description = "peak concurrent viewers for live",
-        ),
-        MetricDefinition(
-            id = "story_replies",
-            unit = MetricUnit.COUNT,
-            aggregation = Aggregation.SUM,
-            higherIsBetter = true,
-            description = "story replies",
-        ),
-        MetricDefinition(
-            id = "story_exits",
-            unit = MetricUnit.COUNT,
-            aggregation = Aggregation.SUM,
-            higherIsBetter = false,
-            description = "story exits before completion",
-        ),
-        MetricDefinition(
-            id = "search_impressions",
-            unit = MetricUnit.COUNT,
-            aggregation = Aggregation.SUM,
-            higherIsBetter = true,
-            description = "impressions from search surfaces",
-        ),
-        MetricDefinition(
-            id = "hashtag_page_views",
-            unit = MetricUnit.COUNT,
-            aggregation = Aggregation.SUM,
-            higherIsBetter = true,
-            description = "views from hashtag/topic pages",
-        ),
-        MetricDefinition(
-            id = "for_you_views",
-            unit = MetricUnit.COUNT,
-            aggregation = Aggregation.SUM,
-            higherIsBetter = true,
-            description = "views from the recommendation feed",
-        ),
-        MetricDefinition(
-            id = "following_feed_views",
-            unit = MetricUnit.COUNT,
-            aggregation = Aggregation.SUM,
-            higherIsBetter = true,
-            description = "views from the following feed",
-        ),
-        MetricDefinition(
-            id = "external_views",
-            unit = MetricUnit.COUNT,
-            aggregation = Aggregation.SUM,
-            higherIsBetter = true,
-            description = "views from embeds and external shares",
-        ),
-        MetricDefinition(
-            id = "avg_watch_percentage",
-            unit = MetricUnit.RATIO,
-            aggregation = Aggregation.MEAN,
-            higherIsBetter = true,
-            description = "mean percentage of the video watched",
-        ),
-        MetricDefinition(
-            id = "subscribers_gained",
-            unit = MetricUnit.COUNT,
-            aggregation = Aggregation.SUM,
-            higherIsBetter = true,
-            description = "subscribers gained",
-        ),
-        MetricDefinition(
-            id = "subscribers_lost",
-            unit = MetricUnit.COUNT,
-            aggregation = Aggregation.SUM,
-            higherIsBetter = false,
-            description = "subscribers lost",
-        ),
-        MetricDefinition(
-            id = "watch_time_hours",
-            unit = MetricUnit.HOURS,
-            aggregation = Aggregation.SUM,
-            higherIsBetter = true,
-            description = "aggregate watch time in hours",
-        ),
-        MetricDefinition(
-            id = "engaged_views",
-            unit = MetricUnit.COUNT,
-            aggregation = Aggregation.SUM,
-            higherIsBetter = true,
-            description = "views passing the engaged-view threshold",
-        ),
-        MetricDefinition(
-            id = "swipe_away_rate",
-            unit = MetricUnit.RATIO,
-            aggregation = Aggregation.MEAN,
-            higherIsBetter = false,
-            description = "share swiping away before 3 seconds",
-        ),
-    )
+    val all: List<MetricDefinition> =
+        listOf(
+            MetricDefinition(
+                id = "views",
+                unit = MetricUnit.COUNT,
+                aggregation = Aggregation.SUM,
+                higherIsBetter = true,
+                description = "total plays counted by the platform",
+            ),
+            MetricDefinition(
+                id = "unique_viewers",
+                unit = MetricUnit.COUNT,
+                aggregation = Aggregation.MAX,
+                higherIsBetter = true,
+                description = "distinct accounts that watched",
+            ),
+            MetricDefinition(
+                id = "watch_time_seconds",
+                unit = MetricUnit.SECONDS,
+                aggregation = Aggregation.SUM,
+                higherIsBetter = true,
+                description = "aggregate watch time",
+            ),
+            MetricDefinition(
+                id = "average_view_duration_seconds",
+                unit = MetricUnit.SECONDS,
+                aggregation = Aggregation.MEAN,
+                higherIsBetter = true,
+                description = "mean seconds watched per view",
+            ),
+            MetricDefinition(
+                id = "completion_rate",
+                unit = MetricUnit.RATIO,
+                aggregation = Aggregation.MEAN,
+                higherIsBetter = true,
+                description = "share of views reaching the end",
+            ),
+            MetricDefinition(
+                id = "retention_3s",
+                unit = MetricUnit.RATIO,
+                aggregation = Aggregation.MEAN,
+                higherIsBetter = true,
+                description = "share still watching at 3 seconds",
+            ),
+            MetricDefinition(
+                id = "retention_50pct",
+                unit = MetricUnit.RATIO,
+                aggregation = Aggregation.MEAN,
+                higherIsBetter = true,
+                description = "share still watching at the midpoint",
+            ),
+            MetricDefinition(
+                id = "likes",
+                unit = MetricUnit.COUNT,
+                aggregation = Aggregation.SUM,
+                higherIsBetter = true,
+                description = "likes",
+            ),
+            MetricDefinition(
+                id = "comments",
+                unit = MetricUnit.COUNT,
+                aggregation = Aggregation.SUM,
+                higherIsBetter = true,
+                description = "comments",
+            ),
+            MetricDefinition(
+                id = "shares",
+                unit = MetricUnit.COUNT,
+                aggregation = Aggregation.SUM,
+                higherIsBetter = true,
+                description = "shares and sends",
+            ),
+            MetricDefinition(
+                id = "saves",
+                unit = MetricUnit.COUNT,
+                aggregation = Aggregation.SUM,
+                higherIsBetter = true,
+                description = "saves/bookmarks",
+            ),
+            MetricDefinition(
+                id = "follows",
+                unit = MetricUnit.COUNT,
+                aggregation = Aggregation.SUM,
+                higherIsBetter = true,
+                description = "new follows attributed to the post",
+            ),
+            MetricDefinition(
+                id = "unfollows",
+                unit = MetricUnit.COUNT,
+                aggregation = Aggregation.SUM,
+                higherIsBetter = false,
+                description = "unfollows attributed to the post",
+            ),
+            MetricDefinition(
+                id = "profile_visits",
+                unit = MetricUnit.COUNT,
+                aggregation = Aggregation.SUM,
+                higherIsBetter = true,
+                description = "profile visits from the post",
+            ),
+            MetricDefinition(
+                id = "link_clicks",
+                unit = MetricUnit.COUNT,
+                aggregation = Aggregation.SUM,
+                higherIsBetter = true,
+                description = "outbound link clicks",
+            ),
+            MetricDefinition(
+                id = "impressions",
+                unit = MetricUnit.COUNT,
+                aggregation = Aggregation.SUM,
+                higherIsBetter = true,
+                description = "times the post was shown",
+            ),
+            MetricDefinition(
+                id = "reach",
+                unit = MetricUnit.COUNT,
+                aggregation = Aggregation.MAX,
+                higherIsBetter = true,
+                description = "distinct accounts reached",
+            ),
+            MetricDefinition(
+                id = "engagement_rate",
+                unit = MetricUnit.RATIO,
+                aggregation = Aggregation.MEAN,
+                higherIsBetter = true,
+                description = "interactions divided by views",
+            ),
+            MetricDefinition(
+                id = "share_rate",
+                unit = MetricUnit.RATIO,
+                aggregation = Aggregation.MEAN,
+                higherIsBetter = true,
+                description = "shares divided by views",
+            ),
+            MetricDefinition(
+                id = "save_rate",
+                unit = MetricUnit.RATIO,
+                aggregation = Aggregation.MEAN,
+                higherIsBetter = true,
+                description = "saves divided by views",
+            ),
+            MetricDefinition(
+                id = "comment_rate",
+                unit = MetricUnit.RATIO,
+                aggregation = Aggregation.MEAN,
+                higherIsBetter = true,
+                description = "comments divided by views",
+            ),
+            MetricDefinition(
+                id = "follow_conversion",
+                unit = MetricUnit.RATIO,
+                aggregation = Aggregation.MEAN,
+                higherIsBetter = true,
+                description = "follows divided by profile visits",
+            ),
+            MetricDefinition(
+                id = "non_follower_view_share",
+                unit = MetricUnit.RATIO,
+                aggregation = Aggregation.MEAN,
+                higherIsBetter = true,
+                description = "share of views from non-followers",
+            ),
+            MetricDefinition(
+                id = "rewatch_rate",
+                unit = MetricUnit.RATIO,
+                aggregation = Aggregation.MEAN,
+                higherIsBetter = true,
+                description = "share of views that looped",
+            ),
+            MetricDefinition(
+                id = "skip_rate",
+                unit = MetricUnit.RATIO,
+                aggregation = Aggregation.MEAN,
+                higherIsBetter = false,
+                description = "share swiping away in the first seconds",
+            ),
+            MetricDefinition(
+                id = "negative_feedback",
+                unit = MetricUnit.COUNT,
+                aggregation = Aggregation.SUM,
+                higherIsBetter = false,
+                description = "hide/not-interested signals",
+            ),
+            MetricDefinition(
+                id = "reports",
+                unit = MetricUnit.COUNT,
+                aggregation = Aggregation.SUM,
+                higherIsBetter = false,
+                description = "policy reports against the post",
+            ),
+            MetricDefinition(
+                id = "revenue_micros",
+                unit = MetricUnit.MICROS,
+                aggregation = Aggregation.SUM,
+                higherIsBetter = true,
+                description = "attributed revenue in micro-units",
+            ),
+            MetricDefinition(
+                id = "rpm_micros",
+                unit = MetricUnit.MICROS,
+                aggregation = Aggregation.MEAN,
+                higherIsBetter = true,
+                description = "revenue per thousand views in micro-units",
+            ),
+            MetricDefinition(
+                id = "ctr",
+                unit = MetricUnit.RATIO,
+                aggregation = Aggregation.MEAN,
+                higherIsBetter = true,
+                description = "click-through rate where applicable",
+            ),
+            MetricDefinition(
+                id = "thumbnail_ctr",
+                unit = MetricUnit.RATIO,
+                aggregation = Aggregation.MEAN,
+                higherIsBetter = true,
+                description = "thumbnail click-through rate",
+            ),
+            MetricDefinition(
+                id = "audience_retention_auc",
+                unit = MetricUnit.RATIO,
+                aggregation = Aggregation.MEAN,
+                higherIsBetter = true,
+                description = "area under the retention curve",
+            ),
+            MetricDefinition(
+                id = "peak_concurrent_viewers",
+                unit = MetricUnit.COUNT,
+                aggregation = Aggregation.MAX,
+                higherIsBetter = true,
+                description = "peak concurrent viewers for live",
+            ),
+            MetricDefinition(
+                id = "story_replies",
+                unit = MetricUnit.COUNT,
+                aggregation = Aggregation.SUM,
+                higherIsBetter = true,
+                description = "story replies",
+            ),
+            MetricDefinition(
+                id = "story_exits",
+                unit = MetricUnit.COUNT,
+                aggregation = Aggregation.SUM,
+                higherIsBetter = false,
+                description = "story exits before completion",
+            ),
+            MetricDefinition(
+                id = "search_impressions",
+                unit = MetricUnit.COUNT,
+                aggregation = Aggregation.SUM,
+                higherIsBetter = true,
+                description = "impressions from search surfaces",
+            ),
+            MetricDefinition(
+                id = "hashtag_page_views",
+                unit = MetricUnit.COUNT,
+                aggregation = Aggregation.SUM,
+                higherIsBetter = true,
+                description = "views from hashtag/topic pages",
+            ),
+            MetricDefinition(
+                id = "for_you_views",
+                unit = MetricUnit.COUNT,
+                aggregation = Aggregation.SUM,
+                higherIsBetter = true,
+                description = "views from the recommendation feed",
+            ),
+            MetricDefinition(
+                id = "following_feed_views",
+                unit = MetricUnit.COUNT,
+                aggregation = Aggregation.SUM,
+                higherIsBetter = true,
+                description = "views from the following feed",
+            ),
+            MetricDefinition(
+                id = "external_views",
+                unit = MetricUnit.COUNT,
+                aggregation = Aggregation.SUM,
+                higherIsBetter = true,
+                description = "views from embeds and external shares",
+            ),
+            MetricDefinition(
+                id = "avg_watch_percentage",
+                unit = MetricUnit.RATIO,
+                aggregation = Aggregation.MEAN,
+                higherIsBetter = true,
+                description = "mean percentage of the video watched",
+            ),
+            MetricDefinition(
+                id = "subscribers_gained",
+                unit = MetricUnit.COUNT,
+                aggregation = Aggregation.SUM,
+                higherIsBetter = true,
+                description = "subscribers gained",
+            ),
+            MetricDefinition(
+                id = "subscribers_lost",
+                unit = MetricUnit.COUNT,
+                aggregation = Aggregation.SUM,
+                higherIsBetter = false,
+                description = "subscribers lost",
+            ),
+            MetricDefinition(
+                id = "watch_time_hours",
+                unit = MetricUnit.HOURS,
+                aggregation = Aggregation.SUM,
+                higherIsBetter = true,
+                description = "aggregate watch time in hours",
+            ),
+            MetricDefinition(
+                id = "engaged_views",
+                unit = MetricUnit.COUNT,
+                aggregation = Aggregation.SUM,
+                higherIsBetter = true,
+                description = "views passing the engaged-view threshold",
+            ),
+            MetricDefinition(
+                id = "swipe_away_rate",
+                unit = MetricUnit.RATIO,
+                aggregation = Aggregation.MEAN,
+                higherIsBetter = false,
+                description = "share swiping away before 3 seconds",
+            ),
+        )
 
     private val byId: Map<String, MetricDefinition> = all.associateBy { it.id }
 
     fun of(id: String): MetricDefinition? = byId[id]
 
-    fun require(id: String): MetricDefinition =
-        byId[id] ?: throw IllegalArgumentException("unknown metric: $id")
+    fun require(id: String): MetricDefinition = byId[id] ?: throw IllegalArgumentException("unknown metric: $id")
 
     fun ids(): Set<String> = byId.keys
 
@@ -415,34 +415,37 @@ class MetricStore {
     fun ingestAll(batch: List<MetricSnapshot>): Int = batch.count { ingest(it) }
 
     private fun repairCounters(snapshot: MetricSnapshot): MetricSnapshot {
-        val repaired = snapshot.values.mapValues { (metricId, value) ->
-            val definition = MetricCatalog.of(metricId)
-            if (definition?.aggregation == Aggregation.SUM && definition.unit == MetricUnit.COUNT) {
-                val key = "${snapshot.platform.id}|${snapshot.remotePostId}|$metricId"
-                val high = counterHighWater[key] ?: Double.NEGATIVE_INFINITY
-                val clamped = maxOf(value, high)
-                counterHighWater[key] = clamped
-                clamped
-            } else {
-                value
+        val repaired =
+            snapshot.values.mapValues { (metricId, value) ->
+                val definition = MetricCatalog.of(metricId)
+                if (definition?.aggregation == Aggregation.SUM && definition.unit == MetricUnit.COUNT) {
+                    val key = "${snapshot.platform.id}|${snapshot.remotePostId}|$metricId"
+                    val high = counterHighWater[key] ?: Double.NEGATIVE_INFINITY
+                    val clamped = maxOf(value, high)
+                    counterHighWater[key] = clamped
+                    clamped
+                } else {
+                    value
+                }
             }
-        }
         return snapshot.copy(values = repaired)
     }
 
     fun snapshotsFor(remotePostId: String): List<MetricSnapshot> =
-        snapshots.values.filter { it.remotePostId == remotePostId }
+        snapshots.values
+            .filter { it.remotePostId == remotePostId }
             .sortedBy { it.observedAtEpochSecond }
 
     fun snapshotsForVideo(videoId: String): List<MetricSnapshot> =
-        snapshots.values.filter { it.videoId == videoId }
+        snapshots.values
+            .filter { it.videoId == videoId }
             .sortedBy { it.observedAtEpochSecond }
 
-    fun latestFor(remotePostId: String): MetricSnapshot? =
-        snapshotsFor(remotePostId).lastOrNull()
+    fun latestFor(remotePostId: String): MetricSnapshot? = snapshotsFor(remotePostId).lastOrNull()
 
     fun inWindow(window: EpochWindow): List<MetricSnapshot> =
-        snapshots.values.filter { window.contains(it.observedAtEpochSecond) }
+        snapshots.values
+            .filter { window.contains(it.observedAtEpochSecond) }
             .sortedBy { it.observedAtEpochSecond }
 
     val size: Int get() = snapshots.size
@@ -451,12 +454,21 @@ class MetricStore {
      * Growth of one metric for one post between two instants, from the
      * snapshots bracketing them. Null when either side has no reading.
      */
-    fun growth(remotePostId: String, metricId: String, fromEpoch: Long, toEpoch: Long): Double? {
+    fun growth(
+        remotePostId: String,
+        metricId: String,
+        fromEpoch: Long,
+        toEpoch: Long,
+    ): Double? {
         val series = snapshotsFor(remotePostId)
-        val start = series.lastOrNull { it.observedAtEpochSecond <= fromEpoch }
-            ?.value(metricId) ?: series.firstOrNull()?.value(metricId) ?: return null
-        val end = series.lastOrNull { it.observedAtEpochSecond <= toEpoch }
-            ?.value(metricId) ?: return null
+        val start =
+            series
+                .lastOrNull { it.observedAtEpochSecond <= fromEpoch }
+                ?.value(metricId) ?: series.firstOrNull()?.value(metricId) ?: return null
+        val end =
+            series
+                .lastOrNull { it.observedAtEpochSecond <= toEpoch }
+                ?.value(metricId) ?: return null
         return end - start
     }
 }
@@ -478,7 +490,11 @@ object SeriesMath {
     }
 
     /** Buckets points into fixed windows, summing values inside each bucket. */
-    fun bucketSum(points: List<SeriesPoint>, window: EpochWindow, bucketSeconds: Long): List<SeriesPoint> =
+    fun bucketSum(
+        points: List<SeriesPoint>,
+        window: EpochWindow,
+        bucketSeconds: Long,
+    ): List<SeriesPoint> =
         window.buckets(bucketSeconds).map { bucket ->
             SeriesPoint(
                 bucket.startEpochSecond,
@@ -486,7 +502,10 @@ object SeriesMath {
             )
         }
 
-    fun movingAverage(points: List<SeriesPoint>, windowSize: Int): List<SeriesPoint> {
+    fun movingAverage(
+        points: List<SeriesPoint>,
+        windowSize: Int,
+    ): List<SeriesPoint> {
         require(windowSize >= 1) { "windowSize must be positive" }
         val sorted = points.sortedBy { it.epochSecond }
         return sorted.mapIndexed { index, point ->
@@ -497,7 +516,10 @@ object SeriesMath {
     }
 
     /** Exponentially weighted moving average; alpha in (0, 1]. */
-    fun ewma(points: List<SeriesPoint>, alpha: Double): List<SeriesPoint> {
+    fun ewma(
+        points: List<SeriesPoint>,
+        alpha: Double,
+    ): List<SeriesPoint> {
         require(alpha in 0.0..1.0 && alpha > 0.0) { "alpha out of range: $alpha" }
         val sorted = points.sortedBy { it.epochSecond }
         val result = mutableListOf<SeriesPoint>()
@@ -525,9 +547,10 @@ object SeriesMath {
                     val span = (end - index + 1).toDouble()
                     for (i in index until end) {
                         val fraction = (i - index + 1) / span
-                        result[i] = result[i].copy(
-                            value = before.value + (after.value - before.value) * fraction,
-                        )
+                        result[i] =
+                            result[i].copy(
+                                value = before.value + (after.value - before.value) * fraction,
+                            )
                     }
                 }
                 index = end
@@ -541,13 +564,15 @@ object SeriesMath {
 
 /** Descriptive statistics with explicit empty-input semantics (all zero). */
 object Stats {
-    fun mean(values: List<Double>): Double =
-        if (values.isEmpty()) 0.0 else values.sum() / values.size
+    fun mean(values: List<Double>): Double = if (values.isEmpty()) 0.0 else values.sum() / values.size
 
     fun median(values: List<Double>): Double = percentile(values, 50.0)
 
     /** Linear-interpolation percentile, p in [0, 100]. */
-    fun percentile(values: List<Double>, p: Double): Double {
+    fun percentile(
+        values: List<Double>,
+        p: Double,
+    ): Double {
         require(p in 0.0..100.0) { "percentile out of range: $p" }
         if (values.isEmpty()) return 0.0
         val sorted = values.sorted()
@@ -575,15 +600,19 @@ object Stats {
     }
 
     fun min(values: List<Double>): Double = values.minOrNull() ?: 0.0
+
     fun max(values: List<Double>): Double = values.maxOrNull() ?: 0.0
+
     fun sum(values: List<Double>): Double = values.sum()
 
     /** Coefficient of variation; 0 when the mean is 0. */
-    fun coefficientOfVariation(values: List<Double>): Double =
-        safeRatio(stdDev(values), abs(mean(values)))
+    fun coefficientOfVariation(values: List<Double>): Double = safeRatio(stdDev(values), abs(mean(values)))
 
     /** Pearson correlation; 0 when either side has no variance. */
-    fun correlation(xs: List<Double>, ys: List<Double>): Double {
+    fun correlation(
+        xs: List<Double>,
+        ys: List<Double>,
+    ): Double {
         require(xs.size == ys.size) { "series must have equal length" }
         if (xs.size < 2) return 0.0
         val meanX = mean(xs)
@@ -603,7 +632,10 @@ object Stats {
     }
 
     /** Least-squares slope of y over x (trend per unit x). */
-    fun linearSlope(xs: List<Double>, ys: List<Double>): Double {
+    fun linearSlope(
+        xs: List<Double>,
+        ys: List<Double>,
+    ): Double {
         require(xs.size == ys.size) { "series must have equal length" }
         if (xs.size < 2) return 0.0
         val meanX = mean(xs)
@@ -639,7 +671,12 @@ object Stats {
      * Two-proportion z-test for conversion-style metrics (e.g. follow rate
      * before/after a change). Returns the two-sided p-value.
      */
-    fun twoProportionPValue(successesA: Long, trialsA: Long, successesB: Long, trialsB: Long): Double {
+    fun twoProportionPValue(
+        successesA: Long,
+        trialsA: Long,
+        successesB: Long,
+        trialsB: Long,
+    ): Double {
         require(trialsA > 0 && trialsB > 0) { "trials must be positive" }
         val pA = successesA.toDouble() / trialsA
         val pB = successesB.toDouble() / trialsB
@@ -654,7 +691,10 @@ object Stats {
      * Welch's t-test p-value (normal approximation) for mean-style metrics
      * such as average view duration across two cohorts of posts.
      */
-    fun welchPValue(groupA: List<Double>, groupB: List<Double>): Double {
+    fun welchPValue(
+        groupA: List<Double>,
+        groupB: List<Double>,
+    ): Double {
         require(groupA.size >= 2 && groupB.size >= 2) { "groups need at least 2 values" }
         val meanA = mean(groupA)
         val meanB = mean(groupB)
@@ -667,7 +707,11 @@ object Stats {
     }
 
     /** Wilson score interval for a proportion; honest at small samples. */
-    fun wilsonInterval(successes: Long, trials: Long, z: Double = 1.96): Pair<Double, Double> {
+    fun wilsonInterval(
+        successes: Long,
+        trials: Long,
+        z: Double = 1.96,
+    ): Pair<Double, Double> {
         require(trials > 0) { "trials must be positive" }
         val p = successes.toDouble() / trials
         val denominator = 1 + z * z / trials
@@ -700,71 +744,95 @@ object MetricAggregator {
      * Aggregates the latest snapshot per post (counters are cumulative, so
      * summing snapshots would double count; summing posts is correct).
      */
-    fun aggregateLatestPerPost(snapshots: List<MetricSnapshot>, key: String): MetricAggregate {
-        val latestPerPost = snapshots.groupBy { it.remotePostId }
-            .values
-            .mapNotNull { series -> series.maxByOrNull { it.observedAtEpochSecond } }
+    fun aggregateLatestPerPost(
+        snapshots: List<MetricSnapshot>,
+        key: String,
+    ): MetricAggregate {
+        val latestPerPost =
+            snapshots
+                .groupBy { it.remotePostId }
+                .values
+                .mapNotNull { series -> series.maxByOrNull { it.observedAtEpochSecond } }
         return aggregatePosts(latestPerPost, key)
     }
 
-    fun aggregatePosts(posts: List<MetricSnapshot>, key: String): MetricAggregate {
+    fun aggregatePosts(
+        posts: List<MetricSnapshot>,
+        key: String,
+    ): MetricAggregate {
         val metricIds = posts.flatMap { it.values.keys }.distinct()
-        val values = metricIds.associateWith { metricId ->
-            val present = posts.mapNotNull { it.value(metricId) }
-            when (MetricCatalog.of(metricId)?.aggregation) {
-                Aggregation.SUM, null -> present.sum()
-                Aggregation.MAX -> present.maxOrNull() ?: 0.0
-                Aggregation.MEAN -> Stats.mean(present)
-                Aggregation.LAST -> present.lastOrNull() ?: 0.0
+        val values =
+            metricIds.associateWith { metricId ->
+                val present = posts.mapNotNull { it.value(metricId) }
+                when (MetricCatalog.of(metricId)?.aggregation) {
+                    Aggregation.SUM, null -> present.sum()
+                    Aggregation.MAX -> present.maxOrNull() ?: 0.0
+                    Aggregation.MEAN -> Stats.mean(present)
+                    Aggregation.LAST -> present.lastOrNull() ?: 0.0
+                }
             }
-        }
         return MetricAggregate(key, values, posts.size)
     }
 
     /** Combines per-post aggregates into one, honouring each metric's rule. */
-    fun combineAggregates(posts: List<MetricAggregate>, key: String): MetricAggregate {
+    fun combineAggregates(
+        posts: List<MetricAggregate>,
+        key: String,
+    ): MetricAggregate {
         val metricIds = posts.flatMap { it.values.keys }.distinct()
-        val values = metricIds.associateWith { metricId ->
-            val present = posts.map { it.value(metricId) }
-            when (MetricCatalog.of(metricId)?.aggregation) {
-                Aggregation.SUM, null -> present.sum()
-                Aggregation.MAX -> present.maxOrNull() ?: 0.0
-                Aggregation.MEAN -> Stats.mean(present)
-                Aggregation.LAST -> present.lastOrNull() ?: 0.0
+        val values =
+            metricIds.associateWith { metricId ->
+                val present = posts.map { it.value(metricId) }
+                when (MetricCatalog.of(metricId)?.aggregation) {
+                    Aggregation.SUM, null -> present.sum()
+                    Aggregation.MAX -> present.maxOrNull() ?: 0.0
+                    Aggregation.MEAN -> Stats.mean(present)
+                    Aggregation.LAST -> present.lastOrNull() ?: 0.0
+                }
             }
-        }
         return MetricAggregate(key, values, posts.sumOf { it.snapshotCount })
     }
 
     fun byPlatform(snapshots: List<MetricSnapshot>): Map<Platform, MetricAggregate> =
-        snapshots.groupBy { it.platform }
+        snapshots
+            .groupBy { it.platform }
             .mapValues { (platform, group) -> aggregateLatestPerPost(group, platform.id) }
 
     fun byVideo(snapshots: List<MetricSnapshot>): Map<String, MetricAggregate> =
-        snapshots.groupBy { it.videoId }
+        snapshots
+            .groupBy { it.videoId }
             .mapValues { (videoId, group) -> aggregateLatestPerPost(group, videoId) }
 
     /** Period-over-period comparison with significance for the headline rates. */
-    fun compare(before: MetricAggregate, after: MetricAggregate): PeriodComparison {
+    fun compare(
+        before: MetricAggregate,
+        after: MetricAggregate,
+    ): PeriodComparison {
         val metricIds = (before.values.keys + after.values.keys).distinct().sorted()
-        val deltas = metricIds.map { metricId ->
-            val definition = MetricCatalog.of(metricId)
-            val beforeValue = before.value(metricId)
-            val afterValue = after.value(metricId)
-            MetricDelta(
-                metricId = metricId,
-                before = beforeValue,
-                after = afterValue,
-                absoluteChange = afterValue - beforeValue,
-                relativeChange = if (beforeValue == 0.0) 0.0
-                else (afterValue - beforeValue) / abs(beforeValue),
-                improved = when {
-                    definition == null -> afterValue > beforeValue
-                    definition.higherIsBetter -> afterValue > beforeValue
-                    else -> afterValue < beforeValue
-                },
-            )
-        }
+        val deltas =
+            metricIds.map { metricId ->
+                val definition = MetricCatalog.of(metricId)
+                val beforeValue = before.value(metricId)
+                val afterValue = after.value(metricId)
+                MetricDelta(
+                    metricId = metricId,
+                    before = beforeValue,
+                    after = afterValue,
+                    absoluteChange = afterValue - beforeValue,
+                    relativeChange =
+                        if (beforeValue == 0.0) {
+                            0.0
+                        } else {
+                            (afterValue - beforeValue) / abs(beforeValue)
+                        },
+                    improved =
+                        when {
+                            definition == null -> afterValue > beforeValue
+                            definition.higherIsBetter -> afterValue > beforeValue
+                            else -> afterValue < beforeValue
+                        },
+                )
+            }
         return PeriodComparison(before.key, after.key, deltas)
     }
 }

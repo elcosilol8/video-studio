@@ -6,13 +6,20 @@ import kotlin.math.PI
 import kotlin.math.abs
 
 class RigTest {
-    private fun approx(a: Double, b: Double, eps: Double = 1e-9) = abs(a - b) < eps
+    private fun approx(
+        a: Double,
+        b: Double,
+        eps: Double = 1e-9,
+    ) = abs(a - b) < eps
 
     @Test fun `fk recto y en angulo`() {
-        val rig = Rig(listOf(
-            Bone("a", null, 10.0, 0.0),
-            Bone("b", "a", 8.0, 0.0),
-        ))
+        val rig =
+            Rig(
+                listOf(
+                    Bone("a", null, 10.0, 0.0),
+                    Bone("b", "a", 8.0, 0.0),
+                ),
+            )
         val pos = rig.fk()
         assertTrue(approx(pos.getValue("b").end.x, 18.0))
         assertTrue(approx(pos.getValue("b").end.y, 0.0))
@@ -66,7 +73,11 @@ class RigTest {
 }
 
 class IkTest {
-    private fun approx(a: Double, b: Double, eps: Double = 1e-6) = abs(a - b) < eps
+    private fun approx(
+        a: Double,
+        b: Double,
+        eps: Double = 1e-6,
+    ) = abs(a - b) < eps
 
     @Test fun `ik2 llega al target en ambos bends`() {
         val rig = Rig(listOf(Bone("sh", null, 10.0), Bone("el", "sh", 8.0)))
@@ -100,8 +111,14 @@ class IkTest {
 
     @Test fun `ik2Pose sobre humanoide alcanza mano`() {
         val rig = Rig.humanoid()
-        val pose = rig.ik2Pose(HumanoidPoses.idle, "upperArmL", "foreArmL",
-            Vec2(0.7, 1.6), bend = -1.0)
+        val pose =
+            rig.ik2Pose(
+                HumanoidPoses.idle,
+                "upperArmL",
+                "foreArmL",
+                Vec2(0.7, 1.6),
+                bend = -1.0,
+            )
         val end = rig.fk(pose).getValue("foreArmL").end
         assertTrue(end.dist(Vec2(0.7, 1.6)) < 0.05, "end=$end")
     }
@@ -133,8 +150,10 @@ class IkTest {
             if (i > 0) {
                 val a1 = (r.points[i] - r.points[i - 1]).angle()
                 val a2 = (r.points[i + 1] - r.points[i]).angle()
-                assertTrue(abs(wrapPi(a2 - a1)) <= 0.35 + 1e-9,
-                    "flexión ${wrapPi(a2 - a1)} en $i")
+                assertTrue(
+                    abs(wrapPi(a2 - a1)) <= 0.35 + 1e-9,
+                    "flexión ${wrapPi(a2 - a1)} en $i",
+                )
             }
         }
     }
@@ -142,8 +161,12 @@ class IkTest {
     @Test fun `fabrikPose mueve cadena del rig`() {
         val rig = Rig.humanoid()
         val target = Vec2(0.5, 1.35)
-        val pose = rig.fabrikPose(HumanoidPoses.idle,
-            listOf("spine", "chest", "neck", "head"), target)
+        val pose =
+            rig.fabrikPose(
+                HumanoidPoses.idle,
+                listOf("spine", "chest", "neck", "head"),
+                target,
+            )
         val end = rig.fk(pose).getValue("head").end
         assertTrue(end.dist(target) < 0.1, "end=$end target=$target")
     }
@@ -184,10 +207,14 @@ class BlendTest {
 
     @Test fun `capas override y aditivas en orden`() {
         val base = Pose(mapOf("a" to 0.0))
-        val out = applyLayers(base, listOf(
-            PoseLayer(Pose(mapOf("a" to 1.0)), weight = 0.5),
-            PoseLayer(Pose(mapOf("a" to 0.2)), mode = LayerMode.ADDITIVE),
-        ))
+        val out =
+            applyLayers(
+                base,
+                listOf(
+                    PoseLayer(Pose(mapOf("a" to 1.0)), weight = 0.5),
+                    PoseLayer(Pose(mapOf("a" to 0.2)), mode = LayerMode.ADDITIVE),
+                ),
+            )
         assertEquals(0.7, out.angles["a"]!!, 1e-12)
     }
 
@@ -204,10 +231,15 @@ class BlendTest {
     }
 
     @Test fun `clip loop pingpong once`() {
-        val clip = PoseClip("c", listOf(
-            PoseKey(0.0, Pose(mapOf("a" to 0.0)), Easing.LINEAR),
-            PoseKey(1.0, Pose(mapOf("a" to 1.0)), Easing.LINEAR),
-        ), LoopMode.LOOP)
+        val clip =
+            PoseClip(
+                "c",
+                listOf(
+                    PoseKey(0.0, Pose(mapOf("a" to 0.0)), Easing.LINEAR),
+                    PoseKey(1.0, Pose(mapOf("a" to 1.0)), Easing.LINEAR),
+                ),
+                LoopMode.LOOP,
+            )
         assertEquals(0.5, clip.sample(0.5).angles["a"]!!, 1e-12)
         assertEquals(0.5, clip.sample(2.5).angles["a"]!!, 1e-12)
         assertEquals(0.5, clip.sample(-0.5).angles["a"]!!, 1e-12)
@@ -224,10 +256,15 @@ class BlendTest {
 
     @Test fun `maquina de estados crossfade`() {
         val idle = PoseClip("idle", listOf(PoseKey(0.0, Pose(mapOf("a" to 0.0)))))
-        val wave = PoseClip("wave", listOf(
-            PoseKey(0.0, Pose(mapOf("a" to 1.0)), Easing.LINEAR),
-            PoseKey(1.0, Pose(mapOf("a" to 1.0)), Easing.LINEAR),
-        ), LoopMode.ONCE)
+        val wave =
+            PoseClip(
+                "wave",
+                listOf(
+                    PoseKey(0.0, Pose(mapOf("a" to 1.0)), Easing.LINEAR),
+                    PoseKey(1.0, Pose(mapOf("a" to 1.0)), Easing.LINEAR),
+                ),
+                LoopMode.ONCE,
+            )
         val sm = AnimatorStateMachine(mapOf("idle" to idle, "wave" to wave), "idle")
         assertEquals(0.0, sm.sample(0.0).angles["a"]!!, 1e-12)
         sm.goTo("wave", at = 1.0, fade = 0.4)

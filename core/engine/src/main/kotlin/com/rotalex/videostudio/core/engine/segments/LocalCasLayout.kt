@@ -31,6 +31,7 @@ public data class CasEvictionPolicy(
         require(targetFraction in 0.1..1.0) { "targetFraction must be in [0.1,1]" }
         require(minFreeBytes >= 0L) { "minFreeBytes must not be negative" }
     }
+
     /** Byte target after an eviction pass. */
     public val targetBytes: Long get() = (maxBytes * targetFraction).toLong()
 }
@@ -38,21 +39,32 @@ public data class CasEvictionPolicy(
 /** Layout + eviction decisions. */
 public object LocalCasLayout {
     /** Relative path of an object under the CAS root. */
-    public fun objectPath(key: CasKey, extension: String = "mp4"): String =
-        key.kind.prefix + "/" + key.shardPath(extension)
+    public fun objectPath(
+        key: CasKey,
+        extension: String = "mp4",
+    ): String = key.kind.prefix + "/" + key.shardPath(extension)
+
     /** Temporary upload path; renamed atomically into place when verified. */
-    public fun tempPath(key: CasKey, workerId: String): String {
+    public fun tempPath(
+        key: CasKey,
+        workerId: String,
+    ): String {
         require(workerId.isNotBlank()) { "workerId required" }
         return "tmp/" + workerId + "-" + key.digestHex + ".part"
     }
+
     /** True when [path] looks like a CAS object path for [kind]. */
-    public fun isObjectPath(path: String, kind: CasObjectKind): Boolean {
+    public fun isObjectPath(
+        path: String,
+        kind: CasObjectKind,
+    ): Boolean {
         val parts = path.split('/')
         if (parts.size != 4 || parts[0] != kind.prefix) return false
         if (parts[1].length != 2 || parts[2].length != 2) return false
         val stem = parts[3].substringBefore('.')
         return Sha256.isDigestHex(stem) && stem.startsWith(parts[1] + parts[2])
     }
+
     /**
      * Chooses eviction victims: least-recently-used unpinned objects until
      * total size fits the policy target and [freeBytes] reaches the floor.
@@ -68,8 +80,10 @@ public object LocalCasLayout {
         var free = freeBytes
         if (total <= policy.maxBytes && free >= policy.minFreeBytes) return emptyList()
         val victims = mutableListOf<CasKey>()
-        val candidates = entries.filter { !it.pinned }
-            .sortedWith(compareBy<CasEntryInfo> { it.lastAccessCounter }.thenByDescending { it.byteSize })
+        val candidates =
+            entries
+                .filter { !it.pinned }
+                .sortedWith(compareBy<CasEntryInfo> { it.lastAccessCounter }.thenByDescending { it.byteSize })
         for (candidate in candidates) {
             if (total <= policy.targetBytes && free >= policy.minFreeBytes) break
             victims.add(candidate.key)
@@ -78,10 +92,13 @@ public object LocalCasLayout {
         }
         return victims
     }
+
     /** Pinned byte total: the floor eviction can never go below. */
-    public fun pinnedBytes(entries: List<CasEntryInfo>): Long =
-        entries.filter { it.pinned }.sumOf { it.byteSize }
+    public fun pinnedBytes(entries: List<CasEntryInfo>): Long = entries.filter { it.pinned }.sumOf { it.byteSize }
+
     /** True when pinned content alone exceeds the budget: operator action needed. */
-    public fun isOverPinned(entries: List<CasEntryInfo>, policy: CasEvictionPolicy): Boolean =
-        pinnedBytes(entries) > policy.maxBytes
+    public fun isOverPinned(
+        entries: List<CasEntryInfo>,
+        policy: CasEvictionPolicy,
+    ): Boolean = pinnedBytes(entries) > policy.maxBytes
 }

@@ -19,19 +19,26 @@ enum class TimeEdgeMode { CLAMP, LOOP, PING_PONG, HOLD_TRANSPARENT }
  * random access and determinism intact.
  */
 object TimeDisplacement {
-
     /**
      * Source time for a pixel whose displacement value is [mapValue] in
      * 0..1, at output time [outputMs], displacing up to [maxDisplacementMs]
      * into the past (positive) or future (negative).
      */
-    fun displacedTimeMs(outputMs: Long, mapValue: Double, maxDisplacementMs: Long): Long {
+    fun displacedTimeMs(
+        outputMs: Long,
+        mapValue: Double,
+        maxDisplacementMs: Long,
+    ): Long {
         val value = mapValue.coerceIn(0.0, 1.0)
         return outputMs - (value * maxDisplacementMs).toLong()
     }
 
     /** Applies [edgeMode] to a source time within [0, durationMs]. */
-    fun applyEdgeMode(timeMs: Long, durationMs: Long, mode: TimeEdgeMode): Long? {
+    fun applyEdgeMode(
+        timeMs: Long,
+        durationMs: Long,
+        mode: TimeEdgeMode,
+    ): Long? {
         require(durationMs >= 0L) { "duration must be >= 0" }
         if (durationMs == 0L) return 0L
         return when (mode) {
@@ -50,7 +57,11 @@ object TimeDisplacement {
      * Builds a displacement map from luma values: bright areas lag more
      * (or less, with [invert]). Output values are 0..1.
      */
-    fun mapFromLuma(luma: FloatArray, invert: Boolean = false, gamma: Double = 1.0): FloatArray {
+    fun mapFromLuma(
+        luma: FloatArray,
+        invert: Boolean = false,
+        gamma: Double = 1.0,
+    ): FloatArray {
         require(gamma > 0.0) { "gamma must be positive" }
         return FloatArray(luma.size) { i ->
             val value = Math.pow(luma[i].toDouble().coerceIn(0.0, 1.0), gamma)
@@ -59,16 +70,22 @@ object TimeDisplacement {
     }
 
     /** Linear gradient displacement map across the frame. */
-    fun gradientMap(width: Int, height: Int, horizontal: Boolean = true, reverse: Boolean = false): FloatArray {
+    fun gradientMap(
+        width: Int,
+        height: Int,
+        horizontal: Boolean = true,
+        reverse: Boolean = false,
+    ): FloatArray {
         require(width > 0 && height > 0) { "dimensions must be positive" }
         val out = FloatArray(width * height)
         for (y in 0 until height) {
             for (x in 0 until width) {
-                val t = if (horizontal) {
-                    if (width == 1) 0.0 else x.toDouble() / (width - 1)
-                } else {
-                    if (height == 1) 0.0 else y.toDouble() / (height - 1)
-                }
+                val t =
+                    if (horizontal) {
+                        if (width == 1) 0.0 else x.toDouble() / (width - 1)
+                    } else {
+                        if (height == 1) 0.0 else y.toDouble() / (height - 1)
+                    }
                 out[y * width + x] = (if (reverse) 1.0 - t else t).toFloat()
             }
         }
@@ -76,19 +93,29 @@ object TimeDisplacement {
     }
 
     /** Radial displacement map: centre 0, corners 1. */
-    fun radialMap(width: Int, height: Int, centerX: Double = 0.5, centerY: Double = 0.5): FloatArray {
+    fun radialMap(
+        width: Int,
+        height: Int,
+        centerX: Double = 0.5,
+        centerY: Double = 0.5,
+    ): FloatArray {
         require(width > 0 && height > 0) { "dimensions must be positive" }
         val cx = centerX * (width - 1)
         val cy = centerY * (height - 1)
-        val maxDist = max(
-            max(kotlin.math.hypot(cx, cy), kotlin.math.hypot(width - 1 - cx, cy)),
-            max(kotlin.math.hypot(cx, height - 1 - cy), kotlin.math.hypot(width - 1 - cx, height - 1 - cy)),
-        )
+        val maxDist =
+            max(
+                max(kotlin.math.hypot(cx, cy), kotlin.math.hypot(width - 1 - cx, cy)),
+                max(kotlin.math.hypot(cx, height - 1 - cy), kotlin.math.hypot(width - 1 - cx, height - 1 - cy)),
+            )
         val out = FloatArray(width * height)
         for (y in 0 until height) {
             for (x in 0 until width) {
-                out[y * width + x] = if (maxDist == 0.0) 0f
-                    else (kotlin.math.hypot(x - cx, y - cy) / maxDist).toFloat()
+                out[y * width + x] =
+                    if (maxDist == 0.0) {
+                        0f
+                    } else {
+                        (kotlin.math.hypot(x - cx, y - cy) / maxDist).toFloat()
+                    }
             }
         }
         return out
@@ -113,14 +140,19 @@ object TimeDisplacement {
 }
 
 /** One keyframe of a time-remap curve: output time -> source time. */
-data class RemapKeyframe(val outputMs: Long, val sourceMs: Long)
+data class RemapKeyframe(
+    val outputMs: Long,
+    val sourceMs: Long,
+)
 
 /**
  * Piecewise-linear time remap (speed ramping). Speed between keyframes is
  * constant; [speedAt] reports it so audio pitch/tempo can follow.
  * Freeze frames are segments with equal source times.
  */
-class TimeRemap(keyframes: List<RemapKeyframe>) {
+class TimeRemap(
+    keyframes: List<RemapKeyframe>,
+) {
     /** Keyframes sorted by output time. */
     val keyframes: List<RemapKeyframe> = keyframes.sortedBy { it.outputMs }
 
@@ -194,22 +226,31 @@ class TimeRemap(keyframes: List<RemapKeyframe>) {
 
     companion object {
         /** Constant-speed remap. */
-        fun constantSpeed(speed: Double, outputDurationMs: Long, sourceStartMs: Long = 0L): TimeRemap =
+        fun constantSpeed(
+            speed: Double,
+            outputDurationMs: Long,
+            sourceStartMs: Long = 0L,
+        ): TimeRemap =
             TimeRemap(
                 listOf(
                     RemapKeyframe(0L, sourceStartMs),
                     RemapKeyframe(outputDurationMs, sourceStartMs + (outputDurationMs * speed).toLong()),
-                )
+                ),
             )
 
         /** Freeze frame held for [holdMs] then normal speed. */
-        fun freezeThenPlay(freezeSourceMs: Long, holdMs: Long, playMs: Long): TimeRemap = TimeRemap(
-            listOf(
-                RemapKeyframe(0L, freezeSourceMs),
-                RemapKeyframe(holdMs, freezeSourceMs),
-                RemapKeyframe(holdMs + playMs, freezeSourceMs + playMs),
+        fun freezeThenPlay(
+            freezeSourceMs: Long,
+            holdMs: Long,
+            playMs: Long,
+        ): TimeRemap =
+            TimeRemap(
+                listOf(
+                    RemapKeyframe(0L, freezeSourceMs),
+                    RemapKeyframe(holdMs, freezeSourceMs),
+                    RemapKeyframe(holdMs + playMs, freezeSourceMs + playMs),
+                ),
             )
-        )
     }
 }
 
@@ -219,13 +260,20 @@ class TimeRemap(keyframes: List<RemapKeyframe>) {
  */
 object RollingShutter {
     /** Source time for row [y] of [height] at output time [outputMs]. */
-    fun rowTimeMs(outputMs: Long, y: Int, height: Int, readoutMs: Long): Long {
+    fun rowTimeMs(
+        outputMs: Long,
+        y: Int,
+        height: Int,
+        readoutMs: Long,
+    ): Long {
         require(height > 0 && y in 0 until height) { "row out of range" }
         val fraction = if (height == 1) 0.0 else y.toDouble() / (height - 1)
         return outputMs + (fraction * readoutMs).toLong()
     }
 
     /** Horizontal skew in pixels for an object moving at [velocityPxPerSec]. */
-    fun skewPx(velocityPxPerSec: Double, readoutMs: Long): Double =
-        velocityPxPerSec * readoutMs / 1000.0
+    fun skewPx(
+        velocityPxPerSec: Double,
+        readoutMs: Long,
+    ): Double = velocityPxPerSec * readoutMs / 1000.0
 }

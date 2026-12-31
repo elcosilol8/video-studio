@@ -3,16 +3,24 @@ package com.rotalex.videostudio.core.engine.plugins
 /** Outcome of verifying a manifest signature. */
 public sealed interface SignatureResult {
     /** Signature valid under a trusted, non-revoked key. */
-    public data class Valid(val keyId: String) : SignatureResult
+    public data class Valid(
+        val keyId: String,
+    ) : SignatureResult
 
     /** Signature present but does not match. */
-    public data class Invalid(val reason: String) : SignatureResult
+    public data class Invalid(
+        val reason: String,
+    ) : SignatureResult
 
     /** Publisher key id is not in the keyring. */
-    public data class UnknownKey(val keyId: String) : SignatureResult
+    public data class UnknownKey(
+        val keyId: String,
+    ) : SignatureResult
 
     /** Publisher key was revoked; even valid signatures are refused. */
-    public data class RevokedKey(val keyId: String) : SignatureResult
+    public data class RevokedKey(
+        val keyId: String,
+    ) : SignatureResult
 }
 
 /**
@@ -29,7 +37,11 @@ public class PublisherKeyring {
     public val trustedCount: Int get() = keys.keys.count { it !in revoked }
 
     /** Adds or replaces a publisher key. Keys must be at least 16 bytes. */
-    public fun addKey(keyId: String, key: ByteArray, nowNanos: Long = 0L) {
+    public fun addKey(
+        keyId: String,
+        key: ByteArray,
+        nowNanos: Long = 0L,
+    ) {
         require(keyId.isNotBlank()) { "keyId must not be blank" }
         require(key.size >= 16) { "publisher keys must be at least 16 bytes" }
         keys[keyId] = key.copyOf()
@@ -61,12 +73,10 @@ public class PublisherKeyring {
     public fun knows(keyId: String): Boolean = keyId in keys
 
     /** Key material for [keyId], or null when unknown/revoked. */
-    public fun keyFor(keyId: String): ByteArray? =
-        if (isTrusted(keyId)) keys[keyId]?.copyOf() else null
+    public fun keyFor(keyId: String): ByteArray? = if (isTrusted(keyId)) keys[keyId]?.copyOf() else null
 
     /** Trusted key ids, sorted. */
-    public fun trustedKeyIds(): List<String> =
-        keys.keys.filter { it !in revoked }.sorted()
+    public fun trustedKeyIds(): List<String> = keys.keys.filter { it !in revoked }.sorted()
 
     /** Revoked key ids, sorted. */
     public fun revokedKeyIds(): List<String> = revoked.sorted()
@@ -77,17 +87,23 @@ public class PublisherKeyring {
  * The signature is exactly 32 bytes; anything else is invalid, never an
  * exception, so hostile bundles cannot crash admission.
  */
-public class SignatureVerifier(private val keyring: PublisherKeyring) {
+public class SignatureVerifier(
+    private val keyring: PublisherKeyring,
+) {
     /** Verifies [signature] for [manifest]. */
-    public fun verify(manifest: PluginManifest, signature: ByteArray): SignatureResult {
+    public fun verify(
+        manifest: PluginManifest,
+        signature: ByteArray,
+    ): SignatureResult {
         val keyId = manifest.publisherKeyId
         if (!keyring.knows(keyId)) return SignatureResult.UnknownKey(keyId)
         if (keyring.isRevoked(keyId)) return SignatureResult.RevokedKey(keyId)
         if (signature.size != Sha256.DIGEST_BYTES) {
             return SignatureResult.Invalid("signature must be 32 bytes, was ${signature.size}")
         }
-        val key = keyring.keyFor(keyId)
-            ?: return SignatureResult.UnknownKey(keyId)
+        val key =
+            keyring.keyFor(keyId)
+                ?: return SignatureResult.UnknownKey(keyId)
         val ok = HmacSha256.verify(key, manifest.canonicalBytes(), signature)
         return if (ok) {
             SignatureResult.Valid(keyId)
@@ -97,8 +113,10 @@ public class SignatureVerifier(private val keyring: PublisherKeyring) {
     }
 
     /** Signs [manifest] with [key] (publisher-side helper). */
-    public fun sign(manifest: PluginManifest, key: ByteArray): ByteArray =
-        HmacSha256.mac(key, manifest.canonicalBytes())
+    public fun sign(
+        manifest: PluginManifest,
+        key: ByteArray,
+    ): ByteArray = HmacSha256.mac(key, manifest.canonicalBytes())
 }
 
 /**
@@ -148,7 +166,10 @@ public class CapabilitySandbox(
      * Requires [capability], recording the attempt. Throws
      * [CapabilityDeniedException] when not granted.
      */
-    public fun require(capability: Capability, detail: String = "") {
+    public fun require(
+        capability: Capability,
+        detail: String = "",
+    ) {
         val allowed = capability in granted
         audit.add(AuditEntry(capability, allowed, detail))
         if (!allowed) {

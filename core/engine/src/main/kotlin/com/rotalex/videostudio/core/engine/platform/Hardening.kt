@@ -1,6 +1,5 @@
 package com.rotalex.videostudio.core.engine.platform
 
-
 /**
  * Number 101 — input hardening: path safety, archive extraction guards,
  * password policy, rate limiting, secret redaction and content sniffing.
@@ -11,7 +10,14 @@ package com.rotalex.videostudio.core.engine.platform
 
 /** Why a path was rejected. */
 public enum class PathRejection {
-    EMPTY, ABSOLUTE, TRAVERSAL, BACKSLASH, NUL_BYTE, RESERVED_NAME, TOO_LONG, CONTROL_CHARS,
+    EMPTY,
+    ABSOLUTE,
+    TRAVERSAL,
+    BACKSLASH,
+    NUL_BYTE,
+    RESERVED_NAME,
+    TOO_LONG,
+    CONTROL_CHARS,
 }
 
 /** Result of checking a relative path destined for extraction/storage. */
@@ -27,7 +33,10 @@ public data class PathCheck(
  * characters and reserved device names; normalizes `.` and duplicate
  * separators away.
  */
-public fun checkRelativePath(path: String, maxLength: Int = 512): PathCheck {
+public fun checkRelativePath(
+    path: String,
+    maxLength: Int = 512,
+): PathCheck {
     if (path.isEmpty()) return PathCheck(false, null, PathRejection.EMPTY)
     if (path.length > maxLength) return PathCheck(false, null, PathRejection.TOO_LONG)
     if (path.contains('\u0000')) return PathCheck(false, null, PathRejection.NUL_BYTE)
@@ -39,7 +48,31 @@ public fun checkRelativePath(path: String, maxLength: Int = 512): PathCheck {
     val segments = path.split('/').filter { it.isNotEmpty() && it != "." }
     if (segments.isEmpty()) return PathCheck(false, null, PathRejection.EMPTY)
     if (segments.any { it == ".." }) return PathCheck(false, null, PathRejection.TRAVERSAL)
-    val reserved = setOf("con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9")
+    val reserved =
+        setOf(
+            "con",
+            "prn",
+            "aux",
+            "nul",
+            "com1",
+            "com2",
+            "com3",
+            "com4",
+            "com5",
+            "com6",
+            "com7",
+            "com8",
+            "com9",
+            "lpt1",
+            "lpt2",
+            "lpt3",
+            "lpt4",
+            "lpt5",
+            "lpt6",
+            "lpt7",
+            "lpt8",
+            "lpt9",
+        )
     if (segments.any { it.substringBefore('.').lowercase() in reserved }) {
         return PathCheck(false, null, PathRejection.RESERVED_NAME)
     }
@@ -50,7 +83,10 @@ public fun checkRelativePath(path: String, maxLength: Int = 512): PathCheck {
 }
 
 /** True when [child] stays inside [parent] after normalization (zip-slip guard). */
-public fun isPathInside(parent: String, child: String): Boolean {
+public fun isPathInside(
+    parent: String,
+    child: String,
+): Boolean {
     val parentCheck = checkRelativePath(parent)
     val childCheck = checkRelativePath(child)
     if (!parentCheck.safe || !childCheck.safe) return false
@@ -95,7 +131,10 @@ public data class ExtractionPlan(
  * extension allowlist, per-entry/total size and zip-bomb ratio checks.
  * All-or-nothing: any problem blocks the whole archive.
  */
-public fun planExtraction(entries: List<ArchiveEntryInfo>, limits: ExtractionLimits): ExtractionPlan {
+public fun planExtraction(
+    entries: List<ArchiveEntryInfo>,
+    limits: ExtractionLimits,
+): ExtractionPlan {
     val problems = ArrayList<String>()
     if (entries.size > limits.maxEntries) {
         problems.add("archive has ${entries.size} entries, limit is ${limits.maxEntries}")
@@ -230,10 +269,17 @@ public class RateLimiter(
         platformRequire(refillPerSecond > 0, "rate.refill", "refill must be positive")
     }
 
-    private class Bucket(var tokens: Double, var lastRefillMs: Long)
+    private class Bucket(
+        var tokens: Double,
+        var lastRefillMs: Long,
+    )
+
     private val buckets = HashMap<String, Bucket>()
 
-    private fun bucketFor(key: String, nowMs: Long): Bucket {
+    private fun bucketFor(
+        key: String,
+        nowMs: Long,
+    ): Bucket {
         val bucket = buckets.getOrPut(key) { Bucket(capacity.toDouble(), nowMs) }
         val elapsedSeconds = maxOf(0L, nowMs - bucket.lastRefillMs) / 1000.0
         bucket.tokens = minOf(capacity.toDouble(), bucket.tokens + elapsedSeconds * refillPerSecond)
@@ -242,7 +288,11 @@ public class RateLimiter(
     }
 
     /** Consumes [cost] tokens for [key]; false when the bucket is empty. */
-    public fun tryAcquire(key: String, nowMs: Long, cost: Int = 1): Boolean {
+    public fun tryAcquire(
+        key: String,
+        nowMs: Long,
+        cost: Int = 1,
+    ): Boolean {
         platformRequire(cost > 0, "rate.cost", "cost must be positive")
         val bucket = bucketFor(key, nowMs)
         if (bucket.tokens < cost) return false
@@ -251,15 +301,26 @@ public class RateLimiter(
     }
 
     /** Milliseconds until [cost] tokens will be available for [key]. */
-    public fun retryAfterMs(key: String, nowMs: Long, cost: Int = 1): Long {
+    public fun retryAfterMs(
+        key: String,
+        nowMs: Long,
+        cost: Int = 1,
+    ): Long {
         val bucket = bucketFor(key, nowMs)
         if (bucket.tokens >= cost) return 0L
         val deficit = cost - bucket.tokens
         return kotlin.math.ceil(deficit / refillPerSecond * 1000.0).toLong()
     }
 
-    public fun remaining(key: String, nowMs: Long): Double = bucketFor(key, nowMs).tokens
-    public fun reset(key: String) { buckets.remove(key) }
+    public fun remaining(
+        key: String,
+        nowMs: Long,
+    ): Double = bucketFor(key, nowMs).tokens
+
+    public fun reset(key: String) {
+        buckets.remove(key)
+    }
+
     public fun trackedKeys(): Int = buckets.size
 
     /** Drops buckets idle since before [cutoffMs] to bound memory. */
@@ -281,7 +342,11 @@ public class LoginThrottle(
         platformRequire(baseDelayMs > 0 && maxDelayMs >= baseDelayMs, "throttle.delay", "bad delay bounds")
     }
 
-    private class State(var failures: Int, var lockedUntilMs: Long)
+    private class State(
+        var failures: Int,
+        var lockedUntilMs: Long,
+    )
+
     private val states = HashMap<String, State>()
 
     /** Delay that would apply after [failures] consecutive failures. */
@@ -292,7 +357,10 @@ public class LoginThrottle(
         return minOf(delay, maxDelayMs)
     }
 
-    public fun recordFailure(key: String, nowMs: Long): Long {
+    public fun recordFailure(
+        key: String,
+        nowMs: Long,
+    ): Long {
         val state = states.getOrPut(key) { State(0, 0L) }
         state.failures++
         val delay = delayForFailures(state.failures)
@@ -305,7 +373,10 @@ public class LoginThrottle(
     }
 
     /** Milliseconds the caller must still wait, 0 when an attempt is allowed. */
-    public fun waitMs(key: String, nowMs: Long): Long {
+    public fun waitMs(
+        key: String,
+        nowMs: Long,
+    ): Long {
         val state = states[key] ?: return 0L
         return maxOf(0L, state.lockedUntilMs - nowMs)
     }
@@ -316,24 +387,29 @@ public class LoginThrottle(
 /** Redacts secret-looking values from text before logging/sharing. */
 public fun redactSecrets(text: String): String {
     var result = text
-    val patterns = listOf(
-        Regex("(?i)(password|passwd|secret|token|api[_-]?key|authorization)\\s*[:=]\\s*\\S+"),
-        Regex("(?i)bearer\\s+[A-Za-z0-9._\\-]+"),
-        Regex("\\bv1\\.[A-Za-z0-9_\\-]{8,}\\.[A-Za-z0-9_\\-]{8,}\\b"),
-        Regex("\\b[A-Za-z0-9_\\-]{32,}\\.[A-Za-z0-9_\\-]{16,}\\b"),
-    )
+    val patterns =
+        listOf(
+            Regex("(?i)(password|passwd|secret|token|api[_-]?key|authorization)\\s*[:=]\\s*\\S+"),
+            Regex("(?i)bearer\\s+[A-Za-z0-9._\\-]+"),
+            Regex("\\bv1\\.[A-Za-z0-9_\\-]{8,}\\.[A-Za-z0-9_\\-]{8,}\\b"),
+            Regex("\\b[A-Za-z0-9_\\-]{32,}\\.[A-Za-z0-9_\\-]{16,}\\b"),
+        )
     for (pattern in patterns) {
-        result = pattern.replace(result) { match ->
-            val value = match.value
-            val separator = value.indexOfFirst { it == ':' || it == '=' }
-            if (separator >= 0) value.substring(0, separator + 1) + "[redacted]" else "[redacted]"
-        }
+        result =
+            pattern.replace(result) { match ->
+                val value = match.value
+                val separator = value.indexOfFirst { it == ':' || it == '=' }
+                if (separator >= 0) value.substring(0, separator + 1) + "[redacted]" else "[redacted]"
+            }
     }
     return result
 }
 
 /** Masks all but the last [visibleTail] characters of an identifier. */
-public fun maskIdentifier(value: String, visibleTail: Int = 4): String {
+public fun maskIdentifier(
+    value: String,
+    visibleTail: Int = 4,
+): String {
     platformRequire(visibleTail >= 0, "mask.tail", "visible tail must not be negative")
     if (value.length <= visibleTail) return "*".repeat(value.length)
     return "*".repeat(value.length - visibleTail) + value.takeLast(visibleTail)
@@ -380,7 +456,10 @@ public fun sniffContentType(header: ByteArray): SniffedType? {
 }
 
 /** True when the sniffed type contradicts the claimed file extension. */
-public fun extensionMismatch(fileName: String, header: ByteArray): Boolean {
+public fun extensionMismatch(
+    fileName: String,
+    header: ByteArray,
+): Boolean {
     val sniffed = sniffContentType(header) ?: return false
     val extension = fileName.substringAfterLast('.', "").lowercase()
     if (extension.isEmpty()) return false
@@ -390,101 +469,102 @@ public fun extensionMismatch(fileName: String, header: ByteArray): Boolean {
 
 /** Common-password blocklist sample; production wiring loads a full list. */
 public object CommonPasswords {
-    public val set: Set<String> = setOf(
-        "password",
-        "123456",
-        "123456789",
-        "qwerty",
-        "password1",
-        "12345",
-        "12345678",
-        "qwerty123",
-        "111111",
-        "123123",
-        "abc123",
-        "1234567",
-        "password123",
-        "iloveyou",
-        "1q2w3e4r",
-        "000000",
-        "qwertyuiop",
-        "football",
-        "monkey",
-        "dragon",
-        "master",
-        "sunshine",
-        "princess",
-        "letmein",
-        "shadow",
-        "superman",
-        "michael",
-        "ninja",
-        "mustang",
-        "password1234",
-        "admin",
-        "welcome",
-        "login",
-        "starwars",
-        "whatever",
-        "freedom",
-        "trustno1",
-        "baseball",
-        "charlie",
-        "thomas",
-        "jordan",
-        "hunter",
-        "ranger",
-        "buster",
-        "soccer",
-        "hockey",
-        "killer",
-        "george",
-        "crazy",
-        "pepper",
-        "ginger",
-        "marlboro",
-        "diamond",
-        "golden",
-        "silver",
-        "copper",
-        "bronze",
-        "ironman",
-        "batman",
-        "spiderman",
-        "computer",
-        "michelle",
-        "jessica",
-        "andrew",
-        "joshua",
-        "daniel",
-        "matthew",
-        "robert",
-        "johnny",
-        "pepper1111",
-        "qwerty1",
-        "123qwe",
-        "zxcvbnm",
-        "asdfgh",
-        "qazwsx",
-        "123321",
-        "654321",
-        "7777777",
-        "555555",
-        "88888888",
-        "passw0rd",
-        "p@ssw0rd",
-        "changeme",
-        "secret123",
-        "video123",
-        "studio123",
-        "render123",
-        "hazloahora",
-        "argentina",
-        "buenosaires",
-        "futbol123",
-        "river123",
-        "boca123",
-    )
+    public val set: Set<String> =
+        setOf(
+            "password",
+            "123456",
+            "123456789",
+            "qwerty",
+            "password1",
+            "12345",
+            "12345678",
+            "qwerty123",
+            "111111",
+            "123123",
+            "abc123",
+            "1234567",
+            "password123",
+            "iloveyou",
+            "1q2w3e4r",
+            "000000",
+            "qwertyuiop",
+            "football",
+            "monkey",
+            "dragon",
+            "master",
+            "sunshine",
+            "princess",
+            "letmein",
+            "shadow",
+            "superman",
+            "michael",
+            "ninja",
+            "mustang",
+            "password1234",
+            "admin",
+            "welcome",
+            "login",
+            "starwars",
+            "whatever",
+            "freedom",
+            "trustno1",
+            "baseball",
+            "charlie",
+            "thomas",
+            "jordan",
+            "hunter",
+            "ranger",
+            "buster",
+            "soccer",
+            "hockey",
+            "killer",
+            "george",
+            "crazy",
+            "pepper",
+            "ginger",
+            "marlboro",
+            "diamond",
+            "golden",
+            "silver",
+            "copper",
+            "bronze",
+            "ironman",
+            "batman",
+            "spiderman",
+            "computer",
+            "michelle",
+            "jessica",
+            "andrew",
+            "joshua",
+            "daniel",
+            "matthew",
+            "robert",
+            "johnny",
+            "pepper1111",
+            "qwerty1",
+            "123qwe",
+            "zxcvbnm",
+            "asdfgh",
+            "qazwsx",
+            "123321",
+            "654321",
+            "7777777",
+            "555555",
+            "88888888",
+            "passw0rd",
+            "p@ssw0rd",
+            "changeme",
+            "secret123",
+            "video123",
+            "studio123",
+            "render123",
+            "hazloahora",
+            "argentina",
+            "buenosaires",
+            "futbol123",
+            "river123",
+            "boca123",
+        )
 }
 
 /** One magic-number signature. */
@@ -499,146 +579,147 @@ public data class ContentSignature(
 
 /** Magic-number table for content sniffing. */
 public object ContentSignatures {
-    public val all: List<ContentSignature> = listOf(
-        ContentSignature(
-            id = "png",
-            mimeType = "image/png",
-            category = "image",
-            offset = 0,
-            magicHex = "89504e470d0a1a0a",
-            extensions = setOf("png"),
-        ),
-        ContentSignature(
-            id = "jpeg",
-            mimeType = "image/jpeg",
-            category = "image",
-            offset = 0,
-            magicHex = "ffd8ff",
-            extensions = setOf("jpg", "jpeg"),
-        ),
-        ContentSignature(
-            id = "gif",
-            mimeType = "image/gif",
-            category = "image",
-            offset = 0,
-            magicHex = "47494638",
-            extensions = setOf("gif"),
-        ),
-        ContentSignature(
-            id = "webp",
-            mimeType = "image/webp",
-            category = "image",
-            offset = 0,
-            magicHex = "52494646",
-            extensions = setOf("webp"),
-        ),
-        ContentSignature(
-            id = "bmp",
-            mimeType = "image/bmp",
-            category = "image",
-            offset = 0,
-            magicHex = "424d",
-            extensions = setOf("bmp"),
-        ),
-        ContentSignature(
-            id = "mp4",
-            mimeType = "video/mp4",
-            category = "video",
-            offset = 4,
-            magicHex = "66747970",
-            extensions = setOf("mp4", "m4v", "mov"),
-        ),
-        ContentSignature(
-            id = "webm",
-            mimeType = "video/webm",
-            category = "video",
-            offset = 0,
-            magicHex = "1a45dfa3",
-            extensions = setOf("webm", "mkv"),
-        ),
-        ContentSignature(
-            id = "mp3",
-            mimeType = "audio/mpeg",
-            category = "audio",
-            offset = 0,
-            magicHex = "494433",
-            extensions = setOf("mp3"),
-        ),
-        ContentSignature(
-            id = "wav",
-            mimeType = "audio/wav",
-            category = "audio",
-            offset = 0,
-            magicHex = "52494646",
-            extensions = setOf("wav"),
-        ),
-        ContentSignature(
-            id = "ogg",
-            mimeType = "audio/ogg",
-            category = "audio",
-            offset = 0,
-            magicHex = "4f676753",
-            extensions = setOf("ogg", "opus"),
-        ),
-        ContentSignature(
-            id = "flac",
-            mimeType = "audio/flac",
-            category = "audio",
-            offset = 0,
-            magicHex = "664c6143",
-            extensions = setOf("flac"),
-        ),
-        ContentSignature(
-            id = "zip",
-            mimeType = "application/zip",
-            category = "archive",
-            offset = 0,
-            magicHex = "504b0304",
-            extensions = setOf("zip", "jar", "apk"),
-        ),
-        ContentSignature(
-            id = "gzip",
-            mimeType = "application/gzip",
-            category = "archive",
-            offset = 0,
-            magicHex = "1f8b",
-            extensions = setOf("gz", "tgz"),
-        ),
-        ContentSignature(
-            id = "pdf",
-            mimeType = "application/pdf",
-            category = "document",
-            offset = 0,
-            magicHex = "25504446",
-            extensions = setOf("pdf"),
-        ),
-        ContentSignature(
-            id = "wasm",
-            mimeType = "application/wasm",
-            category = "code",
-            offset = 0,
-            magicHex = "0061736d",
-            extensions = setOf("wasm"),
-        ),
-        ContentSignature(
-            id = "elf",
-            mimeType = "application/x-elf",
-            category = "code",
-            offset = 0,
-            magicHex = "7f454c46",
-            extensions = setOf("so"),
-        ),
-        ContentSignature(
-            id = "sqlite",
-            mimeType = "application/vnd.sqlite3",
-            category = "data",
-            offset = 0,
-            magicHex = "53514c69746520666f726d6174203300",
-            extensions = setOf("db", "sqlite"),
-        ),
-    )
+    public val all: List<ContentSignature> =
+        listOf(
+            ContentSignature(
+                id = "png",
+                mimeType = "image/png",
+                category = "image",
+                offset = 0,
+                magicHex = "89504e470d0a1a0a",
+                extensions = setOf("png"),
+            ),
+            ContentSignature(
+                id = "jpeg",
+                mimeType = "image/jpeg",
+                category = "image",
+                offset = 0,
+                magicHex = "ffd8ff",
+                extensions = setOf("jpg", "jpeg"),
+            ),
+            ContentSignature(
+                id = "gif",
+                mimeType = "image/gif",
+                category = "image",
+                offset = 0,
+                magicHex = "47494638",
+                extensions = setOf("gif"),
+            ),
+            ContentSignature(
+                id = "webp",
+                mimeType = "image/webp",
+                category = "image",
+                offset = 0,
+                magicHex = "52494646",
+                extensions = setOf("webp"),
+            ),
+            ContentSignature(
+                id = "bmp",
+                mimeType = "image/bmp",
+                category = "image",
+                offset = 0,
+                magicHex = "424d",
+                extensions = setOf("bmp"),
+            ),
+            ContentSignature(
+                id = "mp4",
+                mimeType = "video/mp4",
+                category = "video",
+                offset = 4,
+                magicHex = "66747970",
+                extensions = setOf("mp4", "m4v", "mov"),
+            ),
+            ContentSignature(
+                id = "webm",
+                mimeType = "video/webm",
+                category = "video",
+                offset = 0,
+                magicHex = "1a45dfa3",
+                extensions = setOf("webm", "mkv"),
+            ),
+            ContentSignature(
+                id = "mp3",
+                mimeType = "audio/mpeg",
+                category = "audio",
+                offset = 0,
+                magicHex = "494433",
+                extensions = setOf("mp3"),
+            ),
+            ContentSignature(
+                id = "wav",
+                mimeType = "audio/wav",
+                category = "audio",
+                offset = 0,
+                magicHex = "52494646",
+                extensions = setOf("wav"),
+            ),
+            ContentSignature(
+                id = "ogg",
+                mimeType = "audio/ogg",
+                category = "audio",
+                offset = 0,
+                magicHex = "4f676753",
+                extensions = setOf("ogg", "opus"),
+            ),
+            ContentSignature(
+                id = "flac",
+                mimeType = "audio/flac",
+                category = "audio",
+                offset = 0,
+                magicHex = "664c6143",
+                extensions = setOf("flac"),
+            ),
+            ContentSignature(
+                id = "zip",
+                mimeType = "application/zip",
+                category = "archive",
+                offset = 0,
+                magicHex = "504b0304",
+                extensions = setOf("zip", "jar", "apk"),
+            ),
+            ContentSignature(
+                id = "gzip",
+                mimeType = "application/gzip",
+                category = "archive",
+                offset = 0,
+                magicHex = "1f8b",
+                extensions = setOf("gz", "tgz"),
+            ),
+            ContentSignature(
+                id = "pdf",
+                mimeType = "application/pdf",
+                category = "document",
+                offset = 0,
+                magicHex = "25504446",
+                extensions = setOf("pdf"),
+            ),
+            ContentSignature(
+                id = "wasm",
+                mimeType = "application/wasm",
+                category = "code",
+                offset = 0,
+                magicHex = "0061736d",
+                extensions = setOf("wasm"),
+            ),
+            ContentSignature(
+                id = "elf",
+                mimeType = "application/x-elf",
+                category = "code",
+                offset = 0,
+                magicHex = "7f454c46",
+                extensions = setOf("so"),
+            ),
+            ContentSignature(
+                id = "sqlite",
+                mimeType = "application/vnd.sqlite3",
+                category = "data",
+                offset = 0,
+                magicHex = "53514c69746520666f726d6174203300",
+                extensions = setOf("db", "sqlite"),
+            ),
+        )
 
-    public fun extensionsFor(id: String): Set<String> =
-        all.firstOrNull { it.id == id }?.extensions ?: emptySet()
+    public fun extensionsFor(id: String): Set<String> = all.firstOrNull { it.id == id }?.extensions ?: emptySet()
+
     public fun byCategory(category: String): List<ContentSignature> = all.filter { it.category == category }
 }

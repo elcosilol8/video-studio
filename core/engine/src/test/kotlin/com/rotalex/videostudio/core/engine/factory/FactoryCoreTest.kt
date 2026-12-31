@@ -121,9 +121,10 @@ class FactoryCoreTest {
         report.check(false, "slug", "taken")
         assertFalse(report.isValid)
         assertEquals(2, report.problems().size)
-        val error = assertThrows(FactoryException::class.java) {
-            report.throwIfInvalid()
-        }
+        val error =
+            assertThrows(FactoryException::class.java) {
+                report.throwIfInvalid()
+            }
         assertEquals(FactoryErrorCode.VALIDATION, error.code)
         assertTrue(error.message!!.contains("name"))
     }
@@ -180,18 +181,24 @@ class FactoryTimeTest {
     fun `plus months clamps to short months`() {
         val jan31 = FactoryTime.CivilDate(2026, 1, 31)
         assertEquals(
-            FactoryTime.CivilDate(2026, 2, 28), jan31.plusMonths(1),
+            FactoryTime.CivilDate(2026, 2, 28),
+            jan31.plusMonths(1),
         )
         assertEquals(
-            FactoryTime.CivilDate(2027, 1, 31), jan31.plusYears(1),
+            FactoryTime.CivilDate(2027, 1, 31),
+            jan31.plusYears(1),
         )
     }
 
     @Test
     fun `epoch seconds conversion and iso format`() {
-        val dateTime = FactoryTime.CivilDateTime(
-            FactoryTime.CivilDate(2026, 12, 30), 2, 22, 24,
-        )
+        val dateTime =
+            FactoryTime.CivilDateTime(
+                FactoryTime.CivilDate(2026, 12, 30),
+                2,
+                22,
+                24,
+            )
         val epoch = dateTime.toEpochSec()
         assertEquals(dateTime, FactoryTime.fromEpochSec(epoch))
         assertEquals("2026-12-30T02:22:24Z", FactoryTime.formatEpochSec(epoch))
@@ -205,24 +212,38 @@ class FactoryTimeTest {
 
     @Test
     fun `anchored billing period`() {
-        val mid = FactoryTime.CivilDateTime(
-            FactoryTime.CivilDate(2026, 3, 20), 12, 0, 0,
-        ).toEpochSec()
+        val mid =
+            FactoryTime
+                .CivilDateTime(
+                    FactoryTime.CivilDate(2026, 3, 20),
+                    12,
+                    0,
+                    0,
+                ).toEpochSec()
         val period = FactoryTime.anchoredPeriod(mid, anchorDay = 15)
         assertEquals(
-            "2026-03-15", FactoryTime.fromEpochSec(period.startEpochSec).date.iso(),
+            "2026-03-15",
+            FactoryTime.fromEpochSec(period.startEpochSec).date.iso(),
         )
         assertEquals(
-            "2026-04-15", FactoryTime.fromEpochSec(period.endEpochSec).date.iso(),
+            "2026-04-15",
+            FactoryTime.fromEpochSec(period.endEpochSec).date.iso(),
         )
-        val early = FactoryTime.CivilDateTime(
-            FactoryTime.CivilDate(2026, 3, 10), 12, 0, 0,
-        ).toEpochSec()
+        val early =
+            FactoryTime
+                .CivilDateTime(
+                    FactoryTime.CivilDate(2026, 3, 10),
+                    12,
+                    0,
+                    0,
+                ).toEpochSec()
         assertEquals(
             "2026-02-15",
-            FactoryTime.fromEpochSec(
-                FactoryTime.anchoredPeriod(early, 15).startEpochSec,
-            ).date.iso(),
+            FactoryTime
+                .fromEpochSec(
+                    FactoryTime.anchoredPeriod(early, 15).startEpochSec,
+                ).date
+                .iso(),
         )
     }
 
@@ -246,7 +267,8 @@ class FactoryTimeTest {
         assertEquals(
             1,
             FactoryTime.businessDaysBetween(
-                friday, FactoryTime.CivilDate(2026, 12, 28),
+                friday,
+                FactoryTime.CivilDate(2026, 12, 28),
             ),
         )
     }

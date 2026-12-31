@@ -2,8 +2,8 @@ package com.rotalex.videostudio.core.engine.storyboard
 
 /** Shared deterministic fixtures for storyboard tests. */
 object Fixtures {
-
-    val sampleScriptText: String = """
+    val sampleScriptText: String =
+        """
         Title: La cocina de Ana
         Author: Jessica
         Draft date: 2026-12-30
@@ -36,15 +36,13 @@ object Fixtures {
         Hazlo ahora. Suscríbete y guarda este video para mañana.
 
         > CORTE A NEGRO:
-    """.trimIndent()
+        """.trimIndent()
 
     fun sampleScript(): Script = ScriptParser.parse(sampleScriptText).script
 
-    fun sampleBreakdown(): ScriptBreakdown =
-        BeatBreakdown.breakdownScript(sampleScript())
+    fun sampleBreakdown(): ScriptBreakdown = BeatBreakdown.breakdownScript(sampleScript())
 
-    fun sampleShots(): ShotList =
-        ShotListGenerator.generate(sampleScript(), sampleBreakdown())
+    fun sampleShots(): ShotList = ShotListGenerator.generate(sampleScript(), sampleBreakdown())
 
     fun scene(
         number: Int,
@@ -52,19 +50,25 @@ object Fixtures {
         kind: SceneHeadingKind = SceneHeadingKind.INT,
         time: TimeOfDay = TimeOfDay.DAY,
         elements: List<ScriptElement> = emptyList(),
-    ): Scene = Scene(
-        number = number,
-        heading = SceneHeading(
-            kind, location, time, "${kind.label} $location - ${time.label}",
-        ),
-        elements = elements,
-    )
+    ): Scene =
+        Scene(
+            number = number,
+            heading =
+                SceneHeading(
+                    kind,
+                    location,
+                    time,
+                    "${kind.label} $location - ${time.label}",
+                ),
+            elements = elements,
+        )
 
-    fun dialogue(character: String, text: String): ScriptElement =
-        ScriptElement(ElementKind.DIALOGUE, text, character)
+    fun dialogue(
+        character: String,
+        text: String,
+    ): ScriptElement = ScriptElement(ElementKind.DIALOGUE, text, character)
 
-    fun action(text: String): ScriptElement =
-        ScriptElement(ElementKind.ACTION, text)
+    fun action(text: String): ScriptElement = ScriptElement(ElementKind.ACTION, text)
 
     fun shot(
         id: String = "sc001-s01",
@@ -79,19 +83,20 @@ object Fixtures {
         lensMm: Int = 35,
         movement: CameraMovement = CameraMovement.STATIC,
         characters: List<String> = listOf("ANA"),
-    ): Shot = Shot(
-        id = id,
-        sceneNumber = sceneNumber,
-        indexInScene = index,
-        size = size,
-        movement = movement,
-        lensMm = lensMm,
-        durationSeconds = duration,
-        subject = subject,
-        description = "test shot",
-        dialogueText = dialogue,
-        characters = characters,
-        direction = direction,
-        locationKey = location,
-    )
+    ): Shot =
+        Shot(
+            id = id,
+            sceneNumber = sceneNumber,
+            indexInScene = index,
+            size = size,
+            movement = movement,
+            lensMm = lensMm,
+            durationSeconds = duration,
+            subject = subject,
+            description = "test shot",
+            dialogueText = dialogue,
+            characters = characters,
+            direction = direction,
+            locationKey = location,
+        )
 }

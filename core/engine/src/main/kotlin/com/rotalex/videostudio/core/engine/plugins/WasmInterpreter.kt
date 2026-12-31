@@ -13,34 +13,42 @@ public sealed interface WasmValue {
     public val type: WasmValueType
 
     /** i32 value. */
-    public data class I32(val value: Int) : WasmValue {
+    public data class I32(
+        val value: Int,
+    ) : WasmValue {
         override val type: WasmValueType get() = WasmValueType.I32
     }
 
     /** i64 value. */
-    public data class I64(val value: Long) : WasmValue {
+    public data class I64(
+        val value: Long,
+    ) : WasmValue {
         override val type: WasmValueType get() = WasmValueType.I64
     }
 
     /** f32 value. */
-    public data class F32(val value: Float) : WasmValue {
+    public data class F32(
+        val value: Float,
+    ) : WasmValue {
         override val type: WasmValueType get() = WasmValueType.F32
     }
 
     /** f64 value. */
-    public data class F64(val value: Double) : WasmValue {
+    public data class F64(
+        val value: Double,
+    ) : WasmValue {
         override val type: WasmValueType get() = WasmValueType.F64
     }
 
-
     public companion object {
         /** Zero value of [type]. */
-        public fun zero(type: WasmValueType): WasmValue = when (type) {
-            WasmValueType.I32 -> I32(0)
-            WasmValueType.I64 -> I64(0L)
-            WasmValueType.F32 -> F32(0f)
-            WasmValueType.F64 -> F64(0.0)
-        }
+        public fun zero(type: WasmValueType): WasmValue =
+            when (type) {
+                WasmValueType.I32 -> I32(0)
+                WasmValueType.I64 -> I64(0L)
+                WasmValueType.F32 -> F32(0f)
+                WasmValueType.F64 -> F64(0.0)
+            }
     }
 }
 
@@ -118,7 +126,10 @@ public class WasmInterpreter(
         fuelUsed = 0L
     }
 
-    internal fun requireCapability(capability: Capability?, detail: String) {
+    internal fun requireCapability(
+        capability: Capability?,
+        detail: String,
+    ) {
         if (capability != null && sandbox != null) {
             sandbox.require(capability, detail)
         }
@@ -164,11 +175,12 @@ public class WasmInstance internal constructor(
         for (imp in module.imports) {
             when (val kind = imp.kind) {
                 is WasmImportKind.Function -> {
-                    val host = hostFunctions[imp.qualifiedName]
-                        ?: throw WasmTrapException(
-                            WasmTrapKind.MISSING_IMPORT,
-                            "no host function for ${imp.qualifiedName}",
-                        )
+                    val host =
+                        hostFunctions[imp.qualifiedName]
+                            ?: throw WasmTrapException(
+                                WasmTrapKind.MISSING_IMPORT,
+                                "no host function for ${imp.qualifiedName}",
+                            )
                     val declared = module.types[kind.typeIndex]
                     if (host.type != declared) {
                         throw WasmTrapException(
@@ -220,25 +232,37 @@ public class WasmInstance internal constructor(
     }
 
     /** Calls an exported function by name. */
-    public fun call(exportName: String, args: List<WasmValue>): List<WasmValue> {
-        val index = module.exportedFunction(exportName)
-            ?: throw WasmTrapException(WasmTrapKind.MISSING_IMPORT, "no exported function $exportName")
+    public fun call(
+        exportName: String,
+        args: List<WasmValue>,
+    ): List<WasmValue> {
+        val index =
+            module.exportedFunction(exportName)
+                ?: throw WasmTrapException(WasmTrapKind.MISSING_IMPORT, "no exported function $exportName")
         interpreter.resetFuel()
         return callFunction(index, args, depth = 0)
     }
 
     /** Calls a function by index (imports dispatch to host functions). */
-    public fun callByIndex(index: Int, args: List<WasmValue>): List<WasmValue> {
+    public fun callByIndex(
+        index: Int,
+        args: List<WasmValue>,
+    ): List<WasmValue> {
         interpreter.resetFuel()
         return callFunction(index, args, depth = 0)
     }
 
-    private fun callFunction(index: Int, args: List<WasmValue>, depth: Int): List<WasmValue> {
+    private fun callFunction(
+        index: Int,
+        args: List<WasmValue>,
+        depth: Int,
+    ): List<WasmValue> {
         if (depth > interpreter.callDepthLimit) {
             throw WasmTrapException(WasmTrapKind.CALL_DEPTH_EXCEEDED, "depth $depth")
         }
-        val type = module.functionType(index)
-            ?: throw WasmTrapException(WasmTrapKind.TYPE_MISMATCH, "function $index out of range")
+        val type =
+            module.functionType(index)
+                ?: throw WasmTrapException(WasmTrapKind.TYPE_MISMATCH, "function $index out of range")
         if (args.size != type.params.size || args.zip(type.params).any { (v, t) -> v.type != t }) {
             throw WasmTrapException(
                 WasmTrapKind.TYPE_MISMATCH,
@@ -331,10 +355,15 @@ public class WasmInstance internal constructor(
         var pc = 0
 
         fun pop(): WasmValue = stack.removeAt(stack.size - 1)
+
         fun popI32(): Int = (pop() as WasmValue.I32).value
+
         fun popI64(): Long = (pop() as WasmValue.I64).value
+
         fun popF32(): Float = (pop() as WasmValue.F32).value
+
         fun popF64(): Double = (pop() as WasmValue.F64).value
+
         fun push(value: WasmValue) {
             stack.add(value)
         }
@@ -406,11 +435,12 @@ public class WasmInstance internal constructor(
                 WasmOp.BR_IF -> if (popI32() != 0) pc = branch(instr.a.toInt())
                 WasmOp.BR_TABLE -> {
                     val selector = popI32()
-                    val target = if (selector >= 0 && selector < instr.targets.size) {
-                        instr.targets[selector]
-                    } else {
-                        instr.a.toInt()
-                    }
+                    val target =
+                        if (selector >= 0 && selector < instr.targets.size) {
+                            instr.targets[selector]
+                        } else {
+                            instr.a.toInt()
+                        }
                     pc = branch(target)
                 }
                 WasmOp.RETURN -> {
@@ -461,10 +491,11 @@ public class WasmInstance internal constructor(
         if (deltaPages < 0) return -1
         val oldPages = memoryPages
         val newPages = oldPages.toLong() + deltaPages.toLong()
-        val maxPages = minOf(
-            module.memoryLimits?.max ?: Long.MAX_VALUE,
-            interpreter.memoryPageCap.toLong(),
-        )
+        val maxPages =
+            minOf(
+                module.memoryLimits?.max ?: Long.MAX_VALUE,
+                interpreter.memoryPageCap.toLong(),
+            )
         if (newPages > maxPages || newPages > 65_536L) return -1
         val grown = ByteArray(newPages.toInt() * PAGE_BYTES)
         memory.copyInto(grown)
@@ -472,7 +503,11 @@ public class WasmInstance internal constructor(
         return oldPages
     }
 
-    private fun checkMemory(address: Int, offset: Long, width: Int): Int {
+    private fun checkMemory(
+        address: Int,
+        offset: Long,
+        width: Int,
+    ): Int {
         val effective = address.toLong() and 0xFFFFFFFFL
         val total = effective + offset
         if (total + width > memory.size) {
@@ -484,7 +519,11 @@ public class WasmInstance internal constructor(
         return total.toInt()
     }
 
-    private fun loadBytes(address: Int, offset: Long, width: Int): Long {
+    private fun loadBytes(
+        address: Int,
+        offset: Long,
+        width: Int,
+    ): Long {
         val start = checkMemory(address, offset, width)
         var value = 0L
         for (i in width - 1 downTo 0) {
@@ -493,7 +532,12 @@ public class WasmInstance internal constructor(
         return value
     }
 
-    private fun storeBytes(address: Int, offset: Long, width: Int, value: Long) {
+    private fun storeBytes(
+        address: Int,
+        offset: Long,
+        width: Int,
+        value: Long,
+    ) {
         val start = checkMemory(address, offset, width)
         var remaining = value
         for (i in 0 until width) {
@@ -502,200 +546,1293 @@ public class WasmInstance internal constructor(
         }
     }
 
-    private fun executeNumeric(instr: WasmInstr, stack: ArrayList<WasmValue>) {
+    private fun executeNumeric(
+        instr: WasmInstr,
+        stack: ArrayList<WasmValue>,
+    ) {
         fun pop(): WasmValue = stack.removeAt(stack.size - 1)
         when (instr.op) {
-            WasmOp.I32_LOAD -> { val addr = (pop() as WasmValue.I32).value; stack.add(WasmValue.I32(loadBytes(addr, instr.b, 4).toInt())) }
-            WasmOp.I64_LOAD -> { val addr = (pop() as WasmValue.I32).value; stack.add(WasmValue.I64(loadBytes(addr, instr.b, 8))) }
-            WasmOp.F32_LOAD -> { val addr = (pop() as WasmValue.I32).value; stack.add(WasmValue.F32(Float.fromBits(loadBytes(addr, instr.b, 4).toInt()))) }
-            WasmOp.F64_LOAD -> { val addr = (pop() as WasmValue.I32).value; stack.add(WasmValue.F64(Double.fromBits(loadBytes(addr, instr.b, 8)))) }
-            WasmOp.I32_LOAD8_S -> { val addr = (pop() as WasmValue.I32).value; stack.add(WasmValue.I32(signExtend(loadBytes(addr, instr.b, 1), 8).toInt())) }
-            WasmOp.I32_LOAD8_U -> { val addr = (pop() as WasmValue.I32).value; stack.add(WasmValue.I32(loadBytes(addr, instr.b, 1).toInt())) }
-            WasmOp.I32_LOAD16_S -> { val addr = (pop() as WasmValue.I32).value; stack.add(WasmValue.I32(signExtend(loadBytes(addr, instr.b, 2), 16).toInt())) }
-            WasmOp.I32_LOAD16_U -> { val addr = (pop() as WasmValue.I32).value; stack.add(WasmValue.I32(loadBytes(addr, instr.b, 2).toInt())) }
-            WasmOp.I64_LOAD8_S -> { val addr = (pop() as WasmValue.I32).value; stack.add(WasmValue.I64(signExtend(loadBytes(addr, instr.b, 1), 8))) }
-            WasmOp.I64_LOAD8_U -> { val addr = (pop() as WasmValue.I32).value; stack.add(WasmValue.I64(loadBytes(addr, instr.b, 1))) }
-            WasmOp.I64_LOAD16_S -> { val addr = (pop() as WasmValue.I32).value; stack.add(WasmValue.I64(signExtend(loadBytes(addr, instr.b, 2), 16))) }
-            WasmOp.I64_LOAD16_U -> { val addr = (pop() as WasmValue.I32).value; stack.add(WasmValue.I64(loadBytes(addr, instr.b, 2))) }
-            WasmOp.I64_LOAD32_S -> { val addr = (pop() as WasmValue.I32).value; stack.add(WasmValue.I64(signExtend(loadBytes(addr, instr.b, 4), 32))) }
-            WasmOp.I64_LOAD32_U -> { val addr = (pop() as WasmValue.I32).value; stack.add(WasmValue.I64(loadBytes(addr, instr.b, 4))) }
-            WasmOp.I32_STORE -> { val v = (pop() as WasmValue.I32).value; val addr = (pop() as WasmValue.I32).value; storeBytes(addr, instr.b, 4, v.toLong()) }
-            WasmOp.I64_STORE -> { val v = (pop() as WasmValue.I64).value; val addr = (pop() as WasmValue.I32).value; storeBytes(addr, instr.b, 8, v.toLong()) }
-            WasmOp.F32_STORE -> { val v = (pop() as WasmValue.F32).value; val addr = (pop() as WasmValue.I32).value; storeBytes(addr, instr.b, 4, v.toRawBits().toLong()) }
-            WasmOp.F64_STORE -> { val v = (pop() as WasmValue.F64).value; val addr = (pop() as WasmValue.I32).value; storeBytes(addr, instr.b, 8, v.toRawBits()) }
-            WasmOp.I32_STORE8 -> { val v = (pop() as WasmValue.I32).value; val addr = (pop() as WasmValue.I32).value; storeBytes(addr, instr.b, 1, v.toLong()) }
-            WasmOp.I32_STORE16 -> { val v = (pop() as WasmValue.I32).value; val addr = (pop() as WasmValue.I32).value; storeBytes(addr, instr.b, 2, v.toLong()) }
-            WasmOp.I64_STORE8 -> { val v = (pop() as WasmValue.I64).value; val addr = (pop() as WasmValue.I32).value; storeBytes(addr, instr.b, 1, v.toLong()) }
-            WasmOp.I64_STORE16 -> { val v = (pop() as WasmValue.I64).value; val addr = (pop() as WasmValue.I32).value; storeBytes(addr, instr.b, 2, v.toLong()) }
-            WasmOp.I64_STORE32 -> { val v = (pop() as WasmValue.I64).value; val addr = (pop() as WasmValue.I32).value; storeBytes(addr, instr.b, 4, v.toLong()) }
+            WasmOp.I32_LOAD -> {
+                val addr = (pop() as WasmValue.I32).value
+                stack.add(WasmValue.I32(loadBytes(addr, instr.b, 4).toInt()))
+            }
+            WasmOp.I64_LOAD -> {
+                val addr = (pop() as WasmValue.I32).value
+                stack.add(WasmValue.I64(loadBytes(addr, instr.b, 8)))
+            }
+            WasmOp.F32_LOAD -> {
+                val addr = (pop() as WasmValue.I32).value
+                stack.add(WasmValue.F32(Float.fromBits(loadBytes(addr, instr.b, 4).toInt())))
+            }
+            WasmOp.F64_LOAD -> {
+                val addr = (pop() as WasmValue.I32).value
+                stack.add(WasmValue.F64(Double.fromBits(loadBytes(addr, instr.b, 8))))
+            }
+            WasmOp.I32_LOAD8_S -> {
+                val addr = (pop() as WasmValue.I32).value
+                stack.add(WasmValue.I32(signExtend(loadBytes(addr, instr.b, 1), 8).toInt()))
+            }
+            WasmOp.I32_LOAD8_U -> {
+                val addr = (pop() as WasmValue.I32).value
+                stack.add(WasmValue.I32(loadBytes(addr, instr.b, 1).toInt()))
+            }
+            WasmOp.I32_LOAD16_S -> {
+                val addr = (pop() as WasmValue.I32).value
+                stack.add(WasmValue.I32(signExtend(loadBytes(addr, instr.b, 2), 16).toInt()))
+            }
+            WasmOp.I32_LOAD16_U -> {
+                val addr = (pop() as WasmValue.I32).value
+                stack.add(WasmValue.I32(loadBytes(addr, instr.b, 2).toInt()))
+            }
+            WasmOp.I64_LOAD8_S -> {
+                val addr = (pop() as WasmValue.I32).value
+                stack.add(WasmValue.I64(signExtend(loadBytes(addr, instr.b, 1), 8)))
+            }
+            WasmOp.I64_LOAD8_U -> {
+                val addr = (pop() as WasmValue.I32).value
+                stack.add(WasmValue.I64(loadBytes(addr, instr.b, 1)))
+            }
+            WasmOp.I64_LOAD16_S -> {
+                val addr = (pop() as WasmValue.I32).value
+                stack.add(WasmValue.I64(signExtend(loadBytes(addr, instr.b, 2), 16)))
+            }
+            WasmOp.I64_LOAD16_U -> {
+                val addr = (pop() as WasmValue.I32).value
+                stack.add(WasmValue.I64(loadBytes(addr, instr.b, 2)))
+            }
+            WasmOp.I64_LOAD32_S -> {
+                val addr = (pop() as WasmValue.I32).value
+                stack.add(WasmValue.I64(signExtend(loadBytes(addr, instr.b, 4), 32)))
+            }
+            WasmOp.I64_LOAD32_U -> {
+                val addr = (pop() as WasmValue.I32).value
+                stack.add(WasmValue.I64(loadBytes(addr, instr.b, 4)))
+            }
+            WasmOp.I32_STORE -> {
+                val v = (pop() as WasmValue.I32).value
+                val addr = (pop() as WasmValue.I32).value
+                storeBytes(addr, instr.b, 4, v.toLong())
+            }
+            WasmOp.I64_STORE -> {
+                val v = (pop() as WasmValue.I64).value
+                val addr = (pop() as WasmValue.I32).value
+                storeBytes(addr, instr.b, 8, v.toLong())
+            }
+            WasmOp.F32_STORE -> {
+                val v = (pop() as WasmValue.F32).value
+                val addr = (pop() as WasmValue.I32).value
+                storeBytes(addr, instr.b, 4, v.toRawBits().toLong())
+            }
+            WasmOp.F64_STORE -> {
+                val v = (pop() as WasmValue.F64).value
+                val addr = (pop() as WasmValue.I32).value
+                storeBytes(addr, instr.b, 8, v.toRawBits())
+            }
+            WasmOp.I32_STORE8 -> {
+                val v = (pop() as WasmValue.I32).value
+                val addr = (pop() as WasmValue.I32).value
+                storeBytes(addr, instr.b, 1, v.toLong())
+            }
+            WasmOp.I32_STORE16 -> {
+                val v = (pop() as WasmValue.I32).value
+                val addr = (pop() as WasmValue.I32).value
+                storeBytes(addr, instr.b, 2, v.toLong())
+            }
+            WasmOp.I64_STORE8 -> {
+                val v = (pop() as WasmValue.I64).value
+                val addr = (pop() as WasmValue.I32).value
+                storeBytes(addr, instr.b, 1, v.toLong())
+            }
+            WasmOp.I64_STORE16 -> {
+                val v = (pop() as WasmValue.I64).value
+                val addr = (pop() as WasmValue.I32).value
+                storeBytes(addr, instr.b, 2, v.toLong())
+            }
+            WasmOp.I64_STORE32 -> {
+                val v = (pop() as WasmValue.I64).value
+                val addr = (pop() as WasmValue.I32).value
+                storeBytes(addr, instr.b, 4, v.toLong())
+            }
             WasmOp.I32_EQZ -> stack.add(WasmValue.I32(if ((pop() as WasmValue.I32).value == 0) 1 else 0))
-            WasmOp.I32_EQ -> { val b = (pop() as WasmValue.I32).value; val a = (pop() as WasmValue.I32).value; stack.add(WasmValue.I32(if (a == b) 1 else 0)) }
-            WasmOp.I32_NE -> { val b = (pop() as WasmValue.I32).value; val a = (pop() as WasmValue.I32).value; stack.add(WasmValue.I32(if (a != b) 1 else 0)) }
-            WasmOp.I32_LT_S -> { val b = (pop() as WasmValue.I32).value; val a = (pop() as WasmValue.I32).value; stack.add(WasmValue.I32(if (a < b) 1 else 0)) }
-            WasmOp.I32_LT_U -> { val b = (pop() as WasmValue.I32).value; val a = (pop() as WasmValue.I32).value; stack.add(WasmValue.I32(if (a.toUInt() < b.toUInt()) 1 else 0)) }
-            WasmOp.I32_GT_S -> { val b = (pop() as WasmValue.I32).value; val a = (pop() as WasmValue.I32).value; stack.add(WasmValue.I32(if (a > b) 1 else 0)) }
-            WasmOp.I32_GT_U -> { val b = (pop() as WasmValue.I32).value; val a = (pop() as WasmValue.I32).value; stack.add(WasmValue.I32(if (a.toUInt() > b.toUInt()) 1 else 0)) }
-            WasmOp.I32_LE_S -> { val b = (pop() as WasmValue.I32).value; val a = (pop() as WasmValue.I32).value; stack.add(WasmValue.I32(if (a <= b) 1 else 0)) }
-            WasmOp.I32_LE_U -> { val b = (pop() as WasmValue.I32).value; val a = (pop() as WasmValue.I32).value; stack.add(WasmValue.I32(if (a.toUInt() <= b.toUInt()) 1 else 0)) }
-            WasmOp.I32_GE_S -> { val b = (pop() as WasmValue.I32).value; val a = (pop() as WasmValue.I32).value; stack.add(WasmValue.I32(if (a >= b) 1 else 0)) }
-            WasmOp.I32_GE_U -> { val b = (pop() as WasmValue.I32).value; val a = (pop() as WasmValue.I32).value; stack.add(WasmValue.I32(if (a.toUInt() >= b.toUInt()) 1 else 0)) }
+            WasmOp.I32_EQ -> {
+                val b = (pop() as WasmValue.I32).value
+                val a = (pop() as WasmValue.I32).value
+                stack.add(
+                    WasmValue.I32(
+                        if (a ==
+                            b
+                        ) {
+                            1
+                        } else {
+                            0
+                        },
+                    ),
+                )
+            }
+            WasmOp.I32_NE -> {
+                val b = (pop() as WasmValue.I32).value
+                val a = (pop() as WasmValue.I32).value
+                stack.add(
+                    WasmValue.I32(
+                        if (a !=
+                            b
+                        ) {
+                            1
+                        } else {
+                            0
+                        },
+                    ),
+                )
+            }
+            WasmOp.I32_LT_S -> {
+                val b = (pop() as WasmValue.I32).value
+                val a = (pop() as WasmValue.I32).value
+                stack.add(
+                    WasmValue.I32(
+                        if (a <
+                            b
+                        ) {
+                            1
+                        } else {
+                            0
+                        },
+                    ),
+                )
+            }
+            WasmOp.I32_LT_U -> {
+                val b = (pop() as WasmValue.I32).value
+                val a = (pop() as WasmValue.I32).value
+                stack.add(
+                    WasmValue.I32(
+                        if (a.toUInt() <
+                            b.toUInt()
+                        ) {
+                            1
+                        } else {
+                            0
+                        },
+                    ),
+                )
+            }
+            WasmOp.I32_GT_S -> {
+                val b = (pop() as WasmValue.I32).value
+                val a = (pop() as WasmValue.I32).value
+                stack.add(
+                    WasmValue.I32(
+                        if (a >
+                            b
+                        ) {
+                            1
+                        } else {
+                            0
+                        },
+                    ),
+                )
+            }
+            WasmOp.I32_GT_U -> {
+                val b = (pop() as WasmValue.I32).value
+                val a = (pop() as WasmValue.I32).value
+                stack.add(
+                    WasmValue.I32(
+                        if (a.toUInt() >
+                            b.toUInt()
+                        ) {
+                            1
+                        } else {
+                            0
+                        },
+                    ),
+                )
+            }
+            WasmOp.I32_LE_S -> {
+                val b = (pop() as WasmValue.I32).value
+                val a = (pop() as WasmValue.I32).value
+                stack.add(
+                    WasmValue.I32(
+                        if (a <=
+                            b
+                        ) {
+                            1
+                        } else {
+                            0
+                        },
+                    ),
+                )
+            }
+            WasmOp.I32_LE_U -> {
+                val b = (pop() as WasmValue.I32).value
+                val a = (pop() as WasmValue.I32).value
+                stack.add(
+                    WasmValue.I32(
+                        if (a.toUInt() <=
+                            b.toUInt()
+                        ) {
+                            1
+                        } else {
+                            0
+                        },
+                    ),
+                )
+            }
+            WasmOp.I32_GE_S -> {
+                val b = (pop() as WasmValue.I32).value
+                val a = (pop() as WasmValue.I32).value
+                stack.add(
+                    WasmValue.I32(
+                        if (a >=
+                            b
+                        ) {
+                            1
+                        } else {
+                            0
+                        },
+                    ),
+                )
+            }
+            WasmOp.I32_GE_U -> {
+                val b = (pop() as WasmValue.I32).value
+                val a = (pop() as WasmValue.I32).value
+                stack.add(
+                    WasmValue.I32(
+                        if (a.toUInt() >=
+                            b.toUInt()
+                        ) {
+                            1
+                        } else {
+                            0
+                        },
+                    ),
+                )
+            }
             WasmOp.I64_EQZ -> stack.add(WasmValue.I32(if ((pop() as WasmValue.I64).value == 0L) 1 else 0))
-            WasmOp.I64_EQ -> { val b = (pop() as WasmValue.I64).value; val a = (pop() as WasmValue.I64).value; stack.add(WasmValue.I32(if (a == b) 1 else 0)) }
-            WasmOp.I64_NE -> { val b = (pop() as WasmValue.I64).value; val a = (pop() as WasmValue.I64).value; stack.add(WasmValue.I32(if (a != b) 1 else 0)) }
-            WasmOp.I64_LT_S -> { val b = (pop() as WasmValue.I64).value; val a = (pop() as WasmValue.I64).value; stack.add(WasmValue.I32(if (a < b) 1 else 0)) }
-            WasmOp.I64_LT_U -> { val b = (pop() as WasmValue.I64).value; val a = (pop() as WasmValue.I64).value; stack.add(WasmValue.I32(if (a.toULong() < b.toULong()) 1 else 0)) }
-            WasmOp.I64_GT_S -> { val b = (pop() as WasmValue.I64).value; val a = (pop() as WasmValue.I64).value; stack.add(WasmValue.I32(if (a > b) 1 else 0)) }
-            WasmOp.I64_GT_U -> { val b = (pop() as WasmValue.I64).value; val a = (pop() as WasmValue.I64).value; stack.add(WasmValue.I32(if (a.toULong() > b.toULong()) 1 else 0)) }
-            WasmOp.I64_LE_S -> { val b = (pop() as WasmValue.I64).value; val a = (pop() as WasmValue.I64).value; stack.add(WasmValue.I32(if (a <= b) 1 else 0)) }
-            WasmOp.I64_LE_U -> { val b = (pop() as WasmValue.I64).value; val a = (pop() as WasmValue.I64).value; stack.add(WasmValue.I32(if (a.toULong() <= b.toULong()) 1 else 0)) }
-            WasmOp.I64_GE_S -> { val b = (pop() as WasmValue.I64).value; val a = (pop() as WasmValue.I64).value; stack.add(WasmValue.I32(if (a >= b) 1 else 0)) }
-            WasmOp.I64_GE_U -> { val b = (pop() as WasmValue.I64).value; val a = (pop() as WasmValue.I64).value; stack.add(WasmValue.I32(if (a.toULong() >= b.toULong()) 1 else 0)) }
-            WasmOp.F32_EQ -> { val b = (pop() as WasmValue.F32).value; val a = (pop() as WasmValue.F32).value; stack.add(WasmValue.I32(if (a == b) 1 else 0)) }
-            WasmOp.F32_NE -> { val b = (pop() as WasmValue.F32).value; val a = (pop() as WasmValue.F32).value; stack.add(WasmValue.I32(if (a != b) 1 else 0)) }
-            WasmOp.F32_LT -> { val b = (pop() as WasmValue.F32).value; val a = (pop() as WasmValue.F32).value; stack.add(WasmValue.I32(if (a < b) 1 else 0)) }
-            WasmOp.F32_GT -> { val b = (pop() as WasmValue.F32).value; val a = (pop() as WasmValue.F32).value; stack.add(WasmValue.I32(if (a > b) 1 else 0)) }
-            WasmOp.F32_LE -> { val b = (pop() as WasmValue.F32).value; val a = (pop() as WasmValue.F32).value; stack.add(WasmValue.I32(if (a <= b) 1 else 0)) }
-            WasmOp.F32_GE -> { val b = (pop() as WasmValue.F32).value; val a = (pop() as WasmValue.F32).value; stack.add(WasmValue.I32(if (a >= b) 1 else 0)) }
-            WasmOp.F64_EQ -> { val b = (pop() as WasmValue.F64).value; val a = (pop() as WasmValue.F64).value; stack.add(WasmValue.I32(if (a == b) 1 else 0)) }
-            WasmOp.F64_NE -> { val b = (pop() as WasmValue.F64).value; val a = (pop() as WasmValue.F64).value; stack.add(WasmValue.I32(if (a != b) 1 else 0)) }
-            WasmOp.F64_LT -> { val b = (pop() as WasmValue.F64).value; val a = (pop() as WasmValue.F64).value; stack.add(WasmValue.I32(if (a < b) 1 else 0)) }
-            WasmOp.F64_GT -> { val b = (pop() as WasmValue.F64).value; val a = (pop() as WasmValue.F64).value; stack.add(WasmValue.I32(if (a > b) 1 else 0)) }
-            WasmOp.F64_LE -> { val b = (pop() as WasmValue.F64).value; val a = (pop() as WasmValue.F64).value; stack.add(WasmValue.I32(if (a <= b) 1 else 0)) }
-            WasmOp.F64_GE -> { val b = (pop() as WasmValue.F64).value; val a = (pop() as WasmValue.F64).value; stack.add(WasmValue.I32(if (a >= b) 1 else 0)) }
+            WasmOp.I64_EQ -> {
+                val b = (pop() as WasmValue.I64).value
+                val a = (pop() as WasmValue.I64).value
+                stack.add(
+                    WasmValue.I32(
+                        if (a ==
+                            b
+                        ) {
+                            1
+                        } else {
+                            0
+                        },
+                    ),
+                )
+            }
+            WasmOp.I64_NE -> {
+                val b = (pop() as WasmValue.I64).value
+                val a = (pop() as WasmValue.I64).value
+                stack.add(
+                    WasmValue.I32(
+                        if (a !=
+                            b
+                        ) {
+                            1
+                        } else {
+                            0
+                        },
+                    ),
+                )
+            }
+            WasmOp.I64_LT_S -> {
+                val b = (pop() as WasmValue.I64).value
+                val a = (pop() as WasmValue.I64).value
+                stack.add(
+                    WasmValue.I32(
+                        if (a <
+                            b
+                        ) {
+                            1
+                        } else {
+                            0
+                        },
+                    ),
+                )
+            }
+            WasmOp.I64_LT_U -> {
+                val b = (pop() as WasmValue.I64).value
+                val a = (pop() as WasmValue.I64).value
+                stack.add(
+                    WasmValue.I32(
+                        if (a.toULong() <
+                            b.toULong()
+                        ) {
+                            1
+                        } else {
+                            0
+                        },
+                    ),
+                )
+            }
+            WasmOp.I64_GT_S -> {
+                val b = (pop() as WasmValue.I64).value
+                val a = (pop() as WasmValue.I64).value
+                stack.add(
+                    WasmValue.I32(
+                        if (a >
+                            b
+                        ) {
+                            1
+                        } else {
+                            0
+                        },
+                    ),
+                )
+            }
+            WasmOp.I64_GT_U -> {
+                val b = (pop() as WasmValue.I64).value
+                val a = (pop() as WasmValue.I64).value
+                stack.add(
+                    WasmValue.I32(
+                        if (a.toULong() >
+                            b.toULong()
+                        ) {
+                            1
+                        } else {
+                            0
+                        },
+                    ),
+                )
+            }
+            WasmOp.I64_LE_S -> {
+                val b = (pop() as WasmValue.I64).value
+                val a = (pop() as WasmValue.I64).value
+                stack.add(
+                    WasmValue.I32(
+                        if (a <=
+                            b
+                        ) {
+                            1
+                        } else {
+                            0
+                        },
+                    ),
+                )
+            }
+            WasmOp.I64_LE_U -> {
+                val b = (pop() as WasmValue.I64).value
+                val a = (pop() as WasmValue.I64).value
+                stack.add(
+                    WasmValue.I32(
+                        if (a.toULong() <=
+                            b.toULong()
+                        ) {
+                            1
+                        } else {
+                            0
+                        },
+                    ),
+                )
+            }
+            WasmOp.I64_GE_S -> {
+                val b = (pop() as WasmValue.I64).value
+                val a = (pop() as WasmValue.I64).value
+                stack.add(
+                    WasmValue.I32(
+                        if (a >=
+                            b
+                        ) {
+                            1
+                        } else {
+                            0
+                        },
+                    ),
+                )
+            }
+            WasmOp.I64_GE_U -> {
+                val b = (pop() as WasmValue.I64).value
+                val a = (pop() as WasmValue.I64).value
+                stack.add(
+                    WasmValue.I32(
+                        if (a.toULong() >=
+                            b.toULong()
+                        ) {
+                            1
+                        } else {
+                            0
+                        },
+                    ),
+                )
+            }
+            WasmOp.F32_EQ -> {
+                val b = (pop() as WasmValue.F32).value
+                val a = (pop() as WasmValue.F32).value
+                stack.add(
+                    WasmValue.I32(
+                        if (a ==
+                            b
+                        ) {
+                            1
+                        } else {
+                            0
+                        },
+                    ),
+                )
+            }
+            WasmOp.F32_NE -> {
+                val b = (pop() as WasmValue.F32).value
+                val a = (pop() as WasmValue.F32).value
+                stack.add(
+                    WasmValue.I32(
+                        if (a !=
+                            b
+                        ) {
+                            1
+                        } else {
+                            0
+                        },
+                    ),
+                )
+            }
+            WasmOp.F32_LT -> {
+                val b = (pop() as WasmValue.F32).value
+                val a = (pop() as WasmValue.F32).value
+                stack.add(
+                    WasmValue.I32(
+                        if (a <
+                            b
+                        ) {
+                            1
+                        } else {
+                            0
+                        },
+                    ),
+                )
+            }
+            WasmOp.F32_GT -> {
+                val b = (pop() as WasmValue.F32).value
+                val a = (pop() as WasmValue.F32).value
+                stack.add(
+                    WasmValue.I32(
+                        if (a >
+                            b
+                        ) {
+                            1
+                        } else {
+                            0
+                        },
+                    ),
+                )
+            }
+            WasmOp.F32_LE -> {
+                val b = (pop() as WasmValue.F32).value
+                val a = (pop() as WasmValue.F32).value
+                stack.add(
+                    WasmValue.I32(
+                        if (a <=
+                            b
+                        ) {
+                            1
+                        } else {
+                            0
+                        },
+                    ),
+                )
+            }
+            WasmOp.F32_GE -> {
+                val b = (pop() as WasmValue.F32).value
+                val a = (pop() as WasmValue.F32).value
+                stack.add(
+                    WasmValue.I32(
+                        if (a >=
+                            b
+                        ) {
+                            1
+                        } else {
+                            0
+                        },
+                    ),
+                )
+            }
+            WasmOp.F64_EQ -> {
+                val b = (pop() as WasmValue.F64).value
+                val a = (pop() as WasmValue.F64).value
+                stack.add(
+                    WasmValue.I32(
+                        if (a ==
+                            b
+                        ) {
+                            1
+                        } else {
+                            0
+                        },
+                    ),
+                )
+            }
+            WasmOp.F64_NE -> {
+                val b = (pop() as WasmValue.F64).value
+                val a = (pop() as WasmValue.F64).value
+                stack.add(
+                    WasmValue.I32(
+                        if (a !=
+                            b
+                        ) {
+                            1
+                        } else {
+                            0
+                        },
+                    ),
+                )
+            }
+            WasmOp.F64_LT -> {
+                val b = (pop() as WasmValue.F64).value
+                val a = (pop() as WasmValue.F64).value
+                stack.add(
+                    WasmValue.I32(
+                        if (a <
+                            b
+                        ) {
+                            1
+                        } else {
+                            0
+                        },
+                    ),
+                )
+            }
+            WasmOp.F64_GT -> {
+                val b = (pop() as WasmValue.F64).value
+                val a = (pop() as WasmValue.F64).value
+                stack.add(
+                    WasmValue.I32(
+                        if (a >
+                            b
+                        ) {
+                            1
+                        } else {
+                            0
+                        },
+                    ),
+                )
+            }
+            WasmOp.F64_LE -> {
+                val b = (pop() as WasmValue.F64).value
+                val a = (pop() as WasmValue.F64).value
+                stack.add(
+                    WasmValue.I32(
+                        if (a <=
+                            b
+                        ) {
+                            1
+                        } else {
+                            0
+                        },
+                    ),
+                )
+            }
+            WasmOp.F64_GE -> {
+                val b = (pop() as WasmValue.F64).value
+                val a = (pop() as WasmValue.F64).value
+                stack.add(
+                    WasmValue.I32(
+                        if (a >=
+                            b
+                        ) {
+                            1
+                        } else {
+                            0
+                        },
+                    ),
+                )
+            }
             WasmOp.I32_CLZ -> stack.add(WasmValue.I32((pop() as WasmValue.I32).value.countLeadingZeroBits()))
             WasmOp.I32_CTZ -> stack.add(WasmValue.I32((pop() as WasmValue.I32).value.countTrailingZeroBits()))
             WasmOp.I32_POPCNT -> stack.add(WasmValue.I32((pop() as WasmValue.I32).value.countOneBits()))
-            WasmOp.I32_ADD -> { val b = (pop() as WasmValue.I32).value; val a = (pop() as WasmValue.I32).value; stack.add(WasmValue.I32(a + b)) }
-            WasmOp.I32_SUB -> { val b = (pop() as WasmValue.I32).value; val a = (pop() as WasmValue.I32).value; stack.add(WasmValue.I32(a - b)) }
-            WasmOp.I32_MUL -> { val b = (pop() as WasmValue.I32).value; val a = (pop() as WasmValue.I32).value; stack.add(WasmValue.I32(a * b)) }
-            WasmOp.I32_DIV_S -> { val b = (pop() as WasmValue.I32).value; val a = (pop() as WasmValue.I32).value; if (b == 0) throw WasmTrapException(WasmTrapKind.DIVIDE_BY_ZERO, "I32_DIV_S"); if (a == Int.MIN_VALUE && b == -1) throw WasmTrapException(WasmTrapKind.INTEGER_OVERFLOW, "I32_DIV_S"); stack.add(WasmValue.I32(if (a == Int.MIN_VALUE && b == -1) 0 else a / b)) }
-            WasmOp.I32_DIV_U -> { val b = (pop() as WasmValue.I32).value; val a = (pop() as WasmValue.I32).value; if (b == 0) throw WasmTrapException(WasmTrapKind.DIVIDE_BY_ZERO, "I32_DIV_U"); stack.add(WasmValue.I32((a.toUInt() / b.toUInt()).toInt())) }
-            WasmOp.I32_REM_S -> { val b = (pop() as WasmValue.I32).value; val a = (pop() as WasmValue.I32).value; if (b == 0) throw WasmTrapException(WasmTrapKind.DIVIDE_BY_ZERO, "I32_REM_S"); if (false) throw WasmTrapException(WasmTrapKind.INTEGER_OVERFLOW, "I32_REM_S"); stack.add(WasmValue.I32(if (a == Int.MIN_VALUE && b == -1) 0 else a % b)) }
-            WasmOp.I32_REM_U -> { val b = (pop() as WasmValue.I32).value; val a = (pop() as WasmValue.I32).value; if (b == 0) throw WasmTrapException(WasmTrapKind.DIVIDE_BY_ZERO, "I32_REM_U"); stack.add(WasmValue.I32((a.toUInt() % b.toUInt()).toInt())) }
-            WasmOp.I32_AND -> { val b = (pop() as WasmValue.I32).value; val a = (pop() as WasmValue.I32).value; stack.add(WasmValue.I32(a and b)) }
-            WasmOp.I32_OR -> { val b = (pop() as WasmValue.I32).value; val a = (pop() as WasmValue.I32).value; stack.add(WasmValue.I32(a or b)) }
-            WasmOp.I32_XOR -> { val b = (pop() as WasmValue.I32).value; val a = (pop() as WasmValue.I32).value; stack.add(WasmValue.I32(a xor b)) }
-            WasmOp.I32_SHL -> { val b = (pop() as WasmValue.I32).value; val a = (pop() as WasmValue.I32).value; stack.add(WasmValue.I32(a shl (b and 31))) }
-            WasmOp.I32_SHR_S -> { val b = (pop() as WasmValue.I32).value; val a = (pop() as WasmValue.I32).value; stack.add(WasmValue.I32(a shr (b and 31))) }
-            WasmOp.I32_SHR_U -> { val b = (pop() as WasmValue.I32).value; val a = (pop() as WasmValue.I32).value; stack.add(WasmValue.I32(a ushr (b and 31))) }
-            WasmOp.I32_ROTL -> { val b = (pop() as WasmValue.I32).value; val a = (pop() as WasmValue.I32).value; stack.add(WasmValue.I32(a.rotateLeft(b and 31))) }
-            WasmOp.I32_ROTR -> { val b = (pop() as WasmValue.I32).value; val a = (pop() as WasmValue.I32).value; stack.add(WasmValue.I32(a.rotateRight(b and 31))) }
+            WasmOp.I32_ADD -> {
+                val b = (pop() as WasmValue.I32).value
+                val a = (pop() as WasmValue.I32).value
+                stack.add(
+                    WasmValue.I32(
+                        a + b,
+                    ),
+                )
+            }
+            WasmOp.I32_SUB -> {
+                val b = (pop() as WasmValue.I32).value
+                val a = (pop() as WasmValue.I32).value
+                stack.add(
+                    WasmValue.I32(
+                        a - b,
+                    ),
+                )
+            }
+            WasmOp.I32_MUL -> {
+                val b = (pop() as WasmValue.I32).value
+                val a = (pop() as WasmValue.I32).value
+                stack.add(
+                    WasmValue.I32(
+                        a * b,
+                    ),
+                )
+            }
+            WasmOp.I32_DIV_S -> {
+                val b = (pop() as WasmValue.I32).value
+                val a = (pop() as WasmValue.I32).value
+                if (b ==
+                    0
+                ) {
+                    throw WasmTrapException(WasmTrapKind.DIVIDE_BY_ZERO, "I32_DIV_S")
+                }
+                if (a == Int.MIN_VALUE &&
+                    b == -1
+                ) {
+                    throw WasmTrapException(WasmTrapKind.INTEGER_OVERFLOW, "I32_DIV_S")
+                }
+                stack.add(
+                    WasmValue.I32(
+                        if (a ==
+                            Int.MIN_VALUE &&
+                            b == -1
+                        ) {
+                            0
+                        } else {
+                            a / b
+                        },
+                    ),
+                )
+            }
+            WasmOp.I32_DIV_U -> {
+                val b = (pop() as WasmValue.I32).value
+                val a = (pop() as WasmValue.I32).value
+                if (b ==
+                    0
+                ) {
+                    throw WasmTrapException(WasmTrapKind.DIVIDE_BY_ZERO, "I32_DIV_U")
+                }
+                stack.add(WasmValue.I32((a.toUInt() / b.toUInt()).toInt()))
+            }
+            WasmOp.I32_REM_S -> {
+                val b = (pop() as WasmValue.I32).value
+                val a = (pop() as WasmValue.I32).value
+                if (b ==
+                    0
+                ) {
+                    throw WasmTrapException(WasmTrapKind.DIVIDE_BY_ZERO, "I32_REM_S")
+                }
+                if (false) throw WasmTrapException(WasmTrapKind.INTEGER_OVERFLOW, "I32_REM_S")
+                stack.add(
+                    WasmValue.I32(
+                        if (a ==
+                            Int.MIN_VALUE &&
+                            b == -1
+                        ) {
+                            0
+                        } else {
+                            a % b
+                        },
+                    ),
+                )
+            }
+            WasmOp.I32_REM_U -> {
+                val b = (pop() as WasmValue.I32).value
+                val a = (pop() as WasmValue.I32).value
+                if (b ==
+                    0
+                ) {
+                    throw WasmTrapException(WasmTrapKind.DIVIDE_BY_ZERO, "I32_REM_U")
+                }
+                stack.add(WasmValue.I32((a.toUInt() % b.toUInt()).toInt()))
+            }
+            WasmOp.I32_AND -> {
+                val b = (pop() as WasmValue.I32).value
+                val a = (pop() as WasmValue.I32).value
+                stack.add(
+                    WasmValue.I32(
+                        a and b,
+                    ),
+                )
+            }
+            WasmOp.I32_OR -> {
+                val b = (pop() as WasmValue.I32).value
+                val a = (pop() as WasmValue.I32).value
+                stack.add(
+                    WasmValue.I32(
+                        a or b,
+                    ),
+                )
+            }
+            WasmOp.I32_XOR -> {
+                val b = (pop() as WasmValue.I32).value
+                val a = (pop() as WasmValue.I32).value
+                stack.add(
+                    WasmValue.I32(
+                        a xor b,
+                    ),
+                )
+            }
+            WasmOp.I32_SHL -> {
+                val b = (pop() as WasmValue.I32).value
+                val a = (pop() as WasmValue.I32).value
+                stack.add(
+                    WasmValue.I32(
+                        a shl (b and 31),
+                    ),
+                )
+            }
+            WasmOp.I32_SHR_S -> {
+                val b = (pop() as WasmValue.I32).value
+                val a = (pop() as WasmValue.I32).value
+                stack.add(
+                    WasmValue.I32(
+                        a shr (b and 31),
+                    ),
+                )
+            }
+            WasmOp.I32_SHR_U -> {
+                val b = (pop() as WasmValue.I32).value
+                val a = (pop() as WasmValue.I32).value
+                stack.add(
+                    WasmValue.I32(
+                        a ushr (b and 31),
+                    ),
+                )
+            }
+            WasmOp.I32_ROTL -> {
+                val b = (pop() as WasmValue.I32).value
+                val a = (pop() as WasmValue.I32).value
+                stack.add(
+                    WasmValue.I32(
+                        a.rotateLeft(
+                            b and 31,
+                        ),
+                    ),
+                )
+            }
+            WasmOp.I32_ROTR -> {
+                val b = (pop() as WasmValue.I32).value
+                val a = (pop() as WasmValue.I32).value
+                stack.add(
+                    WasmValue.I32(
+                        a.rotateRight(
+                            b and 31,
+                        ),
+                    ),
+                )
+            }
             WasmOp.I64_CLZ -> stack.add(WasmValue.I64((pop() as WasmValue.I64).value.countLeadingZeroBits().toLong()))
             WasmOp.I64_CTZ -> stack.add(WasmValue.I64((pop() as WasmValue.I64).value.countTrailingZeroBits().toLong()))
             WasmOp.I64_POPCNT -> stack.add(WasmValue.I64((pop() as WasmValue.I64).value.countOneBits().toLong()))
-            WasmOp.I64_ADD -> { val b = (pop() as WasmValue.I64).value; val a = (pop() as WasmValue.I64).value; stack.add(WasmValue.I64(a + b)) }
-            WasmOp.I64_SUB -> { val b = (pop() as WasmValue.I64).value; val a = (pop() as WasmValue.I64).value; stack.add(WasmValue.I64(a - b)) }
-            WasmOp.I64_MUL -> { val b = (pop() as WasmValue.I64).value; val a = (pop() as WasmValue.I64).value; stack.add(WasmValue.I64(a * b)) }
-            WasmOp.I64_DIV_S -> { val b = (pop() as WasmValue.I64).value; val a = (pop() as WasmValue.I64).value; if (b == 0L) throw WasmTrapException(WasmTrapKind.DIVIDE_BY_ZERO, "I64_DIV_S"); if (a == Long.MIN_VALUE && b == -1L) throw WasmTrapException(WasmTrapKind.INTEGER_OVERFLOW, "I64_DIV_S"); stack.add(WasmValue.I64(if (a == Long.MIN_VALUE && b == -1L) 0L else a / b)) }
-            WasmOp.I64_DIV_U -> { val b = (pop() as WasmValue.I64).value; val a = (pop() as WasmValue.I64).value; if (b == 0L) throw WasmTrapException(WasmTrapKind.DIVIDE_BY_ZERO, "I64_DIV_U"); stack.add(WasmValue.I64((a.toULong() / b.toULong()).toLong())) }
-            WasmOp.I64_REM_S -> { val b = (pop() as WasmValue.I64).value; val a = (pop() as WasmValue.I64).value; if (b == 0L) throw WasmTrapException(WasmTrapKind.DIVIDE_BY_ZERO, "I64_REM_S"); if (false) throw WasmTrapException(WasmTrapKind.INTEGER_OVERFLOW, "I64_REM_S"); stack.add(WasmValue.I64(if (a == Long.MIN_VALUE && b == -1L) 0L else a % b)) }
-            WasmOp.I64_REM_U -> { val b = (pop() as WasmValue.I64).value; val a = (pop() as WasmValue.I64).value; if (b == 0L) throw WasmTrapException(WasmTrapKind.DIVIDE_BY_ZERO, "I64_REM_U"); stack.add(WasmValue.I64((a.toULong() % b.toULong()).toLong())) }
-            WasmOp.I64_AND -> { val b = (pop() as WasmValue.I64).value; val a = (pop() as WasmValue.I64).value; stack.add(WasmValue.I64(a and b)) }
-            WasmOp.I64_OR -> { val b = (pop() as WasmValue.I64).value; val a = (pop() as WasmValue.I64).value; stack.add(WasmValue.I64(a or b)) }
-            WasmOp.I64_XOR -> { val b = (pop() as WasmValue.I64).value; val a = (pop() as WasmValue.I64).value; stack.add(WasmValue.I64(a xor b)) }
-            WasmOp.I64_SHL -> { val b = (pop() as WasmValue.I64).value; val a = (pop() as WasmValue.I64).value; stack.add(WasmValue.I64(a shl (b and 63).toInt())) }
-            WasmOp.I64_SHR_S -> { val b = (pop() as WasmValue.I64).value; val a = (pop() as WasmValue.I64).value; stack.add(WasmValue.I64(a shr (b and 63).toInt())) }
-            WasmOp.I64_SHR_U -> { val b = (pop() as WasmValue.I64).value; val a = (pop() as WasmValue.I64).value; stack.add(WasmValue.I64(a ushr (b and 63).toInt())) }
-            WasmOp.I64_ROTL -> { val b = (pop() as WasmValue.I64).value; val a = (pop() as WasmValue.I64).value; stack.add(WasmValue.I64(a.rotateLeft((b and 63).toInt()))) }
-            WasmOp.I64_ROTR -> { val b = (pop() as WasmValue.I64).value; val a = (pop() as WasmValue.I64).value; stack.add(WasmValue.I64(a.rotateRight((b and 63).toInt()))) }
-            WasmOp.F32_ABS -> { val a = (pop() as WasmValue.F32).value; stack.add(WasmValue.F32(abs(a))) }
-            WasmOp.F32_NEG -> { val a = (pop() as WasmValue.F32).value; stack.add(WasmValue.F32(-a)) }
-            WasmOp.F32_CEIL -> { val a = (pop() as WasmValue.F32).value; stack.add(WasmValue.F32(ceil(a))) }
-            WasmOp.F32_FLOOR -> { val a = (pop() as WasmValue.F32).value; stack.add(WasmValue.F32(floor(a))) }
-            WasmOp.F32_TRUNC -> { val a = (pop() as WasmValue.F32).value; stack.add(WasmValue.F32(truncate(a))) }
-            WasmOp.F32_NEAREST -> { val a = (pop() as WasmValue.F32).value; stack.add(WasmValue.F32(round(a))) }
-            WasmOp.F32_SQRT -> { val a = (pop() as WasmValue.F32).value; stack.add(WasmValue.F32(sqrt(a))) }
-            WasmOp.F32_ADD -> { val b = (pop() as WasmValue.F32).value; val a = (pop() as WasmValue.F32).value; stack.add(WasmValue.F32(a + b)) }
-            WasmOp.F32_SUB -> { val b = (pop() as WasmValue.F32).value; val a = (pop() as WasmValue.F32).value; stack.add(WasmValue.F32(a - b)) }
-            WasmOp.F32_MUL -> { val b = (pop() as WasmValue.F32).value; val a = (pop() as WasmValue.F32).value; stack.add(WasmValue.F32(a * b)) }
-            WasmOp.F32_DIV -> { val b = (pop() as WasmValue.F32).value; val a = (pop() as WasmValue.F32).value; stack.add(WasmValue.F32(a / b)) }
-            WasmOp.F32_MIN -> { val b = (pop() as WasmValue.F32).value; val a = (pop() as WasmValue.F32).value; stack.add(WasmValue.F32(wasmMin(a, b))) }
-            WasmOp.F32_MAX -> { val b = (pop() as WasmValue.F32).value; val a = (pop() as WasmValue.F32).value; stack.add(WasmValue.F32(wasmMax(a, b))) }
-            WasmOp.F32_COPYSIGN -> { val b = (pop() as WasmValue.F32).value; val a = (pop() as WasmValue.F32).value; stack.add(WasmValue.F32(copySign(a, b))) }
-            WasmOp.F64_ABS -> { val a = (pop() as WasmValue.F64).value; stack.add(WasmValue.F64(abs(a))) }
-            WasmOp.F64_NEG -> { val a = (pop() as WasmValue.F64).value; stack.add(WasmValue.F64(-a)) }
-            WasmOp.F64_CEIL -> { val a = (pop() as WasmValue.F64).value; stack.add(WasmValue.F64(ceil(a))) }
-            WasmOp.F64_FLOOR -> { val a = (pop() as WasmValue.F64).value; stack.add(WasmValue.F64(floor(a))) }
-            WasmOp.F64_TRUNC -> { val a = (pop() as WasmValue.F64).value; stack.add(WasmValue.F64(truncate(a))) }
-            WasmOp.F64_NEAREST -> { val a = (pop() as WasmValue.F64).value; stack.add(WasmValue.F64(round(a))) }
-            WasmOp.F64_SQRT -> { val a = (pop() as WasmValue.F64).value; stack.add(WasmValue.F64(sqrt(a))) }
-            WasmOp.F64_ADD -> { val b = (pop() as WasmValue.F64).value; val a = (pop() as WasmValue.F64).value; stack.add(WasmValue.F64(a + b)) }
-            WasmOp.F64_SUB -> { val b = (pop() as WasmValue.F64).value; val a = (pop() as WasmValue.F64).value; stack.add(WasmValue.F64(a - b)) }
-            WasmOp.F64_MUL -> { val b = (pop() as WasmValue.F64).value; val a = (pop() as WasmValue.F64).value; stack.add(WasmValue.F64(a * b)) }
-            WasmOp.F64_DIV -> { val b = (pop() as WasmValue.F64).value; val a = (pop() as WasmValue.F64).value; stack.add(WasmValue.F64(a / b)) }
-            WasmOp.F64_MIN -> { val b = (pop() as WasmValue.F64).value; val a = (pop() as WasmValue.F64).value; stack.add(WasmValue.F64(wasmMin(a, b))) }
-            WasmOp.F64_MAX -> { val b = (pop() as WasmValue.F64).value; val a = (pop() as WasmValue.F64).value; stack.add(WasmValue.F64(wasmMax(a, b))) }
-            WasmOp.F64_COPYSIGN -> { val b = (pop() as WasmValue.F64).value; val a = (pop() as WasmValue.F64).value; stack.add(WasmValue.F64(copySign(a, b))) }
-            WasmOp.I32_WRAP_I64 -> { val a = (pop() as WasmValue.I64).value; stack.add(WasmValue.I32(a.toInt())) }
-            WasmOp.I32_TRUNC_F32_S -> { val a = (pop() as WasmValue.F32).value; stack.add(WasmValue.I32(truncToI32(true, a.toDouble()))) }
-            WasmOp.I32_TRUNC_F32_U -> { val a = (pop() as WasmValue.F32).value; stack.add(WasmValue.I32(truncToI32(false, a.toDouble()))) }
-            WasmOp.I32_TRUNC_F64_S -> { val a = (pop() as WasmValue.F64).value; stack.add(WasmValue.I32(truncToI32(true, a.toDouble()))) }
-            WasmOp.I32_TRUNC_F64_U -> { val a = (pop() as WasmValue.F64).value; stack.add(WasmValue.I32(truncToI32(false, a.toDouble()))) }
-            WasmOp.I64_EXTEND_I32_S -> { val a = (pop() as WasmValue.I32).value; stack.add(WasmValue.I64(a.toLong())) }
-            WasmOp.I64_EXTEND_I32_U -> { val a = (pop() as WasmValue.I32).value; stack.add(WasmValue.I64(a.toLong() and 0xFFFFFFFFL)) }
-            WasmOp.I64_TRUNC_F32_S -> { val a = (pop() as WasmValue.F32).value; stack.add(WasmValue.I64(truncToI64(true, a.toDouble()))) }
-            WasmOp.I64_TRUNC_F32_U -> { val a = (pop() as WasmValue.F32).value; stack.add(WasmValue.I64(truncToI64(false, a.toDouble()))) }
-            WasmOp.I64_TRUNC_F64_S -> { val a = (pop() as WasmValue.F64).value; stack.add(WasmValue.I64(truncToI64(true, a.toDouble()))) }
-            WasmOp.I64_TRUNC_F64_U -> { val a = (pop() as WasmValue.F64).value; stack.add(WasmValue.I64(truncToI64(false, a.toDouble()))) }
-            WasmOp.F32_CONVERT_I32_S -> { val a = (pop() as WasmValue.I32).value; stack.add(WasmValue.F32(a.toFloat())) }
-            WasmOp.F32_CONVERT_I32_U -> { val a = (pop() as WasmValue.I32).value; stack.add(WasmValue.F32(a.toUInt().toFloat())) }
-            WasmOp.F32_CONVERT_I64_S -> { val a = (pop() as WasmValue.I64).value; stack.add(WasmValue.F32(a.toFloat())) }
-            WasmOp.F32_CONVERT_I64_U -> { val a = (pop() as WasmValue.I64).value; stack.add(WasmValue.F32(a.toULong().toFloat())) }
-            WasmOp.F32_DEMOTE_F64 -> { val a = (pop() as WasmValue.F64).value; stack.add(WasmValue.F32(a.toFloat())) }
-            WasmOp.F64_CONVERT_I32_S -> { val a = (pop() as WasmValue.I32).value; stack.add(WasmValue.F64(a.toDouble())) }
-            WasmOp.F64_CONVERT_I32_U -> { val a = (pop() as WasmValue.I32).value; stack.add(WasmValue.F64(a.toUInt().toDouble())) }
-            WasmOp.F64_CONVERT_I64_S -> { val a = (pop() as WasmValue.I64).value; stack.add(WasmValue.F64(a.toDouble())) }
-            WasmOp.F64_CONVERT_I64_U -> { val a = (pop() as WasmValue.I64).value; stack.add(WasmValue.F64(a.toULong().toDouble())) }
-            WasmOp.F64_PROMOTE_F32 -> { val a = (pop() as WasmValue.F32).value; stack.add(WasmValue.F64(a.toDouble())) }
-            WasmOp.I32_REINTERPRET_F32 -> { val a = (pop() as WasmValue.F32).value; stack.add(WasmValue.I32(a.toRawBits())) }
-            WasmOp.I64_REINTERPRET_F64 -> { val a = (pop() as WasmValue.F64).value; stack.add(WasmValue.I64(a.toRawBits())) }
-            WasmOp.F32_REINTERPRET_I32 -> { val a = (pop() as WasmValue.I32).value; stack.add(WasmValue.F32(Float.fromBits(a))) }
-            WasmOp.F64_REINTERPRET_I64 -> { val a = (pop() as WasmValue.I64).value; stack.add(WasmValue.F64(Double.fromBits(a))) }
-            WasmOp.I32_EXTEND8_S -> { val a = (pop() as WasmValue.I32).value; stack.add(WasmValue.I32((a shl 24) shr 24)) }
-            WasmOp.I32_EXTEND16_S -> { val a = (pop() as WasmValue.I32).value; stack.add(WasmValue.I32((a shl 16) shr 16)) }
-            WasmOp.I64_EXTEND8_S -> { val a = (pop() as WasmValue.I64).value; stack.add(WasmValue.I64((a shl 56) shr 56)) }
-            WasmOp.I64_EXTEND16_S -> { val a = (pop() as WasmValue.I64).value; stack.add(WasmValue.I64((a shl 48) shr 48)) }
-            WasmOp.I64_EXTEND32_S -> { val a = (pop() as WasmValue.I64).value; stack.add(WasmValue.I64((a shl 32) shr 32)) }
+            WasmOp.I64_ADD -> {
+                val b = (pop() as WasmValue.I64).value
+                val a = (pop() as WasmValue.I64).value
+                stack.add(
+                    WasmValue.I64(
+                        a + b,
+                    ),
+                )
+            }
+            WasmOp.I64_SUB -> {
+                val b = (pop() as WasmValue.I64).value
+                val a = (pop() as WasmValue.I64).value
+                stack.add(
+                    WasmValue.I64(
+                        a - b,
+                    ),
+                )
+            }
+            WasmOp.I64_MUL -> {
+                val b = (pop() as WasmValue.I64).value
+                val a = (pop() as WasmValue.I64).value
+                stack.add(
+                    WasmValue.I64(
+                        a * b,
+                    ),
+                )
+            }
+            WasmOp.I64_DIV_S -> {
+                val b = (pop() as WasmValue.I64).value
+                val a = (pop() as WasmValue.I64).value
+                if (b ==
+                    0L
+                ) {
+                    throw WasmTrapException(WasmTrapKind.DIVIDE_BY_ZERO, "I64_DIV_S")
+                }
+                if (a == Long.MIN_VALUE &&
+                    b == -1L
+                ) {
+                    throw WasmTrapException(WasmTrapKind.INTEGER_OVERFLOW, "I64_DIV_S")
+                }
+                stack.add(
+                    WasmValue.I64(
+                        if (a ==
+                            Long.MIN_VALUE &&
+                            b == -1L
+                        ) {
+                            0L
+                        } else {
+                            a / b
+                        },
+                    ),
+                )
+            }
+            WasmOp.I64_DIV_U -> {
+                val b = (pop() as WasmValue.I64).value
+                val a = (pop() as WasmValue.I64).value
+                if (b ==
+                    0L
+                ) {
+                    throw WasmTrapException(WasmTrapKind.DIVIDE_BY_ZERO, "I64_DIV_U")
+                }
+                stack.add(WasmValue.I64((a.toULong() / b.toULong()).toLong()))
+            }
+            WasmOp.I64_REM_S -> {
+                val b = (pop() as WasmValue.I64).value
+                val a = (pop() as WasmValue.I64).value
+                if (b ==
+                    0L
+                ) {
+                    throw WasmTrapException(WasmTrapKind.DIVIDE_BY_ZERO, "I64_REM_S")
+                }
+                if (false) throw WasmTrapException(WasmTrapKind.INTEGER_OVERFLOW, "I64_REM_S")
+                stack.add(
+                    WasmValue.I64(
+                        if (a ==
+                            Long.MIN_VALUE &&
+                            b == -1L
+                        ) {
+                            0L
+                        } else {
+                            a % b
+                        },
+                    ),
+                )
+            }
+            WasmOp.I64_REM_U -> {
+                val b = (pop() as WasmValue.I64).value
+                val a = (pop() as WasmValue.I64).value
+                if (b ==
+                    0L
+                ) {
+                    throw WasmTrapException(WasmTrapKind.DIVIDE_BY_ZERO, "I64_REM_U")
+                }
+                stack.add(WasmValue.I64((a.toULong() % b.toULong()).toLong()))
+            }
+            WasmOp.I64_AND -> {
+                val b = (pop() as WasmValue.I64).value
+                val a = (pop() as WasmValue.I64).value
+                stack.add(
+                    WasmValue.I64(
+                        a and b,
+                    ),
+                )
+            }
+            WasmOp.I64_OR -> {
+                val b = (pop() as WasmValue.I64).value
+                val a = (pop() as WasmValue.I64).value
+                stack.add(
+                    WasmValue.I64(
+                        a or b,
+                    ),
+                )
+            }
+            WasmOp.I64_XOR -> {
+                val b = (pop() as WasmValue.I64).value
+                val a = (pop() as WasmValue.I64).value
+                stack.add(
+                    WasmValue.I64(
+                        a xor b,
+                    ),
+                )
+            }
+            WasmOp.I64_SHL -> {
+                val b = (pop() as WasmValue.I64).value
+                val a = (pop() as WasmValue.I64).value
+                stack.add(
+                    WasmValue.I64(
+                        a shl (b and 63).toInt(),
+                    ),
+                )
+            }
+            WasmOp.I64_SHR_S -> {
+                val b = (pop() as WasmValue.I64).value
+                val a = (pop() as WasmValue.I64).value
+                stack.add(
+                    WasmValue.I64(
+                        a shr (b and 63).toInt(),
+                    ),
+                )
+            }
+            WasmOp.I64_SHR_U -> {
+                val b = (pop() as WasmValue.I64).value
+                val a = (pop() as WasmValue.I64).value
+                stack.add(
+                    WasmValue.I64(
+                        a ushr (b and 63).toInt(),
+                    ),
+                )
+            }
+            WasmOp.I64_ROTL -> {
+                val b = (pop() as WasmValue.I64).value
+                val a = (pop() as WasmValue.I64).value
+                stack.add(
+                    WasmValue.I64(
+                        a.rotateLeft(
+                            (
+                                b and
+                                    63
+                            ).toInt(),
+                        ),
+                    ),
+                )
+            }
+            WasmOp.I64_ROTR -> {
+                val b = (pop() as WasmValue.I64).value
+                val a = (pop() as WasmValue.I64).value
+                stack.add(
+                    WasmValue.I64(
+                        a.rotateRight(
+                            (
+                                b and
+                                    63
+                            ).toInt(),
+                        ),
+                    ),
+                )
+            }
+            WasmOp.F32_ABS -> {
+                val a = (pop() as WasmValue.F32).value
+                stack.add(WasmValue.F32(abs(a)))
+            }
+            WasmOp.F32_NEG -> {
+                val a = (pop() as WasmValue.F32).value
+                stack.add(WasmValue.F32(-a))
+            }
+            WasmOp.F32_CEIL -> {
+                val a = (pop() as WasmValue.F32).value
+                stack.add(WasmValue.F32(ceil(a)))
+            }
+            WasmOp.F32_FLOOR -> {
+                val a = (pop() as WasmValue.F32).value
+                stack.add(WasmValue.F32(floor(a)))
+            }
+            WasmOp.F32_TRUNC -> {
+                val a = (pop() as WasmValue.F32).value
+                stack.add(WasmValue.F32(truncate(a)))
+            }
+            WasmOp.F32_NEAREST -> {
+                val a = (pop() as WasmValue.F32).value
+                stack.add(WasmValue.F32(round(a)))
+            }
+            WasmOp.F32_SQRT -> {
+                val a = (pop() as WasmValue.F32).value
+                stack.add(WasmValue.F32(sqrt(a)))
+            }
+            WasmOp.F32_ADD -> {
+                val b = (pop() as WasmValue.F32).value
+                val a = (pop() as WasmValue.F32).value
+                stack.add(
+                    WasmValue.F32(
+                        a + b,
+                    ),
+                )
+            }
+            WasmOp.F32_SUB -> {
+                val b = (pop() as WasmValue.F32).value
+                val a = (pop() as WasmValue.F32).value
+                stack.add(
+                    WasmValue.F32(
+                        a - b,
+                    ),
+                )
+            }
+            WasmOp.F32_MUL -> {
+                val b = (pop() as WasmValue.F32).value
+                val a = (pop() as WasmValue.F32).value
+                stack.add(
+                    WasmValue.F32(
+                        a * b,
+                    ),
+                )
+            }
+            WasmOp.F32_DIV -> {
+                val b = (pop() as WasmValue.F32).value
+                val a = (pop() as WasmValue.F32).value
+                stack.add(
+                    WasmValue.F32(
+                        a / b,
+                    ),
+                )
+            }
+            WasmOp.F32_MIN -> {
+                val b = (pop() as WasmValue.F32).value
+                val a = (pop() as WasmValue.F32).value
+                stack.add(WasmValue.F32(wasmMin(a, b)))
+            }
+            WasmOp.F32_MAX -> {
+                val b = (pop() as WasmValue.F32).value
+                val a = (pop() as WasmValue.F32).value
+                stack.add(WasmValue.F32(wasmMax(a, b)))
+            }
+            WasmOp.F32_COPYSIGN -> {
+                val b = (pop() as WasmValue.F32).value
+                val a = (pop() as WasmValue.F32).value
+                stack.add(WasmValue.F32(copySign(a, b)))
+            }
+            WasmOp.F64_ABS -> {
+                val a = (pop() as WasmValue.F64).value
+                stack.add(WasmValue.F64(abs(a)))
+            }
+            WasmOp.F64_NEG -> {
+                val a = (pop() as WasmValue.F64).value
+                stack.add(WasmValue.F64(-a))
+            }
+            WasmOp.F64_CEIL -> {
+                val a = (pop() as WasmValue.F64).value
+                stack.add(WasmValue.F64(ceil(a)))
+            }
+            WasmOp.F64_FLOOR -> {
+                val a = (pop() as WasmValue.F64).value
+                stack.add(WasmValue.F64(floor(a)))
+            }
+            WasmOp.F64_TRUNC -> {
+                val a = (pop() as WasmValue.F64).value
+                stack.add(WasmValue.F64(truncate(a)))
+            }
+            WasmOp.F64_NEAREST -> {
+                val a = (pop() as WasmValue.F64).value
+                stack.add(WasmValue.F64(round(a)))
+            }
+            WasmOp.F64_SQRT -> {
+                val a = (pop() as WasmValue.F64).value
+                stack.add(WasmValue.F64(sqrt(a)))
+            }
+            WasmOp.F64_ADD -> {
+                val b = (pop() as WasmValue.F64).value
+                val a = (pop() as WasmValue.F64).value
+                stack.add(
+                    WasmValue.F64(
+                        a + b,
+                    ),
+                )
+            }
+            WasmOp.F64_SUB -> {
+                val b = (pop() as WasmValue.F64).value
+                val a = (pop() as WasmValue.F64).value
+                stack.add(
+                    WasmValue.F64(
+                        a - b,
+                    ),
+                )
+            }
+            WasmOp.F64_MUL -> {
+                val b = (pop() as WasmValue.F64).value
+                val a = (pop() as WasmValue.F64).value
+                stack.add(
+                    WasmValue.F64(
+                        a * b,
+                    ),
+                )
+            }
+            WasmOp.F64_DIV -> {
+                val b = (pop() as WasmValue.F64).value
+                val a = (pop() as WasmValue.F64).value
+                stack.add(
+                    WasmValue.F64(
+                        a / b,
+                    ),
+                )
+            }
+            WasmOp.F64_MIN -> {
+                val b = (pop() as WasmValue.F64).value
+                val a = (pop() as WasmValue.F64).value
+                stack.add(WasmValue.F64(wasmMin(a, b)))
+            }
+            WasmOp.F64_MAX -> {
+                val b = (pop() as WasmValue.F64).value
+                val a = (pop() as WasmValue.F64).value
+                stack.add(WasmValue.F64(wasmMax(a, b)))
+            }
+            WasmOp.F64_COPYSIGN -> {
+                val b = (pop() as WasmValue.F64).value
+                val a = (pop() as WasmValue.F64).value
+                stack.add(WasmValue.F64(copySign(a, b)))
+            }
+            WasmOp.I32_WRAP_I64 -> {
+                val a = (pop() as WasmValue.I64).value
+                stack.add(WasmValue.I32(a.toInt()))
+            }
+            WasmOp.I32_TRUNC_F32_S -> {
+                val a = (pop() as WasmValue.F32).value
+                stack.add(WasmValue.I32(truncToI32(true, a.toDouble())))
+            }
+            WasmOp.I32_TRUNC_F32_U -> {
+                val a = (pop() as WasmValue.F32).value
+                stack.add(WasmValue.I32(truncToI32(false, a.toDouble())))
+            }
+            WasmOp.I32_TRUNC_F64_S -> {
+                val a = (pop() as WasmValue.F64).value
+                stack.add(WasmValue.I32(truncToI32(true, a.toDouble())))
+            }
+            WasmOp.I32_TRUNC_F64_U -> {
+                val a = (pop() as WasmValue.F64).value
+                stack.add(WasmValue.I32(truncToI32(false, a.toDouble())))
+            }
+            WasmOp.I64_EXTEND_I32_S -> {
+                val a = (pop() as WasmValue.I32).value
+                stack.add(WasmValue.I64(a.toLong()))
+            }
+            WasmOp.I64_EXTEND_I32_U -> {
+                val a = (pop() as WasmValue.I32).value
+                stack.add(WasmValue.I64(a.toLong() and 0xFFFFFFFFL))
+            }
+            WasmOp.I64_TRUNC_F32_S -> {
+                val a = (pop() as WasmValue.F32).value
+                stack.add(WasmValue.I64(truncToI64(true, a.toDouble())))
+            }
+            WasmOp.I64_TRUNC_F32_U -> {
+                val a = (pop() as WasmValue.F32).value
+                stack.add(WasmValue.I64(truncToI64(false, a.toDouble())))
+            }
+            WasmOp.I64_TRUNC_F64_S -> {
+                val a = (pop() as WasmValue.F64).value
+                stack.add(WasmValue.I64(truncToI64(true, a.toDouble())))
+            }
+            WasmOp.I64_TRUNC_F64_U -> {
+                val a = (pop() as WasmValue.F64).value
+                stack.add(WasmValue.I64(truncToI64(false, a.toDouble())))
+            }
+            WasmOp.F32_CONVERT_I32_S -> {
+                val a = (pop() as WasmValue.I32).value
+                stack.add(WasmValue.F32(a.toFloat()))
+            }
+            WasmOp.F32_CONVERT_I32_U -> {
+                val a = (pop() as WasmValue.I32).value
+                stack.add(WasmValue.F32(a.toUInt().toFloat()))
+            }
+            WasmOp.F32_CONVERT_I64_S -> {
+                val a = (pop() as WasmValue.I64).value
+                stack.add(WasmValue.F32(a.toFloat()))
+            }
+            WasmOp.F32_CONVERT_I64_U -> {
+                val a = (pop() as WasmValue.I64).value
+                stack.add(WasmValue.F32(a.toULong().toFloat()))
+            }
+            WasmOp.F32_DEMOTE_F64 -> {
+                val a = (pop() as WasmValue.F64).value
+                stack.add(WasmValue.F32(a.toFloat()))
+            }
+            WasmOp.F64_CONVERT_I32_S -> {
+                val a = (pop() as WasmValue.I32).value
+                stack.add(WasmValue.F64(a.toDouble()))
+            }
+            WasmOp.F64_CONVERT_I32_U -> {
+                val a = (pop() as WasmValue.I32).value
+                stack.add(WasmValue.F64(a.toUInt().toDouble()))
+            }
+            WasmOp.F64_CONVERT_I64_S -> {
+                val a = (pop() as WasmValue.I64).value
+                stack.add(WasmValue.F64(a.toDouble()))
+            }
+            WasmOp.F64_CONVERT_I64_U -> {
+                val a = (pop() as WasmValue.I64).value
+                stack.add(WasmValue.F64(a.toULong().toDouble()))
+            }
+            WasmOp.F64_PROMOTE_F32 -> {
+                val a = (pop() as WasmValue.F32).value
+                stack.add(WasmValue.F64(a.toDouble()))
+            }
+            WasmOp.I32_REINTERPRET_F32 -> {
+                val a = (pop() as WasmValue.F32).value
+                stack.add(WasmValue.I32(a.toRawBits()))
+            }
+            WasmOp.I64_REINTERPRET_F64 -> {
+                val a = (pop() as WasmValue.F64).value
+                stack.add(WasmValue.I64(a.toRawBits()))
+            }
+            WasmOp.F32_REINTERPRET_I32 -> {
+                val a = (pop() as WasmValue.I32).value
+                stack.add(WasmValue.F32(Float.fromBits(a)))
+            }
+            WasmOp.F64_REINTERPRET_I64 -> {
+                val a = (pop() as WasmValue.I64).value
+                stack.add(WasmValue.F64(Double.fromBits(a)))
+            }
+            WasmOp.I32_EXTEND8_S -> {
+                val a = (pop() as WasmValue.I32).value
+                stack.add(WasmValue.I32((a shl 24) shr 24))
+            }
+            WasmOp.I32_EXTEND16_S -> {
+                val a = (pop() as WasmValue.I32).value
+                stack.add(WasmValue.I32((a shl 16) shr 16))
+            }
+            WasmOp.I64_EXTEND8_S -> {
+                val a = (pop() as WasmValue.I64).value
+                stack.add(WasmValue.I64((a shl 56) shr 56))
+            }
+            WasmOp.I64_EXTEND16_S -> {
+                val a = (pop() as WasmValue.I64).value
+                stack.add(WasmValue.I64((a shl 48) shr 48))
+            }
+            WasmOp.I64_EXTEND32_S -> {
+                val a = (pop() as WasmValue.I64).value
+                stack.add(WasmValue.I64((a shl 32) shr 32))
+            }
             else -> throw WasmTrapException(WasmTrapKind.TYPE_MISMATCH, "unhandled ${instr.op}")
         }
     }
 
-    private fun signExtend(value: Long, bits: Int): Long {
+    private fun signExtend(
+        value: Long,
+        bits: Int,
+    ): Long {
         val shift = 64 - bits
         return (value shl shift) shr shift
     }
 
-    private fun wasmMin(a: Float, b: Float): Float = when {
-        a.isNaN() || b.isNaN() -> Float.NaN
-        a == b -> if (a.toRawBits() < 0 || b.toRawBits() < 0) -0f else 0f
-        else -> minOf(a, b)
-    }
+    private fun wasmMin(
+        a: Float,
+        b: Float,
+    ): Float =
+        when {
+            a.isNaN() || b.isNaN() -> Float.NaN
+            a == b -> if (a.toRawBits() < 0 || b.toRawBits() < 0) -0f else 0f
+            else -> minOf(a, b)
+        }
 
-    private fun wasmMax(a: Float, b: Float): Float = when {
-        a.isNaN() || b.isNaN() -> Float.NaN
-        a == b -> if (a.toRawBits() < 0 && b.toRawBits() < 0) -0f else 0f
-        else -> maxOf(a, b)
-    }
+    private fun wasmMax(
+        a: Float,
+        b: Float,
+    ): Float =
+        when {
+            a.isNaN() || b.isNaN() -> Float.NaN
+            a == b -> if (a.toRawBits() < 0 && b.toRawBits() < 0) -0f else 0f
+            else -> maxOf(a, b)
+        }
 
-    private fun wasmMin(a: Double, b: Double): Double = when {
-        a.isNaN() || b.isNaN() -> Double.NaN
-        a == b -> if (a.toRawBits() < 0 || b.toRawBits() < 0) -0.0 else 0.0
-        else -> minOf(a, b)
-    }
+    private fun wasmMin(
+        a: Double,
+        b: Double,
+    ): Double =
+        when {
+            a.isNaN() || b.isNaN() -> Double.NaN
+            a == b -> if (a.toRawBits() < 0 || b.toRawBits() < 0) -0.0 else 0.0
+            else -> minOf(a, b)
+        }
 
-    private fun wasmMax(a: Double, b: Double): Double = when {
-        a.isNaN() || b.isNaN() -> Double.NaN
-        a == b -> if (a.toRawBits() < 0 && b.toRawBits() < 0) -0.0 else 0.0
-        else -> maxOf(a, b)
-    }
+    private fun wasmMax(
+        a: Double,
+        b: Double,
+    ): Double =
+        when {
+            a.isNaN() || b.isNaN() -> Double.NaN
+            a == b -> if (a.toRawBits() < 0 && b.toRawBits() < 0) -0.0 else 0.0
+            else -> maxOf(a, b)
+        }
 
-    private fun copySign(a: Float, b: Float): Float =
-        Float.fromBits((a.toRawBits() and Int.MAX_VALUE) or (b.toRawBits() and Int.MIN_VALUE))
+    private fun copySign(
+        a: Float,
+        b: Float,
+    ): Float = Float.fromBits((a.toRawBits() and Int.MAX_VALUE) or (b.toRawBits() and Int.MIN_VALUE))
 
-    private fun copySign(a: Double, b: Double): Double =
-        Double.fromBits((a.toRawBits() and Long.MAX_VALUE) or (b.toRawBits() and Long.MIN_VALUE))
+    private fun copySign(
+        a: Double,
+        b: Double,
+    ): Double = Double.fromBits((a.toRawBits() and Long.MAX_VALUE) or (b.toRawBits() and Long.MIN_VALUE))
 
-    private fun truncToI32(signed: Boolean, value: Double): Int {
+    private fun truncToI32(
+        signed: Boolean,
+        value: Double,
+    ): Int {
         if (value.isNaN()) {
             throw WasmTrapException(WasmTrapKind.INVALID_CONVERSION, "NaN to i32")
         }
@@ -713,7 +1850,10 @@ public class WasmInstance internal constructor(
         }
     }
 
-    private fun truncToI64(signed: Boolean, value: Double): Long {
+    private fun truncToI64(
+        signed: Boolean,
+        value: Double,
+    ): Long {
         if (value.isNaN()) {
             throw WasmTrapException(WasmTrapKind.INVALID_CONVERSION, "NaN to i64")
         }

@@ -1,6 +1,5 @@
 package com.rotalex.videostudio.core.engine.platform
 
-
 /**
  * Number 101 — import/export bundles.
  *
@@ -16,18 +15,38 @@ package com.rotalex.videostudio.core.engine.platform
 /** A JSON value. Numbers keep their raw text to avoid float surprises. */
 public sealed interface JsonValue {
     public data object Null : JsonValue
-    public data class Bool(public val value: Boolean) : JsonValue
-    public data class Number(public val raw: String) : JsonValue {
+
+    public data class Bool(
+        public val value: Boolean,
+    ) : JsonValue
+
+    public data class Number(
+        public val raw: String,
+    ) : JsonValue {
         public fun toLongOrNull(): Long? = raw.toLongOrNull() ?: raw.toDoubleOrNull()?.toLong()
+
         public fun toDoubleOrNull(): Double? = raw.toDoubleOrNull()
     }
-    public data class Text(public val value: String) : JsonValue
-    public data class Array(public val items: List<JsonValue>) : JsonValue
-    public data class Object(public val fields: Map<String, JsonValue>) : JsonValue {
+
+    public data class Text(
+        public val value: String,
+    ) : JsonValue
+
+    public data class Array(
+        public val items: List<JsonValue>,
+    ) : JsonValue
+
+    public data class Object(
+        public val fields: Map<String, JsonValue>,
+    ) : JsonValue {
         public fun text(key: String): String? = (fields[key] as? Text)?.value
+
         public fun number(key: String): Long? = (fields[key] as? Number)?.toLongOrNull()
+
         public fun bool(key: String): Boolean? = (fields[key] as? Bool)?.value
+
         public fun array(key: String): List<JsonValue>? = (fields[key] as? Array)?.items
+
         public fun obj(key: String): Object? = fields[key] as? Object
     }
 }
@@ -39,7 +58,10 @@ public fun JsonValue.toJsonString(): String {
     return out.toString()
 }
 
-private fun writeJson(value: JsonValue, out: StringBuilder) {
+private fun writeJson(
+    value: JsonValue,
+    out: StringBuilder,
+) {
     when (value) {
         JsonValue.Null -> out.append("null")
         is JsonValue.Bool -> out.append(if (value.value) "true" else "false")
@@ -66,7 +88,10 @@ private fun writeJson(value: JsonValue, out: StringBuilder) {
     }
 }
 
-private fun writeJsonString(text: String, out: StringBuilder) {
+private fun writeJsonString(
+    text: String,
+    out: StringBuilder,
+) {
     out.append('"')
     for (c in text) {
         when (c) {
@@ -77,12 +102,13 @@ private fun writeJsonString(text: String, out: StringBuilder) {
             '\t' -> out.append("\\t")
             '\b' -> out.append("\\b")
             '\u000C' -> out.append("\\f")
-            else -> if (c.code < 0x20) {
-                out.append("\\u")
-                out.append(c.code.toString(16).padStart(4, '0'))
-            } else {
-                out.append(c)
-            }
+            else ->
+                if (c.code < 0x20) {
+                    out.append("\\u")
+                    out.append(c.code.toString(16).padStart(4, '0'))
+                } else {
+                    out.append(c)
+                }
         }
     }
     out.append('"')
@@ -110,39 +136,64 @@ public class JsonParser(
         return value
     }
 
-    private class Cursor(val text: String) {
+    private class Cursor(
+        val text: String,
+    ) {
         var position: Int = 0
+
         fun atEnd(): Boolean = position >= text.length
+
         fun peek(): Char = if (atEnd()) '\u0000' else text[position]
+
         fun next(): Char = if (atEnd()) '\u0000' else text[position++]
+
         fun skipWhitespace() {
             while (!atEnd() && text[position] in " \t\n\r") position++
         }
+
         fun expect(c: Char) {
             platformRequire(next() == c, "json.syntax", "expected '$c' at ${position - 1}")
         }
     }
 
-    private fun parseValue(cursor: Cursor, depth: Int): JsonValue {
+    private fun parseValue(
+        cursor: Cursor,
+        depth: Int,
+    ): JsonValue {
         platformRequire(depth <= maxDepth, "json.depth", "nesting deeper than $maxDepth")
         cursor.skipWhitespace()
         return when (val c = cursor.peek()) {
             '{' -> parseObject(cursor, depth)
             '[' -> parseArray(cursor, depth)
             '"' -> JsonValue.Text(parseString(cursor))
-            't' -> { expectLiteral(cursor, "true"); JsonValue.Bool(true) }
-            'f' -> { expectLiteral(cursor, "false"); JsonValue.Bool(false) }
-            'n' -> { expectLiteral(cursor, "null"); JsonValue.Null }
+            't' -> {
+                expectLiteral(cursor, "true")
+                JsonValue.Bool(true)
+            }
+            'f' -> {
+                expectLiteral(cursor, "false")
+                JsonValue.Bool(false)
+            }
+            'n' -> {
+                expectLiteral(cursor, "null")
+                JsonValue.Null
+            }
             '-', in '0'..'9' -> parseNumber(cursor)
             else -> throw PlatformException("json.syntax", "unexpected character '$c' at ${cursor.position}")
         }
     }
 
-    private fun expectLiteral(cursor: Cursor, literal: String) {
+    private fun expectLiteral(
+        cursor: Cursor,
+        literal: String,
+    ) {
         for (c in literal) cursor.expect(c)
     }
 
-    private fun parseObject(cursor: Cursor, depth: Int): JsonValue.Object {
+    private fun parseObject(
+        cursor: Cursor,
+        depth: Int,
+    ): JsonValue.Object {
         cursor.expect('{')
         val fields = LinkedHashMap<String, JsonValue>()
         cursor.skipWhitespace()
@@ -167,7 +218,10 @@ public class JsonParser(
         }
     }
 
-    private fun parseArray(cursor: Cursor, depth: Int): JsonValue.Array {
+    private fun parseArray(
+        cursor: Cursor,
+        depth: Int,
+    ): JsonValue.Array {
         cursor.expect('[')
         val items = ArrayList<JsonValue>()
         cursor.skipWhitespace()
@@ -247,12 +301,13 @@ public class JsonParser(
         return value
     }
 
-    private fun hexDigit(c: Char): Int = when (c) {
-        in '0'..'9' -> c - '0'
-        in 'a'..'f' -> c - 'a' + 10
-        in 'A'..'F' -> c - 'A' + 10
-        else -> -1
-    }
+    private fun hexDigit(c: Char): Int =
+        when (c) {
+            in '0'..'9' -> c - '0'
+            in 'a'..'f' -> c - 'a' + 10
+            in 'A'..'F' -> c - 'A' + 10
+            else -> -1
+        }
 
     private fun parseNumber(cursor: Cursor): JsonValue.Number {
         val start = cursor.position
@@ -302,8 +357,7 @@ public data class BundleEntity(
         platformRequire(id.isNotBlank(), "bundle.entity_id", "entity id must not be blank")
     }
 
-    public fun hashMatches(): Boolean =
-        constantTimeEquals(sha256Hex(payloadJson), payloadSha256Hex.lowercase())
+    public fun hashMatches(): Boolean = constantTimeEquals(sha256Hex(payloadJson), payloadSha256Hex.lowercase())
 
     public companion object {
         /** Builds an entity, canonicalizing the payload JSON and stamping its hash. */
@@ -353,35 +407,39 @@ public data class ExportBundle(
     }
 
     public fun hashMatches(): Boolean = constantTimeEquals(computeBundleHashHex(), bundleHashHex.lowercase())
+
     public fun entitiesOfKind(kind: String): List<BundleEntity> = entities.filter { it.kind == kind }
+
     public fun kinds(): Set<String> = entities.map { it.kind }.toSet()
 
     /** Serializes the whole bundle as one canonical JSON document. */
     public fun toJson(): String {
-        val entityValues = entities.map { entity ->
-            JsonValue.Object(
+        val entityValues =
+            entities.map { entity ->
+                JsonValue.Object(
+                    mapOf(
+                        "kind" to JsonValue.Text(entity.kind),
+                        "id" to JsonValue.Text(entity.id),
+                        "updatedAtMs" to JsonValue.Number(entity.updatedAtMs.toString()),
+                        "payload" to JsonParser().parse(entity.payloadJson),
+                        "payloadSha256Hex" to JsonValue.Text(entity.payloadSha256Hex),
+                        "references" to JsonValue.Array(entity.references.map { JsonValue.Text(it) }),
+                    ),
+                )
+            }
+        return JsonValue
+            .Object(
                 mapOf(
-                    "kind" to JsonValue.Text(entity.kind),
-                    "id" to JsonValue.Text(entity.id),
-                    "updatedAtMs" to JsonValue.Number(entity.updatedAtMs.toString()),
-                    "payload" to JsonParser().parse(entity.payloadJson),
-                    "payloadSha256Hex" to JsonValue.Text(entity.payloadSha256Hex),
-                    "references" to JsonValue.Array(entity.references.map { JsonValue.Text(it) }),
+                    "bundleId" to JsonValue.Text(bundleId),
+                    "formatVersion" to JsonValue.Number(formatVersion.toString()),
+                    "schemaVersion" to JsonValue.Number(schemaVersion.toString()),
+                    "exportedAtMs" to JsonValue.Number(exportedAtMs.toString()),
+                    "sourceAccountId" to JsonValue.Text(sourceAccountId),
+                    "appVersion" to JsonValue.Text(appVersion),
+                    "entities" to JsonValue.Array(entityValues),
+                    "bundleHashHex" to JsonValue.Text(bundleHashHex),
                 ),
-            )
-        }
-        return JsonValue.Object(
-            mapOf(
-                "bundleId" to JsonValue.Text(bundleId),
-                "formatVersion" to JsonValue.Number(formatVersion.toString()),
-                "schemaVersion" to JsonValue.Number(schemaVersion.toString()),
-                "exportedAtMs" to JsonValue.Number(exportedAtMs.toString()),
-                "sourceAccountId" to JsonValue.Text(sourceAccountId),
-                "appVersion" to JsonValue.Text(appVersion),
-                "entities" to JsonValue.Array(entityValues),
-                "bundleHashHex" to JsonValue.Text(bundleHashHex),
-            ),
-        ).toJsonString()
+            ).toJsonString()
     }
 
     public companion object {
@@ -396,40 +454,59 @@ public data class ExportBundle(
             appVersion: String,
             entities: List<BundleEntity>,
         ): ExportBundle {
-            val draft = ExportBundle(
-                bundleId, CURRENT_FORMAT_VERSION, schemaVersion, exportedAtMs,
-                sourceAccountId, appVersion, entities, "",
-            )
+            val draft =
+                ExportBundle(
+                    bundleId,
+                    CURRENT_FORMAT_VERSION,
+                    schemaVersion,
+                    exportedAtMs,
+                    sourceAccountId,
+                    appVersion,
+                    entities,
+                    "",
+                )
             return draft.copy(bundleHashHex = draft.computeBundleHashHex())
         }
 
         /** Parses a bundle document; structure errors are [PlatformException]s. */
         public fun fromJson(text: String): ExportBundle {
-            val root = JsonParser().parse(text) as? JsonValue.Object
-                ?: throw PlatformException("bundle.format", "bundle root must be a JSON object")
-            fun requiredText(key: String): String = root.text(key)
-                ?: throw PlatformException("bundle.format", "missing text field '$key'")
-            fun requiredNumber(key: String): Long = root.number(key)
-                ?: throw PlatformException("bundle.format", "missing numeric field '$key'")
-            val entityValues = root.array("entities")
-                ?: throw PlatformException("bundle.format", "missing entities array")
-            val entities = entityValues.map { value ->
-                val obj = value as? JsonValue.Object
-                    ?: throw PlatformException("bundle.format", "entity must be an object")
-                val payload = obj.fields["payload"]
-                    ?: throw PlatformException("bundle.format", "entity missing payload")
-                BundleEntity(
-                    kind = obj.text("kind") ?: throw PlatformException("bundle.format", "entity missing kind"),
-                    id = obj.text("id") ?: throw PlatformException("bundle.format", "entity missing id"),
-                    updatedAtMs = obj.number("updatedAtMs") ?: 0L,
-                    payloadJson = payload.toJsonString(),
-                    payloadSha256Hex = obj.text("payloadSha256Hex")
-                        ?: throw PlatformException("bundle.format", "entity missing payload hash"),
-                    references = obj.array("references")
-                        ?.mapNotNull { (it as? JsonValue.Text)?.value }
-                        ?: emptyList(),
-                )
-            }
+            val root =
+                JsonParser().parse(text) as? JsonValue.Object
+                    ?: throw PlatformException("bundle.format", "bundle root must be a JSON object")
+
+            fun requiredText(key: String): String =
+                root.text(key)
+                    ?: throw PlatformException("bundle.format", "missing text field '$key'")
+
+            fun requiredNumber(key: String): Long =
+                root.number(key)
+                    ?: throw PlatformException("bundle.format", "missing numeric field '$key'")
+            val entityValues =
+                root.array("entities")
+                    ?: throw PlatformException("bundle.format", "missing entities array")
+            val entities =
+                entityValues.map { value ->
+                    val obj =
+                        value as? JsonValue.Object
+                            ?: throw PlatformException("bundle.format", "entity must be an object")
+                    val payload =
+                        obj.fields["payload"]
+                            ?: throw PlatformException("bundle.format", "entity missing payload")
+                    BundleEntity(
+                        kind = obj.text("kind") ?: throw PlatformException("bundle.format", "entity missing kind"),
+                        id = obj.text("id") ?: throw PlatformException("bundle.format", "entity missing id"),
+                        updatedAtMs = obj.number("updatedAtMs") ?: 0L,
+                        payloadJson = payload.toJsonString(),
+                        payloadSha256Hex =
+                            obj.text("payloadSha256Hex")
+                                ?: throw PlatformException("bundle.format", "entity missing payload hash"),
+                        references =
+                            obj
+                                .array("references")
+                                ?.mapNotNull { (it as? JsonValue.Text)?.value }
+                                ?: emptyList(),
+                    )
+                }
             return ExportBundle(
                 bundleId = requiredText("bundleId"),
                 formatVersion = requiredNumber("formatVersion").toInt(),
@@ -501,12 +578,16 @@ public fun validateBundle(
 public enum class ConflictStrategy {
     /** Keep local, skip incoming. */
     SKIP,
+
     /** Replace local with incoming. */
     OVERWRITE,
+
     /** Keep whichever was updated later; ties keep local. */
     NEWER_WINS,
+
     /** Import as a copy with a remapped id. */
     DUPLICATE,
+
     /** Abort the whole import on the first conflict. */
     FAIL,
 }
@@ -529,6 +610,7 @@ public data class ImportPlan(
     public val idRemapping: Map<String, String>,
 ) {
     public fun countByAction(): Map<ImportAction, Int> = steps.groupingBy { it.action }.eachCount()
+
     public val aborted: Boolean get() = steps.any { it.action == ImportAction.CONFLICT_ABORT }
 }
 
@@ -575,8 +657,10 @@ public fun planImport(
 }
 
 /** Rewrites [references] through an import id remapping. */
-public fun remapReferences(references: List<String>, remapping: Map<String, String>): List<String> =
-    references.map { remapping[it] ?: it }
+public fun remapReferences(
+    references: List<String>,
+    remapping: Map<String, String>,
+): List<String> = references.map { remapping[it] ?: it }
 
 /** Dependency order for import: referenced entities before their referrers. */
 public fun importOrder(entities: List<BundleEntity>): List<BundleEntity> {
@@ -584,6 +668,7 @@ public fun importOrder(entities: List<BundleEntity>): List<BundleEntity> {
     val visited = HashSet<String>()
     val visiting = HashSet<String>()
     val ordered = ArrayList<BundleEntity>()
+
     fun visit(entity: BundleEntity) {
         if (entity.id in visited) return
         platformRequire(visiting.add(entity.id), "bundle.cycle", "reference cycle at '${entity.id}'")
@@ -609,152 +694,156 @@ public data class BundleEntityKind(
 
 /** Entity kinds a bundle may contain; unknown kinds fail validation. */
 public object BundleEntityKinds {
-    public val all: List<BundleEntityKind> = listOf(
-        BundleEntityKind(
-            id = "account-settings",
-            label = "Account settings",
-            containsUserData = true,
-            defaultStrategy = ConflictStrategy.SKIP,
-            description = "plan, locale and preferences",
-        ),
-        BundleEntityKind(
-            id = "project",
-            label = "Project",
-            containsUserData = true,
-            defaultStrategy = ConflictStrategy.DUPLICATE,
-            description = "project document and scene graph",
-        ),
-        BundleEntityKind(
-            id = "video",
-            label = "Video",
-            containsUserData = true,
-            defaultStrategy = ConflictStrategy.DUPLICATE,
-            description = "video metadata and publication state",
-        ),
-        BundleEntityKind(
-            id = "template",
-            label = "Template",
-            containsUserData = false,
-            defaultStrategy = ConflictStrategy.NEWER_WINS,
-            description = "reusable project template",
-        ),
-        BundleEntityKind(
-            id = "preset",
-            label = "Preset",
-            containsUserData = false,
-            defaultStrategy = ConflictStrategy.NEWER_WINS,
-            description = "single motion/design preset",
-        ),
-        BundleEntityKind(
-            id = "preset-pack",
-            label = "Preset pack",
-            containsUserData = false,
-            defaultStrategy = ConflictStrategy.NEWER_WINS,
-            description = "bundle of presets with an index",
-        ),
-        BundleEntityKind(
-            id = "character",
-            label = "Character",
-            containsUserData = true,
-            defaultStrategy = ConflictStrategy.DUPLICATE,
-            description = "rig, face and behavior definition",
-        ),
-        BundleEntityKind(
-            id = "asset-ref",
-            label = "Asset reference",
-            containsUserData = true,
-            defaultStrategy = ConflictStrategy.SKIP,
-            description = "reference to a stored asset by hash",
-        ),
-        BundleEntityKind(
-            id = "design-tokens",
-            label = "Design tokens",
-            containsUserData = false,
-            defaultStrategy = ConflictStrategy.NEWER_WINS,
-            description = "token set and theme variants",
-        ),
-        BundleEntityKind(
-            id = "director-plan",
-            label = "Director plan",
-            containsUserData = true,
-            defaultStrategy = ConflictStrategy.DUPLICATE,
-            description = "shot list and camera plan",
-        ),
-        BundleEntityKind(
-            id = "backup-profile",
-            label = "Backup profile",
-            containsUserData = false,
-            defaultStrategy = ConflictStrategy.SKIP,
-            description = "retention and encryption settings",
-        ),
-        BundleEntityKind(
-            id = "update-settings",
-            label = "Update settings",
-            containsUserData = false,
-            defaultStrategy = ConflictStrategy.SKIP,
-            description = "channel and rollout preferences",
-        ),
-        BundleEntityKind(
-            id = "api-token-meta",
-            label = "API token metadata",
-            containsUserData = true,
-            defaultStrategy = ConflictStrategy.SKIP,
-            description = "token names/scopes, never secrets",
-        ),
-        BundleEntityKind(
-            id = "webhook",
-            label = "Webhook",
-            containsUserData = true,
-            defaultStrategy = ConflictStrategy.SKIP,
-            description = "webhook url and event subscriptions",
-        ),
-        BundleEntityKind(
-            id = "plugin-config",
-            label = "Plugin config",
-            containsUserData = false,
-            defaultStrategy = ConflictStrategy.SKIP,
-            description = "installed plugin configuration",
-        ),
-        BundleEntityKind(
-            id = "quota-override",
-            label = "Quota override",
-            containsUserData = true,
-            defaultStrategy = ConflictStrategy.SKIP,
-            description = "per-account quota adjustments",
-        ),
-        BundleEntityKind(
-            id = "audit-export",
-            label = "Audit export",
-            containsUserData = true,
-            defaultStrategy = ConflictStrategy.SKIP,
-            description = "exported audit entries",
-        ),
-        BundleEntityKind(
-            id = "publish-calendar",
-            label = "Publish calendar",
-            containsUserData = true,
-            defaultStrategy = ConflictStrategy.DUPLICATE,
-            description = "scheduled publication calendar",
-        ),
-        BundleEntityKind(
-            id = "caption-set",
-            label = "Caption set",
-            containsUserData = true,
-            defaultStrategy = ConflictStrategy.DUPLICATE,
-            description = "captions and subtitles",
-        ),
-        BundleEntityKind(
-            id = "music-license",
-            label = "Music license record",
-            containsUserData = true,
-            defaultStrategy = ConflictStrategy.SKIP,
-            description = "track license and attribution",
-        ),
-    )
+    public val all: List<BundleEntityKind> =
+        listOf(
+            BundleEntityKind(
+                id = "account-settings",
+                label = "Account settings",
+                containsUserData = true,
+                defaultStrategy = ConflictStrategy.SKIP,
+                description = "plan, locale and preferences",
+            ),
+            BundleEntityKind(
+                id = "project",
+                label = "Project",
+                containsUserData = true,
+                defaultStrategy = ConflictStrategy.DUPLICATE,
+                description = "project document and scene graph",
+            ),
+            BundleEntityKind(
+                id = "video",
+                label = "Video",
+                containsUserData = true,
+                defaultStrategy = ConflictStrategy.DUPLICATE,
+                description = "video metadata and publication state",
+            ),
+            BundleEntityKind(
+                id = "template",
+                label = "Template",
+                containsUserData = false,
+                defaultStrategy = ConflictStrategy.NEWER_WINS,
+                description = "reusable project template",
+            ),
+            BundleEntityKind(
+                id = "preset",
+                label = "Preset",
+                containsUserData = false,
+                defaultStrategy = ConflictStrategy.NEWER_WINS,
+                description = "single motion/design preset",
+            ),
+            BundleEntityKind(
+                id = "preset-pack",
+                label = "Preset pack",
+                containsUserData = false,
+                defaultStrategy = ConflictStrategy.NEWER_WINS,
+                description = "bundle of presets with an index",
+            ),
+            BundleEntityKind(
+                id = "character",
+                label = "Character",
+                containsUserData = true,
+                defaultStrategy = ConflictStrategy.DUPLICATE,
+                description = "rig, face and behavior definition",
+            ),
+            BundleEntityKind(
+                id = "asset-ref",
+                label = "Asset reference",
+                containsUserData = true,
+                defaultStrategy = ConflictStrategy.SKIP,
+                description = "reference to a stored asset by hash",
+            ),
+            BundleEntityKind(
+                id = "design-tokens",
+                label = "Design tokens",
+                containsUserData = false,
+                defaultStrategy = ConflictStrategy.NEWER_WINS,
+                description = "token set and theme variants",
+            ),
+            BundleEntityKind(
+                id = "director-plan",
+                label = "Director plan",
+                containsUserData = true,
+                defaultStrategy = ConflictStrategy.DUPLICATE,
+                description = "shot list and camera plan",
+            ),
+            BundleEntityKind(
+                id = "backup-profile",
+                label = "Backup profile",
+                containsUserData = false,
+                defaultStrategy = ConflictStrategy.SKIP,
+                description = "retention and encryption settings",
+            ),
+            BundleEntityKind(
+                id = "update-settings",
+                label = "Update settings",
+                containsUserData = false,
+                defaultStrategy = ConflictStrategy.SKIP,
+                description = "channel and rollout preferences",
+            ),
+            BundleEntityKind(
+                id = "api-token-meta",
+                label = "API token metadata",
+                containsUserData = true,
+                defaultStrategy = ConflictStrategy.SKIP,
+                description = "token names/scopes, never secrets",
+            ),
+            BundleEntityKind(
+                id = "webhook",
+                label = "Webhook",
+                containsUserData = true,
+                defaultStrategy = ConflictStrategy.SKIP,
+                description = "webhook url and event subscriptions",
+            ),
+            BundleEntityKind(
+                id = "plugin-config",
+                label = "Plugin config",
+                containsUserData = false,
+                defaultStrategy = ConflictStrategy.SKIP,
+                description = "installed plugin configuration",
+            ),
+            BundleEntityKind(
+                id = "quota-override",
+                label = "Quota override",
+                containsUserData = true,
+                defaultStrategy = ConflictStrategy.SKIP,
+                description = "per-account quota adjustments",
+            ),
+            BundleEntityKind(
+                id = "audit-export",
+                label = "Audit export",
+                containsUserData = true,
+                defaultStrategy = ConflictStrategy.SKIP,
+                description = "exported audit entries",
+            ),
+            BundleEntityKind(
+                id = "publish-calendar",
+                label = "Publish calendar",
+                containsUserData = true,
+                defaultStrategy = ConflictStrategy.DUPLICATE,
+                description = "scheduled publication calendar",
+            ),
+            BundleEntityKind(
+                id = "caption-set",
+                label = "Caption set",
+                containsUserData = true,
+                defaultStrategy = ConflictStrategy.DUPLICATE,
+                description = "captions and subtitles",
+            ),
+            BundleEntityKind(
+                id = "music-license",
+                label = "Music license record",
+                containsUserData = true,
+                defaultStrategy = ConflictStrategy.SKIP,
+                description = "track license and attribution",
+            ),
+        )
 
     private val byId: Map<String, BundleEntityKind> = all.associateBy { it.id }
+
     public fun find(id: String): BundleEntityKind? = byId[id]
+
     public fun require(id: String): BundleEntityKind =
         byId[id] ?: throw PlatformException("bundle.unknown_kind", "unknown entity kind '$id'")
+
     public fun userDataKinds(): List<BundleEntityKind> = all.filter { it.containsUserData }
 }

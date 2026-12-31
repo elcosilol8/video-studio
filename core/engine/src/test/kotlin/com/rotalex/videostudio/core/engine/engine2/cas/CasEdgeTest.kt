@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class CasEdgeTest {
-
     private fun key(
         account: String = "cuenta-a",
         project: String = "proyecto-1",
@@ -16,15 +15,27 @@ class CasEdgeTest {
         kind: ChunkKind = ChunkKind.FRAMES,
         density: Density = Density.X1,
         tags: Set<String> = emptySet(),
-    ): CasKeyV2 = CasKeyV2(
-        CasKeyComponents(
-            AccountId(account), ProjectId(project), kind, density,
-            Canvas.VERTICAL_1080, start, start + 60, FrameRate.FPS_30,
-            ColorSpace.SRGB, AlphaMode.OPAQUE, "preset-x", 1,
-            Hashing.sha256Hex("params"), Hashing.sha256Hex("assets"),
-            "2.0.0", "h264-reel-v1",
+    ): CasKeyV2 =
+        CasKeyV2(
+            CasKeyComponents(
+                AccountId(account),
+                ProjectId(project),
+                kind,
+                density,
+                Canvas.VERTICAL_1080,
+                start,
+                start + 60,
+                FrameRate.FPS_30,
+                ColorSpace.SRGB,
+                AlphaMode.OPAQUE,
+                "preset-x",
+                1,
+                Hashing.sha256Hex("params"),
+                Hashing.sha256Hex("assets"),
+                "2.0.0",
+                "h264-reel-v1",
+            ),
         )
-    )
 
     @Test
     fun indexQueries() {
@@ -37,20 +48,27 @@ class CasEdgeTest {
         assertEquals(3, index.forAccount(AccountId("cuenta-a")).size)
         assertEquals(2, index.forTag("final").size)
         assertEquals(1, index.forKind(ChunkKind.AUDIO).size)
-        val queried = index.query(
-            CasIndex.Query(
-                account = AccountId("cuenta-a"),
-                minSizeBytes = 150,
+        val queried =
+            index.query(
+                CasIndex.Query(
+                    account = AccountId("cuenta-a"),
+                    minSizeBytes = 150,
+                ),
             )
-        )
         assertEquals(1, queried.size)
-        val idle = index.query(
-            CasIndex.Query(idleAtLeastMillis = 5000, now = LogicalTime(10_000))
-        )
+        val idle =
+            index.query(
+                CasIndex.Query(idleAtLeastMillis = 5000, now = LogicalTime(10_000)),
+            )
         assertEquals(4, idle.size)
-        val overlapping = index.overlappingFrames(
-            AccountId("cuenta-a"), ProjectId("proyecto-1"), ChunkKind.FRAMES, 30, 90,
-        )
+        val overlapping =
+            index.overlappingFrames(
+                AccountId("cuenta-a"),
+                ProjectId("proyecto-1"),
+                ChunkKind.FRAMES,
+                30,
+                90,
+            )
         assertEquals(2, overlapping.size)
     }
 
@@ -107,23 +125,24 @@ class CasEdgeTest {
     @Test
     fun everyIdentityFieldMatters() {
         val base = key().components
-        val variants = listOf(
-            base.copy(account = AccountId("otra")),
-            base.copy(project = ProjectId("otro")),
-            base.copy(kind = ChunkKind.AUDIO),
-            base.copy(density = Density.X2),
-            base.copy(canvas = Canvas.SQUARE_1080),
-            base.copy(frameStart = 60, frameEndExclusive = 120),
-            base.copy(frameRate = FrameRate.FPS_60),
-            base.copy(colorSpace = ColorSpace.DISPLAY_P3),
-            base.copy(alpha = AlphaMode.STRAIGHT),
-            base.copy(presetId = "preset-y"),
-            base.copy(presetVersion = 2),
-            base.copy(paramsDigest = Hashing.sha256Hex("otros-params")),
-            base.copy(assetsDigest = Hashing.sha256Hex("otros-assets")),
-            base.copy(engineVersion = "2.0.1"),
-            base.copy(encoderProfile = "vp9-web-v1"),
-        )
+        val variants =
+            listOf(
+                base.copy(account = AccountId("otra")),
+                base.copy(project = ProjectId("otro")),
+                base.copy(kind = ChunkKind.AUDIO),
+                base.copy(density = Density.X2),
+                base.copy(canvas = Canvas.SQUARE_1080),
+                base.copy(frameStart = 60, frameEndExclusive = 120),
+                base.copy(frameRate = FrameRate.FPS_60),
+                base.copy(colorSpace = ColorSpace.DISPLAY_P3),
+                base.copy(alpha = AlphaMode.STRAIGHT),
+                base.copy(presetId = "preset-y"),
+                base.copy(presetVersion = 2),
+                base.copy(paramsDigest = Hashing.sha256Hex("otros-params")),
+                base.copy(assetsDigest = Hashing.sha256Hex("otros-assets")),
+                base.copy(engineVersion = "2.0.1"),
+                base.copy(encoderProfile = "vp9-web-v1"),
+            )
         val digests = variants.map { CasKeyV2(it).digest }.toSet()
         assertEquals(variants.size, digests.size)
         assertFalse(CasKeyV2(base).digest in digests)

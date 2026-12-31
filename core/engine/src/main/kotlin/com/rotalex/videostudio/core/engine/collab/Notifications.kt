@@ -9,7 +9,9 @@ package com.rotalex.videostudio.core.engine.collab
 
 enum class NotificationChannel { IN_APP, EMAIL, PUSH, WEBHOOK }
 
-enum class NotificationKind(val defaultPriority: Priority) {
+enum class NotificationKind(
+    val defaultPriority: Priority,
+) {
     MENTION(Priority.HIGH),
     REPLY(Priority.NORMAL),
     ASSIGNED(Priority.HIGH),
@@ -21,7 +23,7 @@ enum class NotificationKind(val defaultPriority: Priority) {
     THREAD_RESOLVED(Priority.LOW),
     CONFLICT(Priority.URGENT),
     GATE_PASSED(Priority.NORMAL),
-    GATE_BLOCKED(Priority.HIGH)
+    GATE_BLOCKED(Priority.HIGH),
 }
 
 data class Notification(
@@ -36,11 +38,12 @@ data class Notification(
     val summary: String = "",
     val priority: Priority = kind.defaultPriority,
     val readAtMicros: Long? = null,
-    val deliveredChannels: Set<NotificationChannel> = emptySet()
+    val deliveredChannels: Set<NotificationChannel> = emptySet(),
 ) {
     val isRead: Boolean get() = readAtMicros != null
-    fun markRead(atMicros: Long): Notification =
-        if (isRead) this else copy(readAtMicros = atMicros)
+
+    fun markRead(atMicros: Long): Notification = if (isRead) this else copy(readAtMicros = atMicros)
+
     /** Dedupe key: same recipient+kind+target collapses in a digest. */
     val dedupeKey: String
         get() = "${recipientId.value}|$kind|${threadId?.value ?: roundId?.value ?: videoId?.value ?: "-"}"
@@ -61,7 +64,7 @@ data class DigestRule(
     val channelsByKind: Map<NotificationKind, Set<NotificationChannel>> = emptyMap(),
     val defaultChannels: Set<NotificationChannel> = setOf(NotificationChannel.IN_APP, NotificationChannel.EMAIL),
     /** Urgent notifications break quiet hours. */
-    val urgentBreaksQuiet: Boolean = true
+    val urgentBreaksQuiet: Boolean = true,
 ) {
     init {
         require(windowMinutes in 0..1440) { "windowMinutes outside 0..1440" }
@@ -74,15 +77,17 @@ data class DigestRule(
         require(utcOffsetMinutes in -720..840) { "utc offset outside -12h..+14h" }
     }
 
-    fun channelsFor(kind: NotificationKind): Set<NotificationChannel> =
-        channelsByKind[kind] ?: defaultChannels
+    fun channelsFor(kind: NotificationKind): Set<NotificationChannel> = channelsByKind[kind] ?: defaultChannels
 
     fun accepts(kind: NotificationKind): Boolean {
         if (kind in mutedKinds) return false
         if (onlyMentionsAndAssignments &&
-            kind != NotificationKind.MENTION && kind != NotificationKind.ASSIGNED &&
+            kind != NotificationKind.MENTION &&
+            kind != NotificationKind.ASSIGNED &&
             kind != NotificationKind.APPROVAL_NEEDED
-        ) return false
+        ) {
+            return false
+        }
         return true
     }
 
@@ -97,8 +102,11 @@ data class DigestRule(
         val end = quietEndMinute ?: return false
         if (start == end) return false
         val minute = localMinuteOfDay(nowMicros)
-        return if (start < end) minute in start until end
-        else minute >= start || minute < end // wraps midnight
+        return if (start < end) {
+            minute in start until end
+        } else {
+            minute >= start || minute < end // wraps midnight
+        }
     }
 
     /** Next instant quiet hours end, or [nowMicros] if not quiet. */
@@ -118,34 +126,50 @@ data class PlannedDelivery(
     val notification: Notification,
     val decision: DeliveryDecision,
     val channels: Set<NotificationChannel>,
-    val deliverAtMicros: Long
+    val deliverAtMicros: Long,
 )
 
 object NotificationRouter {
-
-    fun plan(notification: Notification, rule: DigestRule, nowMicros: Long): PlannedDelivery {
+    fun plan(
+        notification: Notification,
+        rule: DigestRule,
+        nowMicros: Long,
+    ): PlannedDelivery {
         require(notification.recipientId == rule.userId) { "rule belongs to another user" }
         val channels = rule.channelsFor(notification.kind)
-        if (!rule.accepts(notification.kind) || channels.isEmpty())
+        if (!rule.accepts(notification.kind) || channels.isEmpty()) {
             return PlannedDelivery(notification, DeliveryDecision.SUPPRESSED, emptySet(), nowMicros)
+        }
         // Never notify people about their own actions.
-        if (notification.actorId == notification.recipientId)
+        if (notification.actorId == notification.recipientId) {
             return PlannedDelivery(notification, DeliveryDecision.SUPPRESSED, emptySet(), nowMicros)
+        }
         val urgent = notification.priority == Priority.URGENT
-        if (rule.inQuietHours(nowMicros) && !(urgent && rule.urgentBreaksQuiet))
+        if (rule.inQuietHours(nowMicros) && !(urgent && rule.urgentBreaksQuiet)) {
             return PlannedDelivery(
-                notification, DeliveryDecision.DEFER_QUIET, channels, rule.quietEndsAt(nowMicros)
+                notification,
+                DeliveryDecision.DEFER_QUIET,
+                channels,
+                rule.quietEndsAt(nowMicros),
             )
-        if (urgent || rule.windowMinutes == 0)
+        }
+        if (urgent || rule.windowMinutes == 0) {
             return PlannedDelivery(notification, DeliveryDecision.IMMEDIATE, channels, nowMicros)
+        }
         val digestAt = notification.createdAtMicros + rule.windowMinutes * TimeUnits.MICROS_PER_MINUTE
         return PlannedDelivery(
-            notification, DeliveryDecision.DIGEST, channels, maxOf(digestAt, nowMicros)
+            notification,
+            DeliveryDecision.DIGEST,
+            channels,
+            maxOf(digestAt, nowMicros),
         )
     }
 
-    fun planAll(notifications: List<Notification>, rule: DigestRule, nowMicros: Long): List<PlannedDelivery> =
-        notifications.map { plan(it, rule, nowMicros) }
+    fun planAll(
+        notifications: List<Notification>,
+        rule: DigestRule,
+        nowMicros: Long,
+    ): List<PlannedDelivery> = notifications.map { plan(it, rule, nowMicros) }
 }
 
 data class Digest(
@@ -154,21 +178,24 @@ data class Digest(
     val notifications: List<Notification>,
     val channels: Set<NotificationChannel>,
     val subject: String,
-    val bodyLines: List<String>
+    val bodyLines: List<String>,
 )
 
 object DigestEngine {
-
     /**
      * Builds a digest if one is due: window elapsed since the oldest pending
      * item, or the batch reached [DigestRule.minBatchToFlush]. Quiet hours
      * hold the digest unless it contains an urgent item that may break them.
      */
     fun buildIfDue(
-        pending: List<Notification>, rule: DigestRule, nowMicros: Long
+        pending: List<Notification>,
+        rule: DigestRule,
+        nowMicros: Long,
     ): Digest? {
-        val mine = pending.filter { it.recipientId == rule.userId && rule.accepts(it.kind) }
-            .filter { it.actorId != it.recipientId }
+        val mine =
+            pending
+                .filter { it.recipientId == rule.userId && rule.accepts(it.kind) }
+                .filter { it.actorId != it.recipientId }
         if (mine.isEmpty()) return null
         val deduped = dedupe(mine)
         val oldest = deduped.minOf { it.createdAtMicros }
@@ -180,47 +207,59 @@ object DigestEngine {
         return build(deduped, rule, nowMicros)
     }
 
-    fun build(notifications: List<Notification>, rule: DigestRule, nowMicros: Long): Digest {
-        val sorted = notifications.sortedWith(
-            compareByDescending<Notification> { it.priority.rank }
-                .thenBy { it.createdAtMicros }.thenBy { it.id.value }
-        )
+    fun build(
+        notifications: List<Notification>,
+        rule: DigestRule,
+        nowMicros: Long,
+    ): Digest {
+        val sorted =
+            notifications.sortedWith(
+                compareByDescending<Notification> { it.priority.rank }
+                    .thenBy { it.createdAtMicros }
+                    .thenBy { it.id.value },
+            )
         val channels = sorted.flatMap { rule.channelsFor(it.kind) }.toSet()
         val byKind = sorted.groupingBy { it.kind }.eachCount()
-        val subject = when {
-            sorted.size == 1 -> subjectFor(sorted.first())
-            byKind.size == 1 -> "${sorted.size} × ${label(sorted.first().kind)}"
-            else -> "${sorted.size} updates: " + byKind.entries
-                .sortedByDescending { it.value }
-                .joinToString(", ") { "${it.value} ${label(it.key)}" }
-        }
-        val lines = sorted.map { n ->
-            val actor = n.actorId?.value ?: "system"
-            "[${n.priority}] ${label(n.kind)} from $actor: ${n.summary.ifBlank { subjectFor(n) }}"
-        }
+        val subject =
+            when {
+                sorted.size == 1 -> subjectFor(sorted.first())
+                byKind.size == 1 -> "${sorted.size} × ${label(sorted.first().kind)}"
+                else ->
+                    "${sorted.size} updates: " +
+                        byKind.entries
+                            .sortedByDescending { it.value }
+                            .joinToString(", ") { "${it.value} ${label(it.key)}" }
+            }
+        val lines =
+            sorted.map { n ->
+                val actor = n.actorId?.value ?: "system"
+                "[${n.priority}] ${label(n.kind)} from $actor: ${n.summary.ifBlank { subjectFor(n) }}"
+            }
         return Digest(rule.userId, nowMicros, sorted, channels, subject, lines)
     }
 
     /** Keeps the newest notification per dedupe key. */
     fun dedupe(notifications: List<Notification>): List<Notification> =
-        notifications.groupBy { it.dedupeKey }
+        notifications
+            .groupBy { it.dedupeKey }
             .map { (_, group) -> group.maxBy { it.createdAtMicros } }
             .sortedBy { it.createdAtMicros }
 
-    fun label(kind: NotificationKind): String = when (kind) {
-        NotificationKind.MENTION -> "mentions"
-        NotificationKind.REPLY -> "replies"
-        NotificationKind.ASSIGNED -> "assignments"
-        NotificationKind.APPROVAL_NEEDED -> "approvals needed"
-        NotificationKind.APPROVED -> "approvals"
-        NotificationKind.CHANGES_REQUESTED -> "change requests"
-        NotificationKind.DEADLINE_SOON -> "deadline warnings"
-        NotificationKind.ROUND_OPENED -> "new review rounds"
-        NotificationKind.THREAD_RESOLVED -> "resolved threads"
-        NotificationKind.CONFLICT -> "edit conflicts"
-        NotificationKind.GATE_PASSED -> "gates passed"
-        NotificationKind.GATE_BLOCKED -> "gates blocked"
-    }
+    fun label(kind: NotificationKind): String =
+        when (kind) {
+            NotificationKind.MENTION -> "mentions"
+            NotificationKind.REPLY -> "replies"
+            NotificationKind.ASSIGNED -> "assignments"
+            NotificationKind.APPROVAL_NEEDED -> "approvals needed"
+            NotificationKind.APPROVED -> "approvals"
+            NotificationKind.CHANGES_REQUESTED -> "change requests"
+            NotificationKind.DEADLINE_SOON -> "deadline warnings"
+            NotificationKind.ROUND_OPENED -> "new review rounds"
+            NotificationKind.THREAD_RESOLVED -> "resolved threads"
+            NotificationKind.CONFLICT -> "edit conflicts"
+            NotificationKind.GATE_PASSED -> "gates passed"
+            NotificationKind.GATE_BLOCKED -> "gates blocked"
+        }
 
     fun subjectFor(notification: Notification): String {
         val actor = notification.actorId?.value ?: "Someone"
@@ -242,8 +281,10 @@ object DigestEngine {
 
     /** Deadline warnings to emit for rounds closing within [withinMicros]. */
     fun deadlineWarnings(
-        rounds: List<ReviewRound>, nowMicros: Long, withinMicros: Long,
-        ids: IdGenerator
+        rounds: List<ReviewRound>,
+        nowMicros: Long,
+        withinMicros: Long,
+        ids: IdGenerator,
     ): List<Notification> =
         RoundEngine.needingReminder(rounds, nowMicros, withinMicros).flatMap { round ->
             round.pendingRequired.map { participant ->
@@ -252,9 +293,11 @@ object DigestEngine {
                     recipientId = participant.userId,
                     kind = NotificationKind.DEADLINE_SOON,
                     createdAtMicros = nowMicros,
-                    videoId = round.videoId, roundId = round.id,
-                    summary = "Round '${round.title}' closes in " +
-                        TimeUnits.humanize((round.deadlineMicros ?: nowMicros) - nowMicros)
+                    videoId = round.videoId,
+                    roundId = round.id,
+                    summary =
+                        "Round '${round.title}' closes in " +
+                            TimeUnits.humanize((round.deadlineMicros ?: nowMicros) - nowMicros),
                 )
             }
         }
@@ -271,36 +314,50 @@ class NotificationInbox {
     }
 
     fun unreadFor(userId: UserId): List<Notification> =
-        items.values.filter { it.recipientId == userId && !it.isRead }
-            .sortedWith(compareByDescending<Notification> { it.priority.rank }
-                .thenByDescending { it.createdAtMicros })
+        items.values
+            .filter { it.recipientId == userId && !it.isRead }
+            .sortedWith(
+                compareByDescending<Notification> { it.priority.rank }
+                    .thenByDescending { it.createdAtMicros },
+            )
 
     fun unreadCount(userId: UserId): Int = unreadFor(userId).size
 
-    fun unreadByKind(userId: UserId): Map<NotificationKind, Int> =
-        unreadFor(userId).groupingBy { it.kind }.eachCount()
+    fun unreadByKind(userId: UserId): Map<NotificationKind, Int> = unreadFor(userId).groupingBy { it.kind }.eachCount()
 
-    fun markRead(id: NotificationId, atMicros: Long): Boolean {
+    fun markRead(
+        id: NotificationId,
+        atMicros: Long,
+    ): Boolean {
         val existing = items[id] ?: return false
         items[id] = existing.markRead(atMicros)
         return true
     }
 
-    fun markAllRead(userId: UserId, atMicros: Long): Int {
+    fun markAllRead(
+        userId: UserId,
+        atMicros: Long,
+    ): Int {
         var count = 0
         for ((id, notification) in items.entries.toList()) {
             if (notification.recipientId == userId && !notification.isRead) {
-                items[id] = notification.markRead(atMicros); count++
+                items[id] = notification.markRead(atMicros)
+                count++
             }
         }
         return count
     }
 
     /** Drops read notifications older than [retentionMicros]. */
-    fun prune(nowMicros: Long, retentionMicros: Long): Int {
-        val keys = items.values.filter {
-            it.isRead && nowMicros - (it.readAtMicros ?: nowMicros) > retentionMicros
-        }.map { it.id }
+    fun prune(
+        nowMicros: Long,
+        retentionMicros: Long,
+    ): Int {
+        val keys =
+            items.values
+                .filter {
+                    it.isRead && nowMicros - (it.readAtMicros ?: nowMicros) > retentionMicros
+                }.map { it.id }
         keys.forEach { items.remove(it) }
         return keys.size
     }

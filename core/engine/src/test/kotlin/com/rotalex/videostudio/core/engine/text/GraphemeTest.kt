@@ -6,9 +6,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class GraphemeTest {
-
-    private fun clusters(text: String): List<String> =
-        GraphemeSegmenter.clusterTexts(text)
+    private fun clusters(text: String): List<String> = GraphemeSegmenter.clusterTexts(text)
 
     @Test
     fun `ascii splits per letter`() {

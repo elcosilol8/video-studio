@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class VariableFontTest {
-
     private val font = VariableFont.captionDefault("Inter")
 
     @Test
@@ -68,13 +67,14 @@ class VariableFontTest {
 
     @Test
     fun `quantized instance count is product of positions`() {
-        val small = VariableFont(
-            "Test",
-            listOf(
-                VariationAxis("wght", 100.0, 400.0, 900.0, 100.0),
-                VariationAxis("wdth", 50.0, 100.0, 200.0, 50.0),
-            ),
-        )
+        val small =
+            VariableFont(
+                "Test",
+                listOf(
+                    VariationAxis("wght", 100.0, 400.0, 900.0, 100.0),
+                    VariationAxis("wdth", 50.0, 100.0, 200.0, 50.0),
+                ),
+            )
         // wght: 9 positions, wdth: 4 positions
         assertEquals(36L, small.quantizedInstanceCount())
     }
@@ -96,30 +96,35 @@ class VariableFontTest {
         val to = mapOf("wght" to 900.0)
         assertEquals(
             400.0,
-            font.interpolateCoordinates(from, to, 0.0)["wght"]!!, 1e-9,
+            font.interpolateCoordinates(from, to, 0.0)["wght"]!!,
+            1e-9,
         )
         assertEquals(
             650.0,
-            font.interpolateCoordinates(from, to, 0.5)["wght"]!!, 1e-9,
+            font.interpolateCoordinates(from, to, 0.5)["wght"]!!,
+            1e-9,
         )
         assertEquals(
             900.0,
-            font.interpolateCoordinates(from, to, 1.0)["wght"]!!, 1e-9,
+            font.interpolateCoordinates(from, to, 1.0)["wght"]!!,
+            1e-9,
         )
         // t clamps
         assertEquals(
             900.0,
-            font.interpolateCoordinates(from, to, 2.0)["wght"]!!, 1e-9,
+            font.interpolateCoordinates(from, to, 2.0)["wght"]!!,
+            1e-9,
         )
     }
 
     @Test
     fun `animation keyframes deduplicate quantized steps`() {
-        val frames = font.animationKeyframes(
-            mapOf("wght" to 400.0),
-            mapOf("wght" to 500.0),
-            frames = 60,
-        )
+        val frames =
+            font.animationKeyframes(
+                mapOf("wght" to 400.0),
+                mapOf("wght" to 500.0),
+                frames = 60,
+            )
         // Step 25 over range 100 => at most 5 distinct instances.
         assertTrue(frames.size <= 5)
         assertEquals(400.0, frames.first()["wght"]!!, 1e-9)
@@ -132,27 +137,52 @@ class VariableFontTest {
 
     @Test
     fun `interpolated metrics blend masters`() {
-        val light = object : GlyphMetrics {
-            override fun advanceEm(codePoint: Int): Double = 0.50
-            override fun kernEm(left: Int, right: Int): Double = -0.02
-        }
-        val bold = object : GlyphMetrics {
-            override fun advanceEm(codePoint: Int): Double = 0.60
-            override fun kernEm(left: Int, right: Int): Double = -0.04
-        }
-        val atMin = InterpolatedMetrics(
-            font, "wght", light, bold, mapOf("wght" to 100.0),
-        )
+        val light =
+            object : GlyphMetrics {
+                override fun advanceEm(codePoint: Int): Double = 0.50
+
+                override fun kernEm(
+                    left: Int,
+                    right: Int,
+                ): Double = -0.02
+            }
+        val bold =
+            object : GlyphMetrics {
+                override fun advanceEm(codePoint: Int): Double = 0.60
+
+                override fun kernEm(
+                    left: Int,
+                    right: Int,
+                ): Double = -0.04
+            }
+        val atMin =
+            InterpolatedMetrics(
+                font,
+                "wght",
+                light,
+                bold,
+                mapOf("wght" to 100.0),
+            )
         assertEquals(0.0, atMin.blend, 1e-9)
         assertEquals(0.50, atMin.advanceEm('a'.code), 1e-9)
-        val atMax = InterpolatedMetrics(
-            font, "wght", light, bold, mapOf("wght" to 900.0),
-        )
+        val atMax =
+            InterpolatedMetrics(
+                font,
+                "wght",
+                light,
+                bold,
+                mapOf("wght" to 900.0),
+            )
         assertEquals(1.0, atMax.blend, 1e-9)
         assertEquals(0.60, atMax.advanceEm('a'.code), 1e-9)
-        val mid = InterpolatedMetrics(
-            font, "wght", light, bold, mapOf("wght" to 500.0),
-        )
+        val mid =
+            InterpolatedMetrics(
+                font,
+                "wght",
+                light,
+                bold,
+                mapOf("wght" to 500.0),
+            )
         assertEquals(0.5, mid.blend, 1e-9)
         assertEquals(0.55, mid.advanceEm('a'.code), 1e-9)
         assertEquals(-0.03, mid.kernEm('A'.code, 'V'.code), 1e-9)
@@ -161,9 +191,11 @@ class VariableFontTest {
     @Test
     fun `synthetic metrics respond to width and weight`() {
         val regular = SyntheticVariableMetrics(font, mapOf("wght" to 400.0))
-        val condensed = SyntheticVariableMetrics(
-            font, mapOf("wght" to 400.0, "wdth" to 50.0),
-        )
+        val condensed =
+            SyntheticVariableMetrics(
+                font,
+                mapOf("wght" to 400.0, "wdth" to 50.0),
+            )
         val bold = SyntheticVariableMetrics(font, mapOf("wght" to 900.0))
         val a = 'a'.code
         assertTrue(condensed.advanceEm(a) < regular.advanceEm(a))

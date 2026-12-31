@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class ToneMapTest {
-
     @Test
     fun `reinhard curve properties`() {
         val mapper = ReinhardToneMap(white = 4.0)
@@ -40,10 +39,11 @@ class ToneMapTest {
 
     @Test
     fun `bt2390 maps source peak to target peak`() {
-        val mapper = Bt2390ToneMap(
-            sourcePeakNits = 1000.0,
-            targetPeakNits = 100.0,
-        )
+        val mapper =
+            Bt2390ToneMap(
+                sourcePeakNits = 1000.0,
+                targetPeakNits = 100.0,
+            )
         // Linear 1000/10000 = 0.1 (PQ-normalized domain) -> output 1.0
         // in target-peak units.
         assertEquals(1.0, mapper.mapLuminance(0.1), 0.02)
@@ -110,9 +110,12 @@ class ToneMapTest {
     @Test
     fun `convert with gamut mapping lands in gamut`() {
         val rec2020Green = Vec3(0.0, 1.0, 0.0)
-        val mapped = GamutMapping.convertWithGamutMapping(
-            rec2020Green, RgbColorSpace.REC2020, RgbColorSpace.SRGB,
-        )
+        val mapped =
+            GamutMapping.convertWithGamutMapping(
+                rec2020Green,
+                RgbColorSpace.REC2020,
+                RgbColorSpace.SRGB,
+            )
         assertTrue(mapped.inRange())
         // Still green-dominant.
         assertTrue(mapped.y > mapped.x && mapped.y > mapped.z)
@@ -120,21 +123,25 @@ class ToneMapTest {
 
     @Test
     fun `out of gamut fraction`() {
-        val samples = listOf(
-            Vec3(0.5, 0.5, 0.5), Vec3(2.0, 0.0, 0.0),
-            Vec3(0.0, 0.0, 0.0), Vec3(-0.1, 0.5, 0.5),
-        )
+        val samples =
+            listOf(
+                Vec3(0.5, 0.5, 0.5),
+                Vec3(2.0, 0.0, 0.0),
+                Vec3(0.0, 0.0, 0.0),
+                Vec3(-0.1, 0.5, 0.5),
+            )
         assertEquals(0.5, GamutMapping.outOfGamutFraction(samples), 1e-9)
         assertEquals(0.0, GamutMapping.outOfGamutFraction(emptyList()), 1e-9)
     }
 
     @Test
     fun `hdr metadata measurements`() {
-        val samples = listOf(
-            Vec3(0.1, 0.1, 0.1), // 1000 nits gray
-            Vec3(0.01, 0.01, 0.01), // 100 nits
-            Vec3(0.0, 0.0, 0.0),
-        )
+        val samples =
+            listOf(
+                Vec3(0.1, 0.1, 0.1), // 1000 nits gray
+                Vec3(0.01, 0.01, 0.01), // 100 nits
+                Vec3(0.0, 0.0, 0.0),
+            )
         assertEquals(1000.0, HdrMetadata.maxCll(samples), 1e-6)
         assertEquals(
             (1000.0 + 100.0) / 3.0,

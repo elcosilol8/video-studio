@@ -54,25 +54,28 @@ data class BatchPlan(
         val failure: McpFailure?,
     ) {
         val ok: Boolean get() = plan != null
-        fun toJson(): JsonObject = jObj(
-            "index" to jNum(index),
-            "toolName" to jStr(toolName),
-            "ok" to jBool(ok),
-            "plan" to (plan?.toJson() ?: JsonNull),
-            "error" to (failure?.toJson() ?: JsonNull),
-        )
+
+        fun toJson(): JsonObject =
+            jObj(
+                "index" to jNum(index),
+                "toolName" to jStr(toolName),
+                "ok" to jBool(ok),
+                "plan" to (plan?.toJson() ?: JsonNull),
+                "error" to (failure?.toJson() ?: JsonNull),
+            )
     }
 
     val allOk: Boolean get() = itemPlans.all { it.ok }
 
-    fun toJson(): JsonObject = jObj(
-        "items" to JsonArray(itemPlans.map { it.toJson() }),
-        "totalEstimatedCostUnits" to jNum(totalEstimatedCostUnits),
-        "maxRiskTier" to jStr(maxRiskTier.label),
-        "approvalsNeeded" to approvalsNeeded.toJsonArray(),
-        "warnings" to warnings.toJsonArray(),
-        "allOk" to jBool(allOk),
-    )
+    fun toJson(): JsonObject =
+        jObj(
+            "items" to JsonArray(itemPlans.map { it.toJson() }),
+            "totalEstimatedCostUnits" to jNum(totalEstimatedCostUnits),
+            "maxRiskTier" to jStr(maxRiskTier.label),
+            "approvalsNeeded" to approvalsNeeded.toJsonArray(),
+            "warnings" to warnings.toJsonArray(),
+            "allOk" to jBool(allOk),
+        )
 }
 
 data class BatchItemResult(
@@ -85,16 +88,17 @@ data class BatchItemResult(
     val costUnits: Long = 0,
     val auditId: String? = null,
 ) {
-    fun toJson(): JsonObject = jObj(
-        "index" to jNum(index),
-        "toolName" to jStr(toolName),
-        "success" to jBool(success),
-        "payload" to (payload ?: JsonNull),
-        "errorCode" to errorCode.toJson(),
-        "errorMessage" to errorMessage.toJson(),
-        "costUnits" to jNum(costUnits),
-        "auditId" to auditId.toJson(),
-    )
+    fun toJson(): JsonObject =
+        jObj(
+            "index" to jNum(index),
+            "toolName" to jStr(toolName),
+            "success" to jBool(success),
+            "payload" to (payload ?: JsonNull),
+            "errorCode" to errorCode.toJson(),
+            "errorMessage" to errorMessage.toJson(),
+            "costUnits" to jNum(costUnits),
+            "auditId" to auditId.toJson(),
+        )
 }
 
 data class BatchReport(
@@ -107,31 +111,38 @@ data class BatchReport(
     val failed: Int get() = results.count { !it.success }
     val allSucceeded: Boolean get() = failed == 0 && !rolledBack
 
-    fun toJson(): JsonObject = jObj(
-        "mode" to jStr(mode.name.lowercase()),
-        "results" to JsonArray(results.map { it.toJson() }),
-        "succeeded" to jNum(succeeded),
-        "failed" to jNum(failed),
-        "totalCostUnits" to jNum(totalCostUnits),
-        "rolledBack" to jBool(rolledBack),
-    )
+    fun toJson(): JsonObject =
+        jObj(
+            "mode" to jStr(mode.name.lowercase()),
+            "results" to JsonArray(results.map { it.toJson() }),
+            "succeeded" to jNum(succeeded),
+            "failed" to jNum(failed),
+            "totalCostUnits" to jNum(totalCostUnits),
+            "rolledBack" to jBool(rolledBack),
+        )
 }
 
-class BatchExecutor(private val executor: OperationExecutor) {
-
+class BatchExecutor(
+    private val executor: OperationExecutor,
+) {
     /** Tools that must never ride inside a batch. */
-    private fun forbiddenInBatch(descriptor: OperationDescriptor): String? = when {
-        descriptor.riskTier == RiskTier.PUBLISH ->
-            "publish tools need individual approval, not a batch"
-        descriptor.riskTier == RiskTier.ADMIN ->
-            "admin tools need individual approval, not a batch"
-        descriptor.name == "recipes.run" ->
-            "recipes are already graphs; do not nest them in a batch"
-        else -> null
-    }
+    private fun forbiddenInBatch(descriptor: OperationDescriptor): String? =
+        when {
+            descriptor.riskTier == RiskTier.PUBLISH ->
+                "publish tools need individual approval, not a batch"
+            descriptor.riskTier == RiskTier.ADMIN ->
+                "admin tools need individual approval, not a batch"
+            descriptor.name == "recipes.run" ->
+                "recipes are already graphs; do not nest them in a batch"
+            else -> null
+        }
 
     /** Dry-runs every item and aggregates cost/risk/approvals. */
-    fun plan(batch: BatchRequest, grant: Grant, nowMs: Long): BatchPlan {
+    fun plan(
+        batch: BatchRequest,
+        grant: Grant,
+        nowMs: Long,
+    ): BatchPlan {
         val itemPlans = ArrayList<BatchPlan.ItemPlan>()
         val warnings = ArrayList<String>()
         var totalCost = 0L
@@ -143,7 +154,9 @@ class BatchExecutor(private val executor: OperationExecutor) {
             if (descriptor == null) {
                 itemPlans.add(
                     BatchPlan.ItemPlan(
-                        index, item.toolName, null,
+                        index,
+                        item.toolName,
+                        null,
                         McpFailure(ErrorKind.METHOD_NOT_FOUND, "unknown_tool", "tool '${item.toolName}' does not exist"),
                     ),
                 )
@@ -153,7 +166,9 @@ class BatchExecutor(private val executor: OperationExecutor) {
             if (forbidden != null) {
                 itemPlans.add(
                     BatchPlan.ItemPlan(
-                        index, item.toolName, null,
+                        index,
+                        item.toolName,
+                        null,
                         McpFailure(ErrorKind.UNSUPPORTED, "not_batchable", forbidden),
                     ),
                 )
@@ -161,18 +176,20 @@ class BatchExecutor(private val executor: OperationExecutor) {
             }
             if (descriptor.riskTier.level > maxTier.level) maxTier = descriptor.riskTier
             if (descriptor.needsApprovalByDefault) approvalsNeeded.add(item.toolName)
-            val outcome = executor.call(
-                CallRequest(item.toolName, item.arguments, grant, nowMs, dryRun = true),
-            )
+            val outcome =
+                executor.call(
+                    CallRequest(item.toolName, item.arguments, grant, nowMs, dryRun = true),
+                )
             when (outcome) {
                 is Outcome.Ok -> {
                     val plan = outcome.value.plan
                     totalCost += plan?.estimatedCostUnits ?: 0
                     itemPlans.add(BatchPlan.ItemPlan(index, item.toolName, plan, null))
                 }
-                is Outcome.Err -> itemPlans.add(
-                    BatchPlan.ItemPlan(index, item.toolName, null, outcome.failure),
-                )
+                is Outcome.Err ->
+                    itemPlans.add(
+                        BatchPlan.ItemPlan(index, item.toolName, null, outcome.failure),
+                    )
             }
         }
         if (totalCost > 10_000) warnings.add("Batch estimated cost is high: $totalCost units.")
@@ -200,7 +217,8 @@ class BatchExecutor(private val executor: OperationExecutor) {
                 val firstBad = plan.itemPlans.first { !it.ok }
                 return Outcome.err(
                     McpFailure(
-                        ErrorKind.VALIDATION_FAILED, "batch_plan_failed",
+                        ErrorKind.VALIDATION_FAILED,
+                        "batch_plan_failed",
                         "batch item ${firstBad.index} (${firstBad.toolName}) does not plan cleanly: " +
                             (firstBad.failure?.message ?: "unknown"),
                         details = jObj("plan" to plan.toJson()),
@@ -218,7 +236,9 @@ class BatchExecutor(private val executor: OperationExecutor) {
             if (anyFailure && batch.mode == BatchMode.ATOMIC_STATE) {
                 results.add(
                     BatchItemResult(
-                        index, item.toolName, success = false,
+                        index,
+                        item.toolName,
+                        success = false,
                         errorCode = "skipped_after_failure",
                         errorMessage = "not attempted: earlier item failed in atomic batch",
                     ),
@@ -228,20 +248,25 @@ class BatchExecutor(private val executor: OperationExecutor) {
             // Agent grants need a plan token per write; plan each item right
             // before applying it so the token matches current state.
             val descriptor = executor.registry.get(item.toolName)
-            val needsPlanToken = grant.requireDryRun &&
-                descriptor != null && descriptor.riskTier != RiskTier.READ
+            val needsPlanToken =
+                grant.requireDryRun &&
+                    descriptor != null &&
+                    descriptor.riskTier != RiskTier.READ
             var planToken: String? = null
             if (needsPlanToken) {
-                val planned = executor.call(
-                    CallRequest(item.toolName, item.arguments, grant, nowMs, dryRun = true),
-                )
+                val planned =
+                    executor.call(
+                        CallRequest(item.toolName, item.arguments, grant, nowMs, dryRun = true),
+                    )
                 when (planned) {
                     is Outcome.Ok -> planToken = planned.value.plan?.token
                     is Outcome.Err -> {
                         anyFailure = true
                         results.add(
                             BatchItemResult(
-                                index, item.toolName, success = false,
+                                index,
+                                item.toolName,
+                                success = false,
                                 errorCode = planned.failure.code,
                                 errorMessage = planned.failure.message,
                             ),
@@ -250,23 +275,26 @@ class BatchExecutor(private val executor: OperationExecutor) {
                     }
                 }
             }
-            val outcome = executor.call(
-                CallRequest(
-                    toolName = item.toolName,
-                    arguments = item.arguments,
-                    grant = grant,
-                    nowMs = nowMs,
-                    planToken = planToken,
-                    approvalId = approvalIds[index],
-                    idempotencyKey = item.idempotencyKey,
-                ),
-            )
+            val outcome =
+                executor.call(
+                    CallRequest(
+                        toolName = item.toolName,
+                        arguments = item.arguments,
+                        grant = grant,
+                        nowMs = nowMs,
+                        planToken = planToken,
+                        approvalId = approvalIds[index],
+                        idempotencyKey = item.idempotencyKey,
+                    ),
+                )
             when (outcome) {
                 is Outcome.Ok -> {
                     totalCost += outcome.value.costUnits
                     results.add(
                         BatchItemResult(
-                            index, item.toolName, success = true,
+                            index,
+                            item.toolName,
+                            success = true,
                             payload = outcome.value.payload,
                             costUnits = outcome.value.costUnits,
                             auditId = outcome.value.auditId,
@@ -277,7 +305,9 @@ class BatchExecutor(private val executor: OperationExecutor) {
                     anyFailure = true
                     results.add(
                         BatchItemResult(
-                            index, item.toolName, success = false,
+                            index,
+                            item.toolName,
+                            success = false,
                             errorCode = outcome.failure.code,
                             errorMessage = outcome.failure.message,
                         ),

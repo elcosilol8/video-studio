@@ -14,22 +14,29 @@ public sealed interface JsonValue {
     public data object Null : JsonValue
 
     /** JSON boolean. */
-    public data class Bool(public val value: Boolean) : JsonValue
+    public data class Bool(
+        public val value: Boolean,
+    ) : JsonValue
 
     /**
      * JSON number. Stored as [Double] plus the original literal when parsed,
      * so integers up to 2^53 round-trip exactly and `1e3` is not rewritten
      * unless the value is constructed programmatically.
      */
-    public data class Num(public val value: Double, public val literal: String? = null) : JsonValue {
+    public data class Num(
+        public val value: Double,
+        public val literal: String? = null,
+    ) : JsonValue {
         init {
             require(value.isFinite()) { "JSON numbers must be finite, got $value" }
         }
 
         /** True when the value has no fractional part and fits in a [Long]. */
         public val isIntegral: Boolean
-            get() = value == Math.floor(value) && value >= Long.MIN_VALUE.toDouble() &&
-                value <= Long.MAX_VALUE.toDouble()
+            get() =
+                value == Math.floor(value) &&
+                    value >= Long.MIN_VALUE.toDouble() &&
+                    value <= Long.MAX_VALUE.toDouble()
 
         /** Exact [Long] view, or null when fractional / out of range. */
         public fun asLongOrNull(): Long? = if (isIntegral) value.toLong() else null
@@ -50,16 +57,23 @@ public sealed interface JsonValue {
     }
 
     /** JSON string (already unescaped). */
-    public data class Str(public val value: String) : JsonValue
+    public data class Str(
+        public val value: String,
+    ) : JsonValue
 
     /** JSON array. */
-    public data class Arr(public val items: List<JsonValue>) : JsonValue {
+    public data class Arr(
+        public val items: List<JsonValue>,
+    ) : JsonValue {
         public val size: Int get() = items.size
+
         public operator fun get(index: Int): JsonValue = items[index]
     }
 
     /** JSON object with insertion-ordered members. */
-    public data class Obj(public val members: Map<String, JsonValue>) : JsonValue {
+    public data class Obj(
+        public val members: Map<String, JsonValue>,
+    ) : JsonValue {
         init {
             require(members is LinkedHashMap || members.size <= 1) {
                 "JsonValue.Obj requires insertion-ordered members; use objOf()"
@@ -68,11 +82,16 @@ public sealed interface JsonValue {
 
         public val size: Int get() = members.size
         public val keys: Set<String> get() = members.keys
+
         public operator fun get(key: String): JsonValue? = members[key]
+
         public operator fun contains(key: String): Boolean = key in members
 
         /** Returns a copy with [key] set (appended when new, replaced in place otherwise). */
-        public fun with(key: String, value: JsonValue): Obj {
+        public fun with(
+            key: String,
+            value: JsonValue,
+        ): Obj {
             val copy = LinkedHashMap(members)
             copy[key] = value
             return Obj(copy)
@@ -96,14 +115,15 @@ public sealed interface JsonValue {
 
     /** Short type name used in validation error messages: null/boolean/number/string/array/object. */
     public val typeName: String
-        get() = when (this) {
-            Null -> "null"
-            is Bool -> "boolean"
-            is Num -> "number"
-            is Str -> "string"
-            is Arr -> "array"
-            is Obj -> "object"
-        }
+        get() =
+            when (this) {
+                Null -> "null"
+                is Bool -> "boolean"
+                is Num -> "number"
+                is Str -> "string"
+                is Arr -> "array"
+                is Obj -> "object"
+            }
 
     /** String value or null when this is not a [Str]. */
     public fun asStringOrNull(): String? = (this as? Str)?.value
@@ -121,39 +141,43 @@ public sealed interface JsonValue {
     public fun asNumberOrNull(): Num? = this as? Num
 
     /** Deep-copies this value (containers are copied, leaves are immutable). */
-    public fun deepCopy(): JsonValue = when (this) {
-        Null, is Bool, is Num, is Str -> this
-        is Arr -> Arr(items.map { it.deepCopy() })
-        is Obj -> Obj(LinkedHashMap(members.mapValues { it.value.deepCopy() }))
-    }
+    public fun deepCopy(): JsonValue =
+        when (this) {
+            Null, is Bool, is Num, is Str -> this
+            is Arr -> Arr(items.map { it.deepCopy() })
+            is Obj -> Obj(LinkedHashMap(members.mapValues { it.value.deepCopy() }))
+        }
 
     /** Number of nodes in this tree, counting this node. Used for size limits. */
-    public fun nodeCount(): Int = when (this) {
-        Null, is Bool, is Num, is Str -> 1
-        is Arr -> 1 + items.sumOf { it.nodeCount() }
-        is Obj -> 1 + members.values.sumOf { it.nodeCount() }
-    }
+    public fun nodeCount(): Int =
+        when (this) {
+            Null, is Bool, is Num, is Str -> 1
+            is Arr -> 1 + items.sumOf { it.nodeCount() }
+            is Obj -> 1 + members.values.sumOf { it.nodeCount() }
+        }
 
     /** Maximum nesting depth; a scalar has depth 0. */
-    public fun depth(): Int = when (this) {
-        Null, is Bool, is Num, is Str -> 0
-        is Arr -> 1 + (items.maxOfOrNull { it.depth() } ?: 0)
-        is Obj -> 1 + (members.values.maxOfOrNull { it.depth() } ?: 0)
-    }
+    public fun depth(): Int =
+        when (this) {
+            Null, is Bool, is Num, is Str -> 0
+            is Arr -> 1 + (items.maxOfOrNull { it.depth() } ?: 0)
+            is Obj -> 1 + (members.values.maxOfOrNull { it.depth() } ?: 0)
+        }
 
     /** Looks up a dotted path such as `params.arguments.width`; null when any hop misses. */
     public fun atPath(path: String): JsonValue? {
         if (path.isEmpty()) return this
         var current: JsonValue = this
         for (segment in path.split('.')) {
-            current = when (val node = current) {
-                is Obj -> node[segment] ?: return null
-                is Arr -> {
-                    val index = segment.toIntOrNull() ?: return null
-                    node.items.getOrNull(index) ?: return null
+            current =
+                when (val node = current) {
+                    is Obj -> node[segment] ?: return null
+                    is Arr -> {
+                        val index = segment.toIntOrNull() ?: return null
+                        node.items.getOrNull(index) ?: return null
+                    }
+                    else -> return null
                 }
-                else -> return null
-            }
         }
         return current
     }
@@ -170,8 +194,7 @@ public fun jsonObjOf(vararg pairs: Pair<String, JsonValue>): JsonValue.Obj {
 public fun jsonArrOf(vararg items: JsonValue): JsonValue.Arr = JsonValue.Arr(items.toList())
 
 /** Wraps a nullable string; null becomes [JsonValue.Null]. */
-public fun jsonStrOrNull(value: String?): JsonValue =
-    if (value == null) JsonValue.Null else JsonValue.Str(value)
+public fun jsonStrOrNull(value: String?): JsonValue = if (value == null) JsonValue.Null else JsonValue.Str(value)
 
 /** Parse failure with the exact character offset in the input. */
 public class JsonParseException(
@@ -208,15 +231,26 @@ public class JsonParser(
         return value
     }
 
-    private inner class Cursor(private val text: String) {
+    private inner class Cursor(
+        private val text: String,
+    ) {
         var pos: Int = 0
+
         fun atEnd(): Boolean = pos >= text.length
+
         fun peek(): Char = if (atEnd()) '\u0000' else text[pos]
 
         fun skipWhitespace() {
-            while (!atEnd() && (text[pos] == ' ' || text[pos] == '\t' ||
-                    text[pos] == '\n' || text[pos] == '\r')
-            ) pos++
+            while (!atEnd() &&
+                (
+                    text[pos] == ' ' ||
+                        text[pos] == '\t' ||
+                        text[pos] == '\n' ||
+                        text[pos] == '\r'
+                )
+            ) {
+                pos++
+            }
         }
 
         private fun fail(message: String): Nothing = throw JsonParseException(pos, message)
@@ -236,7 +270,10 @@ public class JsonParser(
             }
         }
 
-        private fun readLiteral(word: String, value: JsonValue): JsonValue {
+        private fun readLiteral(
+            word: String,
+            value: JsonValue,
+        ): JsonValue {
             if (!text.startsWith(word, pos)) fail("Invalid literal, expected $word")
             pos += word.length
             return value
@@ -358,12 +395,13 @@ public class JsonParser(
             var value = 0
             repeat(4) {
                 val c = text[pos++]
-                val digit = when (c) {
-                    in '0'..'9' -> c - '0'
-                    in 'a'..'f' -> c - 'a' + 10
-                    in 'A'..'F' -> c - 'A' + 10
-                    else -> throw JsonParseException(pos - 1, "Invalid hex digit '$c' in \\u escape")
-                }
+                val digit =
+                    when (c) {
+                        in '0'..'9' -> c - '0'
+                        in 'a'..'f' -> c - 'a' + 10
+                        in 'A'..'F' -> c - 'A' + 10
+                        else -> throw JsonParseException(pos - 1, "Invalid hex digit '$c' in \\u escape")
+                    }
                 value = (value shl 4) or digit
             }
             return value
@@ -409,7 +447,10 @@ private fun StringBuilder.appendCodePointCompat(codePoint: Int) {
 /** Deterministic JSON writer: compact or pretty, keys in insertion order, minimal escaping. */
 public object JsonWriter {
     /** Serializes [value]; [pretty] uses two-space indent and one member per line. */
-    public fun write(value: JsonValue, pretty: Boolean = false): String {
+    public fun write(
+        value: JsonValue,
+        pretty: Boolean = false,
+    ): String {
         val sb = StringBuilder()
         writeInto(sb, value, pretty, 0)
         return sb.toString()
@@ -422,7 +463,10 @@ public object JsonWriter {
         return sb.toString()
     }
 
-    private fun writeCanonical(sb: StringBuilder, value: JsonValue) {
+    private fun writeCanonical(
+        sb: StringBuilder,
+        value: JsonValue,
+    ) {
         when (value) {
             JsonValue.Null -> sb.append("null")
             is JsonValue.Bool -> sb.append(if (value.value) "true" else "false")
@@ -449,7 +493,12 @@ public object JsonWriter {
         }
     }
 
-    private fun writeInto(sb: StringBuilder, value: JsonValue, pretty: Boolean, indent: Int) {
+    private fun writeInto(
+        sb: StringBuilder,
+        value: JsonValue,
+        pretty: Boolean,
+        indent: Int,
+    ) {
         when (value) {
             JsonValue.Null -> sb.append("null")
             is JsonValue.Bool -> sb.append(if (value.value) "true" else "false")
@@ -510,7 +559,10 @@ public object JsonWriter {
         return sb.toString()
     }
 
-    private fun writeString(sb: StringBuilder, value: String) {
+    private fun writeString(
+        sb: StringBuilder,
+        value: String,
+    ) {
         sb.append('"')
         for (c in value) {
             when (c) {
@@ -521,12 +573,13 @@ public object JsonWriter {
                 '\n' -> sb.append("\\n")
                 '\r' -> sb.append("\\r")
                 '\t' -> sb.append("\\t")
-                else -> if (c < ' ') {
-                    sb.append("\\u")
-                    sb.append(c.code.toString(16).padStart(4, '0'))
-                } else {
-                    sb.append(c)
-                }
+                else ->
+                    if (c < ' ') {
+                        sb.append("\\u")
+                        sb.append(c.code.toString(16).padStart(4, '0'))
+                    } else {
+                        sb.append(c)
+                    }
             }
         }
         sb.append('"')

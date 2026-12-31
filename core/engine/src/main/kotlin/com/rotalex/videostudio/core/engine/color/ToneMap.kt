@@ -33,6 +33,7 @@ public interface ToneMapper {
 /** No tone mapping (clamp only at output). */
 public object NoToneMap : ToneMapper {
     override val name: String = "none"
+
     override fun map(linear: Vec3): Vec3 = linear
 }
 
@@ -76,13 +77,18 @@ public object AcesToneMap : ToneMapper {
     /** ACES curve for one value. */
     public fun curve(x: Double): Double {
         val v = max(x, 0.0)
-        return ((v * (2.51 * v + 0.03)) /
-            (v * (2.43 * v + 0.59) + 0.14)).coerceIn(0.0, 1.0)
+        return (
+            (v * (2.51 * v + 0.03)) /
+                (v * (2.43 * v + 0.59) + 0.14)
+        ).coerceIn(0.0, 1.0)
     }
 
-    override fun map(linear: Vec3): Vec3 = Vec3(
-        curve(linear.x), curve(linear.y), curve(linear.z),
-    )
+    override fun map(linear: Vec3): Vec3 =
+        Vec3(
+            curve(linear.x),
+            curve(linear.y),
+            curve(linear.z),
+        )
 
     override fun mapLuminance(y: Double): Double = curve(y)
 }
@@ -101,8 +107,10 @@ public class HableToneMap(
         val d = 0.20
         val e = 0.02
         val f = 0.30
-        return ((x * (a * x + c * b) + d * e) /
-            (x * (a * x + b) + d * f)) - e / f
+        return (
+            (x * (a * x + c * b) + d * e) /
+                (x * (a * x + b) + d * f)
+        ) - e / f
     }
 
     /** Hable curve for one value, white-normalized. */
@@ -111,9 +119,12 @@ public class HableToneMap(
         return partial(x * exposureBias) / partial(white)
     }
 
-    override fun map(linear: Vec3): Vec3 = Vec3(
-        curve(linear.x), curve(linear.y), curve(linear.z),
-    )
+    override fun map(linear: Vec3): Vec3 =
+        Vec3(
+            curve(linear.x),
+            curve(linear.y),
+            curve(linear.z),
+        )
 
     override fun mapLuminance(y: Double): Double = curve(y)
 }
@@ -141,13 +152,14 @@ public class Bt2390ToneMap(
     // PQ-normalized source/target peaks and knee point (BT.2390-4 §5.4).
     private val pqSource: Double = PqTransfer.encodeNits(sourcePeakNits)
     private val pqTarget: Double = PqTransfer.encodeNits(targetPeakNits)
-    private val knee: Double = run {
-        val maxLum = pqSource
-        val target = pqTarget
-        // KS = 1.5*target - 0.5*maxLum, clamped into [0, target]... the
-        // report defines KS from normalized values; keep it in range.
-        (1.5 * target - 0.5 * maxLum).coerceIn(0.0, target)
-    }
+    private val knee: Double =
+        run {
+            val maxLum = pqSource
+            val target = pqTarget
+            // KS = 1.5*target - 0.5*maxLum, clamped into [0, target]... the
+            // report defines KS from normalized values; keep it in range.
+            (1.5 * target - 0.5 * maxLum).coerceIn(0.0, target)
+        }
 
     /**
      * BT.2390 curve in PQ domain: input PQ signal 0..1, output PQ
@@ -157,8 +169,11 @@ public class Bt2390ToneMap(
         val e = pqSignal.coerceIn(0.0, 1.0)
         if (e <= knee) {
             // Below the knee: linear scale towards target.
-            return if (knee <= 0.0) e * pqTarget / max(pqSource, 1e-9)
-            else e // identity in PQ below knee per BT.2390 when KS<=target
+            return if (knee <= 0.0) {
+                e * pqTarget / max(pqSource, 1e-9)
+            } else {
+                e // identity in PQ below knee per BT.2390 when KS<=target
+            }
         }
         val t = (e - knee) / (pqSource - knee).coerceAtLeast(1e-9)
         val tc = t.coerceIn(0.0, 1.0)
@@ -199,12 +214,14 @@ public class ExponentialToneMap(
     override val name: String = "exponential"
 
     /** Curve for one value. */
-    public fun curve(x: Double): Double =
-        if (x <= 0.0) x else 1.0 - exp(-exposure * x)
+    public fun curve(x: Double): Double = if (x <= 0.0) x else 1.0 - exp(-exposure * x)
 
-    override fun map(linear: Vec3): Vec3 = Vec3(
-        curve(linear.x), curve(linear.y), curve(linear.z),
-    )
+    override fun map(linear: Vec3): Vec3 =
+        Vec3(
+            curve(linear.x),
+            curve(linear.y),
+            curve(linear.z),
+        )
 
     override fun mapLuminance(y: Double): Double = curve(y)
 }
@@ -227,32 +244,43 @@ public object AgxToneMap : ToneMapper {
         val t4 = t3 * t
         val t5 = t4 * t
         val t6 = t5 * t
-        return (15.5 * t6 - 40.14 * t5 + 31.96 * t4 - 6.868 * t3 +
-            0.4298 * t2 + 0.1191 * t - 0.00232).coerceIn(0.0, 1.0)
+        return (
+            15.5 * t6 - 40.14 * t5 + 31.96 * t4 - 6.868 * t3 +
+                0.4298 * t2 + 0.1191 * t - 0.00232
+        ).coerceIn(0.0, 1.0)
     }
 
-    override fun map(linear: Vec3): Vec3 = Vec3(
-        curve(linear.x), curve(linear.y), curve(linear.z),
-    )
+    override fun map(linear: Vec3): Vec3 =
+        Vec3(
+            curve(linear.x),
+            curve(linear.y),
+            curve(linear.z),
+        )
 
     override fun mapLuminance(y: Double): Double = curve(y)
 }
 
 /** Gamut mapping into the unit cube without hue twists. */
 public object GamutMapping {
-
     /**
      * Soft clip: values above 1 compress smoothly; negative values
      * compress towards 0. Per channel, C1-continuous at the knee.
      */
-    public fun softClip(linear: Vec3, knee: Double = 0.8): Vec3 = Vec3(
-        softClipChannel(linear.x, knee),
-        softClipChannel(linear.y, knee),
-        softClipChannel(linear.z, knee),
-    )
+    public fun softClip(
+        linear: Vec3,
+        knee: Double = 0.8,
+    ): Vec3 =
+        Vec3(
+            softClipChannel(linear.x, knee),
+            softClipChannel(linear.y, knee),
+            softClipChannel(linear.z, knee),
+        )
 
     /** Soft clip for one channel. */
-    public fun softClipChannel(x: Double, knee: Double = 0.8): Double {
+    public fun softClipChannel(
+        x: Double,
+        knee: Double = 0.8,
+    ): Double {
         require(knee in 0.0..1.0) { "knee must be in 0..1" }
         return when {
             x < 0.0 -> {
@@ -313,7 +341,6 @@ public object GamutMapping {
 
 /** HDR metadata helpers (MaxCLL / MaxFALL style measurements). */
 public object HdrMetadata {
-
     /** Maximum content light level (nits) of linear samples. */
     public fun maxCll(
         samples: List<Vec3>,
@@ -345,9 +372,10 @@ public object HdrMetadata {
         require(percentile in 0.0..100.0) { "percentile in 0..100" }
         if (samples.isEmpty()) return 0.0
         val sorted = samples.map { YCbCr.luma(it, space) }.sorted()
-        val index = ((percentile / 100.0) * (sorted.size - 1))
-            .let { Math.round(it).toInt() }
-            .coerceIn(0, sorted.lastIndex)
+        val index =
+            ((percentile / 100.0) * (sorted.size - 1))
+                .let { Math.round(it).toInt() }
+                .coerceIn(0, sorted.lastIndex)
         return sorted[index] * linearOneNits
     }
 
@@ -365,12 +393,17 @@ public object HdrMetadata {
 
 /** Registry of tone mappers by name. */
 public object ToneMappers {
-
     /** Built-in tone mappers with default parameters. */
-    public fun all(): List<ToneMapper> = listOf(
-        NoToneMap, ReinhardToneMap(), AcesToneMap, HableToneMap(),
-        Bt2390ToneMap(), ExponentialToneMap(), AgxToneMap,
-    )
+    public fun all(): List<ToneMapper> =
+        listOf(
+            NoToneMap,
+            ReinhardToneMap(),
+            AcesToneMap,
+            HableToneMap(),
+            Bt2390ToneMap(),
+            ExponentialToneMap(),
+            AgxToneMap,
+        )
 
     /** Lookup by name fragment (case-insensitive), or null. */
     public fun byName(name: String): ToneMapper? {
@@ -395,15 +428,16 @@ public object ToneMappers {
         size: Int = 33,
         inputMax: Double = 4.0,
         gamutClip: Boolean = true,
-    ): Lut3d = Lut3d.bake(
-        size = size,
-        domainMin = Vec3.ZERO,
-        domainMax = Vec3(inputMax, inputMax, inputMax),
-        title = mapper.name,
-    ) { linear ->
-        val mapped = mapper.map(linear)
-        if (gamutClip) GamutMapping.softClip(mapped) else mapped
-    }
+    ): Lut3d =
+        Lut3d.bake(
+            size = size,
+            domainMin = Vec3.ZERO,
+            domainMax = Vec3(inputMax, inputMax, inputMax),
+            title = mapper.name,
+        ) { linear ->
+            val mapped = mapper.map(linear)
+            if (gamutClip) GamutMapping.softClip(mapped) else mapped
+        }
 
     /** True when the curve is monotonic over [samples] points in 0..max. */
     public fun isMonotonic(
@@ -446,10 +480,11 @@ public object ToneMappers {
         var worst = 0.0
         for (i in 0..samples) {
             val x = maxInput * i / samples
-            worst = max(
-                worst,
-                abs(a.mapLuminance(x) - b.mapLuminance(x)),
-            )
+            worst =
+                max(
+                    worst,
+                    abs(a.mapLuminance(x) - b.mapLuminance(x)),
+                )
         }
         return min(worst, Double.MAX_VALUE)
     }
@@ -458,12 +493,12 @@ public object ToneMappers {
     public fun exposed(
         mapper: ToneMapper,
         stops: Double,
-    ): ToneMapper = object : ToneMapper {
-        override val name: String = "${mapper.name} @ ${stops}ev"
-        override fun map(linear: Vec3): Vec3 =
-            mapper.map(applyExposureStops(linear, stops))
+    ): ToneMapper =
+        object : ToneMapper {
+            override val name: String = "${mapper.name} @ ${stops}ev"
 
-        override fun mapLuminance(y: Double): Double =
-            mapper.mapLuminance(y * 2.0.pow(stops))
-    }
+            override fun map(linear: Vec3): Vec3 = mapper.map(applyExposureStops(linear, stops))
+
+            override fun mapLuminance(y: Double): Double = mapper.mapLuminance(y * 2.0.pow(stops))
+        }
 }

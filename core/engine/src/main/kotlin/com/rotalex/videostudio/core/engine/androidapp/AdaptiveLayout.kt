@@ -7,6 +7,7 @@ package com.rotalex.videostudio.core.engine.androidapp
  * supporting-pane patterns) as pure functions of the window metrics.
  */
 public enum class WidthClass { COMPACT, MEDIUM, EXPANDED }
+
 public enum class HeightClass { COMPACT, MEDIUM, EXPANDED }
 
 public data class WindowMetrics(
@@ -19,25 +20,30 @@ public data class WindowMetrics(
     }
 
     public val widthClass: WidthClass
-        get() = when {
-            widthDp < 600 -> WidthClass.COMPACT
-            widthDp < 840 -> WidthClass.MEDIUM
-            else -> WidthClass.EXPANDED
-        }
+        get() =
+            when {
+                widthDp < 600 -> WidthClass.COMPACT
+                widthDp < 840 -> WidthClass.MEDIUM
+                else -> WidthClass.EXPANDED
+            }
 
     public val heightClass: HeightClass
-        get() = when {
-            heightDp < 480 -> HeightClass.COMPACT
-            heightDp < 900 -> HeightClass.MEDIUM
-            else -> HeightClass.EXPANDED
-        }
+        get() =
+            when {
+                heightDp < 480 -> HeightClass.COMPACT
+                heightDp < 900 -> HeightClass.MEDIUM
+                else -> HeightClass.EXPANDED
+            }
 
     public val isLandscape: Boolean get() = widthDp > heightDp
     public val aspectRatio: Float get() = widthDp.toFloat() / heightDp
 }
 
 public enum class FoldPosture {
-    FLAT, HALF_OPENED_HORIZONTAL, HALF_OPENED_VERTICAL, UNKNOWN,
+    FLAT,
+    HALF_OPENED_HORIZONTAL,
+    HALF_OPENED_VERTICAL,
+    UNKNOWN,
 }
 
 public data class FoldInfo(
@@ -61,10 +67,13 @@ public fun navigationChromeFor(metrics: WindowMetrics): NavigationChrome =
 public enum class PaneLayout {
     /** One pane at a time (phone portrait). */
     SINGLE,
+
     /** List + detail side by side. */
     LIST_DETAIL,
+
     /** Main content + supporting pane (editor + inspector). */
     SUPPORTING_PANE,
+
     /** Preview above, controls below (tabletop foldable). */
     TABLETOP,
 }
@@ -77,24 +86,35 @@ public fun paneLayoutFor(
     if (fold.isTabletop) return PaneLayout.TABLETOP
     return when (destination) {
         is Destination.Editor, is Destination.PresetGallery ->
-            if (metrics.widthClass == WidthClass.EXPANDED) PaneLayout.SUPPORTING_PANE
-            else PaneLayout.SINGLE
+            if (metrics.widthClass == WidthClass.EXPANDED) {
+                PaneLayout.SUPPORTING_PANE
+            } else {
+                PaneLayout.SINGLE
+            }
         is Destination.ProjectList, is Destination.AssetLibrary,
-        is Destination.RenderQueue, is Destination.ProjectDetail ->
-            if (metrics.widthClass == WidthClass.COMPACT) PaneLayout.SINGLE
-            else PaneLayout.LIST_DETAIL
+        is Destination.RenderQueue, is Destination.ProjectDetail,
+        ->
+            if (metrics.widthClass == WidthClass.COMPACT) {
+                PaneLayout.SINGLE
+            } else {
+                PaneLayout.LIST_DETAIL
+            }
         else -> PaneLayout.SINGLE
     }
 }
 
 /** Grid columns for project/asset grids at each width. */
-public fun gridColumnsFor(metrics: WindowMetrics, minCellDp: Int = 160): Int {
+public fun gridColumnsFor(
+    metrics: WindowMetrics,
+    minCellDp: Int = 160,
+): Int {
     require(minCellDp > 0) { "cell size must be positive" }
-    val chromeDp = when (navigationChromeFor(metrics)) {
-        NavigationChrome.BOTTOM_BAR -> 0
-        NavigationChrome.NAVIGATION_RAIL -> 80
-        NavigationChrome.NAVIGATION_DRAWER -> 280
-    }
+    val chromeDp =
+        when (navigationChromeFor(metrics)) {
+            NavigationChrome.BOTTOM_BAR -> 0
+            NavigationChrome.NAVIGATION_RAIL -> 80
+            NavigationChrome.NAVIGATION_DRAWER -> 280
+        }
     val available = metrics.widthDp - chromeDp - 32 // screen padding
     return (available / minCellDp).coerceIn(2, 8)
 }
@@ -108,43 +128,52 @@ public data class EditorLayout(
     public val toolbarCompact: Boolean,
 )
 
-public fun editorLayoutFor(metrics: WindowMetrics, fold: FoldInfo): EditorLayout = when {
-    fold.isTabletop -> EditorLayout(
-        previewHeightFraction = 0.5f,
-        timelineHeightDp = 160,
-        inspectorVisible = false,
-        inspectorWidthDp = 0,
-        toolbarCompact = true,
-    )
-    metrics.widthClass == WidthClass.EXPANDED -> EditorLayout(
-        previewHeightFraction = 0.62f,
-        timelineHeightDp = 220,
-        inspectorVisible = true,
-        inspectorWidthDp = 320,
-        toolbarCompact = false,
-    )
-    metrics.widthClass == WidthClass.MEDIUM -> EditorLayout(
-        previewHeightFraction = 0.55f,
-        timelineHeightDp = 190,
-        inspectorVisible = false,
-        inspectorWidthDp = 0,
-        toolbarCompact = false,
-    )
-    metrics.isLandscape -> EditorLayout(
-        previewHeightFraction = 0.7f,
-        timelineHeightDp = 120,
-        inspectorVisible = false,
-        inspectorWidthDp = 0,
-        toolbarCompact = true,
-    )
-    else -> EditorLayout(
-        previewHeightFraction = 0.48f,
-        timelineHeightDp = 180,
-        inspectorVisible = false,
-        inspectorWidthDp = 0,
-        toolbarCompact = true,
-    )
-}
+public fun editorLayoutFor(
+    metrics: WindowMetrics,
+    fold: FoldInfo,
+): EditorLayout =
+    when {
+        fold.isTabletop ->
+            EditorLayout(
+                previewHeightFraction = 0.5f,
+                timelineHeightDp = 160,
+                inspectorVisible = false,
+                inspectorWidthDp = 0,
+                toolbarCompact = true,
+            )
+        metrics.widthClass == WidthClass.EXPANDED ->
+            EditorLayout(
+                previewHeightFraction = 0.62f,
+                timelineHeightDp = 220,
+                inspectorVisible = true,
+                inspectorWidthDp = 320,
+                toolbarCompact = false,
+            )
+        metrics.widthClass == WidthClass.MEDIUM ->
+            EditorLayout(
+                previewHeightFraction = 0.55f,
+                timelineHeightDp = 190,
+                inspectorVisible = false,
+                inspectorWidthDp = 0,
+                toolbarCompact = false,
+            )
+        metrics.isLandscape ->
+            EditorLayout(
+                previewHeightFraction = 0.7f,
+                timelineHeightDp = 120,
+                inspectorVisible = false,
+                inspectorWidthDp = 0,
+                toolbarCompact = true,
+            )
+        else ->
+            EditorLayout(
+                previewHeightFraction = 0.48f,
+                timelineHeightDp = 180,
+                inspectorVisible = false,
+                inspectorWidthDp = 0,
+                toolbarCompact = true,
+            )
+    }
 
 /**
  * Accessibility model: font scale, touch targets, motion reduction and
@@ -165,20 +194,25 @@ public data class AccessibilitySettings(
         get() = if (fontScale > 1.0f) (48 * fontScale).toInt().coerceAtMost(64) else 48
 
     /** Animation duration multiplier honouring reduce-motion. */
-    public fun animationDurationMs(baseMs: Long): Long =
-        if (reduceMotion) 0 else baseMs
+    public fun animationDurationMs(baseMs: Long): Long = if (reduceMotion) 0 else baseMs
 
     /** Whether decorative looping animations may run. */
     public val allowDecorativeAnimation: Boolean get() = !reduceMotion
 }
 
 /** Contrast ratio (WCAG 2.x) for a foreground/background pair. */
-public fun contrastRatio(foregroundArgb: Long, backgroundArgb: Long): Double {
+public fun contrastRatio(
+    foregroundArgb: Long,
+    backgroundArgb: Long,
+): Double {
     fun luminance(argb: Long): Double {
         fun channel(shift: Int): Double {
             val srgb = ((argb shr shift) and 0xFF) / 255.0
-            return if (srgb <= 0.03928) srgb / 12.92
-            else Math.pow((srgb + 0.055) / 1.055, 2.4)
+            return if (srgb <= 0.03928) {
+                srgb / 12.92
+            } else {
+                Math.pow((srgb + 0.055) / 1.055, 2.4)
+            }
         }
         return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
     }
@@ -189,8 +223,11 @@ public fun contrastRatio(foregroundArgb: Long, backgroundArgb: Long): Double {
     return (lighter + 0.05) / (darker + 0.05)
 }
 
-public fun meetsContrastAa(foregroundArgb: Long, backgroundArgb: Long, largeText: Boolean): Boolean =
-    contrastRatio(foregroundArgb, backgroundArgb) >= if (largeText) 3.0 else 4.5
+public fun meetsContrastAa(
+    foregroundArgb: Long,
+    backgroundArgb: Long,
+    largeText: Boolean,
+): Boolean = contrastRatio(foregroundArgb, backgroundArgb) >= if (largeText) 3.0 else 4.5
 
 /** Safe-area insets model (status bar, nav bar, cutout, IME). */
 public data class SafeInsets(
@@ -203,6 +240,5 @@ public data class SafeInsets(
     public val effectiveBottomDp: Int get() = maxOf(bottomDp, imeBottomDp)
     public val keyboardVisible: Boolean get() = imeBottomDp > 0
 
-    public fun contentHeightDp(windowHeightDp: Int): Int =
-        (windowHeightDp - topDp - effectiveBottomDp).coerceAtLeast(0)
+    public fun contentHeightDp(windowHeightDp: Int): Int = (windowHeightDp - topDp - effectiveBottomDp).coerceAtLeast(0)
 }

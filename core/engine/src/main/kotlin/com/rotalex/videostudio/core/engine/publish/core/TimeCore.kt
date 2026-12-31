@@ -23,7 +23,8 @@ enum class Weekday {
     THURSDAY,
     FRIDAY,
     SATURDAY,
-    SUNDAY;
+    SUNDAY,
+    ;
 
     /** ISO-8601 day number: Monday is 1, Sunday is 7. */
     val isoNumber: Int get() = ordinal + 1
@@ -39,16 +40,17 @@ enum class Weekday {
         }
 
         /** Parses "MO", "MON", "MONDAY" and the Spanish equivalents, any case. */
-        fun parse(text: String): Weekday? = when (text.trim().uppercase()) {
-            "MO", "MON", "MONDAY", "LU", "LUN", "LUNES" -> MONDAY
-            "TU", "TUE", "TUESDAY", "MA", "MAR", "MARTES" -> TUESDAY
-            "WE", "WED", "WEDNESDAY", "MI", "MIE", "MIERCOLES", "MIÉRCOLES" -> WEDNESDAY
-            "TH", "THU", "THURSDAY", "JU", "JUE", "JUEVES" -> THURSDAY
-            "FR", "FRI", "FRIDAY", "VI", "VIE", "VIERNES" -> FRIDAY
-            "SA", "SAT", "SATURDAY", "SAB", "SÁBADO", "SABADO" -> SATURDAY
-            "SU", "SUN", "SUNDAY", "DO", "DOM", "DOMINGO" -> SUNDAY
-            else -> null
-        }
+        fun parse(text: String): Weekday? =
+            when (text.trim().uppercase()) {
+                "MO", "MON", "MONDAY", "LU", "LUN", "LUNES" -> MONDAY
+                "TU", "TUE", "TUESDAY", "MA", "MAR", "MARTES" -> TUESDAY
+                "WE", "WED", "WEDNESDAY", "MI", "MIE", "MIERCOLES", "MIÉRCOLES" -> WEDNESDAY
+                "TH", "THU", "THURSDAY", "JU", "JUE", "JUEVES" -> THURSDAY
+                "FR", "FRI", "FRIDAY", "VI", "VIE", "VIERNES" -> FRIDAY
+                "SA", "SAT", "SATURDAY", "SAB", "SÁBADO", "SABADO" -> SATURDAY
+                "SU", "SUN", "SUNDAY", "DO", "DOM", "DOMINGO" -> SUNDAY
+                else -> null
+            }
     }
 }
 
@@ -102,8 +104,9 @@ data class CivilDate(
     fun isoWeek(): IsoWeek {
         val thursday = plusDays((Weekday.THURSDAY.ordinal - weekday.ordinal).toLong())
         val weekYear = thursday.year
-        val firstThursday = CivilDate(weekYear, 1, 4)
-            .plusDays((Weekday.THURSDAY.ordinal - CivilDate(weekYear, 1, 4).weekday.ordinal).toLong())
+        val firstThursday =
+            CivilDate(weekYear, 1, 4)
+                .plusDays((Weekday.THURSDAY.ordinal - CivilDate(weekYear, 1, 4).weekday.ordinal).toLong())
         val week = ((thursday.epochDay - firstThursday.epochDay) / 7 + 1).toInt()
         return IsoWeek(weekYear, week)
     }
@@ -116,17 +119,25 @@ data class CivilDate(
     companion object {
         fun isLeap(year: Int): Boolean = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
 
-        fun daysInMonth(year: Int, month: Int): Int = when (month) {
-            1, 3, 5, 7, 8, 10, 12 -> 31
-            4, 6, 9, 11 -> 30
-            2 -> if (isLeap(year)) 29 else 28
-            else -> throw IllegalArgumentException("month out of range: $month")
-        }
+        fun daysInMonth(
+            year: Int,
+            month: Int,
+        ): Int =
+            when (month) {
+                1, 3, 5, 7, 8, 10, 12 -> 31
+                4, 6, 9, 11 -> 30
+                2 -> if (isLeap(year)) 29 else 28
+                else -> throw IllegalArgumentException("month out of range: $month")
+            }
 
         fun daysInYear(year: Int): Int = if (isLeap(year)) 366 else 365
 
         /** Howard Hinnant's days_from_civil; exact for all Int years. */
-        fun daysFromCivil(yearIn: Int, month: Int, day: Int): Long {
+        fun daysFromCivil(
+            yearIn: Int,
+            month: Int,
+            day: Int,
+        ): Long {
             var y = yearIn.toLong()
             if (month <= 2) y -= 1
             val era = Math.floorDiv(y, 400)
@@ -168,8 +179,7 @@ data class IsoWeek(
     val weekYear: Int,
     val week: Int,
 ) : Comparable<IsoWeek> {
-    override fun compareTo(other: IsoWeek): Int =
-        compareValuesBy(this, other, { it.weekYear }, { it.week })
+    override fun compareTo(other: IsoWeek): Int = compareValuesBy(this, other, { it.weekYear }, { it.week })
 
     override fun toString(): String = "$weekYear-W${week.toString().padStart(2, '0')}"
 }
@@ -189,8 +199,7 @@ data class CivilTime(
     val secondOfDay: Int get() = hour * 3600 + minute * 60 + second
     val minuteOfDay: Int get() = hour * 60 + minute
 
-    fun plusSeconds(seconds: Long): CivilTime =
-        fromSecondOfDay(Math.floorMod(secondOfDay + seconds, 86400L).toInt())
+    fun plusSeconds(seconds: Long): CivilTime = fromSecondOfDay(Math.floorMod(secondOfDay + seconds, 86400L).toInt())
 
     fun plusMinutes(minutes: Long): CivilTime = plusSeconds(minutes * 60)
 
@@ -202,8 +211,7 @@ data class CivilTime(
     override fun toString(): String =
         "${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}:${second.toString().padStart(2, '0')}"
 
-    fun toShortString(): String =
-        "${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}"
+    fun toShortString(): String = "${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}"
 
     companion object {
         val MIDNIGHT = CivilTime(0, 0)
@@ -246,13 +254,14 @@ data class CivilDateTime(
     }
 
     fun plusMinutes(minutes: Long): CivilDateTime = plusSeconds(minutes * 60)
+
     fun plusHours(hours: Long): CivilDateTime = plusSeconds(hours * 3600)
+
     fun plusDays(days: Long): CivilDateTime = copy(date = date.plusDays(days))
 
     fun withTime(newTime: CivilTime): CivilDateTime = copy(time = newTime)
 
-    override fun compareTo(other: CivilDateTime): Int =
-        compareValuesBy(this, other, { it.date }, { it.time })
+    override fun compareTo(other: CivilDateTime): Int = compareValuesBy(this, other, { it.date }, { it.time })
 
     override fun toString(): String = "${date}T$time"
 
@@ -293,10 +302,26 @@ enum class GapOverlapPolicy {
 }
 
 sealed interface CivilResolution {
-    data class Exact(val epochSecond: Long, val offsetSeconds: Int) : CivilResolution
-    data class GapShifted(val epochSecond: Long, val offsetSeconds: Int, val gapSeconds: Long) : CivilResolution
-    data class OverlapChosen(val epochSecond: Long, val offsetSeconds: Int, val otherEpochSecond: Long) : CivilResolution
-    data class Rejected(val reason: String) : CivilResolution
+    data class Exact(
+        val epochSecond: Long,
+        val offsetSeconds: Int,
+    ) : CivilResolution
+
+    data class GapShifted(
+        val epochSecond: Long,
+        val offsetSeconds: Int,
+        val gapSeconds: Long,
+    ) : CivilResolution
+
+    data class OverlapChosen(
+        val epochSecond: Long,
+        val offsetSeconds: Int,
+        val otherEpochSecond: Long,
+    ) : CivilResolution
+
+    data class Rejected(
+        val reason: String,
+    ) : CivilResolution
 }
 
 /**
@@ -346,10 +371,11 @@ data class ZoneRules(
     ): CivilResolution {
         val naive = civil.date.epochDay * 86400 + civil.time.secondOfDay
         val offsets = (listOf(initialOffsetSeconds) + transitions.map { it.offsetSeconds }).distinct()
-        val candidates = offsets
-            .map { offset -> (naive - offset) to offset }
-            .filter { (epoch, offset) -> offsetAt(epoch) == offset }
-            .sortedBy { it.first }
+        val candidates =
+            offsets
+                .map { offset -> (naive - offset) to offset }
+                .filter { (epoch, offset) -> offsetAt(epoch) == offset }
+                .sortedBy { it.first }
         return when (candidates.size) {
             1 -> CivilResolution.Exact(candidates[0].first, candidates[0].second)
             0 -> resolveGap(civil, naive, policy)
@@ -357,7 +383,11 @@ data class ZoneRules(
         }
     }
 
-    private fun resolveGap(civil: CivilDateTime, naive: Long, policy: GapOverlapPolicy): CivilResolution {
+    private fun resolveGap(
+        civil: CivilDateTime,
+        naive: Long,
+        policy: GapOverlapPolicy,
+    ): CivilResolution {
         // Find the transition whose skipped interval contains the naive time.
         var previousOffset = initialOffsetSeconds
         for (transition in transitions) {
@@ -366,19 +396,22 @@ data class ZoneRules(
             if (transition.offsetSeconds > previousOffset && naive in gapStartNaive until gapEndNaive) {
                 val gap = (transition.offsetSeconds - previousOffset).toLong()
                 return when (policy) {
-                    GapOverlapPolicy.SHIFT_FORWARD_EARLIER -> CivilResolution.GapShifted(
-                        epochSecond = naive + gap - transition.offsetSeconds,
-                        offsetSeconds = transition.offsetSeconds,
-                        gapSeconds = gap,
-                    )
-                    GapOverlapPolicy.SHIFT_BACKWARD_LATER -> CivilResolution.GapShifted(
-                        epochSecond = naive - gap - previousOffset,
-                        offsetSeconds = previousOffset,
-                        gapSeconds = gap,
-                    )
-                    GapOverlapPolicy.REJECT -> CivilResolution.Rejected(
-                        "$civil does not exist in $id (clock jumps forward ${gap}s)",
-                    )
+                    GapOverlapPolicy.SHIFT_FORWARD_EARLIER ->
+                        CivilResolution.GapShifted(
+                            epochSecond = naive + gap - transition.offsetSeconds,
+                            offsetSeconds = transition.offsetSeconds,
+                            gapSeconds = gap,
+                        )
+                    GapOverlapPolicy.SHIFT_BACKWARD_LATER ->
+                        CivilResolution.GapShifted(
+                            epochSecond = naive - gap - previousOffset,
+                            offsetSeconds = previousOffset,
+                            gapSeconds = gap,
+                        )
+                    GapOverlapPolicy.REJECT ->
+                        CivilResolution.Rejected(
+                            "$civil does not exist in $id (clock jumps forward ${gap}s)",
+                        )
                 }
             }
             previousOffset = transition.offsetSeconds
@@ -389,28 +422,37 @@ data class ZoneRules(
     private fun resolveOverlap(
         candidates: List<Pair<Long, Int>>,
         policy: GapOverlapPolicy,
-    ): CivilResolution = when (policy) {
-        GapOverlapPolicy.SHIFT_FORWARD_EARLIER -> CivilResolution.OverlapChosen(
-            candidates.first().first, candidates.first().second, candidates.last().first,
-        )
-        GapOverlapPolicy.SHIFT_BACKWARD_LATER -> CivilResolution.OverlapChosen(
-            candidates.last().first, candidates.last().second, candidates.first().first,
-        )
-        GapOverlapPolicy.REJECT -> CivilResolution.Rejected(
-            "civil time occurs twice in $id (${candidates.size} candidates)",
-        )
-    }
+    ): CivilResolution =
+        when (policy) {
+            GapOverlapPolicy.SHIFT_FORWARD_EARLIER ->
+                CivilResolution.OverlapChosen(
+                    candidates.first().first,
+                    candidates.first().second,
+                    candidates.last().first,
+                )
+            GapOverlapPolicy.SHIFT_BACKWARD_LATER ->
+                CivilResolution.OverlapChosen(
+                    candidates.last().first,
+                    candidates.last().second,
+                    candidates.first().first,
+                )
+            GapOverlapPolicy.REJECT ->
+                CivilResolution.Rejected(
+                    "civil time occurs twice in $id (${candidates.size} candidates)",
+                )
+        }
 
     /** Epoch second for a civil time, or null when [policy] rejects it. */
     fun toEpochSecond(
         civil: CivilDateTime,
         policy: GapOverlapPolicy = GapOverlapPolicy.SHIFT_FORWARD_EARLIER,
-    ): Long? = when (val resolution = resolve(civil, policy)) {
-        is CivilResolution.Exact -> resolution.epochSecond
-        is CivilResolution.GapShifted -> resolution.epochSecond
-        is CivilResolution.OverlapChosen -> resolution.epochSecond
-        is CivilResolution.Rejected -> null
-    }
+    ): Long? =
+        when (val resolution = resolve(civil, policy)) {
+            is CivilResolution.Exact -> resolution.epochSecond
+            is CivilResolution.GapShifted -> resolution.epochSecond
+            is CivilResolution.OverlapChosen -> resolution.epochSecond
+            is CivilResolution.Rejected -> null
+        }
 
     /** Start of the civil day containing [epochSecond], as an instant. */
     fun startOfDayEpoch(epochSecond: Long): Long {
@@ -427,7 +469,10 @@ data class ZoneRules(
     }
 
     companion object {
-        fun fixed(id: String, offsetSeconds: Int): ZoneRules = ZoneRules(id, offsetSeconds)
+        fun fixed(
+            id: String,
+            offsetSeconds: Int,
+        ): ZoneRules = ZoneRules(id, offsetSeconds)
 
         val UTC: ZoneRules = fixed("UTC", 0)
 
@@ -458,7 +503,10 @@ fun formatOffset(offsetSeconds: Int): String {
 }
 
 /** ISO-8601 instant rendering, e.g. 2026-12-30T07:00:00-03:00. */
-fun formatIsoInstant(epochSecond: Long, zone: ZoneRules): String {
+fun formatIsoInstant(
+    epochSecond: Long,
+    zone: ZoneRules,
+): String {
     val civil = zone.toCivil(epochSecond)
     return "$civil${formatOffset(zone.offsetAt(epochSecond))}"
 }
@@ -516,8 +564,7 @@ data class EpochWindow(
 
     fun contains(epochSecond: Long): Boolean = epochSecond in startEpochSecond until endEpochSecond
 
-    fun overlaps(other: EpochWindow): Boolean =
-        startEpochSecond < other.endEpochSecond && other.startEpochSecond < endEpochSecond
+    fun overlaps(other: EpochWindow): Boolean = startEpochSecond < other.endEpochSecond && other.startEpochSecond < endEpochSecond
 
     fun intersection(other: EpochWindow): EpochWindow? {
         val start = maxOf(startEpochSecond, other.startEpochSecond)
@@ -525,11 +572,9 @@ data class EpochWindow(
         return if (end > start) EpochWindow(start, end) else null
     }
 
-    fun shift(seconds: Long): EpochWindow =
-        EpochWindow(startEpochSecond + seconds, endEpochSecond + seconds)
+    fun shift(seconds: Long): EpochWindow = EpochWindow(startEpochSecond + seconds, endEpochSecond + seconds)
 
-    fun expand(seconds: Long): EpochWindow =
-        EpochWindow(startEpochSecond - seconds, endEpochSecond + seconds)
+    fun expand(seconds: Long): EpochWindow = EpochWindow(startEpochSecond - seconds, endEpochSecond + seconds)
 
     /** Splits into consecutive buckets of [bucketSeconds]; the last may be short. */
     fun buckets(bucketSeconds: Long): List<EpochWindow> {
@@ -545,24 +590,36 @@ data class EpochWindow(
     }
 
     companion object {
-        fun ofDays(startEpochSecond: Long, days: Long): EpochWindow =
-            EpochWindow(startEpochSecond, startEpochSecond + days * 86400)
+        fun ofDays(
+            startEpochSecond: Long,
+            days: Long,
+        ): EpochWindow = EpochWindow(startEpochSecond, startEpochSecond + days * 86400)
 
         /** The civil day [date] in [zone] as an instant window (DST aware). */
-        fun civilDay(date: CivilDate, zone: ZoneRules): EpochWindow {
-            val start = zone.toEpochSecond(CivilDateTime(date, CivilTime.MIDNIGHT))
-                ?: date.epochDay * 86400
-            val end = zone.toEpochSecond(CivilDateTime(date.plusDays(1), CivilTime.MIDNIGHT))
-                ?: start + 86400
+        fun civilDay(
+            date: CivilDate,
+            zone: ZoneRules,
+        ): EpochWindow {
+            val start =
+                zone.toEpochSecond(CivilDateTime(date, CivilTime.MIDNIGHT))
+                    ?: date.epochDay * 86400
+            val end =
+                zone.toEpochSecond(CivilDateTime(date.plusDays(1), CivilTime.MIDNIGHT))
+                    ?: start + 86400
             return EpochWindow(start, end)
         }
 
-        fun civilWeek(containing: CivilDate, zone: ZoneRules): EpochWindow {
+        fun civilWeek(
+            containing: CivilDate,
+            zone: ZoneRules,
+        ): EpochWindow {
             val monday = containing.startOfWeek()
-            val start = zone.toEpochSecond(CivilDateTime(monday, CivilTime.MIDNIGHT))
-                ?: monday.epochDay * 86400
-            val end = zone.toEpochSecond(CivilDateTime(monday.plusDays(7), CivilTime.MIDNIGHT))
-                ?: start + 7 * 86400
+            val start =
+                zone.toEpochSecond(CivilDateTime(monday, CivilTime.MIDNIGHT))
+                    ?: monday.epochDay * 86400
+            val end =
+                zone.toEpochSecond(CivilDateTime(monday.plusDays(7), CivilTime.MIDNIGHT))
+                    ?: start + 7 * 86400
             return EpochWindow(start, end)
         }
     }
@@ -575,8 +632,17 @@ data class EpochWindow(
  */
 interface CivilClock {
     fun zone(id: String): ZoneRules?
-    fun toCivil(epochSecond: Long, zoneId: String): CivilDateTime?
-    fun toEpochSecond(civil: CivilDateTime, zoneId: String, policy: GapOverlapPolicy): Long?
+
+    fun toCivil(
+        epochSecond: Long,
+        zoneId: String,
+    ): CivilDateTime?
+
+    fun toEpochSecond(
+        civil: CivilDateTime,
+        zoneId: String,
+        policy: GapOverlapPolicy,
+    ): Long?
 }
 
 /** Registry-backed [CivilClock]; unknown zones return null instead of guessing. */
@@ -587,11 +653,16 @@ class FallbackCivilClock(
 
     override fun zone(id: String): ZoneRules? = byId[id] ?: ZoneRules.parseFixedOffset(id)
 
-    override fun toCivil(epochSecond: Long, zoneId: String): CivilDateTime? =
-        zone(zoneId)?.toCivil(epochSecond)
+    override fun toCivil(
+        epochSecond: Long,
+        zoneId: String,
+    ): CivilDateTime? = zone(zoneId)?.toCivil(epochSecond)
 
-    override fun toEpochSecond(civil: CivilDateTime, zoneId: String, policy: GapOverlapPolicy): Long? =
-        zone(zoneId)?.toEpochSecond(civil, policy)
+    override fun toEpochSecond(
+        civil: CivilDateTime,
+        zoneId: String,
+        policy: GapOverlapPolicy,
+    ): Long? = zone(zoneId)?.toEpochSecond(civil, policy)
 
     fun knownZoneIds(): Set<String> = byId.keys
 }

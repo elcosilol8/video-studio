@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class ReframeTest {
-
     @Test
     fun `crop rect geometry`() {
         val rect = CropRect(10, 20, 100, 50)
@@ -93,9 +92,10 @@ class ReframeTest {
     fun `saliency from luma finds edges`() {
         val w = 16
         val h = 16
-        val luma = DoubleArray(w * h) { i ->
-            if (i % w < w / 2) 0.0 else 1.0
-        }
+        val luma =
+            DoubleArray(w * h) { i ->
+                if (i % w < w / 2) 0.0 else 1.0
+            }
         val saliency = SaliencyMap.fromLuma(luma, w, h)
         val (peakX, _) = saliency.peakCell()
         // Peak sits on the vertical edge in the middle.
@@ -131,24 +131,31 @@ class ReframeTest {
     @Test
     fun `safe margin keeps crop off edges`() {
         val edge = SaliencyMap.gaussian(64, 36, cx = 0.02, cy = 0.5)
-        val crop = Reframe.bestCrop(
-            edge, 1920, 1080,
-            ReframeOptions(safeMarginFraction = 0.05),
-        )
+        val crop =
+            Reframe.bestCrop(
+                edge,
+                1920,
+                1080,
+                ReframeOptions(safeMarginFraction = 0.05),
+            )
         assertTrue(crop.x >= 90, "crop x=${crop.x}")
     }
 
     @Test
     fun `smooth path limits velocity`() {
-        val crops = listOf(
-            CropRect(0, 0, 600, 1080),
-            CropRect(1200, 0, 600, 1080),
-            CropRect(1200, 0, 600, 1080),
-            CropRect(1200, 0, 600, 1080),
-        )
-        val smoothed = Reframe.smoothPath(
-            crops, alpha = 1.0, maxVelocityPxPerFrame = 100.0,
-        )
+        val crops =
+            listOf(
+                CropRect(0, 0, 600, 1080),
+                CropRect(1200, 0, 600, 1080),
+                CropRect(1200, 0, 600, 1080),
+                CropRect(1200, 0, 600, 1080),
+            )
+        val smoothed =
+            Reframe.smoothPath(
+                crops,
+                alpha = 1.0,
+                maxVelocityPxPerFrame = 100.0,
+            )
         assertEquals(0, smoothed[0].x)
         assertEquals(100, smoothed[1].x)
         assertEquals(200, smoothed[2].x)
@@ -158,26 +165,31 @@ class ReframeTest {
 
     @Test
     fun `smooth path with cuts resets at cut`() {
-        val crops = listOf(
-            CropRect(0, 0, 600, 1080),
-            CropRect(0, 0, 600, 1080),
-            CropRect(1200, 0, 600, 1080),
-            CropRect(1200, 0, 600, 1080),
-        )
-        val smoothed = Reframe.smoothPathWithCuts(
-            crops, cutFrames = setOf(2),
-            alpha = 0.1, maxVelocityPxPerFrame = 10.0,
-        )
+        val crops =
+            listOf(
+                CropRect(0, 0, 600, 1080),
+                CropRect(0, 0, 600, 1080),
+                CropRect(1200, 0, 600, 1080),
+                CropRect(1200, 0, 600, 1080),
+            )
+        val smoothed =
+            Reframe.smoothPathWithCuts(
+                crops,
+                cutFrames = setOf(2),
+                alpha = 0.1,
+                maxVelocityPxPerFrame = 10.0,
+            )
         // First frame after cut jumps straight to the new subject.
         assertEquals(1200, smoothed[2].x)
     }
 
     @Test
     fun `reframe sequence follows moving subject`() {
-        val frames = (0 until 30).map { i ->
-            val cx = 0.2 + 0.6 * i / 29.0
-            SaliencyMap.gaussian(64, 36, cx = cx, cy = 0.5)
-        }
+        val frames =
+            (0 until 30).map { i ->
+                val cx = 0.2 + 0.6 * i / 29.0
+                SaliencyMap.gaussian(64, 36, cx = cx, cy = 0.5)
+            }
         val path = Reframe.reframeSequence(frames, 1920, 1080)
         assertEquals(30, path.size)
         assertTrue(path.all { it.inside(1920, 1080) })

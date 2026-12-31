@@ -7,10 +7,8 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class McpServerTest {
-
-    private fun server(
-        policy: McpPermissionPolicy = McpPermissionPolicy.standard(workspaceRoot = "/ws"),
-    ): McpServer = McpServer(McpServerConfig(policy = policy))
+    private fun server(policy: McpPermissionPolicy = McpPermissionPolicy.standard(workspaceRoot = "/ws")): McpServer =
+        McpServer(McpServerConfig(policy = policy))
 
     private fun McpServer.call(line: String): JsonValue.Obj {
         val replies = handleLine(line)
@@ -19,16 +17,21 @@ class McpServerTest {
     }
 
     private fun McpServer.initialize() {
-        val reply = call(
-            """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","clientInfo":{"name":"test"}}}""",
-        )
+        val reply =
+            call(
+                """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","clientInfo":{"name":"test"}}}""",
+            )
         val result = reply["result"] as JsonValue.Obj
         assertEquals("2025-06-18", (result["protocolVersion"] as JsonValue.Str).value)
         assertTrue(handleLine("""{"jsonrpc":"2.0","method":"notifications/initialized"}""").isEmpty())
         assertEquals(McpServerState.READY, state)
     }
 
-    private fun McpServer.toolCall(id: Int, name: String, arguments: String): JsonValue.Obj =
+    private fun McpServer.toolCall(
+        id: Int,
+        name: String,
+        arguments: String,
+    ): JsonValue.Obj =
         call(
             """{"jsonrpc":"2.0","id":$id,"method":"tools/call","params":{"name":"$name","arguments":$arguments}}""",
         )
@@ -39,8 +42,7 @@ class McpServerTest {
         return result["structuredContent"] as JsonValue.Obj
     }
 
-    private fun errorCode(reply: JsonValue.Obj): Int =
-        ((reply["error"] as JsonValue.Obj)["code"] as JsonValue.Num).asIntOrNull()!!
+    private fun errorCode(reply: JsonValue.Obj): Int = ((reply["error"] as JsonValue.Obj)["code"] as JsonValue.Num).asIntOrNull()!!
 
     @Test
     fun `initialize negotiates and gates tools`() {
@@ -57,9 +59,10 @@ class McpServerTest {
     @Test
     fun `unknown protocol version falls back to latest`() {
         val server = server()
-        val reply = server.call(
-            """{"jsonrpc":"2.0","id":"abc","method":"initialize","params":{"protocolVersion":"1999-01-01"}}""",
-        )
+        val reply =
+            server.call(
+                """{"jsonrpc":"2.0","id":"abc","method":"initialize","params":{"protocolVersion":"1999-01-01"}}""",
+            )
         assertEquals("abc", (reply["id"] as JsonValue.Str).value)
         val result = reply["result"] as JsonValue.Obj
         assertEquals(McpProtocol.LATEST, (result["protocolVersion"] as JsonValue.Str).value)
@@ -74,9 +77,17 @@ class McpServerTest {
         val names = tools.map { ((it as JsonValue.Obj)["name"] as JsonValue.Str).value }
         assertEquals(
             listOf(
-                "engine_info", "preset_list", "preset_describe", "scene_validate",
-                "render_estimate", "render_plan", "html_generate", "script_check",
-                "script_run", "cache_key", "audit_recent",
+                "engine_info",
+                "preset_list",
+                "preset_describe",
+                "scene_validate",
+                "render_estimate",
+                "render_plan",
+                "html_generate",
+                "script_check",
+                "script_run",
+                "cache_key",
+                "audit_recent",
             ),
             names,
         )
@@ -92,15 +103,19 @@ class McpServerTest {
         val server = server(McpPermissionPolicy.readOnly(workspaceRoot = "/ws"))
         server.initialize()
         val reply = server.call("""{"jsonrpc":"2.0","id":2,"method":"tools/list"}""")
-        val names = ((reply["result"] as JsonValue.Obj)["tools"] as JsonValue.Arr).items
-            .map { ((it as JsonValue.Obj)["name"] as JsonValue.Str).value }
+        val names =
+            ((reply["result"] as JsonValue.Obj)["tools"] as JsonValue.Arr)
+                .items
+                .map { ((it as JsonValue.Obj)["name"] as JsonValue.Str).value }
         assertFalse("render_plan" in names)
         assertFalse("html_generate" in names)
         assertTrue("script_run" in names)
-        val denied = server.toolCall(
-            3, "html_generate",
-            """{"scene":{"width":100,"height":100,"durationSeconds":1,"elements":[]}}""",
-        )
+        val denied =
+            server.toolCall(
+                3,
+                "html_generate",
+                """{"scene":{"width":100,"height":100,"durationSeconds":1,"elements":[]}}""",
+            )
         assertEquals(RpcErrorCodes.PERMISSION_DENIED, errorCode(denied))
     }
 
@@ -134,15 +149,16 @@ class McpServerTest {
     @Test
     fun `malformed wire input never kills the server`() {
         val server = server()
-        val cases = mapOf(
-            "not json" to RpcErrorCodes.PARSE_ERROR,
-            "[]" to RpcErrorCodes.INVALID_REQUEST,
-            """{"jsonrpc":"1.0","id":1,"method":"ping"}""" to RpcErrorCodes.INVALID_REQUEST,
-            """{"jsonrpc":"2.0","id":1.5,"method":"ping"}""" to RpcErrorCodes.INVALID_REQUEST,
-            """{"jsonrpc":"2.0","id":1}""" to RpcErrorCodes.INVALID_REQUEST,
-            """{"jsonrpc":"2.0","id":1,"method":"ping","extra":true}""" to
-                RpcErrorCodes.INVALID_REQUEST,
-        )
+        val cases =
+            mapOf(
+                "not json" to RpcErrorCodes.PARSE_ERROR,
+                "[]" to RpcErrorCodes.INVALID_REQUEST,
+                """{"jsonrpc":"1.0","id":1,"method":"ping"}""" to RpcErrorCodes.INVALID_REQUEST,
+                """{"jsonrpc":"2.0","id":1.5,"method":"ping"}""" to RpcErrorCodes.INVALID_REQUEST,
+                """{"jsonrpc":"2.0","id":1}""" to RpcErrorCodes.INVALID_REQUEST,
+                """{"jsonrpc":"2.0","id":1,"method":"ping","extra":true}""" to
+                    RpcErrorCodes.INVALID_REQUEST,
+            )
         for ((line, code) in cases) {
             assertEquals(code, errorCode(server.call(line)), line)
         }
@@ -154,10 +170,11 @@ class McpServerTest {
     fun `scene tools validate estimate plan and generate`() {
         val server = server()
         server.initialize()
-        val scene = """{"width":1080,"height":1920,"fps":30,"durationSeconds":2,""" +
-            """"background":"#0A1128","elements":[""" +
-            """{"kind":"rect","id":"bg","x":0,"y":0,"width":1080,"height":1920,"fill":"#112244"},""" +
-            """{"kind":"text","id":"title","text":"Hola","x":80,"y":200,"sizePx":96,"fill":"#FFFFFF"}]}"""
+        val scene =
+            """{"width":1080,"height":1920,"fps":30,"durationSeconds":2,""" +
+                """"background":"#0A1128","elements":[""" +
+                """{"kind":"rect","id":"bg","x":0,"y":0,"width":1080,"height":1920,"fill":"#112244"},""" +
+                """{"kind":"text","id":"title","text":"Hola","x":80,"y":200,"sizePx":96,"fill":"#FFFFFF"}]}"""
         val validated = structured(server.toolCall(2, "scene_validate", """{"scene":$scene}"""))
         assertEquals(true, (validated["valid"] as JsonValue.Bool).value)
         assertEquals(60L, (validated["totalFrames"] as JsonValue.Num).asLongOrNull())
@@ -166,12 +183,14 @@ class McpServerTest {
         assertTrue((estimate["estimatedBytes"] as JsonValue.Num).value > 0)
 
         val pin = "a".repeat(64)
-        val planned = structured(
-            server.toolCall(
-                4, "render_plan",
-                """{"scene":$scene,"binarySha256":"$pin","outputFileName":"reel.mp4"}""",
-            ),
-        )
+        val planned =
+            structured(
+                server.toolCall(
+                    4,
+                    "render_plan",
+                    """{"scene":$scene,"binarySha256":"$pin","outputFileName":"reel.mp4"}""",
+                ),
+            )
         val plan = planned["plan"] as JsonValue.Obj
         assertEquals(64, (plan["cacheKey"] as JsonValue.Str).value.length)
         assertEquals(60L, (plan["expectedFrames"] as JsonValue.Num).asLongOrNull())
@@ -182,9 +201,10 @@ class McpServerTest {
         assertTrue(html.contains("Hola"))
         assertEquals("/ws/input/composition.html", (generated["outputPath"] as JsonValue.Str).value)
 
-        val key = structured(
-            server.toolCall(6, "cache_key", """{"scene":$scene,"binarySha256":"$pin"}"""),
-        )
+        val key =
+            structured(
+                server.toolCall(6, "cache_key", """{"scene":$scene,"binarySha256":"$pin"}"""),
+            )
         assertEquals(
             (plan["cacheKey"] as JsonValue.Str).value,
             (key["cacheKey"] as JsonValue.Str).value,
@@ -195,8 +215,9 @@ class McpServerTest {
     fun `script tools check and run deterministically`() {
         val server = server()
         server.initialize()
-        val source = "function draw(){ clear('#000000'); " +
-            "for(let i=0;i<5;i++){ circle(100+i*50, 200, 20, '#FFC300'); } }"
+        val source =
+            "function draw(){ clear('#000000'); " +
+                "for(let i=0;i<5;i++){ circle(100+i*50, 200, 20, '#FFC300'); } }"
         val escaped = JsonWriter.quote(source)
         val checked = structured(server.toolCall(2, "script_check", """{"source":$escaped}"""))
         assertEquals(true, (checked["valid"] as JsonValue.Bool).value)
@@ -211,9 +232,10 @@ class McpServerTest {
             (second["fingerprintHash"] as JsonValue.Str).value,
         )
 
-        val broken = structured(
-            server.toolCall(5, "script_check", """{"source":"let x = ;"}"""),
-        )
+        val broken =
+            structured(
+                server.toolCall(5, "script_check", """{"source":"let x = ;"}"""),
+            )
         assertEquals(false, (broken["valid"] as JsonValue.Bool).value)
     }
 
@@ -224,15 +246,21 @@ class McpServerTest {
         structured(server.toolCall(2, "engine_info", "{}"))
         server.toolCall(3, "nope_tool", "{}")
         val audit = structured(server.toolCall(4, "audit_recent", """{"limit":10}"""))
-        val entries = (audit["entries"] as JsonValue.Arr).items
-            .map { it as JsonValue.Obj }
-        assertTrue(entries.any {
-            (it["tool"] as JsonValue.Str).value == "engine_info" &&
-                (it["outcome"] as JsonValue.Str).value == AuditOutcomes.OK
-        })
-        assertTrue(entries.any {
-            (it["outcome"] as JsonValue.Str).value == AuditOutcomes.UNKNOWN_TOOL
-        })
+        val entries =
+            (audit["entries"] as JsonValue.Arr)
+                .items
+                .map { it as JsonValue.Obj }
+        assertTrue(
+            entries.any {
+                (it["tool"] as JsonValue.Str).value == "engine_info" &&
+                    (it["outcome"] as JsonValue.Str).value == AuditOutcomes.OK
+            },
+        )
+        assertTrue(
+            entries.any {
+                (it["outcome"] as JsonValue.Str).value == AuditOutcomes.UNKNOWN_TOOL
+            },
+        )
     }
 
     @Test
@@ -270,8 +298,10 @@ class McpServerTest {
 
     @Test
     fun `rate limit rejects bursts`() {
-        val policy = McpPermissionPolicy.standard(workspaceRoot = "/ws")
-            .copy(maxCallsPerMinute = 2)
+        val policy =
+            McpPermissionPolicy
+                .standard(workspaceRoot = "/ws")
+                .copy(maxCallsPerMinute = 2)
         val server = server(policy)
         server.initialize()
         structured(server.toolCall(2, "engine_info", "{}"))

@@ -101,26 +101,43 @@ public class PreviewCoordinator(
     }
 
     /** Current metrics snapshot. */
-    public fun metrics(): PreviewMetrics = PreviewMetrics(
-        requests, servedFromRam, servedFromCas, rendered,
-        droppedStale, cancelled, failed, proxiesShown, exactStillsShown,
-    )
+    public fun metrics(): PreviewMetrics =
+        PreviewMetrics(
+            requests,
+            servedFromRam,
+            servedFromCas,
+            rendered,
+            droppedStale,
+            cancelled,
+            failed,
+            proxiesShown,
+            exactStillsShown,
+        )
 
     /**
      * Handles a scrub move to [frame]: opens a new generation (cancelling
      * older work), plans proxy/prefetch work and queues it. Returns the
      * generation number for this move.
      */
-    public fun onScrub(frame: Long, lastFrame: Long, nowNanos: Long): Long {
+    public fun onScrub(
+        frame: Long,
+        lastFrame: Long,
+        nowNanos: Long,
+    ): Long {
         velocity.onPosition(frame, nowNanos)
         val generation = gate.advance()
         inFlight.cancelOlderThan(generation)
         queue.purgeOlderThan(generation)
-        val plan = planner.planScrub(
-            compositionId, revision, frame, lastFrame, velocity,
-            cached = ramCache.keysByRecency().toSet(),
-            exactCached = exactCachedKeys(frame),
-        )
+        val plan =
+            planner.planScrub(
+                compositionId,
+                revision,
+                frame,
+                lastFrame,
+                velocity,
+                cached = ramCache.keysByRecency().toSet(),
+                exactCached = exactCachedKeys(frame),
+            )
         for (work in plan) {
             requests++
             queue.offer(PreviewRequest(work.key, work.quality, work.intent, generation))
@@ -133,7 +150,11 @@ public class PreviewCoordinator(
      * Opens a new generation and queues proxy-then-full or full directly,
      * per the cost model. Returns the generation.
      */
-    public fun onSettle(frame: Long, lastFrame: Long, nowNanos: Long): Long {
+    public fun onSettle(
+        frame: Long,
+        lastFrame: Long,
+        nowNanos: Long,
+    ): Long {
         val generation = gate.advance()
         inFlight.cancelOlderThan(generation)
         queue.purgeOlderThan(generation)
@@ -198,7 +219,10 @@ public class PreviewCoordinator(
      * publishing results that are still current. Returns how many queued
      * items were processed.
      */
-    public fun pump(nowNanos: Long, maxItems: Int = Int.MAX_VALUE): Int {
+    public fun pump(
+        nowNanos: Long,
+        maxItems: Int = Int.MAX_VALUE,
+    ): Int {
         var processed = 0
         while (processed < maxItems) {
             val request = queue.poll() ?: break
@@ -221,7 +245,10 @@ public class PreviewCoordinator(
         return out
     }
 
-    private fun process(request: PreviewRequest, nowNanos: Long) {
+    private fun process(
+        request: PreviewRequest,
+        nowNanos: Long,
+    ) {
         if (gate.isStale(request.generation)) {
             droppedStale++
             outcomes.add(PreviewOutcome.Superseded(request, gate.currentGeneration))
@@ -268,7 +295,11 @@ public class PreviewCoordinator(
         }
     }
 
-    private fun publish(request: PreviewRequest, frame: PreviewFrame, fromCache: Boolean) {
+    private fun publish(
+        request: PreviewRequest,
+        frame: PreviewFrame,
+        fromCache: Boolean,
+    ) {
         val isDisplayIntent = request.intent != PreviewIntent.PREFETCH
         if (isDisplayIntent) {
             if (!gate.tryPublish(request.generation)) {
@@ -294,7 +325,10 @@ public class PreviewCoordinator(
      * number. [pump] routes through [process]; this helper lets hosts that
      * render out-of-band offer the upgrade directly.
      */
-    public fun offerUpgrade(frame: PreviewFrame, generation: Long): Boolean {
+    public fun offerUpgrade(
+        frame: PreviewFrame,
+        generation: Long,
+    ): Boolean {
         if (!gate.isCurrent(generation)) {
             droppedStale++
             return false

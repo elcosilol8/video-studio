@@ -17,20 +17,25 @@ data class ToolAnnotations(
     val idempotentHint: Boolean,
     val openWorldHint: Boolean,
 ) {
-    fun toJson(): JsonObject = jObj(
-        "readOnlyHint" to jBool(readOnlyHint),
-        "destructiveHint" to jBool(destructiveHint),
-        "idempotentHint" to jBool(idempotentHint),
-        "openWorldHint" to jBool(openWorldHint),
-    )
+    fun toJson(): JsonObject =
+        jObj(
+            "readOnlyHint" to jBool(readOnlyHint),
+            "destructiveHint" to jBool(destructiveHint),
+            "idempotentHint" to jBool(idempotentHint),
+            "openWorldHint" to jBool(openWorldHint),
+        )
 
     companion object {
-        fun forRisk(tier: RiskTier, idempotent: Boolean): ToolAnnotations = ToolAnnotations(
-            readOnlyHint = tier == RiskTier.READ,
-            destructiveHint = tier == RiskTier.DESTRUCTIVE || tier == RiskTier.ADMIN,
-            idempotentHint = idempotent,
-            openWorldHint = tier == RiskTier.PUBLISH,
-        )
+        fun forRisk(
+            tier: RiskTier,
+            idempotent: Boolean,
+        ): ToolAnnotations =
+            ToolAnnotations(
+                readOnlyHint = tier == RiskTier.READ,
+                destructiveHint = tier == RiskTier.DESTRUCTIVE || tier == RiskTier.ADMIN,
+                idempotentHint = idempotent,
+                openWorldHint = tier == RiskTier.PUBLISH,
+            )
     }
 }
 
@@ -38,19 +43,28 @@ data class ToolAnnotations(
 sealed interface CostModel {
     /** Estimated cost units for these arguments; deterministic, no I/O. */
     fun estimate(args: JsonObject): Long
+
     fun describe(): String
 
-    data class Fixed(val units: Long) : CostModel {
+    data class Fixed(
+        val units: Long,
+    ) : CostModel {
         override fun estimate(args: JsonObject): Long = units
+
         override fun describe(): String = "$units units per call"
     }
 
     /** Base cost plus per-item cost of an array argument. */
-    data class PerItem(val base: Long, val perItem: Long, val arrayField: String) : CostModel {
+    data class PerItem(
+        val base: Long,
+        val perItem: Long,
+        val arrayField: String,
+    ) : CostModel {
         override fun estimate(args: JsonObject): Long {
             val count = args.arr(arrayField)?.items?.size ?: 0
             return base + perItem * count
         }
+
         override fun describe(): String = "$base + $perItem per item in '$arrayField'"
     }
 
@@ -69,22 +83,35 @@ sealed interface CostModel {
             val seconds = durationMs / 1_000.0
             return maxOf(1L, (megapixels * seconds * unitsPerMegapixelSecond).toLong())
         }
+
         override fun describe(): String = "$unitsPerMegapixelSecond units per megapixel-second"
     }
 
     /** Text-generation style cost proportional to input characters. */
-    data class PerCharacter(val base: Long, val unitsPerThousandChars: Long, val textField: String) : CostModel {
+    data class PerCharacter(
+        val base: Long,
+        val unitsPerThousandChars: Long,
+        val textField: String,
+    ) : CostModel {
         override fun estimate(args: JsonObject): Long {
             val chars = args.string(textField)?.length ?: 0
             return base + unitsPerThousandChars * ((chars + 999) / 1000)
         }
+
         override fun describe(): String = "$base + $unitsPerThousandChars per 1000 chars in '$textField'"
     }
 }
 
 /** Side-effect categories a dry-run plan can report. */
 enum class EffectKind {
-    CREATE, UPDATE, DELETE, ENQUEUE, PUBLISH, NOTIFY, CHARGE, READ
+    CREATE,
+    UPDATE,
+    DELETE,
+    ENQUEUE,
+    PUBLISH,
+    NOTIFY,
+    CHARGE,
+    READ,
 }
 
 data class PlannedEffect(
@@ -99,22 +126,26 @@ data class PlannedEffect(
     /** Operation that undoes this effect, when one exists. */
     val compensationTool: String? = null,
 ) {
-    fun toJson(): JsonObject = jObj(
-        "kind" to jStr(kind.name.lowercase()),
-        "resourceType" to jStr(resourceType),
-        "resourceId" to resourceId.toJson(),
-        "summary" to jStr(summary),
-        "reversible" to jBool(reversible),
-        "compensationTool" to compensationTool.toJson(),
-        "changes" to JsonArray(changes.map {
-            jObj(
-                "pointer" to jStr(it.pointer),
-                "kind" to jStr(it.kind.name.lowercase()),
-                "before" to (it.before ?: JsonNull),
-                "after" to (it.after ?: JsonNull),
-            )
-        }),
-    )
+    fun toJson(): JsonObject =
+        jObj(
+            "kind" to jStr(kind.name.lowercase()),
+            "resourceType" to jStr(resourceType),
+            "resourceId" to resourceId.toJson(),
+            "summary" to jStr(summary),
+            "reversible" to jBool(reversible),
+            "compensationTool" to compensationTool.toJson(),
+            "changes" to
+                JsonArray(
+                    changes.map {
+                        jObj(
+                            "pointer" to jStr(it.pointer),
+                            "kind" to jStr(it.kind.name.lowercase()),
+                            "before" to (it.before ?: JsonNull),
+                            "after" to (it.after ?: JsonNull),
+                        )
+                    },
+                ),
+        )
 }
 
 /**
@@ -170,42 +201,43 @@ data class OperationDescriptor(
     val needsApprovalByDefault: Boolean
         get() = riskTier == RiskTier.DESTRUCTIVE || riskTier == RiskTier.PUBLISH || riskTier == RiskTier.ADMIN
 
-    fun projectIdOf(args: JsonObject): String? =
-        projectIdField?.let { args.string(it) }
+    fun projectIdOf(args: JsonObject): String? = projectIdField?.let { args.string(it) }
 
     /** MCP tools/list entry. */
     fun toToolJson(): JsonObject {
-        val fields = linkedMapOf<String, JsonValue>(
-            "name" to jStr(name),
-            "title" to jStr(title),
-            "description" to jStr(description),
-            "inputSchema" to inputSchema.toJson(),
-            "annotations" to annotations.toJson(),
-        )
+        val fields =
+            linkedMapOf<String, JsonValue>(
+                "name" to jStr(name),
+                "title" to jStr(title),
+                "description" to jStr(description),
+                "inputSchema" to inputSchema.toJson(),
+                "annotations" to annotations.toJson(),
+            )
         outputSchema?.let { fields["outputSchema"] = it.toJson() }
-        fields["_meta"] = jObj(
-            "scope" to jStr(scope.toString()),
-            "riskTier" to jStr(riskTier.label),
-            "costModel" to jStr(costModel.describe()),
-            "supportsDryRun" to jBool(supportsDryRun),
-            "sinceVersion" to jStr(sinceVersion.toString()),
-            "deprecatedIn" to (deprecatedIn?.toString()).toJson(),
-            "replacedBy" to replacedBy.toJson(),
-            "tags" to tags.sorted().toJsonArray(),
-        )
+        fields["_meta"] =
+            jObj(
+                "scope" to jStr(scope.toString()),
+                "riskTier" to jStr(riskTier.label),
+                "costModel" to jStr(costModel.describe()),
+                "supportsDryRun" to jBool(supportsDryRun),
+                "sinceVersion" to jStr(sinceVersion.toString()),
+                "deprecatedIn" to (deprecatedIn?.toString()).toJson(),
+                "replacedBy" to replacedBy.toJson(),
+                "tags" to tags.sorted().toJsonArray(),
+            )
         return JsonObject(fields)
     }
 
-    fun validateArgs(args: JsonObject): ValidationResult =
-        SchemaValidator().validate(inputSchema, args)
+    fun validateArgs(args: JsonObject): ValidationResult = SchemaValidator().validate(inputSchema, args)
 
     /** Arguments with schema defaults materialized. */
-    fun effectiveArgs(args: JsonObject): JsonObject =
-        Defaults.apply(inputSchema, args) as JsonObject
+    fun effectiveArgs(args: JsonObject): JsonObject = Defaults.apply(inputSchema, args) as JsonObject
 }
 
 /** Registry of operations with lookup, filtering and integrity checks. */
-class OperationRegistry(operations: List<OperationDescriptor>) {
+class OperationRegistry(
+    operations: List<OperationDescriptor>,
+) {
     private val byName: Map<String, OperationDescriptor>
 
     init {
@@ -231,31 +263,44 @@ class OperationRegistry(operations: List<OperationDescriptor>) {
     }
 
     val size: Int get() = byName.size
+
     fun get(name: String): OperationDescriptor? = byName[name]
-    fun require(name: String): OperationDescriptor = byName[name]
-        ?: throw McpFailure(
-            ErrorKind.METHOD_NOT_FOUND, "unknown_tool",
-            "tool '$name' does not exist",
-            details = jObj("tool" to jStr(name), "suggestions" to suggestionsFor(name).toJsonArray()),
-            hint = "Call tools/list to see the available tools; do not invent tool names.",
-        )
+
+    fun require(name: String): OperationDescriptor =
+        byName[name]
+            ?: throw McpFailure(
+                ErrorKind.METHOD_NOT_FOUND,
+                "unknown_tool",
+                "tool '$name' does not exist",
+                details = jObj("tool" to jStr(name), "suggestions" to suggestionsFor(name).toJsonArray()),
+                hint = "Call tools/list to see the available tools; do not invent tool names.",
+            )
 
     fun all(): List<OperationDescriptor> = byName.values.sortedBy { it.name }
 
     fun byTag(tag: String): List<OperationDescriptor> = all().filter { tag in it.tags }
+
     fun byRiskTier(tier: RiskTier): List<OperationDescriptor> = all().filter { it.riskTier == tier }
+
     fun byScope(scope: Scope): List<OperationDescriptor> = all().filter { it.scope == scope }
+
     fun readOnly(): List<OperationDescriptor> = all().filter { it.isReadOnly }
+
     fun deprecated(): List<OperationDescriptor> = all().filter { it.deprecatedIn != null }
+
     fun namespaces(): Set<String> = all().map { it.name.substringBefore('.') }.toSortedSet()
 
     /** Operations available at [version] (introduced and not yet removed). */
-    fun availableAt(version: SemVer): List<OperationDescriptor> = all().filter {
-        it.sinceVersion <= version && (it.deprecatedIn == null || version < it.deprecatedIn)
-    }
+    fun availableAt(version: SemVer): List<OperationDescriptor> =
+        all().filter {
+            it.sinceVersion <= version && (it.deprecatedIn == null || version < it.deprecatedIn)
+        }
 
     /** Edit-distance suggestions for a mistyped tool name. */
-    fun suggestionsFor(name: String, max: Int = 3): List<String> =
+    fun suggestionsFor(
+        name: String,
+        max: Int = 3,
+    ): List<String> =
         byName.keys
             .map { it to levenshtein(name, it) }
             .filter { it.second <= maxOf(2, name.length / 3) }
@@ -289,20 +334,27 @@ class OperationRegistry(operations: List<OperationDescriptor>) {
         )
     }
 
-    private fun collectFormats(schema: Schema): Set<String> = when (schema) {
-        is StringSchema -> schema.format?.let { setOf(it) } ?: emptySet()
-        is ArraySchema -> collectFormats(schema.items)
-        is ObjectSchema -> schema.properties.values.flatMap { collectFormats(it) }.toSet()
-        is NullableSchema -> collectFormats(schema.inner)
-        is AllOfSchema -> schema.parts.flatMap { collectFormats(it) }.toSet()
-        is AnyOfSchema -> schema.parts.flatMap { collectFormats(it) }.toSet()
-        is OneOfSchema -> schema.parts.flatMap { collectFormats(it) }.toSet()
-        is NotSchema -> collectFormats(schema.inner)
-        else -> emptySet()
-    }
+    private fun collectFormats(schema: Schema): Set<String> =
+        when (schema) {
+            is StringSchema -> schema.format?.let { setOf(it) } ?: emptySet()
+            is ArraySchema -> collectFormats(schema.items)
+            is ObjectSchema ->
+                schema.properties.values
+                    .flatMap { collectFormats(it) }
+                    .toSet()
+            is NullableSchema -> collectFormats(schema.inner)
+            is AllOfSchema -> schema.parts.flatMap { collectFormats(it) }.toSet()
+            is AnyOfSchema -> schema.parts.flatMap { collectFormats(it) }.toSet()
+            is OneOfSchema -> schema.parts.flatMap { collectFormats(it) }.toSet()
+            is NotSchema -> collectFormats(schema.inner)
+            else -> emptySet()
+        }
 
     companion object {
-        fun levenshtein(a: String, b: String): Int {
+        fun levenshtein(
+            a: String,
+            b: String,
+        ): Int {
             if (a == b) return 0
             if (a.isEmpty()) return b.length
             if (b.isEmpty()) return a.length
@@ -314,7 +366,9 @@ class OperationRegistry(operations: List<OperationDescriptor>) {
                     val cost = if (a[i - 1] == b[j - 1]) 0 else 1
                     current[j] = minOf(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + cost)
                 }
-                val tmp = previous; previous = current; current = tmp
+                val tmp = previous
+                previous = current
+                current = tmp
             }
             return previous[b.length]
         }
@@ -328,12 +382,14 @@ data class RegistryReport(
     val problems: List<String>,
 ) {
     val isClean: Boolean get() = problems.isEmpty()
-    fun toJson(): JsonObject = jObj(
-        "operationCount" to jNum(operationCount),
-        "namespaces" to namespaces.toJsonArray(),
-        "byRiskTier" to JsonObject(byRiskTier.mapValues { jNum(it.value) }),
-        "problems" to problems.toJsonArray(),
-    )
+
+    fun toJson(): JsonObject =
+        jObj(
+            "operationCount" to jNum(operationCount),
+            "namespaces" to namespaces.toJsonArray(),
+            "byRiskTier" to JsonObject(byRiskTier.mapValues { jNum(it.value) }),
+            "problems" to problems.toJsonArray(),
+        )
 }
 
 /**
@@ -342,9 +398,17 @@ data class RegistryReport(
  * keeps working, or fails loudly with a version bump.
  */
 object SchemaCompatibility {
-    data class Change(val pointer: String, val description: String, val breaking: Boolean)
+    data class Change(
+        val pointer: String,
+        val description: String,
+        val breaking: Boolean,
+    )
 
-    fun diff(before: Schema, after: Schema, pointer: String = ""): List<Change> {
+    fun diff(
+        before: Schema,
+        after: Schema,
+        pointer: String = "",
+    ): List<Change> {
         if (before == after) return emptyList()
         val out = ArrayList<Change>()
         when {
@@ -428,7 +492,10 @@ object SchemaCompatibility {
         return out
     }
 
-    fun isBreaking(before: OperationDescriptor, after: OperationDescriptor): Boolean {
+    fun isBreaking(
+        before: OperationDescriptor,
+        after: OperationDescriptor,
+    ): Boolean {
         if (before.name != after.name) return true
         if (before.scope != after.scope) return true
         if (after.riskTier.level > before.riskTier.level) return true
@@ -436,9 +503,10 @@ object SchemaCompatibility {
     }
 
     /** Minimum version bump a catalog change requires. */
-    fun requiredBump(changes: List<Change>): String = when {
-        changes.any { it.breaking } -> "major"
-        changes.isNotEmpty() -> "minor"
-        else -> "patch"
-    }
+    fun requiredBump(changes: List<Change>): String =
+        when {
+            changes.any { it.breaking } -> "major"
+            changes.isNotEmpty() -> "minor"
+            else -> "patch"
+        }
 }

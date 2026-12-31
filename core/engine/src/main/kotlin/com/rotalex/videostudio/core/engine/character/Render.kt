@@ -22,28 +22,47 @@ class CharacterRenderer(
     private val boneColor: Int = 0xFFFFC300.toInt(),
     private val farColor: Int = 0xFF4CC9F0.toInt(),
 ) {
-    fun render(frame: CharacterFrame, roi: Roi): ImageBuffer {
+    fun render(
+        frame: CharacterFrame,
+        roi: Roi,
+    ): ImageBuffer {
         val px = IntArray(roi.w * roi.h) { background }
+
         fun toPx(p: Vec2): Pair<Int, Int> =
             (origin.x + p.x * scale - roi.x).roundToInt() to
                 (origin.y - p.y * scale - roi.y).roundToInt()
 
-        fun plot(x: Int, y: Int, color: Int, thickness: Int) {
-            for (dy in -thickness..thickness) for (dx in -thickness..thickness) {
-                val xx = x + dx; val yy = y + dy
-                if (xx in 0 until roi.w && yy in 0 until roi.h) px[yy * roi.w + xx] = color
+        fun plot(
+            x: Int,
+            y: Int,
+            color: Int,
+            thickness: Int,
+        ) {
+            for (dy in -thickness..thickness) {
+                for (dx in -thickness..thickness) {
+                    val xx = x + dx
+                    val yy = y + dy
+                    if (xx in 0 until roi.w && yy in 0 until roi.h) px[yy * roi.w + xx] = color
+                }
             }
         }
 
-        fun line(a: Vec2, b: Vec2, color: Int, thickness: Int) {
-            val (x0, y0) = toPx(a); val (x1, y1) = toPx(b)
+        fun line(
+            a: Vec2,
+            b: Vec2,
+            color: Int,
+            thickness: Int,
+        ) {
+            val (x0, y0) = toPx(a)
+            val (x1, y1) = toPx(b)
             val steps = maxOf(abs(x1 - x0), abs(y1 - y0), 1)
             for (i in 0..steps) {
                 val f = i.toDouble() / steps
                 plot(
                     (x0 + (x1 - x0) * f).roundToInt(),
                     (y0 + (y1 - y0) * f).roundToInt(),
-                    color, thickness,
+                    color,
+                    thickness,
                 )
             }
         }
@@ -59,13 +78,17 @@ class CharacterRenderer(
         frame.joints["head"]?.let { head ->
             val (cx, cy) = toPx(head.end)
             val r = (0.21 * scale).roundToInt().coerceAtLeast(3)
-            for (dy in -r..r) for (dx in -r..r) {
-                if (dx * dx + dy * dy <= r * r) plot(cx + dx, cy + dy, boneColor, 0)
+            for (dy in -r..r) {
+                for (dx in -r..r) {
+                    if (dx * dx + dy * dy <= r * r) plot(cx + dx, cy + dy, boneColor, 0)
+                }
             }
             val mouthW = (frame.mouth.wide * r * 0.9).roundToInt().coerceAtLeast(1)
             val mouthH = (frame.mouth.open * r * 0.55).roundToInt()
-            for (dy in -mouthH..mouthH) for (dx in -mouthW..mouthW) {
-                plot(cx + dx, cy + r / 3 + dy, background, 0)
+            for (dy in -mouthH..mouthH) {
+                for (dx in -mouthW..mouthW) {
+                    plot(cx + dx, cy + r / 3 + dy, background, 0)
+                }
             }
             // Ojo: se apaga con el parpadeo.
             if (frame.eyeOpen > 0.35) plot(cx + r / 3, cy - r / 4, background, 1)
@@ -92,14 +115,18 @@ fun characterNodeFn(
 }
 
 /** Pesos de keyforms faciales derivados de boca + expresión (para Mesh.deform). */
-fun faceKeyformWeights(mouth: MouthShape, expr: ExpressionParams): Map<String, Double> = mapOf(
-    "mouthOpen" to mouth.open,
-    "mouthWide" to mouth.wide,
-    "mouthRound" to mouth.round,
-    "jawOpen" to mouth.jaw,
-    "smile" to expr.mouthSmile.coerceAtLeast(0.0),
-    "frown" to (-expr.mouthSmile).coerceAtLeast(0.0),
-    "browRaise" to expr.browRaise,
-    "browFurrow" to expr.browFurrow,
-    "cheekRaise" to expr.cheekRaise,
-)
+fun faceKeyformWeights(
+    mouth: MouthShape,
+    expr: ExpressionParams,
+): Map<String, Double> =
+    mapOf(
+        "mouthOpen" to mouth.open,
+        "mouthWide" to mouth.wide,
+        "mouthRound" to mouth.round,
+        "jawOpen" to mouth.jaw,
+        "smile" to expr.mouthSmile.coerceAtLeast(0.0),
+        "frown" to (-expr.mouthSmile).coerceAtLeast(0.0),
+        "browRaise" to expr.browRaise,
+        "browFurrow" to expr.browFurrow,
+        "cheekRaise" to expr.cheekRaise,
+    )

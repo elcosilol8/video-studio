@@ -11,7 +11,10 @@ package com.rotalex.videostudio.core.engine.script
  */
 
 /** Source position, 1-based line and column. */
-public data class SourcePos(public val line: Int, public val column: Int) {
+public data class SourcePos(
+    public val line: Int,
+    public val column: Int,
+) {
     override fun toString(): String = "$line:$column"
 }
 
@@ -21,26 +24,66 @@ public class ScriptException(
     public val pos: SourcePos?,
     message: String,
 ) : RuntimeException(
-    buildString {
-        append("script ").append(phase).append(" error")
-        if (pos != null) append(" at ").append(pos)
-        append(": ").append(message)
-    },
-)
+        buildString {
+            append("script ").append(phase).append(" error")
+            if (pos != null) append(" at ").append(pos)
+            append(": ").append(message)
+        },
+    )
 
 /** Token kinds of the script language. */
 public enum class TokenKind {
-    NUMBER, STRING, IDENT,
-    LET, CONST, IF, ELSE, FOR, WHILE, FUNCTION, RETURN, BREAK, CONTINUE,
-    TRUE, FALSE, NULL,
-    PLUS, MINUS, STAR, SLASH, PERCENT,
-    EQ, NEQ, LT, LTE, GT, GTE,
-    AND, OR, NOT,
-    ASSIGN, PLUS_ASSIGN, MINUS_ASSIGN, STAR_ASSIGN, SLASH_ASSIGN, PERCENT_ASSIGN,
-    INC, DEC,
-    QUESTION, COLON, DOT, COMMA, SEMICOLON,
-    LPAREN, RPAREN, LBRACE, RBRACE, LBRACKET, RBRACKET,
-    ARROW, EOF,
+    NUMBER,
+    STRING,
+    IDENT,
+    LET,
+    CONST,
+    IF,
+    ELSE,
+    FOR,
+    WHILE,
+    FUNCTION,
+    RETURN,
+    BREAK,
+    CONTINUE,
+    TRUE,
+    FALSE,
+    NULL,
+    PLUS,
+    MINUS,
+    STAR,
+    SLASH,
+    PERCENT,
+    EQ,
+    NEQ,
+    LT,
+    LTE,
+    GT,
+    GTE,
+    AND,
+    OR,
+    NOT,
+    ASSIGN,
+    PLUS_ASSIGN,
+    MINUS_ASSIGN,
+    STAR_ASSIGN,
+    SLASH_ASSIGN,
+    PERCENT_ASSIGN,
+    INC,
+    DEC,
+    QUESTION,
+    COLON,
+    DOT,
+    COMMA,
+    SEMICOLON,
+    LPAREN,
+    RPAREN,
+    LBRACE,
+    RBRACE,
+    LBRACKET,
+    RBRACKET,
+    ARROW,
+    EOF,
 }
 
 /** One lexed token; [text] is the raw lexeme, [number]/[string] the decoded literal. */
@@ -74,7 +117,8 @@ public class ScriptLexer(
     public fun tokenize(source: String): List<Token> {
         if (source.length > maxSourceChars) {
             throw ScriptException(
-                "limit", SourcePos(1, 1),
+                "limit",
+                SourcePos(1, 1),
                 "source of ${source.length} chars exceeds limit $maxSourceChars",
             )
         }
@@ -90,16 +134,20 @@ public class ScriptLexer(
         }
     }
 
-    private inner class Cursor(private val source: String) {
+    private inner class Cursor(
+        private val source: String,
+    ) {
         private var index = 0
         private var line = 1
         private var lineStart = 0
 
         private fun pos(): SourcePos = SourcePos(line, index - lineStart + 1)
+
         private fun atEnd(): Boolean = index >= source.length
+
         private fun peek(): Char = if (atEnd()) '\u0000' else source[index]
-        private fun peekAt(offset: Int): Char =
-            if (index + offset >= source.length) '\u0000' else source[index + offset]
+
+        private fun peekAt(offset: Int): Char = if (index + offset >= source.length) '\u0000' else source[index + offset]
 
         private fun advance(): Char {
             val c = source[index++]
@@ -110,8 +158,10 @@ public class ScriptLexer(
             return c
         }
 
-        private fun fail(message: String, at: SourcePos = pos()): Nothing =
-            throw ScriptException("lex", at, message)
+        private fun fail(
+            message: String,
+            at: SourcePos = pos(),
+        ): Nothing = throw ScriptException("lex", at, message)
 
         fun next(): Token {
             skipWhitespaceAndComments()
@@ -136,11 +186,13 @@ public class ScriptLexer(
                     }
                     c == '/' && peekAt(1) == '*' -> {
                         val start = pos()
-                        advance(); advance()
+                        advance()
+                        advance()
                         var closed = false
                         while (!atEnd()) {
                             if (peek() == '*' && peekAt(1) == '/') {
-                                advance(); advance()
+                                advance()
+                                advance()
                                 closed = true
                                 break
                             }
@@ -156,13 +208,15 @@ public class ScriptLexer(
         private fun readNumber(start: SourcePos): Token {
             val begin = index
             if (peek() == '0' && (peekAt(1) == 'x' || peekAt(1) == 'X')) {
-                advance(); advance()
+                advance()
+                advance()
                 val hexStart = index
                 while (peek().isDigit() || peek() in 'a'..'f' || peek() in 'A'..'F') advance()
                 if (index == hexStart) fail("expected hex digits after 0x", start)
                 val text = source.substring(begin, index)
-                val value = text.substring(2).toLongOrNull(16)?.toDouble()
-                    ?: fail("hex literal out of range: $text", start)
+                val value =
+                    text.substring(2).toLongOrNull(16)?.toDouble()
+                        ?: fail("hex literal out of range: $text", start)
                 return Token(TokenKind.NUMBER, text, start, number = value)
             }
             while (peek().isDigit()) advance()
@@ -193,7 +247,8 @@ public class ScriptLexer(
                         val text = sb.toString()
                         if (text.length > maxStringChars) {
                             throw ScriptException(
-                                "limit", start,
+                                "limit",
+                                start,
                                 "string literal exceeds $maxStringChars chars",
                             )
                         }
@@ -206,7 +261,10 @@ public class ScriptLexer(
             }
         }
 
-        private fun readEscape(sb: StringBuilder, start: SourcePos) {
+        private fun readEscape(
+            sb: StringBuilder,
+            start: SourcePos,
+        ) {
             if (atEnd()) fail("unterminated escape sequence", start)
             when (val e = advance()) {
                 'n' -> sb.append('\n')
@@ -223,8 +281,9 @@ public class ScriptLexer(
                     var value = 0
                     repeat(4) {
                         if (atEnd()) fail("truncated \\u escape", start)
-                        val digit = advance().digitToIntOrNull(16)
-                            ?: fail("invalid hex digit in \\u escape", start)
+                        val digit =
+                            advance().digitToIntOrNull(16)
+                                ?: fail("invalid hex digit in \\u escape", start)
                         value = (value shl 4) or digit
                     }
                     sb.append(value.toChar())
@@ -245,7 +304,11 @@ public class ScriptLexer(
         private fun readPunctuation(start: SourcePos): Token {
             val three = source.substring(index, minOf(index + 3, source.length))
             val two = source.substring(index, minOf(index + 2, source.length))
-            fun take(kind: TokenKind, length: Int): Token {
+
+            fun take(
+                kind: TokenKind,
+                length: Int,
+            ): Token {
                 val text = source.substring(index, index + length)
                 repeat(length) { advance() }
                 return Token(kind, text, start)
@@ -267,56 +330,82 @@ public class ScriptLexer(
                 two == "++" -> take(TokenKind.INC, 2)
                 two == "--" -> take(TokenKind.DEC, 2)
                 two == "=>" -> take(TokenKind.ARROW, 2)
-                else -> when (val c = advance()) {
-                    '+' -> Token(TokenKind.PLUS, "+", start)
-                    '-' -> Token(TokenKind.MINUS, "-", start)
-                    '*' -> Token(TokenKind.STAR, "*", start)
-                    '/' -> Token(TokenKind.SLASH, "/", start)
-                    '%' -> Token(TokenKind.PERCENT, "%", start)
-                    '<' -> Token(TokenKind.LT, "<", start)
-                    '>' -> Token(TokenKind.GT, ">", start)
-                    '!' -> Token(TokenKind.NOT, "!", start)
-                    '=' -> Token(TokenKind.ASSIGN, "=", start)
-                    '?' -> Token(TokenKind.QUESTION, "?", start)
-                    ':' -> Token(TokenKind.COLON, ":", start)
-                    '.' -> Token(TokenKind.DOT, ".", start)
-                    ',' -> Token(TokenKind.COMMA, ",", start)
-                    ';' -> Token(TokenKind.SEMICOLON, ";", start)
-                    '(' -> Token(TokenKind.LPAREN, "(", start)
-                    ')' -> Token(TokenKind.RPAREN, ")", start)
-                    '{' -> Token(TokenKind.LBRACE, "{", start)
-                    '}' -> Token(TokenKind.RBRACE, "}", start)
-                    '[' -> Token(TokenKind.LBRACKET, "[", start)
-                    ']' -> Token(TokenKind.RBRACKET, "]", start)
-                    else -> fail("unexpected character '$c'", start)
-                }
+                else ->
+                    when (val c = advance()) {
+                        '+' -> Token(TokenKind.PLUS, "+", start)
+                        '-' -> Token(TokenKind.MINUS, "-", start)
+                        '*' -> Token(TokenKind.STAR, "*", start)
+                        '/' -> Token(TokenKind.SLASH, "/", start)
+                        '%' -> Token(TokenKind.PERCENT, "%", start)
+                        '<' -> Token(TokenKind.LT, "<", start)
+                        '>' -> Token(TokenKind.GT, ">", start)
+                        '!' -> Token(TokenKind.NOT, "!", start)
+                        '=' -> Token(TokenKind.ASSIGN, "=", start)
+                        '?' -> Token(TokenKind.QUESTION, "?", start)
+                        ':' -> Token(TokenKind.COLON, ":", start)
+                        '.' -> Token(TokenKind.DOT, ".", start)
+                        ',' -> Token(TokenKind.COMMA, ",", start)
+                        ';' -> Token(TokenKind.SEMICOLON, ";", start)
+                        '(' -> Token(TokenKind.LPAREN, "(", start)
+                        ')' -> Token(TokenKind.RPAREN, ")", start)
+                        '{' -> Token(TokenKind.LBRACE, "{", start)
+                        '}' -> Token(TokenKind.RBRACE, "}", start)
+                        '[' -> Token(TokenKind.LBRACKET, "[", start)
+                        ']' -> Token(TokenKind.RBRACKET, "]", start)
+                        else -> fail("unexpected character '$c'", start)
+                    }
             }
         }
     }
 
     public companion object {
-        private val KEYWORDS: Map<String, TokenKind> = mapOf(
-            "let" to TokenKind.LET,
-            "const" to TokenKind.CONST,
-            "if" to TokenKind.IF,
-            "else" to TokenKind.ELSE,
-            "for" to TokenKind.FOR,
-            "while" to TokenKind.WHILE,
-            "function" to TokenKind.FUNCTION,
-            "return" to TokenKind.RETURN,
-            "break" to TokenKind.BREAK,
-            "continue" to TokenKind.CONTINUE,
-            "true" to TokenKind.TRUE,
-            "false" to TokenKind.FALSE,
-            "null" to TokenKind.NULL,
-        )
+        private val KEYWORDS: Map<String, TokenKind> =
+            mapOf(
+                "let" to TokenKind.LET,
+                "const" to TokenKind.CONST,
+                "if" to TokenKind.IF,
+                "else" to TokenKind.ELSE,
+                "for" to TokenKind.FOR,
+                "while" to TokenKind.WHILE,
+                "function" to TokenKind.FUNCTION,
+                "return" to TokenKind.RETURN,
+                "break" to TokenKind.BREAK,
+                "continue" to TokenKind.CONTINUE,
+                "true" to TokenKind.TRUE,
+                "false" to TokenKind.FALSE,
+                "null" to TokenKind.NULL,
+            )
 
         /** Words that may never be used as identifiers (JS reserved words we reject loudly). */
-        public val RESERVED: Set<String> = setOf(
-            "var", "class", "new", "this", "typeof", "instanceof", "in", "of",
-            "switch", "case", "default", "try", "catch", "finally", "throw",
-            "async", "await", "yield", "delete", "void", "do", "extends",
-            "super", "import", "export", "eval", "arguments",
-        )
+        public val RESERVED: Set<String> =
+            setOf(
+                "var",
+                "class",
+                "new",
+                "this",
+                "typeof",
+                "instanceof",
+                "in",
+                "of",
+                "switch",
+                "case",
+                "default",
+                "try",
+                "catch",
+                "finally",
+                "throw",
+                "async",
+                "await",
+                "yield",
+                "delete",
+                "void",
+                "do",
+                "extends",
+                "super",
+                "import",
+                "export",
+                "eval",
+                "arguments",
+            )
     }
 }

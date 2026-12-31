@@ -17,10 +17,15 @@ import kotlin.math.sqrt
  * mathematics reimplemented, no dependency) so cards never parse strings.
  */
 
-data class Datum(val label: String, val value: Double, val color: Rgba? = null)
+data class Datum(
+    val label: String,
+    val value: Double,
+    val color: Rgba? = null,
+)
 
 sealed interface Scale {
     fun map(v: Double): Double
+
     fun invert(y: Double): Double
 }
 
@@ -40,8 +45,9 @@ class LinearScale(
             out
         }
     }
-    override fun invert(y: Double): Double =
-        lerp(domainMin, domainMax, inverseLerp(rangeMin, rangeMax, y))
+
+    override fun invert(y: Double): Double = lerp(domainMin, domainMax, inverseLerp(rangeMin, rangeMax, y))
+
     fun ticks(count: Int = 5): List<Double> = niceTicks(domainMin, domainMax, count)
 }
 
@@ -51,15 +57,20 @@ class LogScale(
     val rangeMin: Double,
     val rangeMax: Double,
 ) : Scale {
-    init { require(domainMin > 0.0 && domainMax > domainMin) { "log domain" } }
+    init {
+        require(domainMin > 0.0 && domainMax > domainMin) { "log domain" }
+    }
+
     override fun map(v: Double): Double {
         val f = inverseLerp(log10(domainMin), log10(domainMax), log10(max(v, 1e-12)))
         return lerp(rangeMin, rangeMax, f)
     }
+
     override fun invert(y: Double): Double {
         val f = inverseLerp(rangeMin, rangeMax, y)
         return 10.0.pow(lerp(log10(domainMin), log10(domainMax), f))
     }
+
     fun decadeTicks(): List<Double> {
         val out = ArrayList<Double>()
         var p = floor(log10(domainMin)).toInt()
@@ -82,6 +93,7 @@ class SqrtScale(
         val f = inverseLerp(sqrt(max(0.0, domainMin)), sqrt(max(0.0, domainMax)), sqrt(max(0.0, v)))
         return lerp(rangeMin, rangeMax, f)
     }
+
     override fun invert(y: Double): Double {
         val f = inverseLerp(rangeMin, rangeMax, y)
         val s = lerp(sqrt(max(0.0, domainMin)), sqrt(max(0.0, domainMax)), f)
@@ -105,14 +117,19 @@ class BandScale(
                 max(1.0, n - paddingInner + 2.0 * paddingOuter)
         }
     val bandwidth: Double get() = step * (1.0 - paddingInner)
-    fun start(index: Int): Double =
-        rangeMin + step * (paddingOuter + index)
+
+    fun start(index: Int): Double = rangeMin + step * (paddingOuter + index)
+
     fun center(index: Int): Double = start(index) + bandwidth / 2.0
+
     fun indexOf(category: String): Int = categories.indexOf(category)
 }
 
 /** Fritsch-Carlson monotone cubic interpolation (no overshoot on data). */
-class MonotoneCubic(xs: List<Double>, ys: List<Double>) {
+class MonotoneCubic(
+    xs: List<Double>,
+    ys: List<Double>,
+) {
     private val x: DoubleArray
     private val y: DoubleArray
     private val m: DoubleArray // tangents
@@ -176,16 +193,24 @@ data class ChartStyle(
     val axisColor: Rgba = Rgba(1.0, 1.0, 1.0, 0.35),
     val gridColor: Rgba = Rgba(1.0, 1.0, 1.0, 0.10),
     val labelColor: Rgba = Rgba(1.0, 1.0, 1.0, 0.85),
-    val palette: List<Rgba> = listOf(
-        Rgba.fromHex("#4CC9F0"), Rgba.fromHex("#FFC300"), Rgba.fromHex("#F72585"),
-        Rgba.fromHex("#4361EE"), Rgba.fromHex("#06D6A0"), Rgba.fromHex("#FF5714"),
-        Rgba.fromHex("#B388FF"), Rgba.fromHex("#80ED99"),
-    ),
+    val palette: List<Rgba> =
+        listOf(
+            Rgba.fromHex("#4CC9F0"),
+            Rgba.fromHex("#FFC300"),
+            Rgba.fromHex("#F72585"),
+            Rgba.fromHex("#4361EE"),
+            Rgba.fromHex("#06D6A0"),
+            Rgba.fromHex("#FF5714"),
+            Rgba.fromHex("#B388FF"),
+            Rgba.fromHex("#80ED99"),
+        ),
     val labelSize: Double = 13.0,
     val valueSize: Double = 15.0,
 ) {
-    fun colorFor(index: Int, datum: Datum? = null): Rgba =
-        datum?.color ?: palette[((index % palette.size) + palette.size) % palette.size]
+    fun colorFor(
+        index: Int,
+        datum: Datum? = null,
+    ): Rgba = datum?.color ?: palette[((index % palette.size) + palette.size) % palette.size]
 }
 
 /** Idea 16a: staggered growing bars (vertical or horizontal). */
@@ -219,19 +244,20 @@ class BarChartEngine(
         return data.mapIndexed { i, d ->
             val local = windowProgress(t, i * staggerSeconds, growSeconds)
             val eased = Easing.OUT_CUBIC.apply(local)
-            val rect = if (!horizontal) {
-                val band = BandScale(data.map { it.label }, plot.left, plot.right)
-                val animated = if (baselineZero) d.value * eased else lo + (d.value - lo) * eased
-                val valueY = plot.bottom - (animated - lo) / span * plot.height
-                val zeroY = plot.bottom - (0.0 - lo) / span * plot.height
-                Rect2(band.start(i), min(valueY, zeroY), band.bandwidth, abs(zeroY - valueY))
-            } else {
-                val band = BandScale(data.map { it.label }, plot.top, plot.bottom)
-                val animated = if (baselineZero) d.value * eased else lo + (d.value - lo) * eased
-                val valueX = plot.left + (animated - lo) / span * plot.width
-                val zeroX = plot.left + (0.0 - lo) / span * plot.width
-                Rect2(min(valueX, zeroX), band.start(i), abs(valueX - zeroX), band.bandwidth)
-            }
+            val rect =
+                if (!horizontal) {
+                    val band = BandScale(data.map { it.label }, plot.left, plot.right)
+                    val animated = if (baselineZero) d.value * eased else lo + (d.value - lo) * eased
+                    val valueY = plot.bottom - (animated - lo) / span * plot.height
+                    val zeroY = plot.bottom - (0.0 - lo) / span * plot.height
+                    Rect2(band.start(i), min(valueY, zeroY), band.bandwidth, abs(zeroY - valueY))
+                } else {
+                    val band = BandScale(data.map { it.label }, plot.top, plot.bottom)
+                    val animated = if (baselineZero) d.value * eased else lo + (d.value - lo) * eased
+                    val valueX = plot.left + (animated - lo) / span * plot.width
+                    val zeroX = plot.left + (0.0 - lo) / span * plot.width
+                    Rect2(min(valueX, zeroX), band.start(i), abs(valueX - zeroX), band.bandwidth)
+                }
             Bar(d, i, rect, eased, d.value * eased, style.colorFor(i, d))
         }
     }
@@ -247,15 +273,19 @@ class BarChartEngine(
                 val y = plot.bottom - f * plot.height
                 b.line(Vec2(plot.left, y), Vec2(plot.right, y), Paint(style.gridColor, 1.0, false))
                 b.text(
-                    formatCompact(tick), Vec2(plot.left - 34.0, y + 4.0),
-                    style.labelSize * 0.85, Paint(style.labelColor),
+                    formatCompact(tick),
+                    Vec2(plot.left - 34.0, y + 4.0),
+                    style.labelSize * 0.85,
+                    Paint(style.labelColor),
                 )
             } else {
                 val x = plot.left + f * plot.width
                 b.line(Vec2(x, plot.top), Vec2(x, plot.bottom), Paint(style.gridColor, 1.0, false))
                 b.text(
-                    formatCompact(tick), Vec2(x - 10.0, plot.bottom + 16.0),
-                    style.labelSize * 0.85, Paint(style.labelColor),
+                    formatCompact(tick),
+                    Vec2(x - 10.0, plot.bottom + 16.0),
+                    style.labelSize * 0.85,
+                    Paint(style.labelColor),
                 )
             }
         }
@@ -268,26 +298,39 @@ class BarChartEngine(
                 if (!horizontal) {
                     b.text(
                         text,
-                        Vec2(bar.rect.center.x - text.length * style.valueSize * 0.30,
-                            bar.rect.top - 6.0),
-                        style.valueSize, Paint(style.labelColor), bold = true,
+                        Vec2(
+                            bar.rect.center.x - text.length * style.valueSize * 0.30,
+                            bar.rect.top - 6.0,
+                        ),
+                        style.valueSize,
+                        Paint(style.labelColor),
+                        bold = true,
                     )
                     b.text(
                         bar.datum.label,
-                        Vec2(bar.rect.center.x - bar.datum.label.length * style.labelSize * 0.28,
-                            plot.bottom + 18.0),
-                        style.labelSize, Paint(style.labelColor),
+                        Vec2(
+                            bar.rect.center.x - bar.datum.label.length * style.labelSize * 0.28,
+                            plot.bottom + 18.0,
+                        ),
+                        style.labelSize,
+                        Paint(style.labelColor),
                     )
                 } else {
                     b.text(
-                        text, Vec2(bar.rect.right + 6.0, bar.rect.center.y + 5.0),
-                        style.valueSize, Paint(style.labelColor), bold = true,
+                        text,
+                        Vec2(bar.rect.right + 6.0, bar.rect.center.y + 5.0),
+                        style.valueSize,
+                        Paint(style.labelColor),
+                        bold = true,
                     )
                     b.text(
                         bar.datum.label,
-                        Vec2(plot.left - bar.datum.label.length * style.labelSize * 0.56 - 8.0,
-                            bar.rect.center.y + 5.0),
-                        style.labelSize, Paint(style.labelColor),
+                        Vec2(
+                            plot.left - bar.datum.label.length * style.labelSize * 0.56 - 8.0,
+                            bar.rect.center.y + 5.0,
+                        ),
+                        style.labelSize,
+                        Paint(style.labelColor),
                     )
                 }
             }
@@ -303,7 +346,12 @@ class StackedBarEngine(
     private val plot: Rect2,
     private val style: ChartStyle = ChartStyle(),
 ) {
-    data class Segment(val category: Int, val segment: Int, val rect: Rect2, val value: Double)
+    data class Segment(
+        val category: Int,
+        val segment: Int,
+        val rect: Rect2,
+        val value: Double,
+    )
 
     fun segmentsAt(t: Double): List<Segment> {
         if (series.isEmpty()) return emptyList()
@@ -320,7 +368,8 @@ class StackedBarEngine(
                 val yBottom = plot.bottom - acc / maxTotal * plot.height
                 out.add(
                     Segment(
-                        ci, si,
+                        ci,
+                        si,
                         Rect2(band.start(ci), yBottom - h, band.bandwidth, h),
                         v * eased,
                     ),
@@ -357,7 +406,10 @@ class LineChartEngine(
     private val drawSeconds: Double = 1.2,
     private val smooth: Boolean = true,
 ) {
-    init { require(points.size >= 2) { "line needs 2+ points" } }
+    init {
+        require(points.size >= 2) { "line needs 2+ points" }
+    }
+
     private val xMin = points.minOf { it.first }
     private val xMax = points.maxOf { it.first }
     private val yMinRaw = points.minOf { it.second }
@@ -365,24 +417,28 @@ class LineChartEngine(
     private val yPad = max(1e-9, (yMaxRaw - yMinRaw) * 0.12)
     val yMin: Double = yMinRaw - yPad
     val yMax: Double = yMaxRaw + yPad
-    private val curve = if (smooth) {
-        MonotoneCubic(points.map { it.first }, points.map { it.second })
-    } else {
-        null
-    }
+    private val curve =
+        if (smooth) {
+            MonotoneCubic(points.map { it.first }, points.map { it.second })
+        } else {
+            null
+        }
 
-    fun toScreen(x: Double, y: Double): Vec2 = Vec2(
-        plot.left + inverseLerp(xMin, xMax, x) * plot.width,
-        plot.bottom - inverseLerp(yMin, yMax, y) * plot.height,
-    )
+    fun toScreen(
+        x: Double,
+        y: Double,
+    ): Vec2 =
+        Vec2(
+            plot.left + inverseLerp(xMin, xMax, x) * plot.width,
+            plot.bottom - inverseLerp(yMin, yMax, y) * plot.height,
+        )
 
-    fun curvePoints(samples: Int = 120): List<Vec2> {
-        return if (curve != null) {
+    fun curvePoints(samples: Int = 120): List<Vec2> =
+        if (curve != null) {
             curve.sample(samples).map { (x, y) -> toScreen(x, y) }
         } else {
             points.map { (x, y) -> toScreen(x, y) }
         }
-    }
 
     fun visiblePointsAt(t: Double): List<Vec2> {
         val progress = Easing.IN_OUT_CUBIC.apply(windowProgress(t, 0.0, drawSeconds))
@@ -397,17 +453,21 @@ class LineChartEngine(
             val y = toScreen(xMin, tick).y
             b.line(Vec2(plot.left, y), Vec2(plot.right, y), Paint(style.gridColor, 1.0, false))
             b.text(
-                formatCompact(tick), Vec2(plot.left - 36.0, y + 4.0),
-                style.labelSize * 0.85, Paint(style.labelColor),
+                formatCompact(tick),
+                Vec2(plot.left - 36.0, y + 4.0),
+                style.labelSize * 0.85,
+                Paint(style.labelColor),
             )
         }
         val visible = visiblePointsAt(t)
         val color = style.colorFor(0)
         if (area && visible.size >= 2) {
-            val areaPoly = visible + listOf(
-                Vec2(visible.last().x, plot.bottom),
-                Vec2(visible.first().x, plot.bottom),
-            )
+            val areaPoly =
+                visible +
+                    listOf(
+                        Vec2(visible.last().x, plot.bottom),
+                        Vec2(visible.first().x, plot.bottom),
+                    )
             b.polygon(areaPoly, Paint(color.scaleAlpha(0.22)))
         }
         b.polyline(visible, Paint(color, strokeWidth = 3.0, filled = false))
@@ -422,8 +482,11 @@ class LineChartEngine(
                 b.circle(p, 2.0 * pop, Paint(Rgba.WHITE))
                 if (i == points.size - 1 && progress >= 1.0) {
                     b.text(
-                        formatCompact(y), Vec2(p.x - 12.0, p.y - 12.0),
-                        style.valueSize, Paint(style.labelColor), bold = true,
+                        formatCompact(y),
+                        Vec2(p.x - 12.0, p.y - 12.0),
+                        style.valueSize,
+                        Paint(style.labelColor),
+                        bold = true,
                     )
                 }
             }
@@ -444,30 +507,36 @@ class MultiLineEngine(
     fun frameAt(t: Double): MotionFrame {
         val b = FrameBuilder()
         series.forEachIndexed { i, (label, pts) ->
-            val engine = LineChartEngine(
-                pts, plot,
-                style.copy(palette = listOf(style.colorFor(i))),
-                area = false,
-            )
+            val engine =
+                LineChartEngine(
+                    pts,
+                    plot,
+                    style.copy(palette = listOf(style.colorFor(i))),
+                    area = false,
+                )
             val local = max(0.0, t - i * 0.25)
             val frame = engine.frameAt(local)
             // Skip grid/labels of later series to avoid overdrawing axes.
-            val cmds = if (i == 0) {
-                frame.commands
-            } else {
-                frame.commands.filter {
-                    it is DrawCommand.Polyline || it is DrawCommand.Circle
+            val cmds =
+                if (i == 0) {
+                    frame.commands
+                } else {
+                    frame.commands.filter {
+                        it is DrawCommand.Polyline || it is DrawCommand.Circle
+                    }
                 }
-            }
             b.addAll(cmds)
             val legendX = plot.left + i * 96.0
             b.line(
-                Vec2(legendX, plot.bottom + 20.0), Vec2(legendX + 22.0, plot.bottom + 20.0),
+                Vec2(legendX, plot.bottom + 20.0),
+                Vec2(legendX + 22.0, plot.bottom + 20.0),
                 Paint(style.colorFor(i), strokeWidth = 3.0, filled = false),
             )
             b.text(
-                label, Vec2(legendX + 27.0, plot.bottom + 25.0),
-                style.labelSize, Paint(style.labelColor),
+                label,
+                Vec2(legendX + 27.0, plot.bottom + 25.0),
+                style.labelSize,
+                Paint(style.labelColor),
             )
         }
         return b.build(t, "multi-line")
@@ -508,16 +577,21 @@ class DonutEngine(
     }
 
     /** Annular sector polygon for one slice. */
-    fun slicePolygon(slice: Slice, samples: Int = 40): List<Vec2> {
+    fun slicePolygon(
+        slice: Slice,
+        samples: Int = 40,
+    ): List<Vec2> {
         if (slice.sweepAngle <= 0.0) return emptyList()
-        val outer = (0..samples).map { i ->
-            val a = slice.startAngle + slice.sweepAngle * i / samples
-            center + Vec2.fromPolar(a, radius)
-        }
-        val inner = (samples downTo 0).map { i ->
-            val a = slice.startAngle + slice.sweepAngle * i / samples
-            center + Vec2.fromPolar(a, radius - thickness)
-        }
+        val outer =
+            (0..samples).map { i ->
+                val a = slice.startAngle + slice.sweepAngle * i / samples
+                center + Vec2.fromPolar(a, radius)
+            }
+        val inner =
+            (samples downTo 0).map { i ->
+                val a = slice.startAngle + slice.sweepAngle * i / samples
+                center + Vec2.fromPolar(a, radius - thickness)
+            }
         return outer + inner
     }
 
@@ -525,7 +599,8 @@ class DonutEngine(
         val b = FrameBuilder()
         // Track ring.
         b.circle(
-            center, radius - thickness / 2.0,
+            center,
+            radius - thickness / 2.0,
             Paint(style.gridColor, strokeWidth = thickness, filled = false),
         )
         for (slice in slicesAt(t)) {
@@ -536,8 +611,11 @@ class DonutEngine(
             val alpha = clamp01((t - 0.5 - slice.index * 0.08) / 0.3)
             if (alpha > 0.0) {
                 b.text(
-                    pct, labelPos - Vec2(pct.length * 4.5, 0.0),
-                    style.valueSize, Paint(style.labelColor.scaleAlpha(alpha)), bold = true,
+                    pct,
+                    labelPos - Vec2(pct.length * 4.5, 0.0),
+                    style.valueSize,
+                    Paint(style.labelColor.scaleAlpha(alpha)),
+                    bold = true,
                 )
             }
         }
@@ -546,7 +624,9 @@ class DonutEngine(
         b.text(
             totalText,
             center - Vec2(totalText.length * 9.0, -6.0),
-            30.0, Paint(style.labelColor), bold = true,
+            30.0,
+            Paint(style.labelColor),
+            bold = true,
         )
         return b.build(t, "donut")
     }
@@ -565,12 +645,18 @@ class RadarEngine(
         require(series.all { it.second.size == axes.size }) { "series size = axes" }
     }
 
-    fun axisPoint(index: Int, fraction: Double): Vec2 {
+    fun axisPoint(
+        index: Int,
+        fraction: Double,
+    ): Vec2 {
         val angle = -PI / 2.0 + index * TAU / axes.size
         return center + Vec2.fromPolar(angle, radius * clamp01(fraction))
     }
 
-    fun seriesPolygon(seriesIndex: Int, t: Double): List<Vec2> {
+    fun seriesPolygon(
+        seriesIndex: Int,
+        t: Double,
+    ): List<Vec2> {
         val values = series[seriesIndex].second
         return values.mapIndexed { i, v ->
             val local = t - seriesIndex * 0.18 - i * 0.03
@@ -589,8 +675,10 @@ class RadarEngine(
             b.line(center, axisPoint(i, 1.0), Paint(style.axisColor, 1.0, false))
             val lp = axisPoint(i, 1.14)
             b.text(
-                label, lp - Vec2(label.length * 3.6, -4.0),
-                style.labelSize, Paint(style.labelColor),
+                label,
+                lp - Vec2(label.length * 3.6, -4.0),
+                style.labelSize,
+                Paint(style.labelColor),
             )
         }
         series.forEachIndexed { si, _ ->
@@ -616,30 +704,42 @@ class GaugeEngine(
     private val zones: List<Pair<Double, Rgba>> = emptyList(), // upper bound -> color
     private val unit: String = "",
 ) {
-    init { require(maxValue > minValue) { "gauge range" } }
+    init {
+        require(maxValue > minValue) { "gauge range" }
+    }
 
-    fun angleFor(value: Double): Double =
-        startAngle + sweepAngle * clamp01(inverseLerp(minValue, maxValue, value))
+    fun angleFor(value: Double): Double = startAngle + sweepAngle * clamp01(inverseLerp(minValue, maxValue, value))
 
     /** Needle value with spring from min to [target] starting at t=0. */
-    fun needleValueAt(t: Double, target: Double): Double =
-        SpringSpec(90.0, 0.55).valueAt(max(0.0, t), minValue, target)
+    fun needleValueAt(
+        t: Double,
+        target: Double,
+    ): Double = SpringSpec(90.0, 0.55).valueAt(max(0.0, t), minValue, target)
 
-    fun frameAt(t: Double, target: Double): MotionFrame {
+    fun frameAt(
+        t: Double,
+        target: Double,
+    ): MotionFrame {
         val b = FrameBuilder()
         val needle = needleValueAt(t, target)
         // Zone arcs (or single track).
         if (zones.isEmpty()) {
             b.add(
                 DrawCommand.Arc(
-                    center, radius, startAngle, sweepAngle,
+                    center,
+                    radius,
+                    startAngle,
+                    sweepAngle,
                     Paint(style.gridColor, strokeWidth = 16.0, filled = false),
                 ),
             )
             val frac = clamp01(inverseLerp(minValue, maxValue, needle))
             b.add(
                 DrawCommand.Arc(
-                    center, radius, startAngle, sweepAngle * frac,
+                    center,
+                    radius,
+                    startAngle,
+                    sweepAngle * frac,
                     Paint(style.colorFor(0), strokeWidth = 16.0, filled = false),
                 ),
             )
@@ -650,7 +750,10 @@ class GaugeEngine(
                 val a1 = angleFor(min(upper, maxValue))
                 b.add(
                     DrawCommand.Arc(
-                        center, radius, a0, max(0.0, a1 - a0),
+                        center,
+                        radius,
+                        a0,
+                        max(0.0, a1 - a0),
                         Paint(color.scaleAlpha(0.75), strokeWidth = 16.0, filled = false),
                     ),
                 )
@@ -666,8 +769,10 @@ class GaugeEngine(
             val lp = center + Vec2.fromPolar(a, radius - 44.0)
             val label = formatCompact(tick)
             b.text(
-                label, lp - Vec2(label.length * 3.4, -4.0),
-                style.labelSize * 0.9, Paint(style.labelColor),
+                label,
+                lp - Vec2(label.length * 3.4, -4.0),
+                style.labelSize * 0.9,
+                Paint(style.labelColor),
             )
         }
         // Needle with counterweight tail.
@@ -681,7 +786,9 @@ class GaugeEngine(
         b.text(
             valueText,
             center + Vec2(-valueText.length * 8.0, radius * 0.52),
-            28.0, Paint(style.labelColor), bold = true,
+            28.0,
+            Paint(style.labelColor),
+            bold = true,
         )
         return b.build(t, "gauge")
     }
@@ -693,18 +800,27 @@ class PolarClockEngine(
     private val radius: Double,
     private val style: ChartStyle = ChartStyle(),
 ) {
-    fun frameAt(hours: Double, minutes: Double, seconds: Double, t: Double): MotionFrame {
+    fun frameAt(
+        hours: Double,
+        minutes: Double,
+        seconds: Double,
+        t: Double,
+    ): MotionFrame {
         val b = FrameBuilder()
-        val rings = listOf(
-            Triple(wrap01(hours / 12.0), radius, style.colorFor(0)),
-            Triple(wrap01(minutes / 60.0), radius - 22.0, style.colorFor(1)),
-            Triple(wrap01(seconds / 60.0), radius - 44.0, style.colorFor(2)),
-        )
+        val rings =
+            listOf(
+                Triple(wrap01(hours / 12.0), radius, style.colorFor(0)),
+                Triple(wrap01(minutes / 60.0), radius - 22.0, style.colorFor(1)),
+                Triple(wrap01(seconds / 60.0), radius - 44.0, style.colorFor(2)),
+            )
         for ((frac, r, color) in rings) {
             b.circle(center, r, Paint(style.gridColor, strokeWidth = 13.0, filled = false))
             b.add(
                 DrawCommand.Arc(
-                    center, r, -PI / 2.0, frac * TAU,
+                    center,
+                    r,
+                    -PI / 2.0,
+                    frac * TAU,
                     Paint(color, strokeWidth = 13.0, filled = false),
                 ),
             )
@@ -740,29 +856,51 @@ object DrawOn {
         return out
     }
 
-    fun check(center: Vec2, size: Double, phase: Double, color: Rgba): List<DrawCommand> {
-        val pts = listOf(
-            center + Vec2(-size * 0.5, 0.0),
-            center + Vec2(-size * 0.14, size * 0.38),
-            center + Vec2(size * 0.55, -size * 0.42),
-        )
+    fun check(
+        center: Vec2,
+        size: Double,
+        phase: Double,
+        color: Rgba,
+    ): List<DrawCommand> {
+        val pts =
+            listOf(
+                center + Vec2(-size * 0.5, 0.0),
+                center + Vec2(-size * 0.14, size * 0.38),
+                center + Vec2(size * 0.55, -size * 0.42),
+            )
         return stroke(pts, phase, color, width = size * 0.11)
     }
 
-    fun cross(center: Vec2, size: Double, phase: Double, color: Rgba): List<DrawCommand> {
-        val first = stroke(
-            listOf(center + Vec2(-size / 2, -size / 2), center + Vec2(size / 2, size / 2)),
-            windowProgress(phase, 0.0, 0.55), color, width = size * 0.11,
-        )
-        val second = stroke(
-            listOf(center + Vec2(size / 2, -size / 2), center + Vec2(-size / 2, size / 2)),
-            windowProgress(phase, 0.45, 0.55), color, width = size * 0.11,
-        )
+    fun cross(
+        center: Vec2,
+        size: Double,
+        phase: Double,
+        color: Rgba,
+    ): List<DrawCommand> {
+        val first =
+            stroke(
+                listOf(center + Vec2(-size / 2, -size / 2), center + Vec2(size / 2, size / 2)),
+                windowProgress(phase, 0.0, 0.55),
+                color,
+                width = size * 0.11,
+            )
+        val second =
+            stroke(
+                listOf(center + Vec2(size / 2, -size / 2), center + Vec2(-size / 2, size / 2)),
+                windowProgress(phase, 0.45, 0.55),
+                color,
+                width = size * 0.11,
+            )
         return first + second
     }
 
-    fun arrow(from: Vec2, to: Vec2, phase: Double, color: Rgba, curve: Double = 0.0):
-        List<DrawCommand> {
+    fun arrow(
+        from: Vec2,
+        to: Vec2,
+        phase: Double,
+        color: Rgba,
+        curve: Double = 0.0,
+    ): List<DrawCommand> {
         val mid = from.lerpTo(to, 0.5) + (to - from).perpendicular().normalized() * curve
         val shaft = CubicBezier(from, from.lerpTo(mid, 0.6), to.lerpTo(mid, 0.6), to)
         val pts = shaft.sampleByArcLength(48)
@@ -791,11 +929,12 @@ object DrawOn {
         val rx = box.width / 2.0 + 10.0
         val ry = box.height / 2.0 + 8.0
         val noise = Noise2D(seed)
-        val pts = (0..72).map { i ->
-            val a = -PI / 2.0 + i / 72.0 * TAU * 1.04
-            val wobble = 1.0 + noise.value(cos(a) * 1.7, sin(a) * 1.7) * 0.035
-            center + Vec2(cos(a) * rx * wobble, sin(a) * ry * wobble)
-        }
+        val pts =
+            (0..72).map { i ->
+                val a = -PI / 2.0 + i / 72.0 * TAU * 1.04
+                val wobble = 1.0 + noise.value(cos(a) * 1.7, sin(a) * 1.7) * 0.035
+                center + Vec2(cos(a) * rx * wobble, sin(a) * ry * wobble)
+            }
         return stroke(pts, phase, color, width = 3.2)
     }
 
@@ -850,6 +989,7 @@ class RaceEngine(
         require(snapshots.size >= 2) { "race needs 2+ snapshots" }
         require(secondsPerSnapshot > 0.0) { "secondsPerSnapshot > 0" }
     }
+
     private val names: List<String> = snapshots.flatMap { it.keys }.distinct()
     val totalDuration: Double get() = (snapshots.size - 1) * secondsPerSnapshot
 
@@ -877,32 +1017,37 @@ class RaceEngine(
         val sorted = values.entries.sortedByDescending { it.value }
         val maxValue = max(1e-9, sorted.firstOrNull()?.value ?: 1.0)
         val rowH = plot.height / max(1, min(maxRows, names.size))
+
         // Fractional rank: interpolate rank between snapshots for smooth swaps.
         fun ranksAt(time: Double): Map<String, Double> {
             val v = valuesAt(time)
-            return v.entries.sortedByDescending { it.value }
-                .mapIndexed { idx, e -> e.key to idx.toDouble() }.toMap()
+            return v.entries
+                .sortedByDescending { it.value }
+                .mapIndexed { idx, e -> e.key to idx.toDouble() }
+                .toMap()
         }
         val eps = secondsPerSnapshot * 0.5
         val rankNow = ranksAt(t)
         val rankPrev = ranksAt(max(0.0, t - eps))
         val rankNext = ranksAt(min(totalDuration, t + eps))
-        return sorted.take(maxRows).map { (name, value) ->
-            val r0 = rankPrev[name] ?: rankNow.getValue(name)
-            val r1 = rankNow.getValue(name)
-            val r2 = rankNext[name] ?: r1
-            // Smooth rank via quadratic blend around current snapshot boundary.
-            val rank = (r0 + 2.0 * r1 + r2) / 4.0
-            val y = plot.top + rank * rowH + rowH * 0.14
-            val w = value / maxValue * plot.width
-            Row(
-                name = name,
-                value = value,
-                rank = rank,
-                rect = Rect2(plot.left, y, w, rowH * 0.68),
-                color = style.colorFor(names.indexOf(name)),
-            )
-        }.sortedBy { it.rank }
+        return sorted
+            .take(maxRows)
+            .map { (name, value) ->
+                val r0 = rankPrev[name] ?: rankNow.getValue(name)
+                val r1 = rankNow.getValue(name)
+                val r2 = rankNext[name] ?: r1
+                // Smooth rank via quadratic blend around current snapshot boundary.
+                val rank = (r0 + 2.0 * r1 + r2) / 4.0
+                val y = plot.top + rank * rowH + rowH * 0.14
+                val w = value / maxValue * plot.width
+                Row(
+                    name = name,
+                    value = value,
+                    rank = rank,
+                    rect = Rect2(plot.left, y, w, rowH * 0.68),
+                    color = style.colorFor(names.indexOf(name)),
+                )
+            }.sortedBy { it.rank }
     }
 
     fun frameAt(t: Double): MotionFrame {
@@ -911,14 +1056,19 @@ class RaceEngine(
             b.rect(row.rect, Paint(row.color), cornerRadius = 4.0)
             b.text(
                 row.name,
-                Vec2(plot.left - row.name.length * style.labelSize * 0.56 - 8.0,
-                    row.rect.center.y + 5.0),
-                style.labelSize, Paint(style.labelColor), bold = true,
+                Vec2(
+                    plot.left - row.name.length * style.labelSize * 0.56 - 8.0,
+                    row.rect.center.y + 5.0,
+                ),
+                style.labelSize,
+                Paint(style.labelColor),
+                bold = true,
             )
             b.text(
                 formatCompact(row.value),
                 Vec2(row.rect.right + 7.0, row.rect.center.y + 5.0),
-                style.valueSize, Paint(style.labelColor),
+                style.valueSize,
+                Paint(style.labelColor),
             )
         }
         return b.build(t, "race")
@@ -949,6 +1099,7 @@ class WaterfallEngine(
         val lo = min(0.0, cumulative.min())
         val hi = max(0.0, cumulative.max())
         val span = max(1e-9, hi - lo)
+
         fun y(v: Double): Double = plot.bottom - (v - lo) / span * plot.height
         val band = BandScale(steps.map { it.label }, plot.left, plot.right)
         var prev = 0.0
@@ -956,9 +1107,13 @@ class WaterfallEngine(
             val local = Easing.OUT_CUBIC.apply(windowProgress(t, i * 0.14, 0.5))
             val from = prev
             val to = prev + s.value * local
-            val rect = Rect2(
-                band.start(i), min(y(from), y(to)), band.bandwidth, abs(y(to) - y(from)),
-            )
+            val rect =
+                Rect2(
+                    band.start(i),
+                    min(y(from), y(to)),
+                    band.bandwidth,
+                    abs(y(to) - y(from)),
+                )
             prev += s.value
             StepBar(s, rect, cumulative[i], s.value >= 0.0)
         }
@@ -968,28 +1123,32 @@ class WaterfallEngine(
         val b = FrameBuilder()
         val bars = barsAt(t)
         bars.forEachIndexed { i, bar ->
-            val color = when {
-                i == 0 || i == bars.size - 1 -> style.colorFor(3)
-                bar.positive -> Rgba.fromHex("#06D6A0")
-                else -> Rgba.fromHex("#F72585")
-            }
+            val color =
+                when {
+                    i == 0 || i == bars.size - 1 -> style.colorFor(3)
+                    bar.positive -> Rgba.fromHex("#06D6A0")
+                    else -> Rgba.fromHex("#F72585")
+                }
             if (bar.rect.height > 0.5) b.rect(bar.rect, Paint(color), 3.0)
             if (i > 0) {
                 val prevBar = bars[i - 1]
-                val y = if (bars[i - 1].datum.value >= 0.0 || i == 1) {
-                    prevBar.rect.top
-                } else {
-                    prevBar.rect.bottom
-                }
+                val y =
+                    if (bars[i - 1].datum.value >= 0.0 || i == 1) {
+                        prevBar.rect.top
+                    } else {
+                        prevBar.rect.bottom
+                    }
                 b.line(
-                    Vec2(prevBar.rect.right, y), Vec2(bar.rect.left, y),
+                    Vec2(prevBar.rect.right, y),
+                    Vec2(bar.rect.left, y),
                     Paint(style.axisColor, 1.2, false, dashOn = 4.0, dashOff = 4.0),
                 )
             }
             b.text(
                 bar.datum.label,
                 Vec2(bar.rect.center.x - bar.datum.label.length * 3.6, plot.bottom + 18.0),
-                style.labelSize, Paint(style.labelColor),
+                style.labelSize,
+                Paint(style.labelColor),
             )
         }
         return b.build(t, "waterfall")
@@ -1003,7 +1162,10 @@ class HeatmapEngine(
     private val ramp: ColorRamp = ColorRamp.heat(),
     private val style: ChartStyle = ChartStyle(),
 ) {
-    fun cellRect(row: Int, col: Int): Rect2 {
+    fun cellRect(
+        row: Int,
+        col: Int,
+    ): Rect2 {
         val rows = max(1, values.size)
         val cols = max(1, values.maxOfOrNull { it.size } ?: 1)
         val cw = plot.width / cols
@@ -1023,11 +1185,13 @@ class HeatmapEngine(
                 if (local <= 0.0) return@forEachIndexed
                 val f = inverseLerp(lo, hi, v)
                 val rect = cellRect(r, c)
-                val scaled = Rect2(
-                    rect.center.x - rect.width * local / 2.0,
-                    rect.center.y - rect.height * local / 2.0,
-                    rect.width * local, rect.height * local,
-                )
+                val scaled =
+                    Rect2(
+                        rect.center.x - rect.width * local / 2.0,
+                        rect.center.y - rect.height * local / 2.0,
+                        rect.width * local,
+                        rect.height * local,
+                    )
                 b.rect(scaled, Paint(ramp.colorAt(f).scaleAlpha(0.25 + 0.75 * local)), 3.0)
             }
         }
@@ -1053,26 +1217,32 @@ class FunnelEngine(
             val wBottom = nextValue / maxValue * plot.width * local
             val y = plot.top + i * stageH
             val cx = plot.center.x
-            val poly = listOf(
-                Vec2(cx - wTop / 2.0, y + 2.0),
-                Vec2(cx + wTop / 2.0, y + 2.0),
-                Vec2(cx + wBottom / 2.0, y + stageH - 2.0),
-                Vec2(cx - wBottom / 2.0, y + stageH - 2.0),
-            )
+            val poly =
+                listOf(
+                    Vec2(cx - wTop / 2.0, y + 2.0),
+                    Vec2(cx + wTop / 2.0, y + 2.0),
+                    Vec2(cx + wBottom / 2.0, y + stageH - 2.0),
+                    Vec2(cx - wBottom / 2.0, y + stageH - 2.0),
+                )
             b.polygon(poly, Paint(style.colorFor(i, s).scaleAlpha(0.35 + 0.65 * local)))
             if (local > 0.4) {
                 val label = "${s.label}  ${formatCompact(s.value)}"
                 b.text(
-                    label, Vec2(cx - label.length * 4.4, y + stageH / 2.0 + 5.0),
-                    style.valueSize, Paint(Rgba.WHITE.scaleAlpha(local)), bold = true,
+                    label,
+                    Vec2(cx - label.length * 4.4, y + stageH / 2.0 + 5.0),
+                    style.valueSize,
+                    Paint(Rgba.WHITE.scaleAlpha(local)),
+                    bold = true,
                 )
             }
             if (i > 0 && stages[i - 1].value > 0.0) {
                 val conv = s.value / stages[i - 1].value * 100.0
                 val text = "${conv.toInt()}%"
                 b.text(
-                    text, Vec2(plot.right - 44.0, y + 4.0),
-                    style.labelSize, Paint(style.labelColor.scaleAlpha(local)),
+                    text,
+                    Vec2(plot.right - 44.0, y + 4.0),
+                    style.labelSize,
+                    Paint(style.labelColor.scaleAlpha(local)),
                 )
             }
         }
@@ -1094,6 +1264,7 @@ class SlopeEngine(
         val lo = all.min()
         val hi = all.max()
         val span = max(1e-9, hi - lo)
+
         fun y(v: Double): Double = plot.bottom - (v - lo) / span * plot.height
         val b = FrameBuilder()
         b.text(leftLabel, Vec2(plot.left - 8.0, plot.top - 12.0), style.labelSize, Paint(style.labelColor), bold = true)
@@ -1110,12 +1281,15 @@ class SlopeEngine(
             b.text(
                 "$label ${formatCompact(a)}",
                 Vec2(plot.left - label.length * 7.0 - 26.0, from.y + 5.0),
-                style.labelSize, Paint(style.labelColor),
+                style.labelSize,
+                Paint(style.labelColor),
             )
             if (local > 0.85) {
                 b.text(
-                    formatCompact(c), Vec2(to.x + 10.0, to.y + 5.0),
-                    style.labelSize, Paint(style.labelColor.scaleAlpha((local - 0.85) / 0.15)),
+                    formatCompact(c),
+                    Vec2(to.x + 10.0, to.y + 5.0),
+                    style.labelSize,
+                    Paint(style.labelColor.scaleAlpha((local - 0.85) / 0.15)),
                     bold = true,
                 )
             }

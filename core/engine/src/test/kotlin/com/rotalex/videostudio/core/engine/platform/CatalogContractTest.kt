@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Test
  * individually so a bad edit to one entry fails with its name in the test.
  */
 class CatalogContractTest {
-
     @Test
     fun permission_account_view() {
         val permission = FactoryPermissions.require("account.view")

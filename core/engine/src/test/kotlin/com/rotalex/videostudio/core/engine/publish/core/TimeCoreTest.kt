@@ -9,7 +9,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class TimeCoreTest {
-
     @Test
     fun `epoch day zero is 1970-01-01 a Thursday`() {
         val date = CivilDate(1970, 1, 1)
@@ -96,20 +95,22 @@ class TimeCoreTest {
         // 2026-10-25 03:00 -> 02:00 (+02 -> +01), Europe-style rules.
         val springForward = CivilDateTime(CivilDate(2026, 3, 29), CivilTime(1, 0))
         val fallBack = CivilDateTime(CivilDate(2026, 10, 25), CivilTime(1, 0))
-        val zone = ZoneRules(
-            id = "Test/Europe",
-            initialOffsetSeconds = 3600,
-            transitions = listOf(
-                ZoneTransition(
-                    fromEpochSecond = springForward.date.epochDay * 86400 + 3600,
-                    offsetSeconds = 7200,
-                ),
-                ZoneTransition(
-                    fromEpochSecond = fallBack.date.epochDay * 86400 + 3600,
-                    offsetSeconds = 3600,
-                ),
-            ),
-        )
+        val zone =
+            ZoneRules(
+                id = "Test/Europe",
+                initialOffsetSeconds = 3600,
+                transitions =
+                    listOf(
+                        ZoneTransition(
+                            fromEpochSecond = springForward.date.epochDay * 86400 + 3600,
+                            offsetSeconds = 7200,
+                        ),
+                        ZoneTransition(
+                            fromEpochSecond = fallBack.date.epochDay * 86400 + 3600,
+                            offsetSeconds = 3600,
+                        ),
+                    ),
+            )
         val gapCivil = CivilDateTime(CivilDate(2026, 3, 29), CivilTime(2, 30))
         val gap = zone.resolve(gapCivil)
         assertTrue(gap is CivilResolution.GapShifted, "expected gap, got $gap")
@@ -123,9 +124,14 @@ class TimeCoreTest {
         assertEquals(3600L, chosen.otherEpochSecond - chosen.epochSecond)
         assertEquals(23 * 3600L, zone.dayLengthSeconds(zone.toEpochSecond(gapCivil)!!))
         assertEquals(25 * 3600L, zone.dayLengthSeconds(zone.toEpochSecond(overlapCivil)!!))
-        assertEquals(24 * 3600L, zone.dayLengthSeconds(zone.toEpochSecond(
-            CivilDateTime(CivilDate(2026, 6, 1), CivilTime(12, 0)),
-        )!!))
+        assertEquals(
+            24 * 3600L,
+            zone.dayLengthSeconds(
+                zone.toEpochSecond(
+                    CivilDateTime(CivilDate(2026, 6, 1), CivilTime(12, 0)),
+                )!!,
+            ),
+        )
     }
 
     @Test
@@ -162,7 +168,6 @@ class TimeCoreTest {
 }
 
 class DeterministicTest {
-
     @Test
     fun `seeded random is reproducible`() {
         val first = SeededRandom(42)

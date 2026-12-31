@@ -16,15 +16,17 @@ import kotlin.math.roundToLong
 public enum class PreviewQuality {
     PROXY,
     HALF,
-    FULL;
+    FULL,
+    ;
 
     /** Linear scale factor relative to full resolution. */
     public val scale: Double
-        get() = when (this) {
-            PROXY -> 0.25
-            HALF -> 0.5
-            FULL -> 1.0
-        }
+        get() =
+            when (this) {
+                PROXY -> 0.25
+                HALF -> 0.5
+                FULL -> 1.0
+            }
 
     /** True when this tier can satisfy a request for [other] without re-render. */
     public fun satisfies(other: PreviewQuality): Boolean = ordinal >= other.ordinal
@@ -79,8 +81,7 @@ public data class FrameKey(
     }
 
     /** Same composition/revision at a shifted frame index, clamped at zero. */
-    public fun shifted(deltaFrames: Long): FrameKey =
-        copy(frameIndex = max(0L, frameIndex + deltaFrames))
+    public fun shifted(deltaFrames: Long): FrameKey = copy(frameIndex = max(0L, frameIndex + deltaFrames))
 
     /** Stable 64-bit mix used for cache bucketing and CAS addressing. */
     public fun stableHash(): Long {
@@ -98,7 +99,10 @@ public data class FrameKey(
         private const val FNV_OFFSET: Long = -3750763034362895579L
         private const val FNV_PRIME: Long = 1099511628211L
 
-        private fun mix(h: Long, value: Long): Long {
+        private fun mix(
+            h: Long,
+            value: Long,
+        ): Long {
             var x = h
             var v = value
             repeat(8) {
@@ -122,7 +126,10 @@ public data class FrameKey(
 }
 
 /** Pixel dimensions of a rendered preview frame. */
-public data class FrameSize(val width: Int, val height: Int) {
+public data class FrameSize(
+    val width: Int,
+    val height: Int,
+) {
     init {
         require(width > 0 && height > 0) { "frame size must be positive: ${width}x$height" }
     }
@@ -149,8 +156,7 @@ public data class FrameSize(val width: Int, val height: Int) {
     public fun atQuality(quality: PreviewQuality): FrameSize = scaled(quality.scale)
 
     /** True when this size fits inside [other] on both axes. */
-    public fun fitsIn(other: FrameSize): Boolean =
-        width <= other.width && height <= other.height
+    public fun fitsIn(other: FrameSize): Boolean = width <= other.width && height <= other.height
 
     public companion object {
         /** Common vertical-video full size. */
@@ -199,12 +205,17 @@ public class PreviewFrame(
     }
 
     /** Defensive copy with an independent pixel buffer. */
-    public fun copyPixels(): PreviewFrame = PreviewFrame(
-        key, quality, size, pixels.copyOf(), renderedAtNanos, renderCostNanos,
-    )
+    public fun copyPixels(): PreviewFrame =
+        PreviewFrame(
+            key,
+            quality,
+            size,
+            pixels.copyOf(),
+            renderedAtNanos,
+            renderCostNanos,
+        )
 
-    override fun toString(): String =
-        "PreviewFrame(${key.canonical()}, $quality, ${size.width}x${size.height})"
+    override fun toString(): String = "PreviewFrame(${key.canonical()}, $quality, ${size.width}x${size.height})"
 }
 
 /** A request to render (or fetch) one preview frame. */
@@ -221,19 +232,19 @@ public data class PreviewRequest(
 
     /** Scheduling priority; lower runs first. Intent dominates, then quality. */
     public val priority: Int
-        get() = when (intent) {
-            PreviewIntent.STILL -> 0
-            PreviewIntent.SETTLE -> 10
-            PreviewIntent.SCRUB -> 20
-            PreviewIntent.PREFETCH -> 40
-        } + (PreviewQuality.FULL.ordinal - quality.ordinal)
+        get() =
+            when (intent) {
+                PreviewIntent.STILL -> 0
+                PreviewIntent.SETTLE -> 10
+                PreviewIntent.SCRUB -> 20
+                PreviewIntent.PREFETCH -> 40
+            } + (PreviewQuality.FULL.ordinal - quality.ordinal)
 
     /** True when [nowNanos] is past the deadline. */
     public fun isExpired(nowNanos: Long): Boolean = nowNanos > deadlineNanos
 
     /** Same request upgraded to an exact still. */
-    public fun asStill(): PreviewRequest =
-        copy(quality = PreviewQuality.FULL, intent = PreviewIntent.STILL)
+    public fun asStill(): PreviewRequest = copy(quality = PreviewQuality.FULL, intent = PreviewIntent.STILL)
 }
 
 /** Outcome of trying to serve a [PreviewRequest]. */
@@ -315,7 +326,9 @@ public class PreviewCancelledException(
 ) : RuntimeException("preview cancelled: $reason")
 
 /** Frame-rate aware conversion between seconds and frame indices. */
-public class FrameClock(public val framesPerSecond: Double) {
+public class FrameClock(
+    public val framesPerSecond: Double,
+) {
     init {
         require(framesPerSecond > 0.0 && framesPerSecond.isFinite()) {
             "framesPerSecond must be positive and finite"
@@ -327,8 +340,7 @@ public class FrameClock(public val framesPerSecond: Double) {
         get() = (1_000_000_000.0 / framesPerSecond).roundToLong()
 
     /** Frame index containing [seconds], clamped at zero. */
-    public fun frameAt(seconds: Double): Long =
-        max(0L, kotlin.math.floor(seconds * framesPerSecond).toLong())
+    public fun frameAt(seconds: Double): Long = max(0L, kotlin.math.floor(seconds * framesPerSecond).toLong())
 
     /** Start time of [frame] in seconds. */
     public fun secondsAt(frame: Long): Double = frame / framesPerSecond
@@ -337,14 +349,16 @@ public class FrameClock(public val framesPerSecond: Double) {
     public fun nanosAt(frame: Long): Long = frame * frameDurationNanos
 
     /** Number of whole frames in [durationSeconds]. */
-    public fun frameCount(durationSeconds: Double): Long =
-        max(0L, (durationSeconds * framesPerSecond).roundToLong())
+    public fun frameCount(durationSeconds: Double): Long = max(0L, (durationSeconds * framesPerSecond).roundToLong())
 
     /** Snaps [seconds] to the nearest frame boundary, in seconds. */
     public fun snap(seconds: Double): Double = secondsAt(frameAt(seconds))
 
     /** True when [a] and [b] fall in the same frame. */
-    public fun sameFrame(a: Double, b: Double): Boolean = frameAt(a) == frameAt(b)
+    public fun sameFrame(
+        a: Double,
+        b: Double,
+    ): Boolean = frameAt(a) == frameAt(b)
 
     public companion object {
         /** 30 fps clock. */
@@ -360,7 +374,9 @@ public class FrameClock(public val framesPerSecond: Double) {
  * whether a full still fits in the frame budget or a proxy must go first.
  * Exponentially weighted moving average per quality tier.
  */
-public class RenderCostModel(private val alpha: Double = 0.25) {
+public class RenderCostModel(
+    private val alpha: Double = 0.25,
+) {
     init {
         require(alpha > 0.0 && alpha <= 1.0) { "alpha must be in (0, 1]" }
     }
@@ -369,14 +385,18 @@ public class RenderCostModel(private val alpha: Double = 0.25) {
     private val samples = IntArray(PreviewQuality.entries.size)
 
     /** Records one observed render of [quality] taking [costNanos]. */
-    public fun observe(quality: PreviewQuality, costNanos: Long) {
+    public fun observe(
+        quality: PreviewQuality,
+        costNanos: Long,
+    ) {
         require(costNanos >= 0L) { "costNanos must be >= 0" }
         val i = quality.ordinal
-        estimates[i] = if (samples[i] == 0) {
-            costNanos.toDouble()
-        } else {
-            estimates[i] + alpha * (costNanos - estimates[i])
-        }
+        estimates[i] =
+            if (samples[i] == 0) {
+                costNanos.toDouble()
+            } else {
+                estimates[i] + alpha * (costNanos - estimates[i])
+            }
         samples[i]++
     }
 
@@ -403,7 +423,10 @@ public class RenderCostModel(private val alpha: Double = 0.25) {
      * Highest quality whose estimated cost fits [budgetNanos]; [PreviewQuality.PROXY]
      * when nothing fits or nothing is known yet and [assumeProxyFirst] holds.
      */
-    public fun affordableQuality(budgetNanos: Long, assumeProxyFirst: Boolean = true): PreviewQuality {
+    public fun affordableQuality(
+        budgetNanos: Long,
+        assumeProxyFirst: Boolean = true,
+    ): PreviewQuality {
         for (q in PreviewQuality.entries.reversed()) {
             val est = estimateNanos(q) ?: continue
             if (est <= budgetNanos) return q
@@ -419,11 +442,16 @@ public class RenderCostModel(private val alpha: Double = 0.25) {
 }
 
 /** Clamps [value] into the frame range [0, lastFrame]. */
-public fun clampFrame(value: Long, lastFrame: Long): Long =
-    min(max(0L, value), max(0L, lastFrame))
+public fun clampFrame(
+    value: Long,
+    lastFrame: Long,
+): Long = min(max(0L, value), max(0L, lastFrame))
 
 /** Absolute frame distance between two keys of the same composition. */
-public fun frameDistance(a: FrameKey, b: FrameKey): Long {
+public fun frameDistance(
+    a: FrameKey,
+    b: FrameKey,
+): Long {
     require(a.compositionId == b.compositionId) { "different compositions" }
     return abs(a.frameIndex - b.frameIndex)
 }

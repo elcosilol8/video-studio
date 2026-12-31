@@ -55,27 +55,32 @@ public data class CaptionRules(
 ) {
     public companion object {
         /** Burned karaoke on vertical video: shorter lines, faster turnover. */
-        public val KARAOKE_REEL: CaptionRules = CaptionRules(
-            maxCharsPerSecond = 24.0,
-            maxLineLength = 32,
-            maxLines = 3,
-            minCueDurationMs = 500L,
-            maxCueDurationMs = 5000L,
-            minGapMs = 40L,
-        )
+        public val KARAOKE_REEL: CaptionRules =
+            CaptionRules(
+                maxCharsPerSecond = 24.0,
+                maxLineLength = 32,
+                maxLines = 3,
+                minCueDurationMs = 500L,
+                maxCueDurationMs = 5000L,
+                minGapMs = 40L,
+            )
 
         /** Accessibility-first profile (slower reading speed). */
-        public val ACCESSIBLE: CaptionRules = CaptionRules(
-            maxCharsPerSecond = 17.0,
-            maxLineLength = 38,
-            maxLines = 2,
-            minCueDurationMs = 1200L,
-        )
+        public val ACCESSIBLE: CaptionRules =
+            CaptionRules(
+                maxCharsPerSecond = 17.0,
+                maxLineLength = 38,
+                maxLines = 2,
+                minCueDurationMs = 1200L,
+            )
     }
 }
 
 public object CaptionQa {
-    public fun validate(cues: List<CaptionCue>, rules: CaptionRules = CaptionRules()): CheckResult {
+    public fun validate(
+        cues: List<CaptionCue>,
+        rules: CaptionRules = CaptionRules(),
+    ): CheckResult {
         val problems = mutableListOf<String>()
         val sorted = cues.sortedBy { it.startMs }
         for ((position, cue) in sorted.withIndex()) {
@@ -112,24 +117,30 @@ public object CaptionQa {
             problems += wordSyncProblems(cue, rules)
         }
         val worstCps = cues.maxOfOrNull { it.charsPerSecond } ?: 0.0
-        val measurements = listOf(
-            Measurement("cueCount", cues.size.toDouble()),
-            Measurement("worstCharsPerSecond", worstCps, "cps", "<= ${rules.maxCharsPerSecond}", worstCps <= rules.maxCharsPerSecond),
-            Measurement("problemCount", problems.size.toDouble(), "", "== 0", problems.isEmpty()),
-        )
+        val measurements =
+            listOf(
+                Measurement("cueCount", cues.size.toDouble()),
+                Measurement("worstCharsPerSecond", worstCps, "cps", "<= ${rules.maxCharsPerSecond}", worstCps <= rules.maxCharsPerSecond),
+                Measurement("problemCount", problems.size.toDouble(), "", "== 0", problems.isEmpty()),
+            )
         return if (problems.isEmpty()) {
             CheckResult.pass("captions", "caption timing and readability", measurements)
         } else {
             CheckResult.fail(
-                "captions", "caption timing and readability",
+                "captions",
+                "caption timing and readability",
                 problems.take(12).joinToString("; ") +
                     if (problems.size > 12) " … and ${problems.size - 12} more" else "",
-                Severity.HIGH, measurements,
+                Severity.HIGH,
+                measurements,
             )
         }
     }
 
-    private fun wordSyncProblems(cue: CaptionCue, rules: CaptionRules): List<String> {
+    private fun wordSyncProblems(
+        cue: CaptionCue,
+        rules: CaptionRules,
+    ): List<String> {
         if (cue.words.isEmpty()) return emptyList()
         val problems = mutableListOf<String>()
         val sortedWords = cue.words.sortedBy { it.startMs }
@@ -175,11 +186,13 @@ public object CaptionQa {
         var covered = 0L
         for (segment in speechSegmentsMs) {
             // Union of cue overlaps with this segment.
-            val overlaps = cues.mapNotNull { cue ->
-                val start = maxOf(cue.startMs, segment.first)
-                val end = minOf(cue.endMs, segment.last)
-                if (end > start) start..end else null
-            }.sortedBy { it.first }
+            val overlaps =
+                cues
+                    .mapNotNull { cue ->
+                        val start = maxOf(cue.startMs, segment.first)
+                        val end = minOf(cue.endMs, segment.last)
+                        if (end > start) start..end else null
+                    }.sortedBy { it.first }
             var currentStart = -1L
             var currentEnd = -1L
             for (overlap in overlaps) {
@@ -197,16 +210,23 @@ public object CaptionQa {
             if (currentStart >= 0) covered += currentEnd - currentStart
         }
         val coverage = covered.toDouble() / speechTotal
-        val measurement = Measurement(
-            "speechCaptionCoverage", coverage, "", ">= $minCoverage", coverage >= minCoverage,
-        )
+        val measurement =
+            Measurement(
+                "speechCaptionCoverage",
+                coverage,
+                "",
+                ">= $minCoverage",
+                coverage >= minCoverage,
+            )
         return if (coverage >= minCoverage) {
             CheckResult.pass("caption-coverage", "caption speech coverage", listOf(measurement))
         } else {
             CheckResult.fail(
-                "caption-coverage", "caption speech coverage",
+                "caption-coverage",
+                "caption speech coverage",
                 "only ${QaMath.formatFixed(coverage * 100, 1)}% of speech has captions",
-                Severity.HIGH, listOf(measurement),
+                Severity.HIGH,
+                listOf(measurement),
             )
         }
     }
@@ -227,7 +247,11 @@ public object CaptionQa {
     }
 
     /** Splits text into balanced lines of at most [maxLineLength] (greedy + rebalance). */
-    public fun breakLines(text: String, maxLineLength: Int, maxLines: Int = 2): List<String> {
+    public fun breakLines(
+        text: String,
+        maxLineLength: Int,
+        maxLines: Int = 2,
+    ): List<String> {
         require(maxLineLength > 0 && maxLines > 0) { "bad line constraints" }
         val words = text.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
         if (words.isEmpty()) return listOf("")
@@ -264,14 +288,15 @@ public object CaptionQa {
     }
 
     /** SRT serialisation (export/interchange) with exact timestamp format. */
-    public fun toSrt(cues: List<CaptionCue>): String = buildString {
-        for ((position, cue) in cues.sortedBy { it.startMs }.withIndex()) {
-            appendLine((position + 1).toString())
-            appendLine("${srtTimestamp(cue.startMs)} --> ${srtTimestamp(cue.endMs)}")
-            for (line in cue.lines) appendLine(line)
-            appendLine()
-        }
-    }.trimEnd() + "\n"
+    public fun toSrt(cues: List<CaptionCue>): String =
+        buildString {
+            for ((position, cue) in cues.sortedBy { it.startMs }.withIndex()) {
+                appendLine((position + 1).toString())
+                appendLine("${srtTimestamp(cue.startMs)} --> ${srtTimestamp(cue.endMs)}")
+                for (line in cue.lines) appendLine(line)
+                appendLine()
+            }
+        }.trimEnd() + "\n"
 
     public fun srtTimestamp(ms: Long): String {
         require(ms >= 0) { "negative timestamp" }
@@ -304,22 +329,24 @@ public object CaptionQa {
     }
 
     public fun parseSrtTimestamp(raw: String): Long? {
-        val match = Regex("(\\d+):(\\d{2}):(\\d{2})[,.](\\d{3})").matchEntire(raw.trim())
-            ?: return null
+        val match =
+            Regex("(\\d+):(\\d{2}):(\\d{2})[,.](\\d{3})").matchEntire(raw.trim())
+                ?: return null
         val (h, m, s, ms) = match.destructured
         return h.toLong() * 3_600_000 + m.toLong() * 60_000 + s.toLong() * 1000 + ms.toLong()
     }
 
     /** WebVTT serialisation. */
-    public fun toWebVtt(cues: List<CaptionCue>): String = buildString {
-        appendLine("WEBVTT")
-        appendLine()
-        for (cue in cues.sortedBy { it.startMs }) {
-            appendLine("${vttTimestamp(cue.startMs)} --> ${vttTimestamp(cue.endMs)}")
-            for (line in cue.lines) appendLine(line)
+    public fun toWebVtt(cues: List<CaptionCue>): String =
+        buildString {
+            appendLine("WEBVTT")
             appendLine()
-        }
-    }.trimEnd() + "\n"
+            for (cue in cues.sortedBy { it.startMs }) {
+                appendLine("${vttTimestamp(cue.startMs)} --> ${vttTimestamp(cue.endMs)}")
+                for (line in cue.lines) appendLine(line)
+                appendLine()
+            }
+        }.trimEnd() + "\n"
 
     public fun vttTimestamp(ms: Long): String = srtTimestamp(ms).replace(',', '.')
 
@@ -327,15 +354,19 @@ public object CaptionQa {
      * Karaoke highlight schedule: which word is active at [timeMs], and the
      * fill fraction through it. Pure function of time (seek-safe).
      */
-    public fun activeWord(cue: CaptionCue, timeMs: Long): Pair<Int, Double>? {
+    public fun activeWord(
+        cue: CaptionCue,
+        timeMs: Long,
+    ): Pair<Int, Double>? {
         val words = cue.words.sortedBy { it.startMs }
         for ((index, word) in words.withIndex()) {
             if (timeMs in word.startMs until word.endMs) {
-                val fraction = if (word.durationMs == 0L) {
-                    1.0
-                } else {
-                    (timeMs - word.startMs).toDouble() / word.durationMs
-                }
+                val fraction =
+                    if (word.durationMs == 0L) {
+                        1.0
+                    } else {
+                        (timeMs - word.startMs).toDouble() / word.durationMs
+                    }
                 return index to fraction.coerceIn(0.0, 1.0)
             }
         }
@@ -353,17 +384,20 @@ public object CaptionQa {
         val drifts = cues.zip(referenceStartMs).map { (cue, ref) -> abs(cue.startMs - ref) }
         val worst = drifts.max()
         val mean = drifts.average()
-        val measurements = listOf(
-            Measurement("worstDriftMs", worst.toDouble(), "ms", "<= $maxDriftMs", worst <= maxDriftMs),
-            Measurement("meanDriftMs", mean, "ms"),
-        )
+        val measurements =
+            listOf(
+                Measurement("worstDriftMs", worst.toDouble(), "ms", "<= $maxDriftMs", worst <= maxDriftMs),
+                Measurement("meanDriftMs", mean, "ms"),
+            )
         return if (worst <= maxDriftMs) {
             CheckResult.pass("caption-sync", "caption sync drift", measurements)
         } else {
             CheckResult.fail(
-                "caption-sync", "caption sync drift",
+                "caption-sync",
+                "caption sync drift",
                 "worst cue starts ${worst}ms from the voice (budget ${maxDriftMs}ms)",
-                Severity.MEDIUM, measurements,
+                Severity.MEDIUM,
+                measurements,
             )
         }
     }

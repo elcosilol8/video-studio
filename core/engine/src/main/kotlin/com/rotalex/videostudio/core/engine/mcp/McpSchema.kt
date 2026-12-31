@@ -45,10 +45,11 @@ public sealed interface McpSchema {
         override val typeName: String get() = "string"
 
         override fun toJsonSchema(): JsonValue.Obj {
-            var obj = jsonObjOf(
-                "type" to JsonValue.Str("string"),
-                "description" to JsonValue.Str(description),
-            )
+            var obj =
+                jsonObjOf(
+                    "type" to JsonValue.Str("string"),
+                    "description" to JsonValue.Str(description),
+                )
             if (minLength > 0) obj = obj.with("minLength", JsonValue.Num.of(minLength))
             obj = obj.with("maxLength", JsonValue.Num.of(maxLength))
             if (pattern != null) obj = obj.with("pattern", JsonValue.Str(pattern))
@@ -83,10 +84,11 @@ public sealed interface McpSchema {
         override val typeName: String get() = if (integer) "integer" else "number"
 
         override fun toJsonSchema(): JsonValue.Obj {
-            var obj = jsonObjOf(
-                "type" to JsonValue.Str(typeName),
-                "description" to JsonValue.Str(description),
-            )
+            var obj =
+                jsonObjOf(
+                    "type" to JsonValue.Str(typeName),
+                    "description" to JsonValue.Str(description),
+                )
             if (minimum != null) obj = obj.with("minimum", JsonValue.Num(minimum))
             if (maximum != null) obj = obj.with("maximum", JsonValue.Num(maximum))
             if (default != null) obj = obj.with("default", JsonValue.Num(default))
@@ -106,10 +108,11 @@ public sealed interface McpSchema {
         override val typeName: String get() = "boolean"
 
         override fun toJsonSchema(): JsonValue.Obj {
-            var obj = jsonObjOf(
-                "type" to JsonValue.Str("boolean"),
-                "description" to JsonValue.Str(description),
-            )
+            var obj =
+                jsonObjOf(
+                    "type" to JsonValue.Str("boolean"),
+                    "description" to JsonValue.Str(description),
+                )
             if (default != null) obj = obj.with("default", JsonValue.Bool(default))
             return obj
         }
@@ -131,12 +134,13 @@ public sealed interface McpSchema {
         override val typeName: String get() = "array"
 
         override fun toJsonSchema(): JsonValue.Obj {
-            var obj = jsonObjOf(
-                "type" to JsonValue.Str("array"),
-                "description" to JsonValue.Str(description),
-                "items" to items.toJsonSchema(),
-                "maxItems" to JsonValue.Num.of(maxItems),
-            )
+            var obj =
+                jsonObjOf(
+                    "type" to JsonValue.Str("array"),
+                    "description" to JsonValue.Str(description),
+                    "items" to items.toJsonSchema(),
+                    "maxItems" to JsonValue.Num.of(maxItems),
+                )
             if (minItems > 0) obj = obj.with("minItems", JsonValue.Num.of(minItems))
             if (uniqueItems) obj = obj.with("uniqueItems", JsonValue.Bool(true))
             return obj
@@ -167,12 +171,13 @@ public sealed interface McpSchema {
         override fun toJsonSchema(): JsonValue.Obj {
             val props = LinkedHashMap<String, JsonValue>()
             for ((name, schema) in properties) props[name] = schema.toJsonSchema()
-            var obj = jsonObjOf(
-                "type" to JsonValue.Str("object"),
-                "description" to JsonValue.Str(description),
-                "properties" to JsonValue.Obj(props),
-                "additionalProperties" to JsonValue.Bool(additionalProperties),
-            )
+            var obj =
+                jsonObjOf(
+                    "type" to JsonValue.Str("object"),
+                    "description" to JsonValue.Str(description),
+                    "properties" to JsonValue.Obj(props),
+                    "additionalProperties" to JsonValue.Bool(additionalProperties),
+                )
             if (required.isNotEmpty()) {
                 val ordered = properties.keys.filter { it in required }
                 obj = obj.with("required", JsonValue.Arr(ordered.map { JsonValue.Str(it) }))
@@ -198,9 +203,10 @@ public sealed interface McpSchema {
 
         override val typeName: String get() = "any"
 
-        override fun toJsonSchema(): JsonValue.Obj = jsonObjOf(
-            "description" to JsonValue.Str(description),
-        )
+        override fun toJsonSchema(): JsonValue.Obj =
+            jsonObjOf(
+                "description" to JsonValue.Str(description),
+            )
     }
 }
 
@@ -211,11 +217,12 @@ public data class ValidationIssue(
     public val actual: String,
 ) {
     /** JSON form used in error `data`. */
-    public fun toJson(): JsonValue.Obj = jsonObjOf(
-        "path" to JsonValue.Str(path),
-        "expected" to JsonValue.Str(expected),
-        "actual" to JsonValue.Str(actual),
-    )
+    public fun toJson(): JsonValue.Obj =
+        jsonObjOf(
+            "path" to JsonValue.Str(path),
+            "expected" to JsonValue.Str(expected),
+            "actual" to JsonValue.Str(actual),
+        )
 
     override fun toString(): String = "$path: expected $expected, got $actual"
 }
@@ -223,20 +230,25 @@ public data class ValidationIssue(
 /** Result of validating a value against a schema. */
 public sealed interface ValidationResult {
     /** Valid; [value] has defaults applied for absent optional fields. */
-    public data class Valid(public val value: JsonValue) : ValidationResult
+    public data class Valid(
+        public val value: JsonValue,
+    ) : ValidationResult
 
     /** Invalid; [issues] lists every violation found (capped, see validator). */
-    public data class Invalid(public val issues: List<ValidationIssue>) : ValidationResult {
+    public data class Invalid(
+        public val issues: List<ValidationIssue>,
+    ) : ValidationResult {
         /** Converts to the typed JSON-RPC error sent to the client. */
-        public fun toRpcError(tool: String): JsonRpcError = JsonRpcError(
-            RpcErrorCodes.VALIDATION_FAILED,
-            "Validation failed for tool '$tool': ${issues.firstOrNull()?.toString() ?: "unknown"}" +
-                if (issues.size > 1) " (+${issues.size - 1} more)" else "",
-            jsonObjOf(
-                "tool" to JsonValue.Str(tool),
-                "issues" to JsonValue.Arr(issues.map { it.toJson() }),
-            ),
-        )
+        public fun toRpcError(tool: String): JsonRpcError =
+            JsonRpcError(
+                RpcErrorCodes.VALIDATION_FAILED,
+                "Validation failed for tool '$tool': ${issues.firstOrNull()?.toString() ?: "unknown"}" +
+                    if (issues.size > 1) " (+${issues.size - 1} more)" else "",
+                jsonObjOf(
+                    "tool" to JsonValue.Str(tool),
+                    "issues" to JsonValue.Arr(issues.map { it.toJson() }),
+                ),
+            )
     }
 }
 
@@ -245,13 +257,19 @@ public sealed interface ValidationResult {
  * Collects up to [maxIssues] violations so a caller can fix everything in
  * one round-trip instead of playing whack-a-mole.
  */
-public class SchemaValidator(private val maxIssues: Int = 32) {
+public class SchemaValidator(
+    private val maxIssues: Int = 32,
+) {
     init {
         require(maxIssues >= 1) { "maxIssues must be positive" }
     }
 
     /** Validates [value] against [schema]; [rootPath] prefixes issue paths (`$` by default). */
-    public fun validate(schema: McpSchema, value: JsonValue, rootPath: String = "$"): ValidationResult {
+    public fun validate(
+        schema: McpSchema,
+        value: JsonValue,
+        rootPath: String = "$",
+    ): ValidationResult {
         val issues = ArrayList<ValidationIssue>()
         val normalized = validateInto(schema, value, rootPath, issues)
         return if (issues.isEmpty()) {
@@ -261,43 +279,50 @@ public class SchemaValidator(private val maxIssues: Int = 32) {
         }
     }
 
-    private fun issue(issues: MutableList<ValidationIssue>, path: String, expected: String, actual: String) {
+    private fun issue(
+        issues: MutableList<ValidationIssue>,
+        path: String,
+        expected: String,
+        actual: String,
+    ) {
         if (issues.size < maxIssues) issues.add(ValidationIssue(path, expected, actual))
     }
 
-    private fun describe(value: JsonValue): String = when (value) {
-        JsonValue.Null -> "null"
-        is JsonValue.Bool -> "boolean ${value.value}"
-        is JsonValue.Num -> "number ${JsonWriter.formatNumber(value.value)}"
-        is JsonValue.Str -> "string of length ${value.value.length}"
-        is JsonValue.Arr -> "array of ${value.size} items"
-        is JsonValue.Obj -> "object with keys ${value.keys.sorted()}"
-    }
+    private fun describe(value: JsonValue): String =
+        when (value) {
+            JsonValue.Null -> "null"
+            is JsonValue.Bool -> "boolean ${value.value}"
+            is JsonValue.Num -> "number ${JsonWriter.formatNumber(value.value)}"
+            is JsonValue.Str -> "string of length ${value.value.length}"
+            is JsonValue.Arr -> "array of ${value.size} items"
+            is JsonValue.Obj -> "object with keys ${value.keys.sorted()}"
+        }
 
     private fun validateInto(
         schema: McpSchema,
         value: JsonValue,
         path: String,
         issues: MutableList<ValidationIssue>,
-    ): JsonValue = when (schema) {
-        is McpSchema.Str -> validateString(schema, value, path, issues)
-        is McpSchema.Num -> validateNumber(schema, value, path, issues)
-        is McpSchema.Bool -> {
-            if (value !is JsonValue.Bool) {
-                issue(issues, path, "boolean", describe(value))
+    ): JsonValue =
+        when (schema) {
+            is McpSchema.Str -> validateString(schema, value, path, issues)
+            is McpSchema.Num -> validateNumber(schema, value, path, issues)
+            is McpSchema.Bool -> {
+                if (value !is JsonValue.Bool) {
+                    issue(issues, path, "boolean", describe(value))
+                }
+                value
             }
-            value
-        }
-        is McpSchema.Arr -> validateArray(schema, value, path, issues)
-        is McpSchema.Obj -> validateObject(schema, value, path, issues)
-        is McpSchema.AnyValue -> {
-            val nodes = value.nodeCount()
-            if (nodes > schema.maxNodes) {
-                issue(issues, path, "at most ${schema.maxNodes} JSON nodes", "$nodes nodes")
+            is McpSchema.Arr -> validateArray(schema, value, path, issues)
+            is McpSchema.Obj -> validateObject(schema, value, path, issues)
+            is McpSchema.AnyValue -> {
+                val nodes = value.nodeCount()
+                if (nodes > schema.maxNodes) {
+                    issue(issues, path, "at most ${schema.maxNodes} JSON nodes", "$nodes nodes")
+                }
+                value
             }
-            value
         }
-    }
 
     private fun validateString(
         schema: McpSchema.Str,
@@ -373,9 +398,10 @@ public class SchemaValidator(private val maxIssues: Int = 32) {
                 }
             }
         }
-        val normalized = arr.items.mapIndexed { index, item ->
-            validateInto(schema.items, item, "$path[$index]", issues)
-        }
+        val normalized =
+            arr.items.mapIndexed { index, item ->
+                validateInto(schema.items, item, "$path[$index]", issues)
+            }
         return JsonValue.Arr(normalized)
     }
 
@@ -394,7 +420,8 @@ public class SchemaValidator(private val maxIssues: Int = 32) {
             for (key in obj.keys) {
                 if (key !in schema.properties) {
                     issue(
-                        issues, "$path.$key",
+                        issues,
+                        "$path.$key",
                         "no unknown properties (allowed: ${schema.properties.keys.sorted()})",
                         "unknown property",
                     )
@@ -419,86 +446,96 @@ public class SchemaValidator(private val maxIssues: Int = 32) {
         return JsonValue.Obj(out)
     }
 
-    private fun defaultOf(schema: McpSchema): JsonValue? = when (schema) {
-        is McpSchema.Str -> schema.default?.let { JsonValue.Str(it) }
-        is McpSchema.Num -> schema.default?.let { JsonValue.Num(it) }
-        is McpSchema.Bool -> schema.default?.let { JsonValue.Bool(it) }
-        is McpSchema.Arr, is McpSchema.Obj, is McpSchema.AnyValue -> null
-    }
+    private fun defaultOf(schema: McpSchema): JsonValue? =
+        when (schema) {
+            is McpSchema.Str -> schema.default?.let { JsonValue.Str(it) }
+            is McpSchema.Num -> schema.default?.let { JsonValue.Num(it) }
+            is McpSchema.Bool -> schema.default?.let { JsonValue.Bool(it) }
+            is McpSchema.Arr, is McpSchema.Obj, is McpSchema.AnyValue -> null
+        }
 }
 
 /** Typed accessors over a validated arguments object; throw [JsonRpcException] on misuse. */
-public class ToolArguments(public val obj: JsonValue.Obj) {
+public class ToolArguments(
+    public val obj: JsonValue.Obj,
+) {
     /** Required string argument. */
-    public fun string(name: String): String =
-        obj[name]?.asStringOrNull() ?: throw missing(name, "string")
+    public fun string(name: String): String = obj[name]?.asStringOrNull() ?: throw missing(name, "string")
 
     /** Optional string argument. */
     public fun stringOrNull(name: String): String? = obj[name]?.asStringOrNull()
 
     /** String argument with fallback when absent. */
-    public fun string(name: String, fallback: String): String = stringOrNull(name) ?: fallback
+    public fun string(
+        name: String,
+        fallback: String,
+    ): String = stringOrNull(name) ?: fallback
 
     /** Required integer argument. */
-    public fun int(name: String): Int =
-        (obj[name] as? JsonValue.Num)?.asIntOrNull() ?: throw missing(name, "integer")
+    public fun int(name: String): Int = (obj[name] as? JsonValue.Num)?.asIntOrNull() ?: throw missing(name, "integer")
 
     /** Integer argument with fallback when absent. */
-    public fun int(name: String, fallback: Int): Int =
-        (obj[name] as? JsonValue.Num)?.asIntOrNull() ?: fallback
+    public fun int(
+        name: String,
+        fallback: Int,
+    ): Int = (obj[name] as? JsonValue.Num)?.asIntOrNull() ?: fallback
 
     /** Required long argument. */
-    public fun long(name: String): Long =
-        (obj[name] as? JsonValue.Num)?.asLongOrNull() ?: throw missing(name, "integer")
+    public fun long(name: String): Long = (obj[name] as? JsonValue.Num)?.asLongOrNull() ?: throw missing(name, "integer")
 
     /** Long argument with fallback when absent. */
-    public fun long(name: String, fallback: Long): Long =
-        (obj[name] as? JsonValue.Num)?.asLongOrNull() ?: fallback
+    public fun long(
+        name: String,
+        fallback: Long,
+    ): Long = (obj[name] as? JsonValue.Num)?.asLongOrNull() ?: fallback
 
     /** Required double argument. */
-    public fun double(name: String): Double =
-        (obj[name] as? JsonValue.Num)?.value ?: throw missing(name, "number")
+    public fun double(name: String): Double = (obj[name] as? JsonValue.Num)?.value ?: throw missing(name, "number")
 
     /** Double argument with fallback when absent. */
-    public fun double(name: String, fallback: Double): Double =
-        (obj[name] as? JsonValue.Num)?.value ?: fallback
+    public fun double(
+        name: String,
+        fallback: Double,
+    ): Double = (obj[name] as? JsonValue.Num)?.value ?: fallback
 
     /** Required boolean argument. */
-    public fun boolean(name: String): Boolean =
-        obj[name]?.asBooleanOrNull() ?: throw missing(name, "boolean")
+    public fun boolean(name: String): Boolean = obj[name]?.asBooleanOrNull() ?: throw missing(name, "boolean")
 
     /** Boolean argument with fallback when absent. */
-    public fun boolean(name: String, fallback: Boolean): Boolean =
-        obj[name]?.asBooleanOrNull() ?: fallback
+    public fun boolean(
+        name: String,
+        fallback: Boolean,
+    ): Boolean = obj[name]?.asBooleanOrNull() ?: fallback
 
     /** Required array argument. */
-    public fun array(name: String): List<JsonValue> =
-        (obj[name] as? JsonValue.Arr)?.items ?: throw missing(name, "array")
+    public fun array(name: String): List<JsonValue> = (obj[name] as? JsonValue.Arr)?.items ?: throw missing(name, "array")
 
     /** Array argument, empty when absent. */
-    public fun arrayOrEmpty(name: String): List<JsonValue> =
-        (obj[name] as? JsonValue.Arr)?.items ?: emptyList()
+    public fun arrayOrEmpty(name: String): List<JsonValue> = (obj[name] as? JsonValue.Arr)?.items ?: emptyList()
 
     /** String array argument; non-string items are a validation-style error. */
-    public fun stringList(name: String): List<String> = arrayOrEmpty(name).mapIndexed { index, item ->
-        item.asStringOrNull()
-            ?: throw JsonRpcException(
-                JsonRpcError.invalidParams("$name[$index] must be a string"),
-            )
-    }
+    public fun stringList(name: String): List<String> =
+        arrayOrEmpty(name).mapIndexed { index, item ->
+            item.asStringOrNull()
+                ?: throw JsonRpcException(
+                    JsonRpcError.invalidParams("$name[$index] must be a string"),
+                )
+        }
 
     /** Required nested object argument. */
-    public fun obj(name: String): ToolArguments =
-        (obj[name] as? JsonValue.Obj)?.let { ToolArguments(it) } ?: throw missing(name, "object")
+    public fun obj(name: String): ToolArguments = (obj[name] as? JsonValue.Obj)?.let { ToolArguments(it) } ?: throw missing(name, "object")
 
     /** Nested object argument or null. */
-    public fun objOrNull(name: String): ToolArguments? =
-        (obj[name] as? JsonValue.Obj)?.let { ToolArguments(it) }
+    public fun objOrNull(name: String): ToolArguments? = (obj[name] as? JsonValue.Obj)?.let { ToolArguments(it) }
 
     /** True when the argument is present (after defaults). */
     public operator fun contains(name: String): Boolean = name in obj
 
-    private fun missing(name: String, type: String): JsonRpcException = JsonRpcException(
-        JsonRpcError.invalidParams("argument '$name' must be a $type"),
-    )
+    private fun missing(
+        name: String,
+        type: String,
+    ): JsonRpcException =
+        JsonRpcException(
+            JsonRpcError.invalidParams("argument '$name' must be a $type"),
+        )
 }

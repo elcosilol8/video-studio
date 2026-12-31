@@ -27,8 +27,10 @@ public object LadderEstimation {
      * Each +6 CRF roughly halves bitrate; each -6 doubles it.
      */
     public const val REFERENCE_BITS_PER_PIXEL_CRF18: Double = 0.12
+
     /** Default x264-medium throughput at 1080x1920 on a medium machine. */
     public const val REFERENCE_FRAMES_PER_SECOND: Double = 45.0
+
     /** Reference pixel count for [REFERENCE_FRAMES_PER_SECOND]. */
     public const val REFERENCE_PIXELS: Long = 1080L * 1920L
 
@@ -39,23 +41,28 @@ public object LadderEstimation {
     }
 
     /** Estimated video bitrate for a rung, bits per second. */
-    public fun videoBitsPerSecond(spec: LadderRungSpec, frameRateFps: Double): Double {
+    public fun videoBitsPerSecond(
+        spec: LadderRungSpec,
+        frameRateFps: Double,
+    ): Double {
         require(frameRateFps > 0.0) { "frameRateFps must be positive" }
         return when (val rc = spec.profile.rateControl) {
-            is RateControl.Crf -> spec.pixels * bitsPerPixelForCrf(rc.value) * frameRateFps *
-                codecEfficiency(spec.profile.codec)
+            is RateControl.Crf ->
+                spec.pixels * bitsPerPixelForCrf(rc.value) * frameRateFps *
+                    codecEfficiency(spec.profile.codec)
             is RateControl.Bitrate -> rc.bitsPerSecond.toDouble()
             RateControl.Lossless -> spec.pixels * 1.5 * frameRateFps
         }
     }
 
     /** Relative bitrate of a codec at equal quality (x264 = 1.0). */
-    public fun codecEfficiency(codec: VideoCodec): Double = when (codec) {
-        VideoCodec.H264_X264 -> 1.0
-        VideoCodec.H265_X265 -> 0.65
-        VideoCodec.AV1_SVT -> 0.55
-        VideoCodec.VP9 -> 0.70
-    }
+    public fun codecEfficiency(codec: VideoCodec): Double =
+        when (codec) {
+            VideoCodec.H264_X264 -> 1.0
+            VideoCodec.H265_X265 -> 0.65
+            VideoCodec.AV1_SVT -> 0.55
+            VideoCodec.VP9 -> 0.70
+        }
 
     /**
      * Estimates one rung. [calibration] overrides the reference throughput
@@ -69,11 +76,12 @@ public object LadderEstimation {
         val duration = source.durationSeconds
         val videoBytes = (videoBitsPerSecond(spec, source.frameRate.fps) * duration / 8.0).toLong()
         val audioBytes = (spec.audioBitrateBitsPerSecond * duration / 8.0).toLong()
-        val fps = if (calibration != null && calibration.profileFingerprint == spec.profile.fingerprint) {
-            calibration.scaledTo(spec.width, spec.height).framesPerSecond
-        } else {
-            REFERENCE_FRAMES_PER_SECOND * (REFERENCE_PIXELS.toDouble() / spec.pixels) / spec.profile.relativeTimeFactor
-        }
+        val fps =
+            if (calibration != null && calibration.profileFingerprint == spec.profile.fingerprint) {
+                calibration.scaledTo(spec.width, spec.height).framesPerSecond
+            } else {
+                REFERENCE_FRAMES_PER_SECOND * (REFERENCE_PIXELS.toDouble() / spec.pixels) / spec.profile.relativeTimeFactor
+            }
         val seconds = if (fps > 0.0) source.totalFrames / fps else 0.0
         val total = videoBytes + audioBytes
         return RungEstimate(
@@ -91,9 +99,10 @@ public object LadderEstimation {
         source: LadderSource,
         ladder: List<LadderRungSpec>,
         calibrations: List<SpeedCalibration> = emptyList(),
-    ): List<RungEstimate> = ladder.map { spec ->
-        estimate(source, spec, calibrations.firstOrNull { it.profileFingerprint == spec.profile.fingerprint })
-    }
+    ): List<RungEstimate> =
+        ladder.map { spec ->
+            estimate(source, spec, calibrations.firstOrNull { it.profileFingerprint == spec.profile.fingerprint })
+        }
 
     /**
      * Picks the highest rung whose estimate fits [byteBudget] and
@@ -105,7 +114,8 @@ public object LadderEstimation {
         secondBudget: Double,
     ): RungEstimate? {
         require(byteBudget >= 0L && secondBudget >= 0.0) { "budgets must not be negative" }
-        return estimates.filter { it.totalBytes <= byteBudget && it.estimatedEncodeSeconds <= secondBudget }
+        return estimates
+            .filter { it.totalBytes <= byteBudget && it.estimatedEncodeSeconds <= secondBudget }
             .maxByOrNull { it.rung.ordinal }
     }
 }
@@ -120,6 +130,7 @@ public object LadderPlanner {
         public val recommended: LadderRung,
         public val problems: List<String>,
     )
+
     /**
      * Plans a ladder and recommends FINAL normally, DRAFT when the time
      * budget cannot hold FINAL, MASTER only when explicitly requested and
@@ -134,13 +145,15 @@ public object LadderPlanner {
     ): LadderPlan {
         val rungs = EncodeLadder.build(source, policy)
         val estimates = LadderEstimation.estimateLadder(source, rungs, calibrations)
+
         fun seconds(rung: LadderRung): Double = estimates.first { it.rung == rung }.estimatedEncodeSeconds
-        val recommended = when {
-            wantMaster && seconds(LadderRung.MASTER) <= secondBudget -> LadderRung.MASTER
-            seconds(LadderRung.FINAL) <= secondBudget -> LadderRung.FINAL
-            seconds(LadderRung.DRAFT) <= secondBudget -> LadderRung.DRAFT
-            else -> LadderRung.PROXY
-        }
+        val recommended =
+            when {
+                wantMaster && seconds(LadderRung.MASTER) <= secondBudget -> LadderRung.MASTER
+                seconds(LadderRung.FINAL) <= secondBudget -> LadderRung.FINAL
+                seconds(LadderRung.DRAFT) <= secondBudget -> LadderRung.DRAFT
+                else -> LadderRung.PROXY
+            }
         return LadderPlan(source, rungs, estimates, recommended, EncodeLadder.validate(rungs))
     }
 }

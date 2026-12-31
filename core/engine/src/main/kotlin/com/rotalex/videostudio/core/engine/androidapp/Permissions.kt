@@ -7,7 +7,11 @@ package com.rotalex.videostudio.core.engine.androidapp
  * permissions, notifications contextual, no broad storage access.
  */
 public enum class PermissionState {
-    NOT_DETERMINED, GRANTED, DENIED_CAN_ASK, DENIED_PERMANENT, NOT_REQUIRED,
+    NOT_DETERMINED,
+    GRANTED,
+    DENIED_CAN_ASK,
+    DENIED_PERMANENT,
+    NOT_REQUIRED,
 }
 
 public data class PermissionInfo(
@@ -19,67 +23,78 @@ public data class PermissionInfo(
     public val degradation: String,
 )
 
-public val PERMISSION_CATALOG: Map<AppPermission, PermissionInfo> = mapOf(
-    AppPermission.NOTIFICATIONS to PermissionInfo(
-        permission = AppPermission.NOTIFICATIONS,
-        androidName = "android.permission.POST_NOTIFICATIONS",
-        introducedInApi = 33,
-        rationaleTitle = "Know when renders finish",
-        rationaleBody = "We notify you when a render completes or needs attention. " +
-            "Nothing else.",
-        degradation = "Render status stays visible in the app and inbox.",
-    ),
-    AppPermission.MEDIA_IMAGES to PermissionInfo(
-        permission = AppPermission.MEDIA_IMAGES,
-        androidName = "android.permission.READ_MEDIA_IMAGES",
-        introducedInApi = 33,
-        rationaleTitle = "Browse your photos",
-        rationaleBody = "Only needed for the in-app gallery; the system picker " +
-            "works without it.",
-        degradation = "Use the system photo picker instead.",
-    ),
-    AppPermission.MEDIA_VIDEO to PermissionInfo(
-        permission = AppPermission.MEDIA_VIDEO,
-        androidName = "android.permission.READ_MEDIA_VIDEO",
-        introducedInApi = 33,
-        rationaleTitle = "Browse your videos",
-        rationaleBody = "Only needed for the in-app gallery; the system picker " +
-            "works without it.",
-        degradation = "Use the system photo picker instead.",
-    ),
-    AppPermission.MEDIA_AUDIO to PermissionInfo(
-        permission = AppPermission.MEDIA_AUDIO,
-        androidName = "android.permission.READ_MEDIA_AUDIO",
-        introducedInApi = 33,
-        rationaleTitle = "Browse your audio",
-        rationaleBody = "Find music and voice recordings on the device.",
-        degradation = "Import audio files through the file picker.",
-    ),
-    AppPermission.CAMERA to PermissionInfo(
-        permission = AppPermission.CAMERA,
-        androidName = "android.permission.CAMERA",
-        introducedInApi = 1,
-        rationaleTitle = "Record video",
-        rationaleBody = "Record clips directly into your project.",
-        degradation = "Import existing videos instead.",
-    ),
-    AppPermission.MICROPHONE to PermissionInfo(
-        permission = AppPermission.MICROPHONE,
-        androidName = "android.permission.RECORD_AUDIO",
-        introducedInApi = 1,
-        rationaleTitle = "Record voice-over",
-        rationaleBody = "Narrate your video without leaving the editor.",
-        degradation = "Import a voice recording instead.",
-    ),
-    AppPermission.EXACT_ALARM to PermissionInfo(
-        permission = AppPermission.EXACT_ALARM,
-        androidName = "android.permission.SCHEDULE_EXACT_ALARM",
-        introducedInApi = 31,
-        rationaleTitle = "Publish on schedule",
-        rationaleBody = "Scheduled posts go out at the exact time you chose.",
-        degradation = "Posts may publish a few minutes late.",
-    ),
-)
+public val PERMISSION_CATALOG: Map<AppPermission, PermissionInfo> =
+    mapOf(
+        AppPermission.NOTIFICATIONS to
+            PermissionInfo(
+                permission = AppPermission.NOTIFICATIONS,
+                androidName = "android.permission.POST_NOTIFICATIONS",
+                introducedInApi = 33,
+                rationaleTitle = "Know when renders finish",
+                rationaleBody =
+                    "We notify you when a render completes or needs attention. " +
+                        "Nothing else.",
+                degradation = "Render status stays visible in the app and inbox.",
+            ),
+        AppPermission.MEDIA_IMAGES to
+            PermissionInfo(
+                permission = AppPermission.MEDIA_IMAGES,
+                androidName = "android.permission.READ_MEDIA_IMAGES",
+                introducedInApi = 33,
+                rationaleTitle = "Browse your photos",
+                rationaleBody =
+                    "Only needed for the in-app gallery; the system picker " +
+                        "works without it.",
+                degradation = "Use the system photo picker instead.",
+            ),
+        AppPermission.MEDIA_VIDEO to
+            PermissionInfo(
+                permission = AppPermission.MEDIA_VIDEO,
+                androidName = "android.permission.READ_MEDIA_VIDEO",
+                introducedInApi = 33,
+                rationaleTitle = "Browse your videos",
+                rationaleBody =
+                    "Only needed for the in-app gallery; the system picker " +
+                        "works without it.",
+                degradation = "Use the system photo picker instead.",
+            ),
+        AppPermission.MEDIA_AUDIO to
+            PermissionInfo(
+                permission = AppPermission.MEDIA_AUDIO,
+                androidName = "android.permission.READ_MEDIA_AUDIO",
+                introducedInApi = 33,
+                rationaleTitle = "Browse your audio",
+                rationaleBody = "Find music and voice recordings on the device.",
+                degradation = "Import audio files through the file picker.",
+            ),
+        AppPermission.CAMERA to
+            PermissionInfo(
+                permission = AppPermission.CAMERA,
+                androidName = "android.permission.CAMERA",
+                introducedInApi = 1,
+                rationaleTitle = "Record video",
+                rationaleBody = "Record clips directly into your project.",
+                degradation = "Import existing videos instead.",
+            ),
+        AppPermission.MICROPHONE to
+            PermissionInfo(
+                permission = AppPermission.MICROPHONE,
+                androidName = "android.permission.RECORD_AUDIO",
+                introducedInApi = 1,
+                rationaleTitle = "Record voice-over",
+                rationaleBody = "Narrate your video without leaving the editor.",
+                degradation = "Import a voice recording instead.",
+            ),
+        AppPermission.EXACT_ALARM to
+            PermissionInfo(
+                permission = AppPermission.EXACT_ALARM,
+                androidName = "android.permission.SCHEDULE_EXACT_ALARM",
+                introducedInApi = 31,
+                rationaleTitle = "Publish on schedule",
+                rationaleBody = "Scheduled posts go out at the exact time you chose.",
+                degradation = "Posts may publish a few minutes late.",
+            ),
+    )
 
 public data class PermissionTracker(
     public val states: Map<AppPermission, PermissionState> = emptyMap(),
@@ -103,11 +118,12 @@ public data class PermissionTracker(
         granted: Boolean,
         shouldShowRationale: Boolean,
     ): PermissionTracker {
-        val state = when {
-            granted -> PermissionState.GRANTED
-            shouldShowRationale -> PermissionState.DENIED_CAN_ASK
-            else -> PermissionState.DENIED_PERMANENT
-        }
+        val state =
+            when {
+                granted -> PermissionState.GRANTED
+                shouldShowRationale -> PermissionState.DENIED_CAN_ASK
+                else -> PermissionState.DENIED_PERMANENT
+            }
         return copy(
             states = states + (permission to state),
             askCounts = askCounts + (permission to ((askCounts[permission] ?: 0) + 1)),
@@ -129,7 +145,10 @@ public data class PermissionTracker(
 }
 
 public enum class AskStrategy {
-    ALREADY_GRANTED, PRIME_THEN_ASK, SHOW_RATIONALE_THEN_ASK, OPEN_SYSTEM_SETTINGS,
+    ALREADY_GRANTED,
+    PRIME_THEN_ASK,
+    SHOW_RATIONALE_THEN_ASK,
+    OPEN_SYSTEM_SETTINGS,
 }
 
 /**
@@ -137,7 +156,11 @@ public enum class AskStrategy {
  * working alternative instead of a dead end.
  */
 public enum class GatedFeature {
-    RENDER_NOTIFICATIONS, IN_APP_GALLERY, RECORD_VIDEO, VOICE_OVER, EXACT_SCHEDULING,
+    RENDER_NOTIFICATIONS,
+    IN_APP_GALLERY,
+    RECORD_VIDEO,
+    VOICE_OVER,
+    EXACT_SCHEDULING,
 }
 
 public data class FeatureAvailability(
@@ -150,13 +173,14 @@ public fun featureAvailability(
     feature: GatedFeature,
     tracker: PermissionTracker,
 ): FeatureAvailability {
-    val permission = when (feature) {
-        GatedFeature.RENDER_NOTIFICATIONS -> AppPermission.NOTIFICATIONS
-        GatedFeature.IN_APP_GALLERY -> AppPermission.MEDIA_VIDEO
-        GatedFeature.RECORD_VIDEO -> AppPermission.CAMERA
-        GatedFeature.VOICE_OVER -> AppPermission.MICROPHONE
-        GatedFeature.EXACT_SCHEDULING -> AppPermission.EXACT_ALARM
-    }
+    val permission =
+        when (feature) {
+            GatedFeature.RENDER_NOTIFICATIONS -> AppPermission.NOTIFICATIONS
+            GatedFeature.IN_APP_GALLERY -> AppPermission.MEDIA_VIDEO
+            GatedFeature.RECORD_VIDEO -> AppPermission.CAMERA
+            GatedFeature.VOICE_OVER -> AppPermission.MICROPHONE
+            GatedFeature.EXACT_SCHEDULING -> AppPermission.EXACT_ALARM
+        }
     return if (tracker.isGranted(permission)) {
         FeatureAvailability(true, null, null)
     } else {
@@ -169,7 +193,9 @@ public fun featureAvailability(
 }
 
 /** Recent searches and search history for the library/projects search. */
-public class RecentSearches(private val capacity: Int = 10) {
+public class RecentSearches(
+    private val capacity: Int = 10,
+) {
     private val terms = ArrayDeque<String>()
 
     public fun record(term: String) {
@@ -189,5 +215,6 @@ public class RecentSearches(private val capacity: Int = 10) {
     }
 
     public fun clear() = terms.clear()
+
     public val size: Int get() = terms.size
 }

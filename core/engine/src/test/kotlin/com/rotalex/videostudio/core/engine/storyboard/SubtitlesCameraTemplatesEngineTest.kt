@@ -5,7 +5,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class SubtitlesCameraTemplatesEngineTest {
-
     @Test
     fun `cues from shots cover dialogue without overlap`() {
         val shots = Fixtures.sampleShots()
@@ -20,9 +19,10 @@ class SubtitlesCameraTemplatesEngineTest {
 
     @Test
     fun `srt round trip`() {
-        val cues = SubtitleEngine.cuesFromNarration(
-            "Hola mundo. Esto es una prueba de subtítulos para el video.",
-        )
+        val cues =
+            SubtitleEngine.cuesFromNarration(
+                "Hola mundo. Esto es una prueba de subtítulos para el video.",
+            )
         assertTrue(cues.size >= 2)
         val srt = SubtitleEngine.toSrt(cues)
         assertTrue(srt.contains(" --> "))
@@ -52,21 +52,24 @@ class SubtitlesCameraTemplatesEngineTest {
     @Test
     fun `wrap balances lines`() {
         val style = CaptionStyle(maxCharsPerLine = 20, maxLines = 2)
-        val lines = SubtitleEngine.wrap(
-            "una frase bastante larga para dos líneas", style,
-        )
+        val lines =
+            SubtitleEngine.wrap(
+                "una frase bastante larga para dos líneas",
+                style,
+            )
         assertEquals(2, lines.size)
         assertTrue(lines.all { it.length <= 24 })
     }
 
     @Test
     fun `fast captions are flagged`() {
-        val cue = SubtitleCue(
-            index = 1,
-            startSeconds = 0.0,
-            endSeconds = 0.5,
-            lines = listOf("demasiado texto para medio segundo de pantalla"),
-        )
+        val cue =
+            SubtitleCue(
+                index = 1,
+                startSeconds = 0.0,
+                endSeconds = 0.5,
+                lines = listOf("demasiado texto para medio segundo de pantalla"),
+            )
         val findings = SubtitleEngine.validate(listOf(cue))
         assertTrue(findings.any { it.code == "caption-too-fast" })
     }
@@ -141,21 +144,25 @@ class SubtitlesCameraTemplatesEngineTest {
         assertEquals(5, positions.size)
         for (position in positions) {
             assertEquals(
-                1, AxisPlanner.sideOfAxis(a, b, position.position),
+                1,
+                AxisPlanner.sideOfAxis(a, b, position.position),
                 position.shotId,
             )
             assertTrue(position.distanceM > 0)
         }
         assertTrue(AxisPlanner.validateAxis(a, b, positions).isEmpty())
-        val crossed = positions + CameraPosition(
-            shotId = "sc001-s99",
-            position = FloorPoint(1.0, -3.0),
-            lookAt = a,
-            lensMm = 35,
-            sideOfAxis = -1,
-        )
+        val crossed =
+            positions +
+                CameraPosition(
+                    shotId = "sc001-s99",
+                    position = FloorPoint(1.0, -3.0),
+                    lookAt = a,
+                    lensMm = 35,
+                    sideOfAxis = -1,
+                )
         assertTrue(
-            AxisPlanner.validateAxis(a, b, crossed)
+            AxisPlanner
+                .validateAxis(a, b, crossed)
                 .any { it.code == "axis-crossed" },
         )
     }
@@ -205,13 +212,17 @@ class SubtitlesCameraTemplatesEngineTest {
     @Test
     fun `conformance reports missing slots`() {
         val breakdown = Fixtures.sampleBreakdown()
-        val results = FormatTemplates.conformance(
-            FormatTemplates.MYTH_BUSTING, breakdown,
-        )
+        val results =
+            FormatTemplates.conformance(
+                FormatTemplates.MYTH_BUSTING,
+                breakdown,
+            )
         assertEquals(FormatTemplates.MYTH_BUSTING.slots.size, results.size)
-        val findings = FormatTemplates.conformanceFindings(
-            FormatTemplates.MYTH_BUSTING, breakdown,
-        )
+        val findings =
+            FormatTemplates.conformanceFindings(
+                FormatTemplates.MYTH_BUSTING,
+                breakdown,
+            )
         assertTrue(findings.isNotEmpty())
         val best = FormatTemplates.bestFit(breakdown)
         assertTrue(best.id.isNotBlank())
@@ -229,13 +240,14 @@ class SubtitlesCameraTemplatesEngineTest {
 
     @Test
     fun `pipeline produces every artifact`() {
-        val pkg = StoryboardEngine.run(
-            Fixtures.sampleScriptText,
-            StoryboardOptions(
-                template = FormatTemplates.HOOK_PROBLEM_SOLUTION,
-                targetSeconds = 45.0,
-            ),
-        )
+        val pkg =
+            StoryboardEngine.run(
+                Fixtures.sampleScriptText,
+                StoryboardOptions(
+                    template = FormatTemplates.HOOK_PROBLEM_SOLUTION,
+                    targetSeconds = 45.0,
+                ),
+            )
         assertEquals(3, pkg.script.sceneCount)
         assertTrue(pkg.shotList.shots.isNotEmpty())
         assertTrue(pkg.panels.isNotEmpty())
@@ -254,10 +266,11 @@ class SubtitlesCameraTemplatesEngineTest {
     @Test
     fun `pipeline through adapters`() {
         val sink = CollectingSink()
-        val (pkg, stored) = StoryboardEngine.runAndStore(
-            TextScriptSource(Fixtures.sampleScriptText),
-            sink,
-        )
+        val (pkg, stored) =
+            StoryboardEngine.runAndStore(
+                TextScriptSource(Fixtures.sampleScriptText),
+                sink,
+            )
         assertEquals(1, sink.stored.size)
         assertTrue(stored.contains("storyboard.json"))
         assertEquals(pkg.script.title, sink.stored[0].script.title)
@@ -265,9 +278,10 @@ class SubtitlesCameraTemplatesEngineTest {
 
     @Test
     fun `quick estimate triages duration`() {
-        val estimate = StoryboardEngine.quickEstimate(
-            Fixtures.sampleScriptText,
-        )
+        val estimate =
+            StoryboardEngine.quickEstimate(
+                Fixtures.sampleScriptText,
+            )
         assertEquals(3, estimate.scenes)
         assertTrue(estimate.estimatedSeconds > 0)
         assertTrue(estimate.fitsWindow(1.0, 300.0))

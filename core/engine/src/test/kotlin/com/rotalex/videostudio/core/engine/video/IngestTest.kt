@@ -7,35 +7,38 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 
 class IngestTest {
-
-    private fun phoneClip(): SourceProbe = SourceProbe(
-        codec = "h264",
-        width = 1920,
-        height = 1080,
-        pixelFormat = PixelFormat.NV12,
-        frameRate = FrameRate.FPS_30,
-        constantFrameRate = false,
-        rotationDegrees = 90,
-        color = ColorMetadata.UNSPECIFIED,
-        frameCount = 900,
-        durationSeconds = Rational(30, 1),
-        hasAudio = true,
-        audioSampleRate = 44100,
-        audioChannels = 1,
-    )
+    private fun phoneClip(): SourceProbe =
+        SourceProbe(
+            codec = "h264",
+            width = 1920,
+            height = 1080,
+            pixelFormat = PixelFormat.NV12,
+            frameRate = FrameRate.FPS_30,
+            constantFrameRate = false,
+            rotationDegrees = 90,
+            color = ColorMetadata.UNSPECIFIED,
+            frameCount = 900,
+            durationSeconds = Rational(30, 1),
+            hasAudio = true,
+            audioSampleRate = 44100,
+            audioChannels = 1,
+        )
 
     @Test
     fun `display dimensions apply rotation and sar`() {
         val rotated = phoneClip()
         assertEquals(1080, rotated.displayWidth)
         assertEquals(1920, rotated.displayHeight)
-        val anamorphic = SourceProbe(
-            codec = "mpeg2video", width = 720, height = 480,
-            pixelFormat = PixelFormat.YUV420P,
-            frameRate = FrameRate.FPS_29_97,
-            constantFrameRate = true,
-            sampleAspectRatio = Rational(32, 27),
-        )
+        val anamorphic =
+            SourceProbe(
+                codec = "mpeg2video",
+                width = 720,
+                height = 480,
+                pixelFormat = PixelFormat.YUV420P,
+                frameRate = FrameRate.FPS_29_97,
+                constantFrameRate = true,
+                sampleAspectRatio = Rational(32, 27),
+            )
         assertEquals(853, anamorphic.displayWidth)
         assertEquals(480, anamorphic.displayHeight)
     }
@@ -64,14 +67,17 @@ class IngestTest {
 
     @Test
     fun `already normalized source passes through`() {
-        val source = SourceProbe(
-            codec = "ffv1", width = 1920, height = 1080,
-            pixelFormat = PixelFormat.YUV422P10,
-            frameRate = FrameRate.FPS_25,
-            constantFrameRate = true,
-            color = ColorMetadata.BT709_LIMITED,
-            frameCount = 250,
-        )
+        val source =
+            SourceProbe(
+                codec = "ffv1",
+                width = 1920,
+                height = 1080,
+                pixelFormat = PixelFormat.YUV422P10,
+                frameRate = FrameRate.FPS_25,
+                constantFrameRate = true,
+                color = ColorMetadata.BT709_LIMITED,
+                frameCount = 250,
+            )
         assertTrue(Ingest.satisfiesContract(source))
         val plan = Ingest.plan(source)
         assertTrue(plan.passthrough)
@@ -81,14 +87,17 @@ class IngestTest {
 
     @Test
     fun `anamorphic source gets squared`() {
-        val source = SourceProbe(
-            codec = "h264", width = 720, height = 480,
-            pixelFormat = PixelFormat.YUV420P,
-            frameRate = FrameRate.FPS_25,
-            constantFrameRate = true,
-            sampleAspectRatio = Rational(64, 45),
-            color = ColorMetadata.BT709_LIMITED,
-        )
+        val source =
+            SourceProbe(
+                codec = "h264",
+                width = 720,
+                height = 480,
+                pixelFormat = PixelFormat.YUV420P,
+                frameRate = FrameRate.FPS_25,
+                constantFrameRate = true,
+                sampleAspectRatio = Rational(64, 45),
+                color = ColorMetadata.BT709_LIMITED,
+            )
         val plan = Ingest.plan(source)
         assertEquals(1024, plan.outputWidth)
         assertTrue(
@@ -98,13 +107,16 @@ class IngestTest {
 
     @Test
     fun `odd dimensions are padded even`() {
-        val source = SourceProbe(
-            codec = "h264", width = 853, height = 479,
-            pixelFormat = PixelFormat.YUV420P,
-            frameRate = FrameRate.FPS_30,
-            constantFrameRate = true,
-            color = ColorMetadata.BT709_LIMITED,
-        )
+        val source =
+            SourceProbe(
+                codec = "h264",
+                width = 853,
+                height = 479,
+                pixelFormat = PixelFormat.YUV420P,
+                frameRate = FrameRate.FPS_30,
+                constantFrameRate = true,
+                color = ColorMetadata.BT709_LIMITED,
+            )
         val plan = Ingest.plan(source)
         assertEquals(854, plan.outputWidth)
         assertEquals(480, plan.outputHeight)
@@ -118,9 +130,10 @@ class IngestTest {
         assertEquals("bt2020", Ingest.inferColor(uhd).primaries)
         val sd = hd.copy(width = 720, height = 480)
         assertEquals("smpte170m", Ingest.inferColor(sd).matrix)
-        val pq = hd.copy(
-            color = ColorMetadata("unknown", "unknown", "smpte2084", "unknown"),
-        )
+        val pq =
+            hd.copy(
+                color = ColorMetadata("unknown", "unknown", "smpte2084", "unknown"),
+            )
         assertEquals(ColorMetadata.BT2020_PQ, Ingest.inferColor(pq))
         // Explicit metadata is never overridden.
         val explicit = hd.copy(color = ColorMetadata.BT2020_HLG)
@@ -129,13 +142,16 @@ class IngestTest {
 
     @Test
     fun `hdr source keeps 10 bit and is flagged`() {
-        val source = SourceProbe(
-            codec = "hevc", width = 3840, height = 2160,
-            pixelFormat = PixelFormat.P010,
-            frameRate = FrameRate.FPS_59_94,
-            constantFrameRate = true,
-            color = ColorMetadata.BT2020_PQ,
-        )
+        val source =
+            SourceProbe(
+                codec = "hevc",
+                width = 3840,
+                height = 2160,
+                pixelFormat = PixelFormat.P010,
+                frameRate = FrameRate.FPS_59_94,
+                constantFrameRate = true,
+                color = ColorMetadata.BT2020_PQ,
+            )
         assertTrue(source.isHdr)
         val plan = Ingest.plan(source)
         assertEquals(10, plan.outputPixelFormat.bitDepth)

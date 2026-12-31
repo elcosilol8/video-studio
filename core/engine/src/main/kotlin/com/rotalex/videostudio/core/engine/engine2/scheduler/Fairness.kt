@@ -14,12 +14,21 @@ import com.rotalex.videostudio.core.engine.engine2.core.LogicalTime
  * with no wall-clock dependence.
  */
 
-data class AccountWeight(val account: AccountId, val weight: Double) {
-    init { require(weight > 0.0 && weight.isFinite()) }
+data class AccountWeight(
+    val account: AccountId,
+    val weight: Double,
+) {
+    init {
+        require(weight > 0.0 && weight.isFinite())
+    }
 }
 
-class FairnessTracker(defaultWeight: Double = 1.0) {
-    init { require(defaultWeight > 0.0) }
+class FairnessTracker(
+    defaultWeight: Double = 1.0,
+) {
+    init {
+        require(defaultWeight > 0.0)
+    }
 
     private val weights = mutableMapOf<String, Double>()
     private val virtualService = mutableMapOf<String, Double>()
@@ -28,7 +37,10 @@ class FairnessTracker(defaultWeight: Double = 1.0) {
     private val defaultW = defaultWeight
     private var virtualTime: Double = 0.0
 
-    fun setWeight(account: AccountId, weight: Double) {
+    fun setWeight(
+        account: AccountId,
+        weight: Double,
+    ) {
         require(weight > 0.0 && weight.isFinite())
         weights[account.value] = weight
         // Registering an account makes it known from now: its virtual
@@ -42,7 +54,9 @@ class FairnessTracker(defaultWeight: Double = 1.0) {
     fun weightOf(account: AccountId): Double = weights[account.value] ?: defaultW
 
     fun virtualServiceOf(account: AccountId): Double = virtualService[account.value] ?: 0.0
+
     fun workDoneBy(account: AccountId): Double = workDone[account.value] ?: 0.0
+
     fun jobsCompletedBy(account: AccountId): Long = jobsCompleted[account.value] ?: 0L
 
     /**
@@ -51,7 +65,10 @@ class FairnessTracker(defaultWeight: Double = 1.0) {
      * account starts at current virtual time instead of monopolizing the
      * scheduler with a zero balance.
      */
-    fun recordWork(account: AccountId, workUnits: Double) {
+    fun recordWork(
+        account: AccountId,
+        workUnits: Double,
+    ) {
         require(workUnits >= 0.0 && workUnits.isFinite())
         val current = virtualService[account.value] ?: virtualTime
         virtualService[account.value] = current + workUnits / weightOf(account)
@@ -61,7 +78,10 @@ class FairnessTracker(defaultWeight: Double = 1.0) {
     }
 
     /** Virtual finish tag if [workUnits] were scheduled for [account] now. */
-    fun virtualFinish(account: AccountId, workUnits: Double): Double {
+    fun virtualFinish(
+        account: AccountId,
+        workUnits: Double,
+    ): Double {
         val start = maxOf(virtualService[account.value] ?: virtualTime, virtualTime)
         return start + workUnits / weightOf(account)
     }
@@ -80,20 +100,20 @@ class FairnessTracker(defaultWeight: Double = 1.0) {
         // Simulate virtual service so consecutive items of one account are
         // charged against each other, not all against the same start tag.
         val simulated = HashMap(virtualService)
-        val tagged = items.map { item ->
-            val account = accountOf(item)
-            val start = maxOf(simulated[account.value] ?: virtualTime, virtualTime)
-            val finish = start + workOf(item) / weightOf(account)
-            simulated[account.value] = finish
-            item to finish
-        }
+        val tagged =
+            items.map { item ->
+                val account = accountOf(item)
+                val start = maxOf(simulated[account.value] ?: virtualTime, virtualTime)
+                val finish = start + workOf(item) / weightOf(account)
+                simulated[account.value] = finish
+                item to finish
+            }
         return tagged
             .sortedWith(
                 compareBy<Pair<T, Double>> { it.second }
                     .thenBy { workDoneBy(accountOf(it.first)) }
-                    .thenBy { sequenceOf(it.first) }
-            )
-            .map { it.first }
+                    .thenBy { sequenceOf(it.first) },
+            ).map { it.first }
     }
 
     /** Share of total work per account, for quota/report surfaces. */
@@ -110,22 +130,24 @@ class FairnessTracker(defaultWeight: Double = 1.0) {
     fun deviation(): Double {
         val active = virtualService.values.filter { it > 0.0 }
         if (active.size < 2) return 1.0
-        val min = active.min(); val max = active.max()
+        val min = active.min()
+        val max = active.max()
         return if (min <= 0.0) Double.POSITIVE_INFINITY else max / min
     }
 
-    fun render(): String = buildString {
-        appendLine("fairness virtualTime=${"%.2f".format(virtualTime)} deviation=${"%.3f".format(deviation())}")
-        val accounts = (virtualService.keys + workDone.keys).sorted()
-        for (account in accounts) {
-            appendLine(
-                "  $account weight=${weightOf(AccountId(account))} " +
-                    "virtual=${"%.2f".format(virtualService[account] ?: 0.0)} " +
-                    "work=${"%.1f".format(workDone[account] ?: 0.0)} " +
-                    "jobs=${jobsCompleted[account] ?: 0}"
-            )
+    fun render(): String =
+        buildString {
+            appendLine("fairness virtualTime=${"%.2f".format(virtualTime)} deviation=${"%.3f".format(deviation())}")
+            val accounts = (virtualService.keys + workDone.keys).sorted()
+            for (account in accounts) {
+                appendLine(
+                    "  $account weight=${weightOf(AccountId(account))} " +
+                        "virtual=${"%.2f".format(virtualService[account] ?: 0.0)} " +
+                        "work=${"%.1f".format(workDone[account] ?: 0.0)} " +
+                        "jobs=${jobsCompleted[account] ?: 0}",
+                )
+            }
         }
-    }
 }
 
 /**
@@ -157,7 +179,10 @@ class TokenBucket(
         return tokens
     }
 
-    fun tryAcquire(cost: Double, now: LogicalTime): Boolean {
+    fun tryAcquire(
+        cost: Double,
+        now: LogicalTime,
+    ): Boolean {
         require(cost >= 0.0)
         refill(now)
         if (tokens < cost) return false
@@ -166,7 +191,10 @@ class TokenBucket(
     }
 
     /** Milliseconds until [cost] tokens are available; 0 if already available. */
-    fun millisUntil(cost: Double, now: LogicalTime): Long {
+    fun millisUntil(
+        cost: Double,
+        now: LogicalTime,
+    ): Long {
         refill(now)
         if (tokens >= cost) return 0L
         if (refillPerMillis == 0.0) return Long.MAX_VALUE
@@ -181,17 +209,28 @@ class AccountRateLimiter(
 ) {
     private val buckets = mutableMapOf<String, TokenBucket>()
 
-    private fun bucket(account: AccountId, now: LogicalTime): TokenBucket =
+    private fun bucket(
+        account: AccountId,
+        now: LogicalTime,
+    ): TokenBucket =
         buckets.getOrPut(account.value) {
             TokenBucket(perAccountCapacity[account.value] ?: capacity, refillPerMillis, now)
         }
 
-    fun tryAcquire(account: AccountId, cost: Double, now: LogicalTime): Boolean =
-        bucket(account, now).tryAcquire(cost, now)
+    fun tryAcquire(
+        account: AccountId,
+        cost: Double,
+        now: LogicalTime,
+    ): Boolean = bucket(account, now).tryAcquire(cost, now)
 
-    fun millisUntil(account: AccountId, cost: Double, now: LogicalTime): Long =
-        bucket(account, now).millisUntil(cost, now)
+    fun millisUntil(
+        account: AccountId,
+        cost: Double,
+        now: LogicalTime,
+    ): Long = bucket(account, now).millisUntil(cost, now)
 
-    fun available(account: AccountId, now: LogicalTime): Double =
-        bucket(account, now).available(now)
+    fun available(
+        account: AccountId,
+        now: LogicalTime,
+    ): Double = bucket(account, now).available(now)
 }

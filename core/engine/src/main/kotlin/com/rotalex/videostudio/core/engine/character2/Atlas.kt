@@ -5,21 +5,30 @@ import kotlin.math.min
 
 /** Integer rectangle inside a texture atlas. */
 public data class AtlasRect(
-    public val x: Int, public val y: Int,
-    public val width: Int, public val height: Int,
+    public val x: Int,
+    public val y: Int,
+    public val width: Int,
+    public val height: Int,
 ) {
     public val right: Int get() = x + width
     public val bottom: Int get() = y + height
     public val area: Int get() = width * height
-    public fun contains(other: AtlasRect): Boolean =
-        other.x >= x && other.y >= y && other.right <= right && other.bottom <= bottom
-    public fun intersects(other: AtlasRect): Boolean =
-        x < other.right && right > other.x && y < other.bottom && bottom > other.y
+
+    public fun contains(other: AtlasRect): Boolean = other.x >= x && other.y >= y && other.right <= right && other.bottom <= bottom
+
+    public fun intersects(other: AtlasRect): Boolean = x < other.right && right > other.x && y < other.bottom && bottom > other.y
+
     /** UV coordinates (u0, v0, u1, v1) inside an atlas of the given size. */
-    public fun uv(atlasWidth: Int, atlasHeight: Int): DoubleArray = doubleArrayOf(
-        x.toDouble() / atlasWidth, y.toDouble() / atlasHeight,
-        right.toDouble() / atlasWidth, bottom.toDouble() / atlasHeight,
-    )
+    public fun uv(
+        atlasWidth: Int,
+        atlasHeight: Int,
+    ): DoubleArray =
+        doubleArrayOf(
+            x.toDouble() / atlasWidth,
+            y.toDouble() / atlasHeight,
+            right.toDouble() / atlasWidth,
+            bottom.toDouble() / atlasHeight,
+        )
 }
 
 /** One sprite placed in an atlas, with its source trim information. */
@@ -50,6 +59,7 @@ public data class SpriteSpec(
     init {
         require(width > 0 && height > 0) { "sprite size must be positive" }
     }
+
     public val area: Int get() = width * height
 }
 
@@ -61,8 +71,13 @@ public data class AtlasPackResult(
     public val unpacked: List<String>,
 ) {
     public val occupancy: Double
-        get() = if (atlasWidth * atlasHeight == 0) 0.0
-        else entries.sumOf { it.rect.area }.toDouble() / (atlasWidth * atlasHeight)
+        get() =
+            if (atlasWidth * atlasHeight == 0) {
+                0.0
+            } else {
+                entries.sumOf { it.rect.area }.toDouble() / (atlasWidth * atlasHeight)
+            }
+
     public fun entry(id: String): AtlasEntry? = entries.firstOrNull { it.id == id }
 }
 
@@ -86,9 +101,10 @@ public class AtlasPacker(
 
     /** Packs [sprites] into one atlas; overflow ids land in [AtlasPackResult.unpacked]. */
     public fun pack(sprites: List<SpriteSpec>): AtlasPackResult {
-        val sorted = sprites.sortedWith(
-            compareByDescending<SpriteSpec> { it.height }.thenBy { it.id },
-        )
+        val sorted =
+            sprites.sortedWith(
+                compareByDescending<SpriteSpec> { it.height }.thenBy { it.id },
+            )
         val freeRects = ArrayList<AtlasRect>()
         freeRects.add(AtlasRect(0, 0, maxWidth, maxHeight))
         val entries = ArrayList<AtlasEntry>()
@@ -102,9 +118,13 @@ public class AtlasPacker(
             val (rect, rotated) = placement
             entries.add(
                 AtlasEntry(
-                    id = sprite.id, rect = rect, rotated = rotated,
-                    trimOffsetX = sprite.trimOffsetX, trimOffsetY = sprite.trimOffsetY,
-                    sourceWidth = sprite.sourceWidth, sourceHeight = sprite.sourceHeight,
+                    id = sprite.id,
+                    rect = rect,
+                    rotated = rotated,
+                    trimOffsetX = sprite.trimOffsetX,
+                    trimOffsetY = sprite.trimOffsetY,
+                    sourceWidth = sprite.sourceWidth,
+                    sourceHeight = sprite.sourceHeight,
                 ),
             )
             splitFreeRects(freeRects, rect.expandedBy(padding))
@@ -130,7 +150,9 @@ public class AtlasPacker(
                 // A sprite larger than the atlas: report it alone.
                 results.add(
                     AtlasPackResult(
-                        maxWidth, maxHeight, emptyList(),
+                        maxWidth,
+                        maxHeight,
+                        emptyList(),
                         remaining.map { it.id },
                     ),
                 )
@@ -144,12 +166,18 @@ public class AtlasPacker(
     }
 
     private fun findPlacement(
-        freeRects: List<AtlasRect>, sprite: SpriteSpec,
+        freeRects: List<AtlasRect>,
+        sprite: SpriteSpec,
     ): Pair<AtlasRect, Boolean>? {
         var best: Pair<AtlasRect, Boolean>? = null
         var bestShortSide = Int.MAX_VALUE
         var bestLongSide = Int.MAX_VALUE
-        fun consider(width: Int, height: Int, rotated: Boolean) {
+
+        fun consider(
+            width: Int,
+            height: Int,
+            rotated: Boolean,
+        ) {
             for (free in freeRects) {
                 if (width > free.width || height > free.height) continue
                 val leftoverX = free.width - width
@@ -172,7 +200,10 @@ public class AtlasPacker(
         return best
     }
 
-    private fun splitFreeRects(freeRects: MutableList<AtlasRect>, used: AtlasRect) {
+    private fun splitFreeRects(
+        freeRects: MutableList<AtlasRect>,
+        used: AtlasRect,
+    ) {
         var index = 0
         while (index < freeRects.size) {
             val free = freeRects[index]
@@ -224,8 +255,7 @@ public class AtlasPacker(
         }
     }
 
-    private fun AtlasRect.expandedBy(amount: Int): AtlasRect =
-        AtlasRect(x, y, width + amount, height + amount)
+    private fun AtlasRect.expandedBy(amount: Int): AtlasRect = AtlasRect(x, y, width + amount, height + amount)
 }
 
 /** Smallest power of two >= [value] (value >= 1). */
@@ -241,15 +271,23 @@ public fun nextPowerOfTwo(value: Int): Int {
  * offsets needed to reconstruct the original placement.
  */
 public fun trimSprite(
-    id: String, pixels: IntArray, width: Int, height: Int, threshold: Int = 0,
+    id: String,
+    pixels: IntArray,
+    width: Int,
+    height: Int,
+    threshold: Int = 0,
 ): SpriteSpec? {
-    val bounds = AlphaAnalysis.contentBounds(pixels, width, height, threshold)
-        ?: return null
+    val bounds =
+        AlphaAnalysis.contentBounds(pixels, width, height, threshold)
+            ?: return null
     return SpriteSpec(
         id = id,
-        width = bounds.width.toInt(), height = bounds.height.toInt(),
-        trimOffsetX = bounds.x.toInt(), trimOffsetY = bounds.y.toInt(),
-        sourceWidth = width, sourceHeight = height,
+        width = bounds.width.toInt(),
+        height = bounds.height.toInt(),
+        trimOffsetX = bounds.x.toInt(),
+        trimOffsetY = bounds.y.toInt(),
+        sourceWidth = width,
+        sourceHeight = height,
     )
 }
 
@@ -277,12 +315,13 @@ public fun buildAtlasPixels(
                 val sy = sourceY + y
                 if (sx !in 0 until spriteWidth || sy !in 0 until spriteHeight) continue
                 val pixel = pixels[sy * spriteWidth + sx]
-                val (dx, dy) = if (entry.rotated) {
-                    // Clockwise: (x, y) -> (height-1-y, x)
-                    (entry.rect.x + (trimmedHeight - 1 - y)) to (entry.rect.y + x)
-                } else {
-                    (entry.rect.x + x) to (entry.rect.y + y)
-                }
+                val (dx, dy) =
+                    if (entry.rotated) {
+                        // Clockwise: (x, y) -> (height-1-y, x)
+                        (entry.rect.x + (trimmedHeight - 1 - y)) to (entry.rect.y + x)
+                    } else {
+                        (entry.rect.x + x) to (entry.rect.y + y)
+                    }
                 if (dx in 0 until result.atlasWidth && dy in 0 until result.atlasHeight) {
                     atlas[dy * result.atlasWidth + dx] = pixel
                 }
@@ -294,8 +333,11 @@ public fun buildAtlasPixels(
 
 /** Extrudes edge pixels into the padding ring to stop mip bleeding. */
 public fun extrudeEdges(
-    atlasPixels: IntArray, atlasWidth: Int, atlasHeight: Int,
-    entries: List<AtlasEntry>, amount: Int = 1,
+    atlasPixels: IntArray,
+    atlasWidth: Int,
+    atlasHeight: Int,
+    entries: List<AtlasEntry>,
+    amount: Int = 1,
 ) {
     require(atlasPixels.size == atlasWidth * atlasHeight) { "pixel count mismatch" }
     for (entry in entries) {
@@ -305,8 +347,13 @@ public fun extrudeEdges(
             for (x in rect.x until rect.right) {
                 copyPixel(atlasPixels, atlasWidth, atlasHeight, x, rect.y, x, rect.y - step)
                 copyPixel(
-                    atlasPixels, atlasWidth, atlasHeight,
-                    x, rect.bottom - 1, x, rect.bottom - 1 + step,
+                    atlasPixels,
+                    atlasWidth,
+                    atlasHeight,
+                    x,
+                    rect.bottom - 1,
+                    x,
+                    rect.bottom - 1 + step,
                 )
             }
             // Left and right columns (including corners)
@@ -314,8 +361,13 @@ public fun extrudeEdges(
                 val clampedY = y.coerceIn(rect.y, rect.bottom - 1)
                 copyPixel(atlasPixels, atlasWidth, atlasHeight, rect.x, clampedY, rect.x - step, y)
                 copyPixel(
-                    atlasPixels, atlasWidth, atlasHeight,
-                    rect.right - 1, clampedY, rect.right - 1 + step, y,
+                    atlasPixels,
+                    atlasWidth,
+                    atlasHeight,
+                    rect.right - 1,
+                    clampedY,
+                    rect.right - 1 + step,
+                    y,
                 )
             }
         }
@@ -323,8 +375,13 @@ public fun extrudeEdges(
 }
 
 private fun copyPixel(
-    pixels: IntArray, width: Int, height: Int,
-    fromX: Int, fromY: Int, toX: Int, toY: Int,
+    pixels: IntArray,
+    width: Int,
+    height: Int,
+    fromX: Int,
+    fromY: Int,
+    toX: Int,
+    toY: Int,
 ) {
     if (fromX !in 0 until width || fromY !in 0 until height) return
     if (toX !in 0 until width || toY !in 0 until height) return
@@ -333,7 +390,9 @@ private fun copyPixel(
 
 /** Simple shelf packer kept for comparison/fallback on tiny sets. */
 public fun packShelves(
-    sprites: List<SpriteSpec>, atlasWidth: Int, padding: Int = 2,
+    sprites: List<SpriteSpec>,
+    atlasWidth: Int,
+    padding: Int = 2,
 ): AtlasPackResult {
     val sorted = sprites.sortedByDescending { it.height }
     val entries = ArrayList<AtlasEntry>()
@@ -355,8 +414,10 @@ public fun packShelves(
             AtlasEntry(
                 sprite.id,
                 AtlasRect(cursorX, cursorY, sprite.width, sprite.height),
-                trimOffsetX = sprite.trimOffsetX, trimOffsetY = sprite.trimOffsetY,
-                sourceWidth = sprite.sourceWidth, sourceHeight = sprite.sourceHeight,
+                trimOffsetX = sprite.trimOffsetX,
+                trimOffsetY = sprite.trimOffsetY,
+                sourceWidth = sprite.sourceWidth,
+                sourceHeight = sprite.sourceHeight,
             ),
         )
         cursorX += sprite.width + padding
@@ -365,6 +426,7 @@ public fun packShelves(
     return AtlasPackResult(
         atlasWidth = atlasWidth,
         atlasHeight = cursorY + shelfHeight,
-        entries = entries, unpacked = unpacked,
+        entries = entries,
+        unpacked = unpacked,
     )
 }

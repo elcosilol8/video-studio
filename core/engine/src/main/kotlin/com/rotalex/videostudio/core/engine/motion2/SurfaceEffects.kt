@@ -25,7 +25,11 @@ class GlitchEngine(
     private val seed: Long = 37L,
     private val sliceCount: Int = 18,
 ) {
-    data class Slice(val rect: Rect2, val offsetX: Double, val active: Boolean)
+    data class Slice(
+        val rect: Rect2,
+        val offsetX: Double,
+        val active: Boolean,
+    )
 
     /** Glitch intensity over time: bursts at seeded moments. */
     fun intensityAt(t: Double): Double {
@@ -36,16 +40,20 @@ class GlitchEngine(
         return sin(within * PI) * (0.45 + burst * 0.55)
     }
 
-    fun slicesAt(t: Double, intensity: Double): List<Slice> {
+    fun slicesAt(
+        t: Double,
+        intensity: Double,
+    ): List<Slice> {
         val step = floor(t * 24.0).toLong()
         val sliceH = box.height / sliceCount
         return (0 until sliceCount).map { i ->
             val active = hash01(seed, i.toLong(), step) < intensity * 0.85
-            val offset = if (active) {
-                hashSigned(seed + 1, i.toLong() * 1000 + step) * 26.0 * intensity
-            } else {
-                0.0
-            }
+            val offset =
+                if (active) {
+                    hashSigned(seed + 1, i.toLong() * 1000 + step) * 26.0 * intensity
+                } else {
+                    0.0
+                }
             Slice(
                 rect = Rect2(box.left, box.top + i * sliceH, box.width, sliceH),
                 offsetX = offset,
@@ -58,8 +66,11 @@ class GlitchEngine(
      * Applies glitch to [scene]: RGB duplicates first, then the scene in
      * displaced horizontal slices (clip + shift), then scanlines/blocks.
      */
-    fun apply(scene: List<DrawCommand>, t: Double, intensity: Double? = null):
-        List<DrawCommand> {
+    fun apply(
+        scene: List<DrawCommand>,
+        t: Double,
+        intensity: Double? = null,
+    ): List<DrawCommand> {
         val level = clamp01(intensity ?: intensityAt(t))
         if (level <= 0.01) return scene
         val out = ArrayList<DrawCommand>()
@@ -81,14 +92,16 @@ class GlitchEngine(
             val h = 3.0 + rng.nextDouble() * 13.0
             val x = box.left + rng.nextDouble() * (box.width - w)
             val y = box.top + rng.nextDouble() * (box.height - h)
-            val color = if (rng.boolean()) {
-                Rgba.fromHex("#FF2E63")
-            } else {
-                Rgba.fromHex("#08D9D6")
-            }
+            val color =
+                if (rng.boolean()) {
+                    Rgba.fromHex("#FF2E63")
+                } else {
+                    Rgba.fromHex("#08D9D6")
+                }
             out.add(
                 DrawCommand.RectCmd(
-                    Rect2(x, y, w, h), 0.0,
+                    Rect2(x, y, w, h),
+                    0.0,
                     Paint(color.scaleAlpha(0.28 * level)),
                 ),
             )
@@ -97,8 +110,11 @@ class GlitchEngine(
         return out
     }
 
-    fun frameAt(scene: MotionFrame, t: Double, intensity: Double? = null): MotionFrame =
-        MotionFrame(t, apply(scene.commands, t, intensity), "glitch")
+    fun frameAt(
+        scene: MotionFrame,
+        t: Double,
+        intensity: Double? = null,
+    ): MotionFrame = MotionFrame(t, apply(scene.commands, t, intensity), "glitch")
 }
 
 /** CRT scanlines + rolling band, subtle by default. */
@@ -114,7 +130,8 @@ fun scanlines(
     while (y < box.bottom) {
         out.add(
             DrawCommand.Line(
-                Vec2(box.left, y), Vec2(box.right, y),
+                Vec2(box.left, y),
+                Vec2(box.right, y),
                 Paint(Rgba.BLACK.scaleAlpha(alpha), strokeWidth = 1.0, filled = false),
             ),
         )
@@ -124,7 +141,8 @@ fun scanlines(
         val bandY = box.top + wrap01(t * 0.14) * (box.height + 90.0) - 45.0
         out.add(
             DrawCommand.RectCmd(
-                Rect2(box.left, bandY, box.width, 64.0), 0.0,
+                Rect2(box.left, bandY, box.width, 64.0),
+                0.0,
                 Paint(Rgba.WHITE.scaleAlpha(0.045)),
             ),
         )
@@ -133,7 +151,11 @@ fun scanlines(
 }
 
 /** Vignette: darkened corners via concentric translucent rings. */
-fun vignette(box: Rect2, strength: Double = 0.42, rings: Int = 14): List<DrawCommand> {
+fun vignette(
+    box: Rect2,
+    strength: Double = 0.42,
+    rings: Int = 14,
+): List<DrawCommand> {
     val out = ArrayList<DrawCommand>()
     val maxR = kotlin.math.sqrt(box.width * box.width + box.height * box.height) / 2.0
     for (i in 0 until rings) {
@@ -142,7 +164,8 @@ fun vignette(box: Rect2, strength: Double = 0.42, rings: Int = 14): List<DrawCom
         val alpha = strength * f * f / rings * 2.6
         out.add(
             DrawCommand.Circle(
-                box.center, r,
+                box.center,
+                r,
                 Paint(Rgba.BLACK.scaleAlpha(alpha), strokeWidth = maxR * 0.09, filled = false),
             ),
         )
@@ -169,7 +192,8 @@ fun filmGrain(
         val color = if (bright) Rgba.WHITE else Rgba.BLACK
         out.add(
             DrawCommand.Circle(
-                Vec2(x, y), 0.55 + rng.nextDouble() * 0.8,
+                Vec2(x, y),
+                0.55 + rng.nextDouble() * 0.8,
                 Paint(color.scaleAlpha(alpha * (0.4 + rng.nextDouble() * 0.6))),
             ),
         )
@@ -186,7 +210,11 @@ class SpotlightEngine(
     private val radius: Double = 86.0,
     private val darkness: Double = 0.78,
 ) {
-    fun apply(scene: List<DrawCommand>, center: Vec2, t: Double): List<DrawCommand> {
+    fun apply(
+        scene: List<DrawCommand>,
+        center: Vec2,
+        t: Double,
+    ): List<DrawCommand> {
         val out = ArrayList<DrawCommand>()
         out.addAll(scene)
         // Darkness as 4 rects around the circle bbox + ring gradient strokes.
@@ -205,10 +233,12 @@ class SpotlightEngine(
             val r = radius * (1.0 - f * 0.30)
             out.add(
                 DrawCommand.Circle(
-                    center, r,
+                    center,
+                    r,
                     Paint(
                         Rgba.BLACK.scaleAlpha(darkness * (1.0 - f) * 0.16),
-                        strokeWidth = radius * 0.075, filled = false,
+                        strokeWidth = radius * 0.075,
+                        filled = false,
                     ),
                 ),
             )
@@ -216,13 +246,15 @@ class SpotlightEngine(
         // Warm tint + rim inside the spot.
         out.add(
             DrawCommand.Circle(
-                center, radius * 0.98,
+                center,
+                radius * 0.98,
                 Paint(Rgba.fromHex("#FFE9B8").scaleAlpha(0.10)),
             ),
         )
         out.add(
             DrawCommand.Circle(
-                center, radius,
+                center,
+                radius,
                 Paint(Rgba.fromHex("#FFC300").scaleAlpha(0.55), strokeWidth = 2.0, filled = false),
             ),
         )
@@ -230,7 +262,12 @@ class SpotlightEngine(
     }
 
     /** Spotlight center sweeping between targets with ease + dwell. */
-    fun centerAt(targets: List<Vec2>, t: Double, moveSeconds: Double = 0.9, dwellSeconds: Double = 1.1): Vec2 {
+    fun centerAt(
+        targets: List<Vec2>,
+        t: Double,
+        moveSeconds: Double = 0.9,
+        dwellSeconds: Double = 1.1,
+    ): Vec2 {
         require(targets.isNotEmpty()) { "targets empty" }
         if (targets.size == 1) return targets[0]
         val cycle = moveSeconds + dwellSeconds
@@ -257,7 +294,10 @@ class MagnifierEngine(
     private val lensRadius: Double = 74.0,
     private val magnification: Double = 1.9,
 ) {
-    fun apply(scene: List<DrawCommand>, center: Vec2): List<DrawCommand> {
+    fun apply(
+        scene: List<DrawCommand>,
+        center: Vec2,
+    ): List<DrawCommand> {
         val out = ArrayList<DrawCommand>()
         out.addAll(scene)
         val lens = PathMath.circlePoints(center, lensRadius, 64)
@@ -270,14 +310,17 @@ class MagnifierEngine(
         out.add(
             DrawCommand.Ellipse(
                 center + Vec2(-lensRadius * 0.36, -lensRadius * 0.42),
-                lensRadius * 0.42, lensRadius * 0.20, -0.6,
+                lensRadius * 0.42,
+                lensRadius * 0.20,
+                -0.6,
                 Paint(Rgba.WHITE.scaleAlpha(0.20)),
             ),
         )
         out.add(DrawCommand.Restore)
         out.add(
             DrawCommand.Circle(
-                center, lensRadius,
+                center,
+                lensRadius,
                 Paint(Rgba.fromHex("#2B2D42"), strokeWidth = 6.0, filled = false),
             ),
         )
@@ -293,7 +336,11 @@ class MagnifierEngine(
     }
 
     /** Lens center scanning a rect in a boustrophedon path. */
-    fun scanCenter(box: Rect2, t: Double, periodSeconds: Double = 6.0): Vec2 {
+    fun scanCenter(
+        box: Rect2,
+        t: Double,
+        periodSeconds: Double = 6.0,
+    ): Vec2 {
         val f = wrap01(t / periodSeconds)
         val rows = 3
         val rowFloat = f * rows
@@ -319,7 +366,11 @@ fun reflectionCommands(
     ripple: Double = 2.2,
 ): List<DrawCommand> {
     val out = ArrayList<DrawCommand>()
-    fun mirror(p: Vec2, alphaScale: Double): Vec2 {
+
+    fun mirror(
+        p: Vec2,
+        alphaScale: Double,
+    ): Vec2 {
         val depth = max(0.0, baselineY - p.y)
         val rippleX = sin(p.y * 0.11 + t * 2.6) * ripple * clamp01(depth / 130.0)
         return Vec2(p.x + rippleX, baselineY + depth * 0.92)
@@ -338,7 +389,8 @@ fun reflectionCommands(
     }
     out.add(
         DrawCommand.Line(
-            Vec2(-10000.0, baselineY), Vec2(10000.0, baselineY),
+            Vec2(-10000.0, baselineY),
+            Vec2(10000.0, baselineY),
             Paint(Rgba.WHITE.scaleAlpha(0.22), strokeWidth = 1.4, filled = false),
         ),
     )
@@ -351,6 +403,7 @@ private fun mirrorCommand(
     alpha: Double,
 ): DrawCommand {
     fun m(p: Vec2): Vec2 = mirror(p, alpha)
+
     fun paint(p: Paint): Paint = p.copy(color = p.color.scaleAlpha(alpha))
     return when (c) {
         is DrawCommand.Line -> c.copy(from = m(c.from), to = m(c.to), paint = paint(c.paint))
@@ -363,10 +416,13 @@ private fun mirrorCommand(
             val tl = m(Vec2(c.rect.left, c.rect.top))
             val br = m(Vec2(c.rect.right, c.rect.bottom))
             c.copy(
-                rect = Rect2(
-                    min(tl.x, br.x), min(tl.y, br.y),
-                    abs(br.x - tl.x), abs(br.y - tl.y),
-                ),
+                rect =
+                    Rect2(
+                        min(tl.x, br.x),
+                        min(tl.y, br.y),
+                        abs(br.x - tl.x),
+                        abs(br.y - tl.y),
+                    ),
                 paint = paint(c.paint),
             )
         }
@@ -380,7 +436,10 @@ private fun mirrorCommand(
  * Idea 35: shimmer / skeleton. Placeholder blocks with a traveling shine
  * band; gradient stops computed as data for backends with Brush support.
  */
-data class ShimmerStops(val positions: List<Double>, val colors: List<Rgba>)
+data class ShimmerStops(
+    val positions: List<Double>,
+    val colors: List<Rgba>,
+)
 
 fun shimmerStops(
     progress: Double,
@@ -389,9 +448,12 @@ fun shimmerStops(
     bandWidth: Double = 0.32,
 ): ShimmerStops {
     val center = lerp(-bandWidth, 1.0 + bandWidth, wrap01(progress))
-    val positions = listOf(
-        clamp01(center - bandWidth), clamp01(center), clamp01(center + bandWidth),
-    )
+    val positions =
+        listOf(
+            clamp01(center - bandWidth),
+            clamp01(center),
+            clamp01(center + bandWidth),
+        )
     return ShimmerStops(positions, listOf(base, highlight, base))
 }
 
@@ -400,7 +462,10 @@ class SkeletonEngine(
     private val baseColor: Rgba = Rgba(1.0, 1.0, 1.0, 0.14),
     private val highlightColor: Rgba = Rgba(1.0, 1.0, 1.0, 0.34),
 ) {
-    data class Block(val rect: Rect2, val radius: Double)
+    data class Block(
+        val rect: Rect2,
+        val radius: Double,
+    )
 
     /** Card skeleton: avatar circle, title lines, media block, button. */
     fun cardBlocks(): List<Block> {
@@ -417,7 +482,10 @@ class SkeletonEngine(
         )
     }
 
-    fun frameAt(t: Double, revealContent: Double = 0.0): MotionFrame {
+    fun frameAt(
+        t: Double,
+        revealContent: Double = 0.0,
+    ): MotionFrame {
         val b = FrameBuilder()
         val shimmerPhase = wrap01(t / 1.5)
         val fade = 1.0 - clamp01(revealContent)
@@ -425,11 +493,12 @@ class SkeletonEngine(
         for (block in cardBlocks()) {
             b.rect(block.rect, Paint(baseColor.scaleAlpha(fade)), block.radius)
             // Shine band clipped to the block.
-            val bandX = lerp(
-                block.rect.left - block.rect.width * 0.4,
-                block.rect.right + block.rect.width * 0.4,
-                shimmerPhase,
-            )
+            val bandX =
+                lerp(
+                    block.rect.left - block.rect.width * 0.4,
+                    block.rect.right + block.rect.width * 0.4,
+                    shimmerPhase,
+                )
             val band = Rect2(bandX - 26.0, block.rect.top, 52.0, block.rect.height)
             b.clip(PathMath.roundedRect(block.rect, block.radius))
             b.rect(band, Paint(highlightColor.scaleAlpha(fade)))
@@ -455,15 +524,19 @@ fun shimmerProgressFrame(
         b.rect(fill, Paint(color), cornerRadius = 11.0)
         b.addAll(lightSweep(fill, wrap01(t / 1.3), bandWidthFraction = 0.30))
         b.circle(
-            Vec2(track.left + fillW, track.center.y), 15.0,
+            Vec2(track.left + fillW, track.center.y),
+            15.0,
             Paint(color.scaleAlpha(0.35)),
         )
         b.circle(Vec2(track.left + fillW, track.center.y), 8.0, Paint(Rgba.WHITE))
     }
     val label = "${(clamp01(progress) * 100).toInt()}%"
     b.text(
-        label, Vec2(box.center.x - label.length * 7.0, track.top - 14.0),
-        24.0, Paint(Rgba.WHITE), bold = true,
+        label,
+        Vec2(box.center.x - label.length * 7.0, track.top - 14.0),
+        24.0,
+        Paint(Rgba.WHITE),
+        bold = true,
     )
     return b.build(t, "shimmer-progress")
 }
@@ -491,7 +564,12 @@ class SplitFlapEngine(
      * Digit states while counting from [from] to [to] over [duration]:
      * each position cycles through the glyphs between its start/end digit.
      */
-    fun statesAt(from: Long, to: Long, t: Double, duration: Double = 1.6): List<DigitState> {
+    fun statesAt(
+        from: Long,
+        to: Long,
+        t: Double,
+        duration: Double = 1.6,
+    ): List<DigitState> {
         val width = max(from.toString().length, to.toString().length)
         val fromStr = from.toString().padStart(width, '0')
         val toStr = to.toString().padStart(width, '0')
@@ -525,8 +603,12 @@ class SplitFlapEngine(
     }
 
     /** Word split-flap: letters cycle through alphabet to target word. */
-    fun wordStatesAt(from: String, to: String, t: Double, duration: Double = 1.8):
-        List<DigitState> {
+    fun wordStatesAt(
+        from: String,
+        to: String,
+        t: Double,
+        duration: Double = 1.8,
+    ): List<DigitState> {
         val width = max(from.length, to.length)
         val fromPad = from.uppercase().padEnd(width, ' ')
         val toPad = to.uppercase().padEnd(width, ' ')
@@ -555,7 +637,10 @@ class SplitFlapEngine(
         }
     }
 
-    fun frameAt(states: List<DigitState>, t: Double): MotionFrame {
+    fun frameAt(
+        states: List<DigitState>,
+        t: Double,
+    ): MotionFrame {
         val b = FrameBuilder()
         val gap = 7.0
         val totalW = states.size * digitWidth + (states.size - 1) * gap
@@ -568,17 +653,29 @@ class SplitFlapEngine(
         return b.build(t, "split-flap")
     }
 
-    private fun drawDigit(b: FrameBuilder, rect: Rect2, state: DigitState) {
+    private fun drawDigit(
+        b: FrameBuilder,
+        rect: Rect2,
+        state: DigitState,
+    ) {
         val fontSize = digitHeight * 0.72
         val baseline = rect.center.y + fontSize * 0.36
-        fun glyph(ch: Char, clip: Rect2, scaleY: Double, shade: Double) {
+
+        fun glyph(
+            ch: Char,
+            clip: Rect2,
+            scaleY: Double,
+            shade: Double,
+        ) {
             b.clip(clip.corners())
             b.text(
                 ch.toString(),
                 Vec2(rect.center.x - fontSize * 0.30, baseline),
                 fontSize,
                 Paint(textColor.scaleAlpha(shade)),
-                scaleY = scaleY, bold = true, monospace = true,
+                scaleY = scaleY,
+                bold = true,
+                monospace = true,
             )
             b.restore()
         }
@@ -596,8 +693,12 @@ class SplitFlapEngine(
             val flapScale = cos(f * PI / 2.0)
             b.clip(topHalf.corners())
             b.rect(
-                Rect2(rect.left, rect.center.y - rect.height / 2.0 * flapScale,
-                    rect.width, rect.height / 2.0 * flapScale),
+                Rect2(
+                    rect.left,
+                    rect.center.y - rect.height / 2.0 * flapScale,
+                    rect.width,
+                    rect.height / 2.0 * flapScale,
+                ),
                 Paint(cardColor.lighten(0.10)),
             )
             b.restore()
@@ -618,22 +719,32 @@ class SplitFlapEngine(
         }
         // Center seam + side notches.
         b.line(
-            Vec2(rect.left + 2.0, rect.center.y), Vec2(rect.right - 2.0, rect.center.y),
+            Vec2(rect.left + 2.0, rect.center.y),
+            Vec2(rect.right - 2.0, rect.center.y),
             Paint(Rgba.BLACK.scaleAlpha(0.55), strokeWidth = 2.0, filled = false),
         )
         b.circle(Vec2(rect.left + 1.0, rect.center.y), 2.6, Paint(Rgba.BLACK.scaleAlpha(0.6)))
         b.circle(Vec2(rect.right - 1.0, rect.center.y), 2.6, Paint(Rgba.BLACK.scaleAlpha(0.6)))
         b.polyline(
             PathMath.roundedRect(rect, 7.0),
-            Paint(Rgba.WHITE.scaleAlpha(0.16), 1.2, false), closed = true,
+            Paint(Rgba.WHITE.scaleAlpha(0.16), 1.2, false),
+            closed = true,
         )
     }
 
-    fun counterFrame(from: Long, to: Long, t: Double, duration: Double = 1.6): MotionFrame =
-        frameAt(statesAt(from, to, t, duration), t)
+    fun counterFrame(
+        from: Long,
+        to: Long,
+        t: Double,
+        duration: Double = 1.6,
+    ): MotionFrame = frameAt(statesAt(from, to, t, duration), t)
 
-    fun wordFrame(from: String, to: String, t: Double, duration: Double = 1.8): MotionFrame =
-        frameAt(wordStatesAt(from, to, t, duration), t)
+    fun wordFrame(
+        from: String,
+        to: String,
+        t: Double,
+        duration: Double = 1.8,
+    ): MotionFrame = frameAt(wordStatesAt(from, to, t, duration), t)
 }
 
 /** Odometer: digit wheels roll continuously (casino counter). */
@@ -642,19 +753,28 @@ class OdometerEngine(
     private val digitWidth: Double = 40.0,
     private val digitHeight: Double = 58.0,
 ) {
-    fun frameAt(value: Double, digits: Int = 5, decimals: Int = 0, t: Double = 0.0): MotionFrame {
+    fun frameAt(
+        value: Double,
+        digits: Int = 5,
+        decimals: Int = 0,
+        t: Double = 0.0,
+    ): MotionFrame {
         val b = FrameBuilder()
         val scaled = value * Math.pow(10.0, decimals.toDouble())
         val totalSlots = digits + decimals
         val gap = 5.0
-        val totalW = totalSlots * digitWidth + (totalSlots - 1) * gap +
-            if (decimals > 0) 14.0 else 0.0
+        val totalW =
+            totalSlots * digitWidth + (totalSlots - 1) * gap +
+                if (decimals > 0) 14.0 else 0.0
         var x = center.x - totalW / 2.0
         for (slot in 0 until totalSlots) {
             if (decimals > 0 && slot == digits) {
                 b.text(
-                    ".", Vec2(x, center.y + digitHeight * 0.34),
-                    digitHeight * 0.7, Paint(Rgba.WHITE), bold = true,
+                    ".",
+                    Vec2(x, center.y + digitHeight * 0.34),
+                    digitHeight * 0.7,
+                    Paint(Rgba.WHITE),
+                    bold = true,
                 )
                 x += 14.0
             }
@@ -668,15 +788,17 @@ class OdometerEngine(
             val frac = digitFloat - baseDigit
             for (offset in -1..1) {
                 val d = ((baseDigit + offset) % 10 + 10) % 10
-                val y = rect.center.y + digitHeight * 0.34 +
-                    (offset - frac) * digitHeight * 0.92
+                val y =
+                    rect.center.y + digitHeight * 0.34 +
+                        (offset - frac) * digitHeight * 0.92
                 val alpha = 1.0 - abs(offset - frac) * 0.55
                 b.text(
                     d.toString(),
                     Vec2(rect.center.x - digitHeight * 0.21, y),
                     digitHeight * 0.72,
                     Paint(Rgba.WHITE.scaleAlpha(clamp01(alpha))),
-                    bold = true, monospace = true,
+                    bold = true,
+                    monospace = true,
                 )
             }
             // Cylinder shading.

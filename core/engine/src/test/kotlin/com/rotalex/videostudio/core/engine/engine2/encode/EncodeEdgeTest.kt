@@ -12,7 +12,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class EncodeEdgeTest {
-
     @Test
     fun dimensionFitEvenAndAspect() {
         val fitted = DimensionFit.fitWithin(Canvas(1920, 1080), 1280, 1280)
@@ -36,10 +35,16 @@ class EncodeEdgeTest {
     fun poolMetricsAndCancel() {
         val pool = EncodePool(EncodePoolConfig(workers = 2, maxQueued = 10, maxInFlightPerAccount = 2))
         val account = AccountId("cuenta-a")
-        fun segment(index: Int) = EncodeSegment(
-            index, FrameRange(index * 120L, index * 120L + 120),
-            EncodeProfile.H264_REEL, Canvas.VERTICAL_1080, Density.X1, FrameRate.FPS_30,
-        )
+
+        fun segment(index: Int) =
+            EncodeSegment(
+                index,
+                FrameRange(index * 120L, index * 120L + 120),
+                EncodeProfile.H264_REEL,
+                Canvas.VERTICAL_1080,
+                Density.X1,
+                FrameRate.FPS_30,
+            )
         val t1 = pool.submit(account, segment(0), LogicalTime(0)).valueOrNull()!!
         val t2 = pool.submit(account, segment(1), LogicalTime(0)).valueOrNull()!!
         val assignments = pool.assign(LogicalTime(0))
@@ -56,10 +61,15 @@ class EncodeEdgeTest {
 
     @Test
     fun segmentDurationAndPixels() {
-        val segment = EncodeSegment(
-            0, FrameRange(0, 1800), EncodeProfile.H264_REEL,
-            Canvas.VERTICAL_1080, Density.X2, FrameRate.FPS_30,
-        )
+        val segment =
+            EncodeSegment(
+                0,
+                FrameRange(0, 1800),
+                EncodeProfile.H264_REEL,
+                Canvas.VERTICAL_1080,
+                Density.X2,
+                FrameRate.FPS_30,
+            )
         assertEquals(60_000L, segment.durationMillis)
         assertEquals(2160, segment.pixelWidth)
         assertEquals(3840, segment.pixelHeight)
@@ -85,9 +95,11 @@ class EncodeEdgeTest {
     fun audioDuckingMergesCloseRegions() {
         val music = AudioTrackPlan("music", TrackRole.MUSIC, 0, 60_000, -20.0, -3.0)
         // Two voice regions 200ms apart (< release 300ms) merge into one duck.
-        val envelope = AudioPlanner.duckingEnvelope(
-            music, listOf(10_000L..15_000L, 15_200L..20_000L),
-        )
+        val envelope =
+            AudioPlanner.duckingEnvelope(
+                music,
+                listOf(10_000L..15_000L, 15_200L..20_000L),
+            )
         assertEquals(-12.0, AudioPlanner.gainAt(envelope, 15_100), 1e-9)
         // No voice: flat envelope.
         val flat = AudioPlanner.duckingEnvelope(music, emptyList())

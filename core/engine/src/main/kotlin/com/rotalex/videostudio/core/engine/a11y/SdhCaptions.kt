@@ -47,7 +47,6 @@ data class ReadingReport(
  * reading-speed (CPS) analysis used by QA.
  */
 object SdhCaptions {
-
     private val musicGlyph = "♪"
 
     /**
@@ -68,12 +67,21 @@ object SdhCaptions {
                     val words = pseudoWords(event)
                     val segmented = CaptionSegmenter.segment(words, constraints).cues
                     for ((position, cue) in segmented.withIndex()) {
-                        val label = if (options.speakerLabels && event.speaker != null &&
-                            (!options.labelOnlyOnChange || event.speaker != lastSpeaker || position > 0 && segmented.size > 1 && false)
-                        ) speakerLabel(event.speaker, options) else null
-                        val lines = if (label != null && position == 0) {
-                            prefixFirstLine(cue.lines, label, constraints.maxCharsPerLine)
-                        } else cue.lines
+                        val label =
+                            if (options.speakerLabels &&
+                                event.speaker != null &&
+                                (!options.labelOnlyOnChange || event.speaker != lastSpeaker || position > 0 && segmented.size > 1 && false)
+                            ) {
+                                speakerLabel(event.speaker, options)
+                            } else {
+                                null
+                            }
+                        val lines =
+                            if (label != null && position == 0) {
+                                prefixFirstLine(cue.lines, label, constraints.maxCharsPerLine)
+                            } else {
+                                cue.lines
+                            }
                         cues += cue.copy(lines = lines, speaker = event.speaker, kind = event.kind)
                     }
                     if (event.speaker != null) lastSpeaker = event.speaker
@@ -96,13 +104,18 @@ object SdhCaptions {
                 else -> Unit
             }
         }
-        return cues.sortedWith(compareBy({ it.range.startMs }, { it.range.endMs }))
+        return cues
+            .sortedWith(compareBy({ it.range.startMs }, { it.range.endMs }))
             .mapIndexed { index, cue -> cue.copy(index = index) }
     }
 
     /** Splits an event's text into words timed proportionally to length. */
     fun pseudoWords(event: SemanticEvent): List<TimedWord> {
-        val tokens = event.text.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val tokens =
+            event.text
+                .trim()
+                .split(Regex("\\s+"))
+                .filter { it.isNotEmpty() }
         if (tokens.isEmpty()) return emptyList()
         val totalChars = tokens.sumOf { it.length + 1 }
         val duration = max(1L, event.range.durationMs)
@@ -114,19 +127,31 @@ object SdhCaptions {
         }
     }
 
-    private fun singleCue(event: SemanticEvent, text: String, c: CaptionConstraints): CaptionCue {
-        val lines = CaptionSegmenter.breakLines(text, c.maxCharsPerLine, c.maxLines)
-            ?: listOf(text.take(c.maxCharsPerLine))
+    private fun singleCue(
+        event: SemanticEvent,
+        text: String,
+        c: CaptionConstraints,
+    ): CaptionCue {
+        val lines =
+            CaptionSegmenter.breakLines(text, c.maxCharsPerLine, c.maxLines)
+                ?: listOf(text.take(c.maxCharsPerLine))
         val end = max(event.range.endMs, event.range.startMs + c.minDurationMs)
         return CaptionCue(0, TimeRange(event.range.startMs, end), lines, event.speaker, event.kind)
     }
 
-    private fun speakerLabel(speaker: String, options: SdhOptions): String {
+    private fun speakerLabel(
+        speaker: String,
+        options: SdhOptions,
+    ): String {
         val name = if (options.uppercaseSpeaker) speaker.uppercase() else speaker
         return "$name:"
     }
 
-    private fun prefixFirstLine(lines: List<String>, label: String, maxChars: Int): List<String> {
+    private fun prefixFirstLine(
+        lines: List<String>,
+        label: String,
+        maxChars: Int,
+    ): List<String> {
         if (lines.isEmpty()) return listOf(label)
         val first = "$label ${lines.first()}"
         if (first.length <= maxChars) return listOf(first) + lines.drop(1)
@@ -134,19 +159,29 @@ object SdhCaptions {
         // re-wrap the remaining text under it when there is room.
         val body = lines.joinToString(" ")
         val rewrapped = CaptionSegmenter.breakLines(body, maxChars, 2)
-        return if (rewrapped != null && rewrapped.size == 1) listOf(label, rewrapped.first())
-        else listOf(label) + lines.take(1)
+        return if (rewrapped != null && rewrapped.size == 1) {
+            listOf(label, rewrapped.first())
+        } else {
+            listOf(label) + lines.take(1)
+        }
     }
 
     /** Minimum on-screen time to read [chars] characters at [maxCps]. */
-    fun requiredDurationMs(chars: Int, maxCps: Double, minDurationMs: Long = 1_000L): Long {
+    fun requiredDurationMs(
+        chars: Int,
+        maxCps: Double,
+        minDurationMs: Long = 1_000L,
+    ): Long {
         require(maxCps > 0.0) { "maxCps must be positive" }
         val byReading = (chars * 1000.0 / maxCps).toLong()
         return max(minDurationMs, byReading)
     }
 
     /** Classifies one cue's reading speed. */
-    fun verdict(cue: CaptionCue, options: SdhOptions = SdhOptions()): ReadingVerdict {
+    fun verdict(
+        cue: CaptionCue,
+        options: SdhOptions = SdhOptions(),
+    ): ReadingVerdict {
         val limit = options.effectiveMaxCps
         return when {
             cue.range.durationMs < 500L -> ReadingVerdict.FLASH
@@ -157,19 +192,27 @@ object SdhCaptions {
     }
 
     /** Full reading-speed report for a track. */
-    fun analyze(cues: List<CaptionCue>, options: SdhOptions = SdhOptions()): ReadingReport {
-        val readings = cues.map { cue ->
-            CueReading(
-                cueIndex = cue.index,
-                cps = cue.cps,
-                wpm = cue.wpm,
-                requiredMs = requiredDurationMs(cue.charCount, options.effectiveMaxCps),
-                verdict = verdict(cue, options),
-            )
-        }
+    fun analyze(
+        cues: List<CaptionCue>,
+        options: SdhOptions = SdhOptions(),
+    ): ReadingReport {
+        val readings =
+            cues.map { cue ->
+                CueReading(
+                    cueIndex = cue.index,
+                    cps = cue.cps,
+                    wpm = cue.wpm,
+                    requiredMs = requiredDurationMs(cue.charCount, options.effectiveMaxCps),
+                    verdict = verdict(cue, options),
+                )
+            }
         val sortedCps = readings.map { it.cps }.sorted()
-        val p95 = if (sortedCps.isEmpty()) 0.0
-            else sortedCps[minOf(sortedCps.lastIndex, (sortedCps.size * 0.95).toInt())]
+        val p95 =
+            if (sortedCps.isEmpty()) {
+                0.0
+            } else {
+                sortedCps[minOf(sortedCps.lastIndex, (sortedCps.size * 0.95).toInt())]
+            }
         return ReadingReport(
             cues = readings,
             meanCps = if (readings.isEmpty()) 0.0 else readings.sumOf { it.cps } / readings.size,
@@ -229,7 +272,9 @@ object SdhCaptions {
 
     /** Strips SDH decorations, returning plain dialogue text. */
     fun plainText(cue: CaptionCue): String =
-        cue.text.replace(musicGlyph, "").trim()
+        cue.text
+            .replace(musicGlyph, "")
+            .trim()
             .replace(Regex("^\\[[^]]*]\\s*"), "")
             .replace(Regex("^[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ ]{1,30}:\\s*"), "")
             .trim()

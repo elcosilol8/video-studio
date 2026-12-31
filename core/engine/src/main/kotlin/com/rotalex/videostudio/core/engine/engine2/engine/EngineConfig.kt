@@ -33,23 +33,23 @@ data class EngineConfig(
     val gcEntryThreshold: Int,
 ) {
     fun validate(): List<String> {
-        val v = Validator()
-            .check(engineVersion.isNotBlank(), "engineVersion blank")
-            .check(capacity.cpuSlots >= 1, "capacity.cpuSlots must be >= 1")
-            .check(capacity.memoryBytes > 0, "capacity.memoryBytes must be > 0")
-            .check(capacity.encodeSlots >= 1, "capacity.encodeSlots must be >= 1")
-            .check(supportedDensities.isNotEmpty(), "supportedDensities empty")
-            .check(
-                supportedDensities.distinct().size == supportedDensities.size,
-                "supportedDensities has duplicates",
-            )
-            .check(gcIntervalMillis > 0, "gcIntervalMillis must be > 0")
-            .check(gcByteThreshold >= 0, "gcByteThreshold negative")
-            .check(gcEntryThreshold > 0, "gcEntryThreshold must be > 0")
-            .check(
-                encodePoolConfig.workers <= capacity.encodeSlots,
-                "encode workers (${encodePoolConfig.workers}) exceed encode capacity (${capacity.encodeSlots})",
-            )
+        val v =
+            Validator()
+                .check(engineVersion.isNotBlank(), "engineVersion blank")
+                .check(capacity.cpuSlots >= 1, "capacity.cpuSlots must be >= 1")
+                .check(capacity.memoryBytes > 0, "capacity.memoryBytes must be > 0")
+                .check(capacity.encodeSlots >= 1, "capacity.encodeSlots must be >= 1")
+                .check(supportedDensities.isNotEmpty(), "supportedDensities empty")
+                .check(
+                    supportedDensities.distinct().size == supportedDensities.size,
+                    "supportedDensities has duplicates",
+                ).check(gcIntervalMillis > 0, "gcIntervalMillis must be > 0")
+                .check(gcByteThreshold >= 0, "gcByteThreshold negative")
+                .check(gcEntryThreshold > 0, "gcEntryThreshold must be > 0")
+                .check(
+                    encodePoolConfig.workers <= capacity.encodeSlots,
+                    "encode workers (${encodePoolConfig.workers}) exceed encode capacity (${capacity.encodeSlots})",
+                )
         defaultAccountQuota?.let { quota ->
             v.check(capacity.covers(quota), "default account quota exceeds total capacity")
         }
@@ -64,37 +64,50 @@ data class EngineConfig(
 
     companion object {
         /** Factory default for a single render node. */
-        fun default(engineVersion: String, cpuCores: Int, ramBytes: Long): EngineConfig {
+        fun default(
+            engineVersion: String,
+            cpuCores: Int,
+            ramBytes: Long,
+        ): EngineConfig {
             require(cpuCores >= 1 && ramBytes > 0)
             val encodeWorkers = maxOf(1, cpuCores / 2)
             return EngineConfig(
                 engineVersion = engineVersion,
-                capacity = ResourceVector(
-                    cpuSlots = cpuCores,
-                    memoryBytes = (ramBytes * 0.8).toLong(),
-                    encodeSlots = encodeWorkers,
-                    ioSlots = 4,
-                ),
-                defaultAccountQuota = ResourceVector(
-                    cpuSlots = maxOf(1, cpuCores / 2),
-                    memoryBytes = (ramBytes * 0.4).toLong(),
-                    encodeSlots = maxOf(1, encodeWorkers / 2),
-                    ioSlots = 2,
-                ),
+                capacity =
+                    ResourceVector(
+                        cpuSlots = cpuCores,
+                        memoryBytes = (ramBytes * 0.8).toLong(),
+                        encodeSlots = encodeWorkers,
+                        ioSlots = 4,
+                    ),
+                defaultAccountQuota =
+                    ResourceVector(
+                        cpuSlots = maxOf(1, cpuCores / 2),
+                        memoryBytes = (ramBytes * 0.4).toLong(),
+                        encodeSlots = maxOf(1, encodeWorkers / 2),
+                        ioSlots = 2,
+                    ),
                 splitPolicy = SplitPolicy.DEFAULT,
                 schedulerConfig = SchedulerConfig(splitPolicy = SplitPolicy.DEFAULT),
-                encodePoolConfig = EncodePoolConfig(
-                    workers = encodeWorkers,
-                    maxQueued = 512,
-                    maxInFlightPerAccount = maxOf(1, encodeWorkers / 2),
-                ),
+                encodePoolConfig =
+                    EncodePoolConfig(
+                        workers = encodeWorkers,
+                        maxQueued = 512,
+                        maxInFlightPerAccount = maxOf(1, encodeWorkers / 2),
+                    ),
                 gcPolicy = GcPolicy.DEFAULT,
                 measurementPolicy = MeasurementPolicy.STRICT,
                 gatePolicy = GatePolicy(),
-                supportedDensities = listOf(
-                    Density.of(1, 3), Density.of(1, 2), Density.of(2, 3),
-                    Density.X1, Density.of(3, 2), Density.X2, Density.X3,
-                ),
+                supportedDensities =
+                    listOf(
+                        Density.of(1, 3),
+                        Density.of(1, 2),
+                        Density.of(2, 3),
+                        Density.X1,
+                        Density.of(3, 2),
+                        Density.X2,
+                        Density.X3,
+                    ),
                 gcIntervalMillis = 3_600_000,
                 gcByteThreshold = GcPolicy.DEFAULT.byteBudget,
                 gcEntryThreshold = 100_000,

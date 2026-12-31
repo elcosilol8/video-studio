@@ -14,16 +14,27 @@ enum class FillRule { NonZero, EvenOdd }
 /** One verb of a vector path. Coordinates are user-space. */
 sealed interface PathCommand {
     /** Starts a new subpath at [point]. */
-    data class MoveTo(val point: Vec2) : PathCommand
+    data class MoveTo(
+        val point: Vec2,
+    ) : PathCommand
 
     /** Straight segment to [point]. */
-    data class LineTo(val point: Vec2) : PathCommand
+    data class LineTo(
+        val point: Vec2,
+    ) : PathCommand
 
     /** Quadratic Bezier with one control point. */
-    data class QuadTo(val control: Vec2, val end: Vec2) : PathCommand
+    data class QuadTo(
+        val control: Vec2,
+        val end: Vec2,
+    ) : PathCommand
 
     /** Cubic Bezier with two control points. */
-    data class CubicTo(val control1: Vec2, val control2: Vec2, val end: Vec2) : PathCommand
+    data class CubicTo(
+        val control1: Vec2,
+        val control2: Vec2,
+        val end: Vec2,
+    ) : PathCommand
 
     /** Circular arc around [center]; angles in radians, sweep may be negative. */
     data class ArcTo(
@@ -41,7 +52,9 @@ sealed interface PathCommand {
  * Immutable vector path: an ordered list of [PathCommand]s.
  * Flattening (curves to polylines) is the bridge to the rasterizer.
  */
-class Path(val commands: List<PathCommand>) {
+class Path(
+    val commands: List<PathCommand>,
+) {
     /** True when there are no commands. */
     fun isEmpty(): Boolean = commands.isEmpty()
 
@@ -50,6 +63,7 @@ class Path(val commands: List<PathCommand>) {
         var result = Rect.EMPTY
         var current = Vec2.ZERO
         var start = Vec2.ZERO
+
         fun include(p: Vec2) {
             result = result.union(Rect(p.x, p.y, p.x, p.y).inflate(0.0))
             if (result.width == 0.0 && result.height == 0.0) {
@@ -62,18 +76,35 @@ class Path(val commands: List<PathCommand>) {
         var r = Double.NEGATIVE_INFINITY
         var b = Double.NEGATIVE_INFINITY
         var any = false
+
         fun track(p: Vec2) {
             any = true
-            l = min(l, p.x); t = min(t, p.y)
-            r = max(r, p.x); b = max(b, p.y)
+            l = min(l, p.x)
+            t = min(t, p.y)
+            r = max(r, p.x)
+            b = max(b, p.y)
         }
         for (cmd in commands) {
             when (cmd) {
-                is PathCommand.MoveTo -> { current = cmd.point; start = cmd.point; track(cmd.point) }
-                is PathCommand.LineTo -> { current = cmd.point; track(cmd.point) }
-                is PathCommand.QuadTo -> { track(cmd.control); track(cmd.end); current = cmd.end }
+                is PathCommand.MoveTo -> {
+                    current = cmd.point
+                    start = cmd.point
+                    track(cmd.point)
+                }
+                is PathCommand.LineTo -> {
+                    current = cmd.point
+                    track(cmd.point)
+                }
+                is PathCommand.QuadTo -> {
+                    track(cmd.control)
+                    track(cmd.end)
+                    current = cmd.end
+                }
                 is PathCommand.CubicTo -> {
-                    track(cmd.control1); track(cmd.control2); track(cmd.end); current = cmd.end
+                    track(cmd.control1)
+                    track(cmd.control2)
+                    track(cmd.end)
+                    current = cmd.end
                 }
                 is PathCommand.ArcTo -> {
                     track(cmd.center - Vec2(cmd.radius, cmd.radius))
@@ -90,40 +121,44 @@ class Path(val commands: List<PathCommand>) {
     /** This path with every coordinate mapped by [transform]. */
     fun transformed(transform: Transform): Path {
         if (transform.isIdentity()) return this
-        val mapped = commands.map { cmd ->
-            when (cmd) {
-                is PathCommand.MoveTo -> PathCommand.MoveTo(transform.map(cmd.point))
-                is PathCommand.LineTo -> PathCommand.LineTo(transform.map(cmd.point))
-                is PathCommand.QuadTo -> PathCommand.QuadTo(
-                    transform.map(cmd.control), transform.map(cmd.end),
-                )
-                is PathCommand.CubicTo -> PathCommand.CubicTo(
-                    transform.map(cmd.control1),
-                    transform.map(cmd.control2),
-                    transform.map(cmd.end),
-                )
-                is PathCommand.ArcTo -> {
-                    // Arcs only survive similarity transforms exactly; otherwise flatten first.
-                    val sx = transform.scaleX()
-                    val sy = transform.scaleY()
-                    if (abs(sx - sy) < 1e-9) {
-                        PathCommand.ArcTo(
-                            transform.map(cmd.center),
-                            cmd.radius * sx,
-                            cmd.startAngle + transform.rotation(),
-                            cmd.sweepAngle,
+        val mapped =
+            commands.map { cmd ->
+                when (cmd) {
+                    is PathCommand.MoveTo -> PathCommand.MoveTo(transform.map(cmd.point))
+                    is PathCommand.LineTo -> PathCommand.LineTo(transform.map(cmd.point))
+                    is PathCommand.QuadTo ->
+                        PathCommand.QuadTo(
+                            transform.map(cmd.control),
+                            transform.map(cmd.end),
                         )
-                    } else {
-                        // Degenerate fallback: replace by its end point line; callers that
-                        // need exactness flatten before transforming (rasterizer does).
-                        PathCommand.LineTo(
-                            transform.map(arcPoint(cmd, cmd.startAngle + cmd.sweepAngle)),
+                    is PathCommand.CubicTo ->
+                        PathCommand.CubicTo(
+                            transform.map(cmd.control1),
+                            transform.map(cmd.control2),
+                            transform.map(cmd.end),
                         )
+                    is PathCommand.ArcTo -> {
+                        // Arcs only survive similarity transforms exactly; otherwise flatten first.
+                        val sx = transform.scaleX()
+                        val sy = transform.scaleY()
+                        if (abs(sx - sy) < 1e-9) {
+                            PathCommand.ArcTo(
+                                transform.map(cmd.center),
+                                cmd.radius * sx,
+                                cmd.startAngle + transform.rotation(),
+                                cmd.sweepAngle,
+                            )
+                        } else {
+                            // Degenerate fallback: replace by its end point line; callers that
+                            // need exactness flatten before transforming (rasterizer does).
+                            PathCommand.LineTo(
+                                transform.map(arcPoint(cmd, cmd.startAngle + cmd.sweepAngle)),
+                            )
+                        }
                     }
+                    PathCommand.Close -> PathCommand.Close
                 }
-                PathCommand.Close -> PathCommand.Close
             }
-        }
         return Path(mapped)
     }
 
@@ -139,6 +174,7 @@ class Path(val commands: List<PathCommand>) {
         var current = mutableListOf<Vec2>()
         var cursor = Vec2.ZERO
         var start = Vec2.ZERO
+
         fun finish(isClosed: Boolean) {
             if (current.isNotEmpty()) {
                 subpaths.add(current.toList())
@@ -155,24 +191,34 @@ class Path(val commands: List<PathCommand>) {
                     current.add(cmd.point)
                 }
                 is PathCommand.LineTo -> {
-                    if (current.isEmpty()) { current.add(cursor); start = cursor }
+                    if (current.isEmpty()) {
+                        current.add(cursor)
+                        start = cursor
+                    }
                     current.add(cmd.point)
                     cursor = cmd.point
                 }
                 is PathCommand.QuadTo -> {
-                    if (current.isEmpty()) { current.add(cursor); start = cursor }
+                    if (current.isEmpty()) {
+                        current.add(cursor)
+                        start = cursor
+                    }
                     flattenQuad(cursor, cmd.control, cmd.end, tolerance, current, 0)
                     cursor = cmd.end
                 }
                 is PathCommand.CubicTo -> {
-                    if (current.isEmpty()) { current.add(cursor); start = cursor }
+                    if (current.isEmpty()) {
+                        current.add(cursor)
+                        start = cursor
+                    }
                     flattenCubic(cursor, cmd.control1, cmd.control2, cmd.end, tolerance, current, 0)
                     cursor = cmd.end
                 }
                 is PathCommand.ArcTo -> {
                     val arcStart = arcPoint(cmd, cmd.startAngle)
                     if (current.isEmpty()) {
-                        current.add(arcStart); start = arcStart
+                        current.add(arcStart)
+                        start = arcStart
                     } else if (cursor.distanceTo(arcStart) > 1e-9) {
                         current.add(arcStart)
                     }
@@ -207,7 +253,10 @@ class Path(val commands: List<PathCommand>) {
      * Point at arc-length [distance] from the start (clamped to the path end),
      * walking subpaths in order. Returns the first point for an empty path.
      */
-    fun pointAtDistance(distance: Double, tolerance: Double = 0.25): Vec2 {
+    fun pointAtDistance(
+        distance: Double,
+        tolerance: Double = 0.25,
+    ): Vec2 {
         val flat = flatten(tolerance)
         var remaining = max(0.0, distance)
         var last = Vec2.ZERO
@@ -231,7 +280,11 @@ class Path(val commands: List<PathCommand>) {
     }
 
     /** True when [point] is inside the filled region under [rule]. */
-    fun contains(point: Vec2, rule: FillRule = FillRule.NonZero, tolerance: Double = 0.25): Boolean {
+    fun contains(
+        point: Vec2,
+        rule: FillRule = FillRule.NonZero,
+        tolerance: Double = 0.25,
+    ): Boolean {
         val flat = flatten(tolerance)
         var winding = 0
         var crossings = 0
@@ -267,8 +320,7 @@ class Path(val commands: List<PathCommand>) {
         return max(1, moves)
     }
 
-    override fun equals(other: Any?): Boolean =
-        other is Path && commands == other.commands
+    override fun equals(other: Any?): Boolean = other is Path && commands == other.commands
 
     override fun hashCode(): Int = commands.hashCode()
 
@@ -278,16 +330,21 @@ class Path(val commands: List<PathCommand>) {
         val EMPTY = Path(emptyList())
 
         /** Axis-aligned rectangle path (clockwise). */
-        fun rect(rect: Rect): Path = PathBuilder()
-            .moveTo(rect.left, rect.top)
-            .lineTo(rect.right, rect.top)
-            .lineTo(rect.right, rect.bottom)
-            .lineTo(rect.left, rect.bottom)
-            .close()
-            .build()
+        fun rect(rect: Rect): Path =
+            PathBuilder()
+                .moveTo(rect.left, rect.top)
+                .lineTo(rect.right, rect.top)
+                .lineTo(rect.right, rect.bottom)
+                .lineTo(rect.left, rect.bottom)
+                .close()
+                .build()
 
         /** Rounded rectangle with per-corner radii clamped to half size. */
-        fun roundedRect(rect: Rect, radiusX: Double, radiusY: Double): Path {
+        fun roundedRect(
+            rect: Rect,
+            radiusX: Double,
+            radiusY: Double,
+        ): Path {
             val rx = min(radiusX, rect.width / 2.0).coerceAtLeast(0.0)
             val ry = min(radiusY, rect.height / 2.0).coerceAtLeast(0.0)
             if (rx == 0.0 || ry == 0.0) return rect(rect)
@@ -306,10 +363,17 @@ class Path(val commands: List<PathCommand>) {
         }
 
         /** Circle as four cubic segments (kappa approximation). */
-        fun circle(center: Vec2, radius: Double): Path = ellipse(center, radius, radius)
+        fun circle(
+            center: Vec2,
+            radius: Double,
+        ): Path = ellipse(center, radius, radius)
 
         /** Ellipse as four cubic segments. */
-        fun ellipse(center: Vec2, radiusX: Double, radiusY: Double): Path {
+        fun ellipse(
+            center: Vec2,
+            radiusX: Double,
+            radiusY: Double,
+        ): Path {
             val k = 0.5522847498307936
             val cx = center.x
             val cy = center.y
@@ -324,8 +388,10 @@ class Path(val commands: List<PathCommand>) {
         }
 
         /** Open straight segment. */
-        fun line(from: Vec2, to: Vec2): Path =
-            PathBuilder().moveTo(from.x, from.y).lineTo(to.x, to.y).build()
+        fun line(
+            from: Vec2,
+            to: Vec2,
+        ): Path = PathBuilder().moveTo(from.x, from.y).lineTo(to.x, to.y).build()
 
         /** Closed polygon through [points]. */
         fun polygon(points: List<Vec2>): Path {
@@ -338,17 +404,29 @@ class Path(val commands: List<PathCommand>) {
         }
 
         /** Regular polygon with [sides] vertices, first vertex at [rotation]. */
-        fun regularPolygon(center: Vec2, radius: Double, sides: Int, rotation: Double = -kotlin.math.PI / 2.0): Path {
+        fun regularPolygon(
+            center: Vec2,
+            radius: Double,
+            sides: Int,
+            rotation: Double = -kotlin.math.PI / 2.0,
+        ): Path {
             require(sides >= 3) { "polygon needs at least 3 sides" }
-            val points = (0 until sides).map { i ->
-                val angle = rotation + 2.0 * kotlin.math.PI * i / sides
-                center + Vec2(cos(angle), sin(angle)) * radius
-            }
+            val points =
+                (0 until sides).map { i ->
+                    val angle = rotation + 2.0 * kotlin.math.PI * i / sides
+                    center + Vec2(cos(angle), sin(angle)) * radius
+                }
             return polygon(points)
         }
 
         /** Star with [points] spikes alternating outer/inner radius. */
-        fun star(center: Vec2, outerRadius: Double, innerRadius: Double, points: Int, rotation: Double = -kotlin.math.PI / 2.0): Path {
+        fun star(
+            center: Vec2,
+            outerRadius: Double,
+            innerRadius: Double,
+            points: Int,
+            rotation: Double = -kotlin.math.PI / 2.0,
+        ): Path {
             require(points >= 2) { "star needs at least 2 points" }
             val vertices = mutableListOf<Vec2>()
             for (i in 0 until points * 2) {
@@ -362,7 +440,10 @@ class Path(val commands: List<PathCommand>) {
 }
 
 /** Flattened path: polylines plus a closed flag per subpath. */
-data class FlattenedPath(val subpaths: List<List<Vec2>>, val closed: List<Boolean>) {
+data class FlattenedPath(
+    val subpaths: List<List<Vec2>>,
+    val closed: List<Boolean>,
+) {
     /** Total vertex count. */
     fun vertexCount(): Int = subpaths.sumOf { it.size }
 
@@ -370,10 +451,16 @@ data class FlattenedPath(val subpaths: List<List<Vec2>>, val closed: List<Boolea
     fun bounds(): Rect = Rect.bounding(subpaths.flatten())
 }
 
-private fun arcPoint(arc: PathCommand.ArcTo, angle: Double): Vec2 =
-    arc.center + Vec2(cos(angle), sin(angle)) * arc.radius
+private fun arcPoint(
+    arc: PathCommand.ArcTo,
+    angle: Double,
+): Vec2 = arc.center + Vec2(cos(angle), sin(angle)) * arc.radius
 
-private fun arcSteps(radius: Double, sweep: Double, tolerance: Double): Int {
+private fun arcSteps(
+    radius: Double,
+    sweep: Double,
+    tolerance: Double,
+): Int {
     if (radius <= 0.0) return 1
     // Chord error r(1-cos(theta/2)) <= tolerance  =>  theta <= 2*acos(1-tol/r)
     val ratio = (1.0 - tolerance / radius).coerceIn(-1.0, 1.0)
@@ -382,12 +469,19 @@ private fun arcSteps(radius: Double, sweep: Double, tolerance: Double): Int {
     return max(1, ceil(abs(sweep) / maxStep).toInt()).coerceAtMost(720)
 }
 
-private fun isLeft(a: Vec2, b: Vec2, p: Vec2): Double =
-    (b.x - a.x) * (p.y - a.y) - (p.x - a.x) * (b.y - a.y)
+private fun isLeft(
+    a: Vec2,
+    b: Vec2,
+    p: Vec2,
+): Double = (b.x - a.x) * (p.y - a.y) - (p.x - a.x) * (b.y - a.y)
 
 private fun flattenQuad(
-    p0: Vec2, p1: Vec2, p2: Vec2,
-    tolerance: Double, out: MutableList<Vec2>, depth: Int,
+    p0: Vec2,
+    p1: Vec2,
+    p2: Vec2,
+    tolerance: Double,
+    out: MutableList<Vec2>,
+    depth: Int,
 ) {
     val flatness = distanceToSegment(p1, p0, p2)
     if (flatness <= tolerance || depth >= 16) {
@@ -402,8 +496,13 @@ private fun flattenQuad(
 }
 
 private fun flattenCubic(
-    p0: Vec2, p1: Vec2, p2: Vec2, p3: Vec2,
-    tolerance: Double, out: MutableList<Vec2>, depth: Int,
+    p0: Vec2,
+    p1: Vec2,
+    p2: Vec2,
+    p3: Vec2,
+    tolerance: Double,
+    out: MutableList<Vec2>,
+    depth: Int,
 ) {
     val flatness = max(distanceToSegment(p1, p0, p3), distanceToSegment(p2, p0, p3))
     if (flatness <= tolerance || depth >= 16) {
@@ -425,40 +524,72 @@ class PathBuilder {
     private val commands = mutableListOf<PathCommand>()
 
     /** Starts a subpath. */
-    fun moveTo(x: Double, y: Double): PathBuilder = apply {
-        commands.add(PathCommand.MoveTo(Vec2(x, y)))
-    }
+    fun moveTo(
+        x: Double,
+        y: Double,
+    ): PathBuilder =
+        apply {
+            commands.add(PathCommand.MoveTo(Vec2(x, y)))
+        }
 
     /** Line to a point. */
-    fun lineTo(x: Double, y: Double): PathBuilder = apply {
-        commands.add(PathCommand.LineTo(Vec2(x, y)))
-    }
+    fun lineTo(
+        x: Double,
+        y: Double,
+    ): PathBuilder =
+        apply {
+            commands.add(PathCommand.LineTo(Vec2(x, y)))
+        }
 
     /** Quadratic Bezier. */
-    fun quadTo(cx: Double, cy: Double, x: Double, y: Double): PathBuilder = apply {
-        commands.add(PathCommand.QuadTo(Vec2(cx, cy), Vec2(x, y)))
-    }
+    fun quadTo(
+        cx: Double,
+        cy: Double,
+        x: Double,
+        y: Double,
+    ): PathBuilder =
+        apply {
+            commands.add(PathCommand.QuadTo(Vec2(cx, cy), Vec2(x, y)))
+        }
 
     /** Cubic Bezier. */
-    fun cubicTo(c1x: Double, c1y: Double, c2x: Double, c2y: Double, x: Double, y: Double): PathBuilder =
-        apply { commands.add(PathCommand.CubicTo(Vec2(c1x, c1y), Vec2(c2x, c2y), Vec2(x, y))) }
+    fun cubicTo(
+        c1x: Double,
+        c1y: Double,
+        c2x: Double,
+        c2y: Double,
+        x: Double,
+        y: Double,
+    ): PathBuilder = apply { commands.add(PathCommand.CubicTo(Vec2(c1x, c1y), Vec2(c2x, c2y), Vec2(x, y))) }
 
     /** Circular arc. */
-    fun arcTo(center: Vec2, radius: Double, startAngle: Double, sweepAngle: Double): PathBuilder =
-        apply { commands.add(PathCommand.ArcTo(center, radius, startAngle, sweepAngle)) }
+    fun arcTo(
+        center: Vec2,
+        radius: Double,
+        startAngle: Double,
+        sweepAngle: Double,
+    ): PathBuilder = apply { commands.add(PathCommand.ArcTo(center, radius, startAngle, sweepAngle)) }
 
     /** Appends a rectangle subpath. */
     fun rect(rect: Rect): PathBuilder = apply { commands.addAll(Path.rect(rect).commands) }
 
     /** Appends a rounded rectangle subpath. */
-    fun roundedRect(rect: Rect, radius: Double): PathBuilder = apply {
-        commands.addAll(Path.roundedRect(rect, radius, radius).commands)
-    }
+    fun roundedRect(
+        rect: Rect,
+        radius: Double,
+    ): PathBuilder =
+        apply {
+            commands.addAll(Path.roundedRect(rect, radius, radius).commands)
+        }
 
     /** Appends a circle subpath. */
-    fun circle(center: Vec2, radius: Double): PathBuilder = apply {
-        commands.addAll(Path.circle(center, radius).commands)
-    }
+    fun circle(
+        center: Vec2,
+        radius: Double,
+    ): PathBuilder =
+        apply {
+            commands.addAll(Path.circle(center, radius).commands)
+        }
 
     /** Closes the current subpath. */
     fun close(): PathBuilder = apply { commands.add(PathCommand.Close) }
@@ -475,7 +606,11 @@ class PathBuilder {
  * lengths starting with "on", [phase] shifts into the pattern. Returns open
  * subpaths as one path. An empty or all-zero pattern returns the input.
  */
-fun Path.dashed(pattern: List<Double>, phase: Double = 0.0, tolerance: Double = 0.25): Path {
+fun Path.dashed(
+    pattern: List<Double>,
+    phase: Double = 0.0,
+    tolerance: Double = 0.25,
+): Path {
     if (pattern.isEmpty() || pattern.all { it <= 0.0 }) return this
     val flat = flatten(tolerance)
     val builder = PathBuilder()
@@ -532,20 +667,37 @@ fun Path.dashed(pattern: List<Double>, phase: Double = 0.0, tolerance: Double = 
 }
 
 /** Evaluates a cubic Bezier at [t]. */
-fun cubicAt(p0: Vec2, p1: Vec2, p2: Vec2, p3: Vec2, t: Double): Vec2 {
+fun cubicAt(
+    p0: Vec2,
+    p1: Vec2,
+    p2: Vec2,
+    p3: Vec2,
+    t: Double,
+): Vec2 {
     val u = 1.0 - t
     return p0 * (u * u * u) + p1 * (3.0 * u * u * t) +
         p2 * (3.0 * u * t * t) + p3 * (t * t * t)
 }
 
 /** Evaluates a quadratic Bezier at [t]. */
-fun quadAt(p0: Vec2, p1: Vec2, p2: Vec2, t: Double): Vec2 {
+fun quadAt(
+    p0: Vec2,
+    p1: Vec2,
+    p2: Vec2,
+    t: Double,
+): Vec2 {
     val u = 1.0 - t
     return p0 * (u * u) + p1 * (2.0 * u * t) + p2 * (t * t)
 }
 
 /** Approximate arc length of a cubic Bezier by sampling. */
-fun cubicLength(p0: Vec2, p1: Vec2, p2: Vec2, p3: Vec2, samples: Int = 32): Double {
+fun cubicLength(
+    p0: Vec2,
+    p1: Vec2,
+    p2: Vec2,
+    p3: Vec2,
+    samples: Int = 32,
+): Double {
     var total = 0.0
     var prev = p0
     for (i in 1..samples) {
@@ -559,14 +711,15 @@ fun cubicLength(p0: Vec2, p1: Vec2, p2: Vec2, p3: Vec2, samples: Int = 32): Doub
 /** True when [value] is finite and the path has no NaN coordinates. */
 fun Path.hasFiniteCoordinates(): Boolean {
     for (cmd in commands) {
-        val points = when (cmd) {
-            is PathCommand.MoveTo -> listOf(cmd.point)
-            is PathCommand.LineTo -> listOf(cmd.point)
-            is PathCommand.QuadTo -> listOf(cmd.control, cmd.end)
-            is PathCommand.CubicTo -> listOf(cmd.control1, cmd.control2, cmd.end)
-            is PathCommand.ArcTo -> listOf(cmd.center)
-            PathCommand.Close -> emptyList()
-        }
+        val points =
+            when (cmd) {
+                is PathCommand.MoveTo -> listOf(cmd.point)
+                is PathCommand.LineTo -> listOf(cmd.point)
+                is PathCommand.QuadTo -> listOf(cmd.control, cmd.end)
+                is PathCommand.CubicTo -> listOf(cmd.control1, cmd.control2, cmd.end)
+                is PathCommand.ArcTo -> listOf(cmd.center)
+                PathCommand.Close -> emptyList()
+            }
         if (points.any { !it.isFinite() }) return false
         if (cmd is PathCommand.ArcTo && (!cmd.radius.isFinite() || cmd.radius < 0.0)) return false
     }
@@ -577,7 +730,10 @@ fun Path.hasFiniteCoordinates(): Boolean {
 fun Path.tightBounds(tolerance: Double = 0.1): Rect = flatten(tolerance).bounds()
 
 /** Distance from [point] to the nearest flattened segment. */
-fun Path.distanceToPoint(point: Vec2, tolerance: Double = 0.25): Double {
+fun Path.distanceToPoint(
+    point: Vec2,
+    tolerance: Double = 0.25,
+): Double {
     val flat = flatten(tolerance)
     var best = Double.POSITIVE_INFINITY
     for (i in flat.subpaths.indices) {
@@ -596,4 +752,7 @@ fun Path.distanceToPoint(point: Vec2, tolerance: Double = 0.25): Double {
 }
 
 /** sqrt-based helper kept for stroke math callers. */
-internal fun hypot2(x: Double, y: Double): Double = sqrt(x * x + y * y)
+internal fun hypot2(
+    x: Double,
+    y: Double,
+): Double = sqrt(x * x + y * y)

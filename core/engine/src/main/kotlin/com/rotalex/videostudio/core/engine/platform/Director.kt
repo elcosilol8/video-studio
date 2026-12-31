@@ -1,6 +1,5 @@
 package com.rotalex.videostudio.core.engine.platform
 
-
 import kotlin.math.abs
 
 /**
@@ -16,8 +15,17 @@ import kotlin.math.abs
 
 /** Narrative function of a script beat. */
 public enum class BeatKind {
-    HOOK, PROBLEM, AGITATION, EXPLANATION, EXAMPLE, EVIDENCE,
-    TWIST, PAYOFF, CALL_TO_ACTION, TRANSITION, RECAP,
+    HOOK,
+    PROBLEM,
+    AGITATION,
+    EXPLANATION,
+    EXAMPLE,
+    EVIDENCE,
+    TWIST,
+    PAYOFF,
+    CALL_TO_ACTION,
+    TRANSITION,
+    RECAP,
 }
 
 /** One script beat with timing and delivery hints. */
@@ -36,6 +44,7 @@ public data class ScriptBeat(
         platformRequire(durationSeconds > 0, "beat.duration", "duration must be positive")
         platformRequire(energy in 0.0..1.0, "beat.energy", "energy must be 0..1")
     }
+
     public val endSeconds: Double get() = startSeconds + durationSeconds
     public val wordCount: Int get() = text.split(Regex("\\s+")).count { it.isNotBlank() }
     public val wordsPerSecond: Double get() = wordCount / durationSeconds
@@ -43,13 +52,31 @@ public data class ScriptBeat(
 
 /** Shot scale from extreme close-up to extreme wide. */
 public enum class ShotScale {
-    EXTREME_CLOSE_UP, CLOSE_UP, MEDIUM_CLOSE_UP, MEDIUM, MEDIUM_WIDE, WIDE, EXTREME_WIDE,
+    EXTREME_CLOSE_UP,
+    CLOSE_UP,
+    MEDIUM_CLOSE_UP,
+    MEDIUM,
+    MEDIUM_WIDE,
+    WIDE,
+    EXTREME_WIDE,
 }
 
 /** Camera movement during a shot. */
 public enum class CameraMove {
-    STATIC, PUSH_IN, PULL_OUT, PAN_LEFT, PAN_RIGHT, TILT_UP, TILT_DOWN,
-    TRACK_LEFT, TRACK_RIGHT, ORBIT, HANDHELD, WHIP_PAN, DOLLY_ZOOM, CRANE_UP,
+    STATIC,
+    PUSH_IN,
+    PULL_OUT,
+    PAN_LEFT,
+    PAN_RIGHT,
+    TILT_UP,
+    TILT_DOWN,
+    TRACK_LEFT,
+    TRACK_RIGHT,
+    ORBIT,
+    HANDHELD,
+    WHIP_PAN,
+    DOLLY_ZOOM,
+    CRANE_UP,
 }
 
 /** Framing of the subject inside the 9:16 frame, normalized coordinates. */
@@ -91,7 +118,13 @@ public data class SafeZones(
     public val leftFraction: Double,
 ) {
     init {
-        platformRequire(listOf(topFraction, bottomFraction, rightFraction, leftFraction).all { it in 0.0..0.5 }, "safe.range", "safe zone fractions must be 0..0.5")
+        platformRequire(
+            listOf(topFraction, bottomFraction, rightFraction, leftFraction).all {
+                it in 0.0..0.5
+            },
+            "safe.range",
+            "safe zone fractions must be 0..0.5",
+        )
     }
 
     public companion object {
@@ -117,7 +150,9 @@ public data class Shot(
     init {
         platformRequire(startSeconds >= 0 && durationSeconds > 0, "shot.time", "bad shot timing")
     }
+
     public val endSeconds: Double get() = startSeconds + durationSeconds
+
     public fun contains(timeSeconds: Double): Boolean = timeSeconds in startSeconds..<endSeconds
 }
 
@@ -127,11 +162,13 @@ public data class ShotList(
     public val totalDurationSeconds: Double,
 ) {
     public fun shotAt(timeSeconds: Double): Shot? = shots.firstOrNull { it.contains(timeSeconds) }
-    public fun averageShotSeconds(): Double =
-        if (shots.isEmpty()) 0.0 else shots.sumOf { it.durationSeconds } / shots.size
-    public fun cutsPerMinute(): Double =
-        if (totalDurationSeconds <= 0) 0.0 else shots.size / (totalDurationSeconds / 60.0)
+
+    public fun averageShotSeconds(): Double = if (shots.isEmpty()) 0.0 else shots.sumOf { it.durationSeconds } / shots.size
+
+    public fun cutsPerMinute(): Double = if (totalDurationSeconds <= 0) 0.0 else shots.size / (totalDurationSeconds / 60.0)
+
     public fun scaleHistogram(): Map<ShotScale, Int> = shots.groupingBy { it.scale }.eachCount()
+
     public fun moveHistogram(): Map<CameraMove, Int> = shots.groupingBy { it.move }.eachCount()
 }
 
@@ -155,7 +192,10 @@ public data class DirectorStyle(
  * character on one side with content room on the other, and consecutive
  * shots never repeat the same scale+move pair.
  */
-public fun planShots(beats: List<ScriptBeat>, style: DirectorStyle = DirectorStyle()): ShotList {
+public fun planShots(
+    beats: List<ScriptBeat>,
+    style: DirectorStyle = DirectorStyle(),
+): ShotList {
     platformRequire(beats.isNotEmpty(), "director.empty", "at least one beat is required")
     val sorted = beats.sortedBy { it.startSeconds }
     val shots = ArrayList<Shot>()
@@ -205,35 +245,42 @@ private fun chooseShotType(
 ): ShotType {
     val preferred = ShotTypes.forBeat(beat.kind)
     val candidates = preferred.ifEmpty { ShotTypes.all }
-    val scored = candidates.map { type ->
-        var score = 0.0
-        score -= abs(type.energy - beat.energy) * 2.0
-        score -= abs(type.energy - style.energy)
-        if (type.scale == previousScale) score -= 1.5
-        if (type.move == previousMove) score -= 1.0
-        if (part == 0 && beat.kind == BeatKind.HOOK && type.scale.ordinal > ShotScale.MEDIUM_CLOSE_UP.ordinal) score -= 2.0
-        if (beat.hasVisualAsset && !type.showsContent) score -= 1.25
-        if (!beat.hasVisualAsset && type.requiresAsset) score -= 10.0
-        type to score
-    }
+    val scored =
+        candidates.map { type ->
+            var score = 0.0
+            score -= abs(type.energy - beat.energy) * 2.0
+            score -= abs(type.energy - style.energy)
+            if (type.scale == previousScale) score -= 1.5
+            if (type.move == previousMove) score -= 1.0
+            if (part == 0 && beat.kind == BeatKind.HOOK && type.scale.ordinal > ShotScale.MEDIUM_CLOSE_UP.ordinal) score -= 2.0
+            if (beat.hasVisualAsset && !type.showsContent) score -= 1.25
+            if (!beat.hasVisualAsset && type.requiresAsset) score -= 10.0
+            type to score
+        }
     return scored.maxByOrNull { it.second }!!.first
 }
 
-private fun framingFor(scale: ShotScale, style: DirectorStyle, hasAsset: Boolean): Framing {
-    val height = when (scale) {
-        ShotScale.EXTREME_CLOSE_UP -> 0.55
-        ShotScale.CLOSE_UP -> 0.62
-        ShotScale.MEDIUM_CLOSE_UP -> 0.72
-        ShotScale.MEDIUM -> 0.82
-        ShotScale.MEDIUM_WIDE -> 0.9
-        ShotScale.WIDE -> 0.95
-        ShotScale.EXTREME_WIDE -> 0.6
-    }
-    val centerX = when {
-        hasAsset && style.preferCharacterOnLeft -> 0.32
-        hasAsset -> 0.68
-        else -> 0.5
-    }
+private fun framingFor(
+    scale: ShotScale,
+    style: DirectorStyle,
+    hasAsset: Boolean,
+): Framing {
+    val height =
+        when (scale) {
+            ShotScale.EXTREME_CLOSE_UP -> 0.55
+            ShotScale.CLOSE_UP -> 0.62
+            ShotScale.MEDIUM_CLOSE_UP -> 0.72
+            ShotScale.MEDIUM -> 0.82
+            ShotScale.MEDIUM_WIDE -> 0.9
+            ShotScale.WIDE -> 0.95
+            ShotScale.EXTREME_WIDE -> 0.6
+        }
+    val centerX =
+        when {
+            hasAsset && style.preferCharacterOnLeft -> 0.32
+            hasAsset -> 0.68
+            else -> 0.5
+        }
     val centerY = clampDouble(0.5 - style.safeZones.bottomFraction / 3, 0.3, 0.55)
     return Framing(
         subjectCenterX = centerX,
@@ -245,27 +292,32 @@ private fun framingFor(scale: ShotScale, style: DirectorStyle, hasAsset: Boolean
 }
 
 /** Character intent label per beat kind; behavior layer consumes these. */
-public fun intentFor(kind: BeatKind): String = when (kind) {
-    BeatKind.HOOK -> "grab-attention"
-    BeatKind.PROBLEM -> "empathize"
-    BeatKind.AGITATION -> "raise-stakes"
-    BeatKind.EXPLANATION -> "explain"
-    BeatKind.EXAMPLE -> "show-example"
-    BeatKind.EVIDENCE -> "present-evidence"
-    BeatKind.TWIST -> "surprise"
-    BeatKind.PAYOFF -> "celebrate"
-    BeatKind.CALL_TO_ACTION -> "invite-action"
-    BeatKind.TRANSITION -> "bridge"
-    BeatKind.RECAP -> "summarize"
-}
+public fun intentFor(kind: BeatKind): String =
+    when (kind) {
+        BeatKind.HOOK -> "grab-attention"
+        BeatKind.PROBLEM -> "empathize"
+        BeatKind.AGITATION -> "raise-stakes"
+        BeatKind.EXPLANATION -> "explain"
+        BeatKind.EXAMPLE -> "show-example"
+        BeatKind.EVIDENCE -> "present-evidence"
+        BeatKind.TWIST -> "surprise"
+        BeatKind.PAYOFF -> "celebrate"
+        BeatKind.CALL_TO_ACTION -> "invite-action"
+        BeatKind.TRANSITION -> "bridge"
+        BeatKind.RECAP -> "summarize"
+    }
 
-private fun transitionFor(kind: BeatKind, part: Int): String = when {
-    part > 0 -> "cut"
-    kind == BeatKind.TWIST -> "whip"
-    kind == BeatKind.PAYOFF -> "push"
-    kind == BeatKind.TRANSITION -> "dissolve"
-    else -> "cut"
-}
+private fun transitionFor(
+    kind: BeatKind,
+    part: Int,
+): String =
+    when {
+        part > 0 -> "cut"
+        kind == BeatKind.TWIST -> "whip"
+        kind == BeatKind.PAYOFF -> "push"
+        kind == BeatKind.TRANSITION -> "dissolve"
+        else -> "cut"
+    }
 
 /** Camera state at one instant inside a shot. */
 public data class CameraState(
@@ -279,7 +331,11 @@ public data class CameraState(
  * Camera move as a pure function of shot-local progress. Push-in eases,
  * handheld is seeded noise (deterministic per shot), whip pan peaks mid-shot.
  */
-public fun cameraStateAt(shot: Shot, timeSeconds: Double, seed: Long = 42L): CameraState {
+public fun cameraStateAt(
+    shot: Shot,
+    timeSeconds: Double,
+    seed: Long = 42L,
+): CameraState {
     val progress = clamp01((timeSeconds - shot.startSeconds) / shot.durationSeconds)
     val eased = smootherStep(progress)
     return when (shot.move) {
@@ -323,7 +379,10 @@ public data class PacingReport(
     public val score: Int,
 )
 
-public fun analyzePacing(shotList: ShotList, beats: List<ScriptBeat>): PacingReport {
+public fun analyzePacing(
+    shotList: ShotList,
+    beats: List<ScriptBeat>,
+): PacingReport {
     val warnings = ArrayList<String>()
     var score = 100
     val longest = shotList.shots.maxOfOrNull { it.durationSeconds } ?: 0.0
@@ -392,7 +451,7 @@ public fun continuityProblems(shotList: ShotList): List<String> {
         }
         val jumpX = abs(a.framing.subjectCenterX - b.framing.subjectCenterX)
         if (jumpX > 0.45) {
-            problems.add("shots ${a.id}->${b.id} subject jumps across frame (${jumpX}); check eyeline/180 rule")
+            problems.add("shots ${a.id}->${b.id} subject jumps across frame ($jumpX); check eyeline/180 rule")
         }
         if (b.startSeconds < a.endSeconds - 0.001) {
             problems.add("shots ${a.id} and ${b.id} overlap in time")
@@ -426,211 +485,215 @@ public data class ShotType(
 
 /** Shot type catalog; the planner scores these against each beat. */
 public object ShotTypes {
-    public val all: List<ShotType> = listOf(
-        ShotType(
-            id = "hook-close-push",
-            scale = ShotScale.CLOSE_UP,
-            move = CameraMove.PUSH_IN,
-            energy = 0.85,
-            suitableBeats = setOf(BeatKind.HOOK, BeatKind.TWIST),
-            showsContent = false,
-            requiresAsset = false,
-            description = "tight hook with push-in",
-        ),
-        ShotType(
-            id = "hook-medium-static",
-            scale = ShotScale.MEDIUM,
-            move = CameraMove.STATIC,
-            energy = 0.6,
-            suitableBeats = setOf(BeatKind.HOOK),
-            showsContent = false,
-            requiresAsset = false,
-            description = "direct-to-camera hook",
-        ),
-        ShotType(
-            id = "problem-medium",
-            scale = ShotScale.MEDIUM,
-            move = CameraMove.STATIC,
-            energy = 0.4,
-            suitableBeats = setOf(BeatKind.PROBLEM, BeatKind.AGITATION),
-            showsContent = false,
-            requiresAsset = false,
-            description = "empathy framing",
-        ),
-        ShotType(
-            id = "problem-close-handheld",
-            scale = ShotScale.CLOSE_UP,
-            move = CameraMove.HANDHELD,
-            energy = 0.55,
-            suitableBeats = setOf(BeatKind.PROBLEM, BeatKind.AGITATION),
-            showsContent = false,
-            requiresAsset = false,
-            description = "uneasy handheld problem",
-        ),
-        ShotType(
-            id = "explain-medium-pan",
-            scale = ShotScale.MEDIUM,
-            move = CameraMove.PAN_RIGHT,
-            energy = 0.5,
-            suitableBeats = setOf(BeatKind.EXPLANATION),
-            showsContent = true,
-            requiresAsset = false,
-            description = "pan toward content while explaining",
-        ),
-        ShotType(
-            id = "explain-wide-content",
-            scale = ShotScale.MEDIUM_WIDE,
-            move = CameraMove.STATIC,
-            energy = 0.45,
-            suitableBeats = setOf(BeatKind.EXPLANATION, BeatKind.EXAMPLE),
-            showsContent = true,
-            requiresAsset = true,
-            description = "character plus full content area",
-        ),
-        ShotType(
-            id = "example-content-full",
-            scale = ShotScale.WIDE,
-            move = CameraMove.PUSH_IN,
-            energy = 0.55,
-            suitableBeats = setOf(BeatKind.EXAMPLE, BeatKind.EVIDENCE),
-            showsContent = true,
-            requiresAsset = true,
-            description = "content fills frame, character small",
-        ),
-        ShotType(
-            id = "evidence-close-asset",
-            scale = ShotScale.MEDIUM_CLOSE_UP,
-            move = CameraMove.PUSH_IN,
-            energy = 0.6,
-            suitableBeats = setOf(BeatKind.EVIDENCE),
-            showsContent = true,
-            requiresAsset = true,
-            description = "push into the evidence asset",
-        ),
-        ShotType(
-            id = "twist-whip",
-            scale = ShotScale.MEDIUM_CLOSE_UP,
-            move = CameraMove.WHIP_PAN,
-            energy = 0.9,
-            suitableBeats = setOf(BeatKind.TWIST),
-            showsContent = false,
-            requiresAsset = false,
-            description = "whip pan into the twist",
-        ),
-        ShotType(
-            id = "twist-dolly-zoom",
-            scale = ShotScale.CLOSE_UP,
-            move = CameraMove.DOLLY_ZOOM,
-            energy = 0.85,
-            suitableBeats = setOf(BeatKind.TWIST),
-            showsContent = false,
-            requiresAsset = false,
-            description = "dolly zoom realization",
-        ),
-        ShotType(
-            id = "payoff-wide-celebrate",
-            scale = ShotScale.MEDIUM_WIDE,
-            move = CameraMove.PULL_OUT,
-            energy = 0.85,
-            suitableBeats = setOf(BeatKind.PAYOFF),
-            showsContent = true,
-            requiresAsset = false,
-            description = "pull out for celebration",
-        ),
-        ShotType(
-            id = "payoff-close-smile",
-            scale = ShotScale.CLOSE_UP,
-            move = CameraMove.STATIC,
-            energy = 0.65,
-            suitableBeats = setOf(BeatKind.PAYOFF),
-            showsContent = false,
-            requiresAsset = false,
-            description = "satisfied close-up",
-        ),
-        ShotType(
-            id = "cta-medium-point",
-            scale = ShotScale.MEDIUM,
-            move = CameraMove.PUSH_IN,
-            energy = 0.7,
-            suitableBeats = setOf(BeatKind.CALL_TO_ACTION),
-            showsContent = true,
-            requiresAsset = false,
-            description = "point at the action area",
-        ),
-        ShotType(
-            id = "cta-close-direct",
-            scale = ShotScale.MEDIUM_CLOSE_UP,
-            move = CameraMove.STATIC,
-            energy = 0.6,
-            suitableBeats = setOf(BeatKind.CALL_TO_ACTION),
-            showsContent = false,
-            requiresAsset = false,
-            description = "direct ask to camera",
-        ),
-        ShotType(
-            id = "transition-crane",
-            scale = ShotScale.WIDE,
-            move = CameraMove.CRANE_UP,
-            energy = 0.4,
-            suitableBeats = setOf(BeatKind.TRANSITION, BeatKind.RECAP),
-            showsContent = true,
-            requiresAsset = false,
-            description = "crane up between sections",
-        ),
-        ShotType(
-            id = "recap-medium-track",
-            scale = ShotScale.MEDIUM,
-            move = CameraMove.TRACK_LEFT,
-            energy = 0.5,
-            suitableBeats = setOf(BeatKind.RECAP),
-            showsContent = true,
-            requiresAsset = false,
-            description = "track across recap items",
-        ),
-        ShotType(
-            id = "orbit-showcase",
-            scale = ShotScale.MEDIUM_WIDE,
-            move = CameraMove.ORBIT,
-            energy = 0.65,
-            suitableBeats = setOf(BeatKind.EXAMPLE, BeatKind.PAYOFF),
-            showsContent = true,
-            requiresAsset = true,
-            description = "orbit around showcased result",
-        ),
-        ShotType(
-            id = "tilt-reveal",
-            scale = ShotScale.MEDIUM,
-            move = CameraMove.TILT_UP,
-            energy = 0.6,
-            suitableBeats = setOf(BeatKind.EXAMPLE, BeatKind.TWIST),
-            showsContent = true,
-            requiresAsset = true,
-            description = "tilt up to reveal",
-        ),
-        ShotType(
-            id = "extreme-close-detail",
-            scale = ShotScale.EXTREME_CLOSE_UP,
-            move = CameraMove.STATIC,
-            energy = 0.7,
-            suitableBeats = setOf(BeatKind.EVIDENCE, BeatKind.EXAMPLE),
-            showsContent = true,
-            requiresAsset = true,
-            description = "detail insert shot",
-        ),
-        ShotType(
-            id = "establishing-wide",
-            scale = ShotScale.EXTREME_WIDE,
-            move = CameraMove.PULL_OUT,
-            energy = 0.35,
-            suitableBeats = setOf(BeatKind.HOOK, BeatKind.TRANSITION),
-            showsContent = true,
-            requiresAsset = false,
-            description = "establishing context",
-        ),
-    )
+    public val all: List<ShotType> =
+        listOf(
+            ShotType(
+                id = "hook-close-push",
+                scale = ShotScale.CLOSE_UP,
+                move = CameraMove.PUSH_IN,
+                energy = 0.85,
+                suitableBeats = setOf(BeatKind.HOOK, BeatKind.TWIST),
+                showsContent = false,
+                requiresAsset = false,
+                description = "tight hook with push-in",
+            ),
+            ShotType(
+                id = "hook-medium-static",
+                scale = ShotScale.MEDIUM,
+                move = CameraMove.STATIC,
+                energy = 0.6,
+                suitableBeats = setOf(BeatKind.HOOK),
+                showsContent = false,
+                requiresAsset = false,
+                description = "direct-to-camera hook",
+            ),
+            ShotType(
+                id = "problem-medium",
+                scale = ShotScale.MEDIUM,
+                move = CameraMove.STATIC,
+                energy = 0.4,
+                suitableBeats = setOf(BeatKind.PROBLEM, BeatKind.AGITATION),
+                showsContent = false,
+                requiresAsset = false,
+                description = "empathy framing",
+            ),
+            ShotType(
+                id = "problem-close-handheld",
+                scale = ShotScale.CLOSE_UP,
+                move = CameraMove.HANDHELD,
+                energy = 0.55,
+                suitableBeats = setOf(BeatKind.PROBLEM, BeatKind.AGITATION),
+                showsContent = false,
+                requiresAsset = false,
+                description = "uneasy handheld problem",
+            ),
+            ShotType(
+                id = "explain-medium-pan",
+                scale = ShotScale.MEDIUM,
+                move = CameraMove.PAN_RIGHT,
+                energy = 0.5,
+                suitableBeats = setOf(BeatKind.EXPLANATION),
+                showsContent = true,
+                requiresAsset = false,
+                description = "pan toward content while explaining",
+            ),
+            ShotType(
+                id = "explain-wide-content",
+                scale = ShotScale.MEDIUM_WIDE,
+                move = CameraMove.STATIC,
+                energy = 0.45,
+                suitableBeats = setOf(BeatKind.EXPLANATION, BeatKind.EXAMPLE),
+                showsContent = true,
+                requiresAsset = true,
+                description = "character plus full content area",
+            ),
+            ShotType(
+                id = "example-content-full",
+                scale = ShotScale.WIDE,
+                move = CameraMove.PUSH_IN,
+                energy = 0.55,
+                suitableBeats = setOf(BeatKind.EXAMPLE, BeatKind.EVIDENCE),
+                showsContent = true,
+                requiresAsset = true,
+                description = "content fills frame, character small",
+            ),
+            ShotType(
+                id = "evidence-close-asset",
+                scale = ShotScale.MEDIUM_CLOSE_UP,
+                move = CameraMove.PUSH_IN,
+                energy = 0.6,
+                suitableBeats = setOf(BeatKind.EVIDENCE),
+                showsContent = true,
+                requiresAsset = true,
+                description = "push into the evidence asset",
+            ),
+            ShotType(
+                id = "twist-whip",
+                scale = ShotScale.MEDIUM_CLOSE_UP,
+                move = CameraMove.WHIP_PAN,
+                energy = 0.9,
+                suitableBeats = setOf(BeatKind.TWIST),
+                showsContent = false,
+                requiresAsset = false,
+                description = "whip pan into the twist",
+            ),
+            ShotType(
+                id = "twist-dolly-zoom",
+                scale = ShotScale.CLOSE_UP,
+                move = CameraMove.DOLLY_ZOOM,
+                energy = 0.85,
+                suitableBeats = setOf(BeatKind.TWIST),
+                showsContent = false,
+                requiresAsset = false,
+                description = "dolly zoom realization",
+            ),
+            ShotType(
+                id = "payoff-wide-celebrate",
+                scale = ShotScale.MEDIUM_WIDE,
+                move = CameraMove.PULL_OUT,
+                energy = 0.85,
+                suitableBeats = setOf(BeatKind.PAYOFF),
+                showsContent = true,
+                requiresAsset = false,
+                description = "pull out for celebration",
+            ),
+            ShotType(
+                id = "payoff-close-smile",
+                scale = ShotScale.CLOSE_UP,
+                move = CameraMove.STATIC,
+                energy = 0.65,
+                suitableBeats = setOf(BeatKind.PAYOFF),
+                showsContent = false,
+                requiresAsset = false,
+                description = "satisfied close-up",
+            ),
+            ShotType(
+                id = "cta-medium-point",
+                scale = ShotScale.MEDIUM,
+                move = CameraMove.PUSH_IN,
+                energy = 0.7,
+                suitableBeats = setOf(BeatKind.CALL_TO_ACTION),
+                showsContent = true,
+                requiresAsset = false,
+                description = "point at the action area",
+            ),
+            ShotType(
+                id = "cta-close-direct",
+                scale = ShotScale.MEDIUM_CLOSE_UP,
+                move = CameraMove.STATIC,
+                energy = 0.6,
+                suitableBeats = setOf(BeatKind.CALL_TO_ACTION),
+                showsContent = false,
+                requiresAsset = false,
+                description = "direct ask to camera",
+            ),
+            ShotType(
+                id = "transition-crane",
+                scale = ShotScale.WIDE,
+                move = CameraMove.CRANE_UP,
+                energy = 0.4,
+                suitableBeats = setOf(BeatKind.TRANSITION, BeatKind.RECAP),
+                showsContent = true,
+                requiresAsset = false,
+                description = "crane up between sections",
+            ),
+            ShotType(
+                id = "recap-medium-track",
+                scale = ShotScale.MEDIUM,
+                move = CameraMove.TRACK_LEFT,
+                energy = 0.5,
+                suitableBeats = setOf(BeatKind.RECAP),
+                showsContent = true,
+                requiresAsset = false,
+                description = "track across recap items",
+            ),
+            ShotType(
+                id = "orbit-showcase",
+                scale = ShotScale.MEDIUM_WIDE,
+                move = CameraMove.ORBIT,
+                energy = 0.65,
+                suitableBeats = setOf(BeatKind.EXAMPLE, BeatKind.PAYOFF),
+                showsContent = true,
+                requiresAsset = true,
+                description = "orbit around showcased result",
+            ),
+            ShotType(
+                id = "tilt-reveal",
+                scale = ShotScale.MEDIUM,
+                move = CameraMove.TILT_UP,
+                energy = 0.6,
+                suitableBeats = setOf(BeatKind.EXAMPLE, BeatKind.TWIST),
+                showsContent = true,
+                requiresAsset = true,
+                description = "tilt up to reveal",
+            ),
+            ShotType(
+                id = "extreme-close-detail",
+                scale = ShotScale.EXTREME_CLOSE_UP,
+                move = CameraMove.STATIC,
+                energy = 0.7,
+                suitableBeats = setOf(BeatKind.EVIDENCE, BeatKind.EXAMPLE),
+                showsContent = true,
+                requiresAsset = true,
+                description = "detail insert shot",
+            ),
+            ShotType(
+                id = "establishing-wide",
+                scale = ShotScale.EXTREME_WIDE,
+                move = CameraMove.PULL_OUT,
+                energy = 0.35,
+                suitableBeats = setOf(BeatKind.HOOK, BeatKind.TRANSITION),
+                showsContent = true,
+                requiresAsset = false,
+                description = "establishing context",
+            ),
+        )
 
     private val byId: Map<String, ShotType> = all.associateBy { it.id }
+
     public fun find(id: String): ShotType? = byId[id]
+
     public fun forBeat(kind: BeatKind): List<ShotType> = all.filter { kind in it.suitableBeats }
+
     public fun byScale(scale: ShotScale): List<ShotType> = all.filter { it.scale == scale }
 }

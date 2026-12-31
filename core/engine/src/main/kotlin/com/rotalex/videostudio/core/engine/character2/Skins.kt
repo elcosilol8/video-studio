@@ -1,8 +1,6 @@
 package com.rotalex.videostudio.core.engine.character2
 
 import kotlin.math.abs
-import kotlin.math.max
-import kotlin.math.min
 
 /**
  * A slot is a named attachment point on the character (head, torso,
@@ -17,7 +15,9 @@ public data class CharacterSlot(
     public val drawOrder: Int = 0,
     public val tintable: Boolean = true,
 ) {
-    init { require(name.isNotBlank()) { "slot name must not be blank" } }
+    init {
+        require(name.isNotBlank()) { "slot name must not be blank" }
+    }
 }
 
 /** Attachment of one asset into one slot, with local offset/scale/flip. */
@@ -51,17 +51,26 @@ public data class CharacterSkin(
     public val paletteSwaps: Map<Int, Int> = emptyMap(),
     public val hiddenSlots: Set<String> = emptySet(),
 ) {
-    init { require(id.isNotBlank()) { "skin id must not be blank" } }
+    init {
+        require(id.isNotBlank()) { "skin id must not be blank" }
+    }
+
     public fun attachment(slotName: String): SlotAttachment? = attachments[slotName]
+
     public fun withAttachment(attachment: SlotAttachment): CharacterSkin =
         copy(attachments = attachments + (attachment.slotName to attachment))
+
     public fun withoutSlot(slotName: String): CharacterSkin =
         copy(attachments = attachments - slotName, hiddenSlots = hiddenSlots + slotName)
 }
 
 /** Ordered skin layers resolved into one effective attachment map. */
-public class SkinStack(private val layers: List<CharacterSkin>) {
-    init { require(layers.isNotEmpty()) { "skin stack needs a base skin" } }
+public class SkinStack(
+    private val layers: List<CharacterSkin>,
+) {
+    init {
+        require(layers.isNotEmpty()) { "skin stack needs a base skin" }
+    }
 
     /** Effective attachments: later layers override earlier per slot. */
     public fun resolve(): Map<String, SlotAttachment> {
@@ -115,8 +124,10 @@ public object SkinValidator {
             }
         }
         for (slot in slots) {
-            if (slot.required && slot.name !in skin.attachments &&
-                slot.defaultAssetId == null && slot.name !in skin.hiddenSlots
+            if (slot.required &&
+                slot.name !in skin.attachments &&
+                slot.defaultAssetId == null &&
+                slot.name !in skin.hiddenSlots
             ) {
                 issues.add(SkinIssue(slot.name, "required slot has no attachment", true))
             }
@@ -126,7 +137,8 @@ public object SkinValidator {
 
     /** Fills missing slots from slot defaults, returning a complete skin. */
     public fun withDefaults(
-        skin: CharacterSkin, slots: List<CharacterSlot>,
+        skin: CharacterSkin,
+        slots: List<CharacterSlot>,
     ): CharacterSkin {
         val attachments = LinkedHashMap(skin.attachments)
         for (slot in slots) {
@@ -146,14 +158,19 @@ public object SkinValidator {
  */
 public object SkinColor {
     /** Applies exact palette swaps to a raster (new array). */
-    public fun applyPaletteSwap(pixels: IntArray, swaps: Map<Int, Int>): IntArray {
+    public fun applyPaletteSwap(
+        pixels: IntArray,
+        swaps: Map<Int, Int>,
+    ): IntArray {
         if (swaps.isEmpty()) return pixels.copyOf()
         return IntArray(pixels.size) { i -> swaps[pixels[i]] ?: pixels[i] }
     }
 
     /** Applies palette swaps with colour-distance tolerance. */
     public fun applyPaletteSwapFuzzy(
-        pixels: IntArray, swaps: Map<Int, Int>, tolerance: Double = 0.05,
+        pixels: IntArray,
+        swaps: Map<Int, Int>,
+        tolerance: Double = 0.05,
     ): IntArray {
         if (swaps.isEmpty()) return pixels.copyOf()
         val entries = swaps.entries.toList()
@@ -172,12 +189,17 @@ public object SkinColor {
             }
             if (best != null && bestDistance <= tolerance) {
                 (alpha shl 24) or (best and 0x00FFFFFF)
-            } else pixel
+            } else {
+                pixel
+            }
         }
     }
 
     /** Euclidean distance in normalised RGB. */
-    public fun colorDistance(a: Int, b: Int): Double {
+    public fun colorDistance(
+        a: Int,
+        b: Int,
+    ): Double {
         val dr = (((a shr 16) and 0xFF) - ((b shr 16) and 0xFF)) / 255.0
         val dg = (((a shr 8) and 0xFF) - ((b shr 8) and 0xFF)) / 255.0
         val db = ((a and 0xFF) - (b and 0xFF)) / 255.0
@@ -185,7 +207,10 @@ public object SkinColor {
     }
 
     /** Multiplies colour channels by [tintArgb] (alpha untouched). */
-    public fun applyTint(pixels: IntArray, tintArgb: Int): IntArray {
+    public fun applyTint(
+        pixels: IntArray,
+        tintArgb: Int,
+    ): IntArray {
         if (tintArgb == 0xFFFFFFFF.toInt()) return pixels.copyOf()
         val tr = (tintArgb shr 16) and 0xFF
         val tg = (tintArgb shr 8) and 0xFF
@@ -201,10 +226,15 @@ public object SkinColor {
     }
 
     /** Rotates hue by [degrees] for every pixel, preserving alpha. */
-    public fun rotateHue(pixels: IntArray, degrees: Double): IntArray =
-        IntArray(pixels.size) { i -> rotateHuePixel(pixels[i], degrees) }
+    public fun rotateHue(
+        pixels: IntArray,
+        degrees: Double,
+    ): IntArray = IntArray(pixels.size) { i -> rotateHuePixel(pixels[i], degrees) }
 
-    public fun rotateHuePixel(argb: Int, degrees: Double): Int {
+    public fun rotateHuePixel(
+        argb: Int,
+        degrees: Double,
+    ): Int {
         val alpha = (argb ushr 24) and 0xFF
         if (alpha == 0) return argb
         val r = ((argb shr 16) and 0xFF) / 255.0
@@ -219,44 +249,59 @@ public object SkinColor {
     }
 
     /** RGB (0..1) to HSL (hue degrees, saturation, lightness). */
-    public fun rgbToHsl(r: Double, g: Double, b: Double): Triple<Double, Double, Double> {
+    public fun rgbToHsl(
+        r: Double,
+        g: Double,
+        b: Double,
+    ): Triple<Double, Double, Double> {
         val maxChannel = maxOf(r, g, b)
         val minChannel = minOf(r, g, b)
         val lightness = (maxChannel + minChannel) / 2.0
         if (maxChannel == minChannel) return Triple(0.0, 0.0, lightness)
         val delta = maxChannel - minChannel
-        val saturation = if (lightness > 0.5) {
-            delta / (2.0 - maxChannel - minChannel)
-        } else {
-            delta / (maxChannel + minChannel)
-        }
-        val hue = when (maxChannel) {
-            r -> 60.0 * (((g - b) / delta) % 6.0)
-            g -> 60.0 * ((b - r) / delta + 2.0)
-            else -> 60.0 * ((r - g) / delta + 4.0)
-        }
+        val saturation =
+            if (lightness > 0.5) {
+                delta / (2.0 - maxChannel - minChannel)
+            } else {
+                delta / (maxChannel + minChannel)
+            }
+        val hue =
+            when (maxChannel) {
+                r -> 60.0 * (((g - b) / delta) % 6.0)
+                g -> 60.0 * ((b - r) / delta + 2.0)
+                else -> 60.0 * ((r - g) / delta + 4.0)
+            }
         return Triple(if (hue < 0) hue + 360.0 else hue, saturation, lightness)
     }
 
     /** HSL to RGB (0..1). */
-    public fun hslToRgb(hue: Double, saturation: Double, lightness: Double): Triple<Double, Double, Double> {
+    public fun hslToRgb(
+        hue: Double,
+        saturation: Double,
+        lightness: Double,
+    ): Triple<Double, Double, Double> {
         val h = ((hue % 360.0) + 360.0) % 360.0
         val chroma = (1.0 - abs(2.0 * lightness - 1.0)) * saturation
         val x = chroma * (1.0 - abs((h / 60.0) % 2.0 - 1.0))
         val m = lightness - chroma / 2.0
-        val (r, g, b) = when {
-            h < 60 -> Triple(chroma, x, 0.0)
-            h < 120 -> Triple(x, chroma, 0.0)
-            h < 180 -> Triple(0.0, chroma, x)
-            h < 240 -> Triple(0.0, x, chroma)
-            h < 300 -> Triple(x, 0.0, chroma)
-            else -> Triple(chroma, 0.0, x)
-        }
+        val (r, g, b) =
+            when {
+                h < 60 -> Triple(chroma, x, 0.0)
+                h < 120 -> Triple(x, chroma, 0.0)
+                h < 180 -> Triple(0.0, chroma, x)
+                h < 240 -> Triple(0.0, x, chroma)
+                h < 300 -> Triple(x, 0.0, chroma)
+                else -> Triple(chroma, 0.0, x)
+            }
         return Triple(r + m, g + m, b + m)
     }
 
     /** Interpolates two ARGB colours (straight alpha). */
-    public fun lerpArgb(a: Int, b: Int, t: Double): Int {
+    public fun lerpArgb(
+        a: Int,
+        b: Int,
+        t: Double,
+    ): Int {
         fun channel(shift: Int): Int {
             val ca = (a shr shift) and 0xFF
             val cb = (b shr shift) and 0xFF
@@ -272,20 +317,21 @@ public object SkinColor {
         brightness: Double = 0.0,
         contrast: Double = 1.0,
         saturation: Double = 1.0,
-    ): IntArray = IntArray(pixels.size) { i ->
-        val pixel = pixels[i]
-        val alpha = pixel and 0xFF000000.toInt()
-        var r = ((pixel shr 16) and 0xFF) / 255.0
-        var g = ((pixel shr 8) and 0xFF) / 255.0
-        var b = (pixel and 0xFF) / 255.0
-        val grey = 0.2126 * r + 0.7152 * g + 0.0722 * b
-        r = grey + (r - grey) * saturation
-        g = grey + (g - grey) * saturation
-        b = grey + (b - grey) * saturation
-        fun finish(v: Double): Int =
-            (((v - 0.5) * contrast + 0.5 + brightness).coerceIn(0.0, 1.0) * 255 + 0.5).toInt()
-        alpha or (finish(r) shl 16) or (finish(g) shl 8) or finish(b)
-    }
+    ): IntArray =
+        IntArray(pixels.size) { i ->
+            val pixel = pixels[i]
+            val alpha = pixel and 0xFF000000.toInt()
+            var r = ((pixel shr 16) and 0xFF) / 255.0
+            var g = ((pixel shr 8) and 0xFF) / 255.0
+            var b = (pixel and 0xFF) / 255.0
+            val grey = 0.2126 * r + 0.7152 * g + 0.0722 * b
+            r = grey + (r - grey) * saturation
+            g = grey + (g - grey) * saturation
+            b = grey + (b - grey) * saturation
+
+            fun finish(v: Double): Int = (((v - 0.5) * contrast + 0.5 + brightness).coerceIn(0.0, 1.0) * 255 + 0.5).toInt()
+            alpha or (finish(r) shl 16) or (finish(g) shl 8) or finish(b)
+        }
 }
 
 /**
@@ -298,9 +344,9 @@ public data class ResolvedPart(
     public val asset: CharacterAsset,
 ) {
     public val drawOrder: Int get() = slot.drawOrder
+
     /** Design-space size after attachment scale. */
-    public fun scaledSize(): Point2 =
-        Point2(asset.designWidth * attachment.scale, asset.designHeight * attachment.scale)
+    public fun scaledSize(): Point2 = Point2(asset.designWidth * attachment.scale, asset.designHeight * attachment.scale)
 }
 
 /** Resolves a skin stack into draw-ordered parts. */
@@ -312,9 +358,10 @@ public fun resolveSkinParts(
     val attachments = stack.resolve()
     val parts = ArrayList<ResolvedPart>()
     for (slot in slots) {
-        val attachment = attachments[slot.name] ?: slot.defaultAssetId?.let {
-            SlotAttachment(slot.name, it)
-        } ?: continue
+        val attachment =
+            attachments[slot.name] ?: slot.defaultAssetId?.let {
+                SlotAttachment(slot.name, it)
+            } ?: continue
         if (!attachment.visible) continue
         val asset = library.get(attachment.assetId) ?: continue
         parts.add(ResolvedPart(slot, attachment, asset))
@@ -323,19 +370,24 @@ public fun resolveSkinParts(
 }
 
 /** Bounding rect of a resolved part placed at [slotPosition]. */
-public fun partBounds(part: ResolvedPart, slotPosition: Point2): Rect2 {
+public fun partBounds(
+    part: ResolvedPart,
+    slotPosition: Point2,
+): Rect2 {
     val size = part.scaledSize()
     val pivot = part.asset.pivotPixels() * part.attachment.scale
-    val topLeft = Point2(
-        slotPosition.x + part.attachment.offset.x - pivot.x,
-        slotPosition.y + part.attachment.offset.y - pivot.y,
-    )
+    val topLeft =
+        Point2(
+            slotPosition.x + part.attachment.offset.x - pivot.x,
+            slotPosition.y + part.attachment.offset.y - pivot.y,
+        )
     return Rect2(topLeft.x, topLeft.y, size.x, size.y)
 }
 
 /** Whole-character bounds from placed parts. */
 public fun characterBounds(
-    parts: List<ResolvedPart>, slotPositions: Map<String, Point2>,
+    parts: List<ResolvedPart>,
+    slotPositions: Map<String, Point2>,
 ): Rect2? {
     var result: Rect2? = null
     for (part in parts) {

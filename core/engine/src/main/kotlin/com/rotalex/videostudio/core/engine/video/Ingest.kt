@@ -44,12 +44,13 @@ public enum class PixelFormat(
     public val bytesPerPixel: Double
         get() {
             val bytesPerSample = if (bitDepth > 8) 2.0 else 1.0
-            val samples = when (chromaSubsampling) {
-                "4:2:0" -> 1.5
-                "4:2:2" -> 2.0
-                "mono" -> 1.0
-                else -> if (hasAlpha) 4.0 else 3.0
-            }
+            val samples =
+                when (chromaSubsampling) {
+                    "4:2:0" -> 1.5
+                    "4:2:2" -> 2.0
+                    "mono" -> 1.0
+                    else -> if (hasAlpha) 4.0 else 3.0
+                }
             return samples * bytesPerSample
         }
 }
@@ -63,19 +64,25 @@ public data class ColorMetadata(
 ) {
     /** True when any field is unspecified/unknown. */
     public val isUnspecified: Boolean
-        get() = listOf(matrix, primaries, transfer, range)
-            .any { it.isBlank() || it.equals("unknown", true) ||
-                it.equals("unspecified", true) }
+        get() =
+            listOf(matrix, primaries, transfer, range)
+                .any {
+                    it.isBlank() ||
+                        it.equals("unknown", true) ||
+                        it.equals("unspecified", true)
+                }
 
     /** True for HDR10-style PQ signalling. */
     public val isPq: Boolean
-        get() = transfer.equals("smpte2084", true) ||
-            transfer.equals("pq", true)
+        get() =
+            transfer.equals("smpte2084", true) ||
+                transfer.equals("pq", true)
 
     /** True for HLG signalling. */
     public val isHlg: Boolean
-        get() = transfer.equals("arib-std-b67", true) ||
-            transfer.equals("hlg", true)
+        get() =
+            transfer.equals("arib-std-b67", true) ||
+                transfer.equals("hlg", true)
 
     public companion object {
         /** BT.709 SDR, limited range: the SDR default. */
@@ -152,7 +159,9 @@ public sealed interface IngestStep {
     public fun describe(): String
 
     /** Bake rotation metadata into pixels. */
-    public data class BakeRotation(public val degrees: Int) : IngestStep {
+    public data class BakeRotation(
+        public val degrees: Int,
+    ) : IngestStep {
         override fun describe(): String = "bake-rotation($degrees)"
     }
 
@@ -162,8 +171,7 @@ public sealed interface IngestStep {
         public val toWidth: Int,
         public val toHeight: Int,
     ) : IngestStep {
-        override fun describe(): String =
-            "square-pixels(sar=$fromSar, ${toWidth}x$toHeight)"
+        override fun describe(): String = "square-pixels(sar=$fromSar, ${toWidth}x$toHeight)"
     }
 
     /** Convert VFR to CFR by drop/duplicate per the frame index plan. */
@@ -171,8 +179,7 @@ public sealed interface IngestStep {
         public val fromRate: FrameRate,
         public val toRate: FrameRate,
     ) : IngestStep {
-        override fun describe(): String =
-            "cfr($fromRate -> $toRate)"
+        override fun describe(): String = "cfr($fromRate -> $toRate)"
     }
 
     /** Convert pixel format (bit depth / subsampling / alpha). */
@@ -208,8 +215,7 @@ public sealed interface IngestStep {
         public val sliceCount: Int,
         public val gopSize: Int,
     ) : IngestStep {
-        override fun describe(): String =
-            "encode-ffv1(v$version, slices=$sliceCount, gop=$gopSize)"
+        override fun describe(): String = "encode-ffv1(v$version, slices=$sliceCount, gop=$gopSize)"
     }
 
     /** Build and store the deterministic frame index. */
@@ -222,8 +228,7 @@ public sealed interface IngestStep {
         public val sampleRate: Int,
         public val channels: Int,
     ) : IngestStep {
-        override fun describe(): String =
-            "extract-audio(${sampleRate}Hz, ${channels}ch)"
+        override fun describe(): String = "extract-audio(${sampleRate}Hz, ${channels}ch)"
     }
 
     /** Pad/crop dimensions to even (chroma subsampling requirement). */
@@ -231,8 +236,7 @@ public sealed interface IngestStep {
         public val toWidth: Int,
         public val toHeight: Int,
     ) : IngestStep {
-        override fun describe(): String =
-            "even-dimensions(${toWidth}x$toHeight)"
+        override fun describe(): String = "even-dimensions(${toWidth}x$toHeight)"
     }
 }
 
@@ -261,7 +265,9 @@ public data class IngestContract(
     public fun requiredPixelFormat(source: SourceProbe): PixelFormat =
         if (source.isHdr || source.pixelFormat.bitDepth > 8) {
             hdrPixelFormat
-        } else pixelFormat
+        } else {
+            pixelFormat
+        }
 }
 
 /** A normalization plan: ordered steps plus the resulting asset shape. */
@@ -276,13 +282,15 @@ public data class IngestPlan(
 ) {
     /** Deterministic one-line summary of the plan. */
     public fun summary(): String =
-        steps.joinToString(" -> ") { it.describe() }
+        steps
+            .joinToString(" -> ") { it.describe() }
             .ifEmpty { "passthrough" }
 
     /** Estimated mezzanine bytes for [frameCount] frames (raw upper bound). */
     public fun estimatedRawBytes(frameCount: Long): Long {
-        val perFrame = outputWidth.toDouble() * outputHeight *
-            outputPixelFormat.bytesPerPixel
+        val perFrame =
+            outputWidth.toDouble() * outputHeight *
+                outputPixelFormat.bytesPerPixel
         return (perFrame * frameCount).toLong()
     }
 }
@@ -305,21 +313,22 @@ public data class IngestManifest(
 
     /** Manifest as deterministic key=value lines (sorted keys). */
     public fun serialize(): String {
-        val fields = sortedMapOf(
-            "codec" to "ffv1",
-            "color.matrix" to color.matrix,
-            "color.primaries" to color.primaries,
-            "color.range" to color.range,
-            "color.transfer" to color.transfer,
-            "fingerprint" to fingerprint,
-            "frameCount" to frameCount.toString(),
-            "frameRate" to frameRate.toString(),
-            "height" to height.toString(),
-            "pixelFormat" to pixelFormat.name,
-            "plan" to planSummary,
-            "sourceCodec" to sourceCodec,
-            "width" to width.toString(),
-        )
+        val fields =
+            sortedMapOf(
+                "codec" to "ffv1",
+                "color.matrix" to color.matrix,
+                "color.primaries" to color.primaries,
+                "color.range" to color.range,
+                "color.transfer" to color.transfer,
+                "fingerprint" to fingerprint,
+                "frameCount" to frameCount.toString(),
+                "frameRate" to frameRate.toString(),
+                "height" to height.toString(),
+                "pixelFormat" to pixelFormat.name,
+                "plan" to planSummary,
+                "sourceCodec" to sourceCodec,
+                "width" to width.toString(),
+            )
         return fields.entries.joinToString("\n") { "${it.key}=${it.value}" }
     }
 
@@ -329,27 +338,32 @@ public data class IngestManifest(
             val fields = HashMap<String, String>()
             for (line in text.lineSequence()) {
                 val eq = line.indexOf('=')
-                if (eq > 0) fields[line.substring(0, eq)] =
-                    line.substring(eq + 1)
+                if (eq > 0) {
+                    fields[line.substring(0, eq)] =
+                        line.substring(eq + 1)
+                }
             }
-            fun required(key: String): String =
-                fields[key] ?: throw IllegalArgumentException("missing $key")
+
+            fun required(key: String): String = fields[key] ?: throw IllegalArgumentException("missing $key")
             val rateParts = required("frameRate").split('/')
             return IngestManifest(
                 sourceCodec = required("sourceCodec"),
                 width = required("width").toInt(),
                 height = required("height").toInt(),
-                frameRate = FrameRate(
-                    rateParts[0].toLong(), rateParts[1].toLong(),
-                ),
+                frameRate =
+                    FrameRate(
+                        rateParts[0].toLong(),
+                        rateParts[1].toLong(),
+                    ),
                 frameCount = required("frameCount").toLong(),
                 pixelFormat = PixelFormat.valueOf(required("pixelFormat")),
-                color = ColorMetadata(
-                    matrix = required("color.matrix"),
-                    primaries = required("color.primaries"),
-                    transfer = required("color.transfer"),
-                    range = required("color.range"),
-                ),
+                color =
+                    ColorMetadata(
+                        matrix = required("color.matrix"),
+                        primaries = required("color.primaries"),
+                        transfer = required("color.transfer"),
+                        range = required("color.range"),
+                    ),
                 planSummary = required("plan"),
                 fingerprint = required("fingerprint"),
             )
@@ -359,7 +373,6 @@ public data class IngestManifest(
 
 /** Contract validation and plan construction. Stateless. */
 public object Ingest {
-
     /**
      * Guesses color metadata for unspecified sources by resolution and
      * transfer hints, following common practice: >= 4K or PQ/HLG hints
@@ -413,7 +426,8 @@ public object Ingest {
             source.sampleAspectRatio == Rational.ONE &&
             source.rotationDegrees % 360 == 0 &&
             !source.color.isUnspecified &&
-            source.width % 2 == 0 && source.height % 2 == 0 &&
+            source.width % 2 == 0 &&
+            source.height % 2 == 0 &&
             rejectReasons(source, contract).isEmpty()
 
     /**
@@ -434,9 +448,10 @@ public object Ingest {
         var height = source.height
 
         if (source.rotationDegrees % 360 != 0) {
-            steps += IngestStep.BakeRotation(
-                ((source.rotationDegrees % 360) + 360) % 360,
-            )
+            steps +=
+                IngestStep.BakeRotation(
+                    ((source.rotationDegrees % 360) + 360) % 360,
+                )
             if (source.rotationDegrees % 180 != 0) {
                 val tmp = width
                 width = height
@@ -447,11 +462,15 @@ public object Ingest {
             source.sampleAspectRatio != Rational.ONE
         ) {
             val squaredWidth =
-                (width * source.sampleAspectRatio.toDouble()).roundToInt()
+                (width * source.sampleAspectRatio.toDouble())
+                    .roundToInt()
                     .coerceAtLeast(2)
-            steps += IngestStep.SquarePixels(
-                source.sampleAspectRatio, squaredWidth, height,
-            )
+            steps +=
+                IngestStep.SquarePixels(
+                    source.sampleAspectRatio,
+                    squaredWidth,
+                    height,
+                )
             width = squaredWidth
         }
         val targetFormat = contract.requiredPixelFormat(source)
@@ -471,31 +490,40 @@ public object Ingest {
             steps += IngestStep.TagColor(outputColor)
         }
         if (!source.constantFrameRate) {
-            steps += IngestStep.ToConstantRate(
-                source.frameRate, source.frameRate,
-            )
+            steps +=
+                IngestStep.ToConstantRate(
+                    source.frameRate,
+                    source.frameRate,
+                )
         }
         if (source.pixelFormat != targetFormat) {
-            steps += IngestStep.ConvertPixelFormat(
-                source.pixelFormat, targetFormat,
-            )
+            steps +=
+                IngestStep.ConvertPixelFormat(
+                    source.pixelFormat,
+                    targetFormat,
+                )
         }
         val passthrough = satisfiesContract(source, contract)
         if (!passthrough) {
-            steps += IngestStep.EncodeFfv1(
-                version = contract.ffv1Version,
-                sliceCount = sliceCountFor(width, height, contract),
-                gopSize = contract.gopSize,
-            )
+            steps +=
+                IngestStep.EncodeFfv1(
+                    version = contract.ffv1Version,
+                    sliceCount = sliceCountFor(width, height, contract),
+                    gopSize = contract.gopSize,
+                )
             steps += IngestStep.BuildFrameIndex
         }
         if (source.hasAudio &&
-            (source.audioSampleRate != contract.audioSampleRate ||
-                source.audioChannels != contract.audioChannels)
-        ) {
-            steps += IngestStep.ExtractAudio(
-                contract.audioSampleRate, contract.audioChannels,
+            (
+                source.audioSampleRate != contract.audioSampleRate ||
+                    source.audioChannels != contract.audioChannels
             )
+        ) {
+            steps +=
+                IngestStep.ExtractAudio(
+                    contract.audioSampleRate,
+                    contract.audioChannels,
+                )
         }
         return IngestPlan(
             steps = steps,
@@ -515,12 +543,13 @@ public object Ingest {
         contract: IngestContract = IngestContract(),
     ): Int {
         val megapixels = width.toDouble() * height / 1_000_000.0
-        val suggested = when {
-            megapixels >= 8.0 -> 32
-            megapixels >= 2.0 -> 24
-            megapixels >= 0.5 -> 12
-            else -> 4
-        }
+        val suggested =
+            when {
+                megapixels >= 8.0 -> 32
+                megapixels >= 2.0 -> 24
+                megapixels >= 0.5 -> 12
+                else -> 4
+            }
         return minOf(suggested, max(1, contract.sliceCount))
     }
 
@@ -533,26 +562,29 @@ public object Ingest {
         plan: IngestPlan,
         frameCount: Long,
     ): String {
-        val material = listOf(
-            source.codec.lowercase(),
-            plan.outputWidth.toString(),
-            plan.outputHeight.toString(),
-            plan.outputRate.toString(),
-            frameCount.toString(),
-            plan.outputPixelFormat.name,
-            plan.outputColor.matrix,
-            plan.outputColor.primaries,
-            plan.outputColor.transfer,
-            plan.outputColor.range,
-            plan.summary(),
-        ).joinToString("|")
+        val material =
+            listOf(
+                source.codec.lowercase(),
+                plan.outputWidth.toString(),
+                plan.outputHeight.toString(),
+                plan.outputRate.toString(),
+                frameCount.toString(),
+                plan.outputPixelFormat.name,
+                plan.outputColor.matrix,
+                plan.outputColor.primaries,
+                plan.outputColor.transfer,
+                plan.outputColor.range,
+                plan.summary(),
+            ).joinToString("|")
         var hash = -3750763034362895579L // FNV offset basis
         for (byte in material.encodeToByteArray()) {
             hash = hash xor (byte.toLong() and 0xFF)
             hash *= 1099511628211L // FNV prime
         }
-        return "ffv1-" + java.lang.Long.toUnsignedString(hash, 16)
-            .padStart(16, '0')
+        return "ffv1-" +
+            java.lang.Long
+                .toUnsignedString(hash, 16)
+                .padStart(16, '0')
     }
 
     /** Builds the manifest for a completed ingest. */
@@ -560,17 +592,18 @@ public object Ingest {
         source: SourceProbe,
         plan: IngestPlan,
         frameCount: Long,
-    ): IngestManifest = IngestManifest(
-        sourceCodec = source.codec,
-        width = plan.outputWidth,
-        height = plan.outputHeight,
-        frameRate = plan.outputRate,
-        frameCount = frameCount,
-        pixelFormat = plan.outputPixelFormat,
-        color = plan.outputColor,
-        planSummary = plan.summary(),
-        fingerprint = fingerprint(source, plan, frameCount),
-    )
+    ): IngestManifest =
+        IngestManifest(
+            sourceCodec = source.codec,
+            width = plan.outputWidth,
+            height = plan.outputHeight,
+            frameRate = plan.outputRate,
+            frameCount = frameCount,
+            pixelFormat = plan.outputPixelFormat,
+            color = plan.outputColor,
+            planSummary = plan.summary(),
+            fingerprint = fingerprint(source, plan, frameCount),
+        )
 
     /**
      * Expected output frame count after CFR normalization: duration x
@@ -581,14 +614,20 @@ public object Ingest {
             return source.frameCount
         }
         val duration = source.durationSeconds ?: return source.frameCount
-        val frames = duration * Rational(
-            source.frameRate.numerator, source.frameRate.denominator,
-        )
+        val frames =
+            duration *
+                Rational(
+                    source.frameRate.numerator,
+                    source.frameRate.denominator,
+                )
         return Math.round(frames.toDouble()).coerceAtLeast(0)
     }
 
     /** True when two probes describe the same normalized asset shape. */
-    public fun sameShape(a: SourceProbe, b: SourceProbe): Boolean =
+    public fun sameShape(
+        a: SourceProbe,
+        b: SourceProbe,
+    ): Boolean =
         a.displayWidth == b.displayWidth &&
             a.displayHeight == b.displayHeight &&
             abs(a.frameRate.fps - b.frameRate.fps) < 0.001 &&

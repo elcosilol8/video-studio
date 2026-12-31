@@ -36,24 +36,25 @@ public data class PresetCatalogue(
 
     public fun byId(id: String): PresetSummary? = presets.firstOrNull { it.id == id }
 
-    public fun favourites(): List<PresetSummary> =
-        presets.filter { it.id in favouriteIds }
+    public fun favourites(): List<PresetSummary> = presets.filter { it.id in favouriteIds }
 
-    public fun recents(): List<PresetSummary> =
-        recentIds.mapNotNull { byId(it) }
+    public fun recents(): List<PresetSummary> = recentIds.mapNotNull { byId(it) }
 
     public fun toggleFavourite(id: String): PresetCatalogue =
         copy(
-            favouriteIds = if (id in favouriteIds) {
-                favouriteIds - id
-            } else {
-                favouriteIds + id
-            },
+            favouriteIds =
+                if (id in favouriteIds) {
+                    favouriteIds - id
+                } else {
+                    favouriteIds + id
+                },
         )
 
     /** Records use: most-recent-first, deduplicated, capped. */
-    public fun recordUse(id: String, cap: Int = 20): PresetCatalogue =
-        copy(recentIds = (listOf(id) + recentIds.filterNot { it == id }).take(cap))
+    public fun recordUse(
+        id: String,
+        cap: Int = 20,
+    ): PresetCatalogue = copy(recentIds = (listOf(id) + recentIds.filterNot { it == id }).take(cap))
 
     public fun search(
         query: String,
@@ -67,12 +68,13 @@ public data class PresetCatalogue(
         if (onlyAvailable) result = result.filter { it.availableOn(plan) }
         val needle = query.trim().lowercase()
         if (needle.isNotEmpty()) {
-            result = result.filter { preset ->
-                preset.name.lowercase().contains(needle) ||
-                    preset.family.lowercase().contains(needle) ||
-                    preset.description.lowercase().contains(needle) ||
-                    preset.tags.any { it.lowercase().contains(needle) }
-            }
+            result =
+                result.filter { preset ->
+                    preset.name.lowercase().contains(needle) ||
+                        preset.family.lowercase().contains(needle) ||
+                        preset.description.lowercase().contains(needle) ||
+                        preset.tags.any { it.lowercase().contains(needle) }
+                }
         }
         return when (sort) {
             PresetSort.POPULAR -> result.sortedByDescending { it.popularity }
@@ -84,9 +86,10 @@ public data class PresetCatalogue(
 
     /** Family sections for the gallery home, popular first inside each. */
     public fun sections(maxPerFamily: Int = 10): Map<String, List<PresetSummary>> =
-        families.associateWith { family ->
-            search(query = "", family = family).take(maxPerFamily)
-        }.filterValues { it.isNotEmpty() }
+        families
+            .associateWith { family ->
+                search(query = "", family = family).take(maxPerFamily)
+            }.filterValues { it.isNotEmpty() }
 }
 
 /**
@@ -168,7 +171,10 @@ public fun planTemplateClone(
  * First-run content: sample project offered on onboarding so the editor is
  * never empty. Marked clearly and deletable like any project.
  */
-public fun sampleProject(accountId: AccountId, nowMs: EpochMs): ProjectSummary =
+public fun sampleProject(
+    accountId: AccountId,
+    nowMs: EpochMs,
+): ProjectSummary =
     ProjectSummary(
         id = ProjectId("sample-welcome"),
         accountId = accountId,

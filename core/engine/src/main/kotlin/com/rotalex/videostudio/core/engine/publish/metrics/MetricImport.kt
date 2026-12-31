@@ -24,29 +24,31 @@ data class ImportResult(
 
 object MetricImport {
     /** Column aliases per metric id, English and Spanish studio exports. */
-    val columnAliases: Map<String, List<String>> = mapOf(
-        "views" to listOf("views", "video views", "vistas", "visualizaciones", "plays", "reproducciones"),
-        "likes" to listOf("likes", "me gusta", "like count"),
-        "comments" to listOf("comments", "comentarios", "comment count"),
-        "shares" to listOf("shares", "compartidos", "share count", "sends", "enviados"),
-        "saves" to listOf("saves", "guardados", "bookmarks", "save count"),
-        "follows" to listOf("follows", "seguidores nuevos", "new followers", "subscribers gained"),
-        "profile_visits" to listOf("profile visits", "visitas al perfil", "profile views"),
-        "reach" to listOf("reach", "alcance", "accounts reached", "cuentas alcanzadas"),
-        "impressions" to listOf("impressions", "impresiones"),
-        "watch_time_seconds" to listOf("watch time (seconds)", "tiempo de visualización (segundos)", "total watch time"),
-        "average_view_duration_seconds" to listOf("average view duration", "duración media de visualización", "avg. view duration"),
-        "completion_rate" to listOf("completion rate", "tasa de finalización", "watched full video %"),
-        "engagement_rate" to listOf("engagement rate", "tasa de interacción"),
-        "link_clicks" to listOf("link clicks", "clics en el enlace"),
-        "non_follower_view_share" to listOf("non-follower %", "no seguidores %", "non-followers"),
-    )
+    val columnAliases: Map<String, List<String>> =
+        mapOf(
+            "views" to listOf("views", "video views", "vistas", "visualizaciones", "plays", "reproducciones"),
+            "likes" to listOf("likes", "me gusta", "like count"),
+            "comments" to listOf("comments", "comentarios", "comment count"),
+            "shares" to listOf("shares", "compartidos", "share count", "sends", "enviados"),
+            "saves" to listOf("saves", "guardados", "bookmarks", "save count"),
+            "follows" to listOf("follows", "seguidores nuevos", "new followers", "subscribers gained"),
+            "profile_visits" to listOf("profile visits", "visitas al perfil", "profile views"),
+            "reach" to listOf("reach", "alcance", "accounts reached", "cuentas alcanzadas"),
+            "impressions" to listOf("impressions", "impresiones"),
+            "watch_time_seconds" to listOf("watch time (seconds)", "tiempo de visualización (segundos)", "total watch time"),
+            "average_view_duration_seconds" to listOf("average view duration", "duración media de visualización", "avg. view duration"),
+            "completion_rate" to listOf("completion rate", "tasa de finalización", "watched full video %"),
+            "engagement_rate" to listOf("engagement rate", "tasa de interacción"),
+            "link_clicks" to listOf("link clicks", "clics en el enlace"),
+            "non_follower_view_share" to listOf("non-follower %", "no seguidores %", "non-followers"),
+        )
 
-    private val identityColumns = mapOf(
-        "post_id" to listOf("post id", "video id", "id", "content id", "id del video"),
-        "observed_at" to listOf("date", "fecha", "observed at", "timestamp", "day"),
-        "video_id" to listOf("factory video id", "video", "title", "título"),
-    )
+    private val identityColumns =
+        mapOf(
+            "post_id" to listOf("post id", "video id", "id", "content id", "id del video"),
+            "observed_at" to listOf("date", "fecha", "observed at", "timestamp", "day"),
+            "video_id" to listOf("factory video id", "video", "title", "título"),
+        )
 
     /**
      * Imports a CSV export. Required identity: a post id column and a date
@@ -69,12 +71,16 @@ object MetricImport {
         val columnIdentity = mutableMapOf<Int, String>()
         val unmapped = mutableListOf<String>()
         for ((index, column) in header.withIndex()) {
-            val metric = columnAliases.entries.firstOrNull { entry ->
-                column in entry.value || column == entry.key
-            }?.key
-            val identity = identityColumns.entries.firstOrNull { entry ->
-                column in entry.value || column == entry.key
-            }?.key
+            val metric =
+                columnAliases.entries
+                    .firstOrNull { entry ->
+                        column in entry.value || column == entry.key
+                    }?.key
+            val identity =
+                identityColumns.entries
+                    .firstOrNull { entry ->
+                        column in entry.value || column == entry.key
+                    }?.key
             when {
                 metric != null -> columnMetric[index] = metric
                 identity != null -> columnIdentity[index] = identity
@@ -85,16 +91,18 @@ object MetricImport {
         val snapshots = mutableListOf<MetricSnapshot>()
         var skipped = 0
         for (row in rows.drop(1)) {
-            val identity = columnIdentity.entries.associate { (index, name) ->
-                name to row.getOrElse(index) { "" }.trim()
-            }
+            val identity =
+                columnIdentity.entries.associate { (index, name) ->
+                    name to row.getOrElse(index) { "" }.trim()
+                }
             val postId = identity["post_id"].orEmpty()
             if (postId.isBlank()) {
                 skipped++
                 continue
             }
-            val observedAt = parseObservedAt(identity["observed_at"])
-                ?: defaultObservedAtEpochSecond
+            val observedAt =
+                parseObservedAt(identity["observed_at"])
+                    ?: defaultObservedAtEpochSecond
             if (observedAt == null) {
                 skipped++
                 warnings += "row for $postId has no usable date"
@@ -110,28 +118,33 @@ object MetricImport {
                 skipped++
                 continue
             }
-            snapshots += MetricSnapshot(
-                platform = platform,
-                remotePostId = postId,
-                videoId = identity["video_id"]?.ifBlank { postId } ?: postId,
-                accountId = accountId,
-                observedAtEpochSecond = observedAt,
-                values = values,
-            )
+            snapshots +=
+                MetricSnapshot(
+                    platform = platform,
+                    remotePostId = postId,
+                    videoId = identity["video_id"]?.ifBlank { postId } ?: postId,
+                    accountId = accountId,
+                    observedAtEpochSecond = observedAt,
+                    values = values,
+                )
         }
         return ImportResult(snapshots, unmapped.distinct(), skipped, warnings)
     }
 
     /** Imports the factory's own JSON snapshot format (array of objects). */
     fun importJson(content: String): ImportResult {
-        val parsed = JsonParser.parse(content)
-            ?: return ImportResult(emptyList(), emptyList(), 0, listOf("invalid JSON"))
+        val parsed =
+            JsonParser.parse(content)
+                ?: return ImportResult(emptyList(), emptyList(), 0, listOf("invalid JSON"))
         val items = parsed.asList()
         val snapshots = mutableListOf<MetricSnapshot>()
         var skipped = 0
         for (item in items) {
-            val platform = item.objField("platform")?.asString()
-                ?.let { Platform.fromId(it) }
+            val platform =
+                item
+                    .objField("platform")
+                    ?.asString()
+                    ?.let { Platform.fromId(it) }
             val postId = item.objField("remote_post_id")?.asString()
             val observedAt = item.objField("observed_at")?.asDouble()?.toLong()
             if (platform == null || postId == null || observedAt == null) {
@@ -146,14 +159,15 @@ object MetricImport {
                     if (MetricCatalog.of(metricId) != null) values[metricId] = number
                 }
             }
-            snapshots += MetricSnapshot(
-                platform = platform,
-                remotePostId = postId,
-                videoId = item.objField("video_id")?.asString() ?: postId,
-                accountId = item.objField("account_id")?.asString() ?: "",
-                observedAtEpochSecond = observedAt,
-                values = values,
-            )
+            snapshots +=
+                MetricSnapshot(
+                    platform = platform,
+                    remotePostId = postId,
+                    videoId = item.objField("video_id")?.asString() ?: postId,
+                    accountId = item.objField("account_id")?.asString() ?: "",
+                    observedAtEpochSecond = observedAt,
+                    values = values,
+                )
         }
         return ImportResult(snapshots, emptyList(), skipped, emptyList())
     }
@@ -163,36 +177,45 @@ object MetricImport {
         var text = raw.trim().removeSuffix("%").trim()
         if (text.isEmpty() || text == "-" || text == "—") return null
         // "1.234,5" (es) and "1,234.5" (en) both appear in studio exports.
-        text = when {
-            text.contains('.') && text.contains(',') && text.lastIndexOf(',') > text.lastIndexOf('.') ->
-                text.replace(".", "").replace(',', '.')
-            text.contains(',') && !text.contains('.') -> {
-                val parts = text.split(',')
-                if (parts.last().length == 3 && parts.size > 1) {
-                    text.replace(",", "")
-                } else {
-                    text.replace(',', '.')
+        text =
+            when {
+                text.contains('.') && text.contains(',') && text.lastIndexOf(',') > text.lastIndexOf('.') ->
+                    text.replace(".", "").replace(',', '.')
+                text.contains(',') && !text.contains('.') -> {
+                    val parts = text.split(',')
+                    if (parts.last().length == 3 && parts.size > 1) {
+                        text.replace(",", "")
+                    } else {
+                        text.replace(',', '.')
+                    }
                 }
+                text.contains('.') && !text.contains(',') -> {
+                    // "5.400" / "1.234.567" (es thousands) vs "45.5" / "0.123" (decimal).
+                    val parts = text.split('.')
+                    val thousands =
+                        parts.size > 1 &&
+                            parts.first().isNotEmpty() &&
+                            parts.first() != "0" &&
+                            parts.drop(1).all { it.length == 3 }
+                    if (thousands) text.replace(".", "") else text
+                }
+                else -> text.replace(",", "")
             }
-            text.contains('.') && !text.contains(',') -> {
-                // "5.400" / "1.234.567" (es thousands) vs "45.5" / "0.123" (decimal).
-                val parts = text.split('.')
-                val thousands = parts.size > 1 && parts.first().isNotEmpty() &&
-                    parts.first() != "0" && parts.drop(1).all { it.length == 3 }
-                if (thousands) text.replace(".", "") else text
+        val multiplier =
+            when {
+                text.endsWith("k", ignoreCase = true) -> 1_000.0
+                text.endsWith("m", ignoreCase = true) -> 1_000_000.0
+                else -> 1.0
             }
-            else -> text.replace(",", "")
-        }
-        val multiplier = when {
-            text.endsWith("k", ignoreCase = true) -> 1_000.0
-            text.endsWith("m", ignoreCase = true) -> 1_000_000.0
-            else -> 1.0
-        }
         val numeric = text.trimEnd('k', 'K', 'm', 'M').toDoubleOrNull() ?: return null
         return numeric * multiplier
     }
 
-    private fun normaliseValue(metricId: String, raw: String, parsed: Double): Double {
+    private fun normaliseValue(
+        metricId: String,
+        raw: String,
+        parsed: Double,
+    ): Double {
         val definition = MetricCatalog.of(metricId) ?: return parsed
         return if (definition.unit == MetricUnit.RATIO && raw.trim().endsWith("%")) {
             parsed / 100.0
@@ -204,9 +227,13 @@ object MetricImport {
     private fun parseObservedAt(raw: String?): Long? {
         if (raw.isNullOrBlank()) return null
         raw.toLongOrNull()?.let { return it }
-        com.rotalex.videostudio.core.engine.publish.core.parseIsoInstant(raw)?.let { return it }
-        val date = com.rotalex.videostudio.core.engine.publish.core.CivilDate.parse(raw)
-            ?: return null
+        com.rotalex.videostudio.core.engine.publish.core
+            .parseIsoInstant(raw)
+            ?.let { return it }
+        val date =
+            com.rotalex.videostudio.core.engine.publish.core.CivilDate
+                .parse(raw)
+                ?: return null
         return date.epochDay * 86400
     }
 }

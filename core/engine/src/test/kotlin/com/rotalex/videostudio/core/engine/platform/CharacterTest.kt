@@ -85,15 +85,16 @@ class CharacterTest {
 
     @Test
     fun animationClipSampling() {
-        val clip = AnimationClip(
-            "wave",
-            listOf(
-                Keyframe(0.0, Pose(mapOf("head" to 80.0)), Easing.LINEAR),
-                Keyframe(1.0, Pose(mapOf("head" to 100.0)), Easing.LINEAR),
-                Keyframe(2.0, Pose(mapOf("head" to 80.0)), Easing.LINEAR),
-            ),
-            ClipLoopMode.LOOP,
-        )
+        val clip =
+            AnimationClip(
+                "wave",
+                listOf(
+                    Keyframe(0.0, Pose(mapOf("head" to 80.0)), Easing.LINEAR),
+                    Keyframe(1.0, Pose(mapOf("head" to 100.0)), Easing.LINEAR),
+                    Keyframe(2.0, Pose(mapOf("head" to 80.0)), Easing.LINEAR),
+                ),
+                ClipLoopMode.LOOP,
+            )
         assertEquals(90.0, clip.sample(0.5).anglesDegrees["head"]!!, 1e-9)
         assertEquals(clip.sample(0.5), clip.sample(2.5))
         assertEquals(3, clip.sampleStrip(3).size)
@@ -122,13 +123,14 @@ class CharacterTest {
 
     @Test
     fun lipSyncSampling() {
-        val track = LipSyncTrack(
-            listOf(
-                PhonemeEvent("a", 0.0, 0.2),
-                PhonemeEvent("p", 0.2, 0.1),
-                PhonemeEvent("o", 0.3, 0.2),
-            ),
-        )
+        val track =
+            LipSyncTrack(
+                listOf(
+                    PhonemeEvent("a", 0.0, 0.2),
+                    PhonemeEvent("p", 0.2, 0.1),
+                    PhonemeEvent("o", 0.3, 0.2),
+                ),
+            )
         assertTrue(track.sample(0.1).jawOpen > 0.6)
         assertTrue(track.sample(0.25).lipPress > 0.8)
         assertTrue(track.sample(0.4).lipRound > 0.6)
@@ -138,9 +140,10 @@ class CharacterTest {
 
     @Test
     fun approximatePhonemesSpanish() {
-        val events = approximatePhonemes(
-            listOf("hola" to TimeWindow(0, 400), "mundo" to TimeWindow(400, 900)),
-        )
+        val events =
+            approximatePhonemes(
+                listOf("hola" to TimeWindow(0, 400), "mundo" to TimeWindow(400, 900)),
+            )
         assertTrue(events.isNotEmpty())
         assertTrue(events.any { it.phoneme == "o" })
         assertTrue(events.any { it.phoneme == "m" })
@@ -176,10 +179,11 @@ class CharacterTest {
 
     @Test
     fun emotionTrackDecaysToBaseline() {
-        val track = EmotionTrack(
-            baseline = EmotionState.NEUTRAL,
-            beats = listOf(EmotionBeat(1.0, EmotionState(0.9, 0.8, 0.5), 1.0, "payoff")),
-        )
+        val track =
+            EmotionTrack(
+                baseline = EmotionState.NEUTRAL,
+                beats = listOf(EmotionBeat(1.0, EmotionState(0.9, 0.8, 0.5), 1.0, "payoff")),
+            )
         assertTrue(track.sample(1.0).pleasure > 0.8)
         assertTrue(track.sample(30.0).pleasure < 0.05)
         assertEquals(Expressions.joyful.id, track.expressionAt(1.0).id)
@@ -227,5 +231,4 @@ class CharacterTest {
         assertTrue(scheduled.isNotEmpty())
         assertTrue(scheduled.zipWithNext().all { (a, b) -> b.startSeconds >= a.endSeconds - 0.001 })
     }
-
 }

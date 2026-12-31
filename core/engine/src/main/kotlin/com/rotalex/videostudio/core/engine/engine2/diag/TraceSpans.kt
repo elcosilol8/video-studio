@@ -11,7 +11,11 @@ import com.rotalex.videostudio.core.engine.engine2.core.LogicalTime
 
 enum class SpanStatus { OK, ERROR, UNSET }
 
-data class SpanEvent(val name: String, val at: LogicalTime, val attributes: Map<String, String> = emptyMap())
+data class SpanEvent(
+    val name: String,
+    val at: LogicalTime,
+    val attributes: Map<String, String> = emptyMap(),
+)
 
 data class Span(
     val id: String,
@@ -28,8 +32,12 @@ data class Span(
     val isOpen: Boolean get() = endedAt == null
 }
 
-class Tracer(private val maxSpans: Int = 50_000) {
-    init { require(maxSpans > 0) }
+class Tracer(
+    private val maxSpans: Int = 50_000,
+) {
+    init {
+        require(maxSpans > 0)
+    }
 
     private val spans = LinkedHashMap<String, Span>()
     private var sequence: Long = 0
@@ -42,12 +50,18 @@ class Tracer(private val maxSpans: Int = 50_000) {
         attributes: Map<String, String> = emptyMap(),
     ): Span {
         sequence++
-        val span = Span(
-            id = Ids.sequential("span", sequence),
-            traceId = traceId, parentId = parentId, name = name,
-            startedAt = now, endedAt = null, status = SpanStatus.UNSET,
-            attributes = attributes, events = emptyList(),
-        )
+        val span =
+            Span(
+                id = Ids.sequential("span", sequence),
+                traceId = traceId,
+                parentId = parentId,
+                name = name,
+                startedAt = now,
+                endedAt = null,
+                status = SpanStatus.UNSET,
+                attributes = attributes,
+                events = emptyList(),
+            )
         spans[span.id] = span
         while (spans.size > maxSpans) {
             val eldest = spans.keys.first()
@@ -56,13 +70,22 @@ class Tracer(private val maxSpans: Int = 50_000) {
         return span
     }
 
-    fun addEvent(spanId: String, name: String, now: LogicalTime, attributes: Map<String, String> = emptyMap()): Boolean {
+    fun addEvent(
+        spanId: String,
+        name: String,
+        now: LogicalTime,
+        attributes: Map<String, String> = emptyMap(),
+    ): Boolean {
         val span = spans[spanId] ?: return false
         spans[spanId] = span.copy(events = span.events + SpanEvent(name, now, attributes))
         return true
     }
 
-    fun endSpan(spanId: String, now: LogicalTime, status: SpanStatus = SpanStatus.OK): Span? {
+    fun endSpan(
+        spanId: String,
+        now: LogicalTime,
+        status: SpanStatus = SpanStatus.OK,
+    ): Span? {
         val span = spans[spanId] ?: return null
         if (span.endedAt != null) return span
         val ended = span.copy(endedAt = now, status = status)
@@ -71,8 +94,8 @@ class Tracer(private val maxSpans: Int = 50_000) {
     }
 
     fun span(id: String): Span? = spans[id]
-    fun trace(traceId: String): List<Span> =
-        spans.values.filter { it.traceId == traceId }.sortedBy { it.startedAt.millis }
+
+    fun trace(traceId: String): List<Span> = spans.values.filter { it.traceId == traceId }.sortedBy { it.startedAt.millis }
 
     fun openSpans(): List<Span> = spans.values.filter { it.isOpen }
 
@@ -93,8 +116,12 @@ class Tracer(private val maxSpans: Int = 50_000) {
                 name = name,
                 count = group.size,
                 errors = group.count { it.status == SpanStatus.ERROR },
-                medianMillis = com.rotalex.videostudio.core.engine.engine2.core.Stats.median(durations),
-                p95Millis = com.rotalex.videostudio.core.engine.engine2.core.Stats.percentile(durations, 95.0),
+                medianMillis =
+                    com.rotalex.videostudio.core.engine.engine2.core.Stats
+                        .median(durations),
+                p95Millis =
+                    com.rotalex.videostudio.core.engine.engine2.core.Stats
+                        .percentile(durations, 95.0),
                 maxMillis = group.maxOf { it.durationMillis!! },
             )
         }
@@ -109,18 +136,23 @@ class Tracer(private val maxSpans: Int = 50_000) {
         val traceStart = traceSpans.minOf { it.startedAt.millis }
         return buildString {
             appendLine("trace $traceId spans=${traceSpans.size}")
-            fun render(span: Span, indent: Int) {
+
+            fun render(
+                span: Span,
+                indent: Int,
+            ) {
                 val offset = span.startedAt.millis - traceStart
                 append("  ".repeat(indent))
                 appendLine(
                     "${span.name} +${offset}ms dur=${span.durationMillis?.toString() ?: "open"}ms " +
-                        "status=${span.status} ${span.attributes}"
+                        "status=${span.status} ${span.attributes}",
                 )
                 span.events.forEach { event ->
                     append("  ".repeat(indent + 1))
                     appendLine("event ${event.name} at=+${event.at.millis - traceStart}ms ${event.attributes}")
                 }
-                byParent[span.id].orEmpty()
+                byParent[span.id]
+                    .orEmpty()
                     .sortedBy { it.startedAt.millis }
                     .forEach { render(it, indent + 1) }
             }
@@ -128,23 +160,31 @@ class Tracer(private val maxSpans: Int = 50_000) {
         }
     }
 
-    fun renderSummary(): String = buildString {
-        appendLine("span summary")
-        for (summary in summarize()) {
-            appendLine(
-                "  ${summary.name} count=${summary.count} errors=${summary.errors} " +
-                    "median=${"%.1f".format(summary.medianMillis)}ms p95=${"%.1f".format(summary.p95Millis)}ms " +
-                    "max=${summary.maxMillis}ms"
-            )
+    fun renderSummary(): String =
+        buildString {
+            appendLine("span summary")
+            for (summary in summarize()) {
+                appendLine(
+                    "  ${summary.name} count=${summary.count} errors=${summary.errors} " +
+                        "median=${"%.1f".format(summary.medianMillis)}ms p95=${"%.1f".format(summary.p95Millis)}ms " +
+                        "max=${summary.maxMillis}ms",
+                )
+            }
         }
-    }
 }
 
 /**
  * Structured log records with level filtering and canonical rendering;
  * the local observability floor when no collector is configured.
  */
-enum class LogLevel(val rank: Int) { DEBUG(0), INFO(1), WARN(2), ERROR(3) }
+enum class LogLevel(
+    val rank: Int,
+) {
+    DEBUG(0),
+    INFO(1),
+    WARN(2),
+    ERROR(3),
+}
 
 data class LogRecord(
     val at: LogicalTime,
@@ -154,8 +194,12 @@ data class LogRecord(
     val fields: Map<String, String> = emptyMap(),
 ) {
     fun render(): String {
-        val fieldsText = if (fields.isEmpty()) ""
-        else " " + fields.toSortedMap().entries.joinToString(" ") { "${it.key}=${it.value}" }
+        val fieldsText =
+            if (fields.isEmpty()) {
+                ""
+            } else {
+                " " + fields.toSortedMap().entries.joinToString(" ") { "${it.key}=${it.value}" }
+            }
         return "${at.millis} ${level.name} [$component] $message$fieldsText"
     }
 }
@@ -176,23 +220,41 @@ class StructuredLog(
         while (records.size > maxRecords) records.removeFirst()
     }
 
-    fun debug(at: LogicalTime, component: String, message: String, fields: Map<String, String> = emptyMap()) =
-        log(LogRecord(at, LogLevel.DEBUG, component, message, fields))
+    fun debug(
+        at: LogicalTime,
+        component: String,
+        message: String,
+        fields: Map<String, String> = emptyMap(),
+    ) = log(LogRecord(at, LogLevel.DEBUG, component, message, fields))
 
-    fun info(at: LogicalTime, component: String, message: String, fields: Map<String, String> = emptyMap()) =
-        log(LogRecord(at, LogLevel.INFO, component, message, fields))
+    fun info(
+        at: LogicalTime,
+        component: String,
+        message: String,
+        fields: Map<String, String> = emptyMap(),
+    ) = log(LogRecord(at, LogLevel.INFO, component, message, fields))
 
-    fun warn(at: LogicalTime, component: String, message: String, fields: Map<String, String> = emptyMap()) =
-        log(LogRecord(at, LogLevel.WARN, component, message, fields))
+    fun warn(
+        at: LogicalTime,
+        component: String,
+        message: String,
+        fields: Map<String, String> = emptyMap(),
+    ) = log(LogRecord(at, LogLevel.WARN, component, message, fields))
 
-    fun error(at: LogicalTime, component: String, message: String, fields: Map<String, String> = emptyMap()) =
-        log(LogRecord(at, LogLevel.ERROR, component, message, fields))
+    fun error(
+        at: LogicalTime,
+        component: String,
+        message: String,
+        fields: Map<String, String> = emptyMap(),
+    ) = log(LogRecord(at, LogLevel.ERROR, component, message, fields))
 
     fun records(): List<LogRecord> = records.toList()
+
     fun byComponent(component: String): List<LogRecord> = records.filter { it.component == component }
+
     fun errors(): List<LogRecord> = records.filter { it.level == LogLevel.ERROR }
+
     fun dropped(): Long = droppedByLevel
 
-    fun render(maxRecordsToShow: Int = 100): String =
-        records.takeLast(maxRecordsToShow).joinToString("\n") { it.render() } + "\n"
+    fun render(maxRecordsToShow: Int = 100): String = records.takeLast(maxRecordsToShow).joinToString("\n") { it.render() } + "\n"
 }

@@ -70,7 +70,6 @@ public data class OkLab(
 
 /** Lab/XYZ conversions and Delta E formulas. Stateless. */
 public object DeltaE {
-
     private fun fLab(t: Double): Double {
         val delta = 6.0 / 29.0
         return if (t > delta * delta * delta) {
@@ -134,15 +133,16 @@ public object DeltaE {
     ): Vec3 = space.fromXyz(labToXyz(lab, space.white))
 
     /** sRGB signal (0..1) -> Lab D65. */
-    public fun srgbToLab(signal: Vec3): Lab =
-        linearRgbToLab(SrgbTransfer.decodeRgb(signal))
+    public fun srgbToLab(signal: Vec3): Lab = linearRgbToLab(SrgbTransfer.decodeRgb(signal))
 
     /** Lab D65 -> sRGB signal (may leave gamut). */
-    public fun labToSrgb(lab: Lab): Vec3 =
-        SrgbTransfer.encodeRgb(labToLinearRgb(lab))
+    public fun labToSrgb(lab: Lab): Vec3 = SrgbTransfer.encodeRgb(labToLinearRgb(lab))
 
     /** CIE76 Delta E (Euclidean in Lab). */
-    public fun cie76(a: Lab, b: Lab): Double {
+    public fun cie76(
+        a: Lab,
+        b: Lab,
+    ): Double {
         val dl = a.l - b.l
         val da = a.a - b.a
         val db = a.b - b.b
@@ -178,8 +178,10 @@ public object DeltaE {
     }
 
     /** CIEDE2000 Delta E (kL=kC=kH=1). */
-    public fun ciede2000(a: Lab, b: Lab): Double =
-        ciede2000(a, b, 1.0, 1.0, 1.0)
+    public fun ciede2000(
+        a: Lab,
+        b: Lab,
+    ): Double = ciede2000(a, b, 1.0, 1.0, 1.0)
 
     /** CIEDE2000 with parametric factors. */
     public fun ciede2000(
@@ -198,7 +200,11 @@ public object DeltaE {
         val a2p = b.a * (1.0 + g)
         val c1p = sqrt(a1p * a1p + a.b * a.b)
         val c2p = sqrt(a2p * a2p + b.b * b.b)
-        fun hue(ap: Double, bb: Double): Double {
+
+        fun hue(
+            ap: Double,
+            bb: Double,
+        ): Double {
             if (ap == 0.0 && bb == 0.0) return 0.0
             val deg = atan2(bb, ap) * 180.0 / Math.PI
             return if (deg < 0) deg + 360.0 else deg
@@ -207,33 +213,39 @@ public object DeltaE {
         val h2p = hue(a2p, b.b)
         val dLp = b.l - a.l
         val dCp = c2p - c1p
-        val dhp = when {
-            c1p * c2p == 0.0 -> 0.0
-            abs(h2p - h1p) <= 180.0 -> h2p - h1p
-            h2p - h1p > 180.0 -> h2p - h1p - 360.0
-            else -> h2p - h1p + 360.0
-        }
-        val dHp = 2.0 * sqrt(c1p * c2p) *
-            sin(dhp * Math.PI / 360.0)
+        val dhp =
+            when {
+                c1p * c2p == 0.0 -> 0.0
+                abs(h2p - h1p) <= 180.0 -> h2p - h1p
+                h2p - h1p > 180.0 -> h2p - h1p - 360.0
+                else -> h2p - h1p + 360.0
+            }
+        val dHp =
+            2.0 * sqrt(c1p * c2p) *
+                sin(dhp * Math.PI / 360.0)
         val lBar = (a.l + b.l) / 2.0
         val cBarP = (c1p + c2p) / 2.0
-        val hBarP = when {
-            c1p * c2p == 0.0 -> h1p + h2p
-            abs(h1p - h2p) <= 180.0 -> (h1p + h2p) / 2.0
-            h1p + h2p < 360.0 -> (h1p + h2p + 360.0) / 2.0
-            else -> (h1p + h2p - 360.0) / 2.0
-        }
-        val t = 1.0 -
-            0.17 * cos((hBarP - 30.0) * Math.PI / 180.0) +
-            0.24 * cos(2.0 * hBarP * Math.PI / 180.0) +
-            0.32 * cos((3.0 * hBarP + 6.0) * Math.PI / 180.0) -
-            0.20 * cos((4.0 * hBarP - 63.0) * Math.PI / 180.0)
-        val dTheta = 30.0 *
-            exp(-((hBarP - 275.0) / 25.0).pow(2))
+        val hBarP =
+            when {
+                c1p * c2p == 0.0 -> h1p + h2p
+                abs(h1p - h2p) <= 180.0 -> (h1p + h2p) / 2.0
+                h1p + h2p < 360.0 -> (h1p + h2p + 360.0) / 2.0
+                else -> (h1p + h2p - 360.0) / 2.0
+            }
+        val t =
+            1.0 -
+                0.17 * cos((hBarP - 30.0) * Math.PI / 180.0) +
+                0.24 * cos(2.0 * hBarP * Math.PI / 180.0) +
+                0.32 * cos((3.0 * hBarP + 6.0) * Math.PI / 180.0) -
+                0.20 * cos((4.0 * hBarP - 63.0) * Math.PI / 180.0)
+        val dTheta =
+            30.0 *
+                exp(-((hBarP - 275.0) / 25.0).pow(2))
         val cBarP7 = cBarP.pow(7)
         val rC = 2.0 * sqrt(cBarP7 / (cBarP7 + 25.0.pow(7)))
-        val sL = 1.0 + 0.015 * (lBar - 50.0).pow(2) /
-            sqrt(20.0 + (lBar - 50.0).pow(2))
+        val sL =
+            1.0 + 0.015 * (lBar - 50.0).pow(2) /
+                sqrt(20.0 + (lBar - 50.0).pow(2))
         val sC = 1.0 + 0.045 * cBarP
         val sH = 1.0 + 0.015 * cBarP * t
         val rT = -sin(2.0 * dTheta * Math.PI / 180.0) * rC
@@ -265,11 +277,12 @@ public object DeltaE {
         val da = reference.a - sample.a
         val db = reference.b - sample.b
         val dh2 = max(0.0, da * da + db * db - dc * dc)
-        val sL = if (reference.l < 16.0) {
-            0.511
-        } else {
-            0.0638 * reference.l / (1.0 + 0.0131 * reference.l) + 0.0638
-        }
+        val sL =
+            if (reference.l < 16.0) {
+                0.511
+            } else {
+                0.0638 * reference.l / (1.0 + 0.0131 * reference.l) + 0.0638
+            }
         val sC = 0.0638 * c1 / (1.0 + 0.0131 * c1) + 0.638
         val h1 = reference.hueDeg
         val f = sqrt(c1.pow(4) / (c1.pow(4) + 1900.0))
@@ -283,22 +296,28 @@ public object DeltaE {
 
     /** Linear sRGB -> OKLab. */
     public fun linearSrgbToOkLab(linear: Vec3): OkLab {
-        val l = 0.4122214708 * linear.x + 0.5363325363 * linear.y +
-            0.0514459929 * linear.z
-        val m = 0.2119034982 * linear.x + 0.6806995451 * linear.y +
-            0.1073969566 * linear.z
-        val s = 0.0883024619 * linear.x + 0.2817188376 * linear.y +
-            0.6299787005 * linear.z
+        val l =
+            0.4122214708 * linear.x + 0.5363325363 * linear.y +
+                0.0514459929 * linear.z
+        val m =
+            0.2119034982 * linear.x + 0.6806995451 * linear.y +
+                0.1073969566 * linear.z
+        val s =
+            0.0883024619 * linear.x + 0.2817188376 * linear.y +
+                0.6299787005 * linear.z
         val lRoot = cbrt(l)
         val mRoot = cbrt(m)
         val sRoot = cbrt(s)
         return OkLab(
-            l = 0.2104542553 * lRoot + 0.7936177850 * mRoot -
-                0.0040720468 * sRoot,
-            a = 1.9779984951 * lRoot - 2.4285922050 * mRoot +
-                0.4505937099 * sRoot,
-            b = 0.0259040371 * lRoot + 0.7827717662 * mRoot -
-                0.8086757660 * sRoot,
+            l =
+                0.2104542553 * lRoot + 0.7936177850 * mRoot -
+                    0.0040720468 * sRoot,
+            a =
+                1.9779984951 * lRoot - 2.4285922050 * mRoot +
+                    0.4505937099 * sRoot,
+            b =
+                0.0259040371 * lRoot + 0.7827717662 * mRoot -
+                    0.8086757660 * sRoot,
         )
     }
 
@@ -318,7 +337,10 @@ public object DeltaE {
     }
 
     /** Euclidean distance in OKLab (Delta E OK, ~0.02 = 1 JND-ish). */
-    public fun deltaEOk(a: OkLab, b: OkLab): Double {
+    public fun deltaEOk(
+        a: OkLab,
+        b: OkLab,
+    ): Double {
         val dl = a.l - b.l
         val da = a.a - b.a
         val db = a.b - b.b
@@ -332,7 +354,10 @@ public object DeltaE {
     }
 
     /** WCAG contrast ratio between two sRGB signal colors (1..21). */
-    public fun contrastRatio(a: Vec3, b: Vec3): Double {
+    public fun contrastRatio(
+        a: Vec3,
+        b: Vec3,
+    ): Double {
         val la = relativeLuminance(a)
         val lb = relativeLuminance(b)
         val lighter = max(la, lb)
@@ -341,24 +366,31 @@ public object DeltaE {
     }
 
     /** True when contrast meets WCAG AA for normal text (4.5:1). */
-    public fun meetsWcagAa(a: Vec3, b: Vec3, largeText: Boolean = false): Boolean =
-        contrastRatio(a, b) >= if (largeText) 3.0 else 4.5
+    public fun meetsWcagAa(
+        a: Vec3,
+        b: Vec3,
+        largeText: Boolean = false,
+    ): Boolean = contrastRatio(a, b) >= if (largeText) 3.0 else 4.5
 
     /** True when contrast meets WCAG AAA for normal text (7:1). */
-    public fun meetsWcagAaa(a: Vec3, b: Vec3, largeText: Boolean = false): Boolean =
-        contrastRatio(a, b) >= if (largeText) 4.5 else 7.0
+    public fun meetsWcagAaa(
+        a: Vec3,
+        b: Vec3,
+        largeText: Boolean = false,
+    ): Boolean = contrastRatio(a, b) >= if (largeText) 4.5 else 7.0
 
     /**
      * Perceptual interpretation of a CIEDE2000 value, for reports.
      */
-    public fun interpretCiede2000(deltaE: Double): String = when {
-        deltaE < 0.0 -> "invalid"
-        deltaE < 1.0 -> "imperceptible"
-        deltaE < 2.0 -> "perceptible through close observation"
-        deltaE < 3.5 -> "perceptible at a glance"
-        deltaE < 5.0 -> "clearly different"
-        else -> "different colors"
-    }
+    public fun interpretCiede2000(deltaE: Double): String =
+        when {
+            deltaE < 0.0 -> "invalid"
+            deltaE < 1.0 -> "imperceptible"
+            deltaE < 2.0 -> "perceptible through close observation"
+            deltaE < 3.5 -> "perceptible at a glance"
+            deltaE < 5.0 -> "clearly different"
+            else -> "different colors"
+        }
 
     /** Mean CIEDE2000 between paired sample lists (e.g. LUT validation). */
     public fun meanCiede2000(pairs: List<Pair<Lab, Lab>>): Double {
@@ -367,8 +399,7 @@ public object DeltaE {
     }
 
     /** Max CIEDE2000 between paired sample lists. */
-    public fun maxCiede2000(pairs: List<Pair<Lab, Lab>>): Double =
-        pairs.maxOfOrNull { ciede2000(it.first, it.second) } ?: 0.0
+    public fun maxCiede2000(pairs: List<Pair<Lab, Lab>>): Double = pairs.maxOfOrNull { ciede2000(it.first, it.second) } ?: 0.0
 
     /**
      * Nearest color in [palette] (Lab) to [target] by CIEDE2000.

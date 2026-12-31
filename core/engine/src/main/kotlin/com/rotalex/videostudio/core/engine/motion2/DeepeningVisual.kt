@@ -17,9 +17,16 @@ import kotlin.math.sqrt
 
 /** Squarified treemap layout (Bruls/Huizing/van Wijk), animated reveal. */
 object Treemap {
-    data class Cell(val datum: Datum, val rect: Rect2, val index: Int)
+    data class Cell(
+        val datum: Datum,
+        val rect: Rect2,
+        val index: Int,
+    )
 
-    fun layout(data: List<Datum>, box: Rect2): List<Cell> {
+    fun layout(
+        data: List<Datum>,
+        box: Rect2,
+    ): List<Cell> {
         val positive = data.withIndex().filter { it.value.value > 0.0 }
         if (positive.isEmpty()) return emptyList()
         val total = positive.sumOf { it.value.value }
@@ -32,11 +39,16 @@ object Treemap {
             // Build a row along the short side with improving aspect ratios.
             val row = ArrayList<IndexedValue<Datum>>()
             var rowValue = 0.0
-            fun worstAspect(candidateValue: Double, candidate: List<IndexedValue<Datum>>): Double {
+
+            fun worstAspect(
+                candidateValue: Double,
+                candidate: List<IndexedValue<Datum>>,
+            ): Double {
                 if (candidate.isEmpty() || candidateValue <= 0.0) return Double.MAX_VALUE
                 val side = min(remaining.width, remaining.height)
-                val rowThickness = candidateValue / remainingValue *
-                    (remaining.width * remaining.height) / side
+                val rowThickness =
+                    candidateValue / remainingValue *
+                        (remaining.width * remaining.height) / side
                 var worst = 0.0
                 for (item in candidate) {
                     val itemLength = item.value.value / candidateValue * side
@@ -70,10 +82,13 @@ object Treemap {
                     )
                     y += h
                 }
-                remaining = Rect2(
-                    remaining.left + rowWidth, remaining.top,
-                    remaining.width - rowWidth, remaining.height,
-                )
+                remaining =
+                    Rect2(
+                        remaining.left + rowWidth,
+                        remaining.top,
+                        remaining.width - rowWidth,
+                        remaining.height,
+                    )
             } else {
                 val rowHeight = remaining.height * rowFraction
                 var x = remaining.left
@@ -84,10 +99,13 @@ object Treemap {
                     )
                     x += w
                 }
-                remaining = Rect2(
-                    remaining.left, remaining.top + rowHeight,
-                    remaining.width, remaining.height - rowHeight,
-                )
+                remaining =
+                    Rect2(
+                        remaining.left,
+                        remaining.top + rowHeight,
+                        remaining.width,
+                        remaining.height - rowHeight,
+                    )
             }
             remainingValue -= rowValue
             if (remainingValue <= 0.0) break
@@ -106,24 +124,28 @@ object Treemap {
         cells.forEachIndexed { order, cell ->
             val local = Easing.OUT_BACK.apply(windowProgress(t, order * 0.07, 0.55))
             if (local <= 0.0) return@forEachIndexed
-            val rect = Rect2(
-                cell.rect.center.x - cell.rect.width * local / 2.0 + 1.5,
-                cell.rect.center.y - cell.rect.height * local / 2.0 + 1.5,
-                max(0.0, cell.rect.width * local - 3.0),
-                max(0.0, cell.rect.height * local - 3.0),
-            )
+            val rect =
+                Rect2(
+                    cell.rect.center.x - cell.rect.width * local / 2.0 + 1.5,
+                    cell.rect.center.y - cell.rect.height * local / 2.0 + 1.5,
+                    max(0.0, cell.rect.width * local - 3.0),
+                    max(0.0, cell.rect.height * local - 3.0),
+                )
             val color = style.colorFor(cell.index, cell.datum)
             b.rect(rect, Paint(color.scaleAlpha(0.88)), cornerRadius = 5.0)
             if (rect.width > 52.0 && rect.height > 34.0 && local > 0.75) {
                 b.text(
                     cell.datum.label,
                     Vec2(rect.left + 8.0, rect.top + 20.0),
-                    14.0, Paint(Rgba.WHITE), bold = true,
+                    14.0,
+                    Paint(Rgba.WHITE),
+                    bold = true,
                 )
                 b.text(
                     formatCompact(cell.datum.value),
                     Vec2(rect.left + 8.0, rect.top + 38.0),
-                    13.0, Paint(Rgba.WHITE.scaleAlpha(0.85)),
+                    13.0,
+                    Paint(Rgba.WHITE.scaleAlpha(0.85)),
                 )
             }
         }
@@ -132,7 +154,11 @@ object Treemap {
 }
 
 /** Sankey flow: sources -> targets with bezier ribbons, animated flow dots. */
-data class SankeyFlow(val from: String, val to: String, val value: Double)
+data class SankeyFlow(
+    val from: String,
+    val to: String,
+    val value: Double,
+)
 
 class SankeyEngine(
     private val flows: List<SankeyFlow>,
@@ -162,12 +188,14 @@ class SankeyEngine(
     }
 
     fun frameAt(t: Double): MotionFrame {
-        val sourceTotals = sources.associateWith { s ->
-            flows.filter { it.from == s }.sumOf { it.value }
-        }
-        val targetTotals = targets.associateWith { s ->
-            flows.filter { it.to == s }.sumOf { it.value }
-        }
+        val sourceTotals =
+            sources.associateWith { s ->
+                flows.filter { it.from == s }.sumOf { it.value }
+            }
+        val targetTotals =
+            targets.associateWith { s ->
+                flows.filter { it.to == s }.sumOf { it.value }
+            }
         val nodeW = 16.0
         val sourceRects = nodeRects(sources, sourceTotals, box.left + 56.0, nodeW)
         val targetRects = nodeRects(targets, targetTotals, box.right - 56.0 - nodeW, nodeW)
@@ -189,23 +217,33 @@ class SankeyEngine(
             val x0 = sourceRect.right
             val x1 = targetRect.left
             val midX = (x0 + x1) / 2.0
-            val topCurve = CubicBezier(
-                Vec2(x0, y0), Vec2(midX, y0), Vec2(midX, y1), Vec2(x1, y1),
-            )
-            val bottomCurve = CubicBezier(
-                Vec2(x1, y1 + targetH), Vec2(midX, y1 + targetH),
-                Vec2(midX, y0 + sourceH), Vec2(x0, y0 + sourceH),
-            )
+            val topCurve =
+                CubicBezier(
+                    Vec2(x0, y0),
+                    Vec2(midX, y0),
+                    Vec2(midX, y1),
+                    Vec2(x1, y1),
+                )
+            val bottomCurve =
+                CubicBezier(
+                    Vec2(x1, y1 + targetH),
+                    Vec2(midX, y1 + targetH),
+                    Vec2(midX, y0 + sourceH),
+                    Vec2(x0, y0 + sourceH),
+                )
             val polygon = topCurve.sampleByArcLength(36) + bottomCurve.sampleByArcLength(36)
             val color = style.colorFor(sources.indexOf(flow.from))
             b.clip(Rect2(box.left, box.top, box.width * reveal, box.height).corners())
             b.polygon(polygon, Paint(color.scaleAlpha(0.42)))
             b.restore()
             // Flow dots traveling the ribbon centerline.
-            val centerCurve = CubicBezier(
-                Vec2(x0, y0 + sourceH / 2.0), Vec2(midX, y0 + sourceH / 2.0),
-                Vec2(midX, y1 + targetH / 2.0), Vec2(x1, y1 + targetH / 2.0),
-            )
+            val centerCurve =
+                CubicBezier(
+                    Vec2(x0, y0 + sourceH / 2.0),
+                    Vec2(midX, y0 + sourceH / 2.0),
+                    Vec2(midX, y1 + targetH / 2.0),
+                    Vec2(x1, y1 + targetH / 2.0),
+                )
             val dots = max(1, (flow.value / totalFlow * 14).toInt())
             for (d in 0 until dots) {
                 val f = wrap01(t * 0.22 + d.toDouble() / dots + index * 0.13)
@@ -219,14 +257,19 @@ class SankeyEngine(
             b.text(
                 name,
                 Vec2(rect.left - name.length * 7.2 - 8.0, rect.center.y + 5.0),
-                13.0, Paint(style.labelColor), bold = true,
+                13.0,
+                Paint(style.labelColor),
+                bold = true,
             )
         }
         for ((name, rect) in targetRects) {
             b.rect(rect, Paint(Rgba(1.0, 1.0, 1.0, 0.75)), cornerRadius = 3.0)
             b.text(
-                name, Vec2(rect.right + 8.0, rect.center.y + 5.0),
-                13.0, Paint(style.labelColor), bold = true,
+                name,
+                Vec2(rect.right + 8.0, rect.center.y + 5.0),
+                13.0,
+                Paint(style.labelColor),
+                bold = true,
             )
         }
         return b.build(t, "sankey")
@@ -234,7 +277,12 @@ class SankeyEngine(
 }
 
 /** Animated scatter/bubble chart with quadrant guides and trend line. */
-data class ScatterPoint(val x: Double, val y: Double, val size: Double = 1.0, val label: String = "")
+data class ScatterPoint(
+    val x: Double,
+    val y: Double,
+    val size: Double = 1.0,
+    val label: String = "",
+)
 
 class ScatterEngine(
     private val points: List<ScatterPoint>,
@@ -246,10 +294,11 @@ class ScatterEngine(
     private val yMin = points.minOfOrNull { it.y } ?: 0.0
     private val yMax = points.maxOfOrNull { it.y } ?: 1.0
 
-    fun toScreen(p: ScatterPoint): Vec2 = Vec2(
-        plot.left + inverseLerp(xMin, xMax, p.x) * plot.width,
-        plot.bottom - inverseLerp(yMin, yMax, p.y) * plot.height,
-    )
+    fun toScreen(p: ScatterPoint): Vec2 =
+        Vec2(
+            plot.left + inverseLerp(xMin, xMax, p.x) * plot.width,
+            plot.bottom - inverseLerp(yMin, yMax, p.y) * plot.height,
+        )
 
     /** Least-squares trend (slope, intercept) in data space. */
     fun trend(): Pair<Double, Double> {
@@ -288,16 +337,20 @@ class ScatterEngine(
             val x = plot.left + inverseLerp(xMin, xMax, tick) * plot.width
             b.line(Vec2(x, plot.top), Vec2(x, plot.bottom), Paint(style.gridColor, 1.0, false))
             b.text(
-                formatCompact(tick), Vec2(x - 10.0, plot.bottom + 17.0),
-                11.0, Paint(style.labelColor),
+                formatCompact(tick),
+                Vec2(x - 10.0, plot.bottom + 17.0),
+                11.0,
+                Paint(style.labelColor),
             )
         }
         for (tick in niceTicks(yMin, yMax, 4)) {
             val y = plot.bottom - inverseLerp(yMin, yMax, tick) * plot.height
             b.line(Vec2(plot.left, y), Vec2(plot.right, y), Paint(style.gridColor, 1.0, false))
             b.text(
-                formatCompact(tick), Vec2(plot.left - 34.0, y + 4.0),
-                11.0, Paint(style.labelColor),
+                formatCompact(tick),
+                Vec2(plot.left - 34.0, y + 4.0),
+                11.0,
+                Paint(style.labelColor),
             )
         }
         // Trend line draws on.
@@ -308,7 +361,8 @@ class ScatterEngine(
             val to = toScreen(ScatterPoint(xMax, slope * xMax + intercept))
             b.clip(plot.corners())
             b.line(
-                from, from.lerpTo(to, trendReveal),
+                from,
+                from.lerpTo(to, trendReveal),
                 Paint(Rgba.fromHex("#FFC300").scaleAlpha(0.85), 2.4, false),
             )
             b.restore()
@@ -322,13 +376,16 @@ class ScatterEngine(
             val color = style.colorFor(i)
             b.circle(center, radius, Paint(color.scaleAlpha(0.55)))
             b.circle(
-                center, radius,
+                center,
+                radius,
                 Paint(color, strokeWidth = 1.8, filled = false),
             )
             if (p.label.isNotEmpty() && pop > 0.85) {
                 b.text(
-                    p.label, center + Vec2(radius + 4.0, 4.0),
-                    12.0, Paint(style.labelColor),
+                    p.label,
+                    center + Vec2(radius + 4.0, 4.0),
+                    12.0,
+                    Paint(style.labelColor),
                 )
             }
         }
@@ -336,7 +393,12 @@ class ScatterEngine(
     }
 }
 
-data class Candle(val open: Double, val high: Double, val low: Double, val close: Double)
+data class Candle(
+    val open: Double,
+    val high: Double,
+    val low: Double,
+    val close: Double,
+)
 
 /** Candlestick chart with moving average overlay. */
 class CandlestickEngine(
@@ -345,34 +407,42 @@ class CandlestickEngine(
     private val style: ChartStyle = ChartStyle(),
     private val maWindow: Int = 4,
 ) {
-    fun movingAverage(): List<Double?> = candles.indices.map { i ->
-        if (i + 1 < maWindow) {
-            null
-        } else {
-            candles.subList(i + 1 - maWindow, i + 1).map { it.close }.average()
+    fun movingAverage(): List<Double?> =
+        candles.indices.map { i ->
+            if (i + 1 < maWindow) {
+                null
+            } else {
+                candles.subList(i + 1 - maWindow, i + 1).map { it.close }.average()
+            }
         }
-    }
 
     fun frameAt(t: Double): MotionFrame {
         if (candles.isEmpty()) return MotionFrame(t, emptyList(), "candles")
         val lo = candles.minOf { it.low }
         val hi = candles.maxOf { it.high }
         val pad = max(1e-9, (hi - lo) * 0.08)
-        fun y(value: Double): Double =
-            plot.bottom - inverseLerp(lo - pad, hi + pad, value) * plot.height
-        val band = BandScale(
-            candles.indices.map { it.toString() }, plot.left, plot.right,
-            paddingInner = 0.38, paddingOuter = 0.2,
-        )
+
+        fun y(value: Double): Double = plot.bottom - inverseLerp(lo - pad, hi + pad, value) * plot.height
+        val band =
+            BandScale(
+                candles.indices.map { it.toString() },
+                plot.left,
+                plot.right,
+                paddingInner = 0.38,
+                paddingOuter = 0.2,
+            )
         val b = FrameBuilder()
         for (tick in niceTicks(lo, hi, 4)) {
             b.line(
-                Vec2(plot.left, y(tick)), Vec2(plot.right, y(tick)),
+                Vec2(plot.left, y(tick)),
+                Vec2(plot.right, y(tick)),
                 Paint(style.gridColor, 1.0, false),
             )
             b.text(
-                formatCompact(tick), Vec2(plot.left - 38.0, y(tick) + 4.0),
-                11.0, Paint(style.labelColor),
+                formatCompact(tick),
+                Vec2(plot.left - 38.0, y(tick) + 4.0),
+                11.0,
+                Paint(style.labelColor),
             )
         }
         candles.forEachIndexed { i, candle ->
@@ -391,13 +461,15 @@ class CandlestickEngine(
             val bodyBottom = y(min(candle.open, animatedClose))
             b.rect(
                 Rect2(band.start(i), bodyTop, band.bandwidth, max(2.0, bodyBottom - bodyTop)),
-                Paint(color), cornerRadius = 2.0,
+                Paint(color),
+                cornerRadius = 2.0,
             )
         }
         val ma = movingAverage()
-        val maPoints = ma.mapIndexedNotNull { i, value ->
-            value?.let { Vec2(band.center(i), y(it)) }
-        }
+        val maPoints =
+            ma.mapIndexedNotNull { i, value ->
+                value?.let { Vec2(band.center(i), y(it)) }
+            }
         if (maPoints.size >= 2) {
             val reveal = windowProgress(t, candles.size * 0.06, 0.7)
             b.polyline(
@@ -412,13 +484,18 @@ class CandlestickEngine(
 /** Box plot from raw samples: quartiles computed, whiskers animate out. */
 object BoxPlot {
     data class Stats(
-        val min: Double, val q1: Double, val median: Double,
-        val q3: Double, val max: Double, val outliers: List<Double>,
+        val min: Double,
+        val q1: Double,
+        val median: Double,
+        val q3: Double,
+        val max: Double,
+        val outliers: List<Double>,
     )
 
     fun stats(samples: List<Double>): Stats {
         require(samples.isNotEmpty()) { "samples empty" }
         val sorted = samples.sorted()
+
         fun quantile(f: Double): Double {
             val pos = f * (sorted.size - 1)
             val lower = kotlin.math.floor(pos).toInt()
@@ -434,7 +511,9 @@ object BoxPlot {
         val inside = sorted.filter { it in lowFence..highFence }
         return Stats(
             min = inside.firstOrNull() ?: sorted.first(),
-            q1 = q1, median = median, q3 = q3,
+            q1 = q1,
+            median = median,
+            q3 = q3,
             max = inside.lastOrNull() ?: sorted.last(),
             outliers = sorted.filter { it < lowFence || it > highFence },
         )
@@ -451,8 +530,8 @@ object BoxPlot {
         val lo = all.min()
         val hi = all.max()
         val pad = max(1e-9, (hi - lo) * 0.08)
-        fun x(value: Double): Double =
-            box.left + inverseLerp(lo - pad, hi + pad, value) * box.width
+
+        fun x(value: Double): Double = box.left + inverseLerp(lo - pad, hi + pad, value) * box.width
         val b = FrameBuilder()
         val rowH = box.height / max(1, groups.size)
         groups.forEachIndexed { i, (label, samples) ->
@@ -460,11 +539,13 @@ object BoxPlot {
             val cy = box.top + rowH * (i + 0.5)
             val local = Easing.OUT_CUBIC.apply(windowProgress(t, i * 0.14, 0.7))
             val color = style.colorFor(i)
-            val boxRect = Rect2(
-                x(lerp(s.median, s.q1, local)), cy - rowH * 0.26,
-                max(2.0, x(lerp(s.median, s.q3, local)) - x(lerp(s.median, s.q1, local))),
-                rowH * 0.52,
-            )
+            val boxRect =
+                Rect2(
+                    x(lerp(s.median, s.q1, local)),
+                    cy - rowH * 0.26,
+                    max(2.0, x(lerp(s.median, s.q3, local)) - x(lerp(s.median, s.q1, local))),
+                    rowH * 0.52,
+                )
             b.line(
                 Vec2(x(lerp(s.median, s.min, local)), cy),
                 Vec2(x(lerp(s.median, s.max, local)), cy),
@@ -472,18 +553,24 @@ object BoxPlot {
             )
             b.rect(boxRect, Paint(color.scaleAlpha(0.42)), cornerRadius = 4.0)
             b.polyline(
-                boxRect.corners(), Paint(color, 2.0, false), closed = true,
+                boxRect.corners(),
+                Paint(color, 2.0, false),
+                closed = true,
             )
             b.line(
-                Vec2(x(s.median), boxRect.top), Vec2(x(s.median), boxRect.bottom),
+                Vec2(x(s.median), boxRect.top),
+                Vec2(x(s.median), boxRect.bottom),
                 Paint(Rgba.WHITE, 2.6, false),
             )
             for (outlier in s.outliers) {
                 b.circle(Vec2(x(outlier), cy), 3.4, Paint(color))
             }
             b.text(
-                label, Vec2(box.left - label.length * 7.0 - 10.0, cy + 5.0),
-                13.0, Paint(style.labelColor), bold = true,
+                label,
+                Vec2(box.left - label.length * 7.0 - 10.0, cy + 5.0),
+                13.0,
+                Paint(style.labelColor),
+                bold = true,
             )
         }
         return b.build(t, "boxplot")
@@ -497,7 +584,11 @@ class MosaicFlipEngine(
     private val rows: Int = 10,
     private val seed: Long = 29L,
 ) {
-    fun tileProgress(col: Int, row: Int, progress: Double): Double {
+    fun tileProgress(
+        col: Int,
+        row: Int,
+        progress: Double,
+    ): Double {
         val delay = hash01(seed, (row * cols + col).toLong()) * 0.55
         return windowProgress(progress, delay, 0.45)
     }
@@ -518,10 +609,13 @@ class MosaicFlipEngine(
                 val flip = Easing.IN_OUT_CUBIC.apply(local)
                 val showingB = flip >= 0.5
                 val scaleX = abs(cos(flip * PI))
-                val scaledTile = Rect2(
-                    tile.center.x - tile.width * max(0.02, scaleX) / 2.0,
-                    tile.top, tile.width * max(0.02, scaleX), tile.height,
-                )
+                val scaledTile =
+                    Rect2(
+                        tile.center.x - tile.width * max(0.02, scaleX) / 2.0,
+                        tile.top,
+                        tile.width * max(0.02, scaleX),
+                        tile.height,
+                    )
                 b.clip(scaledTile.corners())
                 b.addAll(if (showingB) sceneB else sceneA)
                 // Shading while edge-on.
@@ -557,12 +651,13 @@ fun pageCurlFrame(
     val foldY = lerp(box.bottom, box.top - box.height * 0.2, p)
     val curlRadius = 26.0 + sin(p * PI) * 54.0
     // Remaining flat page.
-    val flat = listOf(
-        Vec2(box.left, box.top),
-        Vec2(min(box.right, foldX + curlRadius), box.top),
-        Vec2(foldX, foldY),
-        Vec2(box.left, min(box.bottom, foldY + curlRadius)),
-    )
+    val flat =
+        listOf(
+            Vec2(box.left, box.top),
+            Vec2(min(box.right, foldX + curlRadius), box.top),
+            Vec2(foldX, foldY),
+            Vec2(box.left, min(box.bottom, foldY + curlRadius)),
+        )
     b.polygon(PathMath.clipToRect(flat, box), Paint(pageColor))
     // Curled flap (backside) as a curved quad.
     val flap = ArrayList<Vec2>()
@@ -587,7 +682,9 @@ fun pageCurlFrame(
     b.add(
         DrawCommand.Ellipse(
             Vec2(foldX + curlRadius * 0.7, foldY + curlRadius * 1.15),
-            curlRadius * 1.15, curlRadius * 0.30, 0.5,
+            curlRadius * 1.15,
+            curlRadius * 0.30,
+            0.5,
             Paint(Rgba.BLACK.scaleAlpha(0.30 * sin(p * PI))),
         ),
     )
@@ -612,37 +709,54 @@ class NeonSignEngine(
         }
     }
 
-    fun frameAt(t: Double, turnOnSeconds: Double = 0.9): MotionFrame {
+    fun frameAt(
+        t: Double,
+        turnOnSeconds: Double = 0.9,
+    ): MotionFrame {
         val b = FrameBuilder()
         val on = windowProgress(t, 0.0, turnOnSeconds)
-        val flicker = if (on < 1.0) {
-            // Startup stutter.
-            if (hash01(seed, (t * 22.0).toLong()) < 0.35 + on * 0.6) 1.0 else 0.12
-        } else {
-            flickerAt(t)
-        }
+        val flicker =
+            if (on < 1.0) {
+                // Startup stutter.
+                if (hash01(seed, (t * 22.0).toLong()) < 0.35 + on * 0.6) 1.0 else 0.12
+            } else {
+                flickerAt(t)
+            }
         val width = ApproxMetrics.measure(text, fontSize, bold = true)
         val origin = Vec2(center.x - width / 2.0, center.y + fontSize * 0.36)
         // Backing board.
         b.rect(
-            Rect2(center.x - width / 2.0 - 26.0, center.y - fontSize * 0.78,
-                width + 52.0, fontSize * 1.56),
-            Paint(Rgba(0.04, 0.05, 0.10, 0.92)), cornerRadius = 14.0,
+            Rect2(
+                center.x - width / 2.0 - 26.0,
+                center.y - fontSize * 0.78,
+                width + 52.0,
+                fontSize * 1.56,
+            ),
+            Paint(Rgba(0.04, 0.05, 0.10, 0.92)),
+            cornerRadius = 14.0,
         )
         for ((scale, alpha) in listOf(1.06 to 0.10, 1.03 to 0.18, 1.0 to 0.34)) {
             b.text(
-                text, origin, fontSize,
+                text,
+                origin,
+                fontSize,
                 Paint(color.scaleAlpha(alpha * flicker), strokeWidth = 7.0, filled = false),
-                scaleX = scale, scaleY = scale, bold = true,
+                scaleX = scale,
+                scaleY = scale,
+                bold = true,
             )
         }
         b.text(
-            text, origin, fontSize,
+            text,
+            origin,
+            fontSize,
             Paint(color.scaleAlpha(flicker), strokeWidth = 2.6, filled = false),
             bold = true,
         )
         b.text(
-            text, origin, fontSize,
+            text,
+            origin,
+            fontSize,
             Paint(Rgba.WHITE.scaleAlpha(0.92 * flicker), strokeWidth = 1.1, filled = false),
             bold = true,
         )
@@ -659,19 +773,24 @@ class SmokeEngine(
     private val tint: Rgba = Rgba(0.82, 0.85, 0.90),
 ) {
     private data class Puff(
-        val phase: Double, val drift: Double, val size: Double, val wobble: Double,
+        val phase: Double,
+        val drift: Double,
+        val size: Double,
+        val wobble: Double,
     )
-    private val puffs: List<Puff> = run {
-        val rng = Rng(seed)
-        List(count) {
-            Puff(
-                phase = rng.nextDouble(),
-                drift = (rng.nextDouble() - 0.5) * 70.0,
-                size = 13.0 + rng.nextDouble() * 22.0,
-                wobble = rng.nextDouble() * TAU,
-            )
+
+    private val puffs: List<Puff> =
+        run {
+            val rng = Rng(seed)
+            List(count) {
+                Puff(
+                    phase = rng.nextDouble(),
+                    drift = (rng.nextDouble() - 0.5) * 70.0,
+                    size = 13.0 + rng.nextDouble() * 22.0,
+                    wobble = rng.nextDouble() * TAU,
+                )
+            }
         }
-    }
 
     fun frameAt(t: Double): MotionFrame {
         val b = FrameBuilder()
@@ -679,13 +798,15 @@ class SmokeEngine(
         for (puff in sorted) {
             val life = wrap01(puff.phase + t * 0.09)
             val y = origin.y - life * riseHeight
-            val x = origin.x + puff.drift * life +
-                sin(puff.wobble + t * 0.9 + life * 5.0) * 9.0 * life
+            val x =
+                origin.x + puff.drift * life +
+                    sin(puff.wobble + t * 0.9 + life * 5.0) * 9.0 * life
             val radius = puff.size * (0.45 + life * 1.35)
             val alpha = envelope(life, 0.14, 0.42) * 0.30
             b.circle(Vec2(x, y), radius, Paint(tint.scaleAlpha(alpha)))
             b.circle(
-                Vec2(x - radius * 0.3, y - radius * 0.25), radius * 0.62,
+                Vec2(x - radius * 0.3, y - radius * 0.25),
+                radius * 0.62,
                 Paint(tint.scaleAlpha(alpha * 0.7)),
             )
         }
@@ -701,19 +822,24 @@ class SparkBurstEngine(
     private val color: Rgba = Rgba.fromHex("#FFC300"),
 ) {
     private data class Spark(
-        val angle: Double, val speed: Double, val delay: Double, val size: Double,
+        val angle: Double,
+        val speed: Double,
+        val delay: Double,
+        val size: Double,
     )
-    private val sparks: List<Spark> = run {
-        val rng = Rng(seed)
-        List(count) {
-            Spark(
-                angle = rng.nextDouble() * TAU,
-                speed = 130.0 + rng.nextDouble() * 330.0,
-                delay = rng.nextDouble() * 0.08,
-                size = 1.0 + rng.nextDouble() * 2.0,
-            )
+
+    private val sparks: List<Spark> =
+        run {
+            val rng = Rng(seed)
+            List(count) {
+                Spark(
+                    angle = rng.nextDouble() * TAU,
+                    speed = 130.0 + rng.nextDouble() * 330.0,
+                    delay = rng.nextDouble() * 0.08,
+                    size = 1.0 + rng.nextDouble() * 2.0,
+                )
+            }
         }
-    }
 
     fun frameAt(t: Double): MotionFrame {
         val b = FrameBuilder()
@@ -721,14 +847,18 @@ class SparkBurstEngine(
         for (spark in sparks) {
             val local = t - spark.delay
             if (local < 0.0 || local > 1.1) continue
-            fun posAt(time: Double): Vec2 = origin + Vec2(
-                cos(spark.angle) * spark.speed * time,
-                sin(spark.angle) * spark.speed * time + 0.5 * gravity * time * time,
-            )
+
+            fun posAt(time: Double): Vec2 =
+                origin +
+                    Vec2(
+                        cos(spark.angle) * spark.speed * time,
+                        sin(spark.angle) * spark.speed * time + 0.5 * gravity * time * time,
+                    )
             val pos = posAt(local)
             val prev = posAt(max(0.0, local - 0.028))
-            val alpha = clamp01(1.0 - local / 1.1) *
-                (0.65 + 0.35 * sin(local * 60.0 + spark.angle * 9.0))
+            val alpha =
+                clamp01(1.0 - local / 1.1) *
+                    (0.65 + 0.35 * sin(local * 60.0 + spark.angle * 9.0))
             b.line(prev, pos, Paint(color.scaleAlpha(alpha), spark.size, false))
             b.circle(pos, spark.size * 0.8, Paint(Rgba.WHITE.scaleAlpha(alpha)))
         }
@@ -746,13 +876,17 @@ class RibbonTrailEngine(
     private val trailSeconds: Double = 0.85,
     private val width: Double = 13.0,
 ) {
-    fun frameAt(t: Double, path: (Double) -> Vec2): MotionFrame {
+    fun frameAt(
+        t: Double,
+        path: (Double) -> Vec2,
+    ): MotionFrame {
         val b = FrameBuilder()
         val samples = 42
-        val points = (0 until samples).map { i ->
-            val f = i.toDouble() / (samples - 1)
-            path(t - trailSeconds * (1.0 - f)) to f
-        }
+        val points =
+            (0 until samples).map { i ->
+                val f = i.toDouble() / (samples - 1)
+                path(t - trailSeconds * (1.0 - f)) to f
+            }
         for (i in 0 until samples - 1) {
             val (a, fa) = points[i]
             val (bb, fb) = points[i + 1]
@@ -781,21 +915,25 @@ class CountdownEngine(
         val remaining = max(0.0, fromSeconds - t)
         val whole = kotlin.math.ceil(remaining).toInt()
         val frac = remaining - kotlin.math.floor(remaining)
-        val pulse = if (remaining > 0.0) {
-            1.0 + 0.16 * kotlin.math.exp(-frac * 5.0)
-        } else {
-            1.0
-        }
+        val pulse =
+            if (remaining > 0.0) {
+                1.0 + 0.16 * kotlin.math.exp(-frac * 5.0)
+            } else {
+                1.0
+            }
         val label = if (remaining <= 0.0) "¡VAMOS!" else whole.toString()
         val fontSize = if (remaining <= 0.0) 44.0 else 120.0
         val width = ApproxMetrics.measure(label, fontSize, bold = true)
         b.circle(
-            center, 104.0,
+            center,
+            104.0,
             Paint(Rgba(1.0, 1.0, 1.0, 0.14), strokeWidth = 9.0, filled = false),
         )
         b.add(
             DrawCommand.Arc(
-                center, 104.0, -PI / 2.0,
+                center,
+                104.0,
+                -PI / 2.0,
                 TAU * clamp01(remaining / fromSeconds),
                 Paint(accent, strokeWidth = 9.0, filled = false),
             ),
@@ -803,7 +941,11 @@ class CountdownEngine(
         b.text(
             label,
             Vec2(center.x - width * pulse / 2.0, center.y + fontSize * 0.36 * pulse),
-            fontSize, Paint(color), scaleX = pulse, scaleY = pulse, bold = true,
+            fontSize,
+            Paint(color),
+            scaleX = pulse,
+            scaleY = pulse,
+            bold = true,
         )
         return b.build(t, "countdown")
     }
@@ -821,24 +963,37 @@ class QuoteCardEngine(
         val b = FrameBuilder()
         val markPop = SpringSpec.BOUNCY.valueAt(t, 0.0, 1.0)
         b.text(
-            "“", Vec2(box.left + 6.0, box.top + 96.0), 130.0,
-            Paint(accent.scaleAlpha(0.9)), scaleX = markPop, scaleY = markPop, bold = true,
+            "“",
+            Vec2(box.left + 6.0, box.top + 96.0),
+            130.0,
+            Paint(accent.scaleAlpha(0.9)),
+            scaleX = markPop,
+            scaleY = markPop,
+            bold = true,
         )
-        val fontSize = TextLayout.fitFontSize(
-            quote, Rect2(box.left + 18.0, box.top + 90.0, box.width - 36.0, box.height * 0.52),
-            minSize = 18.0, maxSize = 40.0,
-        )
-        val lines = TextLayout.layoutBlock(
-            quote,
-            Rect2(box.left + 18.0, box.top + 90.0, box.width - 36.0, box.height * 0.52),
-            fontSize, align = TextLayout.Align.LEFT,
-        )
+        val fontSize =
+            TextLayout.fitFontSize(
+                quote,
+                Rect2(box.left + 18.0, box.top + 90.0, box.width - 36.0, box.height * 0.52),
+                minSize = 18.0,
+                maxSize = 40.0,
+            )
+        val lines =
+            TextLayout.layoutBlock(
+                quote,
+                Rect2(box.left + 18.0, box.top + 90.0, box.width - 36.0, box.height * 0.52),
+                fontSize,
+                align = TextLayout.Align.LEFT,
+            )
         lines.forEachIndexed { i, (line, origin, _) ->
             val local = Easing.OUT_CUBIC.apply(windowProgress(t, 0.25 + i * 0.16, 0.55))
             if (local <= 0.0) return@forEachIndexed
             b.text(
-                line, origin + Vec2(0.0, (1.0 - local) * 16.0), fontSize,
-                Paint(color.scaleAlpha(local)), bold = true,
+                line,
+                origin + Vec2(0.0, (1.0 - local) * 16.0),
+                fontSize,
+                Paint(color.scaleAlpha(local)),
+                bold = true,
             )
         }
         val attrLocal = windowProgress(t, 0.25 + lines.size * 0.16 + 0.2, 0.5)
@@ -847,11 +1002,15 @@ class QuoteCardEngine(
             b.addAll(
                 emphasisUnderline(
                     Rect2(box.left + 18.0, y - 18.0, 54.0, 4.0),
-                    attrLocal, accent, UnderlineStyle.SOLID,
+                    attrLocal,
+                    accent,
+                    UnderlineStyle.SOLID,
                 ),
             )
             b.text(
-                "— $attribution", Vec2(box.left + 18.0, y + 22.0), 19.0,
+                "— $attribution",
+                Vec2(box.left + 18.0, y + 22.0),
+                19.0,
                 Paint(color.scaleAlpha(0.75 * attrLocal)),
             )
         }
@@ -873,15 +1032,19 @@ fun verticalTextFrame(
     val reveal = Easing.OUT_CUBIC.apply(windowProgress(t, 0.0, 0.8))
     b.clip(
         Rect2(
-            center.x - fontSize, center.y - width / 2.0 * reveal - 8.0,
-            fontSize * 2.0, width * reveal + 16.0,
+            center.x - fontSize,
+            center.y - width / 2.0 * reveal - 8.0,
+            fontSize * 2.0,
+            width * reveal + 16.0,
         ).corners(),
     )
     b.text(
         text,
         Vec2(center.x - width / 2.0, center.y + fontSize * 0.36),
-        fontSize, Paint(color),
-        rotation = direction * PI / 2.0, bold = true,
+        fontSize,
+        Paint(color),
+        rotation = direction * PI / 2.0,
+        bold = true,
     )
     b.restore()
     return b.build(t, "vertical-text")

@@ -48,7 +48,8 @@ public data class ParsedDesignArgs(
 )
 
 /** Usage text; also the `--help` output. */
-public val DESIGN_CHECK_USAGE: String = """
+public val DESIGN_CHECK_USAGE: String =
+    """
     video-studio design-check - deterministic design rules for declared scenes
 
     usage:
@@ -63,7 +64,7 @@ public val DESIGN_CHECK_USAGE: String = """
       design-check score   --recipe <file> [--json]
 
     exit codes: 0 ok, 1 findings, 2 could not check
-""".trimIndent()
+    """.trimIndent()
 
 /**
  * Parses arguments without touching IO. The first positional token is the
@@ -72,9 +73,11 @@ public val DESIGN_CHECK_USAGE: String = """
 public fun parseDesignArgs(args: List<String>): ParsedDesignArgs {
     var parsed = ParsedDesignArgs()
     var index = 0
+
     fun fail(message: String): ParsedDesignArgs = parsed.copy(error = message)
     while (index < args.size) {
         val arg = args[index]
+
         fun nextValue(flag: String): String? {
             index++
             return args.getOrNull(index) ?: run {
@@ -95,40 +98,45 @@ public fun parseDesignArgs(args: List<String>): ParsedDesignArgs {
             arg == "--format" -> nextValue(arg)?.let { parsed = parsed.copy(tokenFormat = it.lowercase()) }
             arg == "--gate-policy" -> {
                 val value = nextValue(arg)
-                val policy = when (value?.lowercase()) {
-                    "standard" -> GatePolicy.STANDARD
-                    "strict" -> GatePolicy.STRICT
-                    "advisory", "advisory-only" -> GatePolicy.ADVISORY_ONLY
-                    else -> null
-                }
-                parsed = if (policy == null) {
-                    fail("unknown gate policy '$value'")
-                } else {
-                    parsed.copy(gatePolicy = policy, gate = true)
-                }
+                val policy =
+                    when (value?.lowercase()) {
+                        "standard" -> GatePolicy.STANDARD
+                        "strict" -> GatePolicy.STRICT
+                        "advisory", "advisory-only" -> GatePolicy.ADVISORY_ONLY
+                        else -> null
+                    }
+                parsed =
+                    if (policy == null) {
+                        fail("unknown gate policy '$value'")
+                    } else {
+                        parsed.copy(gatePolicy = policy, gate = true)
+                    }
             }
             arg == "--verb" -> {
                 val value = nextValue(arg)
                 val verb = value?.let { AdjustVerb.parseOrNull(it) }
-                parsed = if (verb == null) {
-                    fail("unknown adjust verb '$value'")
-                } else {
-                    parsed.copy(adjustVerbs = parsed.adjustVerbs + verb)
-                }
+                parsed =
+                    if (verb == null) {
+                        fail("unknown adjust verb '$value'")
+                    } else {
+                        parsed.copy(adjustVerbs = parsed.adjustVerbs + verb)
+                    }
             }
             arg == "--canvas" -> {
                 val value = nextValue(arg)
-                val canvas = when (value) {
-                    "9:16" -> CanvasSpec.VERTICAL_9_16
-                    "1:1" -> CanvasSpec.SQUARE_1_1
-                    "16:9" -> CanvasSpec.HORIZONTAL_16_9
-                    else -> null
-                }
-                parsed = if (canvas == null) {
-                    fail("unknown canvas '$value', expected 9:16, 1:1 or 16:9")
-                } else {
-                    parsed.copy(adaptCanvas = canvas)
-                }
+                val canvas =
+                    when (value) {
+                        "9:16" -> CanvasSpec.VERTICAL_9_16
+                        "1:1" -> CanvasSpec.SQUARE_1_1
+                        "16:9" -> CanvasSpec.HORIZONTAL_16_9
+                        else -> null
+                    }
+                parsed =
+                    if (canvas == null) {
+                        fail("unknown canvas '$value', expected 9:16, 1:1 or 16:9")
+                    } else {
+                        parsed.copy(adaptCanvas = canvas)
+                    }
             }
             arg.startsWith("--recipe=") -> parsed = parsed.copy(recipePath = arg.substringAfter('='))
             arg.startsWith("--product=") -> parsed = parsed.copy(productPath = arg.substringAfter('='))
@@ -136,14 +144,16 @@ public fun parseDesignArgs(args: List<String>): ParsedDesignArgs {
             arg.startsWith("--verb=") -> {
                 val value = arg.substringAfter('=')
                 val verb = AdjustVerb.parseOrNull(value)
-                parsed = if (verb == null) {
-                    fail("unknown adjust verb '$value'")
-                } else {
-                    parsed.copy(adjustVerbs = parsed.adjustVerbs + verb)
-                }
+                parsed =
+                    if (verb == null) {
+                        fail("unknown adjust verb '$value'")
+                    } else {
+                        parsed.copy(adjustVerbs = parsed.adjustVerbs + verb)
+                    }
             }
             arg.startsWith("-") -> return fail("unknown flag '$arg'")
-            parsed.recipePath == null && arg in setOf("check", "adjust", "tokens", "score") &&
+            parsed.recipePath == null &&
+                arg in setOf("check", "adjust", "tokens", "score") &&
                 parsed.subcommand == "check" -> parsed = parsed.copy(subcommand = arg)
             parsed.recipePath == null -> parsed = parsed.copy(recipePath = arg)
             else -> return fail("unexpected argument '$arg'")
@@ -180,10 +190,12 @@ public class DesignCheckCommand(
                 stderr = "error: ${parsed.error}\n\n$DESIGN_CHECK_USAGE",
             )
         }
-        val recipePath = parsed.recipePath
-            ?: return CliResult(2, "", "error: a recipe file is required")
-        val recipeText = io.readText(recipePath)
-            ?: return CliResult(2, "", "error: cannot read recipe '$recipePath'")
+        val recipePath =
+            parsed.recipePath
+                ?: return CliResult(2, "", "error: a recipe file is required")
+        val recipeText =
+            io.readText(recipePath)
+                ?: return CliResult(2, "", "error: cannot read recipe '$recipePath'")
         val recipe = parseRecipe(recipeText)
         val design = recipe.design
         if (design == null || recipe.errors.isNotEmpty()) {
@@ -195,9 +207,10 @@ public class DesignCheckCommand(
             )
         }
         val context = loadContext(parsed, design)
-        val notes = recipe.diagnostics
-            .filter { !it.isError }
-            .joinToString("\n") { "note: $it" }
+        val notes =
+            recipe.diagnostics
+                .filter { !it.isError }
+                .joinToString("\n") { "note: $it" }
         return when (parsed.subcommand) {
             "check" -> runCheck(parsed, design, context, notes)
             "score" -> runScore(parsed, design, context)
@@ -207,7 +220,10 @@ public class DesignCheckCommand(
         }
     }
 
-    private fun loadContext(parsed: ParsedDesignArgs, design: VideoDesign): AccountContext {
+    private fun loadContext(
+        parsed: ParsedDesignArgs,
+        design: VideoDesign,
+    ): AccountContext {
         val productText = parsed.productPath?.let { io.readText(it) }
         val designText = parsed.designPath?.let { io.readText(it) }
         return parseAccountContext(
@@ -219,16 +235,18 @@ public class DesignCheckCommand(
         )
     }
 
-    private fun checkerFor(parsed: ParsedDesignArgs): DesignChecker = DesignChecker(
-        CheckerConfig(
-            staleWaiverPolicy = if (parsed.staleWarnings) {
-                StaleWaiverPolicy.WARN
-            } else {
-                StaleWaiverPolicy.FAIL
-            },
-            strictWarnings = parsed.strict,
-        ),
-    )
+    private fun checkerFor(parsed: ParsedDesignArgs): DesignChecker =
+        DesignChecker(
+            CheckerConfig(
+                staleWaiverPolicy =
+                    if (parsed.staleWarnings) {
+                        StaleWaiverPolicy.WARN
+                    } else {
+                        StaleWaiverPolicy.FAIL
+                    },
+                strictWarnings = parsed.strict,
+            ),
+        )
 
     private fun runCheck(
         parsed: ParsedDesignArgs,
@@ -239,24 +257,26 @@ public class DesignCheckCommand(
         val report = checkerFor(parsed).check(design, context)
         val gate = if (parsed.gate) evaluateGate(report, parsed.gatePolicy) else null
         val exitCode = gate?.exitCode ?: report.exitCode
-        val stdout = if (parsed.json) {
-            val base = reportToJson(report)
-            val withGate = if (gate != null) {
-                JsonValue.Obj(base.entries + ("gate" to gateToJson(gate, parsed.gatePolicy)))
+        val stdout =
+            if (parsed.json) {
+                val base = reportToJson(report)
+                val withGate =
+                    if (gate != null) {
+                        JsonValue.Obj(base.entries + ("gate" to gateToJson(gate, parsed.gatePolicy)))
+                    } else {
+                        base
+                    }
+                writeJson(withGate)
             } else {
-                base
-            }
-            writeJson(withGate)
-        } else {
-            buildString {
-                if (notes.isNotEmpty()) appendLine(notes)
-                append(renderHumanReport(report))
-                if (gate != null) {
-                    appendLine()
-                    append(renderGateLine(gate))
+                buildString {
+                    if (notes.isNotEmpty()) appendLine(notes)
+                    append(renderHumanReport(report))
+                    if (gate != null) {
+                        appendLine()
+                        append(renderGateLine(gate))
+                    }
                 }
             }
-        }
         return CliResult(exitCode = exitCode, stdout = stdout)
     }
 
@@ -266,26 +286,28 @@ public class DesignCheckCommand(
         context: AccountContext,
     ): CliResult {
         val report = checkerFor(parsed).check(design, context)
-        val score = report.score
-            ?: return CliResult(2, "", "error: design could not be checked: ${report.problems.joinToString("; ")}")
-        val stdout = if (parsed.json) {
-            writeJson(
-                jsonObject(
-                    "video" to design.id.json(),
-                    "account" to design.accountId.json(),
-                    "score" to score.score.json(),
-                    "grade" to score.grade.name.json(),
-                    "p0" to score.p0.json(),
-                    "p1" to score.p1.json(),
-                    "p2" to score.p2.json(),
-                    "p3" to score.p3.json(),
-                    "waived" to score.waivedCount.json(),
-                    "scoringVersion" to score.scoringVersion.json(),
-                ),
-            )
-        } else {
-            "${design.id}: ${score.summaryLine()}"
-        }
+        val score =
+            report.score
+                ?: return CliResult(2, "", "error: design could not be checked: ${report.problems.joinToString("; ")}")
+        val stdout =
+            if (parsed.json) {
+                writeJson(
+                    jsonObject(
+                        "video" to design.id.json(),
+                        "account" to design.accountId.json(),
+                        "score" to score.score.json(),
+                        "grade" to score.grade.name.json(),
+                        "p0" to score.p0.json(),
+                        "p1" to score.p1.json(),
+                        "p2" to score.p2.json(),
+                        "p3" to score.p3.json(),
+                        "waived" to score.waivedCount.json(),
+                        "scoringVersion" to score.scoringVersion.json(),
+                    ),
+                )
+            } else {
+                "${design.id}: ${score.summaryLine()}"
+            }
         return CliResult(exitCode = report.exitCode, stdout = stdout)
     }
 
@@ -298,46 +320,48 @@ public class DesignCheckCommand(
         val allChanges = mutableListOf<String>()
         val allWarnings = mutableListOf<String>()
         for (verb in parsed.adjustVerbs) {
-            val result = applyAdjust(
-                design = current,
-                context = context,
-                command = AdjustCommand(verb = verb, targetCanvas = parsed.adaptCanvas),
-            )
+            val result =
+                applyAdjust(
+                    design = current,
+                    context = context,
+                    command = AdjustCommand(verb = verb, targetCanvas = parsed.adaptCanvas),
+                )
             current = result.design
             allChanges += result.changes.map { "${verb.name.lowercase()}: $it" }
             allWarnings += result.warnings.map { "${verb.name.lowercase()}: $it" }
         }
         val reportAfter = checkerFor(parsed).check(current, context)
-        val stdout = if (parsed.json) {
-            writeJson(
-                jsonObject(
-                    "video" to design.id.json(),
-                    "verbs" to jsonArray(parsed.adjustVerbs.map { it.name.lowercase().json() }),
-                    "changes" to jsonArray(allChanges.map { it.json() }),
-                    "warnings" to jsonArray(allWarnings.map { it.json() }),
-                    "recipe" to renderRecipe(current).json(),
-                    "scoreAfter" to reportAfter.score?.score?.json(),
-                    "exitCodeAfter" to reportAfter.exitCode.json(),
-                ),
-            )
-        } else {
-            buildString {
-                appendLine("adjust ${parsed.adjustVerbs.joinToString(", ") { it.name.lowercase() }} on ${design.id}")
-                if (allChanges.isEmpty()) {
-                    appendLine("changes: none")
-                } else {
-                    appendLine("changes:")
-                    allChanges.forEach { appendLine("  - $it") }
+        val stdout =
+            if (parsed.json) {
+                writeJson(
+                    jsonObject(
+                        "video" to design.id.json(),
+                        "verbs" to jsonArray(parsed.adjustVerbs.map { it.name.lowercase().json() }),
+                        "changes" to jsonArray(allChanges.map { it.json() }),
+                        "warnings" to jsonArray(allWarnings.map { it.json() }),
+                        "recipe" to renderRecipe(current).json(),
+                        "scoreAfter" to reportAfter.score?.score?.json(),
+                        "exitCodeAfter" to reportAfter.exitCode.json(),
+                    ),
+                )
+            } else {
+                buildString {
+                    appendLine("adjust ${parsed.adjustVerbs.joinToString(", ") { it.name.lowercase() }} on ${design.id}")
+                    if (allChanges.isEmpty()) {
+                        appendLine("changes: none")
+                    } else {
+                        appendLine("changes:")
+                        allChanges.forEach { appendLine("  - $it") }
+                    }
+                    if (allWarnings.isNotEmpty()) {
+                        appendLine("warnings:")
+                        allWarnings.forEach { appendLine("  - $it") }
+                    }
+                    reportAfter.score?.let { appendLine("score after: ${it.summaryLine()}") }
+                    appendLine()
+                    append(renderRecipe(current))
                 }
-                if (allWarnings.isNotEmpty()) {
-                    appendLine("warnings:")
-                    allWarnings.forEach { appendLine("  - $it") }
-                }
-                reportAfter.score?.let { appendLine("score after: ${it.summaryLine()}") }
-                appendLine()
-                append(renderRecipe(current))
             }
-        }
         return CliResult(exitCode = 0, stdout = stdout)
     }
 
@@ -355,16 +379,18 @@ public class DesignCheckCommand(
             )
         }
         val tokens = extractTokens(design, report.score)
-        val stdout = when (parsed.tokenFormat) {
-            "css" -> renderTokensCss(tokens)
-            "kotlin" -> renderTokensKotlin(tokens)
-            else -> writeJson(tokensToJson(tokens))
-        }
-        val stderr = if (report.failures.isNotEmpty()) {
-            "warning: design has ${report.failures.size} failing finding(s); tokens extracted anyway"
-        } else {
-            ""
-        }
+        val stdout =
+            when (parsed.tokenFormat) {
+                "css" -> renderTokensCss(tokens)
+                "kotlin" -> renderTokensKotlin(tokens)
+                else -> writeJson(tokensToJson(tokens))
+            }
+        val stderr =
+            if (report.failures.isNotEmpty()) {
+                "warning: design has ${report.failures.size} failing finding(s); tokens extracted anyway"
+            } else {
+                ""
+            }
         return CliResult(exitCode = 0, stdout = stdout, stderr = stderr)
     }
 }

@@ -10,7 +10,9 @@ package com.rotalex.videostudio.core.engine.script
  * insertion, which keeps author intent unambiguous. Nesting depth is capped
  * so pathological input cannot overflow the JVM stack.
  */
-public class ScriptParser(private val maxNesting: Int = 256) {
+public class ScriptParser(
+    private val maxNesting: Int = 256,
+) {
     init {
         require(maxNesting in 16..4096) { "maxNesting out of range: $maxNesting" }
     }
@@ -22,7 +24,10 @@ public class ScriptParser(private val maxNesting: Int = 256) {
     }
 
     /** Parses pre-lexed [tokens] (must end with EOF). */
-    public fun parseTokens(tokens: List<Token>, sourceChars: Int): ScriptProgram {
+    public fun parseTokens(
+        tokens: List<Token>,
+        sourceChars: Int,
+    ): ScriptProgram {
         val cursor = Cursor(tokens)
         val statements = ArrayList<Stmt>()
         while (!cursor.check(TokenKind.EOF)) {
@@ -32,26 +37,38 @@ public class ScriptParser(private val maxNesting: Int = 256) {
         return ScriptProgram(statements, sourceChars, tokens.size)
     }
 
-    private inner class Cursor(private val tokens: List<Token>) {
+    private inner class Cursor(
+        private val tokens: List<Token>,
+    ) {
         private var index = 0
 
         private fun peek(): Token = tokens[minOf(index, tokens.size - 1)]
+
         private fun peekAt(offset: Int): Token = tokens[minOf(index + offset, tokens.size - 1)]
+
         private fun advance(): Token = tokens[minOf(index++, tokens.size - 1)]
+
         fun check(kind: TokenKind): Boolean = peek().kind == kind
 
-        private fun match(kind: TokenKind): Token? =
-            if (check(kind)) advance() else null
+        private fun match(kind: TokenKind): Token? = if (check(kind)) advance() else null
 
-        fun expect(kind: TokenKind, what: String): Token {
+        fun expect(
+            kind: TokenKind,
+            what: String,
+        ): Token {
             if (!check(kind)) fail("expected $what but found '${peek().text}' (${peek().kind})")
             return advance()
         }
 
-        private fun fail(message: String, at: Token = peek()): Nothing =
-            throw ScriptException("parse", at.pos, message)
+        private fun fail(
+            message: String,
+            at: Token = peek(),
+        ): Nothing = throw ScriptException("parse", at.pos, message)
 
-        private fun enter(depth: Int, at: Token) {
+        private fun enter(
+            depth: Int,
+            at: Token,
+        ) {
             if (depth > maxNesting) {
                 throw ScriptException("limit", at.pos, "nesting exceeds $maxNesting levels")
             }
@@ -69,11 +86,12 @@ public class ScriptParser(private val maxNesting: Int = 256) {
                 TokenKind.FUNCTION -> parseFunctionDecl(depth)
                 TokenKind.RETURN -> {
                     advance()
-                    val value = if (check(TokenKind.SEMICOLON) || check(TokenKind.RBRACE)) {
-                        null
-                    } else {
-                        parseExpression(depth + 1)
-                    }
+                    val value =
+                        if (check(TokenKind.SEMICOLON) || check(TokenKind.RBRACE)) {
+                            null
+                        } else {
+                            parseExpression(depth + 1)
+                        }
                     expectSemicolon("after return")
                     Stmt.Return(value, token.pos)
                 }
@@ -100,7 +118,8 @@ public class ScriptParser(private val maxNesting: Int = 256) {
         }
 
         private fun expectSemicolon(where: String) {
-            if (match(TokenKind.SEMICOLON) == null && !check(TokenKind.RBRACE) &&
+            if (match(TokenKind.SEMICOLON) == null &&
+                !check(TokenKind.RBRACE) &&
                 !check(TokenKind.EOF)
             ) {
                 fail("expected ';' $where but found '${peek().text}'")
@@ -117,16 +136,20 @@ public class ScriptParser(private val maxNesting: Int = 256) {
             return Stmt.Block(statements, open.pos)
         }
 
-        private fun parseDeclare(depth: Int, inForInit: Boolean): Stmt.Declare {
+        private fun parseDeclare(
+            depth: Int,
+            inForInit: Boolean,
+        ): Stmt.Declare {
             val keyword = advance()
             val isConst = keyword.kind == TokenKind.CONST
             val name = expectIdentifier("variable name after '${keyword.text}'")
-            val initializer = if (match(TokenKind.ASSIGN) != null) {
-                parseExpression(depth + 1)
-            } else {
-                if (isConst) fail("const '$name' requires an initializer", keyword)
-                null
-            }
+            val initializer =
+                if (match(TokenKind.ASSIGN) != null) {
+                    parseExpression(depth + 1)
+                } else {
+                    if (isConst) fail("const '$name' requires an initializer", keyword)
+                    null
+                }
             if (!inForInit) expectSemicolon("after declaration")
             return Stmt.Declare(name, initializer, isConst, keyword.pos)
         }
@@ -144,14 +167,15 @@ public class ScriptParser(private val maxNesting: Int = 256) {
         private fun parseFor(depth: Int): Stmt.For {
             val keyword = expect(TokenKind.FOR, "'for'")
             expect(TokenKind.LPAREN, "'(' after for")
-            val init: Stmt? = when {
-                check(TokenKind.SEMICOLON) -> null
-                check(TokenKind.LET) || check(TokenKind.CONST) -> parseDeclare(depth + 1, inForInit = true)
-                else -> {
-                    val expr = parseExpression(depth + 1)
-                    Stmt.ExprStmt(expr, expr.pos)
+            val init: Stmt? =
+                when {
+                    check(TokenKind.SEMICOLON) -> null
+                    check(TokenKind.LET) || check(TokenKind.CONST) -> parseDeclare(depth + 1, inForInit = true)
+                    else -> {
+                        val expr = parseExpression(depth + 1)
+                        Stmt.ExprStmt(expr, expr.pos)
+                    }
                 }
-            }
             expect(TokenKind.SEMICOLON, "';' after for initializer")
             val condition = if (check(TokenKind.SEMICOLON)) null else parseExpression(depth + 1)
             expect(TokenKind.SEMICOLON, "';' after for condition")
@@ -230,13 +254,14 @@ public class ScriptParser(private val maxNesting: Int = 256) {
                 -> {
                     advance()
                     requireAssignable(left, token)
-                    val op = when (token.kind) {
-                        TokenKind.PLUS_ASSIGN -> CompoundOp.ADD
-                        TokenKind.MINUS_ASSIGN -> CompoundOp.SUB
-                        TokenKind.STAR_ASSIGN -> CompoundOp.MUL
-                        TokenKind.SLASH_ASSIGN -> CompoundOp.DIV
-                        else -> CompoundOp.MOD
-                    }
+                    val op =
+                        when (token.kind) {
+                            TokenKind.PLUS_ASSIGN -> CompoundOp.ADD
+                            TokenKind.MINUS_ASSIGN -> CompoundOp.SUB
+                            TokenKind.STAR_ASSIGN -> CompoundOp.MUL
+                            TokenKind.SLASH_ASSIGN -> CompoundOp.DIV
+                            else -> CompoundOp.MOD
+                        }
                     val value = parseAssignment(depth + 1)
                     Expr.CompoundAssign(op, left, value, token.pos)
                 }
@@ -244,7 +269,10 @@ public class ScriptParser(private val maxNesting: Int = 256) {
             }
         }
 
-        private fun requireAssignable(target: Expr, at: Token) {
+        private fun requireAssignable(
+            target: Expr,
+            at: Token,
+        ) {
             if (target !is Expr.Ident && target !is Expr.Member && target !is Expr.Index) {
                 fail("invalid assignment target", at)
             }
@@ -284,10 +312,13 @@ public class ScriptParser(private val maxNesting: Int = 256) {
             while (check(TokenKind.EQ) || check(TokenKind.NEQ)) {
                 val op = advance()
                 val right = parseComparison(depth + 1)
-                left = Expr.Binary(
-                    if (op.kind == TokenKind.EQ) BinaryOp.EQ else BinaryOp.NEQ,
-                    left, right, op.pos,
-                )
+                left =
+                    Expr.Binary(
+                        if (op.kind == TokenKind.EQ) BinaryOp.EQ else BinaryOp.NEQ,
+                        left,
+                        right,
+                        op.pos,
+                    )
             }
             return left
         }
@@ -295,13 +326,14 @@ public class ScriptParser(private val maxNesting: Int = 256) {
         private fun parseComparison(depth: Int): Expr {
             var left = parseAdditive(depth + 1)
             while (true) {
-                val opKind = when (peek().kind) {
-                    TokenKind.LT -> BinaryOp.LT
-                    TokenKind.LTE -> BinaryOp.LTE
-                    TokenKind.GT -> BinaryOp.GT
-                    TokenKind.GTE -> BinaryOp.GTE
-                    else -> return left
-                }
+                val opKind =
+                    when (peek().kind) {
+                        TokenKind.LT -> BinaryOp.LT
+                        TokenKind.LTE -> BinaryOp.LTE
+                        TokenKind.GT -> BinaryOp.GT
+                        TokenKind.GTE -> BinaryOp.GTE
+                        else -> return left
+                    }
                 val op = advance()
                 val right = parseAdditive(depth + 1)
                 left = Expr.Binary(opKind, left, right, op.pos)
@@ -313,10 +345,13 @@ public class ScriptParser(private val maxNesting: Int = 256) {
             while (check(TokenKind.PLUS) || check(TokenKind.MINUS)) {
                 val op = advance()
                 val right = parseMultiplicative(depth + 1)
-                left = Expr.Binary(
-                    if (op.kind == TokenKind.PLUS) BinaryOp.ADD else BinaryOp.SUB,
-                    left, right, op.pos,
-                )
+                left =
+                    Expr.Binary(
+                        if (op.kind == TokenKind.PLUS) BinaryOp.ADD else BinaryOp.SUB,
+                        left,
+                        right,
+                        op.pos,
+                    )
             }
             return left
         }
@@ -324,12 +359,13 @@ public class ScriptParser(private val maxNesting: Int = 256) {
         private fun parseMultiplicative(depth: Int): Expr {
             var left = parseUnary(depth + 1)
             while (true) {
-                val opKind = when (peek().kind) {
-                    TokenKind.STAR -> BinaryOp.MUL
-                    TokenKind.SLASH -> BinaryOp.DIV
-                    TokenKind.PERCENT -> BinaryOp.MOD
-                    else -> return left
-                }
+                val opKind =
+                    when (peek().kind) {
+                        TokenKind.STAR -> BinaryOp.MUL
+                        TokenKind.SLASH -> BinaryOp.DIV
+                        TokenKind.PERCENT -> BinaryOp.MOD
+                        else -> return left
+                    }
                 val op = advance()
                 val right = parseUnary(depth + 1)
                 left = Expr.Binary(opKind, left, right, op.pos)
@@ -370,42 +406,43 @@ public class ScriptParser(private val maxNesting: Int = 256) {
             var expr = parsePrimary(depth + 1)
             while (true) {
                 val token = peek()
-                expr = when (token.kind) {
-                    TokenKind.LPAREN -> {
-                        advance()
-                        val args = ArrayList<Expr>()
-                        if (!check(TokenKind.RPAREN)) {
-                            while (true) {
-                                args.add(parseAssignment(depth + 1))
-                                if (match(TokenKind.COMMA) == null) break
+                expr =
+                    when (token.kind) {
+                        TokenKind.LPAREN -> {
+                            advance()
+                            val args = ArrayList<Expr>()
+                            if (!check(TokenKind.RPAREN)) {
+                                while (true) {
+                                    args.add(parseAssignment(depth + 1))
+                                    if (match(TokenKind.COMMA) == null) break
+                                }
                             }
+                            expect(TokenKind.RPAREN, "')' after arguments")
+                            Expr.Call(expr, args, token.pos)
                         }
-                        expect(TokenKind.RPAREN, "')' after arguments")
-                        Expr.Call(expr, args, token.pos)
+                        TokenKind.DOT -> {
+                            advance()
+                            val name = expectIdentifier("member name after '.'")
+                            Expr.Member(expr, name, token.pos)
+                        }
+                        TokenKind.LBRACKET -> {
+                            advance()
+                            val index = parseExpression(depth + 1)
+                            expect(TokenKind.RBRACKET, "']' after index")
+                            Expr.Index(expr, index, token.pos)
+                        }
+                        TokenKind.INC, TokenKind.DEC -> {
+                            advance()
+                            requireAssignable(expr, token)
+                            Expr.IncDec(
+                                expr,
+                                if (token.kind == TokenKind.INC) 1.0 else -1.0,
+                                prefix = false,
+                                token.pos,
+                            )
+                        }
+                        else -> return expr
                     }
-                    TokenKind.DOT -> {
-                        advance()
-                        val name = expectIdentifier("member name after '.'")
-                        Expr.Member(expr, name, token.pos)
-                    }
-                    TokenKind.LBRACKET -> {
-                        advance()
-                        val index = parseExpression(depth + 1)
-                        expect(TokenKind.RBRACKET, "']' after index")
-                        Expr.Index(expr, index, token.pos)
-                    }
-                    TokenKind.INC, TokenKind.DEC -> {
-                        advance()
-                        requireAssignable(expr, token)
-                        Expr.IncDec(
-                            expr,
-                            if (token.kind == TokenKind.INC) 1.0 else -1.0,
-                            prefix = false,
-                            token.pos,
-                        )
-                    }
-                    else -> return expr
-                }
             }
         }
 
@@ -449,17 +486,18 @@ public class ScriptParser(private val maxNesting: Int = 256) {
                     if (!check(TokenKind.RBRACE)) {
                         while (true) {
                             val keyToken = peek()
-                            val key = when (keyToken.kind) {
-                                TokenKind.IDENT -> {
-                                    advance()
-                                    keyToken.text
+                            val key =
+                                when (keyToken.kind) {
+                                    TokenKind.IDENT -> {
+                                        advance()
+                                        keyToken.text
+                                    }
+                                    TokenKind.STRING -> {
+                                        advance()
+                                        keyToken.string ?: keyToken.text
+                                    }
+                                    else -> fail("expected object key but found '${keyToken.text}'")
                                 }
-                                TokenKind.STRING -> {
-                                    advance()
-                                    keyToken.string ?: keyToken.text
-                                }
-                                else -> fail("expected object key but found '${keyToken.text}'")
-                            }
                             expect(TokenKind.COLON, "':' after object key")
                             val value = parseAssignment(depth + 1)
                             entries.add(key to value)
@@ -474,7 +512,10 @@ public class ScriptParser(private val maxNesting: Int = 256) {
             }
         }
 
-        private fun parseParenthesizedOrArrow(open: Token, depth: Int): Expr {
+        private fun parseParenthesizedOrArrow(
+            open: Token,
+            depth: Int,
+        ): Expr {
             // Look ahead for "(a, b) =>" without committing.
             val saved = index
             val params = ArrayList<String>()
@@ -504,8 +545,12 @@ public class ScriptParser(private val maxNesting: Int = 256) {
             return expr
         }
 
-        private fun parseArrowBody(params: List<String>, at: Token, depth: Int): Expr {
-            return if (check(TokenKind.LBRACE)) {
+        private fun parseArrowBody(
+            params: List<String>,
+            at: Token,
+            depth: Int,
+        ): Expr =
+            if (check(TokenKind.LBRACE)) {
                 val body = parseFunctionBody(depth)
                 Expr.FunctionExpr(params, body, at.pos)
             } else {
@@ -516,6 +561,5 @@ public class ScriptParser(private val maxNesting: Int = 256) {
                     at.pos,
                 )
             }
-        }
     }
 }

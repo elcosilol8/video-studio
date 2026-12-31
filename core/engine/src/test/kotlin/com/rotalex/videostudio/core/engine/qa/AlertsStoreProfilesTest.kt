@@ -12,8 +12,11 @@ class AlertsStoreProfilesTest {
         val engine = AlertEngine()
         engine.addRule(
             AlertRule(
-                id = "queue-stuck", metric = "queue_depth", threshold = 50.0,
-                forMs = 60_000, hysteresis = 10.0,
+                id = "queue-stuck",
+                metric = "queue_depth",
+                threshold = 50.0,
+                forMs = 60_000,
+                hysteresis = 10.0,
             ),
         )
         val pending = engine.evaluate("queue-stuck", 80.0, nowEpochMs = 0)
@@ -44,7 +47,9 @@ class AlertsStoreProfilesTest {
         val engine = AlertEngine()
         engine.addRule(
             AlertRule(
-                "disk", "disk_free_pct", 10.0,
+                "disk",
+                "disk_free_pct",
+                10.0,
                 comparison = AlertRule.Comparison.LESS_THAN,
                 severity = Severity.MEDIUM,
                 cooldownMs = 60_000,
@@ -65,10 +70,11 @@ class AlertsStoreProfilesTest {
     @Test
     fun silenceWindowSuppressesNonCritical() {
         // 03:00 UTC with ART offset -180 => 00:00 local, inside 23:00-07:00.
-        val engine = AlertEngine(
-            silenceWindows = listOf(SilenceWindow(23 * 60, 7 * 60)),
-            utcOffsetMinutes = -180,
-        )
+        val engine =
+            AlertEngine(
+                silenceWindows = listOf(SilenceWindow(23 * 60, 7 * 60)),
+                utcOffsetMinutes = -180,
+            )
         engine.addRule(AlertRule("warn-rule", "m", 10.0, severity = Severity.MEDIUM))
         engine.addRule(AlertRule("crit-rule", "m2", 10.0, severity = Severity.CRITICAL))
         val threeAmUtc = 3L * 3600 * 1000
@@ -167,17 +173,20 @@ class AlertsStoreProfilesTest {
 
     @Test
     fun logQueryFiltersAndAggregates() {
-        val records = listOf(
-            LogRecord(1000, LogLevel.INFO, "render.chunk", "done", mapOf("preset" to logText("neon"))),
-            LogRecord(2000, LogLevel.ERROR, "render.encode", "failed", errorType = "IOException"),
-            LogRecord(3000, LogLevel.ERROR, "render.encode", "failed again", errorType = "IOException"),
-            LogRecord(4000, LogLevel.WARN, "publish", "slow"),
-        )
+        val records =
+            listOf(
+                LogRecord(1000, LogLevel.INFO, "render.chunk", "done", mapOf("preset" to logText("neon"))),
+                LogRecord(2000, LogLevel.ERROR, "render.encode", "failed", errorType = "IOException"),
+                LogRecord(3000, LogLevel.ERROR, "render.encode", "failed again", errorType = "IOException"),
+                LogRecord(4000, LogLevel.WARN, "publish", "slow"),
+            )
         val errors = LogQuery.filter(records, LogQuery.Filter(minLevel = LogLevel.ERROR))
         assertEquals(2, errors.size)
-        val byPreset = LogQuery.filter(
-            records, LogQuery.Filter(fieldEquals = mapOf("preset" to "neon")),
-        )
+        val byPreset =
+            LogQuery.filter(
+                records,
+                LogQuery.Filter(fieldEquals = mapOf("preset" to "neon")),
+            )
         assertEquals(1, byPreset.size)
         val parsed = LogQuery.parseQuery("level>=WARN logger:render msg~fail")
         assertEquals(LogLevel.WARN, parsed.minLevel)
@@ -191,15 +200,20 @@ class AlertsStoreProfilesTest {
 
     @Test
     fun retentionPolicyEvictsOldestFirst() {
-        val policy = RetentionPolicy(
-            maxTotalBytes = 1000, maxAgeMs = 10_000, maxFiles = 3, maxFileBytes = 400,
-        )
-        val files = listOf(
-            RetentionPolicy.StoredFile("old.log", 300, modifiedEpochMs = 0),
-            RetentionPolicy.StoredFile("mid.log", 300, modifiedEpochMs = 5000),
-            RetentionPolicy.StoredFile("new.log", 300, modifiedEpochMs = 9000),
-            RetentionPolicy.StoredFile("active.log", 300, modifiedEpochMs = 10_000, isActive = true),
-        )
+        val policy =
+            RetentionPolicy(
+                maxTotalBytes = 1000,
+                maxAgeMs = 10_000,
+                maxFiles = 3,
+                maxFileBytes = 400,
+            )
+        val files =
+            listOf(
+                RetentionPolicy.StoredFile("old.log", 300, modifiedEpochMs = 0),
+                RetentionPolicy.StoredFile("mid.log", 300, modifiedEpochMs = 5000),
+                RetentionPolicy.StoredFile("new.log", 300, modifiedEpochMs = 9000),
+                RetentionPolicy.StoredFile("active.log", 300, modifiedEpochMs = 10_000, isActive = true),
+            )
         val evictions = policy.evictions(files, nowEpochMs = 10_000)
         assertTrue("old.log" in evictions, evictions.toString())
         assertFalse("active.log" in evictions)
@@ -240,27 +254,38 @@ class AlertsStoreProfilesTest {
 
     @Test
     fun renderGateAndPublishDecision() {
-        val media = MediaInfo(
-            container = "mp4", width = 1080, height = 1920,
-            fpsNumerator = 30, fpsDenominator = 1, durationMs = 45_000,
-            videoCodec = "h264", audioCodec = "aac",
-            videoBitrateKbps = 8000.0, audioBitrateKbps = 128.0,
-            audioSampleRateHz = 48_000, audioChannels = 2,
-            keyframeIntervalFrames = 30, fileSizeBytes = 40_000_000,
-        )
-        val frames = (0 until 5).map { i ->
-            ArgbFrame.of(64, 64) { x, y ->
-                ArgbFrame.packArgb(255, (x * 4 + i * 10) % 256, y * 4, 128)
+        val media =
+            MediaInfo(
+                container = "mp4",
+                width = 1080,
+                height = 1920,
+                fpsNumerator = 30,
+                fpsDenominator = 1,
+                durationMs = 45_000,
+                videoCodec = "h264",
+                audioCodec = "aac",
+                videoBitrateKbps = 8000.0,
+                audioBitrateKbps = 128.0,
+                audioSampleRateHz = 48_000,
+                audioChannels = 2,
+                keyframeIntervalFrames = 30,
+                fileSizeBytes = 40_000_000,
+            )
+        val frames =
+            (0 until 5).map { i ->
+                ArgbFrame.of(64, 64) { x, y ->
+                    ArgbFrame.packArgb(255, (x * 4 + i * 10) % 256, y * 4, 128)
+                }
             }
-        }
-        val artifact = RenderArtifact(
-            id = "reel-1",
-            media = media,
-            frames = frames,
-            audio = PcmAudio.sine(48_000, 3000, 1000.0, amplitude = 0.19, channels = 2),
-            captions = listOf(CaptionCue(0, 0, 2000, listOf("Hola"))),
-            renderTimeMsSamples = DoubleArray(20) { 10.0 },
-        )
+        val artifact =
+            RenderArtifact(
+                id = "reel-1",
+                media = media,
+                frames = frames,
+                audio = PcmAudio.sine(48_000, 3000, 1000.0, amplitude = 0.19, channels = 2),
+                captions = listOf(CaptionCue(0, 0, 2000, listOf("Hola"))),
+                renderTimeMsSamples = DoubleArray(20) { 10.0 },
+            )
         val report = RenderGate.evaluate(artifact)
         val decision = RenderGate.publishDecision(report, acceptSkipped = true)
         assertTrue(
@@ -274,17 +299,21 @@ class AlertsStoreProfilesTest {
 
     @Test
     fun presetAcceptanceMatrix() {
-        fun probe(id: String, moving: Boolean): PresetProbe {
-            val frames = (0 until 3).map { i ->
-                ArgbFrame.of(32, 32) { x, y ->
-                    ArgbFrame.packArgb(
-                        255,
-                        (x * 8 + if (moving) i * 40 else 0) % 256,
-                        y * 8,
-                        100,
-                    )
+        fun probe(
+            id: String,
+            moving: Boolean,
+        ): PresetProbe {
+            val frames =
+                (0 until 3).map { i ->
+                    ArgbFrame.of(32, 32) { x, y ->
+                        ArgbFrame.packArgb(
+                            255,
+                            (x * 8 + if (moving) i * 40 else 0) % 256,
+                            y * 8,
+                            100,
+                        )
+                    }
                 }
-            }
             return PresetProbe(id, frames, renderHashes = listOf(42L, 42L, 42L))
         }
         val good = PresetAcceptance.evaluateProbe(probe("neon", moving = true))
@@ -303,9 +332,10 @@ class AlertsStoreProfilesTest {
         val docsOnly = selector.select(listOf("docs/numero-97.md"))
         assertTrue(docsOnly.tags.isEmpty())
         assertFalse(docsOnly.runAll)
-        val motion = selector.select(
-            listOf("core/engine/src/main/kotlin/com/rotalex/videostudio/core/engine/motion2/X.kt"),
-        )
+        val motion =
+            selector.select(
+                listOf("core/engine/src/main/kotlin/com/rotalex/videostudio/core/engine/motion2/X.kt"),
+            )
         assertEquals(setOf("visual", "fast"), motion.tags)
         val unknown = selector.select(listOf("somewhere/else/Thing.kt"))
         assertTrue(unknown.runAll)

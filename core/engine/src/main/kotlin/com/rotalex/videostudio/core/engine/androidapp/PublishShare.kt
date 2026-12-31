@@ -96,11 +96,12 @@ public fun validatePublishDraft(
     if (draft.caption.isBlank() && draft.hashtags.isEmpty()) {
         warnings += "Publishing without a caption"
     }
-    val duplicateTags = draft.hashtags
-        .map { it.trimStart('#').lowercase() }
-        .groupBy { it }
-        .filterValues { it.size > 1 }
-        .keys
+    val duplicateTags =
+        draft.hashtags
+            .map { it.trimStart('#').lowercase() }
+            .groupBy { it }
+            .filterValues { it.size > 1 }
+            .keys
     if (duplicateTags.isNotEmpty()) {
         warnings += "Duplicate hashtags: ${duplicateTags.joinToString(", ")}"
     }
@@ -108,21 +109,25 @@ public fun validatePublishDraft(
 }
 
 /** Extracts hashtags from caption text (unicode-aware enough for captions). */
-public fun extractHashtags(caption: String): List<String> =
-    Regex("#([\\p{L}\\p{N}_]+)").findAll(caption).map { it.groupValues[1] }.toList()
+public fun extractHashtags(caption: String): List<String> = Regex("#([\\p{L}\\p{N}_]+)").findAll(caption).map { it.groupValues[1] }.toList()
 
-public fun extractMentions(caption: String): List<String> =
-    Regex("@([A-Za-z0-9._]+)").findAll(caption).map { it.groupValues[1] }.toList()
+public fun extractMentions(caption: String): List<String> = Regex("@([A-Za-z0-9._]+)").findAll(caption).map { it.groupValues[1] }.toList()
 
 /** Normalises a hashtag: strips #, spaces and punctuation, keeps unicode. */
 public fun normaliseHashtag(raw: String): String? {
-    val cleaned = raw.trim().trimStart('#')
-        .filter { it.isLetterOrDigit() || it == '_' }
+    val cleaned =
+        raw
+            .trim()
+            .trimStart('#')
+            .filter { it.isLetterOrDigit() || it == '_' }
     return cleaned.takeIf { it.isNotEmpty() && it.length <= 100 }
 }
 
 /** Truncates a caption to a platform limit without splitting a hashtag. */
-public fun truncateCaption(caption: String, limit: Int): String {
+public fun truncateCaption(
+    caption: String,
+    limit: Int,
+): String {
     if (caption.length <= limit) return caption
     if (limit <= 1) return caption.take(limit)
     val cut = caption.take(limit - 1)
@@ -133,7 +138,13 @@ public fun truncateCaption(caption: String, limit: Int): String {
 
 /** Share-sheet targets and the intent payload description. */
 public enum class ShareTarget {
-    SYSTEM_SHARE, SAVE_TO_DEVICE, COPY_LINK, INSTAGRAM, TIKTOK, WHATSAPP, EMAIL,
+    SYSTEM_SHARE,
+    SAVE_TO_DEVICE,
+    COPY_LINK,
+    INSTAGRAM,
+    TIKTOK,
+    WHATSAPP,
+    EMAIL,
 }
 
 public data class SharePayload(
@@ -160,29 +171,34 @@ public data class SharePayload(
     }
 
     /** Android intent description as data for the shell to build. */
-    public fun intentSpec(target: ShareTarget): Map<String, String> = when (target) {
-        ShareTarget.SYSTEM_SHARE -> mapOf(
-            "action" to "android.intent.action.SEND",
-            "type" to mimeType,
-            "extra_stream" to (fileUri ?: ""),
-            "extra_subject" to title,
-        )
-        ShareTarget.COPY_LINK -> mapOf(
-            "action" to "clipboard",
-            "text" to (linkUrl ?: ""),
-        )
-        ShareTarget.SAVE_TO_DEVICE -> mapOf(
-            "action" to "mediastore_insert",
-            "source" to (fileUri ?: ""),
-            "display_name" to sanitiseFileName("$title.mp4"),
-        )
-        else -> mapOf(
-            "action" to "android.intent.action.SEND",
-            "type" to mimeType,
-            "extra_stream" to (fileUri ?: ""),
-            "target" to target.name,
-        )
-    }
+    public fun intentSpec(target: ShareTarget): Map<String, String> =
+        when (target) {
+            ShareTarget.SYSTEM_SHARE ->
+                mapOf(
+                    "action" to "android.intent.action.SEND",
+                    "type" to mimeType,
+                    "extra_stream" to (fileUri ?: ""),
+                    "extra_subject" to title,
+                )
+            ShareTarget.COPY_LINK ->
+                mapOf(
+                    "action" to "clipboard",
+                    "text" to (linkUrl ?: ""),
+                )
+            ShareTarget.SAVE_TO_DEVICE ->
+                mapOf(
+                    "action" to "mediastore_insert",
+                    "source" to (fileUri ?: ""),
+                    "display_name" to sanitiseFileName("$title.mp4"),
+                )
+            else ->
+                mapOf(
+                    "action" to "android.intent.action.SEND",
+                    "type" to mimeType,
+                    "extra_stream" to (fileUri ?: ""),
+                    "target" to target.name,
+                )
+        }
 }
 
 /** Scheduled-post queue shown in the publishing tab. */
@@ -198,15 +214,17 @@ public enum class ScheduledPostState { SCHEDULED, PUBLISHING, PUBLISHED, FAILED,
 public fun dueScheduledPosts(
     posts: List<ScheduledPost>,
     nowMs: EpochMs,
-): List<ScheduledPost> = posts
-    .filter { it.state == ScheduledPostState.SCHEDULED }
-    .filter { (it.draft.scheduledAtMs ?: Long.MAX_VALUE) <= nowMs }
-    .sortedBy { it.draft.scheduledAtMs }
+): List<ScheduledPost> =
+    posts
+        .filter { it.state == ScheduledPostState.SCHEDULED }
+        .filter { (it.draft.scheduledAtMs ?: Long.MAX_VALUE) <= nowMs }
+        .sortedBy { it.draft.scheduledAtMs }
 
 public fun nextScheduledPost(
     posts: List<ScheduledPost>,
     nowMs: EpochMs,
-): ScheduledPost? = posts
-    .filter { it.state == ScheduledPostState.SCHEDULED }
-    .filter { (it.draft.scheduledAtMs ?: 0) > nowMs }
-    .minByOrNull { it.draft.scheduledAtMs ?: Long.MAX_VALUE }
+): ScheduledPost? =
+    posts
+        .filter { it.state == ScheduledPostState.SCHEDULED }
+        .filter { (it.draft.scheduledAtMs ?: 0) > nowMs }
+        .minByOrNull { it.draft.scheduledAtMs ?: Long.MAX_VALUE }

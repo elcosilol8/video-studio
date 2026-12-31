@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class SessionTest {
-
     @Test
     fun `token validity with clock skew`() {
         val tokens = Fixtures.tokens(accessLifetimeMs = 60_000)
@@ -27,15 +26,17 @@ class SessionTest {
 
     @Test
     fun `sign in flow emits navigate home and schedules refresh`() {
-        var transition = reduceSession(
-            SessionState.SignedOut,
-            SessionEvent.SignInStarted(Fixtures.NOW),
-        )
+        var transition =
+            reduceSession(
+                SessionState.SignedOut,
+                SessionEvent.SignInStarted(Fixtures.NOW),
+            )
         assertTrue(transition.state is SessionState.SigningIn)
-        transition = reduceSession(
-            transition.state,
-            SessionEvent.SignInSucceeded(Fixtures.account(), Fixtures.tokens(), Fixtures.NOW),
-        )
+        transition =
+            reduceSession(
+                transition.state,
+                SessionEvent.SignInSucceeded(Fixtures.account(), Fixtures.tokens(), Fixtures.NOW),
+            )
         assertTrue(transition.state is SessionState.SignedIn)
         assertTrue(transition.effects.contains(SessionEffect.NavigateHome))
         assertTrue(transition.effects.any { it is SessionEffect.ScheduleRefreshAt })
@@ -44,24 +45,27 @@ class SessionTest {
     @Test
     fun `refresh failure offline goes to grace, unauthorized expires`() {
         val signedIn = Fixtures.signedInState()
-        val refreshing = reduceSession(
-            signedIn,
-            SessionEvent.AccessTokenExpiring(Fixtures.NOW),
-        ).state
+        val refreshing =
+            reduceSession(
+                signedIn,
+                SessionEvent.AccessTokenExpiring(Fixtures.NOW),
+            ).state
         assertTrue(refreshing is SessionState.Refreshing)
 
-        val offline = reduceSession(
-            refreshing,
-            SessionEvent.RefreshFailed(AppError.Offline(queued = false), Fixtures.NOW),
-        )
+        val offline =
+            reduceSession(
+                refreshing,
+                SessionEvent.RefreshFailed(AppError.Offline(queued = false), Fixtures.NOW),
+            )
         assertTrue(offline.state is SessionState.OfflineGrace)
         assertTrue(offline.state.canShowAccountData)
         assertTrue(offline.state.canQueueMutations)
 
-        val expired = reduceSession(
-            refreshing,
-            SessionEvent.RefreshFailed(AppError.Unauthorized("revoked"), Fixtures.NOW),
-        )
+        val expired =
+            reduceSession(
+                refreshing,
+                SessionEvent.RefreshFailed(AppError.Unauthorized("revoked"), Fixtures.NOW),
+            )
         assertTrue(expired.state is SessionState.Expired)
         assertTrue(expired.effects.contains(SessionEffect.NavigateToSignIn))
         assertFalse(expired.state.canShowAccountData)
@@ -69,9 +73,12 @@ class SessionTest {
 
     @Test
     fun `coming back online triggers refresh from grace`() {
-        val grace = SessionState.OfflineGrace(
-            Fixtures.account(), Fixtures.tokens(), Fixtures.NOW,
-        )
+        val grace =
+            SessionState.OfflineGrace(
+                Fixtures.account(),
+                Fixtures.tokens(),
+                Fixtures.NOW,
+            )
         val transition = reduceSession(grace, SessionEvent.CameOnline(Fixtures.NOW + 1_000))
         assertTrue(transition.state is SessionState.Refreshing)
         assertTrue(transition.effects.contains(SessionEffect.StartTokenRefresh))
@@ -79,10 +86,11 @@ class SessionTest {
 
     @Test
     fun `sign out clears data and cancels work`() {
-        val transition = reduceSession(
-            Fixtures.signedInState(),
-            SessionEvent.SignedOutByUser,
-        )
+        val transition =
+            reduceSession(
+                Fixtures.signedInState(),
+                SessionEvent.SignedOutByUser,
+            )
         assertEquals(SessionState.SignedOut, transition.state)
         assertTrue(transition.effects.contains(SessionEffect.ClearLocalAccountData))
         assertTrue(transition.effects.contains(SessionEffect.CancelAccountWork))
@@ -90,10 +98,11 @@ class SessionTest {
 
     @Test
     fun `illegal transitions are ignored`() {
-        val transition = reduceSession(
-            SessionState.SignedOut,
-            SessionEvent.RefreshSucceeded(Fixtures.tokens(), Fixtures.NOW),
-        )
+        val transition =
+            reduceSession(
+                SessionState.SignedOut,
+                SessionEvent.RefreshSucceeded(Fixtures.tokens(), Fixtures.NOW),
+            )
         assertEquals(SessionState.SignedOut, transition.state)
     }
 
@@ -113,14 +122,15 @@ class SessionTest {
 
     @Test
     fun `quota checks and near limit warnings`() {
-        val quota = QuotaSnapshot(
-            plan = PlanTier.FREE,
-            projectCount = 3,
-            renderMinutesUsed = 28,
-            storageUsedBytes = 1 * Bytes.GB,
-            memberCount = 1,
-            periodEndsAtMs = Fixtures.NOW,
-        )
+        val quota =
+            QuotaSnapshot(
+                plan = PlanTier.FREE,
+                projectCount = 3,
+                renderMinutesUsed = 28,
+                storageUsedBytes = 1 * Bytes.GB,
+                memberCount = 1,
+                periodEndsAtMs = Fixtures.NOW,
+            )
         assertTrue(quota.canCreateProject().isErr)
         assertTrue(quota.canRender(estimatedMinutes = 1, heightPx = 720).isOk)
         assertTrue(quota.canRender(estimatedMinutes = 10, heightPx = 720).isErr)
@@ -131,15 +141,21 @@ class SessionTest {
 
     @Test
     fun `gate combines role plan and session`() {
-        val viewer = SessionState.SignedIn(
-            Fixtures.account(role = AccountRole.VIEWER), Fixtures.tokens(), Fixtures.NOW,
-        )
+        val viewer =
+            SessionState.SignedIn(
+                Fixtures.account(role = AccountRole.VIEWER),
+                Fixtures.tokens(),
+                Fixtures.NOW,
+            )
         assertTrue(gate(viewer, GatedAction.EDIT_PROJECT, null) is GateDecision.Denied)
         assertTrue(gate(viewer, GatedAction.CREATE_PROJECT, null) is GateDecision.Denied)
 
-        val freeOwner = SessionState.SignedIn(
-            Fixtures.account(plan = PlanTier.FREE), Fixtures.tokens(), Fixtures.NOW,
-        )
+        val freeOwner =
+            SessionState.SignedIn(
+                Fixtures.account(plan = PlanTier.FREE),
+                Fixtures.tokens(),
+                Fixtures.NOW,
+            )
         val watermark = gate(freeOwner, GatedAction.REMOVE_WATERMARK, null)
         assertTrue(watermark is GateDecision.Denied)
         assertTrue((watermark as GateDecision.Denied).upgradeHint)
@@ -163,12 +179,12 @@ class SessionTest {
 }
 
 class AppStoreTest {
-
-    private fun initialState(): AppState = AppState(
-        nav = Fixtures.navSignedIn(),
-        session = Fixtures.signedInState(),
-        onboardingDone = true,
-    )
+    private fun initialState(): AppState =
+        AppState(
+            nav = Fixtures.navSignedIn(),
+            session = Fixtures.signedInState(),
+            onboardingDone = true,
+        )
 
     @Test
     fun `store dispatch collects effects and notifies listeners`() {
@@ -206,11 +222,16 @@ class AppStoreTest {
         )
         store.dispatch(
             AppIntent.ConnectivityChanged(
-                ConnectivityState.Offline(Fixtures.NOW), Fixtures.NOW,
+                ConnectivityState.Offline(Fixtures.NOW),
+                Fixtures.NOW,
             ),
         )
         assertTrue(store.state.banners.any { it.kind == BannerKind.OFFLINE })
-        assertFalse(store.state.banners.first { it.kind == BannerKind.OFFLINE }.dismissible)
+        assertFalse(
+            store.state.banners
+                .first { it.kind == BannerKind.OFFLINE }
+                .dismissible,
+        )
         store.drainEffects()
         store.dispatch(
             AppIntent.ConnectivityChanged(
@@ -238,10 +259,11 @@ class AppStoreTest {
 
     @Test
     fun `sign in intent resumes pending navigation`() {
-        val initial = AppState(
-            nav = NavState.initial(signedIn = false, onboardingDone = true),
-            onboardingDone = true,
-        )
+        val initial =
+            AppState(
+                nav = NavState.initial(signedIn = false, onboardingDone = true),
+                onboardingDone = true,
+            )
         val store = createAppStore(initial, nowMs = { Fixtures.NOW })
         store.dispatch(
             AppIntent.Navigate(Destination.ProjectDetail(Fixtures.projectId)),
@@ -250,7 +272,9 @@ class AppStoreTest {
         store.dispatch(
             AppIntent.SessionChanged(
                 SessionEvent.SignInSucceeded(
-                    Fixtures.account(), Fixtures.tokens(), Fixtures.NOW,
+                    Fixtures.account(),
+                    Fixtures.tokens(),
+                    Fixtures.NOW,
                 ),
             ),
         )
@@ -283,7 +307,6 @@ class AppStoreTest {
 }
 
 class ConnectivityTest {
-
     private val wifi = ConnectivityState.Online(Transport.WIFI, metered = false)
     private val cellular = ConnectivityState.Online(Transport.CELLULAR, metered = true)
     private val prefs = NetworkPreferences()
@@ -320,18 +343,24 @@ class ConnectivityTest {
     fun `offline captive and roaming defer work`() {
         assertTrue(
             networkDecision(
-                ConnectivityState.Offline(), prefs, NetworkWorkKind.API_CALL,
+                ConnectivityState.Offline(),
+                prefs,
+                NetworkWorkKind.API_CALL,
             ) is NetworkDecision.Deferred,
         )
         assertTrue(
             networkDecision(
                 ConnectivityState.CaptivePortal(Transport.WIFI),
-                prefs, NetworkWorkKind.API_CALL,
+                prefs,
+                NetworkWorkKind.API_CALL,
             ) is NetworkDecision.Deferred,
         )
-        val roaming = ConnectivityState.Online(
-            Transport.CELLULAR, metered = true, roaming = true,
-        )
+        val roaming =
+            ConnectivityState.Online(
+                Transport.CELLULAR,
+                metered = true,
+                roaming = true,
+            )
         assertTrue(
             networkDecision(roaming, prefs, NetworkWorkKind.SYNC_PUSH)
                 is NetworkDecision.Deferred,
@@ -369,9 +398,13 @@ class ConnectivityTest {
                 ConnectivityState.Online(Transport.WIFI, false, downstreamKbps = 50_000),
             ),
         )
-        val fast = ConnectivityState.Online(
-            Transport.WIFI, false, downstreamKbps = 80_000, upstreamKbps = 40_000,
-        )
+        val fast =
+            ConnectivityState.Online(
+                Transport.WIFI,
+                false,
+                downstreamKbps = 80_000,
+                upstreamKbps = 40_000,
+            )
         val estimate = estimateTransferMs(fast, 8 * Bytes.MB, upload = false)
         assertTrue(estimate != null && estimate in 900..1_100)
         assertEquals(null, estimateTransferMs(wifi, 1_000, upload = false))
@@ -408,13 +441,14 @@ class ConnectivityTest {
     fun `retry after header combines with local backoff`() {
         assertEquals(30_000, retryAfterMs("30", Fixtures.NOW))
         assertEquals(null, retryAfterMs("garbage", Fixtures.NOW))
-        val delay = effectiveRetryDelayMs(
-            attempt = 1,
-            policy = BackoffPolicy(baseMs = 1_000, jitterFraction = 0.0),
-            rng = SeededRng(1),
-            retryAfterHeader = "30",
-            nowMs = Fixtures.NOW,
-        )
+        val delay =
+            effectiveRetryDelayMs(
+                attempt = 1,
+                policy = BackoffPolicy(baseMs = 1_000, jitterFraction = 0.0),
+                rng = SeededRng(1),
+                retryAfterHeader = "30",
+                nowMs = Fixtures.NOW,
+            )
         assertEquals(30_000, delay)
     }
 }

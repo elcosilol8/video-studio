@@ -58,24 +58,26 @@ object QueueScheduler {
         for (job in ordered) {
             val platform = job.target.platform
             val account = job.target.accountId
-            val reason = when {
-                runningTotal >= capacity.maxConcurrent -> "worker capacity reached"
-                (runningByPlatform[platform] ?: 0) >= capacity.platformLimit(platform) ->
-                    "platform concurrency limit for ${platform.id}"
-                (runningByAccount[account] ?: 0) >= capacity.perAccountConcurrent ->
-                    "account concurrency limit for $account"
-                quotas[platform]?.let { quota ->
-                    val rolled = if (quota.dayKey != dayKey) {
-                        quota.copy(usedToday = 0, dayKey = dayKey)
-                    } else {
-                        quota
-                    }
-                    rolled.exhausted
-                } == true -> "daily quota exhausted for ${platform.id}"
-                buckets[platform]?.let { it.availableTokens(nowEpochSecond) < 1.0 } == true ->
-                    "rate limit for ${platform.id}"
-                else -> null
-            }
+            val reason =
+                when {
+                    runningTotal >= capacity.maxConcurrent -> "worker capacity reached"
+                    (runningByPlatform[platform] ?: 0) >= capacity.platformLimit(platform) ->
+                        "platform concurrency limit for ${platform.id}"
+                    (runningByAccount[account] ?: 0) >= capacity.perAccountConcurrent ->
+                        "account concurrency limit for $account"
+                    quotas[platform]?.let { quota ->
+                        val rolled =
+                            if (quota.dayKey != dayKey) {
+                                quota.copy(usedToday = 0, dayKey = dayKey)
+                            } else {
+                                quota
+                            }
+                        rolled.exhausted
+                    } == true -> "daily quota exhausted for ${platform.id}"
+                    buckets[platform]?.let { it.availableTokens(nowEpochSecond) < 1.0 } == true ->
+                        "rate limit for ${platform.id}"
+                    else -> null
+                }
             if (reason != null) {
                 deferred += DeferredJob(job, reason)
                 continue
@@ -94,25 +96,36 @@ object QueueScheduler {
         return SelectionResult(selected, deferred)
     }
 
-    fun isDue(job: PublishJob, nowEpochSecond: Long): Boolean {
-        val runnableState = job.state in setOf(
-            JobState.APPROVED, JobState.SCHEDULED, JobState.FAILED_RETRYABLE,
-        )
+    fun isDue(
+        job: PublishJob,
+        nowEpochSecond: Long,
+    ): Boolean {
+        val runnableState =
+            job.state in
+                setOf(
+                    JobState.APPROVED,
+                    JobState.SCHEDULED,
+                    JobState.FAILED_RETRYABLE,
+                )
         if (!runnableState) return false
         if (job.scheduledEpochSecond > nowEpochSecond) return false
         val nextAttempt = job.nextAttemptEpochSecond
         return nextAttempt == null || nextAttempt <= nowEpochSecond
     }
 
-    private fun notDueReason(job: PublishJob, nowEpochSecond: Long): String = when {
-        job.state == JobState.PENDING_APPROVAL -> "awaiting approval"
-        job.state == JobState.DRAFT -> "still a draft"
-        job.scheduledEpochSecond > nowEpochSecond ->
-            "scheduled in ${job.scheduledEpochSecond - nowEpochSecond}s"
-        job.nextAttemptEpochSecond != null && job.nextAttemptEpochSecond > nowEpochSecond ->
-            "retry backoff until ${job.nextAttemptEpochSecond}"
-        else -> "not runnable in state ${job.state}"
-    }
+    private fun notDueReason(
+        job: PublishJob,
+        nowEpochSecond: Long,
+    ): String =
+        when {
+            job.state == JobState.PENDING_APPROVAL -> "awaiting approval"
+            job.state == JobState.DRAFT -> "still a draft"
+            job.scheduledEpochSecond > nowEpochSecond ->
+                "scheduled in ${job.scheduledEpochSecond - nowEpochSecond}s"
+            job.nextAttemptEpochSecond != null && job.nextAttemptEpochSecond > nowEpochSecond ->
+                "retry backoff until ${job.nextAttemptEpochSecond}"
+            else -> "not runnable in state ${job.state}"
+        }
 
     /**
      * Round-robin across accounts within urgency classes: retries (attempts
@@ -126,14 +139,16 @@ object QueueScheduler {
     }
 
     private fun roundRobinByAccount(jobs: List<PublishJob>): List<PublishJob> {
-        val byAccount = jobs.groupBy { it.target.accountId }
-            .mapValues { (_, accountJobs) ->
-                ArrayDeque(
-                    accountJobs.sortedWith(
-                        compareBy<PublishJob> { it.scheduledEpochSecond }.thenBy { it.id },
-                    ),
-                )
-            }
+        val byAccount =
+            jobs
+                .groupBy { it.target.accountId }
+                .mapValues { (_, accountJobs) ->
+                    ArrayDeque(
+                        accountJobs.sortedWith(
+                            compareBy<PublishJob> { it.scheduledEpochSecond }.thenBy { it.id },
+                        ),
+                    )
+                }
         val accountOrder = byAccount.keys.sorted()
         val result = mutableListOf<PublishJob>()
         var remaining = jobs.size
@@ -150,8 +165,12 @@ object QueueScheduler {
     }
 
     /** Earliest instant at which any queued job becomes due, if any. */
-    fun nextWakeEpoch(jobs: List<PublishJob>, nowEpochSecond: Long): Long? =
-        jobs.filter { !it.isTerminal }
+    fun nextWakeEpoch(
+        jobs: List<PublishJob>,
+        nowEpochSecond: Long,
+    ): Long? =
+        jobs
+            .filter { !it.isTerminal }
             .mapNotNull { job ->
                 when (job.state) {
                     JobState.APPROVED, JobState.SCHEDULED ->
@@ -159,15 +178,18 @@ object QueueScheduler {
                     JobState.FAILED_RETRYABLE -> job.nextAttemptEpochSecond
                     else -> null
                 }
-            }
-            .filter { it > nowEpochSecond }
+            }.filter { it > nowEpochSecond }
             .minOrNull()
 
     /** Queue health summary for dashboards and vigilance. */
-    fun health(jobs: List<PublishJob>, nowEpochSecond: Long): QueueHealth {
-        val overdue = jobs.filter {
-            isDue(it, nowEpochSecond) && it.scheduledEpochSecond < nowEpochSecond - 3600
-        }
+    fun health(
+        jobs: List<PublishJob>,
+        nowEpochSecond: Long,
+    ): QueueHealth {
+        val overdue =
+            jobs.filter {
+                isDue(it, nowEpochSecond) && it.scheduledEpochSecond < nowEpochSecond - 3600
+            }
         return QueueHealth(
             total = jobs.size,
             due = jobs.count { isDue(it, nowEpochSecond) },
@@ -175,8 +197,10 @@ object QueueScheduler {
             awaitingApproval = jobs.count { it.state == JobState.PENDING_APPROVAL },
             failedFinal = jobs.count { it.state == JobState.FAILED_FINAL },
             verified = jobs.count { it.state == JobState.VERIFIED },
-            oldestDueAgeSeconds = jobs.filter { isDue(it, nowEpochSecond) }
-                .maxOfOrNull { nowEpochSecond - it.scheduledEpochSecond } ?: 0,
+            oldestDueAgeSeconds =
+                jobs
+                    .filter { isDue(it, nowEpochSecond) }
+                    .maxOfOrNull { nowEpochSecond - it.scheduledEpochSecond } ?: 0,
         )
     }
 }

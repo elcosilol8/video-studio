@@ -1,6 +1,5 @@
 package com.rotalex.videostudio.core.engine.platform
 
-
 /**
  * Number 101 — schema/data migrations: versioned steps, path finding,
  * checksums, dry-run and rollback planning over a generic record store.
@@ -24,8 +23,13 @@ public data class DataRecord(
         platformRequire(id.isNotBlank(), "record.id", "record id must not be blank")
     }
 
-    public fun withField(name: String, value: String): DataRecord = copy(fields = fields + (name to value))
+    public fun withField(
+        name: String,
+        value: String,
+    ): DataRecord = copy(fields = fields + (name to value))
+
     public fun withoutField(name: String): DataRecord = copy(fields = fields - name)
+
     public fun field(name: String): String? = fields[name]
 }
 
@@ -41,7 +45,9 @@ public data class DataSnapshot(
     }
 
     public fun table(name: String): List<DataRecord> = records.filter { it.table == name }
+
     public fun tables(): Set<String> = records.map { it.table }.toSet()
+
     public fun countByTable(): Map<String, Int> = records.groupingBy { it.table }.eachCount()
 
     /** Content hash over version + records in canonical order. */
@@ -51,7 +57,11 @@ public data class DataSnapshot(
         for (record in records.sortedWith(compareBy({ it.table }, { it.id }))) {
             fields.add(record.table)
             fields.add(record.id)
-            fields.add(record.fields.keys.sorted().joinToString(",") { "$it=${record.fields[it]}" })
+            fields.add(
+                record.fields.keys
+                    .sorted()
+                    .joinToString(",") { "$it=${record.fields[it]}" },
+            )
         }
         return sha256(canonicalFields(*fields.toTypedArray())).toHex()
     }
@@ -60,7 +70,9 @@ public data class DataSnapshot(
 /** One declarative record transform inside a migration step. */
 public sealed interface RecordTransform {
     public val table: String
+
     public fun apply(record: DataRecord): DataRecord
+
     public fun describe(): String
 }
 
@@ -72,6 +84,7 @@ public data class AddFieldWithDefault(
 ) : RecordTransform {
     override fun apply(record: DataRecord): DataRecord =
         if (record.table != table || field in record.fields) record else record.withField(field, defaultValue)
+
     override fun describe(): String = "$table: add $field default '$defaultValue'"
 }
 
@@ -86,6 +99,7 @@ public data class RenameField(
         val value = record.fields[from] ?: return record
         return record.withoutField(from).withField(to, value)
     }
+
     override fun describe(): String = "$table: rename $from -> $to"
 }
 
@@ -94,8 +108,8 @@ public data class DropField(
     override val table: String,
     public val field: String,
 ) : RecordTransform {
-    override fun apply(record: DataRecord): DataRecord =
-        if (record.table != table) record else record.withoutField(field)
+    override fun apply(record: DataRecord): DataRecord = if (record.table != table) record else record.withoutField(field)
+
     override fun describe(): String = "$table: drop $field"
 }
 
@@ -112,6 +126,7 @@ public data class MapFieldValues(
         val mapped = mapping[value] ?: fallback ?: return record
         return record.withField(field, mapped)
     }
+
     override fun describe(): String = "$table.$field: map ${mapping.size} values"
 }
 
@@ -131,6 +146,7 @@ public data class SplitField(
         val second = if (index < 0) "" else value.substring(index + separator.length)
         return record.withoutField(field).withField(intoFirst, first).withField(intoSecond, second)
     }
+
     override fun describe(): String = "$table: split $field into $intoFirst/$intoSecond"
 }
 
@@ -148,6 +164,7 @@ public data class MergeFields(
         if (parts.isEmpty()) return record
         return record.withoutField(first).withoutField(second).withField(into, parts.joinToString(separator))
     }
+
     override fun describe(): String = "$table: merge $first+$second into $into"
 }
 
@@ -163,6 +180,7 @@ public data class CoerceIntField(
         val parsed = raw.toLongOrNull() ?: raw.toDoubleOrNull()?.toLong() ?: defaultValue
         return record.withField(field, parsed.toString())
     }
+
     override fun describe(): String = "$table.$field: coerce to int (default $defaultValue)"
 }
 
@@ -175,13 +193,15 @@ public data class CoerceBooleanField(
     override fun apply(record: DataRecord): DataRecord {
         if (record.table != table) return record
         val raw = record.fields[field]?.lowercase() ?: return record
-        val parsed = when (raw) {
-            "true", "1", "yes", "si", "sí", "on" -> true
-            "false", "0", "no", "off" -> false
-            else -> defaultValue
-        }
+        val parsed =
+            when (raw) {
+                "true", "1", "yes", "si", "sí", "on" -> true
+                "false", "0", "no", "off" -> false
+                else -> defaultValue
+            }
         return record.withField(field, parsed.toString())
     }
+
     override fun describe(): String = "$table.$field: coerce to boolean (default $defaultValue)"
 }
 
@@ -197,6 +217,7 @@ public data class NormalizeTextField(
         val normalized = if (lowerCase) raw.trim().lowercase() else raw.trim()
         return record.withField(field, normalized)
     }
+
     override fun describe(): String = "$table.$field: trim${if (lowerCase) " + lowercase" else ""}"
 }
 
@@ -205,8 +226,8 @@ public data class RenameTable(
     override val table: String,
     public val to: String,
 ) : RecordTransform {
-    override fun apply(record: DataRecord): DataRecord =
-        if (record.table != table) record else record.copy(table = to)
+    override fun apply(record: DataRecord): DataRecord = if (record.table != table) record else record.copy(table = to)
+
     override fun describe(): String = "rename table $table -> $to"
 }
 
@@ -215,6 +236,7 @@ public data class DropTable(
     override val table: String,
 ) : RecordTransform {
     override fun apply(record: DataRecord): DataRecord = record
+
     override fun describe(): String = "drop table $table"
 }
 
@@ -244,26 +266,32 @@ public data class MigrationStep(
         }
     }
 
-    public fun checksumHex(): String = sha256(
-        canonicalFields(
-            id,
-            fromVersion.toString(),
-            toVersion.toString(),
-            transforms.joinToString(";") { it.describe() },
-            reversible.toString(),
-        ),
-    ).toHex()
+    public fun checksumHex(): String =
+        sha256(
+            canonicalFields(
+                id,
+                fromVersion.toString(),
+                toVersion.toString(),
+                transforms.joinToString(";") { it.describe() },
+                reversible.toString(),
+            ),
+        ).toHex()
 
     /** Applies the step; the snapshot must be at [fromVersion]. */
     public fun apply(snapshot: DataSnapshot): DataSnapshot {
-        platformRequire(snapshot.schemaVersion == fromVersion, "migration.version", "step '$id' expects v$fromVersion, got v${snapshot.schemaVersion}")
+        platformRequire(
+            snapshot.schemaVersion == fromVersion,
+            "migration.version",
+            "step '$id' expects v$fromVersion, got v${snapshot.schemaVersion}",
+        )
         var records = snapshot.records
         for (transform in transforms) {
-            records = if (transform is DropTable) {
-                records.filter { it.table != transform.table }
-            } else {
-                records.map { transform.apply(it) }
-            }
+            records =
+                if (transform is DropTable) {
+                    records.filter { it.table != transform.table }
+                } else {
+                    records.map { transform.apply(it) }
+                }
         }
         return DataSnapshot(toVersion, records)
     }
@@ -287,8 +315,13 @@ public data class MigrationPlan(
 
 /** Why a migration cannot be planned. */
 public sealed interface MigrationPlanResult {
-    public data class Planned(public val plan: MigrationPlan) : MigrationPlanResult
-    public data class Impossible(public val reason: String) : MigrationPlanResult
+    public data class Planned(
+        public val plan: MigrationPlan,
+    ) : MigrationPlanResult
+
+    public data class Impossible(
+        public val reason: String,
+    ) : MigrationPlanResult
 }
 
 /**
@@ -296,7 +329,9 @@ public sealed interface MigrationPlanResult {
  * versions, checksum verification against a stored ledger, and execution
  * with per-step verification.
  */
-public class MigrationRegistry(steps: List<MigrationStep>) {
+public class MigrationRegistry(
+    steps: List<MigrationStep>,
+) {
     private val steps: List<MigrationStep> = steps.toList()
     private val byId: Map<String, MigrationStep> = steps.associateBy { it.id }
 
@@ -305,12 +340,16 @@ public class MigrationRegistry(steps: List<MigrationStep>) {
     }
 
     public fun steps(): List<MigrationStep> = steps
-    public fun knownVersions(): Set<Int> =
-        steps.flatMap { listOf(it.fromVersion, it.toVersion) }.toSet()
+
+    public fun knownVersions(): Set<Int> = steps.flatMap { listOf(it.fromVersion, it.toVersion) }.toSet()
+
     public fun latestVersion(): Int = steps.maxOfOrNull { it.toVersion } ?: 0
 
     /** Shortest step path from [fromVersion] to [toVersion], or why none exists. */
-    public fun plan(fromVersion: Int, toVersion: Int): MigrationPlanResult {
+    public fun plan(
+        fromVersion: Int,
+        toVersion: Int,
+    ): MigrationPlanResult {
         if (fromVersion == toVersion) {
             return MigrationPlanResult.Planned(MigrationPlan(fromVersion, toVersion, emptyList()))
         }
@@ -358,8 +397,7 @@ public class MigrationRegistry(steps: List<MigrationStep>) {
             .sorted()
 
     /** Steps applied according to [appliedIds] that this build does not know. */
-    public fun unknownAppliedSteps(appliedIds: Set<String>): List<String> =
-        (appliedIds - byId.keys).sorted()
+    public fun unknownAppliedSteps(appliedIds: Set<String>): List<String> = (appliedIds - byId.keys).sorted()
 }
 
 /** Outcome of executing (or dry-running) a migration plan. */
@@ -387,7 +425,11 @@ public fun executeMigration(
     backupTaken: Boolean,
     dryRun: Boolean,
 ): Pair<DataSnapshot, MigrationReport> {
-    platformRequire(snapshot.schemaVersion == plan.fromVersion, "migration.version", "snapshot v${snapshot.schemaVersion} != plan start v${plan.fromVersion}")
+    platformRequire(
+        snapshot.schemaVersion == plan.fromVersion,
+        "migration.version",
+        "snapshot v${snapshot.schemaVersion} != plan start v${plan.fromVersion}",
+    )
     if (plan.requiresBackup && !backupTaken && !dryRun) {
         throw PlatformException("migration.backup_required", "plan requires a backup before applying: ${plan.describe()}")
     }
@@ -400,26 +442,39 @@ public fun executeMigration(
     for (step in plan.steps) {
         current = step.apply(current)
     }
-    platformRequire(current.schemaVersion == plan.toVersion, "migration.version", "plan ended at v${current.schemaVersion}, expected v${plan.toVersion}")
-    val report = MigrationReport(
-        fromVersion = plan.fromVersion,
-        toVersion = plan.toVersion,
-        appliedStepIds = plan.steps.map { it.id },
-        recordsBefore = snapshot.records.size,
-        recordsAfter = current.records.size,
-        contentHashBefore = snapshot.contentHashHex(),
-        contentHashAfter = current.contentHashHex(),
-        dryRun = dryRun,
-        warnings = warnings,
+    platformRequire(
+        current.schemaVersion == plan.toVersion,
+        "migration.version",
+        "plan ended at v${current.schemaVersion}, expected v${plan.toVersion}",
     )
+    val report =
+        MigrationReport(
+            fromVersion = plan.fromVersion,
+            toVersion = plan.toVersion,
+            appliedStepIds = plan.steps.map { it.id },
+            recordsBefore = snapshot.records.size,
+            recordsAfter = current.records.size,
+            contentHashBefore = snapshot.contentHashHex(),
+            contentHashAfter = current.contentHashHex(),
+            dryRun = dryRun,
+            warnings = warnings,
+        )
     return current to report
 }
 
 /** Rollback strategy for getting back to an older version. */
 public sealed interface RollbackStrategy {
-    public data class RestoreBackup(public val reason: String) : RollbackStrategy
-    public data class ReverseSteps(public val stepIds: List<String>) : RollbackStrategy
-    public data class AlreadyThere(public val version: Int) : RollbackStrategy
+    public data class RestoreBackup(
+        public val reason: String,
+    ) : RollbackStrategy
+
+    public data class ReverseSteps(
+        public val stepIds: List<String>,
+    ) : RollbackStrategy
+
+    public data class AlreadyThere(
+        public val version: Int,
+    ) : RollbackStrategy
 }
 
 /** Decides how to return from [currentVersion] to [targetVersion]. */
@@ -434,7 +489,11 @@ public fun rollbackStrategy(
     }
     val forward = registry.plan(targetVersion, currentVersion)
     if (forward is MigrationPlanResult.Planned && forward.plan.allReversible) {
-        return RollbackStrategy.ReverseSteps(forward.plan.steps.map { it.id }.reversed())
+        return RollbackStrategy.ReverseSteps(
+            forward.plan.steps
+                .map { it.id }
+                .reversed(),
+        )
     }
     return RollbackStrategy.RestoreBackup("steps between v$targetVersion and v$currentVersion are not all reversible")
 }
@@ -470,227 +529,248 @@ public fun validateSnapshot(
  * versions append steps, never edit shipped ones.
  */
 public object PlatformMigrations {
-    public val steps: List<MigrationStep> = listOf(
-        MigrationStep(
-            id = "v002-account-plan",
-            fromVersion = 1,
-            toVersion = 2,
-            description = "accounts gain a plan field",
-            transforms = listOf(
-                AddFieldWithDefault("accounts", "plan", "free"),
+    public val steps: List<MigrationStep> =
+        listOf(
+            MigrationStep(
+                id = "v002-account-plan",
+                fromVersion = 1,
+                toVersion = 2,
+                description = "accounts gain a plan field",
+                transforms =
+                    listOf(
+                        AddFieldWithDefault("accounts", "plan", "free"),
+                    ),
+                reversible = true,
+                requiresBackup = false,
             ),
-            reversible = true,
-            requiresBackup = false,
-        ),
-        MigrationStep(
-            id = "v003-project-owner",
-            fromVersion = 2,
-            toVersion = 3,
-            description = "projects record their owning account",
-            transforms = listOf(
-                RenameField("projects", "owner", "owner_account_id"),
+            MigrationStep(
+                id = "v003-project-owner",
+                fromVersion = 2,
+                toVersion = 3,
+                description = "projects record their owning account",
+                transforms =
+                    listOf(
+                        RenameField("projects", "owner", "owner_account_id"),
+                    ),
+                reversible = true,
+                requiresBackup = false,
             ),
-            reversible = true,
-            requiresBackup = false,
-        ),
-        MigrationStep(
-            id = "v004-video-visibility",
-            fromVersion = 3,
-            toVersion = 4,
-            description = "videos gain visibility, default private",
-            transforms = listOf(
-                AddFieldWithDefault("videos", "visibility", "private"),
+            MigrationStep(
+                id = "v004-video-visibility",
+                fromVersion = 3,
+                toVersion = 4,
+                description = "videos gain visibility, default private",
+                transforms =
+                    listOf(
+                        AddFieldWithDefault("videos", "visibility", "private"),
+                    ),
+                reversible = true,
+                requiresBackup = false,
             ),
-            reversible = true,
-            requiresBackup = false,
-        ),
-        MigrationStep(
-            id = "v005-preset-pack",
-            fromVersion = 4,
-            toVersion = 5,
-            description = "presets record their pack",
-            transforms = listOf(
-                AddFieldWithDefault("presets", "pack_id", "core"),
+            MigrationStep(
+                id = "v005-preset-pack",
+                fromVersion = 4,
+                toVersion = 5,
+                description = "presets record their pack",
+                transforms =
+                    listOf(
+                        AddFieldWithDefault("presets", "pack_id", "core"),
+                    ),
+                reversible = true,
+                requiresBackup = false,
             ),
-            reversible = true,
-            requiresBackup = false,
-        ),
-        MigrationStep(
-            id = "v006-character-rig-version",
-            fromVersion = 5,
-            toVersion = 6,
-            description = "characters record rig version",
-            transforms = listOf(
-                AddFieldWithDefault("characters", "rig_version", "2"),
+            MigrationStep(
+                id = "v006-character-rig-version",
+                fromVersion = 5,
+                toVersion = 6,
+                description = "characters record rig version",
+                transforms =
+                    listOf(
+                        AddFieldWithDefault("characters", "rig_version", "2"),
+                    ),
+                reversible = true,
+                requiresBackup = false,
             ),
-            reversible = true,
-            requiresBackup = false,
-        ),
-        MigrationStep(
-            id = "v007-render-priority",
-            fromVersion = 6,
-            toVersion = 7,
-            description = "render jobs gain priority",
-            transforms = listOf(
-                AddFieldWithDefault("render_jobs", "priority", "normal"),
+            MigrationStep(
+                id = "v007-render-priority",
+                fromVersion = 6,
+                toVersion = 7,
+                description = "render jobs gain priority",
+                transforms =
+                    listOf(
+                        AddFieldWithDefault("render_jobs", "priority", "normal"),
+                    ),
+                reversible = true,
+                requiresBackup = false,
             ),
-            reversible = true,
-            requiresBackup = false,
-        ),
-        MigrationStep(
-            id = "v008-account-email-normalized",
-            fromVersion = 7,
-            toVersion = 8,
-            description = "account emails trimmed and lower-cased",
-            transforms = listOf(
-                NormalizeTextField("accounts", "email", true),
+            MigrationStep(
+                id = "v008-account-email-normalized",
+                fromVersion = 7,
+                toVersion = 8,
+                description = "account emails trimmed and lower-cased",
+                transforms =
+                    listOf(
+                        NormalizeTextField("accounts", "email", true),
+                    ),
+                reversible = true,
+                requiresBackup = false,
             ),
-            reversible = true,
-            requiresBackup = false,
-        ),
-        MigrationStep(
-            id = "v009-project-fps-int",
-            fromVersion = 8,
-            toVersion = 9,
-            description = "project fps coerced to integer",
-            transforms = listOf(
-                CoerceIntField("projects", "fps", 30),
+            MigrationStep(
+                id = "v009-project-fps-int",
+                fromVersion = 8,
+                toVersion = 9,
+                description = "project fps coerced to integer",
+                transforms =
+                    listOf(
+                        CoerceIntField("projects", "fps", 30),
+                    ),
+                reversible = true,
+                requiresBackup = false,
             ),
-            reversible = true,
-            requiresBackup = false,
-        ),
-        MigrationStep(
-            id = "v010-video-scheduled",
-            fromVersion = 9,
-            toVersion = 10,
-            description = "videos gain scheduled flag",
-            transforms = listOf(
-                AddFieldWithDefault("videos", "scheduled", "false"),
+            MigrationStep(
+                id = "v010-video-scheduled",
+                fromVersion = 9,
+                toVersion = 10,
+                description = "videos gain scheduled flag",
+                transforms =
+                    listOf(
+                        AddFieldWithDefault("videos", "scheduled", "false"),
+                    ),
+                reversible = true,
+                requiresBackup = false,
             ),
-            reversible = true,
-            requiresBackup = false,
-        ),
-        MigrationStep(
-            id = "v011-template-visibility",
-            fromVersion = 10,
-            toVersion = 11,
-            description = "templates gain visibility",
-            transforms = listOf(
-                AddFieldWithDefault("templates", "visibility", "private"),
+            MigrationStep(
+                id = "v011-template-visibility",
+                fromVersion = 10,
+                toVersion = 11,
+                description = "templates gain visibility",
+                transforms =
+                    listOf(
+                        AddFieldWithDefault("templates", "visibility", "private"),
+                    ),
+                reversible = true,
+                requiresBackup = false,
             ),
-            reversible = true,
-            requiresBackup = false,
-        ),
-        MigrationStep(
-            id = "v012-asset-license",
-            fromVersion = 11,
-            toVersion = 12,
-            description = "assets record license status",
-            transforms = listOf(
-                AddFieldWithDefault("assets", "license_status", "unknown"),
+            MigrationStep(
+                id = "v012-asset-license",
+                fromVersion = 11,
+                toVersion = 12,
+                description = "assets record license status",
+                transforms =
+                    listOf(
+                        AddFieldWithDefault("assets", "license_status", "unknown"),
+                    ),
+                reversible = true,
+                requiresBackup = false,
             ),
-            reversible = true,
-            requiresBackup = false,
-        ),
-        MigrationStep(
-            id = "v013-drop-legacy-thumbs",
-            fromVersion = 12,
-            toVersion = 13,
-            description = "drop legacy thumbnail path field",
-            transforms = listOf(
-                DropField("videos", "legacy_thumb_path"),
+            MigrationStep(
+                id = "v013-drop-legacy-thumbs",
+                fromVersion = 12,
+                toVersion = 13,
+                description = "drop legacy thumbnail path field",
+                transforms =
+                    listOf(
+                        DropField("videos", "legacy_thumb_path"),
+                    ),
+                reversible = false,
+                requiresBackup = true,
             ),
-            reversible = false,
-            requiresBackup = true,
-        ),
-        MigrationStep(
-            id = "v014-backup-profile",
-            fromVersion = 13,
-            toVersion = 14,
-            description = "accounts record backup profile",
-            transforms = listOf(
-                AddFieldWithDefault("accounts", "backup_profile", "personal-local"),
+            MigrationStep(
+                id = "v014-backup-profile",
+                fromVersion = 13,
+                toVersion = 14,
+                description = "accounts record backup profile",
+                transforms =
+                    listOf(
+                        AddFieldWithDefault("accounts", "backup_profile", "personal-local"),
+                    ),
+                reversible = true,
+                requiresBackup = false,
             ),
-            reversible = true,
-            requiresBackup = false,
-        ),
-        MigrationStep(
-            id = "v015-update-channel",
-            fromVersion = 14,
-            toVersion = 15,
-            description = "installs record update channel",
-            transforms = listOf(
-                AddFieldWithDefault("installs", "update_channel", "stable"),
+            MigrationStep(
+                id = "v015-update-channel",
+                fromVersion = 14,
+                toVersion = 15,
+                description = "installs record update channel",
+                transforms =
+                    listOf(
+                        AddFieldWithDefault("installs", "update_channel", "stable"),
+                    ),
+                reversible = true,
+                requiresBackup = false,
             ),
-            reversible = true,
-            requiresBackup = false,
-        ),
-        MigrationStep(
-            id = "v016-director-plan",
-            fromVersion = 15,
-            toVersion = 16,
-            description = "projects record director plan id",
-            transforms = listOf(
-                AddFieldWithDefault("projects", "director_plan_id", ""),
+            MigrationStep(
+                id = "v016-director-plan",
+                fromVersion = 15,
+                toVersion = 16,
+                description = "projects record director plan id",
+                transforms =
+                    listOf(
+                        AddFieldWithDefault("projects", "director_plan_id", ""),
+                    ),
+                reversible = true,
+                requiresBackup = false,
             ),
-            reversible = true,
-            requiresBackup = false,
-        ),
-        MigrationStep(
-            id = "v017-design-theme",
-            fromVersion = 16,
-            toVersion = 17,
-            description = "projects record design theme",
-            transforms = listOf(
-                AddFieldWithDefault("projects", "design_theme", "default"),
+            MigrationStep(
+                id = "v017-design-theme",
+                fromVersion = 16,
+                toVersion = 17,
+                description = "projects record design theme",
+                transforms =
+                    listOf(
+                        AddFieldWithDefault("projects", "design_theme", "default"),
+                    ),
+                reversible = true,
+                requiresBackup = false,
             ),
-            reversible = true,
-            requiresBackup = false,
-        ),
-        MigrationStep(
-            id = "v018-character-emotion",
-            fromVersion = 17,
-            toVersion = 18,
-            description = "characters record default emotion",
-            transforms = listOf(
-                AddFieldWithDefault("characters", "default_emotion", "neutral"),
+            MigrationStep(
+                id = "v018-character-emotion",
+                fromVersion = 17,
+                toVersion = 18,
+                description = "characters record default emotion",
+                transforms =
+                    listOf(
+                        AddFieldWithDefault("characters", "default_emotion", "neutral"),
+                    ),
+                reversible = true,
+                requiresBackup = false,
             ),
-            reversible = true,
-            requiresBackup = false,
-        ),
-        MigrationStep(
-            id = "v019-audit-retention",
-            fromVersion = 18,
-            toVersion = 19,
-            description = "accounts record audit retention days",
-            transforms = listOf(
-                AddFieldWithDefault("accounts", "audit_retention_days", "730"),
+            MigrationStep(
+                id = "v019-audit-retention",
+                fromVersion = 18,
+                toVersion = 19,
+                description = "accounts record audit retention days",
+                transforms =
+                    listOf(
+                        AddFieldWithDefault("accounts", "audit_retention_days", "730"),
+                    ),
+                reversible = true,
+                requiresBackup = false,
             ),
-            reversible = true,
-            requiresBackup = false,
-        ),
-        MigrationStep(
-            id = "v020-drop-temp-renders",
-            fromVersion = 19,
-            toVersion = 20,
-            description = "drop temporary render table",
-            transforms = listOf(
-                DropTable("temp_renders"),
+            MigrationStep(
+                id = "v020-drop-temp-renders",
+                fromVersion = 19,
+                toVersion = 20,
+                description = "drop temporary render table",
+                transforms =
+                    listOf(
+                        DropTable("temp_renders"),
+                    ),
+                reversible = false,
+                requiresBackup = true,
             ),
-            reversible = false,
-            requiresBackup = true,
-        ),
-    )
+        )
 
     public val registry: MigrationRegistry = MigrationRegistry(steps)
     public const val LATEST_VERSION: Int = 20
 
     /** Required fields per table at the latest version, for validation. */
-    public val requiredFieldsLatest: Map<String, Set<String>> = mapOf(
-        "accounts" to setOf("email", "plan"),
-        "projects" to setOf("owner_account_id", "fps"),
-        "videos" to setOf("visibility"),
-        "presets" to setOf("pack_id"),
-        "characters" to setOf("rig_version"),
-    )
+    public val requiredFieldsLatest: Map<String, Set<String>> =
+        mapOf(
+            "accounts" to setOf("email", "plan"),
+            "projects" to setOf("owner_account_id", "fps"),
+            "videos" to setOf("visibility"),
+            "presets" to setOf("pack_id"),
+            "characters" to setOf("rig_version"),
+        )
 }

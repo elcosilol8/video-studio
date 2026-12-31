@@ -12,17 +12,35 @@ import kotlin.math.*
 
 /** Forma de boca paramétrica, todo en 0..1. */
 data class MouthShape(
-    val open: Double, val wide: Double, val round: Double,
-    val teeth: Double = 0.0, val tongue: Double = 0.0, val jaw: Double = 0.0,
+    val open: Double,
+    val wide: Double,
+    val round: Double,
+    val teeth: Double = 0.0,
+    val tongue: Double = 0.0,
+    val jaw: Double = 0.0,
 ) {
-    fun lerpTo(o: MouthShape, t: Double): MouthShape = MouthShape(
-        lerp(open, o.open, t), lerp(wide, o.wide, t), lerp(round, o.round, t),
-        lerp(teeth, o.teeth, t), lerp(tongue, o.tongue, t), lerp(jaw, o.jaw, t),
-    )
-    fun clamped(): MouthShape = MouthShape(
-        open.coerceIn(0.0, 1.0), wide.coerceIn(0.0, 1.0), round.coerceIn(0.0, 1.0),
-        teeth.coerceIn(0.0, 1.0), tongue.coerceIn(0.0, 1.0), jaw.coerceIn(0.0, 1.0),
-    )
+    fun lerpTo(
+        o: MouthShape,
+        t: Double,
+    ): MouthShape =
+        MouthShape(
+            lerp(open, o.open, t),
+            lerp(wide, o.wide, t),
+            lerp(round, o.round, t),
+            lerp(teeth, o.teeth, t),
+            lerp(tongue, o.tongue, t),
+            lerp(jaw, o.jaw, t),
+        )
+
+    fun clamped(): MouthShape =
+        MouthShape(
+            open.coerceIn(0.0, 1.0),
+            wide.coerceIn(0.0, 1.0),
+            round.coerceIn(0.0, 1.0),
+            teeth.coerceIn(0.0, 1.0),
+            tongue.coerceIn(0.0, 1.0),
+            jaw.coerceIn(0.0, 1.0),
+        )
 }
 
 /**
@@ -30,7 +48,10 @@ data class MouthShape(
  * la coarticulación — el cierre bilabial MBP domina (los labios DEBEN tocarse
  * en la /m/ aunque las vocales vecinas abran).
  */
-enum class Viseme(val shape: MouthShape, val dominance: Double = 1.0) {
+enum class Viseme(
+    val shape: MouthShape,
+    val dominance: Double = 1.0,
+) {
     REST(MouthShape(0.05, 0.50, 0.0)),
     MBP(MouthShape(0.0, 0.60, 0.0, jaw = 0.0), dominance = 3.0),
     A(MouthShape(0.90, 0.70, 0.10, jaw = 0.9)),
@@ -49,24 +70,29 @@ enum class Viseme(val shape: MouthShape, val dominance: Double = 1.0) {
 }
 
 /** Fonema (español, notación simple) -> visema. Desconocido = REST. */
-fun visemeForPhoneme(ph: String): Viseme = when (ph.lowercase()) {
-    "p", "b", "m", "mbp" -> Viseme.MBP
-    "f", "v" -> Viseme.FV
-    "a" -> Viseme.A
-    "e" -> Viseme.E
-    "i", "y" -> Viseme.I
-    "o" -> Viseme.O
-    "u", "w" -> Viseme.WQ
-    "l" -> Viseme.L
-    "t", "d", "n", "ñ" -> Viseme.TDN
-    "k", "g", "j", "x" -> Viseme.KG
-    "s", "z", "c" -> Viseme.SZ
-    "ch", "sh", "ll" -> Viseme.CH_SH
-    "r", "rr" -> Viseme.R
-    else -> Viseme.REST
-}
+fun visemeForPhoneme(ph: String): Viseme =
+    when (ph.lowercase()) {
+        "p", "b", "m", "mbp" -> Viseme.MBP
+        "f", "v" -> Viseme.FV
+        "a" -> Viseme.A
+        "e" -> Viseme.E
+        "i", "y" -> Viseme.I
+        "o" -> Viseme.O
+        "u", "w" -> Viseme.WQ
+        "l" -> Viseme.L
+        "t", "d", "n", "ñ" -> Viseme.TDN
+        "k", "g", "j", "x" -> Viseme.KG
+        "s", "z", "c" -> Viseme.SZ
+        "ch", "sh", "ll" -> Viseme.CH_SH
+        "r", "rr" -> Viseme.R
+        else -> Viseme.REST
+    }
 
-data class VisemeEvent(val time: Double, val viseme: Viseme, val weight: Double = 1.0)
+data class VisemeEvent(
+    val time: Double,
+    val viseme: Viseme,
+    val weight: Double = 1.0,
+)
 
 /**
  * Coarticulación Cohen–Massaro simplificada: cada visema aporta con ventana
@@ -74,7 +100,9 @@ data class VisemeEvent(val time: Double, val viseme: Viseme, val weight: Double 
  * arrastre [sigmaLag] después) escalada por su dominancia. Fuera del alcance
  * de todo evento devuelve REST (no una boca congelada en el último visema).
  */
-class VisemeTrack(events: List<VisemeEvent>) {
+class VisemeTrack(
+    events: List<VisemeEvent>,
+) {
     val events: List<VisemeEvent> = events.sortedBy { it.time }
 
     fun mouthAt(
@@ -94,19 +122,31 @@ class VisemeTrack(events: List<VisemeEvent>) {
             maxW = max(maxW, g)
             sum += g
             val s = e.viseme.shape
-            acc = MouthShape(
-                acc.open + s.open * g, acc.wide + s.wide * g, acc.round + s.round * g,
-                acc.teeth + s.teeth * g, acc.tongue + s.tongue * g, acc.jaw + s.jaw * g,
-            )
+            acc =
+                MouthShape(
+                    acc.open + s.open * g,
+                    acc.wide + s.wide * g,
+                    acc.round + s.round * g,
+                    acc.teeth + s.teeth * g,
+                    acc.tongue + s.tongue * g,
+                    acc.jaw + s.jaw * g,
+                )
         }
         if (sum == 0.0 || maxW < 0.02) return Viseme.REST.shape
         // Mezcla hacia REST cuando la influencia total es débil (bordes del habla).
         val strength = (maxW / 0.35).coerceIn(0.0, 1.0)
-        val blended = MouthShape(
-            acc.open / sum, acc.wide / sum, acc.round / sum,
-            acc.teeth / sum, acc.tongue / sum, acc.jaw / sum,
-        )
-        return Viseme.REST.shape.lerpTo(blended, strength).clamped()
+        val blended =
+            MouthShape(
+                acc.open / sum,
+                acc.wide / sum,
+                acc.round / sum,
+                acc.teeth / sum,
+                acc.tongue / sum,
+                acc.jaw / sum,
+            )
+        return Viseme.REST.shape
+            .lerpTo(blended, strength)
+            .clamped()
     }
 
     companion object {
@@ -127,15 +167,24 @@ data class ExpressionParams(
     val noseWrinkle: Double = 0.0,
     val headTilt: Double = 0.0,
 ) {
-    fun lerpTo(o: ExpressionParams, t: Double): ExpressionParams = ExpressionParams(
-        lerp(browRaise, o.browRaise, t), lerp(browFurrow, o.browFurrow, t),
-        lerp(cheekRaise, o.cheekRaise, t), lerp(eyeOpen, o.eyeOpen, t),
-        lerp(mouthSmile, o.mouthSmile, t), lerp(noseWrinkle, o.noseWrinkle, t),
-        lerpAngle(headTilt, o.headTilt, t),
-    )
+    fun lerpTo(
+        o: ExpressionParams,
+        t: Double,
+    ): ExpressionParams =
+        ExpressionParams(
+            lerp(browRaise, o.browRaise, t),
+            lerp(browFurrow, o.browFurrow, t),
+            lerp(cheekRaise, o.cheekRaise, t),
+            lerp(eyeOpen, o.eyeOpen, t),
+            lerp(mouthSmile, o.mouthSmile, t),
+            lerp(noseWrinkle, o.noseWrinkle, t),
+            lerpAngle(headTilt, o.headTilt, t),
+        )
 }
 
-enum class Expression(val params: ExpressionParams) {
+enum class Expression(
+    val params: ExpressionParams,
+) {
     NEUTRAL(ExpressionParams()),
     HAPPY(ExpressionParams(browRaise = 0.2, cheekRaise = 0.8, eyeOpen = 0.75, mouthSmile = 0.9, headTilt = 0.06)),
     SAD(ExpressionParams(browRaise = 0.5, browFurrow = 0.4, eyeOpen = 0.7, mouthSmile = -0.7, headTilt = -0.08)),
@@ -154,28 +203,42 @@ fun blendExpressions(weighted: List<Pair<Expression, Double>>): ExpressionParams
     for ((e, wRaw) in weighted) {
         val w = wRaw.coerceAtLeast(0.0) / total
         val p = e.params
-        acc = ExpressionParams(
-            acc.browRaise + p.browRaise * w, acc.browFurrow + p.browFurrow * w,
-            acc.cheekRaise + p.cheekRaise * w, acc.eyeOpen + p.eyeOpen * w,
-            acc.mouthSmile + p.mouthSmile * w, acc.noseWrinkle + p.noseWrinkle * w,
-            acc.headTilt + p.headTilt * w,
-        )
+        acc =
+            ExpressionParams(
+                acc.browRaise + p.browRaise * w,
+                acc.browFurrow + p.browFurrow * w,
+                acc.cheekRaise + p.cheekRaise * w,
+                acc.eyeOpen + p.eyeOpen * w,
+                acc.mouthSmile + p.mouthSmile * w,
+                acc.noseWrinkle + p.noseWrinkle * w,
+                acc.headTilt + p.headTilt * w,
+            )
     }
     return acc
 }
 
-data class ExpressionKey(val time: Double, val expression: Expression, val easing: Easing = Easing.SMOOTH)
+data class ExpressionKey(
+    val time: Double,
+    val expression: Expression,
+    val easing: Easing = Easing.SMOOTH,
+)
 
 /** Pista de expresiones con crossfade entre claves; fuera de rango sostiene extremos. */
-class ExpressionTrack(keys: List<ExpressionKey>) {
+class ExpressionTrack(
+    keys: List<ExpressionKey>,
+) {
     private val keys = keys.sortedBy { it.time }
-    init { require(this.keys.isNotEmpty()) { "pista de expresiones vacía" } }
+
+    init {
+        require(this.keys.isNotEmpty()) { "pista de expresiones vacía" }
+    }
 
     fun at(t: Double): ExpressionParams {
         if (keys.size == 1 || t <= keys.first().time) return keys.first().expression.params
         if (t >= keys.last().time) return keys.last().expression.params
         val i = keys.indexOfLast { it.time <= t }
-        val a = keys[i]; val b = keys[i + 1]
+        val a = keys[i]
+        val b = keys[i + 1]
         val f = b.easing.apply((t - a.time) / (b.time - a.time))
         return a.expression.params.lerpTo(b.expression.params, f)
     }
@@ -184,9 +247,13 @@ class ExpressionTrack(keys: List<ExpressionKey>) {
 // ------------------------------------------------- parpadeo / gaze / idle
 
 /** Hash determinista [0,1) para pseudo-aleatoriedad reproducible. */
-fun hash01(seed: Long, index: Long): Double {
+fun hash01(
+    seed: Long,
+    index: Long,
+): Double {
     var h = seed * -7046029254386353131L + index * -4658895280553007687L
-    h = h xor (h ushr 33); h *= -49064778989728563L
+    h = h xor (h ushr 33)
+    h *= -49064778989728563L
     h = h xor (h ushr 33)
     return (h ushr 11).toDouble() / (1L shl 53).toDouble()
 }
@@ -210,13 +277,17 @@ data class BlinkConfig(
  * intervalos hasheados, así sample(t) no depende de frames anteriores.
  * Cierre rápido (40% del ciclo) y apertura más lenta, como el real.
  */
-fun blinkOpenAt(t: Double, cfg: BlinkConfig = BlinkConfig()): Double {
+fun blinkOpenAt(
+    t: Double,
+    cfg: BlinkConfig = BlinkConfig(),
+): Double {
     if (t < 0) return 1.0
     var start = 0.0
     var n = 0L
     while (true) {
-        val interval = cfg.minInterval +
-            hash01(cfg.seed, n) * (cfg.maxInterval - cfg.minInterval)
+        val interval =
+            cfg.minInterval +
+                hash01(cfg.seed, n) * (cfg.maxInterval - cfg.minInterval)
         val blinkStart = start + interval
         // Parpadeo principal y posible doble (0.28 s después).
         for (offset in listOf(0.0, 0.28)) {
@@ -224,8 +295,11 @@ fun blinkOpenAt(t: Double, cfg: BlinkConfig = BlinkConfig()): Double {
             val local = t - (blinkStart + offset)
             if (local in 0.0..cfg.duration) {
                 val f = local / cfg.duration
-                return if (f < 0.4) 1.0 - smoothstep(f / 0.4)
-                       else smoothstep((f - 0.4) / 0.6)
+                return if (f < 0.4) {
+                    1.0 - smoothstep(f / 0.4)
+                } else {
+                    smoothstep((f - 0.4) / 0.6)
+                }
             }
         }
         if (blinkStart > t) return 1.0
@@ -235,7 +309,11 @@ fun blinkOpenAt(t: Double, cfg: BlinkConfig = BlinkConfig()): Double {
     }
 }
 
-data class GazeTarget(val time: Double, val yaw: Double, val pitch: Double)
+data class GazeTarget(
+    val time: Double,
+    val yaw: Double,
+    val pitch: Double,
+)
 
 /**
  * Mirada: sacadas rápidas (90 ms) entre fijaciones, micro-temblor determinista
@@ -250,23 +328,30 @@ class GazeTrack(
     val seed: Long = 7L,
 ) {
     private val targets = targets.sortedBy { it.time }
-    init { require(this.targets.isNotEmpty()) { "gaze sin targets" } }
 
-    private fun clampGaze(yaw: Double, pitch: Double): Pair<Double, Double> =
-        yaw.coerceIn(-maxYaw, maxYaw) to pitch.coerceIn(-maxPitch, maxPitch)
+    init {
+        require(this.targets.isNotEmpty()) { "gaze sin targets" }
+    }
+
+    private fun clampGaze(
+        yaw: Double,
+        pitch: Double,
+    ): Pair<Double, Double> = yaw.coerceIn(-maxYaw, maxYaw) to pitch.coerceIn(-maxPitch, maxPitch)
 
     fun at(t: Double): Pair<Double, Double> {
         val idx = targets.indexOfLast { it.time <= t }
-        val (yaw, pitch) = when {
-            idx < 0 -> targets.first().yaw to targets.first().pitch
-            idx == 0 -> targets[0].yaw to targets[0].pitch
-            else -> {
-                val prev = targets[idx - 1]; val cur = targets[idx]
-                val f = ((t - cur.time) / saccadeTime).coerceIn(0.0, 1.0)
-                val e = smoothstep(f)
-                lerp(prev.yaw, cur.yaw, e) to lerp(prev.pitch, cur.pitch, e)
+        val (yaw, pitch) =
+            when {
+                idx < 0 -> targets.first().yaw to targets.first().pitch
+                idx == 0 -> targets[0].yaw to targets[0].pitch
+                else -> {
+                    val prev = targets[idx - 1]
+                    val cur = targets[idx]
+                    val f = ((t - cur.time) / saccadeTime).coerceIn(0.0, 1.0)
+                    val e = smoothstep(f)
+                    lerp(prev.yaw, cur.yaw, e) to lerp(prev.pitch, cur.pitch, e)
+                }
             }
-        }
         val jx = (hash01(seed, (t * 24).toLong()) - 0.5) * 2 * jitter
         val jy = (hash01(seed + 1, (t * 24).toLong()) - 0.5) * 2 * jitter
         return clampGaze(yaw + jx, pitch + jy)
@@ -276,7 +361,11 @@ class GazeTrack(
      * La cabeza sigue a la mirada con fracción [follow] y retardo [lag]
      * (muestreando el pasado: puro, sin integrador con estado).
      */
-    fun headAt(t: Double, follow: Double = 0.45, lag: Double = 0.12): Pair<Double, Double> {
+    fun headAt(
+        t: Double,
+        follow: Double = 0.45,
+        lag: Double = 0.12,
+    ): Pair<Double, Double> {
         val (yaw, pitch) = at(max(0.0, t - lag))
         return yaw * follow.coerceIn(0.0, 1.0) to pitch * follow.coerceIn(0.0, 1.0)
     }
@@ -303,8 +392,12 @@ fun idleAt(
 ): IdleMotion {
     require(breathsPerMinute > 0) { "ritmo respiratorio debe ser positivo" }
     val cycle = ((t * breathsPerMinute / 60.0 + phase) % 1.0 + 1.0) % 1.0
-    val breath = if (cycle < 0.4) smoothstep(cycle / 0.4)
-                 else 1.0 - smoothstep((cycle - 0.4) / 0.6)
+    val breath =
+        if (cycle < 0.4) {
+            smoothstep(cycle / 0.4)
+        } else {
+            1.0 - smoothstep((cycle - 0.4) / 0.6)
+        }
     val sway = sin(2 * PI * t / 7.3 + phase * 2 * PI)
     return IdleMotion(
         chestScale = 1.0 + depth * breath,

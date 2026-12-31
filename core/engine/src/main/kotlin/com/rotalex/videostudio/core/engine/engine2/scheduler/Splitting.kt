@@ -39,10 +39,14 @@ data class SplitPolicy(
 
     companion object {
         /** 2 s chunks at 30 fps, GOP-aligned: the factory default. */
-        val DEFAULT = SplitPolicy(
-            targetChunkFrames = 60, minChunkFrames = 15,
-            maxChunkFrames = 240, maxChunks = 4096, gopSize = 60,
-        )
+        val DEFAULT =
+            SplitPolicy(
+                targetChunkFrames = 60,
+                minChunkFrames = 15,
+                maxChunkFrames = 240,
+                maxChunks = 4096,
+                gopSize = 60,
+            )
         val FINE = SplitPolicy(30, 10, 120, 8192, gopSize = 30)
         val COARSE = SplitPolicy(300, 60, 900, 1024, gopSize = 60)
     }
@@ -69,8 +73,12 @@ data class SplitPlan(
 
     /** Imbalance ratio: 1.0 is perfect; the scheduler uses it to size workers. */
     val imbalance: Double
-        get() = if (chunks.isEmpty() || totalCost == 0.0) 1.0
-        else maxChunkCost / (totalCost / chunks.size)
+        get() =
+            if (chunks.isEmpty() || totalCost == 0.0) {
+                1.0
+            } else {
+                maxChunkCost / (totalCost / chunks.size)
+            }
 
     fun chunkContaining(frame: Long): Chunk? = chunks.firstOrNull { frame in it.range }
 
@@ -91,16 +99,17 @@ data class SplitPlan(
         return problems
     }
 
-    fun render(): String = buildString {
-        appendLine("split [${total.start},${total.endExclusive}) into ${chunks.size} chunks imbalance=${"%.3f".format(imbalance)}")
-        for (chunk in chunks) {
-            appendLine(
-                "  ${chunk.id} [${chunk.range.start},${chunk.range.endExclusive}) " +
-                    "frames=${chunk.frames} cost=${"%.1f".format(chunk.estimatedCost)} " +
-                    "keyframe=${chunk.keyframeAlignedStart}"
-            )
+    fun render(): String =
+        buildString {
+            appendLine("split [${total.start},${total.endExclusive}) into ${chunks.size} chunks imbalance=${"%.3f".format(imbalance)}")
+            for (chunk in chunks) {
+                appendLine(
+                    "  ${chunk.id} [${chunk.range.start},${chunk.range.endExclusive}) " +
+                        "frames=${chunk.frames} cost=${"%.1f".format(chunk.estimatedCost)} " +
+                        "keyframe=${chunk.keyframeAlignedStart}",
+                )
+            }
         }
-    }
 }
 
 /**
@@ -114,17 +123,21 @@ fun interface FrameCostModel {
         val UNIFORM = FrameCostModel { 1.0 }
 
         /** Cost spikes at scene cuts (keyframe + full re-render of layers). */
-        fun withSceneCuts(cuts: Set<Long>, cutMultiplier: Double = 4.0): FrameCostModel =
-            FrameCostModel { frame -> if (frame in cuts) cutMultiplier else 1.0 }
+        fun withSceneCuts(
+            cuts: Set<Long>,
+            cutMultiplier: Double = 4.0,
+        ): FrameCostModel = FrameCostModel { frame -> if (frame in cuts) cutMultiplier else 1.0 }
 
         /** Cost proportional to active layer count per frame. */
-        fun fromLayerCounts(counts: Map<Long, Int>, base: Double = 1.0, perLayer: Double = 0.35): FrameCostModel =
-            FrameCostModel { frame -> base + perLayer * (counts[frame] ?: 0) }
+        fun fromLayerCounts(
+            counts: Map<Long, Int>,
+            base: Double = 1.0,
+            perLayer: Double = 0.35,
+        ): FrameCostModel = FrameCostModel { frame -> base + perLayer * (counts[frame] ?: 0) }
     }
 }
 
 object CanonicalSplitter {
-
     /**
      * Split [total] canonically. Algorithm:
      *  1. choose chunk count from length/target, clamped by min/max frames
@@ -136,7 +149,11 @@ object CanonicalSplitter {
      *     boundary if that stays within maxChunkFrames and does not starve
      *     the remaining chunks below minChunkFrames.
      */
-    fun split(total: FrameRange, policy: SplitPolicy, cost: FrameCostModel = FrameCostModel.UNIFORM): SplitPlan {
+    fun split(
+        total: FrameRange,
+        policy: SplitPolicy,
+        cost: FrameCostModel = FrameCostModel.UNIFORM,
+    ): SplitPlan {
         if (total.isEmpty) return SplitPlan(total, emptyList(), policy)
         val length = total.length
         var chunkCount = ceil(length.toDouble() / policy.targetChunkFrames).toInt()
@@ -170,10 +187,12 @@ object CanonicalSplitter {
             if (isLastChunk) continue
             val reachedShare = accumulated >= fairShare
             val reachedMax = framesInChunk >= policy.maxChunkFrames
-            val mustCutForMin = remainingFrames <= remainingChunks * policy.minChunkFrames &&
-                framesInChunk >= policy.minChunkFrames
-            val canCut = framesInChunk >= policy.minChunkFrames &&
-                remainingFrames >= remainingChunks * policy.minChunkFrames
+            val mustCutForMin =
+                remainingFrames <= remainingChunks * policy.minChunkFrames &&
+                    framesInChunk >= policy.minChunkFrames
+            val canCut =
+                framesInChunk >= policy.minChunkFrames &&
+                    remainingFrames >= remainingChunks * policy.minChunkFrames
             var cutHere = canCut && (reachedShare || reachedMax || mustCutForMin)
             if (cutHere && policy.alignToGop && policy.gopSize > 0 && !reachedMax) {
                 // Prefer cutting at a GOP boundary: if the next boundary is
@@ -188,7 +207,8 @@ object CanonicalSplitter {
                     extraCost += costs[(probe - total.start).toInt()]
                     probe++
                 }
-                if (extra > 0 && framesInChunk + extra <= policy.maxChunkFrames &&
+                if (extra > 0 &&
+                    framesInChunk + extra <= policy.maxChunkFrames &&
                     remainingFrames - extra >= remainingChunks * policy.minChunkFrames &&
                     accumulated + extraCost <= fairShare * 1.25
                 ) {
@@ -211,7 +231,13 @@ object CanonicalSplitter {
         return SplitPlan(total, merged, policy)
     }
 
-    private fun makeChunk(index: Int, start: Long, end: Long, cost: Double, policy: SplitPolicy): Chunk =
+    private fun makeChunk(
+        index: Int,
+        start: Long,
+        end: Long,
+        cost: Double,
+        policy: SplitPolicy,
+    ): Chunk =
         Chunk(
             index = index,
             range = FrameRange(start, end),
@@ -219,7 +245,10 @@ object CanonicalSplitter {
             keyframeAlignedStart = policy.gopSize > 0 && start % policy.gopSize == 0L,
         )
 
-    private fun mergeRunts(chunks: List<Chunk>, policy: SplitPolicy): List<Chunk> {
+    private fun mergeRunts(
+        chunks: List<Chunk>,
+        policy: SplitPolicy,
+    ): List<Chunk> {
         if (chunks.size < 2) return chunks
         val out = chunks.toMutableList()
         var i = out.lastIndex
@@ -229,10 +258,11 @@ object CanonicalSplitter {
             if (chunk.frames < policy.minChunkFrames &&
                 prev.frames + chunk.frames <= policy.maxChunkFrames
             ) {
-                out[i - 1] = prev.copy(
-                    range = FrameRange(prev.range.start, chunk.range.endExclusive),
-                    estimatedCost = prev.estimatedCost + chunk.estimatedCost,
-                )
+                out[i - 1] =
+                    prev.copy(
+                        range = FrameRange(prev.range.start, chunk.range.endExclusive),
+                        estimatedCost = prev.estimatedCost + chunk.estimatedCost,
+                    )
                 out.removeAt(i)
             }
             i--
@@ -265,7 +295,10 @@ object CanonicalSplitter {
      * canonical schedule; work stealing may deviate at runtime but the plan
      * (and its cost estimate) is reproducible.
      */
-    fun assignToWorkers(chunks: List<Chunk>, workers: Int): List<List<Chunk>> {
+    fun assignToWorkers(
+        chunks: List<Chunk>,
+        workers: Int,
+    ): List<List<Chunk>> {
         require(workers >= 1)
         val loads = DoubleArray(workers)
         val assignment = List(workers) { mutableListOf<Chunk>() }
@@ -279,6 +312,5 @@ object CanonicalSplitter {
         return assignment.map { list -> list.sortedBy { it.index } }
     }
 
-    fun makespan(assignment: List<List<Chunk>>): Double =
-        assignment.maxOfOrNull { worker -> worker.sumOf { it.estimatedCost } } ?: 0.0
+    fun makespan(assignment: List<List<Chunk>>): Double = assignment.maxOfOrNull { worker -> worker.sumOf { it.estimatedCost } } ?: 0.0
 }

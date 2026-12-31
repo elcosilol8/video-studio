@@ -7,11 +7,14 @@ import kotlin.math.abs
 
 class FaceTest {
     @Test fun `visema dominante cierra labios en MBP entre vocales`() {
-        val track = VisemeTrack(listOf(
-            VisemeEvent(0.0, Viseme.A),
-            VisemeEvent(0.18, Viseme.MBP),
-            VisemeEvent(0.36, Viseme.A),
-        ))
+        val track =
+            VisemeTrack(
+                listOf(
+                    VisemeEvent(0.0, Viseme.A),
+                    VisemeEvent(0.18, Viseme.MBP),
+                    VisemeEvent(0.36, Viseme.A),
+                ),
+            )
         val atM = track.mouthAt(0.18)
         assertTrue(atM.open < 0.25, "open=${atM.open} en la /m/ debe cerrar")
         val atA = track.mouthAt(0.0)
@@ -41,10 +44,13 @@ class FaceTest {
         val half = blendExpressions(listOf(Expression.HAPPY to 1.0, Expression.NEUTRAL to 1.0))
         assertEquals(0.45, half.mouthSmile, 1e-12)
         assertEquals(Expression.NEUTRAL.params, blendExpressions(emptyList()))
-        val track = ExpressionTrack(listOf(
-            ExpressionKey(0.0, Expression.NEUTRAL),
-            ExpressionKey(1.0, Expression.HAPPY),
-        ))
+        val track =
+            ExpressionTrack(
+                listOf(
+                    ExpressionKey(0.0, Expression.NEUTRAL),
+                    ExpressionKey(1.0, Expression.HAPPY),
+                ),
+            )
         assertEquals(0.0, track.at(-5.0).mouthSmile, 1e-12)
         assertTrue(track.at(0.5).mouthSmile in 0.3..0.6)
         assertEquals(0.9, track.at(99.0).mouthSmile, 1e-12)
@@ -53,7 +59,9 @@ class FaceTest {
     @Test fun `parpadeo determinista cierra y abre`() {
         val cfg = BlinkConfig(seed = 123)
         // Muestrear 30 s a 120 fps: debe haber cierres completos y mesetas abiertas.
-        var minOpen = 1.0; var closedFrames = 0; var openFrames = 0
+        var minOpen = 1.0
+        var closedFrames = 0
+        var openFrames = 0
         var t = 0.0
         while (t < 30.0) {
             val o = blinkOpenAt(t, cfg)
@@ -71,10 +79,14 @@ class FaceTest {
     }
 
     @Test fun `gaze sacada rapida limites y cabeza con retardo`() {
-        val gaze = GazeTrack(listOf(
-            GazeTarget(0.0, -0.5, 0.0),
-            GazeTarget(1.0, 0.5, 0.2),
-        ), jitter = 0.0)
+        val gaze =
+            GazeTrack(
+                listOf(
+                    GazeTarget(0.0, -0.5, 0.0),
+                    GazeTarget(1.0, 0.5, 0.2),
+                ),
+                jitter = 0.0,
+            )
         assertEquals(-0.5, gaze.at(0.5).first, 1e-9)
         val mid = gaze.at(1.045).first // mitad de la sacada
         assertTrue(mid in -0.2..0.2, "mid=$mid")
@@ -109,21 +121,30 @@ class FaceTest {
 class ConstraintsTest {
     @Test fun `aim apunta el hueso al target`() {
         val rig = Rig(listOf(Bone("arm", null, 2.0, 0.0)))
-        val pose = rig.applyConstraints(Pose.REST,
-            listOf(AimConstraint("arm", Vec2(0.0, 5.0))), clampToRigLimits = false)
+        val pose =
+            rig.applyConstraints(
+                Pose.REST,
+                listOf(AimConstraint("arm", Vec2(0.0, 5.0))),
+                clampToRigLimits = false,
+            )
         assertEquals(PI / 2, pose.angles["arm"]!!, 1e-9)
-        val half = rig.applyConstraints(Pose.REST,
-            listOf(AimConstraint("arm", Vec2(0.0, 5.0), weight = 0.5)), clampToRigLimits = false)
+        val half =
+            rig.applyConstraints(
+                Pose.REST,
+                listOf(AimConstraint("arm", Vec2(0.0, 5.0), weight = 0.5)),
+                clampToRigLimits = false,
+            )
         assertEquals(PI / 4, half.angles["arm"]!!, 1e-9)
     }
 
     @Test fun `angle limit y copy rotation`() {
         val rig = Rig(listOf(Bone("a", null, 1.0), Bone("b", "a", 1.0)))
-        val pose = rig.applyConstraints(
-            Pose(mapOf("a" to 2.0, "b" to 0.0)),
-            listOf(AngleLimit("a", -0.5, 0.5), CopyRotation("b", "a")),
-            clampToRigLimits = false,
-        )
+        val pose =
+            rig.applyConstraints(
+                Pose(mapOf("a" to 2.0, "b" to 0.0)),
+                listOf(AngleLimit("a", -0.5, 0.5), CopyRotation("b", "a")),
+                clampToRigLimits = false,
+            )
         assertEquals(0.5, pose.angles["a"]!!, 1e-12)
         assertEquals(0.5, pose.angles["b"]!!, 1e-12)
     }
@@ -147,27 +168,36 @@ class ConstraintsTest {
 
     @Test fun `distancia de raiz planta el pie`() {
         val rig = Rig(listOf(Bone("leg", null, 2.0, -PI / 2)))
-        val pose = rig.applyConstraints(Pose(root = Vec2(0.0, 3.0)),
-            listOf(RootDistanceConstraint("leg", Vec2(0.0, 0.0), distance = 0.0)),
-            clampToRigLimits = false)
+        val pose =
+            rig.applyConstraints(
+                Pose(root = Vec2(0.0, 3.0)),
+                listOf(RootDistanceConstraint("leg", Vec2(0.0, 0.0), distance = 0.0)),
+                clampToRigLimits = false,
+            )
         val end = rig.fk(pose).getValue("leg").end
         assertTrue(end.dist(Vec2.ZERO) < 1e-9, "end=$end")
     }
 }
 
 class DeformTest {
-    private fun armRig() = Rig(listOf(
-        Bone("upper", null, 2.0, 0.0),
-        Bone("fore", "upper", 2.0, 0.0),
-    ))
+    private fun armRig() =
+        Rig(
+            listOf(
+                Bone("upper", null, 2.0, 0.0),
+                Bone("fore", "upper", 2.0, 0.0),
+            ),
+        )
 
     @Test fun `skinning identidad en reposo y sigue al hueso`() {
         val rig = armRig()
-        val mesh = Mesh(listOf(
-            Vertex(Vec2(1.0, 0.0), listOf(Influence("upper", 1.0))),
-            Vertex(Vec2(3.0, 0.0), listOf(Influence("fore", 1.0))),
-            Vertex(Vec2(2.0, 0.0), listOf(Influence("upper", 0.5), Influence("fore", 0.5))),
-        ))
+        val mesh =
+            Mesh(
+                listOf(
+                    Vertex(Vec2(1.0, 0.0), listOf(Influence("upper", 1.0))),
+                    Vertex(Vec2(3.0, 0.0), listOf(Influence("fore", 1.0))),
+                    Vertex(Vec2(2.0, 0.0), listOf(Influence("upper", 0.5), Influence("fore", 0.5))),
+                ),
+            )
         val rest = rig.skin(mesh, Pose.REST)
         assertEquals(Vec2(1.0, 0.0), rest[0])
         assertEquals(Vec2(3.0, 0.0), rest[1])
@@ -208,17 +238,26 @@ class DeformTest {
         val rig = armRig()
         val mesh = Mesh(listOf(Vertex(Vec2(3.0, 0.0), listOf(Influence("fore", 1.0)))))
         val grow = Keyform("grow", listOf(Vec2(1.0, 0.0)))
-        val out = rig.deform(mesh, Pose(mapOf("fore" to PI / 2)),
-            listOf(grow), mapOf("grow" to 1.0))
+        val out =
+            rig.deform(
+                mesh,
+                Pose(mapOf("fore" to PI / 2)),
+                listOf(grow),
+                mapOf("grow" to 1.0),
+            )
         // Reposo (4,0) -> gira sobre el codo (2,0): (2,2).
         assertTrue(out[0].dist(Vec2(2.0, 2.0)) < 1e-9, "out=${out[0]}")
     }
 
     @Test fun `ffd interpola desplazamientos`() {
-        val lattice = FfdLattice(
-            origin = Vec2(0.0, 0.0), size = Vec2(2.0, 2.0), cols = 2, rows = 2,
-            displacements = listOf(Vec2.ZERO, Vec2(0.0, 1.0), Vec2.ZERO, Vec2(0.0, 1.0)),
-        )
+        val lattice =
+            FfdLattice(
+                origin = Vec2(0.0, 0.0),
+                size = Vec2(2.0, 2.0),
+                cols = 2,
+                rows = 2,
+                displacements = listOf(Vec2.ZERO, Vec2(0.0, 1.0), Vec2.ZERO, Vec2(0.0, 1.0)),
+            )
         assertEquals(Vec2(0.0, 0.0), lattice.warp(Vec2(0.0, 0.0)))
         assertEquals(Vec2(2.0, 1.0), lattice.warp(Vec2(2.0, 0.0)))
         val mid = lattice.warp(Vec2(1.0, 1.0))
@@ -237,28 +276,36 @@ class DeformTest {
         val focal = parallax(Vec2.ZERO, z = 0.0, cameraDelta = Vec2(1.0, 0.0))
         assertTrue(near.x < focal.x && focal.x < far.x)
         assertEquals(0.0, focal.x, 1e-12)
-        assertEquals(listOf("lejos", "medio", "cerca"),
+        assertEquals(
+            listOf("lejos", "medio", "cerca"),
             drawOrder(listOf("cerca" to 1.0, "lejos" to -1.0, "medio" to 0.0)) { it.second }
-                .map { it.first })
+                .map { it.first },
+        )
     }
 }
 
 class CharacterEvaluatorTest {
     @Test fun `evaluador completo determinista`() {
         val rig = Rig.humanoid()
-        val sm = AnimatorStateMachine(
-            mapOf("idle" to HumanoidPoses.idleClip(), "wave" to HumanoidPoses.waveClip()),
-            "idle",
-        )
-        val ev = CharacterEvaluator(
-            rig = rig, animator = sm,
-            visemes = VisemeTrack.fromPhonemes(listOf(0.0 to "m", 0.2 to "a", 0.4 to "o")),
-            expressions = ExpressionTrack(listOf(
-                ExpressionKey(0.0, Expression.NEUTRAL),
-                ExpressionKey(1.0, Expression.HAPPY),
-            )),
-            gaze = GazeTrack(listOf(GazeTarget(0.0, 0.3, 0.0))),
-        )
+        val sm =
+            AnimatorStateMachine(
+                mapOf("idle" to HumanoidPoses.idleClip(), "wave" to HumanoidPoses.waveClip()),
+                "idle",
+            )
+        val ev =
+            CharacterEvaluator(
+                rig = rig,
+                animator = sm,
+                visemes = VisemeTrack.fromPhonemes(listOf(0.0 to "m", 0.2 to "a", 0.4 to "o")),
+                expressions =
+                    ExpressionTrack(
+                        listOf(
+                            ExpressionKey(0.0, Expression.NEUTRAL),
+                            ExpressionKey(1.0, Expression.HAPPY),
+                        ),
+                    ),
+                gaze = GazeTrack(listOf(GazeTarget(0.0, 0.3, 0.0))),
+            )
         val f1 = ev.evaluate(0.2)
         val f2 = ev.evaluate(0.2)
         assertEquals(f1.pose, f2.pose)
@@ -272,11 +319,13 @@ class CharacterEvaluatorTest {
 
     @Test fun `evaluador con look-at y constraints respeta limites`() {
         val rig = Rig.humanoid()
-        val ev = CharacterEvaluator(
-            rig = rig, basePose = HumanoidPoses.idle,
-            lookAtTarget = Vec2(-3.0, 3.0),
-            constraints = listOf(AngleLimit("head", -0.3, 0.3)),
-        )
+        val ev =
+            CharacterEvaluator(
+                rig = rig,
+                basePose = HumanoidPoses.idle,
+                lookAtTarget = Vec2(-3.0, 3.0),
+                constraints = listOf(AngleLimit("head", -0.3, 0.3)),
+            )
         val f = ev.evaluate(0.5)
         assertTrue(f.pose.angles.getValue("head") in -0.3..0.3)
     }
@@ -285,7 +334,9 @@ class CharacterEvaluatorTest {
         val rig = Rig.humanoid()
         val ev = CharacterEvaluator(rig = rig, basePose = HumanoidPoses.idle)
         val chestAngles = (0..40).map { ev.evaluate(it * 0.25).pose.angles["chest"] ?: 0.0 }
-        assertTrue(chestAngles.max() - chestAngles.min() > 0.001,
-            "el pecho debe respirar: $chestAngles")
+        assertTrue(
+            chestAngles.max() - chestAngles.min() > 0.001,
+            "el pecho debe respirar: $chestAngles",
+        )
     }
 }

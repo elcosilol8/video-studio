@@ -7,14 +7,16 @@ import org.junit.jupiter.api.Test
 import kotlin.math.abs
 
 class TimeRemapTest {
-
     @Test
     fun `easing endpoints and monotonicity`() {
         for (easing in RemapEasing.entries) {
             assertEquals(0.0, applyRemapEasing(easing, 0.0), 1e-9, "$easing at 0")
             if (easing != RemapEasing.HOLD) {
                 assertEquals(
-                    1.0, applyRemapEasing(easing, 1.0), 1e-9, "$easing at 1",
+                    1.0,
+                    applyRemapEasing(easing, 1.0),
+                    1e-9,
+                    "$easing at 1",
                 )
             }
             var previous = -1.0
@@ -70,21 +72,25 @@ class TimeRemapTest {
         assertEquals(3.0, freeze.sourceTimeAt(1.0), 1e-9)
         assertEquals(3.0, freeze.sourceTimeAt(2.0), 1e-9)
         assertTrue(freeze.hasFreeze)
-        val plan = freeze.samplePlan(
-            FrameRate.FPS_30, FrameRate.FPS_30, sourceFrameCount = 300,
-        )
+        val plan =
+            freeze.samplePlan(
+                FrameRate.FPS_30,
+                FrameRate.FPS_30,
+                sourceFrameCount = 300,
+            )
         assertTrue(plan.all { it.sourceFrame == 90L })
         assertTrue(plan.all { it.isFreeze })
     }
 
     @Test
     fun `speed ramp slows the middle`() {
-        val remap = TimeRemap.speedRamp(
-            sourceDuration = Rational(10, 1),
-            rampStart = Rational(4, 1),
-            rampEnd = Rational(6, 1),
-            slowSpeed = 0.25,
-        )
+        val remap =
+            TimeRemap.speedRamp(
+                sourceDuration = Rational(10, 1),
+                rampStart = Rational(4, 1),
+                rampEnd = Rational(6, 1),
+                slowSpeed = 0.25,
+            )
         // Ramp section: 2s of source over 8s of output.
         assertEquals(Rational(16, 1), remap.outputDuration)
         assertEquals(4.0, remap.sourceTimeAt(4.0), 1e-6)
@@ -107,9 +113,12 @@ class TimeRemapTest {
     @Test
     fun `sample plan maps output frames to source frames`() {
         val remap = TimeRemap.constantSpeed(0.5, Rational(1, 1))
-        val plan = remap.samplePlan(
-            FrameRate.FPS_30, FrameRate.FPS_30, sourceFrameCount = 30,
-        )
+        val plan =
+            remap.samplePlan(
+                FrameRate.FPS_30,
+                FrameRate.FPS_30,
+                sourceFrameCount = 30,
+            )
         assertEquals(60, plan.size)
         assertEquals(0L, plan[0].sourceFrame)
         // Half speed: output frame 2 shows source frame 1.
@@ -124,24 +133,29 @@ class TimeRemapTest {
     @Test
     fun `fast plan skips frames`() {
         val remap = TimeRemap.constantSpeed(4.0, Rational(2, 1))
-        val plan = remap.samplePlan(
-            FrameRate.FPS_30, FrameRate.FPS_30, sourceFrameCount = 60,
-        )
+        val plan =
+            remap.samplePlan(
+                FrameRate.FPS_30,
+                FrameRate.FPS_30,
+                sourceFrameCount = 60,
+            )
         assertEquals(15, plan.size)
         assertTrue(remap.skippedFrames(plan, 60).isNotEmpty())
     }
 
     @Test
     fun `eased segment speed varies`() {
-        val remap = TimeRemap(
-            listOf(
-                RemapKeyframe(
-                    Rational.ZERO, Rational.ZERO,
-                    RemapEasing.EASE_IN_OUT,
+        val remap =
+            TimeRemap(
+                listOf(
+                    RemapKeyframe(
+                        Rational.ZERO,
+                        Rational.ZERO,
+                        RemapEasing.EASE_IN_OUT,
+                    ),
+                    RemapKeyframe(Rational(10, 1), Rational(10, 1)),
                 ),
-                RemapKeyframe(Rational(10, 1), Rational(10, 1)),
-            ),
-        )
+            )
         // Slow at ends, fast in the middle.
         assertTrue(remap.speedAt(0.5) < remap.speedAt(5.0))
         assertTrue(remap.speedAt(9.5) < remap.speedAt(5.0))
@@ -170,12 +184,13 @@ class TimeRemapTest {
 
     @Test
     fun `validate catches out of range source`() {
-        val remap = TimeRemap(
-            listOf(
-                RemapKeyframe(Rational.ZERO, Rational.ZERO),
-                RemapKeyframe(Rational(5, 1), Rational(20, 1)),
-            ),
-        )
+        val remap =
+            TimeRemap(
+                listOf(
+                    RemapKeyframe(Rational.ZERO, Rational.ZERO),
+                    RemapKeyframe(Rational(5, 1), Rational(20, 1)),
+                ),
+            )
         val problems = remap.validate(Rational(10, 1))
         assertTrue(problems.any { it.contains("outside") })
         assertTrue(remap.validate(Rational(30, 1)).isEmpty())

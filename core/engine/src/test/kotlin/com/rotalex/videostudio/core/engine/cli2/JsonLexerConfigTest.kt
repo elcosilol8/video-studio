@@ -8,10 +8,10 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class JsonLexerConfigTest {
-
     @Test fun jsonRoundTrip() {
-        val source = """{"name":"día","n":42,"f":1.5,"ok":true,"nil":null,""" +
-            """"list":[1,"two",false],"nested":{"a":{"b":[3]}}}"""
+        val source =
+            """{"name":"día","n":42,"f":1.5,"ok":true,"nil":null,""" +
+                """"list":[1,"two",false],"nested":{"a":{"b":[3]}}}"""
         val parsed = Json.parse(source)
         assertEquals(source, Json.write(parsed))
         val pretty = Json.write(parsed, pretty = true)
@@ -29,9 +29,10 @@ class JsonLexerConfigTest {
     }
 
     @Test fun jsonErrorsCarryPosition() {
-        val e = assertThrows(JsonParseException::class.java) {
-            Json.parse("{\n  \"a\": }")
-        }
+        val e =
+            assertThrows(JsonParseException::class.java) {
+                Json.parse("{\n  \"a\": }")
+            }
         assertEquals(2, e.line)
         assertThrows(JsonParseException::class.java) { Json.parse("[1,") }
         assertThrows(JsonParseException::class.java) { Json.parse("{} extra") }
@@ -46,8 +47,10 @@ class JsonLexerConfigTest {
     }
 
     @Test fun jsonPathQuery() {
-        val doc = Json.parse(
-            """{"account":{"plan":"creator"},"items":[{"id":"a"},{"id":"b"}]}""")
+        val doc =
+            Json.parse(
+                """{"account":{"plan":"creator"},"items":[{"id":"a"},{"id":"b"}]}""",
+            )
         assertEquals("creator", Json.query(doc, "$.account.plan")?.display())
         assertEquals("b", Json.query(doc, "items[1].id")?.display())
         assertEquals("b", Json.query(doc, "items[-1].id")?.display())
@@ -60,8 +63,10 @@ class JsonLexerConfigTest {
         val base = Json.parse("""{"a":1,"b":{"x":1,"y":2}}""")
         val overlay = Json.parse("""{"b":{"y":3,"z":4},"c":5}""")
         val merged = Json.merge(base, overlay)
-        assertEquals("""{"a":1,"b":{"x":1,"y":3,"z":4},"c":5}""",
-            Json.canonical(merged))
+        assertEquals(
+            """{"a":1,"b":{"x":1,"y":3,"z":4},"c":5}""",
+            Json.canonical(merged),
+        )
         val diff = Json.diff(base, merged)
         assertTrue(diff.any { it.path == "$.b.y" && it.kind == "changed" })
         assertTrue(diff.any { it.path == "$.c" && it.kind == "added" })
@@ -69,17 +74,33 @@ class JsonLexerConfigTest {
         val flat = Json.flatten(merged)
         assertEquals(3.0, (flat["b.y"] as JsonValue.Num).value)
         // Canonical form is key-order independent.
-        assertEquals(Json.sha256Hex(Json.parse("""{"a":1,"b":2}""")),
-            Json.sha256Hex(Json.parse("""{"b":2,"a":1}""")))
+        assertEquals(
+            Json.sha256Hex(Json.parse("""{"a":1,"b":2}""")),
+            Json.sha256Hex(Json.parse("""{"b":2,"a":1}""")),
+        )
     }
 
     @Test fun lexerQuotingAndExpansion() {
         val env = mapOf("ACCOUNT" to "hazlo", "EMPTY" to "")
-        val argv = ShellLexer.argv(
-            """video create "día 7" --project 'my proj' -a ${'$'}ACCOUNT --x=${'$'}{MISSING:-fallback} --y=${'$'}{EMPTY:-def}""",
-            env)
-        assertEquals(listOf("video", "create", "día 7", "--project", "my proj",
-            "-a", "hazlo", "--x=fallback", "--y=def"), argv)
+        val argv =
+            ShellLexer.argv(
+                """video create "día 7" --project 'my proj' -a ${'$'}ACCOUNT --x=${'$'}{MISSING:-fallback} --y=${'$'}{EMPTY:-def}""",
+                env,
+            )
+        assertEquals(
+            listOf(
+                "video",
+                "create",
+                "día 7",
+                "--project",
+                "my proj",
+                "-a",
+                "hazlo",
+                "--x=fallback",
+                "--y=def",
+            ),
+            argv,
+        )
         val home = ShellLexer.argv("asset add ~/img.png", home = "/home/j")
         assertEquals("/home/j/img.png", home[2])
         val comment = ShellLexer.argv("project list # trailing")
@@ -122,20 +143,23 @@ class JsonLexerConfigTest {
     }
 
     @Test fun configParseProfilesAndErrors() {
-        val parsed = ConfigParser.parse("""
-            # comment
-            account = "hazlo-ahora"
-            [output]
-            format = "json"
-            width = 120
-            [publish]
-            default-platforms = ["instagram", "threads"]
-            [profile.work]
-            account = "rotalexdev"
-            [profile.work.output]
-            format = "yaml"
-            broken line here
-        """.trimIndent())
+        val parsed =
+            ConfigParser.parse(
+                """
+                # comment
+                account = "hazlo-ahora"
+                [output]
+                format = "json"
+                width = 120
+                [publish]
+                default-platforms = ["instagram", "threads"]
+                [profile.work]
+                account = "rotalexdev"
+                [profile.work.output]
+                format = "yaml"
+                broken line here
+                """.trimIndent(),
+            )
         assertEquals("hazlo-ahora", parsed.values["account"])
         assertEquals("json", parsed.values["output.format"])
         assertEquals("120", parsed.values["output.width"])
@@ -146,15 +170,20 @@ class JsonLexerConfigTest {
     }
 
     @Test fun configLayeringPrecedence() {
-        val file = """
+        val file =
+            """
             account = "from-file"
             [output]
             format = "json"
             [profile.work]
             account = "from-profile"
-        """.trimIndent()
-        val resolved = resolveConfig(file, profile = "work",
-            env = mapOf("VS_OUTPUT_FORMAT" to "yaml"))
+            """.trimIndent()
+        val resolved =
+            resolveConfig(
+                file,
+                profile = "work",
+                env = mapOf("VS_OUTPUT_FORMAT" to "yaml"),
+            )
         assertEquals("from-profile", resolved["account"])
         assertEquals(ValueSource.PROFILE, resolved.sourceOfOrDefault("account"))
         assertEquals("yaml", resolved["output.format"])
@@ -164,16 +193,17 @@ class JsonLexerConfigTest {
         assertEquals(ValueSource.DEFAULT, resolved.sources["output.color"])
     }
 
-    private fun CliConfig.sourceOfOrDefault(key: String): ValueSource =
-        sources[key] ?: ValueSource.DEFAULT
+    private fun CliConfig.sourceOfOrDefault(key: String): ValueSource = sources[key] ?: ValueSource.DEFAULT
 
     @Test fun configSerializeRoundTrip() {
-        val values = mapOf(
-            "account" to "hazlo",
-            "output.format" to "json",
-            "output.width" to "120",
-            "publish.require-approval" to "true",
-            "publish.default-platforms" to "instagram,threads")
+        val values =
+            mapOf(
+                "account" to "hazlo",
+                "output.format" to "json",
+                "output.width" to "120",
+                "publish.require-approval" to "true",
+                "publish.default-platforms" to "instagram,threads",
+            )
         val text = ConfigParser.serialize(values)
         val reparsed = ConfigParser.parse(text)
         assertEquals(values, reparsed.values)
@@ -181,10 +211,14 @@ class JsonLexerConfigTest {
     }
 
     @Test fun configSchemaValidation() {
-        val problems = ConfigSchema.validate(mapOf(
-            "output.format" to "banana",
-            "unknown.key" to "x",
-            "render.workers" to "4"))
+        val problems =
+            ConfigSchema.validate(
+                mapOf(
+                    "output.format" to "banana",
+                    "unknown.key" to "x",
+                    "render.workers" to "4",
+                ),
+            )
         assertEquals(2, problems.size)
         assertTrue(problems.any { it.contains("output.format") })
         assertTrue(problems.any { it.contains("unknown.key") })
@@ -200,27 +234,46 @@ class JsonLexerConfigTest {
     }
 
     @Test fun configMigrationRenamesLegacyKeys() {
-        val result = ConfigMigration.migrate(mapOf(
-            "format" to "json", "workers" to "4", "account" to "h"))
+        val result =
+            ConfigMigration.migrate(
+                mapOf(
+                    "format" to "json",
+                    "workers" to "4",
+                    "account" to "h",
+                ),
+            )
         assertEquals("json", result.values["output.format"])
         assertEquals("4", result.values["render.workers"])
         assertEquals(2, result.notes.size)
         // Existing new key wins over legacy.
-        val clash = ConfigMigration.migrate(mapOf(
-            "format" to "json", "output.format" to "yaml"))
+        val clash =
+            ConfigMigration.migrate(
+                mapOf(
+                    "format" to "json",
+                    "output.format" to "yaml",
+                ),
+            )
         assertEquals("yaml", clash.values["output.format"])
     }
 
     @Test fun xdgPaths() {
         val linux = CliPaths.resolve("/home/j", emptyMap(), "linux")
         assertEquals("/home/j/.config/video-studio/config.toml", linux.configFile)
-        val xdg = CliPaths.resolve("/home/j",
-            mapOf("XDG_CONFIG_HOME" to "/cfg"), "linux")
+        val xdg =
+            CliPaths.resolve(
+                "/home/j",
+                mapOf("XDG_CONFIG_HOME" to "/cfg"),
+                "linux",
+            )
         assertEquals("/cfg/video-studio/config.toml", xdg.configFile)
         val mac = CliPaths.resolve("/Users/j", emptyMap(), "darwin")
         assertTrue(mac.configDir.contains("Application Support"))
-        val win = CliPaths.resolve("C:/Users/j",
-            mapOf("APPDATA" to "C:/Users/j/AppData/Roaming"), "windows")
+        val win =
+            CliPaths.resolve(
+                "C:/Users/j",
+                mapOf("APPDATA" to "C:/Users/j/AppData/Roaming"),
+                "windows",
+            )
         assertTrue(win.configDir.contains("video-studio"))
     }
 }

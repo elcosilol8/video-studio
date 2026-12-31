@@ -7,7 +7,6 @@ import org.junit.jupiter.api.Test
 import kotlin.math.abs
 
 class AdapterExtrasTest {
-
     @Test
     fun `png encoder produces sniffable deterministic png`() {
         val pixels = PixelBuffer.gradient(64, 32, Rgba(0.1, 0.2, 0.3), Rgba(0.9, 0.8, 0.7))
@@ -31,10 +30,11 @@ class AdapterExtrasTest {
 
     @Test
     fun `zip writer round trips through reader deterministically`() {
-        val entries = listOf(
-            ZipWriter.Entry("a.txt", "hello hello hello hello hello".encodeToByteArray()),
-            ZipWriter.Entry("dir/b.bin", ByteArray(256) { it.toByte() }, deflate = false),
-        )
+        val entries =
+            listOf(
+                ZipWriter.Entry("a.txt", "hello hello hello hello hello".encodeToByteArray()),
+                ZipWriter.Entry("dir/b.bin", ByteArray(256) { it.toByte() }, deflate = false),
+            )
         val zip = ZipWriter.write(entries)
         assertTrue(zip.contentEquals(ZipWriter.write(entries)))
         val listed = (ZipReader.listEntries(zip) as LibResult.Ok).value
@@ -46,11 +46,12 @@ class AdapterExtrasTest {
     @Test
     fun `dotlottie writer and loader round trip`() {
         val animation = """{"v":"5.7","fr":30,"ip":0,"op":30,"w":100,"h":100,"layers":[]}"""
-        val bytes = DotLottieWriter.write(
-            animations = mapOf("main" to animation),
-            images = mapOf("logo.png" to byteArrayOf(1, 2, 3)),
-            author = "test",
-        )
+        val bytes =
+            DotLottieWriter.write(
+                animations = mapOf("main" to animation),
+                images = mapOf("logo.png" to byteArrayOf(1, 2, 3)),
+                author = "test",
+            )
         val loaded = (DotLottieLoader.load(bytes) as LibResult.Ok).value
         assertEquals("test", loaded.manifest.author)
         assertEquals(100, loaded.compositions.getValue("main").width)
@@ -59,42 +60,53 @@ class AdapterExtrasTest {
 
     @Test
     fun `dynamic applier rewrites lottie json`() {
-        val json = """
-        {"v":"5.7","fr":30,"ip":0,"op":30,"w":100,"h":100,"layers":[
-          {"ind":1,"nm":"bg","ty":1,"ip":0,"op":30,"sc":"#000000","sw":100,"sh":100,
-           "ks":{"o":{"a":0,"k":100},"r":{"a":0,"k":0},"p":{"a":0,"k":[50,50,0]},
-                 "a":{"a":0,"k":[50,50,0]},"s":{"a":0,"k":[100,100,100]}}},
-          {"ind":2,"nm":"title","ty":5,"ip":0,"op":30,
-           "ks":{"o":{"a":0,"k":100},"r":{"a":0,"k":0},"p":{"a":0,"k":[50,50,0]},
-                 "a":{"a":0,"k":[0,0,0]},"s":{"a":0,"k":[100,100,100]}},
-           "t":{"d":{"k":[{"s":{"t":"Old","f":"Inter","s":40}}]}}}
-        ]}
-        """.trimIndent()
-        val applied = (LottieDynamicApplier.apply(
-            json,
-            listOf(
-                DynamicProperty.Recolor("bg", Rgba(1.0, 0.0, 0.0)),
-                DynamicProperty.SetText("title", "New"),
-                DynamicProperty.SetOpacity("bg", 0.5),
-            ),
-        ) as LibResult.Ok).value
+        val json =
+            """
+            {"v":"5.7","fr":30,"ip":0,"op":30,"w":100,"h":100,"layers":[
+              {"ind":1,"nm":"bg","ty":1,"ip":0,"op":30,"sc":"#000000","sw":100,"sh":100,
+               "ks":{"o":{"a":0,"k":100},"r":{"a":0,"k":0},"p":{"a":0,"k":[50,50,0]},
+                     "a":{"a":0,"k":[50,50,0]},"s":{"a":0,"k":[100,100,100]}}},
+              {"ind":2,"nm":"title","ty":5,"ip":0,"op":30,
+               "ks":{"o":{"a":0,"k":100},"r":{"a":0,"k":0},"p":{"a":0,"k":[50,50,0]},
+                     "a":{"a":0,"k":[0,0,0]},"s":{"a":0,"k":[100,100,100]}},
+               "t":{"d":{"k":[{"s":{"t":"Old","f":"Inter","s":40}}]}}}
+            ]}
+            """.trimIndent()
+        val applied =
+            (
+                LottieDynamicApplier.apply(
+                    json,
+                    listOf(
+                        DynamicProperty.Recolor("bg", Rgba(1.0, 0.0, 0.0)),
+                        DynamicProperty.SetText("title", "New"),
+                        DynamicProperty.SetOpacity("bg", 0.5),
+                    ),
+                ) as LibResult.Ok
+            ).value
         val comp = (LottieParser.parse(applied) as LibResult.Ok).value
         assertEquals(Rgba(1.0, 0.0, 0.0), comp.layers[0].solidColor)
-        assertEquals(0.5, comp.layers[0].transform.opacityPercent.sampleScalar(0.0) / 100.0, 1e-9)
+        assertEquals(
+            0.5,
+            comp.layers[0]
+                .transform.opacityPercent
+                .sampleScalar(0.0) / 100.0,
+            1e-9,
+        )
         assertEquals("New", comp.layers[1].text)
     }
 
     @Test
     fun `scene schema validates script output`() {
         val engine = FakeJsEngine(JsStandardBindings.registry(1, 1.0, 30))
-        val result = engine.evaluate(
-            JsEvalRequest(
-                """
-                const t = host.clamp(host.time() / 2, 0, 1);
-                ({ progress: t, title: 'Hola', color: '#ffc300', visible: true, typo: 1 })
-                """.trimIndent(),
-            ),
-        ) as LibResult.Ok
+        val result =
+            engine.evaluate(
+                JsEvalRequest(
+                    """
+                    const t = host.clamp(host.time() / 2, 0, 1);
+                    ({ progress: t, title: 'Hola', color: '#ffc300', visible: true, typo: 1 })
+                    """.trimIndent(),
+                ),
+            ) as LibResult.Ok
         val props = (SceneSchema.PRESET.validate(result.value.value) as LibResult.Ok).value
         assertEquals(0.5, props.number("progress"), 1e-9)
         assertEquals("Hola", props.string("title"))
@@ -110,18 +122,25 @@ class AdapterExtrasTest {
         )
         val required = SceneSchema(numberKeys = setOf("progress"), requiredKeys = setOf("progress"))
         assertTrue(required.validate(JsValue.Obj(emptyMap())) is LibResult.Err)
-        val colorArray = SceneSchema(colorKeys = setOf("color")).validate(
-            JsValue.Obj(mapOf("color" to JsValue.Arr(listOf(JsValue.Num(255.0), JsValue.Num(0.0), JsValue.Num(0.0))))),
-        ) as LibResult.Ok
+        val colorArray =
+            SceneSchema(colorKeys = setOf("color")).validate(
+                JsValue.Obj(mapOf("color" to JsValue.Arr(listOf(JsValue.Num(255.0), JsValue.Num(0.0), JsValue.Num(0.0))))),
+            ) as LibResult.Ok
         assertEquals(Rgba(1.0, 0.0, 0.0), colorArray.value.color("color"))
     }
 
     @Test
     fun `wasm plugin abi encode decode and validation`() {
-        val params = WasmPluginAbi.FrameParams(
-            frame = 123, timeSeconds = 4.1, progress = 0.25,
-            width = 1080, height = 1920, seed = 99, density = 2.0,
-        )
+        val params =
+            WasmPluginAbi.FrameParams(
+                frame = 123,
+                timeSeconds = 4.1,
+                progress = 0.25,
+                width = 1080,
+                height = 1920,
+                seed = 99,
+                density = 2.0,
+            )
         val decoded = WasmPluginAbi.decodeParams(WasmPluginAbi.encodeParams(params))
         assertEquals(params, decoded)
         val result = WasmPluginAbi.FrameResult(0.8, 1.2, 15.0, 3.0, -4.0, flags = 0x01)
@@ -150,25 +169,31 @@ class AdapterExtrasTest {
         val builder = WasmModuleBuilder()
         builder.memory(1, 1)
         val abiType = builder.type(emptyList(), listOf(WasmValueType.I32))
-        val abi = builder.function(
-            abiType, emptyList(),
-            WasmAsm.concat(WasmAsm.i32Const(1), WasmAsm.END),
-        )
+        val abi =
+            builder.function(
+                abiType,
+                emptyList(),
+                WasmAsm.concat(WasmAsm.i32Const(1), WasmAsm.END),
+            )
         val renderType = builder.type(listOf(WasmValueType.I32), listOf(WasmValueType.I32))
         // f64.const 0.5 ; i32.const 4096 is address first: addr, value, f64.store
         val f64Const05 = byteArrayOf(0x44) + ByteWriter().apply { f64le(0.5) }.toByteArray()
         val f64Const1 = byteArrayOf(0x44) + ByteWriter().apply { f64le(1.0) }.toByteArray()
-        val render = builder.function(
-            renderType, emptyList(),
-            WasmAsm.concat(
-                WasmAsm.i32Const(WasmPluginAbi.RESULT_OFFSET), f64Const05,
-                byteArrayOf(0x39, 0x03, 0x00), // f64.store align=3 offset=0
-                WasmAsm.i32Const(WasmPluginAbi.RESULT_OFFSET + 8), f64Const1,
-                byteArrayOf(0x39, 0x03, 0x00),
-                WasmAsm.i32Const(0),
-                WasmAsm.END,
-            ),
-        )
+        val render =
+            builder.function(
+                renderType,
+                emptyList(),
+                WasmAsm.concat(
+                    WasmAsm.i32Const(WasmPluginAbi.RESULT_OFFSET),
+                    f64Const05,
+                    byteArrayOf(0x39, 0x03, 0x00), // f64.store align=3 offset=0
+                    WasmAsm.i32Const(WasmPluginAbi.RESULT_OFFSET + 8),
+                    f64Const1,
+                    byteArrayOf(0x39, 0x03, 0x00),
+                    WasmAsm.i32Const(0),
+                    WasmAsm.END,
+                ),
+            )
         builder.exportFunction("abi_version", abi)
         builder.exportFunction("render_frame", render)
         builder.exportMemory()
@@ -176,10 +201,11 @@ class AdapterExtrasTest {
         val module = (runtime.compile(builder.build()) as LibResult.Ok).value
         assertTrue(WasmPluginAbi.validatePlugin(module).isEmpty())
         val instance = (runtime.instantiate(module, WasmHostRegistry()) as LibResult.Ok).value
-        val frameResult = WasmPluginAbi.renderFrame(
-            instance,
-            WasmPluginAbi.FrameParams(0, 0.0, 0.0, 1080, 1920, 1),
-        ) as LibResult.Ok
+        val frameResult =
+            WasmPluginAbi.renderFrame(
+                instance,
+                WasmPluginAbi.FrameParams(0, 0.0, 0.0, 1080, 1920, 1),
+            ) as LibResult.Ok
         assertEquals(0.5, frameResult.value.opacity, 1e-12)
         assertEquals(1.0, frameResult.value.scale, 1e-12)
     }
@@ -218,10 +244,11 @@ class AdapterExtrasTest {
     @Test
     fun `compressor and limiter control peaks`() {
         val loud = PcmBuffer.sine(48_000, 2, 0.5, 440.0, 0.99)
-        val compressed = AudioCompressor.process(
-            loud,
-            AudioCompressor.Settings(thresholdDb = -20.0, ratio = 10.0, attackMs = 1.0),
-        )
+        val compressed =
+            AudioCompressor.process(
+                loud,
+                AudioCompressor.Settings(thresholdDb = -20.0, ratio = 10.0, attackMs = 1.0),
+            )
         assertTrue(compressed.peak() < loud.peak() * 0.6, "peak ${compressed.peak()}")
         val limited = AudioCompressor.limit(loud, ceilingDb = -3.0)
         assertTrue(limited.peak() <= AudioDsp.gainDbToLinear(-3.0) + 0.001)

@@ -78,8 +78,12 @@ data class VariantOutcome(
 ) {
     val conversionRate: Double get() = safeRatio(successes.toDouble(), views.toDouble())
     val meanMetric: Double
-        get() = if (metricValues.isNotEmpty()) Stats.mean(metricValues)
-        else safeRatio(metricSum, posts.toDouble())
+        get() =
+            if (metricValues.isNotEmpty()) {
+                Stats.mean(metricValues)
+            } else {
+                safeRatio(metricSum, posts.toDouble())
+            }
 }
 
 enum class ExperimentVerdict {
@@ -120,28 +124,52 @@ object ExperimentEvaluator {
                 winningVariantId = null,
                 pValue = 1.0,
                 relativeLift = 0.0,
-                explanation = "views per variant (${control.views}/${challenger.views}) " +
-                    "below the ${experiment.minimumViewsPerVariant} minimum",
+                explanation =
+                    "views per variant (${control.views}/${challenger.views}) " +
+                        "below the ${experiment.minimumViewsPerVariant} minimum",
             )
         }
-        val pValue = Stats.twoProportionPValue(
-            control.successes, control.views, challenger.successes, challenger.views,
-        )
-        val lift = if (control.conversionRate == 0.0) 0.0
-        else (challenger.conversionRate - control.conversionRate) / control.conversionRate
+        val pValue =
+            Stats.twoProportionPValue(
+                control.successes,
+                control.views,
+                challenger.successes,
+                challenger.views,
+            )
+        val lift =
+            if (control.conversionRate == 0.0) {
+                0.0
+            } else {
+                (challenger.conversionRate - control.conversionRate) / control.conversionRate
+            }
         return when {
-            pValue > alpha -> ExperimentEvaluation(
-                experiment.id, ExperimentVerdict.NO_DIFFERENCE, null, pValue, lift,
-                "p=${formatP(pValue)} above alpha=$alpha; keep collecting or stop as a tie",
-            )
-            challenger.conversionRate > control.conversionRate -> ExperimentEvaluation(
-                experiment.id, ExperimentVerdict.VARIANT_WINS, challenger.variantId, pValue, lift,
-                "${challenger.variantId} converts better (p=${formatP(pValue)}, lift ${percent(lift)})",
-            )
-            else -> ExperimentEvaluation(
-                experiment.id, ExperimentVerdict.CONTROL_WINS, control.variantId, pValue, lift,
-                "${control.variantId} converts better (p=${formatP(pValue)}, lift ${percent(lift)})",
-            )
+            pValue > alpha ->
+                ExperimentEvaluation(
+                    experiment.id,
+                    ExperimentVerdict.NO_DIFFERENCE,
+                    null,
+                    pValue,
+                    lift,
+                    "p=${formatP(pValue)} above alpha=$alpha; keep collecting or stop as a tie",
+                )
+            challenger.conversionRate > control.conversionRate ->
+                ExperimentEvaluation(
+                    experiment.id,
+                    ExperimentVerdict.VARIANT_WINS,
+                    challenger.variantId,
+                    pValue,
+                    lift,
+                    "${challenger.variantId} converts better (p=${formatP(pValue)}, lift ${percent(lift)})",
+                )
+            else ->
+                ExperimentEvaluation(
+                    experiment.id,
+                    ExperimentVerdict.CONTROL_WINS,
+                    control.variantId,
+                    pValue,
+                    lift,
+                    "${control.variantId} converts better (p=${formatP(pValue)}, lift ${percent(lift)})",
+                )
         }
     }
 
@@ -157,35 +185,56 @@ object ExperimentEvaluator {
             challenger.metricValues.size < minimumPostsPerVariant
         ) {
             return ExperimentEvaluation(
-                experiment.id, ExperimentVerdict.INSUFFICIENT_DATA, null, 1.0, 0.0,
+                experiment.id,
+                ExperimentVerdict.INSUFFICIENT_DATA,
+                null,
+                1.0,
+                0.0,
                 "posts per variant (${control.metricValues.size}/${challenger.metricValues.size}) " +
                     "below the $minimumPostsPerVariant minimum",
             )
         }
         val pValue = Stats.welchPValue(control.metricValues, challenger.metricValues)
-        val lift = if (control.meanMetric == 0.0) 0.0
-        else (challenger.meanMetric - control.meanMetric) / abs(control.meanMetric)
+        val lift =
+            if (control.meanMetric == 0.0) {
+                0.0
+            } else {
+                (challenger.meanMetric - control.meanMetric) / abs(control.meanMetric)
+            }
         return when {
-            pValue > alpha -> ExperimentEvaluation(
-                experiment.id, ExperimentVerdict.NO_DIFFERENCE, null, pValue, lift,
-                "p=${formatP(pValue)} above alpha=$alpha",
-            )
-            challenger.meanMetric > control.meanMetric -> ExperimentEvaluation(
-                experiment.id, ExperimentVerdict.VARIANT_WINS, challenger.variantId, pValue, lift,
-                "${challenger.variantId} mean is higher (p=${formatP(pValue)})",
-            )
-            else -> ExperimentEvaluation(
-                experiment.id, ExperimentVerdict.CONTROL_WINS, control.variantId, pValue, lift,
-                "${control.variantId} mean is higher (p=${formatP(pValue)})",
-            )
+            pValue > alpha ->
+                ExperimentEvaluation(
+                    experiment.id,
+                    ExperimentVerdict.NO_DIFFERENCE,
+                    null,
+                    pValue,
+                    lift,
+                    "p=${formatP(pValue)} above alpha=$alpha",
+                )
+            challenger.meanMetric > control.meanMetric ->
+                ExperimentEvaluation(
+                    experiment.id,
+                    ExperimentVerdict.VARIANT_WINS,
+                    challenger.variantId,
+                    pValue,
+                    lift,
+                    "${challenger.variantId} mean is higher (p=${formatP(pValue)})",
+                )
+            else ->
+                ExperimentEvaluation(
+                    experiment.id,
+                    ExperimentVerdict.CONTROL_WINS,
+                    control.variantId,
+                    pValue,
+                    lift,
+                    "${control.variantId} mean is higher (p=${formatP(pValue)})",
+                )
         }
     }
 
-    private fun formatP(pValue: Double): String =
-        if (pValue < 0.001) "<0.001" else ((pValue * 1000).toInt() / 1000.0).toString()
+    private fun formatP(pValue: Double): String = if (pValue < 0.001) "<0.001" else ((pValue * 1000).toInt() / 1000.0).toString()
 
-    private fun percent(ratio: Double): String =
-        "${(ratio * 1000).toInt() / 10.0}%"
+    private fun percent(ratio: Double): String = "${(ratio * 1000).toInt() / 10.0}%"
 }
 
 object SampleSizePlanner {
@@ -211,7 +260,11 @@ object SampleSizePlanner {
     }
 
     /** Days to reach the sample at the account's current views per day. */
-    fun daysToSample(viewsPerVariant: Long, variants: Int, viewsPerDay: Double): Double {
+    fun daysToSample(
+        viewsPerVariant: Long,
+        variants: Int,
+        viewsPerDay: Double,
+    ): Double {
         require(viewsPerDay > 0) { "viewsPerDay must be positive" }
         return viewsPerVariant * variants / viewsPerDay
     }
@@ -219,9 +272,32 @@ object SampleSizePlanner {
     /** Inverse normal CDF (Acklam's approximation), accurate to ~1e-4. */
     fun inverseNormalCdf(p: Double): Double {
         require(p in 0.0..1.0 && p > 0.0 && p < 1.0) { "p out of range: $p" }
-        val a = doubleArrayOf(-3.969683028665376e+01, 2.209460984245205e+02, -2.759285984469534e+02, 1.383577518672690e+02, -3.066479806614716e+01, 2.506628277459239e+00)
-        val b = doubleArrayOf(-5.447609879822406e+01, 1.615858368580409e+02, -1.556989798598866e+02, 6.680131188771972e+01, -1.328068155288572e+01)
-        val c = doubleArrayOf(-7.784894002430293e-03, -3.223964580411365e-01, -2.400758277161838e+00, -2.549732539343734e+00, 4.374664141464968e+00, 2.938163982698783e+00)
+        val a =
+            doubleArrayOf(
+                -3.969683028665376e+01,
+                2.209460984245205e+02,
+                -2.759285984469534e+02,
+                1.383577518672690e+02,
+                -3.066479806614716e+01,
+                2.506628277459239e+00,
+            )
+        val b =
+            doubleArrayOf(
+                -5.447609879822406e+01,
+                1.615858368580409e+02,
+                -1.556989798598866e+02,
+                6.680131188771972e+01,
+                -1.328068155288572e+01,
+            )
+        val c =
+            doubleArrayOf(
+                -7.784894002430293e-03,
+                -3.223964580411365e-01,
+                -2.400758277161838e+00,
+                -2.549732539343734e+00,
+                4.374664141464968e+00,
+                2.938163982698783e+00,
+            )
         val d = doubleArrayOf(7.784695709041462e-03, 3.224671290700398e-01, 2.445134137142996e+00, 3.754408661907416e+00)
         val pLow = 0.02425
         val pHigh = 1 - pLow
@@ -256,12 +332,16 @@ data class BanditArm(
 ) {
     val meanReward: Double get() = safeRatio(totalReward, pulls.toDouble())
 
-    fun record(reward: Double, success: Boolean): BanditArm = copy(
-        pulls = pulls + 1,
-        totalReward = totalReward + reward,
-        successes = successes + if (success) 1 else 0,
-        failures = failures + if (success) 0 else 1,
-    )
+    fun record(
+        reward: Double,
+        success: Boolean,
+    ): BanditArm =
+        copy(
+            pulls = pulls + 1,
+            totalReward = totalReward + reward,
+            successes = successes + if (success) 1 else 0,
+            failures = failures + if (success) 0 else 1,
+        )
 }
 
 enum class BanditStrategy {
@@ -304,14 +384,16 @@ class Bandit(
                 } else {
                     arms.maxWith(compareBy<BanditArm> { it.meanReward }.thenBy { it.id })
                 }
-            BanditStrategy.UCB1 -> arms.maxWith(
-                compareBy<BanditArm> { ucbScore(it) }.thenBy { it.id },
-            )
-            BanditStrategy.THOMPSON -> arms.maxWith(
-                compareBy<BanditArm> {
-                    random.nextBeta(it.successes + 1.0, it.failures + 1.0)
-                }.thenBy { it.id },
-            )
+            BanditStrategy.UCB1 ->
+                arms.maxWith(
+                    compareBy<BanditArm> { ucbScore(it) }.thenBy { it.id },
+                )
+            BanditStrategy.THOMPSON ->
+                arms.maxWith(
+                    compareBy<BanditArm> {
+                        random.nextBeta(it.successes + 1.0, it.failures + 1.0)
+                    }.thenBy { it.id },
+                )
         }
     }
 
@@ -322,14 +404,17 @@ class Bandit(
         return arm.meanReward + bonus
     }
 
-    fun record(armId: String, reward: Double, success: Boolean) {
+    fun record(
+        armId: String,
+        reward: Double,
+        success: Boolean,
+    ) {
         val current = state[armId] ?: throw IllegalArgumentException("unknown arm: $armId")
         state[armId] = current.record(reward, success)
     }
 
     /** Best arm by observed mean, with its evidence size. */
-    fun leader(): BanditArm =
-        arms().maxWith(compareBy<BanditArm> { it.meanReward }.thenBy { it.pulls }.thenBy { it.id })
+    fun leader(): BanditArm = arms().maxWith(compareBy<BanditArm> { it.meanReward }.thenBy { it.pulls }.thenBy { it.id })
 
     /** Regret estimate against the leader for the pulls made so far. */
     fun estimatedRegret(): Double {
@@ -362,11 +447,11 @@ class DecisionLog {
     fun all(): List<DecisionRecord> = records.sortedBy { it.decidedAtEpochSecond }
 
     fun dueForReview(nowEpochSecond: Long): List<DecisionRecord> =
-        records.filter { it.reviewAtEpochSecond != null && it.reviewAtEpochSecond <= nowEpochSecond }
+        records
+            .filter { it.reviewAtEpochSecond != null && it.reviewAtEpochSecond <= nowEpochSecond }
             .sortedBy { it.reviewAtEpochSecond }
 
-    fun forSubject(subject: String): List<DecisionRecord> =
-        records.filter { it.subject == subject }.sortedBy { it.decidedAtEpochSecond }
+    fun forSubject(subject: String): List<DecisionRecord> = records.filter { it.subject == subject }.sortedBy { it.decidedAtEpochSecond }
 
     fun latestForSubject(subject: String): DecisionRecord? = forSubject(subject).lastOrNull()
 }

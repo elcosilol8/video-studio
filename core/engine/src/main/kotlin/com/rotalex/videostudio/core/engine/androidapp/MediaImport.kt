@@ -22,6 +22,7 @@ public data class PickedMedia(
     public val kind: MediaKind get() = mediaKindFor(mimeType, displayName)
     public val extension: String
         get() = displayName.substringAfterLast('.', "").lowercase()
+
     /** Dimensions after applying container rotation metadata. */
     public val displayWidthPx: Int?
         get() = if (rotationDegrees % 180 == 0) widthPx else heightPx
@@ -29,7 +30,10 @@ public data class PickedMedia(
         get() = if (rotationDegrees % 180 == 0) heightPx else widthPx
 }
 
-public fun mediaKindFor(mimeType: String?, fileName: String): MediaKind {
+public fun mediaKindFor(
+    mimeType: String?,
+    fileName: String,
+): MediaKind {
     val mime = mimeType?.lowercase()
     if (mime != null) {
         return when {
@@ -54,31 +58,48 @@ public data class ImportLimits(
     public val maxVideoDurationMs: Long = 60L * 60 * 1000,
     public val maxImagePixels: Long = 50_000_000,
     public val maxBatchCount: Int = 50,
-    public val allowedKinds: Set<MediaKind> = setOf(
-        MediaKind.VIDEO, MediaKind.AUDIO, MediaKind.IMAGE, MediaKind.FONT,
-    ),
+    public val allowedKinds: Set<MediaKind> =
+        setOf(
+            MediaKind.VIDEO,
+            MediaKind.AUDIO,
+            MediaKind.IMAGE,
+            MediaKind.FONT,
+        ),
 ) {
     public companion object {
-        public fun forPlan(plan: PlanTier): ImportLimits = when (plan) {
-            PlanTier.FREE -> ImportLimits(maxFileBytes = 500 * Bytes.MB)
-            PlanTier.CREATOR -> ImportLimits(maxFileBytes = 2 * Bytes.GB)
-            PlanTier.PRO, PlanTier.TEAM -> ImportLimits(maxFileBytes = 8 * Bytes.GB)
-        }
+        public fun forPlan(plan: PlanTier): ImportLimits =
+            when (plan) {
+                PlanTier.FREE -> ImportLimits(maxFileBytes = 500 * Bytes.MB)
+                PlanTier.CREATOR -> ImportLimits(maxFileBytes = 2 * Bytes.GB)
+                PlanTier.PRO, PlanTier.TEAM -> ImportLimits(maxFileBytes = 8 * Bytes.GB)
+            }
     }
 }
 
 public sealed interface ImportVerdict {
-    public data class Accepted(public val plan: ImportPlan) : ImportVerdict
-    public data class Rejected(public val reason: String, public val detail: String) : ImportVerdict
-    public data class Duplicate(public val existingAssetId: AssetId) : ImportVerdict
+    public data class Accepted(
+        public val plan: ImportPlan,
+    ) : ImportVerdict
+
+    public data class Rejected(
+        public val reason: String,
+        public val detail: String,
+    ) : ImportVerdict
+
+    public data class Duplicate(
+        public val existingAssetId: AssetId,
+    ) : ImportVerdict
 }
 
 public enum class ImportAction {
     COPY_AS_IS,
+
     /** Rewrap container without re-encoding (e.g. MOV -> MP4). */
     REMUX,
+
     /** Re-encode to the editing-friendly intermediate format. */
     TRANSCODE,
+
     /** Generate a proxy for editing, keep the original. */
     GENERATE_PROXY,
     EXTRACT_AUDIO_WAVEFORM,
@@ -153,19 +174,21 @@ public fun planImport(
             actions += ImportAction.EXTRACT_AUDIO_WAVEFORM
         }
         MediaKind.AUDIO -> {
-            actions += if (media.extension in EDIT_FRIENDLY_AUDIO) {
-                ImportAction.COPY_AS_IS
-            } else {
-                ImportAction.TRANSCODE
-            }
+            actions +=
+                if (media.extension in EDIT_FRIENDLY_AUDIO) {
+                    ImportAction.COPY_AS_IS
+                } else {
+                    ImportAction.TRANSCODE
+                }
             actions += ImportAction.EXTRACT_AUDIO_WAVEFORM
         }
         MediaKind.IMAGE -> {
-            actions += if (media.extension in EDIT_FRIENDLY_IMAGE) {
-                ImportAction.COPY_AS_IS
-            } else {
-                ImportAction.TRANSCODE
-            }
+            actions +=
+                if (media.extension in EDIT_FRIENDLY_IMAGE) {
+                    ImportAction.COPY_AS_IS
+                } else {
+                    ImportAction.TRANSCODE
+                }
             actions += ImportAction.GENERATE_THUMBNAIL
         }
         MediaKind.FONT -> actions += ImportAction.COPY_AS_IS
@@ -236,12 +259,16 @@ public fun planBatchImport(
 
 /** File names safe for internal storage and sharing intents. */
 public fun sanitiseFileName(name: String): String {
-    val cleaned = name.trim()
-        .replace(Regex("[\\\\/:*?\"<>|\\u0000-\\u001F]"), "_")
-        .replace(Regex("\\s+"), " ")
-        .trim('.', ' ')
+    val cleaned =
+        name
+            .trim()
+            .replace(Regex("[\\\\/:*?\"<>|\\u0000-\\u001F]"), "_")
+            .replace(Regex("\\s+"), " ")
+            .trim('.', ' ')
     val base = if (cleaned.none { it.isLetterOrDigit() }) "media" else cleaned
-    return if (base.length <= 120) base else {
+    return if (base.length <= 120) {
+        base
+    } else {
         val ext = base.substringAfterLast('.', "")
         val stem = base.substringBeforeLast('.').take(120 - ext.length - 1)
         if (ext.isEmpty()) stem else "$stem.$ext"

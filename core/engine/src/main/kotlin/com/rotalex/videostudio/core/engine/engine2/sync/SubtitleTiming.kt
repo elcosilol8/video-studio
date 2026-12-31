@@ -11,7 +11,11 @@ import com.rotalex.videostudio.core.engine.engine2.cas.FrameRate
  * duration, max characters per second, no overlaps) before burn-in.
  */
 
-data class WordTiming(val word: String, val startFrame: Long, val endFrame: Long) {
+data class WordTiming(
+    val word: String,
+    val startFrame: Long,
+    val endFrame: Long,
+) {
     val frames: Long get() = endFrame - startFrame
 }
 
@@ -29,8 +33,7 @@ data class Cue(
 
     val frames: Long get() = endFrame - startFrame
 
-    fun durationMillis(frameRate: FrameRate): Long =
-        frameRate.durationMicros(frames) / 1000
+    fun durationMillis(frameRate: FrameRate): Long = frameRate.durationMicros(frames) / 1000
 
     fun charsPerSecond(frameRate: FrameRate): Double {
         val seconds = durationMillis(frameRate) / 1000.0
@@ -41,7 +44,6 @@ data class Cue(
 }
 
 object SubtitleTiming {
-
     fun cueFromMillis(
         index: Int,
         startMillis: Long,
@@ -59,7 +61,11 @@ object SubtitleTiming {
      * (+1 for the following space), Bresenham-exact so word boundaries
      * are monotonic and the last word ends at the cue end.
      */
-    fun distributeWords(text: String, startFrame: Long, endFrame: Long): List<WordTiming> {
+    fun distributeWords(
+        text: String,
+        startFrame: Long,
+        endFrame: Long,
+    ): List<WordTiming> {
         val words = text.split(Regex("\\s+")).filter { it.isNotEmpty() }
         if (words.isEmpty()) return emptyList()
         val weights = words.map { it.length + 1 }
@@ -70,8 +76,12 @@ object SubtitleTiming {
         var accumulatedWeight = 0
         words.forEachIndexed { i, word ->
             accumulatedWeight += weights[i]
-            val boundary = if (i == words.lastIndex) endFrame
-            else startFrame + totalFrames * accumulatedWeight / totalWeight
+            val boundary =
+                if (i == words.lastIndex) {
+                    endFrame
+                } else {
+                    startFrame + totalFrames * accumulatedWeight / totalWeight
+                }
             val end = maxOf(cursor + 1, boundary).coerceAtMost(endFrame)
             timings += WordTiming(word, cursor, end)
             cursor = end
@@ -88,7 +98,11 @@ object SubtitleTiming {
         val minGapFrames: Long = 2,
     )
 
-    fun validate(cues: List<Cue>, frameRate: FrameRate, policy: ValidationPolicy = ValidationPolicy()): List<String> {
+    fun validate(
+        cues: List<Cue>,
+        frameRate: FrameRate,
+        policy: ValidationPolicy = ValidationPolicy(),
+    ): List<String> {
         val problems = mutableListOf<String>()
         val sorted = cues.sortedBy { it.startFrame }
         sorted.forEachIndexed { i, cue ->
@@ -128,7 +142,10 @@ object SubtitleTiming {
      * Split a long cue into readable pieces at word boundaries, timing
      * each piece by its share of the original duration.
      */
-    fun splitCue(cue: Cue, maxChars: Int): List<Cue> {
+    fun splitCue(
+        cue: Cue,
+        maxChars: Int,
+    ): List<Cue> {
         require(maxChars > 0)
         if (cue.text.length <= maxChars) return listOf(cue)
         val words = cue.text.split(Regex("\\s+")).filter { it.isNotEmpty() }
@@ -149,50 +166,69 @@ object SubtitleTiming {
         var accumulated = 0
         pieces.forEachIndexed { i, piece ->
             accumulated += piece.length
-            val end = if (i == pieces.lastIndex) cue.endFrame
-            else cue.startFrame + cue.frames * accumulated / totalChars
+            val end =
+                if (i == pieces.lastIndex) {
+                    cue.endFrame
+                } else {
+                    cue.startFrame + cue.frames * accumulated / totalChars
+                }
             val safeEnd = maxOf(cursor + 1, end).coerceAtMost(cue.endFrame)
-            result += Cue(
-                index = cue.index * 100 + i,
-                startFrame = cursor,
-                endFrame = safeEnd,
-                text = piece,
-                words = distributeWords(piece, cursor, safeEnd),
-            )
+            result +=
+                Cue(
+                    index = cue.index * 100 + i,
+                    startFrame = cursor,
+                    endFrame = safeEnd,
+                    text = piece,
+                    words = distributeWords(piece, cursor, safeEnd),
+                )
             cursor = safeEnd
         }
         return result
     }
 
     /** Shift all cues by a frame offset (sync correction), dropping negatives. */
-    fun shift(cues: List<Cue>, offsetFrames: Long): List<Cue> =
+    fun shift(
+        cues: List<Cue>,
+        offsetFrames: Long,
+    ): List<Cue> =
         cues.mapNotNull { cue ->
             val start = cue.startFrame + offsetFrames
             val end = cue.endFrame + offsetFrames
-            if (end <= 0) null
-            else cue.copy(
-                startFrame = maxOf(0, start),
-                endFrame = end,
-                words = cue.words.map {
-                    it.copy(
-                        startFrame = maxOf(0, it.startFrame + offsetFrames),
-                        endFrame = maxOf(1, it.endFrame + offsetFrames),
-                    )
-                },
-            )
+            if (end <= 0) {
+                null
+            } else {
+                cue.copy(
+                    startFrame = maxOf(0, start),
+                    endFrame = end,
+                    words =
+                        cue.words.map {
+                            it.copy(
+                                startFrame = maxOf(0, it.startFrame + offsetFrames),
+                                endFrame = maxOf(1, it.endFrame + offsetFrames),
+                            )
+                        },
+                )
+            }
         }
 
     /** SRT rendering with frame-exact timestamps. */
-    fun toSrt(cues: List<Cue>, frameRate: FrameRate): String = buildString {
-        cues.sortedBy { it.startFrame }.forEachIndexed { i, cue ->
-            appendLine(i + 1)
-            appendLine("${srtTime(cue.startFrame, frameRate)} --> ${srtTime(cue.endFrame, frameRate)}")
-            appendLine(cue.text)
-            appendLine()
+    fun toSrt(
+        cues: List<Cue>,
+        frameRate: FrameRate,
+    ): String =
+        buildString {
+            cues.sortedBy { it.startFrame }.forEachIndexed { i, cue ->
+                appendLine(i + 1)
+                appendLine("${srtTime(cue.startFrame, frameRate)} --> ${srtTime(cue.endFrame, frameRate)}")
+                appendLine(cue.text)
+                appendLine()
+            }
         }
-    }
 
-    private fun srtTime(frame: Long, frameRate: FrameRate): String {
+    private fun srtTime(
+        frame: Long,
+        frameRate: FrameRate,
+    ): String {
         val millis = frameRate.frameToMicros(frame) / 1000
         val ms = millis % 1000
         val seconds = (millis / 1000) % 60

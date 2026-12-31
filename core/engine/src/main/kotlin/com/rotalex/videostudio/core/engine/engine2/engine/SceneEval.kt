@@ -13,9 +13,16 @@ import com.rotalex.videostudio.core.engine.engine2.core.SeededRng
  * property canonical chunking and CAS reuse rely on.
  */
 
-data class Keyframe(val frame: Long, val value: Double, val easingToNext: Easing = Easings.LINEAR)
+data class Keyframe(
+    val frame: Long,
+    val value: Double,
+    val easingToNext: Easing = Easings.LINEAR,
+)
 
-class PropertyTrack(private val keyframes: List<Keyframe>, private val defaultValue: Double) {
+class PropertyTrack(
+    private val keyframes: List<Keyframe>,
+    private val defaultValue: Double,
+) {
     init {
         require(keyframes.zipWithNext().all { (a, b) -> b.frame > a.frame })
     }
@@ -32,6 +39,7 @@ class PropertyTrack(private val keyframes: List<Keyframe>, private val defaultVa
     }
 
     fun isAnimated(): Boolean = keyframes.size > 1
+
     fun keyframeCount(): Int = keyframes.size
 }
 
@@ -44,44 +52,57 @@ data class LayerSpec(
     val scale: PropertyTrack,
     val rotationDegrees: PropertyTrack,
 ) {
-    fun isVisibleAt(frame: Long): Boolean =
-        frame in range && opacity.valueAt(frame) > 0.0
+    fun isVisibleAt(frame: Long): Boolean = frame in range && opacity.valueAt(frame) > 0.0
 
     data class State(
-        val opacity: Double, val translateX: Double, val translateY: Double,
-        val scale: Double, val rotationDegrees: Double,
+        val opacity: Double,
+        val translateX: Double,
+        val translateY: Double,
+        val scale: Double,
+        val rotationDegrees: Double,
     )
 
-    fun stateAt(frame: Long): State = State(
-        opacity = opacity.valueAt(frame).coerceIn(0.0, 1.0),
-        translateX = translateX.valueAt(frame),
-        translateY = translateY.valueAt(frame),
-        scale = scale.valueAt(frame),
-        rotationDegrees = rotationDegrees.valueAt(frame),
-    )
-
-    companion object {
-        fun static(id: String, range: FrameRange): LayerSpec = LayerSpec(
-            id = id, range = range,
-            opacity = PropertyTrack(listOf(Keyframe(range.start, 1.0)), 1.0),
-            translateX = PropertyTrack(emptyList(), 0.0),
-            translateY = PropertyTrack(emptyList(), 0.0),
-            scale = PropertyTrack(emptyList(), 1.0),
-            rotationDegrees = PropertyTrack(emptyList(), 0.0),
+    fun stateAt(frame: Long): State =
+        State(
+            opacity = opacity.valueAt(frame).coerceIn(0.0, 1.0),
+            translateX = translateX.valueAt(frame),
+            translateY = translateY.valueAt(frame),
+            scale = scale.valueAt(frame),
+            rotationDegrees = rotationDegrees.valueAt(frame),
         )
 
-        fun fadeInOut(id: String, range: FrameRange, fadeFrames: Long): LayerSpec {
+    companion object {
+        fun static(
+            id: String,
+            range: FrameRange,
+        ): LayerSpec =
+            LayerSpec(
+                id = id,
+                range = range,
+                opacity = PropertyTrack(listOf(Keyframe(range.start, 1.0)), 1.0),
+                translateX = PropertyTrack(emptyList(), 0.0),
+                translateY = PropertyTrack(emptyList(), 0.0),
+                scale = PropertyTrack(emptyList(), 1.0),
+                rotationDegrees = PropertyTrack(emptyList(), 0.0),
+            )
+
+        fun fadeInOut(
+            id: String,
+            range: FrameRange,
+            fadeFrames: Long,
+        ): LayerSpec {
             require(fadeFrames > 0 && fadeFrames * 2 < range.length)
             return static(id, range).copy(
-                opacity = PropertyTrack(
-                    listOf(
-                        Keyframe(range.start, 0.0, Easings.EASE_OUT_QUAD),
-                        Keyframe(range.start + fadeFrames, 1.0),
-                        Keyframe(range.endExclusive - fadeFrames, 1.0, Easings.EASE_IN_QUAD),
-                        Keyframe(range.endExclusive - 1, 0.0),
+                opacity =
+                    PropertyTrack(
+                        listOf(
+                            Keyframe(range.start, 0.0, Easings.EASE_OUT_QUAD),
+                            Keyframe(range.start + fadeFrames, 1.0),
+                            Keyframe(range.endExclusive - fadeFrames, 1.0, Easings.EASE_IN_QUAD),
+                            Keyframe(range.endExclusive - 1, 0.0),
+                        ),
+                        1.0,
                     ),
-                    1.0,
-                )
             )
         }
     }
@@ -92,8 +113,7 @@ data class SceneSpec(
     val range: FrameRange,
     val layers: List<LayerSpec>,
 ) {
-    fun visibleLayersAt(frame: Long): List<LayerSpec> =
-        layers.filter { it.isVisibleAt(frame) }
+    fun visibleLayersAt(frame: Long): List<LayerSpec> = layers.filter { it.isVisibleAt(frame) }
 
     /** Frames where the visible layer set changes (cut points). */
     fun changePoints(): List<Long> {
@@ -127,12 +147,19 @@ class ParticleSystem(
     }
 
     data class Particle(
-        val index: Int, val x: Double, val y: Double,
-        val size: Double, val alpha: Double, val ageFrames: Long,
+        val index: Int,
+        val x: Double,
+        val y: Double,
+        val size: Double,
+        val alpha: Double,
+        val ageFrames: Long,
     )
 
     private data class Birth(
-        val birthFrame: Long, val vx: Double, val vy: Double, val size: Double,
+        val birthFrame: Long,
+        val vx: Double,
+        val vy: Double,
+        val size: Double,
     )
 
     private fun birthOf(index: Int): Birth {
@@ -148,7 +175,10 @@ class ParticleSystem(
         )
     }
 
-    fun particleAt(index: Int, frame: Long): Particle? {
+    fun particleAt(
+        index: Int,
+        frame: Long,
+    ): Particle? {
         require(index in 0 until count)
         val birth = birthOf(index)
         // Particles recycle every lifeFrames after their first birth.
@@ -158,14 +188,14 @@ class ParticleSystem(
         val x = originX + birth.vx * t
         val y = originY + birth.vy * t + 0.5 * gravityPerFrame * t * t
         val lifeFraction = age.toDouble() / lifeFrames
-        val alpha = when {
-            lifeFraction < 0.1 -> lifeFraction / 0.1
-            lifeFraction > 0.8 -> (1.0 - lifeFraction) / 0.2
-            else -> 1.0
-        }
+        val alpha =
+            when {
+                lifeFraction < 0.1 -> lifeFraction / 0.1
+                lifeFraction > 0.8 -> (1.0 - lifeFraction) / 0.2
+                else -> 1.0
+            }
         return Particle(index, x, y, birth.size, alpha.coerceIn(0.0, 1.0), age)
     }
 
-    fun particlesAt(frame: Long): List<Particle> =
-        (0 until count).mapNotNull { particleAt(it, frame) }
+    fun particlesAt(frame: Long): List<Particle> = (0 until count).mapNotNull { particleAt(it, frame) }
 }

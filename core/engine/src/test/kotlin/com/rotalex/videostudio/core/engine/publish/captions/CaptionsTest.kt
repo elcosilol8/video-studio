@@ -10,12 +10,12 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class CaptionsTest {
-
     @Test
     fun `parser extracts hashtags mentions and links`() {
-        val parsed = CaptionParser.parse(
-            "Hola @hazlo.ahora._ mirá https://example.com/guia. #Productividad #hábitos",
-        )
+        val parsed =
+            CaptionParser.parse(
+                "Hola @hazlo.ahora._ mirá https://example.com/guia. #Productividad #hábitos",
+            )
         assertEquals(listOf("#Productividad", "#hábitos"), parsed.hashtags)
         assertEquals(listOf("@hazlo.ahora._"), parsed.mentions)
         assertEquals(listOf("https://example.com/guia"), parsed.links)
@@ -25,22 +25,27 @@ class CaptionsTest {
 
     @Test
     fun `hashtag selection ranks dedupes and caps`() {
-        val candidates = listOf(
-            HashtagCandidate("productividad", 0.9, 0.8, 0.3),
-            HashtagCandidate("Productividad", 0.9, 0.8, 0.3),
-            HashtagCandidate("viral", 0.2, 0.1, 0.95),
-            HashtagCandidate("habitos", 0.85, 0.6, 0.2),
-            HashtagCandidate("banned", 1.0, 1.0, 0.0, banned = true),
-        )
-        val selected = HashtagSelector.select(
-            candidates, PlatformProfiles.of(Platform.THREADS),
-        )
+        val candidates =
+            listOf(
+                HashtagCandidate("productividad", 0.9, 0.8, 0.3),
+                HashtagCandidate("Productividad", 0.9, 0.8, 0.3),
+                HashtagCandidate("viral", 0.2, 0.1, 0.95),
+                HashtagCandidate("habitos", 0.85, 0.6, 0.2),
+                HashtagCandidate("banned", 1.0, 1.0, 0.0, banned = true),
+            )
+        val selected =
+            HashtagSelector.select(
+                candidates,
+                PlatformProfiles.of(Platform.THREADS),
+            )
         // Threads allows a single hashtag: the best ranked one wins.
         assertEquals(1, selected.size)
         assertEquals("#productividad", selected.first())
-        val reels = HashtagSelector.select(
-            candidates, PlatformProfiles.of(Platform.INSTAGRAM_REELS),
-        )
+        val reels =
+            HashtagSelector.select(
+                candidates,
+                PlatformProfiles.of(Platform.INSTAGRAM_REELS),
+            )
         assertFalse(reels.any { it == "#banned" })
         assertEquals(reels.size, reels.map { it.lowercase() }.distinct().size)
         assertTrue(
@@ -61,13 +66,14 @@ class CaptionsTest {
 
     @Test
     fun `draft assembly order`() {
-        val draft = CaptionDraft(
-            hook = "Hook",
-            body = "Body",
-            callToAction = "Guardalo",
-            hashtags = listOf("#a", "#b"),
-            link = "https://example.com",
-        )
+        val draft =
+            CaptionDraft(
+                hook = "Hook",
+                body = "Body",
+                callToAction = "Guardalo",
+                hashtags = listOf("#a", "#b"),
+                link = "https://example.com",
+            )
         val assembled = draft.assemble()
         assertTrue(assembled.startsWith("Hook"))
         assertTrue(assembled.endsWith("#a #b"))
@@ -76,11 +82,12 @@ class CaptionsTest {
 
     @Test
     fun `adaptation moves hashtags to first comment on long reels captions`() {
-        val draft = CaptionDraft(
-            hook = "Hook corto",
-            body = "x".repeat(1500),
-            hashtags = listOf("#uno", "#dos"),
-        )
+        val draft =
+            CaptionDraft(
+                hook = "Hook corto",
+                body = "x".repeat(1500),
+                hashtags = listOf("#uno", "#dos"),
+            )
         val adapted = CaptionAdapter.adapt(draft, PlatformProfiles.of(Platform.INSTAGRAM_REELS))
         assertEquals("#uno #dos", adapted.firstComment)
         assertFalse(adapted.text.contains("#uno"))
@@ -88,12 +95,13 @@ class CaptionsTest {
 
     @Test
     fun `adaptation rewrites links where not clickable`() {
-        val draft = CaptionDraft(
-            hook = "Hook",
-            callToAction = "Probalo hoy",
-            link = "https://example.com/guia",
-            language = "es",
-        )
+        val draft =
+            CaptionDraft(
+                hook = "Hook",
+                callToAction = "Probalo hoy",
+                link = "https://example.com/guia",
+                language = "es",
+            )
         val reels = CaptionAdapter.adapt(draft, PlatformProfiles.of(Platform.INSTAGRAM_REELS))
         assertTrue(reels.linkRewritten)
         assertFalse(reels.text.contains("https://"))
@@ -105,9 +113,10 @@ class CaptionsTest {
 
     @Test
     fun `adaptation truncates to the threads limit at a boundary`() {
-        val draft = CaptionDraft(
-            hook = "Primera frase completa. " + "palabra ".repeat(120),
-        )
+        val draft =
+            CaptionDraft(
+                hook = "Primera frase completa. " + "palabra ".repeat(120),
+            )
         val adapted = CaptionAdapter.adapt(draft, PlatformProfiles.of(Platform.THREADS))
         assertTrue(adapted.truncated)
         assertTrue(graphemeCount(adapted.text) <= 500, "was ${graphemeCount(adapted.text)}")
@@ -116,10 +125,11 @@ class CaptionsTest {
 
     @Test
     fun `adaptation drops hashtags above the platform limit`() {
-        val draft = CaptionDraft(
-            hook = "Hook",
-            hashtags = (1..40).map { "#tag$it" },
-        )
+        val draft =
+            CaptionDraft(
+                hook = "Hook",
+                hashtags = (1..40).map { "#tag$it" },
+            )
         val adapted = CaptionAdapter.adapt(draft, PlatformProfiles.of(Platform.INSTAGRAM_REELS))
         assertEquals(10, adapted.droppedHashtags.size)
     }
@@ -171,17 +181,19 @@ class CaptionsTest {
         assertFalse(empty.isPublishable)
         assertTrue(empty.blockers.any { it.code == "caption.empty" })
 
-        val sponsored = CaptionLinter.lint(
-            "Probá este producto increíble",
-            profile,
-            LintContext(sponsored = true),
-        )
+        val sponsored =
+            CaptionLinter.lint(
+                "Probá este producto increíble",
+                profile,
+                LintContext(sponsored = true),
+            )
         assertTrue(sponsored.blockers.any { it.code == "caption.missingDisclosure" })
-        val disclosed = CaptionLinter.lint(
-            "Probá este producto. Contenido patrocinado.",
-            profile,
-            LintContext(sponsored = true),
-        )
+        val disclosed =
+            CaptionLinter.lint(
+                "Probá este producto. Contenido patrocinado.",
+                profile,
+                LintContext(sponsored = true),
+            )
         assertFalse(disclosed.blockers.any { it.code == "caption.missingDisclosure" })
 
         val placeholder = CaptionLinter.lint("Hola {nombre}", profile)
@@ -190,22 +202,24 @@ class CaptionsTest {
         val shouting = CaptionLinter.lint("ESTO ES MUY IMPORTANTE PARA VOS", profile)
         assertTrue(shouting.warnings.any { it.code == "caption.allCaps" })
 
-        val clean = CaptionLinter.lint(
-            "Dejar de postergar no es fuerza de voluntad.\n\nGuardalo para hoy. #habitos",
-            profile,
-            LintContext(requireCallToAction = true),
-        )
+        val clean =
+            CaptionLinter.lint(
+                "Dejar de postergar no es fuerza de voluntad.\n\nGuardalo para hoy. #habitos",
+                profile,
+                LintContext(requireCallToAction = true),
+            )
         assertTrue(clean.isPublishable, clean.findings.toString())
     }
 
     @Test
     fun `linter respects disabled codes`() {
         val profile = PlatformProfiles.of(Platform.TIKTOK)
-        val report = CaptionLinter.lint(
-            "TODO terminar esto",
-            profile,
-            disabledCodes = setOf("caption.todoMarker"),
-        )
+        val report =
+            CaptionLinter.lint(
+                "TODO terminar esto",
+                profile,
+                disabledCodes = setOf("caption.todoMarker"),
+            )
         assertFalse(report.findings.any { it.code == "caption.todoMarker" })
         val enabled = CaptionLinter.lint("TODO terminar esto", profile)
         assertTrue(enabled.blockers.any { it.code == "caption.todoMarker" })
@@ -214,16 +228,20 @@ class CaptionsTest {
     @Test
     fun `variant expansion caps combinations`() {
         val base = CaptionDraft(hook = "base")
-        val variants = CaptionVariants.expand(
-            base,
-            hooks = listOf("h1", "h2", "h3"),
-            callToActions = listOf("c1", "c2"),
-            maxVariants = 4,
-        )
+        val variants =
+            CaptionVariants.expand(
+                base,
+                hooks = listOf("h1", "h2", "h3"),
+                callToActions = listOf("c1", "c2"),
+                maxVariants = 4,
+            )
         assertEquals(4, variants.size)
         assertEquals("h1c1", variants.first().id)
-        assertEquals("como-dejar-de-postergar", CaptionVariants.slugFor(
-            CaptionDraft(hook = "¿Cómo dejar de postergar?"),
-        ))
+        assertEquals(
+            "como-dejar-de-postergar",
+            CaptionVariants.slugFor(
+                CaptionDraft(hook = "¿Cómo dejar de postergar?"),
+            ),
+        )
     }
 }

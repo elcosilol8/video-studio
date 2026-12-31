@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class ExpansionFitTest {
-
     @Test
     fun `expansion factors by direction`() {
         assertTrue(TextExpansion.factorVsEnglish("de") > 1.0)
@@ -27,20 +26,27 @@ class ExpansionFitTest {
 
     @Test
     fun `short strings expand proportionally more`() {
-        val shortRatio = TextExpansion.estimateLength("Save", Locales.EN, Locales.DE)
-            .toDouble() / 4
+        val shortRatio =
+            TextExpansion
+                .estimateLength("Save", Locales.EN, Locales.DE)
+                .toDouble() / 4
         val longText = "Save the current project configuration to disk now please"
-        val longRatio = TextExpansion.estimateLength(longText, Locales.EN, Locales.DE)
-            .toDouble() / longText.length
+        val longRatio =
+            TextExpansion
+                .estimateLength(longText, Locales.EN, Locales.DE)
+                .toDouble() / longText.length
         assertTrue(shortRatio > longRatio, "$shortRatio vs $longRatio")
     }
 
     @Test
     fun `budget recommendation covers worst target`() {
         val text = "Watch the full video now"
-        val budget = TextExpansion.recommendedBudget(
-            text, Locales.EN, listOf(Locales.DE, Locales.JA, Locales.ES),
-        )
+        val budget =
+            TextExpansion.recommendedBudget(
+                text,
+                Locales.EN,
+                listOf(Locales.DE, Locales.JA, Locales.ES),
+            )
         val germanEstimate = TextExpansion.estimateLength(text, Locales.EN, Locales.DE)
         assertTrue(budget >= germanEstimate)
         assertTrue(TextExpansion.fitsBudget(text, Locales.EN, Locales.JA, 40))
@@ -55,10 +61,12 @@ class ExpansionFitTest {
         val fits = SubtitleFit.assess(comfortable, Locales.EN, Locales.ES)
         assertEquals(FitVerdict.FITS, fits.verdict)
 
-        val packed = SubtitleCue(
-            0, 2000,
-            "This subtitle is already very long and packed with words galore",
-        )
+        val packed =
+            SubtitleCue(
+                0,
+                2000,
+                "This subtitle is already very long and packed with words galore",
+            )
         val overflow = SubtitleFit.assess(packed, Locales.EN, Locales.DE)
         assertEquals(FitVerdict.OVERFLOW, overflow.verdict)
         assertTrue(overflow.reasons.isNotEmpty())
@@ -73,16 +81,18 @@ class ExpansionFitTest {
 
     @Test
     fun `track overflow fraction`() {
-        val track = SubtitleTrack(
-            Locales.EN,
-            listOf(
-                SubtitleCue(0, 4000, "Hello world"),
-                SubtitleCue(
-                    5000, 7000,
-                    "This subtitle is already very long and packed with words galore",
+        val track =
+            SubtitleTrack(
+                Locales.EN,
+                listOf(
+                    SubtitleCue(0, 4000, "Hello world"),
+                    SubtitleCue(
+                        5000,
+                        7000,
+                        "This subtitle is already very long and packed with words galore",
+                    ),
                 ),
-            ),
-        )
+            )
         val fraction = SubtitleFit.overflowFraction(track, Locales.DE)
         assertEquals(0.5, fraction)
         assertEquals(
@@ -95,10 +105,11 @@ class ExpansionFitTest {
 
     @Test
     fun `voice fit and trimming`() {
-        val segment = VoiceSegment(
-            "Bueno, este, en realidad vamos a ver el video completo ahora mismo",
-            Locales.ES_AR,
-        )
+        val segment =
+            VoiceSegment(
+                "Bueno, este, en realidad vamos a ver el video completo ahora mismo",
+                Locales.ES_AR,
+            )
         val tight = VoiceFit.assess(segment, slotMs = 1000)
         assertEquals(FitVerdict.OVERFLOW, tight.verdict)
         assertTrue(tight.rateNeeded > 1.0)
@@ -111,21 +122,23 @@ class ExpansionFitTest {
         assertFalse(trimmed.lowercase().contains("en realidad"), trimmed)
         assertTrue(trimmed.lowercase().contains("vamos a ver el video"), trimmed)
 
-        val english = VoiceFit.trimFillers(
-            "Well, you know, this is basically the whole thing",
-            Locales.EN_US,
-        )
+        val english =
+            VoiceFit.trimFillers(
+                "Well, you know, this is basically the whole thing",
+                Locales.EN_US,
+            )
         assertFalse(english.lowercase().contains("you know"), english)
         assertTrue(english.contains("whole thing"), english)
     }
 
     @Test
     fun `trim to fit drops clauses when needed`() {
-        val segment = VoiceSegment(
-            "Vamos a ver el video completo, con todos los detalles importantes, " +
-                "y también los ejemplos finales de la semana pasada",
-            Locales.ES_AR,
-        )
+        val segment =
+            VoiceSegment(
+                "Vamos a ver el video completo, con todos los detalles importantes, " +
+                    "y también los ejemplos finales de la semana pasada",
+                Locales.ES_AR,
+            )
         val slot = segment.estimatedMs() / 2
         val trimmed = VoiceFit.trimToFit(segment, slot)
         assertTrue(trimmed.text.length < segment.text.length)

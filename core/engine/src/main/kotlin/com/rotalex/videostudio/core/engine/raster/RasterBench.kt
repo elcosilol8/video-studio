@@ -36,8 +36,7 @@ data class BenchResult(
     val checksum: Long,
 ) {
     /** Milliseconds per megapixel at the median. */
-    fun msPerMegapixel(scenePixels: Long): Double =
-        if (scenePixels == 0L) 0.0 else medianMs / (scenePixels / 1_000_000.0)
+    fun msPerMegapixel(scenePixels: Long): Double = if (scenePixels == 0L) 0.0 else medianMs / (scenePixels / 1_000_000.0)
 }
 
 /** Gate thresholds; a rasterizer must satisfy every one. */
@@ -50,10 +49,12 @@ data class GateThresholds(
 )
 
 /** Gate outcome with one reason per failure (empty when passed). */
-data class GateVerdict(val passed: Boolean, val reasons: List<String>) {
+data class GateVerdict(
+    val passed: Boolean,
+    val reasons: List<String>,
+) {
     /** One-line summary. */
-    fun summary(): String =
-        if (passed) "PASS" else "FAIL: " + reasons.joinToString("; ")
+    fun summary(): String = if (passed) "PASS" else "FAIL: " + reasons.joinToString("; ")
 }
 
 /** Statistics helpers shared by bench and tests. */
@@ -67,11 +68,18 @@ object BenchStats {
     }
 
     /** Percentile [p] in 0..100, nearest-rank. */
-    fun percentile(values: List<Double>, p: Double): Double {
+    fun percentile(
+        values: List<Double>,
+        p: Double,
+    ): Double {
         require(values.isNotEmpty()) { "percentile of empty list" }
         require(p in 0.0..100.0) { "percentile out of range" }
         val sorted = values.sorted()
-        val rank = kotlin.math.ceil(p / 100.0 * sorted.size).toInt().coerceIn(1, sorted.size)
+        val rank =
+            kotlin.math
+                .ceil(p / 100.0 * sorted.size)
+                .toInt()
+                .coerceIn(1, sorted.size)
         return sorted[rank - 1]
     }
 
@@ -122,13 +130,21 @@ object RasterBench {
             var stable = true
             repeat(iterations) {
                 val start = clock()
-                val buffer = rasterizer.rasterize(
-                    scene.list, scene.width, scene.height, scene.background,
-                )
+                val buffer =
+                    rasterizer.rasterize(
+                        scene.list,
+                        scene.width,
+                        scene.height,
+                        scene.background,
+                    )
                 val elapsed = clock() - start
                 timesMs.add(elapsed / 1_000_000.0)
                 val sum = buffer.checksum()
-                if (timesMs.size == 1) checksum = sum else if (sum != checksum) stable = false
+                if (timesMs.size == 1) {
+                    checksum = sum
+                } else if (sum != checksum) {
+                    stable = false
+                }
             }
             val median = BenchStats.median(timesMs)
             BenchResult(
@@ -141,11 +157,12 @@ object RasterBench {
                 minMs = timesMs.min(),
                 maxMs = timesMs.max(),
                 stdDevMs = BenchStats.stdDev(timesMs),
-                pixelsPerSecond = if (median <= 0.0) {
-                    Double.POSITIVE_INFINITY
-                } else {
-                    scene.pixels() / (median / 1000.0)
-                },
+                pixelsPerSecond =
+                    if (median <= 0.0) {
+                        Double.POSITIVE_INFINITY
+                    } else {
+                        scene.pixels() / (median / 1000.0)
+                    },
                 checksum = if (stable) checksum else checksum xor 0x5DEECE66DL,
             )
         }
@@ -205,18 +222,22 @@ object RasterBench {
                 sceneName = base.sceneName,
                 baselineMedianMs = base.medianMs,
                 candidateMedianMs = cand.medianMs,
-                speedup = if (cand.medianMs <= 0.0) {
-                    Double.POSITIVE_INFINITY
-                } else {
-                    base.medianMs / cand.medianMs
-                },
+                speedup =
+                    if (cand.medianMs <= 0.0) {
+                        Double.POSITIVE_INFINITY
+                    } else {
+                        base.medianMs / cand.medianMs
+                    },
                 checksumMatch = base.checksum == cand.checksum,
             )
         }
     }
 
     /** Markdown report table. */
-    fun reportMarkdown(results: List<BenchResult>, verdict: GateVerdict? = null): String {
+    fun reportMarkdown(
+        results: List<BenchResult>,
+        verdict: GateVerdict? = null,
+    ): String {
         val sb = StringBuilder()
         sb.append("| scene | rasterizer | median ms | p95 ms | Mpx/s | checksum |\n")
         sb.append("|---|---|---:|---:|---:|---|\n")
@@ -236,7 +257,10 @@ object RasterBench {
     }
 
     /** JSON report (manual encoding; numbers at fixed precision). */
-    fun reportJson(results: List<BenchResult>, verdict: GateVerdict? = null): String {
+    fun reportJson(
+        results: List<BenchResult>,
+        verdict: GateVerdict? = null,
+    ): String {
         val sb = StringBuilder()
         sb.append("{\"results\":[")
         results.forEachIndexed { index, r ->
@@ -270,106 +294,119 @@ object RasterBench {
         return rounded.toString()
     }
 
-    private fun escapeJson(text: String): String =
-        text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")
+    private fun escapeJson(text: String): String = text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")
 
     /**
      * Standard scenes at a small canvas (default 270x480, quarter of a Reel):
      * cards with shadows/text, gradients, paths/strokes, image+blend, clips.
      * Deterministic content; safe to checksum.
      */
-    fun standardScenes(width: Int = 270, height: Int = 480): List<BenchScene> {
+    fun standardScenes(
+        width: Int = 270,
+        height: Int = 480,
+    ): List<BenchScene> {
         val w = width.toDouble()
         val h = height.toDouble()
         val navy = ArgbColor.rgb(10, 17, 40)
         val amber = ArgbColor.rgb(255, 195, 0)
         val cyan = ArgbColor.rgb(76, 201, 240)
-        val cards = DisplayList.build {
-            drawColor(navy)
-            for (i in 0 until 6) {
-                val top = 24.0 + i * (h - 48.0) / 6.0
-                val cardRect = Rect(20.0, top, w - 20.0, top + (h - 48.0) / 6.0 - 12.0)
-                fillRRect(
-                    cardRect, 14.0, Paint.fill(ArgbColor.rgb(24, 34, 64)),
-                    shadow = Shadow.card(8.0),
-                )
-                fillCircle(Vec2(48.0, cardRect.center().y), 14.0, Paint.fill(amber))
-                text(
-                    "CARD ${i + 1}",
-                    Vec2(76.0, cardRect.center().y + 6.0),
-                    TextStyle(fontSize = 20.0, weight = FontWeight.Bold),
-                    Paint.fill(ArgbColor.WHITE),
-                )
+        val cards =
+            DisplayList.build {
+                drawColor(navy)
+                for (i in 0 until 6) {
+                    val top = 24.0 + i * (h - 48.0) / 6.0
+                    val cardRect = Rect(20.0, top, w - 20.0, top + (h - 48.0) / 6.0 - 12.0)
+                    fillRRect(
+                        cardRect,
+                        14.0,
+                        Paint.fill(ArgbColor.rgb(24, 34, 64)),
+                        shadow = Shadow.card(8.0),
+                    )
+                    fillCircle(Vec2(48.0, cardRect.center().y), 14.0, Paint.fill(amber))
+                    text(
+                        "CARD ${i + 1}",
+                        Vec2(76.0, cardRect.center().y + 6.0),
+                        TextStyle(fontSize = 20.0, weight = FontWeight.Bold),
+                        Paint.fill(ArgbColor.WHITE),
+                    )
+                }
             }
-        }
-        val gradients = DisplayList.build {
-            fillRect(
-                Rect(0.0, 0.0, w, h),
-                Paint.fill(Brush.vertical(Rect(0.0, 0.0, w, h), listOf(navy, cyan))),
-            )
-            fillCircle(
-                Vec2(w / 2, h / 3), w / 3,
-                Paint.fill(Brush.radialIn(Rect(w / 6, h / 3 - w / 3, w * 5 / 6, h / 3 + w / 3), listOf(amber, ArgbColor.TRANSPARENT))),
-            )
-            fillRRect(
-                Rect(30.0, h * 0.62, w - 30.0, h * 0.62 + 90.0), 18.0,
-                Paint.fill(Brush.diagonal(Rect(30.0, h * 0.62, w - 30.0, h * 0.62 + 90.0), listOf(cyan, amber))),
-            )
-        }
-        val paths = DisplayList.build {
-            drawColor(ArgbColor.WHITE)
-            val star = Path.star(Vec2(w / 2, h / 3), w / 3, w / 6, 5)
-            fillPath(star, Paint.fill(amber))
-            strokePath(
-                Path.regularPolygon(Vec2(w / 2, h * 0.72), w / 3, 6),
-                Paint.stroke(navy, 6.0),
-            )
-            val wave = PathBuilder()
-            wave.moveTo(0.0, h * 0.9)
-            var x = 0.0
-            while (x < w) {
-                wave.quadTo(x + 15.0, h * 0.9 - 24.0, x + 30.0, h * 0.9)
-                x += 30.0
-            }
-            strokePath(
-                wave.build(),
-                Paint(
-                    Brush.Solid(cyan), PaintStyle.Stroke,
-                    StrokeStyle(4.0, StrokeCap.Round, dashPattern = listOf(10.0, 6.0)),
-                ),
-            )
-        }
-        val image = PixelBuffer.checkerboard(64, 64, 8, cyan, navy)
-        val images = DisplayList.build {
-            drawColor(navy)
-            image(image, Rect(20.0, 20.0, w - 20.0, h / 2))
-            alphaLayer(0.6, BlendMode.Screen) {
-                fillCircle(Vec2(w / 2, h * 0.72), w / 3, Paint.fill(amber))
-            }
-            op(
-                DrawOp.ApplyBackdropEffect(
-                    BackdropEffectKind.Saturation, 1.4,
-                    Rect(0.0, h * 0.85, w, h),
-                ),
-            )
-        }
-        val clips = DisplayList.build {
-            drawColor(ArgbColor.WHITE)
-            withSave {
-                clipPath(Path.circle(Vec2(w / 2, h / 2), w / 2.5))
+        val gradients =
+            DisplayList.build {
                 fillRect(
                     Rect(0.0, 0.0, w, h),
-                    Paint.fill(Brush.diagonal(Rect(0.0, 0.0, w, h), listOf(amber, cyan, navy))),
+                    Paint.fill(Brush.vertical(Rect(0.0, 0.0, w, h), listOf(navy, cyan))),
                 )
-                text(
-                    "CLIP",
-                    Vec2(w / 2, h / 2 + 10.0),
-                    TextStyle(fontSize = 36.0, align = TextAlign.Center, weight = FontWeight.Black),
-                    Paint.fill(ArgbColor.WHITE),
+                fillCircle(
+                    Vec2(w / 2, h / 3),
+                    w / 3,
+                    Paint.fill(Brush.radialIn(Rect(w / 6, h / 3 - w / 3, w * 5 / 6, h / 3 + w / 3), listOf(amber, ArgbColor.TRANSPARENT))),
+                )
+                fillRRect(
+                    Rect(30.0, h * 0.62, w - 30.0, h * 0.62 + 90.0),
+                    18.0,
+                    Paint.fill(Brush.diagonal(Rect(30.0, h * 0.62, w - 30.0, h * 0.62 + 90.0), listOf(cyan, amber))),
                 )
             }
-            strokeRRect(Rect(16.0, 16.0, w - 16.0, h - 16.0), 20.0, Paint.stroke(navy, 3.0))
-        }
+        val paths =
+            DisplayList.build {
+                drawColor(ArgbColor.WHITE)
+                val star = Path.star(Vec2(w / 2, h / 3), w / 3, w / 6, 5)
+                fillPath(star, Paint.fill(amber))
+                strokePath(
+                    Path.regularPolygon(Vec2(w / 2, h * 0.72), w / 3, 6),
+                    Paint.stroke(navy, 6.0),
+                )
+                val wave = PathBuilder()
+                wave.moveTo(0.0, h * 0.9)
+                var x = 0.0
+                while (x < w) {
+                    wave.quadTo(x + 15.0, h * 0.9 - 24.0, x + 30.0, h * 0.9)
+                    x += 30.0
+                }
+                strokePath(
+                    wave.build(),
+                    Paint(
+                        Brush.Solid(cyan),
+                        PaintStyle.Stroke,
+                        StrokeStyle(4.0, StrokeCap.Round, dashPattern = listOf(10.0, 6.0)),
+                    ),
+                )
+            }
+        val image = PixelBuffer.checkerboard(64, 64, 8, cyan, navy)
+        val images =
+            DisplayList.build {
+                drawColor(navy)
+                image(image, Rect(20.0, 20.0, w - 20.0, h / 2))
+                alphaLayer(0.6, BlendMode.Screen) {
+                    fillCircle(Vec2(w / 2, h * 0.72), w / 3, Paint.fill(amber))
+                }
+                op(
+                    DrawOp.ApplyBackdropEffect(
+                        BackdropEffectKind.Saturation,
+                        1.4,
+                        Rect(0.0, h * 0.85, w, h),
+                    ),
+                )
+            }
+        val clips =
+            DisplayList.build {
+                drawColor(ArgbColor.WHITE)
+                withSave {
+                    clipPath(Path.circle(Vec2(w / 2, h / 2), w / 2.5))
+                    fillRect(
+                        Rect(0.0, 0.0, w, h),
+                        Paint.fill(Brush.diagonal(Rect(0.0, 0.0, w, h), listOf(amber, cyan, navy))),
+                    )
+                    text(
+                        "CLIP",
+                        Vec2(w / 2, h / 2 + 10.0),
+                        TextStyle(fontSize = 36.0, align = TextAlign.Center, weight = FontWeight.Black),
+                        Paint.fill(ArgbColor.WHITE),
+                    )
+                }
+                strokeRRect(Rect(16.0, 16.0, w - 16.0, h - 16.0), 20.0, Paint.stroke(navy, 3.0))
+            }
         return listOf(
             BenchScene("cards", cards, width, height),
             BenchScene("gradients", gradients, width, height),
@@ -380,33 +417,39 @@ object RasterBench {
     }
 
     /** Default gate for quarter-Reel scenes on the software rasterizer. */
-    fun defaultThresholds(): GateThresholds = GateThresholds(
-        maxMedianMsPerScene = 250.0,
-        minPixelsPerSecond = 500_000.0,
-        maxP95ToMedianRatio = 3.0,
-        requireDeterministic = true,
-        requireBackdropEffects = true,
-    )
+    fun defaultThresholds(): GateThresholds =
+        GateThresholds(
+            maxMedianMsPerScene = 250.0,
+            minPixelsPerSecond = 500_000.0,
+            maxP95ToMedianRatio = 3.0,
+            requireDeterministic = true,
+            requireBackdropEffects = true,
+        )
 
     /** Scene with [count] identical cards; scaling probe for the gate. */
-    fun cardGridScene(count: Int, width: Int = 270, height: Int = 480): BenchScene {
+    fun cardGridScene(
+        count: Int,
+        width: Int = 270,
+        height: Int = 480,
+    ): BenchScene {
         require(count > 0) { "count must be positive" }
         val cols = max(1, sqrt(count.toDouble()).toInt())
         val rows = (count + cols - 1) / cols
         val cellW = width.toDouble() / cols
         val cellH = height.toDouble() / rows
-        val list = DisplayList.build {
-            drawColor(ArgbColor.rgb(10, 17, 40))
-            for (i in 0 until count) {
-                val cx = (i % cols) * cellW
-                val cy = (i / cols) * cellH
-                fillRRect(
-                    Rect(cx + 4.0, cy + 4.0, cx + cellW - 4.0, cy + cellH - 4.0),
-                    8.0,
-                    Paint.fill(ArgbColor.rgb(24, 34, 64)),
-                )
+        val list =
+            DisplayList.build {
+                drawColor(ArgbColor.rgb(10, 17, 40))
+                for (i in 0 until count) {
+                    val cx = (i % cols) * cellW
+                    val cy = (i / cols) * cellH
+                    fillRRect(
+                        Rect(cx + 4.0, cy + 4.0, cx + cellW - 4.0, cy + cellH - 4.0),
+                        8.0,
+                        Paint.fill(ArgbColor.rgb(24, 34, 64)),
+                    )
+                }
             }
-        }
         return BenchScene("card-grid-$count", list, width, height)
     }
 }

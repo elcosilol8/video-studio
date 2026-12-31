@@ -14,22 +14,27 @@ import kotlin.math.abs
  * GPU F16 ALUs behave for these ops.
  */
 object HalfFloat {
-
     /** Largest finite half value, 65504. */
     const val MAX_VALUE: Float = 65504.0f
+
     /** Smallest positive normal half, 2^-14. */
     const val MIN_NORMAL: Float = 6.1035156e-5f
+
     /** Smallest positive subnormal half, 2^-24. */
     const val MIN_SUBNORMAL: Float = 5.9604645e-8f
+
     /** Machine epsilon for half, 2^-10. */
     const val EPSILON: Float = 0.0009765625f
 
     /** Bit pattern of +0. */
     const val ZERO_BITS: Int = 0x0000
+
     /** Bit pattern of +1. */
     const val ONE_BITS: Int = 0x3C00
+
     /** Bit pattern of +infinity. */
     const val INFINITY_BITS: Int = 0x7C00
+
     /** Bit pattern of a quiet NaN. */
     const val NAN_BITS: Int = 0x7E00
 
@@ -77,57 +82,87 @@ object HalfFloat {
         val sign = (half and 0x8000) shl 16
         val exponent = (half ushr 10) and 0x1F
         val mantissa = half and 0x3FF
-        val floatBits = when {
-            exponent == 0 -> {
-                if (mantissa == 0) sign
-                else {
-                    // Normalise subnormal.
-                    var e = -14
-                    var m = mantissa
-                    while ((m and 0x400) == 0) {
-                        m = m shl 1
-                        e--
+        val floatBits =
+            when {
+                exponent == 0 -> {
+                    if (mantissa == 0) {
+                        sign
+                    } else {
+                        // Normalise subnormal.
+                        var e = -14
+                        var m = mantissa
+                        while ((m and 0x400) == 0) {
+                            m = m shl 1
+                            e--
+                        }
+                        m = m and 0x3FF
+                        sign or ((e + 127) shl 23) or (m shl 13)
                     }
-                    m = m and 0x3FF
-                    sign or ((e + 127) shl 23) or (m shl 13)
                 }
+                exponent == 31 -> sign or 0x7F800000 or (mantissa shl 13)
+                else -> sign or ((exponent - 15 + 127) shl 23) or (mantissa shl 13)
             }
-            exponent == 31 -> sign or 0x7F800000 or (mantissa shl 13)
-            else -> sign or ((exponent - 15 + 127) shl 23) or (mantissa shl 13)
-        }
         return Float.fromBits(floatBits)
     }
 
     /** True when the half bit pattern is NaN. */
     fun isNaN(half: Int): Boolean = ((half ushr 10) and 0x1F) == 31 && (half and 0x3FF) != 0
+
     /** True when the half bit pattern is infinite. */
     fun isInfinite(half: Int): Boolean = ((half ushr 10) and 0x1F) == 31 && (half and 0x3FF) == 0
+
     /** True when the half bit pattern is finite. */
     fun isFinite(half: Int): Boolean = ((half ushr 10) and 0x1F) != 31
+
     /** True when the half bit pattern is subnormal (or zero). */
     fun isSubnormalOrZero(half: Int): Boolean = ((half ushr 10) and 0x1F) == 0
 
     /** Adds two halves, returning half bits. */
-    fun add(a: Int, b: Int): Int = toBits(fromBits(a) + fromBits(b))
+    fun add(
+        a: Int,
+        b: Int,
+    ): Int = toBits(fromBits(a) + fromBits(b))
+
     /** Subtracts two halves, returning half bits. */
-    fun subtract(a: Int, b: Int): Int = toBits(fromBits(a) - fromBits(b))
+    fun subtract(
+        a: Int,
+        b: Int,
+    ): Int = toBits(fromBits(a) - fromBits(b))
+
     /** Multiplies two halves, returning half bits. */
-    fun multiply(a: Int, b: Int): Int = toBits(fromBits(a) * fromBits(b))
+    fun multiply(
+        a: Int,
+        b: Int,
+    ): Int = toBits(fromBits(a) * fromBits(b))
+
     /** Divides two halves, returning half bits. */
-    fun divide(a: Int, b: Int): Int = toBits(fromBits(a) / fromBits(b))
+    fun divide(
+        a: Int,
+        b: Int,
+    ): Int = toBits(fromBits(a) / fromBits(b))
+
     /** Negates a half. */
     fun negate(a: Int): Int = a xor 0x8000
+
     /** Absolute value of a half. */
     fun abs(a: Int): Int = a and 0x7FFF
 
     /** Linear interpolation between halves, in half precision. */
-    fun lerp(a: Int, b: Int, t: Float): Int {
+    fun lerp(
+        a: Int,
+        b: Int,
+        t: Float,
+    ): Int {
         val fa = fromBits(a)
         return toBits(fa + (fromBits(b) - fa) * t)
     }
 
     /** Clamps a half to [minBits, maxBits] (assumes min <= max, no NaN). */
-    fun clamp(value: Int, minBits: Int, maxBits: Int): Int {
+    fun clamp(
+        value: Int,
+        minBits: Int,
+        maxBits: Int,
+    ): Int {
         val v = fromBits(value)
         return when {
             v < fromBits(minBits) -> minBits
@@ -149,19 +184,23 @@ object HalfFloat {
     fun isExact(value: Float): Boolean = fromBits(toBits(value)) == value
 
     /** Next representable half above [half] (toward +infinity). */
-    fun nextUp(half: Int): Int = when {
-        isNaN(half) -> half
-        half == INFINITY_BITS -> half
-        half == 0x8000 -> 0x0001 // -0 -> smallest positive subnormal
-        (half and 0x8000) != 0 -> half - 1
-        else -> half + 1
-    }
+    fun nextUp(half: Int): Int =
+        when {
+            isNaN(half) -> half
+            half == INFINITY_BITS -> half
+            half == 0x8000 -> 0x0001 // -0 -> smallest positive subnormal
+            (half and 0x8000) != 0 -> half - 1
+            else -> half + 1
+        }
 
     /** Next representable half below [half] (toward -infinity). */
     fun nextDown(half: Int): Int = negate(nextUp(negate(half)))
 
     /** Packs two halves into one 32-bit word (low = first), as GPUs do. */
-    fun pack2(a: Int, b: Int): Int = (a and 0xFFFF) or ((b and 0xFFFF) shl 16)
+    fun pack2(
+        a: Int,
+        b: Int,
+    ): Int = (a and 0xFFFF) or ((b and 0xFFFF) shl 16)
 
     /** Unpacks the low half of a packed pair. */
     fun unpackLow(packed: Int): Int = packed and 0xFFFF
@@ -179,36 +218,59 @@ object HalfFloat {
      * Storage comparison for a matte of [pixels] samples: bytes as F16 vs
      * F32 vs U8, and whether F16 keeps HDR headroom (values > 1).
      */
-    fun storageBytes(pixels: Int): Map<String, Long> = mapOf(
-        "u8" to pixels.toLong(),
-        "f16" to pixels * 2L,
-        "f32" to pixels * 4L,
-    )
+    fun storageBytes(pixels: Int): Map<String, Long> =
+        mapOf(
+            "u8" to pixels.toLong(),
+            "f16" to pixels * 2L,
+            "f32" to pixels * 4L,
+        )
 }
 
 /** A matte stored as half-float samples, row-major. */
-class HalfMatte(val width: Int, val height: Int, val samples: IntArray) {
+class HalfMatte(
+    val width: Int,
+    val height: Int,
+    val samples: IntArray,
+) {
     init {
         require(width > 0 && height > 0) { "dimensions must be positive" }
         require(samples.size == width * height) { "sample count mismatch" }
     }
+
     /** Sample as Float at ([x], [y]). */
-    fun get(x: Int, y: Int): Float = HalfFloat.fromBits(samples[y * width + x])
+    fun get(
+        x: Int,
+        y: Int,
+    ): Float = HalfFloat.fromBits(samples[y * width + x])
+
     /** Sets sample at ([x], [y]) from Float, quantising to half. */
-    fun set(x: Int, y: Int, value: Float) {
+    fun set(
+        x: Int,
+        y: Int,
+        value: Float,
+    ) {
         samples[y * width + x] = HalfFloat.toBits(value)
     }
+
     /** Widens the whole matte to FloatArray. */
     fun toFloatArray(): FloatArray = HalfFloat.expandAll(samples)
+
     /** True when any sample exceeds 1.0 (HDR headroom in use). */
     fun hasHdrValues(): Boolean = samples.any { HalfFloat.fromBits(it) > 1.0f }
 
     companion object {
         /** Builds a half matte from float samples. */
-        fun fromFloats(width: Int, height: Int, values: FloatArray): HalfMatte =
-            HalfMatte(width, height, HalfFloat.convertAll(values))
+        fun fromFloats(
+            width: Int,
+            height: Int,
+            values: FloatArray,
+        ): HalfMatte = HalfMatte(width, height, HalfFloat.convertAll(values))
+
         /** Uniform half matte. */
-        fun uniform(width: Int, height: Int, value: Float): HalfMatte =
-            HalfMatte(width, height, IntArray(width * height) { HalfFloat.toBits(value) })
+        fun uniform(
+            width: Int,
+            height: Int,
+            value: Float,
+        ): HalfMatte = HalfMatte(width, height, IntArray(width * height) { HalfFloat.toBits(value) })
     }
 }

@@ -21,6 +21,7 @@ public data class ExportRequest(
         require(outputName.isNotBlank()) { "outputName required" }
         require(!outputName.contains("..")) { "outputName must not traverse directories" }
     }
+
     /** File extension implied by the output name, lowercase, may be empty. */
     public val extension: String get() = outputName.substringAfterLast('.', "").lowercase()
 }
@@ -77,7 +78,11 @@ public object SegmentExportPlan {
     }
 
     /** Deterministic output name from project fingerprint and rung. */
-    public fun suggestedOutputName(projectFingerprint: String, kind: ExportKind, extension: String = "mp4"): String {
+    public fun suggestedOutputName(
+        projectFingerprint: String,
+        kind: ExportKind,
+        extension: String = "mp4",
+    ): String {
         require(projectFingerprint.isNotBlank()) { "projectFingerprint required" }
         require(extension in SUPPORTED_EXTENSIONS) { "unsupported extension: $extension" }
         val short = projectFingerprint.take(12)

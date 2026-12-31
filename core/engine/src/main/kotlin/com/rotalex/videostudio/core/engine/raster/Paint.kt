@@ -51,13 +51,22 @@ data class StrokeStyle(
         fun solid(width: Double): StrokeStyle = StrokeStyle(width)
 
         /** Dashed stroke with equal on/off. */
-        fun dashed(width: Double, on: Double, off: Double): StrokeStyle =
-            StrokeStyle(width, dashPattern = listOf(on, off))
+        fun dashed(
+            width: Double,
+            on: Double,
+            off: Double,
+        ): StrokeStyle = StrokeStyle(width, dashPattern = listOf(on, off))
 
         /** Dotted stroke (round caps, zero-length on segments). */
-        fun dotted(width: Double, gap: Double): StrokeStyle = StrokeStyle(
-            width, cap = StrokeCap.Round, dashPattern = listOf(0.01, gap),
-        )
+        fun dotted(
+            width: Double,
+            gap: Double,
+        ): StrokeStyle =
+            StrokeStyle(
+                width,
+                cap = StrokeCap.Round,
+                dashPattern = listOf(0.01, gap),
+            )
     }
 }
 
@@ -76,14 +85,18 @@ data class Shadow(
 
     companion object {
         /** Soft card shadow used by card layers. */
-        fun card(elevation: Double): Shadow = Shadow(
-            offset = Vec2(0.0, elevation * 0.5),
-            blurRadius = elevation,
-            color = ArgbColor.rgba(0, 0, 0, 90),
-        )
+        fun card(elevation: Double): Shadow =
+            Shadow(
+                offset = Vec2(0.0, elevation * 0.5),
+                blurRadius = elevation,
+                color = ArgbColor.rgba(0, 0, 0, 90),
+            )
 
         /** Hard offset shadow (no blur). */
-        fun hard(offset: Vec2, color: ArgbColor): Shadow = Shadow(offset, 0.0, color)
+        fun hard(
+            offset: Vec2,
+            color: ArgbColor,
+        ): Shadow = Shadow(offset, 0.0, color)
     }
 }
 
@@ -116,8 +129,7 @@ data class Paint(
     fun withAlphaFactor(factor: Double): Paint = copy(alpha = clamp01(alpha * factor))
 
     /** Copy as a stroke paint with [width]. */
-    fun asStroke(width: Double): Paint =
-        copy(style = PaintStyle.Stroke, stroke = stroke.copy(width = width))
+    fun asStroke(width: Double): Paint = copy(style = PaintStyle.Stroke, stroke = stroke.copy(width = width))
 
     /** Validates paint + brush + stroke, returning all problems. */
     fun validate(): List<String> {
@@ -136,13 +148,21 @@ data class Paint(
         fun fill(brush: Brush): Paint = Paint(brush)
 
         /** Solid stroke. */
-        fun stroke(color: ArgbColor, width: Double): Paint = Paint(
-            Brush.Solid(color), PaintStyle.Stroke, StrokeStyle(width),
-        )
+        fun stroke(
+            color: ArgbColor,
+            width: Double,
+        ): Paint =
+            Paint(
+                Brush.Solid(color),
+                PaintStyle.Stroke,
+                StrokeStyle(width),
+            )
 
         /** Brush stroke. */
-        fun stroke(brush: Brush, stroke: StrokeStyle): Paint =
-            Paint(brush, PaintStyle.Stroke, stroke)
+        fun stroke(
+            brush: Brush,
+            stroke: StrokeStyle,
+        ): Paint = Paint(brush, PaintStyle.Stroke, stroke)
     }
 }
 
@@ -190,8 +210,9 @@ data class TextStyle(
     fun lineHeightPx(): Double = fontSize * lineHeight
 
     /** Copy scaled by [factor] (font size and letter spacing). */
-    fun scaled(factor: Double): TextStyle = copy(
-        fontSize = fontSize * factor,
-        letterSpacing = letterSpacing * factor,
-    )
+    fun scaled(factor: Double): TextStyle =
+        copy(
+            fontSize = fontSize * factor,
+            letterSpacing = letterSpacing * factor,
+        )
 }

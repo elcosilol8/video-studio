@@ -35,12 +35,21 @@ public class Lut3d(
     }
 
     /** Lattice value at integer indices ([r], [g], [b]). */
-    public fun lattice(r: Int, g: Int, b: Int): Vec3 {
+    public fun lattice(
+        r: Int,
+        g: Int,
+        b: Int,
+    ): Vec3 {
         val idx = ((b * size + g) * size + r) * 3
         return Vec3(data[idx], data[idx + 1], data[idx + 2])
     }
 
-    private fun setLattice(r: Int, g: Int, b: Int, value: Vec3) {
+    private fun setLattice(
+        r: Int,
+        g: Int,
+        b: Int,
+        value: Vec3,
+    ) {
         val idx = ((b * size + g) * size + r) * 3
         data[idx] = value.x
         data[idx + 1] = value.y
@@ -52,25 +61,30 @@ public class Lut3d(
         rgb: Vec3,
         interpolation: LutInterpolation = LutInterpolation.TETRAHEDRAL,
     ): Vec3 {
-        val normalized = Vec3(
-            normalize(rgb.x, domainMin.x, domainMax.x),
-            normalize(rgb.y, domainMin.y, domainMax.y),
-            normalize(rgb.z, domainMin.z, domainMax.z),
-        ).clamped()
+        val normalized =
+            Vec3(
+                normalize(rgb.x, domainMin.x, domainMax.x),
+                normalize(rgb.y, domainMin.y, domainMax.y),
+                normalize(rgb.z, domainMin.z, domainMax.z),
+            ).clamped()
         val scaled = normalized * (size - 1).toDouble()
         return when (interpolation) {
-            LutInterpolation.NEAREST -> lattice(
-                Math.round(scaled.x).toInt().coerceIn(0, size - 1),
-                Math.round(scaled.y).toInt().coerceIn(0, size - 1),
-                Math.round(scaled.z).toInt().coerceIn(0, size - 1),
-            )
+            LutInterpolation.NEAREST ->
+                lattice(
+                    Math.round(scaled.x).toInt().coerceIn(0, size - 1),
+                    Math.round(scaled.y).toInt().coerceIn(0, size - 1),
+                    Math.round(scaled.z).toInt().coerceIn(0, size - 1),
+                )
             LutInterpolation.TRILINEAR -> trilinear(scaled)
             LutInterpolation.TETRAHEDRAL -> tetrahedral(scaled)
         }
     }
 
-    private fun normalize(v: Double, lo: Double, hi: Double): Double =
-        if (hi == lo) 0.0 else (v - lo) / (hi - lo)
+    private fun normalize(
+        v: Double,
+        lo: Double,
+        hi: Double,
+    ): Double = if (hi == lo) 0.0 else (v - lo) / (hi - lo)
 
     private fun cell(scaled: Vec3): IntArray {
         val maxIndex = size - 2
@@ -162,32 +176,39 @@ public class Lut3d(
     public fun resampled(
         newSize: Int,
         interpolation: LutInterpolation = LutInterpolation.TETRAHEDRAL,
-    ): Lut3d = bake(newSize, domainMin, domainMax, title) { rgb ->
-        apply(rgb, interpolation)
-    }
+    ): Lut3d =
+        bake(newSize, domainMin, domainMax, title) { rgb ->
+            apply(rgb, interpolation)
+        }
 
     /**
      * Composition: apply this LUT first, then [next], baked at [size]
      * (defaults to this LUT's size).
      */
-    public fun then(next: Lut3d, size: Int = this.size): Lut3d =
+    public fun then(
+        next: Lut3d,
+        size: Int = this.size,
+    ): Lut3d =
         bake(size, domainMin, domainMax, title) { rgb ->
             next.apply(apply(rgb))
         }
 
     /** Blends towards [other] by [t] (same size required). */
-    public fun blend(other: Lut3d, t: Double): Lut3d {
+    public fun blend(
+        other: Lut3d,
+        t: Double,
+    ): Lut3d {
         require(other.size == size) { "blend needs equal sizes" }
         val c = t.coerceIn(0.0, 1.0)
-        val blended = DoubleArray(data.size) { i ->
-            data[i] + (other.data[i] - data[i]) * c
-        }
+        val blended =
+            DoubleArray(data.size) { i ->
+                data[i] + (other.data[i] - data[i]) * c
+            }
         return Lut3d(size, blended, domainMin, domainMax, title)
     }
 
     /** Strength-scaled LUT: blend with identity by [strength] 0..1. */
-    public fun withStrength(strength: Double): Lut3d =
-        identity(size, domainMin, domainMax, title).blend(this, strength)
+    public fun withStrength(strength: Double): Lut3d = identity(size, domainMin, domainMax, title).blend(this, strength)
 
     /** Serializes to .cube text (6 decimal places, red fastest). */
     public fun toCubeText(): String {
@@ -245,14 +266,15 @@ public class Lut3d(
             for (b in 0 until size) {
                 for (g in 0 until size) {
                     for (r in 0 until size) {
-                        val input = Vec3(
-                            domainMin.x + (domainMax.x - domainMin.x) *
-                                r / (size - 1),
-                            domainMin.y + (domainMax.y - domainMin.y) *
-                                g / (size - 1),
-                            domainMin.z + (domainMax.z - domainMin.z) *
-                                b / (size - 1),
-                        )
+                        val input =
+                            Vec3(
+                                domainMin.x + (domainMax.x - domainMin.x) *
+                                    r / (size - 1),
+                                domainMin.y + (domainMax.y - domainMin.y) *
+                                    g / (size - 1),
+                                domainMin.z + (domainMax.z - domainMin.z) *
+                                    b / (size - 1),
+                            )
                         lut.setLattice(r, g, b, function(input))
                     }
                 }
@@ -275,9 +297,16 @@ public class Lut1d(
     }
 
     /** Applies the curve to one channel value [v] (channel 0/1/2). */
-    public fun applyChannel(v: Double, channel: Int): Double {
-        val normalized = if (domainMax == domainMin) 0.0
-        else ((v - domainMin) / (domainMax - domainMin)).coerceIn(0.0, 1.0)
+    public fun applyChannel(
+        v: Double,
+        channel: Int,
+    ): Double {
+        val normalized =
+            if (domainMax == domainMin) {
+                0.0
+            } else {
+                ((v - domainMin) / (domainMax - domainMin)).coerceIn(0.0, 1.0)
+            }
         val scaled = normalized * (size - 1)
         val i0 = floor(scaled).toInt().coerceIn(0, size - 2)
         val frac = (scaled - i0).coerceIn(0.0, 1.0)
@@ -287,11 +316,12 @@ public class Lut1d(
     }
 
     /** Applies per-channel curves to an RGB triplet. */
-    public fun apply(rgb: Vec3): Vec3 = Vec3(
-        applyChannel(rgb.x, 0),
-        applyChannel(rgb.y, 1),
-        applyChannel(rgb.z, 2),
-    )
+    public fun apply(rgb: Vec3): Vec3 =
+        Vec3(
+            applyChannel(rgb.x, 0),
+            applyChannel(rgb.y, 1),
+            applyChannel(rgb.z, 2),
+        )
 
     public companion object {
         /** Bakes per-channel functions into a 1D LUT. */
@@ -339,7 +369,6 @@ public data class CubeFile(
 
 /** .cube parser. Strict about counts, lenient about whitespace/comments. */
 public object CubeParser {
-
     /**
      * Parses .cube [text]. Throws IllegalArgumentException with the line
      * number on malformed input.
@@ -361,8 +390,11 @@ public object CubeParser {
             val firstToken = line.split(Regex("\\s+"))[0].uppercase()
             when {
                 !dataStarted && firstToken == "TITLE" -> {
-                    title = line.substringAfter("TITLE").trim()
-                        .removeSurrounding("\"")
+                    title =
+                        line
+                            .substringAfter("TITLE")
+                            .trim()
+                            .removeSurrounding("\"")
                 }
                 !dataStarted && firstToken == "LUT_3D_SIZE" -> {
                     size3d = parseIntArg(line, lineNo)
@@ -381,14 +413,16 @@ public object CubeParser {
                     require(parts.size == 3) {
                         "line $lineNo: LUT_3D_INPUT_RANGE needs 2 values"
                     }
-                    val lo = parts[1].toDoubleOrNull()
-                        ?: throw IllegalArgumentException(
-                            "line $lineNo: bad number ${parts[1]}",
-                        )
-                    val hi = parts[2].toDoubleOrNull()
-                        ?: throw IllegalArgumentException(
-                            "line $lineNo: bad number ${parts[2]}",
-                        )
+                    val lo =
+                        parts[1].toDoubleOrNull()
+                            ?: throw IllegalArgumentException(
+                                "line $lineNo: bad number ${parts[1]}",
+                            )
+                    val hi =
+                        parts[2].toDoubleOrNull()
+                            ?: throw IllegalArgumentException(
+                                "line $lineNo: bad number ${parts[2]}",
+                            )
                     domainMin = Vec3(lo, lo, lo)
                     domainMax = Vec3(hi, hi, hi)
                 }
@@ -398,8 +432,10 @@ public object CubeParser {
                 }
                 else -> {
                     dataStarted = true
-                    val parts = line.split(Regex("\\s+"))
-                        .filter { it.isNotEmpty() }
+                    val parts =
+                        line
+                            .split(Regex("\\s+"))
+                            .filter { it.isNotEmpty() }
                     require(parts.size == 3) {
                         "line $lineNo: expected 3 values, got ${parts.size}"
                     }
@@ -424,11 +460,13 @@ public object CubeParser {
             require(values.size >= offset + count) {
                 "expected $count 1D values, got ${values.size - offset}"
             }
-            lut1d = Lut1d(
-                size1d,
-                DoubleArray(count) { values[offset + it] },
-                domainMin.x, domainMax.x,
-            )
+            lut1d =
+                Lut1d(
+                    size1d,
+                    DoubleArray(count) { values[offset + it] },
+                    domainMin.x,
+                    domainMax.x,
+                )
             offset += count
         }
         if (size3d > 0) {
@@ -436,11 +474,14 @@ public object CubeParser {
             require(values.size >= offset + count) {
                 "expected $count 3D values, got ${values.size - offset}"
             }
-            lut3d = Lut3d(
-                size3d,
-                DoubleArray(count) { values[offset + it] },
-                domainMin, domainMax, title,
-            )
+            lut3d =
+                Lut3d(
+                    size3d,
+                    DoubleArray(count) { values[offset + it] },
+                    domainMin,
+                    domainMax,
+                    title,
+                )
             offset += count
         }
         require(offset == values.size) {
@@ -449,7 +490,10 @@ public object CubeParser {
         return CubeFile(title, lut1d, lut3d, domainMin, domainMax)
     }
 
-    private fun parseIntArg(line: String, lineNo: Int): Int {
+    private fun parseIntArg(
+        line: String,
+        lineNo: Int,
+    ): Int {
         val parts = line.split(Regex("\\s+"))
         require(parts.size == 2) { "line $lineNo: expected one argument" }
         return parts[1].toIntOrNull()
@@ -458,15 +502,19 @@ public object CubeParser {
             )
     }
 
-    private fun parseVec3Arg(line: String, lineNo: Int): Vec3 {
+    private fun parseVec3Arg(
+        line: String,
+        lineNo: Int,
+    ): Vec3 {
         val parts = line.split(Regex("\\s+"))
         require(parts.size == 4) { "line $lineNo: expected 3 values" }
-        val numbers = parts.drop(1).map {
-            it.toDoubleOrNull()
-                ?: throw IllegalArgumentException(
-                    "line $lineNo: bad number $it",
-                )
-        }
+        val numbers =
+            parts.drop(1).map {
+                it.toDoubleOrNull()
+                    ?: throw IllegalArgumentException(
+                        "line $lineNo: bad number $it",
+                    )
+            }
         return Vec3(numbers[0], numbers[1], numbers[2])
     }
 }
@@ -483,20 +531,22 @@ public fun lutMaxError(
     for (bi in 0 until samplesPerAxis) {
         for (gi in 0 until samplesPerAxis) {
             for (ri in 0 until samplesPerAxis) {
-                val input = Vec3(
-                    ri.toDouble() / (samplesPerAxis - 1),
-                    gi.toDouble() / (samplesPerAxis - 1),
-                    bi.toDouble() / (samplesPerAxis - 1),
-                )
+                val input =
+                    Vec3(
+                        ri.toDouble() / (samplesPerAxis - 1),
+                        gi.toDouble() / (samplesPerAxis - 1),
+                        bi.toDouble() / (samplesPerAxis - 1),
+                    )
                 val va = a.apply(input, interpolation)
                 val vb = b.apply(input, interpolation)
-                worst = max(
-                    worst,
+                worst =
                     max(
-                        abs(va.x - vb.x),
-                        max(abs(va.y - vb.y), abs(va.z - vb.z)),
-                    ),
-                )
+                        worst,
+                        max(
+                            abs(va.x - vb.x),
+                            max(abs(va.y - vb.y), abs(va.z - vb.z)),
+                        ),
+                    )
             }
         }
     }

@@ -33,11 +33,16 @@ data class CasEntryMeta(
 ) {
     val isPinned: Boolean get() = pinCount > 0
     val isReferenced: Boolean get() = refCount > 0
+
     fun ageMillis(now: LogicalTime): Long = now - createdAt
+
     fun idleMillis(now: LogicalTime): Long = now - lastAccessAt
 }
 
-data class CasPutResult(val meta: CasEntryMeta, val deduplicated: Boolean)
+data class CasPutResult(
+    val meta: CasEntryMeta,
+    val deduplicated: Boolean,
+)
 
 data class CasStats(
     val entries: Int,
@@ -50,16 +55,34 @@ data class CasStats(
 )
 
 interface CasStore {
-    fun put(key: CasKeyV2, bytes: ByteArray, now: LogicalTime, tags: Set<String> = emptySet()): Outcome<CasPutResult>
-    fun get(key: CasKeyV2, now: LogicalTime): Outcome<ByteArray>
+    fun put(
+        key: CasKeyV2,
+        bytes: ByteArray,
+        now: LogicalTime,
+        tags: Set<String> = emptySet(),
+    ): Outcome<CasPutResult>
+
+    fun get(
+        key: CasKeyV2,
+        now: LogicalTime,
+    ): Outcome<ByteArray>
+
     fun peekMeta(key: CasKeyV2): CasEntryMeta?
+
     fun contains(key: CasKeyV2): Boolean
+
     fun acquire(key: CasKeyV2): Outcome<CasEntryMeta>
+
     fun release(key: CasKeyV2): Outcome<CasEntryMeta>
+
     fun pin(key: CasKeyV2): Outcome<CasEntryMeta>
+
     fun unpin(key: CasKeyV2): Outcome<CasEntryMeta>
+
     fun remove(key: CasKeyV2): Outcome<CasEntryMeta>
+
     fun list(): List<CasEntryMeta>
+
     fun stats(): CasStats
 }
 
@@ -69,12 +92,22 @@ interface CasStore {
  * Single-threaded by contract: the scheduler serializes store access, which
  * keeps behavior deterministic.
  */
-class InMemoryCasStore(private val maxBytes: Long = Long.MAX_VALUE) : CasStore {
-    private class Slot(var meta: CasEntryMeta, val bytes: ByteArray)
+class InMemoryCasStore(
+    private val maxBytes: Long = Long.MAX_VALUE,
+) : CasStore {
+    private class Slot(
+        var meta: CasEntryMeta,
+        val bytes: ByteArray,
+    )
 
     private val slots = LinkedHashMap<String, Slot>()
 
-    override fun put(key: CasKeyV2, bytes: ByteArray, now: LogicalTime, tags: Set<String>): Outcome<CasPutResult> {
+    override fun put(
+        key: CasKeyV2,
+        bytes: ByteArray,
+        now: LogicalTime,
+        tags: Set<String>,
+    ): Outcome<CasPutResult> {
         val digest = Hashing.sha256Hex(bytes)
         val existing = slots[key.digest]
         if (existing != null) {
@@ -83,37 +116,44 @@ class InMemoryCasStore(private val maxBytes: Long = Long.MAX_VALUE) : CasStore {
                 // Refuse to overwrite; this is exactly the bug class CAS exists to catch.
                 return Outcome.err(CasCorrupt(key.shortRef(), existing.meta.contentDigest, digest))
             }
-            existing.meta = existing.meta.copy(
-                lastAccessAt = now,
-                accessCount = existing.meta.accessCount + 1,
-                tags = existing.meta.tags + tags,
-            )
+            existing.meta =
+                existing.meta.copy(
+                    lastAccessAt = now,
+                    accessCount = existing.meta.accessCount + 1,
+                    tags = existing.meta.tags + tags,
+                )
             return Outcome.ok(CasPutResult(existing.meta, deduplicated = true))
         }
         val projected = totalBytes() + bytes.size
         if (projected > maxBytes) {
             return Outcome.err(
                 com.rotalex.videostudio.core.engine.engine2.core.CapacityExceeded(
-                    "cas_bytes", projected, maxBytes,
-                )
+                    "cas_bytes",
+                    projected,
+                    maxBytes,
+                ),
             )
         }
-        val meta = CasEntryMeta(
-            key = key,
-            contentDigest = digest,
-            sizeBytes = bytes.size.toLong(),
-            createdAt = now,
-            lastAccessAt = now,
-            accessCount = 0,
-            refCount = 0,
-            pinCount = 0,
-            tags = tags,
-        )
+        val meta =
+            CasEntryMeta(
+                key = key,
+                contentDigest = digest,
+                sizeBytes = bytes.size.toLong(),
+                createdAt = now,
+                lastAccessAt = now,
+                accessCount = 0,
+                refCount = 0,
+                pinCount = 0,
+                tags = tags,
+            )
         slots[key.digest] = Slot(meta, bytes.copyOf())
         return Outcome.ok(CasPutResult(meta, deduplicated = false))
     }
 
-    override fun get(key: CasKeyV2, now: LogicalTime): Outcome<ByteArray> {
+    override fun get(
+        key: CasKeyV2,
+        now: LogicalTime,
+    ): Outcome<ByteArray> {
         val slot = slots[key.digest] ?: return Outcome.err(CasMiss(key.shortRef()))
         val actual = Hashing.sha256Hex(slot.bytes)
         if (actual != slot.meta.contentDigest) {
@@ -127,9 +167,10 @@ class InMemoryCasStore(private val maxBytes: Long = Long.MAX_VALUE) : CasStore {
 
     override fun contains(key: CasKeyV2): Boolean = slots.containsKey(key.digest)
 
-    override fun acquire(key: CasKeyV2): Outcome<CasEntryMeta> = mutate(key) {
-        it.copy(refCount = it.refCount + 1)
-    }
+    override fun acquire(key: CasKeyV2): Outcome<CasEntryMeta> =
+        mutate(key) {
+            it.copy(refCount = it.refCount + 1)
+        }
 
     override fun release(key: CasKeyV2): Outcome<CasEntryMeta> {
         val slot = slots[key.digest] ?: return Outcome.err(UnknownEntity("cas_entry", key.shortRef()))
@@ -140,9 +181,10 @@ class InMemoryCasStore(private val maxBytes: Long = Long.MAX_VALUE) : CasStore {
         return Outcome.ok(slot.meta)
     }
 
-    override fun pin(key: CasKeyV2): Outcome<CasEntryMeta> = mutate(key) {
-        it.copy(pinCount = it.pinCount + 1)
-    }
+    override fun pin(key: CasKeyV2): Outcome<CasEntryMeta> =
+        mutate(key) {
+            it.copy(pinCount = it.pinCount + 1)
+        }
 
     override fun unpin(key: CasKeyV2): Outcome<CasEntryMeta> {
         val slot = slots[key.digest] ?: return Outcome.err(UnknownEntity("cas_entry", key.shortRef()))
@@ -172,12 +214,23 @@ class InMemoryCasStore(private val maxBytes: Long = Long.MAX_VALUE) : CasStore {
         return CasStats(
             entries = metas.size,
             totalBytes = metas.sumOf { it.sizeBytes },
-            byAccount = metas.groupBy { it.key.components.account.value }
-                .mapValues { (_, v) -> v.sumOf { it.sizeBytes } }.toSortedMap(),
-            byDensityBucket = metas.groupBy { it.key.components.density.bucket() }
-                .mapValues { (_, v) -> v.sumOf { it.sizeBytes } }.toSortedMap(),
-            byKind = metas.groupBy { it.key.components.kind.code }
-                .mapValues { (_, v) -> v.sumOf { it.sizeBytes } }.toSortedMap(),
+            byAccount =
+                metas
+                    .groupBy { it.key.components.account.value }
+                    .mapValues { (_, v) -> v.sumOf { it.sizeBytes } }
+                    .toSortedMap(),
+            byDensityBucket =
+                metas
+                    .groupBy {
+                        it.key.components.density
+                            .bucket()
+                    }.mapValues { (_, v) -> v.sumOf { it.sizeBytes } }
+                    .toSortedMap(),
+            byKind =
+                metas
+                    .groupBy { it.key.components.kind.code }
+                    .mapValues { (_, v) -> v.sumOf { it.sizeBytes } }
+                    .toSortedMap(),
             pinnedEntries = metas.count { it.isPinned },
             referencedEntries = metas.count { it.isReferenced },
         )
@@ -191,7 +244,10 @@ class InMemoryCasStore(private val maxBytes: Long = Long.MAX_VALUE) : CasStore {
         if (slot.bytes.isNotEmpty()) slot.bytes[0] = (slot.bytes[0].toInt() xor 0xFF).toByte()
     }
 
-    private fun mutate(key: CasKeyV2, change: (CasEntryMeta) -> CasEntryMeta): Outcome<CasEntryMeta> {
+    private fun mutate(
+        key: CasKeyV2,
+        change: (CasEntryMeta) -> CasEntryMeta,
+    ): Outcome<CasEntryMeta> {
         val slot = slots[key.digest] ?: return Outcome.err(UnknownEntity("cas_entry", key.shortRef()))
         slot.meta = change(slot.meta)
         return Outcome.ok(slot.meta)
@@ -203,26 +259,40 @@ class InMemoryCasStore(private val maxBytes: Long = Long.MAX_VALUE) : CasStore {
  * and tag. Rebuilt from a snapshot; queries are deterministic (sorted by
  * digest) so reports and GC plans are reproducible.
  */
-class CasIndex(metas: List<CasEntryMeta>) {
+class CasIndex(
+    metas: List<CasEntryMeta>,
+) {
     private val all: List<CasEntryMeta> = metas.sortedBy { it.key.digest }
     private val byAccount: Map<String, List<CasEntryMeta>> = all.groupBy { it.key.components.account.value }
     private val byProject: Map<String, List<CasEntryMeta>> =
         all.groupBy { it.key.components.account.value + "/" + it.key.components.project.value }
     private val byKind: Map<String, List<CasEntryMeta>> = all.groupBy { it.key.components.kind.code }
-    private val byDensity: Map<String, List<CasEntryMeta>> = all.groupBy { it.key.components.density.bucket() }
-    private val byTag: Map<String, List<CasEntryMeta>> = buildMap {
-        for (meta in all) for (tag in meta.tags) {
-            val list = (this[tag] as? MutableList) ?: mutableListOf<CasEntryMeta>().also { this[tag] = it }
-            list += meta
+    private val byDensity: Map<String, List<CasEntryMeta>> =
+        all.groupBy {
+            it.key.components.density
+                .bucket()
         }
-    }
+    private val byTag: Map<String, List<CasEntryMeta>> =
+        buildMap {
+            for (meta in all) {
+                for (tag in meta.tags) {
+                    val list = (this[tag] as? MutableList) ?: mutableListOf<CasEntryMeta>().also { this[tag] = it }
+                    list += meta
+                }
+            }
+        }
 
     fun forAccount(account: AccountId): List<CasEntryMeta> = byAccount[account.value] ?: emptyList()
-    fun forProject(account: AccountId, project: ProjectId): List<CasEntryMeta> =
-        byProject[account.value + "/" + project.value] ?: emptyList()
+
+    fun forProject(
+        account: AccountId,
+        project: ProjectId,
+    ): List<CasEntryMeta> = byProject[account.value + "/" + project.value] ?: emptyList()
 
     fun forKind(kind: ChunkKind): List<CasEntryMeta> = byKind[kind.code] ?: emptyList()
+
     fun forDensity(density: Density): List<CasEntryMeta> = byDensity[density.bucket()] ?: emptyList()
+
     fun forTag(tag: String): List<CasEntryMeta> = byTag[tag] ?: emptyList()
 
     data class Query(
@@ -238,18 +308,19 @@ class CasIndex(metas: List<CasEntryMeta>) {
         val now: LogicalTime = LogicalTime.ZERO,
     )
 
-    fun query(q: Query): List<CasEntryMeta> = all.filter { meta ->
-        val c = meta.key.components
-        (q.account == null || c.account == q.account) &&
-            (q.project == null || c.project == q.project) &&
-            (q.kind == null || c.kind == q.kind) &&
-            (q.density == null || c.density == q.density) &&
-            (q.tag == null || q.tag in meta.tags) &&
-            (q.minSizeBytes == null || meta.sizeBytes >= q.minSizeBytes) &&
-            (q.maxSizeBytes == null || meta.sizeBytes <= q.maxSizeBytes) &&
-            (q.createdBefore == null || meta.createdAt < q.createdBefore) &&
-            (q.idleAtLeastMillis == null || meta.idleMillis(q.now) >= q.idleAtLeastMillis)
-    }
+    fun query(q: Query): List<CasEntryMeta> =
+        all.filter { meta ->
+            val c = meta.key.components
+            (q.account == null || c.account == q.account) &&
+                (q.project == null || c.project == q.project) &&
+                (q.kind == null || c.kind == q.kind) &&
+                (q.density == null || c.density == q.density) &&
+                (q.tag == null || q.tag in meta.tags) &&
+                (q.minSizeBytes == null || meta.sizeBytes >= q.minSizeBytes) &&
+                (q.maxSizeBytes == null || meta.sizeBytes <= q.maxSizeBytes) &&
+                (q.createdBefore == null || meta.createdAt < q.createdBefore) &&
+                (q.idleAtLeastMillis == null || meta.idleMillis(q.now) >= q.idleAtLeastMillis)
+        }
 
     /** Entries whose frame ranges overlap [start,end) for one project/kind. */
     fun overlappingFrames(
@@ -258,11 +329,13 @@ class CasIndex(metas: List<CasEntryMeta>) {
         kind: ChunkKind,
         start: Long,
         endExclusive: Long,
-    ): List<CasEntryMeta> = forProject(account, project).filter {
-        it.key.components.kind == kind &&
-            it.key.components.frameStart < endExclusive &&
-            start < it.key.components.frameEndExclusive
-    }.sortedWith(compareBy({ it.key.components.frameStart }, { it.key.digest }))
+    ): List<CasEntryMeta> =
+        forProject(account, project)
+            .filter {
+                it.key.components.kind == kind &&
+                    it.key.components.frameStart < endExclusive &&
+                    start < it.key.components.frameEndExclusive
+            }.sortedWith(compareBy({ it.key.components.frameStart }, { it.key.digest }))
 
     /**
      * Coverage check: which frame intervals of [start,end) are already
@@ -274,32 +347,49 @@ class CasIndex(metas: List<CasEntryMeta>) {
         start: Long,
         endExclusive: Long,
     ): Coverage {
-        val relevant = forProject(template.account, template.project).filter {
-            val c = it.key.components
-            c.kind == template.kind && c.density == template.density &&
-                c.canvas == template.canvas && c.frameRate == template.frameRate &&
-                c.colorSpace == template.colorSpace && c.alpha == template.alpha &&
-                c.presetId == template.presetId && c.presetVersion == template.presetVersion &&
-                c.paramsDigest == template.paramsDigest && c.assetsDigest == template.assetsDigest &&
-                c.engineVersion == template.engineVersion && c.encoderProfile == template.encoderProfile
-        }
-        val covered = com.rotalex.videostudio.core.engine.engine2.core.FrameRange.coalesce(
-            relevant.mapNotNull {
-                com.rotalex.videostudio.core.engine.engine2.core.FrameRange(
-                    it.key.components.frameStart, it.key.components.frameEndExclusive,
-                ).intersect(com.rotalex.videostudio.core.engine.engine2.core.FrameRange(start, endExclusive))
+        val relevant =
+            forProject(template.account, template.project).filter {
+                val c = it.key.components
+                c.kind == template.kind &&
+                    c.density == template.density &&
+                    c.canvas == template.canvas &&
+                    c.frameRate == template.frameRate &&
+                    c.colorSpace == template.colorSpace &&
+                    c.alpha == template.alpha &&
+                    c.presetId == template.presetId &&
+                    c.presetVersion == template.presetVersion &&
+                    c.paramsDigest == template.paramsDigest &&
+                    c.assetsDigest == template.assetsDigest &&
+                    c.engineVersion == template.engineVersion &&
+                    c.encoderProfile == template.encoderProfile
             }
-        )
+        val covered =
+            com.rotalex.videostudio.core.engine.engine2.core.FrameRange.coalesce(
+                relevant.mapNotNull {
+                    com.rotalex.videostudio.core.engine.engine2.core
+                        .FrameRange(
+                            it.key.components.frameStart,
+                            it.key.components.frameEndExclusive,
+                        ).intersect(
+                            com.rotalex.videostudio.core.engine.engine2.core
+                                .FrameRange(start, endExclusive),
+                        )
+                },
+            )
         val missing = mutableListOf<com.rotalex.videostudio.core.engine.engine2.core.FrameRange>()
         var cursor = start
         for (range in covered) {
             if (range.start > cursor) {
-                missing += com.rotalex.videostudio.core.engine.engine2.core.FrameRange(cursor, range.start)
+                missing +=
+                    com.rotalex.videostudio.core.engine.engine2.core
+                        .FrameRange(cursor, range.start)
             }
             cursor = maxOf(cursor, range.endExclusive)
         }
         if (cursor < endExclusive) {
-            missing += com.rotalex.videostudio.core.engine.engine2.core.FrameRange(cursor, endExclusive)
+            missing +=
+                com.rotalex.videostudio.core.engine.engine2.core
+                    .FrameRange(cursor, endExclusive)
         }
         return Coverage(covered, missing)
     }

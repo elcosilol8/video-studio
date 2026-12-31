@@ -7,7 +7,11 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class HistoryDashboardTest {
-    private fun report(verdict: QaVerdict, failed: List<String>, at: Long): QaReport =
+    private fun report(
+        verdict: QaVerdict,
+        failed: List<String>,
+        at: Long,
+    ): QaReport =
         QaReport(
             "gate",
             failed.map { CheckResult.fail(it, it, "broken") } +
@@ -54,15 +58,16 @@ class HistoryDashboardTest {
         repeat(10) { series.record("frame_ms", it * 1000L, 10.0 + it) }
         val history = QaRunHistory()
         history.record(QaRunRecord.of("r1", report(QaVerdict.PASS, emptyList(), 1000), "input"))
-        val snapshot = DashboardBuilder.build(
-            nowEpochMs = 5000,
-            health = healthRegistry.runAll(5000),
-            alertEngine = engine,
-            metrics = metrics,
-            timeSeries = series,
-            recentLogs = listOf(LogRecord(4000, LogLevel.ERROR, "encode", "failed")),
-            qaHistory = history,
-        )
+        val snapshot =
+            DashboardBuilder.build(
+                nowEpochMs = 5000,
+                health = healthRegistry.runAll(5000),
+                alertEngine = engine,
+                metrics = metrics,
+                timeSeries = series,
+                recentLogs = listOf(LogRecord(4000, LogLevel.ERROR, "encode", "failed")),
+                qaHistory = history,
+            )
         assertEquals(HealthStatus.DEGRADED, snapshot.overallStatus)
         assertEquals(listOf("queue"), snapshot.firingAlerts)
         assertTrue(snapshot.panels.any { it.id == "series:frame_ms" && it.sparkline.isNotEmpty() })
@@ -112,13 +117,14 @@ class HistoryDashboardTest {
         val warnings = QaReport("s", listOf(CheckResult.warn("w", "w", "careful")))
         assertEquals(0, warnings.exitCode())
         assertEquals(3, warnings.exitCode(warningsAsFailures = true))
-        val mixed = QaReport(
-            "s",
-            listOf(
-                CheckResult.fail("low", "low", "x", Severity.LOW),
-                CheckResult.fail("crit", "crit", "y", Severity.CRITICAL),
-            ),
-        )
+        val mixed =
+            QaReport(
+                "s",
+                listOf(
+                    CheckResult.fail("low", "low", "x", Severity.LOW),
+                    CheckResult.fail("crit", "crit", "y", Severity.CRITICAL),
+                ),
+            )
         assertEquals(listOf("crit", "low"), mixed.blockingFailures().map { it.id })
         assertEquals(listOf("crit"), mixed.blockingFailures(Severity.HIGH).map { it.id })
         assertNotNull(mixed.byId("low"))

@@ -66,13 +66,14 @@ class ParticlesTransitionsTest {
         assertTrue(abs(p.x - box.center.x) <= 90.0)
         assertTrue(abs(p.y - box.center.y) <= 130.0)
         assertTrue(lissajous.frameAt(1.2).commands.size > 40)
-        val orbits = OrbitEngine(
-            box.center,
-            listOf(
-                OrbitBody(60.0, 3.0, 9.0, Rgba.WHITE),
-                OrbitBody(110.0, 6.0, 12.0, Rgba.WHITE, phase = 2.0, ring = true),
-            ),
-        )
+        val orbits =
+            OrbitEngine(
+                box.center,
+                listOf(
+                    OrbitBody(60.0, 3.0, 9.0, Rgba.WHITE),
+                    OrbitBody(110.0, 6.0, 12.0, Rgba.WHITE, phase = 2.0, ring = true),
+                ),
+            )
         val states = orbits.statesAt(1.0)
         assertEquals(2, states.size)
         assertTrue(states.all { it.depth in -1.0..1.0 })
@@ -223,23 +224,29 @@ class ParticlesTransitionsTest {
         val startArea = abs(PathMath.polygonArea(atStart))
         val endArea = abs(PathMath.polygonArea(atEnd))
         assertTrue(startArea > endArea, "circle area > star area")
-        val chain = ShapeMorph.chainAt(
-            listOf(circle, star, circle), t = 0.1,
-            morphSeconds = 1.0, holdSeconds = 0.5,
-        )
+        val chain =
+            ShapeMorph.chainAt(
+                listOf(circle, star, circle),
+                t = 0.1,
+                morphSeconds = 1.0,
+                holdSeconds = 0.5,
+            )
         assertEquals(96, chain.size)
         assertTrue(
-            ShapeMorph.frameAt(0.5, circle, star, 0.5, Rgba.WHITE, Rgba.BLACK)
-                .commands.isNotEmpty(),
+            ShapeMorph
+                .frameAt(0.5, circle, star, 0.5, Rgba.WHITE, Rgba.BLACK)
+                .commands
+                .isNotEmpty(),
         )
     }
 
     @Test
     fun shiftAndScaleCommands() {
-        val scene = listOf(
-            DrawCommand.Circle(Vec2(10.0, 10.0), 5.0, Paint(Rgba.WHITE)),
-            DrawCommand.Line(Vec2(0.0, 0.0), Vec2(20.0, 0.0), Paint(Rgba.WHITE)),
-        )
+        val scene =
+            listOf(
+                DrawCommand.Circle(Vec2(10.0, 10.0), 5.0, Paint(Rgba.WHITE)),
+                DrawCommand.Line(Vec2(0.0, 0.0), Vec2(20.0, 0.0), Paint(Rgba.WHITE)),
+            )
         val shifted = shiftCommands(scene, Vec2(100.0, 50.0))
         val circle = shifted[0] as DrawCommand.Circle
         assertEquals(Vec2(110.0, 60.0), circle.center)

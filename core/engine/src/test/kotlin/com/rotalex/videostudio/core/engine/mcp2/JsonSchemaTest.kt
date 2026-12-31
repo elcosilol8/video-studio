@@ -9,7 +9,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class JsonSchemaTest {
-
     @Test
     fun `canonical form sorts keys and is stable`() {
         val value = JsonParser.parse("""{"b":1,"a":[true,null,"x"]}""")
@@ -100,15 +99,17 @@ class JsonSchemaTest {
 
     @Test
     fun `schema validator reports every violation with pointers`() {
-        val schema = S.obj(
-            "title" to S.text(10),
-            "count" to S.int(1, 5),
-            "kind" to S.enumOf("a", "b"),
-        )
-        val result = SchemaValidator().validate(
-            schema,
-            jObj("title" to jStr("this is far too long"), "count" to jNum(99), "kind" to jStr("z"), "extra" to jNum(1)),
-        )
+        val schema =
+            S.obj(
+                "title" to S.text(10),
+                "count" to S.int(1, 5),
+                "kind" to S.enumOf("a", "b"),
+            )
+        val result =
+            SchemaValidator().validate(
+                schema,
+                jObj("title" to jStr("this is far too long"), "count" to jNum(99), "kind" to jStr("z"), "extra" to jNum(1)),
+            )
         assertFalse(result.isValid)
         val pointers = result.violations.map { it.pointer }.toSet()
         assertEquals(setOf("/title", "/count", "/kind", "/extra"), pointers)
@@ -116,33 +117,38 @@ class JsonSchemaTest {
 
     @Test
     fun `schema validator handles composition and refs`() {
-        val document = SchemaDocument(
-            root = S.obj(
-                "scene" to S.ref("Scene"),
-                "mode" to AnyOfSchema(listOf(S.enumOf("auto"), S.int(0, 10))),
-            ),
-            defs = mapOf(
-                "Scene" to S.obj("name" to S.text(50), "startMs" to S.int(0)),
-            ),
-        )
+        val document =
+            SchemaDocument(
+                root =
+                    S.obj(
+                        "scene" to S.ref("Scene"),
+                        "mode" to AnyOfSchema(listOf(S.enumOf("auto"), S.int(0, 10))),
+                    ),
+                defs =
+                    mapOf(
+                        "Scene" to S.obj("name" to S.text(50), "startMs" to S.int(0)),
+                    ),
+            )
         val validator = SchemaValidator()
         assertTrue(
-            validator.validate(
-                document,
-                jObj(
-                    "scene" to jObj("name" to jStr("Hook"), "startMs" to jNum(0)),
-                    "mode" to jStr("auto"),
-                ),
-            ).isValid,
+            validator
+                .validate(
+                    document,
+                    jObj(
+                        "scene" to jObj("name" to jStr("Hook"), "startMs" to jNum(0)),
+                        "mode" to jStr("auto"),
+                    ),
+                ).isValid,
         )
         assertFalse(
-            validator.validate(
-                document,
-                jObj(
-                    "scene" to jObj("name" to jStr("Hook")),
-                    "mode" to jStr("manual"),
-                ),
-            ).isValid,
+            validator
+                .validate(
+                    document,
+                    jObj(
+                        "scene" to jObj("name" to jStr("Hook")),
+                        "mode" to jStr("manual"),
+                    ),
+                ).isValid,
         )
     }
 
@@ -199,17 +205,23 @@ class JsonSchemaTest {
     @Test
     fun `schema compatibility detects breaking changes`() {
         val before = S.obj("title" to S.text(100), "count" to S.int(0, 10), required = setOf("title"))
-        val breaking = S.obj(
-            "title" to S.text(50), "count" to S.int(0, 10), "extra" to S.str(),
-            required = setOf("title", "extra"),
-        )
+        val breaking =
+            S.obj(
+                "title" to S.text(50),
+                "count" to S.int(0, 10),
+                "extra" to S.str(),
+                required = setOf("title", "extra"),
+            )
         val changes = SchemaCompatibility.diff(before, breaking)
         assertTrue(changes.any { it.breaking })
         assertEquals("major", SchemaCompatibility.requiredBump(changes))
-        val additive = S.obj(
-            "title" to S.text(100), "count" to S.int(0, 10), "note" to S.str(),
-            required = setOf("title"),
-        )
+        val additive =
+            S.obj(
+                "title" to S.text(100),
+                "count" to S.int(0, 10),
+                "note" to S.str(),
+                required = setOf("title"),
+            )
         assertFalse(SchemaCompatibility.diff(before, additive).any { it.breaking })
     }
 }

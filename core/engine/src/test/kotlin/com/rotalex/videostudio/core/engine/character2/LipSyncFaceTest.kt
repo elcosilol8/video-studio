@@ -33,9 +33,10 @@ class VisemeTest {
     }
 
     @Test fun weightsBlendAndNormalize() {
-        val weights = VisemeWeights(
-            mapOf(Viseme.AA to 2.0, Viseme.EE to 2.0),
-        ).normalized()
+        val weights =
+            VisemeWeights(
+                mapOf(Viseme.AA to 2.0, Viseme.EE to 2.0),
+            ).normalized()
         assertEquals(1.0, weights.total(), 1e-9)
         assertTrue(weights.jawOpen() in 0.6..0.75)
         val mouth = MouthShape.fromWeights(VisemeWeights.of(Viseme.BMP))
@@ -45,16 +46,17 @@ class VisemeTest {
 }
 
 class LipSyncTest {
-    private fun timeline(): LipSyncTimeline = LipSyncBuilder.fromArpabet(
-        listOf(
-            PhonemeEvent("HH", 0.0, 0.08),
-            PhonemeEvent("AH1", 0.08, 0.22),
-            PhonemeEvent("L", 0.22, 0.3),
-            PhonemeEvent("OW1", 0.3, 0.5),
-            PhonemeEvent("M", 0.6, 0.72),
-            PhonemeEvent("AA1", 0.72, 0.95),
-        ),
-    )
+    private fun timeline(): LipSyncTimeline =
+        LipSyncBuilder.fromArpabet(
+            listOf(
+                PhonemeEvent("HH", 0.0, 0.08),
+                PhonemeEvent("AH1", 0.08, 0.22),
+                PhonemeEvent("L", 0.22, 0.3),
+                PhonemeEvent("OW1", 0.3, 0.5),
+                PhonemeEvent("M", 0.6, 0.72),
+                PhonemeEvent("AA1", 0.72, 0.95),
+            ),
+        )
 
     @Test fun dominantVisemeAtEventCenters() {
         val timeline = timeline()
@@ -175,11 +177,12 @@ class ProceduralFaceTest {
     }
 
     @Test fun fullFaceStateIsSane() {
-        val face = ProceduralFace(
-            blinkSettings = BlinkSettings(seed = 5),
-            gazeSettings = GazeSettings(seed = 5),
-            breathingSettings = BreathingSettings(seed = 5),
-        )
+        val face =
+            ProceduralFace(
+                blinkSettings = BlinkSettings(seed = 5),
+                gazeSettings = GazeSettings(seed = 5),
+                breathingSettings = BreathingSettings(seed = 5),
+            )
         var time = 0.0
         while (time < 10.0) {
             val state = face.stateAt(time, BrowState.HAPPY, Point2(0.5, 0.0))
@@ -193,17 +196,20 @@ class ProceduralFaceTest {
 class BehaviorTest {
     @Test fun machineFollowsSituation() {
         val machine = StandardBehaviors.machine(seed = 9)
-        var step = machine.step(
-            BehaviorContext(Situation.IDLE, EmotionState.NEUTRAL, 0.0, 0.0),
-        )
+        var step =
+            machine.step(
+                BehaviorContext(Situation.IDLE, EmotionState.NEUTRAL, 0.0, 0.0),
+            )
         assertEquals(Situation.IDLE, step.state.situation)
-        step = machine.step(
-            BehaviorContext(Situation.TALKING, EmotionState.NEUTRAL, 0.0, 2.0, speaking = true),
-        )
+        step =
+            machine.step(
+                BehaviorContext(Situation.TALKING, EmotionState.NEUTRAL, 0.0, 2.0, speaking = true),
+            )
         assertEquals(Situation.TALKING, step.state.situation)
-        step = machine.step(
-            BehaviorContext(Situation.SLEEPING, EmotionState.CALM, 0.0, 5.0),
-        )
+        step =
+            machine.step(
+                BehaviorContext(Situation.SLEEPING, EmotionState.CALM, 0.0, 5.0),
+            )
         assertEquals(Situation.SLEEPING, step.state.situation)
     }
 
@@ -212,30 +218,38 @@ class BehaviorTest {
         machine.step(BehaviorContext(Situation.SURPRISED, EmotionState.SURPRISED, 0.0, 0.0))
         // Surprised is non-interruptible with min duration: immediate
         // situation change must not switch yet.
-        val step = machine.step(
-            BehaviorContext(Situation.TALKING, EmotionState.NEUTRAL, 0.0, 0.1),
-        )
+        val step =
+            machine.step(
+                BehaviorContext(Situation.TALKING, EmotionState.NEUTRAL, 0.0, 0.1),
+            )
         assertEquals(Situation.SURPRISED, step.state.situation)
     }
 
     @Test fun guardsEvaluate() {
-        val context = BehaviorContext(
-            Situation.TALKING, EmotionState.HAPPY, 3.0, 10.0,
-        )
+        val context =
+            BehaviorContext(
+                Situation.TALKING,
+                EmotionState.HAPPY,
+                3.0,
+                10.0,
+            )
         assertTrue(TransitionGuard.Always.allows(context))
         assertTrue(
-            TransitionGuard.EmotionAbove(
-                TransitionGuard.EmotionAbove.Axis.VALENCE, 0.5,
-            ).allows(context),
+            TransitionGuard
+                .EmotionAbove(
+                    TransitionGuard.EmotionAbove.Axis.VALENCE,
+                    0.5,
+                ).allows(context),
         )
         assertFalse(TransitionGuard.TimeInStateAbove(5.0).allows(context))
         assertTrue(
-            TransitionGuard.All(
-                listOf(
-                    TransitionGuard.SituationIs(Situation.TALKING),
-                    TransitionGuard.Not(TransitionGuard.SituationIs(Situation.IDLE)),
-                ),
-            ).allows(context),
+            TransitionGuard
+                .All(
+                    listOf(
+                        TransitionGuard.SituationIs(Situation.TALKING),
+                        TransitionGuard.Not(TransitionGuard.SituationIs(Situation.IDLE)),
+                    ),
+                ).allows(context),
         )
     }
 

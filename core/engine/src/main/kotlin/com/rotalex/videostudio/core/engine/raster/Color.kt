@@ -10,7 +10,9 @@ import kotlin.math.roundToInt
  * Straight (non-premultiplied) 32-bit ARGB color packed as 0xAARRGGBB.
  * The rasterizer composites in premultiplied space; convert at the edges.
  */
-data class ArgbColor(val argb: Int) {
+data class ArgbColor(
+    val argb: Int,
+) {
     /** Alpha channel 0..255. */
     val alpha: Int get() = (argb ushr 24) and 0xFF
 
@@ -42,15 +44,17 @@ data class ArgbColor(val argb: Int) {
     fun isTransparent(): Boolean = alpha == 0
 
     /** Copy with a new alpha channel (0..255, clamped). */
-    fun withAlpha(newAlpha: Int): ArgbColor =
-        ArgbColor((newAlpha.coerceIn(0, 255) shl 24) or (argb and 0x00FFFFFF))
+    fun withAlpha(newAlpha: Int): ArgbColor = ArgbColor((newAlpha.coerceIn(0, 255) shl 24) or (argb and 0x00FFFFFF))
 
     /** Copy with alpha scaled by [factor] (0..1, clamped). */
-    fun withAlphaFactor(factor: Double): ArgbColor =
-        withAlpha((alpha * clamp01(factor)).roundToInt())
+    fun withAlphaFactor(factor: Double): ArgbColor = withAlpha((alpha * clamp01(factor)).roundToInt())
 
     /** Copy with new RGB, keeping alpha. */
-    fun withRgb(r: Int, g: Int, b: Int): ArgbColor = rgba(r, g, b, alpha)
+    fun withRgb(
+        r: Int,
+        g: Int,
+        b: Int,
+    ): ArgbColor = rgba(r, g, b, alpha)
 
     /** Premultiplied packed int: each RGB channel scaled by alpha. */
     fun toPremultipliedInt(): Int {
@@ -71,8 +75,8 @@ data class ArgbColor(val argb: Int) {
 
     /** WCAG contrast ratio against [other], 1.0..21.0. */
     fun contrastRatio(other: ArgbColor): Double {
-        fun linear(c: Double): Double =
-            if (c <= 0.04045) c / 12.92 else ((c + 0.055) / 1.055).pow(2.4)
+        fun linear(c: Double): Double = if (c <= 0.04045) c / 12.92 else ((c + 0.055) / 1.055).pow(2.4)
+
         fun lum(color: ArgbColor): Double =
             0.2126 * linear(color.redF()) +
                 0.7152 * linear(color.greenF()) +
@@ -85,7 +89,10 @@ data class ArgbColor(val argb: Int) {
     }
 
     /** Linear interpolation in straight space; use [lerpPremultiplied] for compositing fades. */
-    fun lerp(other: ArgbColor, t: Double): ArgbColor {
+    fun lerp(
+        other: ArgbColor,
+        t: Double,
+    ): ArgbColor {
         val k = clamp01(t)
         return rgba(
             lerpDouble(red.toDouble(), other.red.toDouble(), k).roundToInt(),
@@ -96,7 +103,10 @@ data class ArgbColor(val argb: Int) {
     }
 
     /** Interpolation in premultiplied space; avoids dark fringes through transparency. */
-    fun lerpPremultiplied(other: ArgbColor, t: Double): ArgbColor {
+    fun lerpPremultiplied(
+        other: ArgbColor,
+        t: Double,
+    ): ArgbColor {
         val k = clamp01(t)
         val a = lerpDouble(alphaF(), other.alphaF(), k)
         if (a <= 0.0) return TRANSPARENT
@@ -116,12 +126,13 @@ data class ArgbColor(val argb: Int) {
     }
 
     /** Channel-wise multiply (modulate), alpha multiplied too. */
-    fun modulate(other: ArgbColor): ArgbColor = rgba(
-        red * other.red / 255,
-        green * other.green / 255,
-        blue * other.blue / 255,
-        alpha * other.alpha / 255,
-    )
+    fun modulate(other: ArgbColor): ArgbColor =
+        rgba(
+            red * other.red / 255,
+            green * other.green / 255,
+            blue * other.blue / 255,
+            alpha * other.alpha / 255,
+        )
 
     /** Lightened toward white by [amount] (0..1). */
     fun lighten(amount: Double): ArgbColor = lerp(WHITE.withAlpha(alpha), amount)
@@ -131,7 +142,9 @@ data class ArgbColor(val argb: Int) {
 
     /** HSL representation: hue 0..360, saturation/lightness 0..1. */
     fun toHsl(): Hsl {
-        val r = redF(); val g = greenF(); val b = blueF()
+        val r = redF()
+        val g = greenF()
+        val b = blueF()
         val mx = max(r, max(g, b))
         val mn = min(r, min(g, b))
         val l = (mx + mn) / 2.0
@@ -143,7 +156,9 @@ data class ArgbColor(val argb: Int) {
 
     /** HSV representation: hue 0..360, saturation/value 0..1. */
     fun toHsv(): Hsv {
-        val r = redF(); val g = greenF(); val b = blueF()
+        val r = redF()
+        val g = greenF()
+        val b = blueF()
         val mx = max(r, max(g, b))
         val mn = min(r, min(g, b))
         val d = mx - mn
@@ -187,29 +202,46 @@ data class ArgbColor(val argb: Int) {
         val SILVER = ArgbColor(0xFFC0C0C0.toInt())
 
         /** Opaque color from 0..255 channels (clamped). */
-        fun rgb(r: Int, g: Int, b: Int): ArgbColor = rgba(r, g, b, 255)
+        fun rgb(
+            r: Int,
+            g: Int,
+            b: Int,
+        ): ArgbColor = rgba(r, g, b, 255)
 
         /** Color from 0..255 channels (clamped). */
-        fun rgba(r: Int, g: Int, b: Int, a: Int): ArgbColor = ArgbColor(
-            (a.coerceIn(0, 255) shl 24) or
-                (r.coerceIn(0, 255) shl 16) or
-                (g.coerceIn(0, 255) shl 8) or
-                b.coerceIn(0, 255),
-        )
+        fun rgba(
+            r: Int,
+            g: Int,
+            b: Int,
+            a: Int,
+        ): ArgbColor =
+            ArgbColor(
+                (a.coerceIn(0, 255) shl 24) or
+                    (r.coerceIn(0, 255) shl 16) or
+                    (g.coerceIn(0, 255) shl 8) or
+                    b.coerceIn(0, 255),
+            )
 
         /** Color from 0.0..1.0 float channels (clamped). */
-        fun fromFloats(r: Double, g: Double, b: Double, a: Double): ArgbColor = rgba(
-            (clamp01(r) * 255.0).roundToInt(),
-            (clamp01(g) * 255.0).roundToInt(),
-            (clamp01(b) * 255.0).roundToInt(),
-            (clamp01(a) * 255.0).roundToInt(),
-        )
+        fun fromFloats(
+            r: Double,
+            g: Double,
+            b: Double,
+            a: Double,
+        ): ArgbColor =
+            rgba(
+                (clamp01(r) * 255.0).roundToInt(),
+                (clamp01(g) * 255.0).roundToInt(),
+                (clamp01(b) * 255.0).roundToInt(),
+                (clamp01(a) * 255.0).roundToInt(),
+            )
 
         /** Straight color from a premultiplied packed int. */
         fun fromPremultipliedInt(packed: Int): ArgbColor {
             val a = (packed ushr 24) and 0xFF
             if (a == 0) return TRANSPARENT
             if (a == 255) return ArgbColor(packed)
+
             fun un(c: Int): Int = min(255, (c * 255 + a / 2) / a)
             return rgba(
                 un((packed ushr 16) and 0xFF),
@@ -222,6 +254,7 @@ data class ArgbColor(val argb: Int) {
         /** Parses "#RGB", "#RRGGBB" or "#AARRGGBB"; throws on malformed input. */
         fun parseHex(text: String): ArgbColor {
             val s = text.trim().removePrefix("#")
+
             fun digit(ch: Char): Int {
                 val v = ch.digitToIntOrNull(16)
                 require(v != null) { "invalid hex color: $text" }
@@ -269,26 +302,43 @@ data class ArgbColor(val argb: Int) {
     }
 }
 
-private fun hueOf(r: Double, g: Double, b: Double, mx: Double, d: Double): Double {
-    val h = when (mx) {
-        r -> 60.0 * (((g - b) / d) % 6.0)
-        g -> 60.0 * ((b - r) / d + 2.0)
-        else -> 60.0 * ((r - g) / d + 4.0)
-    }
+private fun hueOf(
+    r: Double,
+    g: Double,
+    b: Double,
+    mx: Double,
+    d: Double,
+): Double {
+    val h =
+        when (mx) {
+            r -> 60.0 * (((g - b) / d) % 6.0)
+            g -> 60.0 * ((b - r) / d + 2.0)
+            else -> 60.0 * ((r - g) / d + 4.0)
+        }
     return if (h < 0.0) h + 360.0 else h
 }
 
-private fun hueSector(h: Double, c: Double, x: Double): Triple<Double, Double, Double> = when {
-    h < 60.0 -> Triple(c, x, 0.0)
-    h < 120.0 -> Triple(x, c, 0.0)
-    h < 180.0 -> Triple(0.0, c, x)
-    h < 240.0 -> Triple(0.0, x, c)
-    h < 300.0 -> Triple(x, 0.0, c)
-    else -> Triple(c, 0.0, x)
-}
+private fun hueSector(
+    h: Double,
+    c: Double,
+    x: Double,
+): Triple<Double, Double, Double> =
+    when {
+        h < 60.0 -> Triple(c, x, 0.0)
+        h < 120.0 -> Triple(x, c, 0.0)
+        h < 180.0 -> Triple(0.0, c, x)
+        h < 240.0 -> Triple(0.0, x, c)
+        h < 300.0 -> Triple(x, 0.0, c)
+        else -> Triple(c, 0.0, x)
+    }
 
 /** HSL color: hue degrees 0..360, saturation/lightness/alpha 0..1. */
-data class Hsl(val hue: Double, val saturation: Double, val lightness: Double, val alpha: Double = 1.0) {
+data class Hsl(
+    val hue: Double,
+    val saturation: Double,
+    val lightness: Double,
+    val alpha: Double = 1.0,
+) {
     /** Converts to ARGB. */
     fun toArgb(): ArgbColor = ArgbColor.fromHsl(this)
 
@@ -300,13 +350,21 @@ data class Hsl(val hue: Double, val saturation: Double, val lightness: Double, v
 }
 
 /** HSV color: hue degrees 0..360, saturation/value/alpha 0..1. */
-data class Hsv(val hue: Double, val saturation: Double, val value: Double, val alpha: Double = 1.0) {
+data class Hsv(
+    val hue: Double,
+    val saturation: Double,
+    val value: Double,
+    val alpha: Double = 1.0,
+) {
     /** Converts to ARGB. */
     fun toArgb(): ArgbColor = ArgbColor.fromHsv(this)
 }
 
 /** One gradient stop; [offset] is 0..1 along the gradient. */
-data class GradientStop(val offset: Double, val color: ArgbColor) {
+data class GradientStop(
+    val offset: Double,
+    val color: ArgbColor,
+) {
     init {
         require(offset in 0.0..1.0) { "gradient stop offset out of range: $offset" }
     }
@@ -316,7 +374,10 @@ data class GradientStop(val offset: Double, val color: ArgbColor) {
  * Samples a stop list at [t] (clamped). Stops need not be sorted on input;
  * sampling sorts a copy. Interpolation is premultiplied.
  */
-fun sampleGradientStops(stops: List<GradientStop>, t: Double): ArgbColor {
+fun sampleGradientStops(
+    stops: List<GradientStop>,
+    t: Double,
+): ArgbColor {
     require(stops.isNotEmpty()) { "gradient needs at least one stop" }
     if (stops.size == 1) return stops[0].color
     val sorted = stops.sortedBy { it.offset }

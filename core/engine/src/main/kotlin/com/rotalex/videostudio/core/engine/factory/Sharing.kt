@@ -26,20 +26,28 @@ data class ShareLink(
         require(maxUses == null || maxUses > 0) { "max uses must be positive" }
         require(useCount >= 0) { "use count must not be negative" }
     }
+
     fun isUsable(nowEpochSec: Long): Boolean =
         !revoked &&
             (expiresAtEpochSec == null || nowEpochSec < expiresAtEpochSec) &&
             (maxUses == null || useCount < maxUses)
-    fun matchesToken(rawToken: String): Boolean =
-        constantTimeEquals(tokenHash, hashToken(rawToken))
+
+    fun matchesToken(rawToken: String): Boolean = constantTimeEquals(tokenHash, hashToken(rawToken))
+
     fun checkPassword(rawPassword: String?): Boolean =
         passwordHash == null ||
-            (rawPassword != null &&
-                constantTimeEquals(passwordHash, hashPassword(rawPassword)))
+            (
+                rawPassword != null &&
+                    constantTimeEquals(passwordHash, hashPassword(rawPassword))
+            )
+
     fun recordUse(): ShareLink = copy(useCount = useCount + 1)
+
     fun revoke(): ShareLink = copy(revoked = true)
+
     companion object {
         fun hashToken(rawToken: String): String = fnv1a64Hex("share:$rawToken")
+
         fun hashPassword(rawPassword: String): String = fnv1a64Hex("share-pw:$rawPassword")
     }
 }
@@ -65,20 +73,34 @@ data class ResourceGrant(
             "invalid grantee email"
         }
     }
-    fun isActive(nowEpochSec: Long): Boolean =
-        expiresAtEpochSec == null || nowEpochSec < expiresAtEpochSec
-    fun matches(userId: String?, email: String?): Boolean =
+
+    fun isActive(nowEpochSec: Long): Boolean = expiresAtEpochSec == null || nowEpochSec < expiresAtEpochSec
+
+    fun matches(
+        userId: String?,
+        email: String?,
+    ): Boolean =
         (granteeUserId != null && granteeUserId == userId) ||
-            (granteeEmail != null && email != null &&
-                TextRules.normalizeEmail(granteeEmail) == TextRules.normalizeEmail(email))
+            (
+                granteeEmail != null &&
+                    email != null &&
+                    TextRules.normalizeEmail(granteeEmail) == TextRules.normalizeEmail(email)
+            )
 }
 
 object SharingService {
     fun createLink(
-        ids: IdFactory, rng: SeededRandom, account: Account, actor: ActorContext,
-        resourceKind: String, resourceId: String,
-        accessLevel: ShareAccessLevel, nowEpochSec: Long,
-        ttlDays: Int? = 30, maxUses: Int? = null, password: String? = null,
+        ids: IdFactory,
+        rng: SeededRandom,
+        account: Account,
+        actor: ActorContext,
+        resourceKind: String,
+        resourceId: String,
+        accessLevel: ShareAccessLevel,
+        nowEpochSec: Long,
+        ttlDays: Int? = 30,
+        maxUses: Int? = null,
+        password: String? = null,
         allowDownload: Boolean = false,
     ): Pair<ShareLink, String> {
         if (!account.settings.allowPublicShareLinks) {
@@ -88,50 +110,68 @@ object SharingService {
             )
         }
         Authorization.require(
-            actor, Permission.SHARE_CREATE_LINK, nowEpochSec = nowEpochSec,
+            actor,
+            Permission.SHARE_CREATE_LINK,
+            nowEpochSec = nowEpochSec,
         )
         require(ttlDays == null || ttlDays in 1..365) { "ttl must be 1..365 days" }
         val rawToken = rng.token(32)
-        val link = ShareLink(
-            id = ids.next(IdKind.SHARE_LINK), accountId = account.id,
-            resourceKind = resourceKind, resourceId = resourceId,
-            tokenHash = ShareLink.hashToken(rawToken),
-            accessLevel = accessLevel, createdByUserId = actor.userId,
-            createdAtEpochSec = nowEpochSec,
-            expiresAtEpochSec = ttlDays?.let { nowEpochSec + it * 86_400L },
-            maxUses = maxUses,
-            passwordHash = password?.let { ShareLink.hashPassword(it) },
-            allowDownload = allowDownload,
-        )
+        val link =
+            ShareLink(
+                id = ids.next(IdKind.SHARE_LINK),
+                accountId = account.id,
+                resourceKind = resourceKind,
+                resourceId = resourceId,
+                tokenHash = ShareLink.hashToken(rawToken),
+                accessLevel = accessLevel,
+                createdByUserId = actor.userId,
+                createdAtEpochSec = nowEpochSec,
+                expiresAtEpochSec = ttlDays?.let { nowEpochSec + it * 86_400L },
+                maxUses = maxUses,
+                passwordHash = password?.let { ShareLink.hashPassword(it) },
+                allowDownload = allowDownload,
+            )
         return link to rawToken
     }
 
     data class AccessDecision(
-        val allowed: Boolean, val level: ShareAccessLevel?, val reason: String,
+        val allowed: Boolean,
+        val level: ShareAccessLevel?,
+        val reason: String,
     )
 
     /** Resolves access from membership, explicit grants and share links. */
     fun resolveAccess(
-        actor: ActorContext?, grants: List<ResourceGrant>,
-        link: ShareLink?, resourceKind: String, resourceId: String,
-        userEmail: String?, password: String?, nowEpochSec: Long,
+        actor: ActorContext?,
+        grants: List<ResourceGrant>,
+        link: ShareLink?,
+        resourceKind: String,
+        resourceId: String,
+        userEmail: String?,
+        password: String?,
+        nowEpochSec: Long,
     ): AccessDecision {
         if (actor != null && actor.isMember()) {
-            val level = when {
-                actor.role!!.power >= Role.EDITOR.power -> ShareAccessLevel.EDIT
-                actor.role == Role.REVIEWER -> ShareAccessLevel.COMMENT
-                else -> ShareAccessLevel.VIEW
-            }
+            val level =
+                when {
+                    actor.role!!.power >= Role.EDITOR.power -> ShareAccessLevel.EDIT
+                    actor.role == Role.REVIEWER -> ShareAccessLevel.COMMENT
+                    else -> ShareAccessLevel.VIEW
+                }
             return AccessDecision(true, level, "account member (${actor.role})")
         }
-        val grant = grants.firstOrNull {
-            it.resourceKind == resourceKind && it.resourceId == resourceId &&
-                it.isActive(nowEpochSec) && it.matches(actor?.userId, userEmail)
-        }
+        val grant =
+            grants.firstOrNull {
+                it.resourceKind == resourceKind &&
+                    it.resourceId == resourceId &&
+                    it.isActive(nowEpochSec) &&
+                    it.matches(actor?.userId, userEmail)
+            }
         if (grant != null) {
             return AccessDecision(true, grant.accessLevel, "explicit grant")
         }
-        if (link != null && link.resourceKind == resourceKind &&
+        if (link != null &&
+            link.resourceKind == resourceKind &&
             link.resourceId == resourceId
         ) {
             if (!link.isUsable(nowEpochSec)) {
@@ -146,9 +186,12 @@ object SharingService {
     }
 
     fun expiringLinks(
-        links: List<ShareLink>, nowEpochSec: Long, withinDays: Long,
-    ): List<ShareLink> = links
-        .filter { it.isUsable(nowEpochSec) && it.expiresAtEpochSec != null }
-        .filter { it.expiresAtEpochSec!! - nowEpochSec <= withinDays * 86_400L }
-        .sortedBy { it.expiresAtEpochSec }
+        links: List<ShareLink>,
+        nowEpochSec: Long,
+        withinDays: Long,
+    ): List<ShareLink> =
+        links
+            .filter { it.isUsable(nowEpochSec) && it.expiresAtEpochSec != null }
+            .filter { it.expiresAtEpochSec!! - nowEpochSec <= withinDays * 86_400L }
+            .sortedBy { it.expiresAtEpochSec }
 }

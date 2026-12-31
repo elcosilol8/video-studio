@@ -6,26 +6,27 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class JsonMiniTest {
-
     @Test
     fun renderSortedKeysCompact() {
-        val value = JsonValue.obj(
-            "zeta" to JsonValue.num(1),
-            "alpha" to JsonValue.str("hola"),
-            "mid" to JsonValue.bool(true),
-        )
+        val value =
+            JsonValue.obj(
+                "zeta" to JsonValue.num(1),
+                "alpha" to JsonValue.str("hola"),
+                "mid" to JsonValue.bool(true),
+            )
         assertEquals("""{"alpha":"hola","mid":true,"zeta":1}""", value.renderCompact())
     }
 
     @Test
     fun roundTripNested() {
-        val original = JsonValue.obj(
-            "name" to JsonValue.str("reel \"uno\"\n"),
-            "frames" to JsonValue.num(1800),
-            "ratio" to JsonValue.num(1.5),
-            "tags" to JsonValue.arr(listOf(JsonValue.str("a"), JsonValue.str("b"))),
-            "meta" to JsonValue.obj("ok" to JsonValue.bool(true), "missing" to JsonValue.Null),
-        )
+        val original =
+            JsonValue.obj(
+                "name" to JsonValue.str("reel \"uno\"\n"),
+                "frames" to JsonValue.num(1800),
+                "ratio" to JsonValue.num(1.5),
+                "tags" to JsonValue.arr(listOf(JsonValue.str("a"), JsonValue.str("b"))),
+                "meta" to JsonValue.obj("ok" to JsonValue.bool(true), "missing" to JsonValue.Null),
+            )
         val parsed = JsonParser.parse(original.render())
         assertEquals(original, parsed)
         val parsedCompact = JsonParser.parse(original.renderCompact())

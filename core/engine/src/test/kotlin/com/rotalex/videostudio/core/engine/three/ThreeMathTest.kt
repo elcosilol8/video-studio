@@ -43,14 +43,19 @@ class VecTest {
     }
 
     @Test fun boundingSphereContainsPoints() {
-        val points = listOf(
-            Vec3(0.0, 0.0, 0.0), Vec3(4.0, 0.0, 0.0),
-            Vec3(2.0, 3.0, 0.0), Vec3(2.0, 1.0, 5.0),
-        )
+        val points =
+            listOf(
+                Vec3(0.0, 0.0, 0.0),
+                Vec3(4.0, 0.0, 0.0),
+                Vec3(2.0, 3.0, 0.0),
+                Vec3(2.0, 1.0, 5.0),
+            )
         val sphere = Sphere3.of(points)
         for (point in points) {
-            assertTrue(sphere.contains(point) ||
-                sphere.center.distanceTo(point) <= sphere.radius + 1e-9)
+            assertTrue(
+                sphere.contains(point) ||
+                    sphere.center.distanceTo(point) <= sphere.radius + 1e-9,
+            )
         }
     }
 
@@ -60,9 +65,12 @@ class VecTest {
         assertNull(ray.intersectSphere(Sphere3(Vec3(5.0, 0.0, 0.0), 1.0)))
         val box = Aabb3(Vec3(-1.0, -1.0, -1.0), Vec3(1.0, 1.0, 1.0))
         assertEquals(4.0, ray.intersectAabb(box)!!, 1e-9)
-        val hit = ray.intersectTriangle(
-            Vec3(-1.0, -1.0, 0.0), Vec3(1.0, -1.0, 0.0), Vec3(0.0, 1.0, 0.0),
-        )
+        val hit =
+            ray.intersectTriangle(
+                Vec3(-1.0, -1.0, 0.0),
+                Vec3(1.0, -1.0, 0.0),
+                Vec3(0.0, 1.0, 0.0),
+            )
         assertNotNull(hit)
         assertEquals(5.0, hit!!.first, 1e-9)
     }
@@ -77,11 +85,12 @@ class MatTest {
     }
 
     @Test fun inverseRoundTrips() {
-        val matrix = Mat4.compose(
-            Vec3(3.0, -2.0, 5.0),
-            Quaternion.fromEulerXYZ(0.3, -0.5, 0.9),
-            Vec3(2.0, 1.0, 0.5),
-        )
+        val matrix =
+            Mat4.compose(
+                Vec3(3.0, -2.0, 5.0),
+                Quaternion.fromEulerXYZ(0.3, -0.5, 0.9),
+                Vec3(2.0, 1.0, 0.5),
+            )
         val inverse = matrix.inverse()!!
         assertTrue((matrix * inverse).approxEquals(Mat4.IDENTITY, 1e-9))
         val point = Vec3(1.0, 2.0, 3.0)
@@ -127,11 +136,12 @@ class MatTest {
     }
 
     @Test fun columnMajorRoundTrips() {
-        val matrix = Mat4.compose(
-            Vec3(1.0, 2.0, 3.0),
-            Quaternion.fromAxisAngle(Vec3.UNIT_Z, 0.4),
-            Vec3.ONE,
-        )
+        val matrix =
+            Mat4.compose(
+                Vec3(1.0, 2.0, 3.0),
+                Quaternion.fromAxisAngle(Vec3.UNIT_Z, 0.4),
+                Vec3.ONE,
+            )
         val restored = Mat4.fromColumnMajor(matrix.toColumnMajor())
         assertTrue(matrix.approxEquals(restored, 1e-12))
     }
@@ -157,9 +167,11 @@ class QuaternionTest {
     }
 
     @Test fun slerpHalfway() {
-        val halfway = Quaternion.IDENTITY.slerp(
-            Quaternion.fromAxisAngle(Vec3.UNIT_Y, PI), 0.5,
-        )
+        val halfway =
+            Quaternion.IDENTITY.slerp(
+                Quaternion.fromAxisAngle(Vec3.UNIT_Y, PI),
+                0.5,
+            )
         val rotated = halfway.rotate(Vec3.UNIT_Z)
         assertEquals(1.0, abs(rotated.x), 1e-9)
         assertEquals(0.0, rotated.z, 1e-9)
@@ -200,9 +212,13 @@ class CameraTest {
         val ray = camera.screenPointToRay(400.0, 300.0, 800, 600)
         assertEquals(0.0, ray.direction.x, 1e-9)
         assertEquals(-1.0, ray.direction.z, 1e-9)
-        assertEquals(10.0, ray.intersectPlane(
-            Plane3.fromPointAndNormal(Vec3.ZERO, Vec3.UNIT_Z),
-        )!!, 1e-9)
+        assertEquals(
+            10.0,
+            ray.intersectPlane(
+                Plane3.fromPointAndNormal(Vec3.ZERO, Vec3.UNIT_Z),
+            )!!,
+            1e-9,
+        )
     }
 
     @Test fun frustumCulling() {
@@ -229,12 +245,13 @@ class CameraTest {
     }
 
     @Test fun cameraMoveInterpolates() {
-        val move = CameraMove(
-            from = Camera3D(position = Vec3(0.0, 0.0, 10.0)),
-            to = Camera3D(position = Vec3(10.0, 0.0, 10.0)),
-            lookTargetFrom = Vec3.ZERO,
-            lookTargetTo = Vec3.ZERO,
-        )
+        val move =
+            CameraMove(
+                from = Camera3D(position = Vec3(0.0, 0.0, 10.0)),
+                to = Camera3D(position = Vec3(10.0, 0.0, 10.0)),
+                lookTargetFrom = Vec3.ZERO,
+                lookTargetTo = Vec3.ZERO,
+            )
         val middle = move.at(0.5)
         assertEquals(5.0, middle.position.x, 1e-9)
         val toTarget = (Vec3.ZERO - middle.position).normalized()

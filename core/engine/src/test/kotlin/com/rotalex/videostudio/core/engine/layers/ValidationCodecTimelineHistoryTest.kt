@@ -2,15 +2,20 @@ package com.rotalex.videostudio.core.engine.layers
 import com.rotalex.videostudio.core.engine.raster.*
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
+
 class ValidationCodecTimelineHistoryTest {
     @Test fun validationFindsProblems() {
-        val bad = Scene.reel("s", "S").copy(layers = listOf(
-            Layers.text("t", "Empty", "", 0.0, 0.0),
-            Layers.image("i", "Img", "", 0.0, 0.0, 100.0, 100.0),
-            Layers.group("g", "Empty group", emptyList()),
-            Layers.solid("dup", "A", 10.0, 10.0, ArgbColor.RED),
-            Layers.solid("dup", "B", 10.0, 10.0, ArgbColor.BLUE),
-        ))
+        val bad =
+            Scene.reel("s", "S").copy(
+                layers =
+                    listOf(
+                        Layers.text("t", "Empty", "", 0.0, 0.0),
+                        Layers.image("i", "Img", "", 0.0, 0.0, 100.0, 100.0),
+                        Layers.group("g", "Empty group", emptyList()),
+                        Layers.solid("dup", "A", 10.0, 10.0, ArgbColor.RED),
+                        Layers.solid("dup", "B", 10.0, 10.0, ArgbColor.BLUE),
+                    ),
+            )
         val diagnostics = SceneValidator.validate(bad, budget = null)
         val codes = diagnostics.map { it.code }.toSet()
         assertTrue("text-empty" in codes)
@@ -22,9 +27,12 @@ class ValidationCodecTimelineHistoryTest {
         val good = ScenePresets.titleCard("T", "B", "N")
         assertTrue(SceneValidator.isValid(good))
     }
+
     @Test fun codecRoundTrip() {
-        val scene = ScenePresets.titleCard("Titulo: prueba, con; signos", "Cuerpo\nsegunda linea", "NUEVO")
-            .copy(markers = listOf(SceneMarker(30, "mitad", ArgbColor.GOLD)))
+        val scene =
+            ScenePresets
+                .titleCard("Titulo: prueba, con; signos", "Cuerpo\nsegunda linea", "NUEVO")
+                .copy(markers = listOf(SceneMarker(30, "mitad", ArgbColor.GOLD)))
         val encoded = SceneCodec.encode(scene)
         assertTrue(encoded.startsWith("videostudio-scene v1"))
         val decoded = SceneCodec.decode(encoded)
@@ -36,14 +44,17 @@ class ValidationCodecTimelineHistoryTest {
         assertEquals(1, decoded.markers.size)
         assertEquals("mitad", decoded.markers[0].label)
     }
+
     @Test fun codecMaskMatteEffects() {
-        val layer = Layers.shape("s", "Shape", "rect", 10.0, 20.0, 100.0, 80.0)
-            .copy(
-                masks = listOf(MaskSpec(Path.circle(Vec2(50.0, 40.0), 30.0), feather = 4.0)),
-                matte = MatteSpec(LayerId("m"), MatteType.LumaInverted),
-                effects = listOf(EffectInstance.glow("g", 12.0, 0.5)),
-                tags = setOf("hero", "main"),
-            )
+        val layer =
+            Layers
+                .shape("s", "Shape", "rect", 10.0, 20.0, 100.0, 80.0)
+                .copy(
+                    masks = listOf(MaskSpec(Path.circle(Vec2(50.0, 40.0), 30.0), feather = 4.0)),
+                    matte = MatteSpec(LayerId("m"), MatteType.LumaInverted),
+                    effects = listOf(EffectInstance.glow("g", 12.0, 0.5)),
+                    tags = setOf("hero", "main"),
+                )
         val scene = Scene.square("s", "S", 200).copy(layers = listOf(layer))
         val decoded = SceneCodec.decode(SceneCodec.encode(scene))
         val restored = SceneGraph.find(decoded, LayerId("s"))!!
@@ -55,11 +66,17 @@ class ValidationCodecTimelineHistoryTest {
         assertThrows(IllegalArgumentException::class.java) { SceneCodec.decode("garbage") }
         assertEquals("a b:c", SceneCodec.unescape(SceneCodec.escape("a b:c")))
     }
+
     @Test fun timelineEdits() {
-        var scene = Scene.reel("s", "S", 150).copy(layers = listOf(
-            Layers.text("t", "T", "Hola", 0.0, 0.0)
-                .copy(timing = LayerTiming(0, 100)),
-        ))
+        var scene =
+            Scene.reel("s", "S", 150).copy(
+                layers =
+                    listOf(
+                        Layers
+                            .text("t", "T", "Hola", 0.0, 0.0)
+                            .copy(timing = LayerTiming(0, 100)),
+                    ),
+            )
         scene = Timeline.trim(scene, LayerId("t"), 10, 80)
         assertEquals(10, SceneGraph.find(scene, LayerId("t"))!!.timing.startFrame)
         scene = Timeline.slip(scene, LayerId("t"), 5)
@@ -73,6 +90,7 @@ class ValidationCodecTimelineHistoryTest {
         assertEquals(1, Timeline.activeLayers(scene, 20).size)
         assertEquals(0, Timeline.activeLayers(scene, 5).size)
     }
+
     @Test fun timecodeAndSnap() {
         assertEquals("00:01:02:15", Timeline.frameToTimecode(30 * 62 + 15, 30))
         assertEquals(30 * 62 + 15, Timeline.timecodeToFrame("00:01:02:15", 30))
@@ -80,10 +98,11 @@ class ValidationCodecTimelineHistoryTest {
         assertThrows(IllegalArgumentException::class.java) {
             Timeline.timecodeToFrame("00:00:00:30", 30)
         }
-        val scene = Scene.reel("s", "S", 150).copy(
-            markers = listOf(SceneMarker(75, "mid")),
-            layers = listOf(Layers.solid("bg", "BG", 10.0, 10.0, ArgbColor.RED)),
-        )
+        val scene =
+            Scene.reel("s", "S", 150).copy(
+                markers = listOf(SceneMarker(75, "mid")),
+                layers = listOf(Layers.solid("bg", "BG", 10.0, 10.0, ArgbColor.RED)),
+            )
         assertEquals(75, Timeline.snapFrame(scene, 73))
         assertEquals(40, Timeline.snapFrame(scene, 40))
         assertEquals("mid", Timeline.nearestMarker(scene, 70)!!.label)
@@ -92,25 +111,37 @@ class ValidationCodecTimelineHistoryTest {
         assertEquals(10, withMarker.markers[0].frame)
         assertEquals(1, Timeline.removeMarkersAt(withMarker, 10).markers.size)
     }
+
     @Test fun overlapsGapsRetime() {
-        val scene = Scene.reel("s", "S", 100).copy(layers = listOf(
-            Layers.solid("a", "A", 10.0, 10.0, ArgbColor.RED)
-                .copy(timing = LayerTiming(0, 50)),
-            Layers.solid("b", "B", 10.0, 10.0, ArgbColor.BLUE)
-                .copy(timing = LayerTiming(40, 80)),
-        ))
+        val scene =
+            Scene.reel("s", "S", 100).copy(
+                layers =
+                    listOf(
+                        Layers
+                            .solid("a", "A", 10.0, 10.0, ArgbColor.RED)
+                            .copy(timing = LayerTiming(0, 50)),
+                        Layers
+                            .solid("b", "B", 10.0, 10.0, ArgbColor.BLUE)
+                            .copy(timing = LayerTiming(40, 80)),
+                    ),
+            )
         assertEquals(1, Timeline.overlappingPairs(scene).size)
         assertEquals(listOf(80 until 100), Timeline.gaps(scene))
         val retimed = Timeline.retime(scene, 2.0)
         assertEquals(200, retimed.durationFrames)
         assertEquals(80, SceneGraph.find(retimed, LayerId("b"))!!.timing.startFrame)
     }
+
     @Test fun historyUndoRedo() {
         val initial = ScenePresets.titleCard("A", "B", "N")
         val history = SceneHistory(initial)
         assertFalse(history.canUndo())
-        val (added, label) = SceneCommands.addLayer(initial, null,
-            Layers.badge("extra", "X", 0.0, 0.0))
+        val (added, label) =
+            SceneCommands.addLayer(
+                initial,
+                null,
+                Layers.badge("extra", "X", 0.0, 0.0),
+            )
         SceneCommands.execute(history, added to label)
         assertTrue(history.canUndo())
         assertEquals(label, history.undoLabel())
@@ -123,6 +154,7 @@ class ValidationCodecTimelineHistoryTest {
         history.execute(SceneGraph.rename(initial, LayerId("card"), "New"), "Rename")
         assertFalse(history.canRedo())
     }
+
     @Test fun historyTransactions() {
         val initial = ScenePresets.titleCard("A", "B", "N")
         val history = SceneHistory(initial)
@@ -142,6 +174,7 @@ class ValidationCodecTimelineHistoryTest {
         history.rollbackTransaction()
         assertEquals(initial, history.current)
     }
+
     @Test fun selection() {
         val scene = ScenePresets.titleCard("A", "B", "N")
         var selection = Selection().select(LayerId("card"))

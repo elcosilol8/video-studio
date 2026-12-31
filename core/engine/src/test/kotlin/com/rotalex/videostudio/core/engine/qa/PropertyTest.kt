@@ -8,24 +8,26 @@ import org.junit.jupiter.api.Test
 class PropertyTest {
     @Test
     fun passingPropertyRunsAllTrials() {
-        val result = PropertyRunner.check(
-            Generators.intIn(0..1000),
-            Shrinkers.intTowardZero(),
-            trials = 200,
-            seed = 42L,
-        ) { it in 0..1000 }
+        val result =
+            PropertyRunner.check(
+                Generators.intIn(0..1000),
+                Shrinkers.intTowardZero(),
+                trials = 200,
+                seed = 42L,
+            ) { it in 0..1000 }
         assertTrue(result.passed)
         assertEquals(200, result.trialsRun)
     }
 
     @Test
     fun failingPropertyShrinksToMinimal() {
-        val result = PropertyRunner.check(
-            Generators.intIn(0..10_000),
-            Shrinkers.intTowardZero(),
-            trials = 200,
-            seed = 42L,
-        ) { it < 100 }
+        val result =
+            PropertyRunner.check(
+                Generators.intIn(0..10_000),
+                Shrinkers.intTowardZero(),
+                trials = 200,
+                seed = 42L,
+            ) { it < 100 }
         assertFalse(result.passed)
         // Minimal counterexample for "x < 100" over non-negative ints is 100.
         assertEquals(100, result.shrunkCounterexample)
@@ -34,12 +36,13 @@ class PropertyTest {
 
     @Test
     fun failureReplaysFromSeed() {
-        fun run(): PropertyResult<Int> = PropertyRunner.check(
-            Generators.intIn(0..10_000),
-            Shrinkers.intTowardZero(),
-            trials = 200,
-            seed = 123L,
-        ) { it < 100 }
+        fun run(): PropertyResult<Int> =
+            PropertyRunner.check(
+                Generators.intIn(0..10_000),
+                Shrinkers.intTowardZero(),
+                trials = 200,
+                seed = 123L,
+            ) { it < 100 }
         val first = run()
         val second = run()
         assertEquals(first.counterexample, second.counterexample)
@@ -48,12 +51,13 @@ class PropertyTest {
 
     @Test
     fun listShrinkingFindsShortCounterexample() {
-        val result = PropertyRunner.check(
-            Generators.listOf(Generators.intIn(0..9), maxSize = 20),
-            Shrinkers.list(Shrinkers.intTowardZero()),
-            trials = 300,
-            seed = 7L,
-        ) { list -> list.sum() < 20 }
+        val result =
+            PropertyRunner.check(
+                Generators.listOf(Generators.intIn(0..9), maxSize = 20),
+                Shrinkers.list(Shrinkers.intTowardZero()),
+                trials = 300,
+                seed = 7L,
+            ) { list -> list.sum() < 20 }
         assertFalse(result.passed)
         val shrunk = result.shrunkCounterexample!!
         assertTrue(shrunk.sum() >= 20)
@@ -62,25 +66,27 @@ class PropertyTest {
 
     @Test
     fun roundTripProperty() {
-        val result = PropertyRunner.roundTrip(
-            Generators.stringOf("abcXYZ 123", maxLength = 30),
-            Shrinkers.string(),
-            trials = 100,
-            seed = 9L,
-            encode = { JsonEscape.quoted(it) },
-            decode = { JsonEscape.unescape(it.removeSurrounding("\"")) },
-        )
+        val result =
+            PropertyRunner.roundTrip(
+                Generators.stringOf("abcXYZ 123", maxLength = 30),
+                Shrinkers.string(),
+                trials = 100,
+                seed = 9L,
+                encode = { JsonEscape.quoted(it) },
+                decode = { JsonEscape.unescape(it.removeSurrounding("\"")) },
+            )
         assertTrue(result.passed, "counterexample: ${result.shrunkCounterexample}")
     }
 
     @Test
     fun idempotenceProperty() {
-        val result = PropertyRunner.idempotent(
-            Generators.stringOf("abAB ", maxLength = 20),
-            Shrinkers.string(),
-            trials = 100,
-            seed = 9L,
-        ) { it.trim().lowercase() }
+        val result =
+            PropertyRunner.idempotent(
+                Generators.stringOf("abAB ", maxLength = 20),
+                Shrinkers.string(),
+                trials = 100,
+                seed = 9L,
+            ) { it.trim().lowercase() }
         assertTrue(result.passed)
     }
 
@@ -133,39 +139,42 @@ class PropertyTest {
     @Test
     fun fuzzerFindsCrashAndGrowsCorpus() {
         val fuzzer = CoverageFuzzer(seed = 5L)
-        val report = fuzzer.run(
-            seedCorpus = listOf("hello".encodeToByteArray(), "world".encodeToByteArray()),
-            iterations = 500,
-        ) { input ->
-            val text = input.decodeToString()
-            if (text.contains("ZZZ")) throw IllegalStateException("found ZZZ")
-            // Feature feedback: first byte bucket + length bucket.
-            setOf("first:${input.firstOrNull()?.toInt()?.div(32)}", "len:${input.size / 4}")
-        }
+        val report =
+            fuzzer.run(
+                seedCorpus = listOf("hello".encodeToByteArray(), "world".encodeToByteArray()),
+                iterations = 500,
+            ) { input ->
+                val text = input.decodeToString()
+                if (text.contains("ZZZ")) throw IllegalStateException("found ZZZ")
+                // Feature feedback: first byte bucket + length bucket.
+                setOf("first:${input.firstOrNull()?.toInt()?.div(32)}", "len:${input.size / 4}")
+            }
         assertEquals(502, report.executions)
         assertTrue(report.featuresDiscovered >= 2)
         // Crash discovery is probabilistic; the invariant is determinism.
-        val replay = CoverageFuzzer(seed = 5L).run(
-            seedCorpus = listOf("hello".encodeToByteArray(), "world".encodeToByteArray()),
-            iterations = 500,
-        ) { input ->
-            val text = input.decodeToString()
-            if (text.contains("ZZZ")) throw IllegalStateException("found ZZZ")
-            setOf("first:${input.firstOrNull()?.toInt()?.div(32)}", "len:${input.size / 4}")
-        }
+        val replay =
+            CoverageFuzzer(seed = 5L).run(
+                seedCorpus = listOf("hello".encodeToByteArray(), "world".encodeToByteArray()),
+                iterations = 500,
+            ) { input ->
+                val text = input.decodeToString()
+                if (text.contains("ZZZ")) throw IllegalStateException("found ZZZ")
+                setOf("first:${input.firstOrNull()?.toInt()?.div(32)}", "len:${input.size / 4}")
+            }
         assertEquals(report.crashes.size, replay.crashes.size)
         assertEquals(report.corpusSize, replay.corpusSize)
     }
 
     @Test
     fun fuzzerExpectedExceptionsAreNotCrashes() {
-        val report = CoverageFuzzer(seed = 5L).run(
-            seedCorpus = listOf(byteArrayOf(1, 2, 3)),
-            iterations = 100,
-        ) { input ->
-            if (input.size > 2) throw IllegalArgumentException("too long")
-            setOf("ok")
-        }
+        val report =
+            CoverageFuzzer(seed = 5L).run(
+                seedCorpus = listOf(byteArrayOf(1, 2, 3)),
+                iterations = 100,
+            ) { input ->
+                if (input.size > 2) throw IllegalArgumentException("too long")
+                setOf("ok")
+            }
         assertTrue(report.crashes.isEmpty())
         assertEquals(
             QaVerdict.PASS,

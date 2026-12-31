@@ -1,6 +1,5 @@
 package com.rotalex.videostudio.core.engine.platform
 
-
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -32,15 +31,19 @@ public data class Viseme(
         }
     }
 
-    public fun lerpTo(other: Viseme, t: Double): Viseme = Viseme(
-        id = if (t < 0.5) id else other.id,
-        jawOpen = lerp(jawOpen, other.jawOpen, t),
-        lipRound = lerp(lipRound, other.lipRound, t),
-        lipWide = lerp(lipWide, other.lipWide, t),
-        lipPress = lerp(lipPress, other.lipPress, t),
-        teethShow = lerp(teethShow, other.teethShow, t),
-        tongueVisible = lerp(tongueVisible, other.tongueVisible, t),
-    )
+    public fun lerpTo(
+        other: Viseme,
+        t: Double,
+    ): Viseme =
+        Viseme(
+            id = if (t < 0.5) id else other.id,
+            jawOpen = lerp(jawOpen, other.jawOpen, t),
+            lipRound = lerp(lipRound, other.lipRound, t),
+            lipWide = lerp(lipWide, other.lipWide, t),
+            lipPress = lerp(lipPress, other.lipPress, t),
+            teethShow = lerp(teethShow, other.teethShow, t),
+            tongueVisible = lerp(tongueVisible, other.tongueVisible, t),
+        )
 }
 
 /** One phoneme placed on the speech timeline. */
@@ -53,7 +56,9 @@ public data class PhonemeEvent(
         platformRequire(startSeconds >= 0, "phoneme.start", "start must not be negative")
         platformRequire(durationSeconds > 0, "phoneme.duration", "duration must be positive")
     }
+
     public val endSeconds: Double get() = startSeconds + durationSeconds
+
     public fun contains(timeSeconds: Double): Boolean = timeSeconds in startSeconds..<endSeconds
 }
 
@@ -119,8 +124,10 @@ public class LipSyncTrack(
     public fun opennessAt(timeSeconds: Double): Double = sample(timeSeconds).jawOpen
 
     /** Events overlapping a window, for caption/viseme alignment checks. */
-    public fun eventsIn(windowStart: Double, windowEnd: Double): List<PhonemeEvent> =
-        events.filter { it.endSeconds > windowStart && it.startSeconds < windowEnd }
+    public fun eventsIn(
+        windowStart: Double,
+        windowEnd: Double,
+    ): List<PhonemeEvent> = events.filter { it.endSeconds > windowStart && it.startSeconds < windowEnd }
 }
 
 /**
@@ -128,9 +135,7 @@ public class LipSyncTrack(
  * before real forced alignment exists. Spanish-first grapheme mapping:
  * vowels dominate the visible mouth shape, which is what viewers read.
  */
-public fun approximatePhonemes(
-    words: List<Pair<String, TimeWindow>>,
-): List<PhonemeEvent> {
+public fun approximatePhonemes(words: List<Pair<String, TimeWindow>>): List<PhonemeEvent> {
     val events = ArrayList<PhonemeEvent>()
     for ((word, window) in words) {
         val letters = word.lowercase().filter { it.isLetter() }
@@ -152,25 +157,29 @@ public fun approximatePhonemes(
     return events
 }
 
-private fun graphemeToPhoneme(letter: Char, next: Char?): String = when (letter) {
-    'a', 'á' -> "a"
-    'e', 'é' -> "e"
-    'i', 'í', 'y' -> "i"
-    'o', 'ó' -> "o"
-    'u', 'ú', 'ü' -> "u"
-    'p', 'b', 'v' -> "p"
-    'm' -> "m"
-    'f' -> "f"
-    't', 'd' -> "t"
-    'n', 'ñ' -> "n"
-    'l' -> "l"
-    'r' -> "r"
-    's', 'z', 'c' -> if (letter == 'c' && (next == 'a' || next == 'o' || next == 'u')) "k" else "s"
-    'k', 'q', 'g', 'j', 'x' -> "k"
-    'h' -> "sil"
-    'w' -> "u"
-    else -> "sil"
-}
+private fun graphemeToPhoneme(
+    letter: Char,
+    next: Char?,
+): String =
+    when (letter) {
+        'a', 'á' -> "a"
+        'e', 'é' -> "e"
+        'i', 'í', 'y' -> "i"
+        'o', 'ó' -> "o"
+        'u', 'ú', 'ü' -> "u"
+        'p', 'b', 'v' -> "p"
+        'm' -> "m"
+        'f' -> "f"
+        't', 'd' -> "t"
+        'n', 'ñ' -> "n"
+        'l' -> "l"
+        'r' -> "r"
+        's', 'z', 'c' -> if (letter == 'c' && (next == 'a' || next == 'o' || next == 'u')) "k" else "s"
+        'k', 'q', 'g', 'j', 'x' -> "k"
+        'h' -> "sil"
+        'w' -> "u"
+        else -> "sil"
+    }
 
 /** A named expression as blendshape weights. */
 public data class Expression(
@@ -198,8 +207,7 @@ public data class FaceState(
     public fun weight(channel: String): Double = clamp01(weights[channel] ?: 0.0)
 
     /** Eye openness after blink and lid weights, 0 closed .. 1 open. */
-    public fun eyeOpenness(): Double =
-        clamp01((1.0 - blink) * (1.0 - weight("lid-lower") * 0.7) + weight("eye-wide") * 0.2)
+    public fun eyeOpenness(): Double = clamp01((1.0 - blink) * (1.0 - weight("lid-lower") * 0.7) + weight("eye-wide") * 0.2)
 }
 
 /** Deterministic blink schedule: seeded intervals, fixed blink profile. */
@@ -246,6 +254,7 @@ public class BlinkTrack(
     }
 
     public fun blinkCountUntil(timeSeconds: Double): Int = blinkStarts.count { it <= timeSeconds }
+
     public fun nextBlinkAfter(timeSeconds: Double): Double? = blinkStarts.firstOrNull { it > timeSeconds }
 
     public companion object {
@@ -260,7 +269,10 @@ public class GazeTrack(
     public val rangeX: Double = 0.55,
     public val rangeY: Double = 0.35,
 ) {
-    private data class Fixation(val startSeconds: Double, val target: Vec2)
+    private data class Fixation(
+        val startSeconds: Double,
+        val target: Vec2,
+    )
 
     private val fixations: List<Fixation>
 
@@ -272,11 +284,12 @@ public class GazeTrack(
         list.add(Fixation(0.0, Vec2.ZERO))
         while (cursor < BlinkTrack.HORIZON_SECONDS) {
             cursor += fixationSeconds * random.nextDoubleIn(0.5, 1.8)
-            val target = if (random.nextBoolean(0.55)) {
-                Vec2(random.nextDoubleIn(-0.12, 0.12), random.nextDoubleIn(-0.08, 0.08))
-            } else {
-                Vec2(random.nextDoubleIn(-rangeX, rangeX), random.nextDoubleIn(-rangeY, rangeY))
-            }
+            val target =
+                if (random.nextBoolean(0.55)) {
+                    Vec2(random.nextDoubleIn(-0.12, 0.12), random.nextDoubleIn(-0.08, 0.08))
+                } else {
+                    Vec2(random.nextDoubleIn(-rangeX, rangeX), random.nextDoubleIn(-rangeY, rangeY))
+                }
             list.add(Fixation(cursor, target))
         }
         fixations = list
@@ -315,8 +328,7 @@ public class IdleMotion(
     }
 
     /** Vertical breath offset in meters at [timeSeconds]. */
-    public fun breathOffsetAt(timeSeconds: Double): Double =
-        sin(2 * PI * breathRateHz * timeSeconds + phaseA) * swayAmplitude
+    public fun breathOffsetAt(timeSeconds: Double): Double = sin(2 * PI * breathRateHz * timeSeconds + phaseA) * swayAmplitude
 
     /** Head sway in degrees at [timeSeconds]. */
     public fun headSwayDegreesAt(timeSeconds: Double): Double =
@@ -324,8 +336,7 @@ public class IdleMotion(
             cos(2 * PI * breathRateHz * 1.13 * timeSeconds + phaseA) * 0.5
 
     /** Shoulder rise 0..1 following the breath cycle. */
-    public fun shoulderRiseAt(timeSeconds: Double): Double =
-        0.5 + 0.5 * sin(2 * PI * breathRateHz * timeSeconds + phaseA)
+    public fun shoulderRiseAt(timeSeconds: Double): Double = 0.5 + 0.5 * sin(2 * PI * breathRateHz * timeSeconds + phaseA)
 }
 
 /**
@@ -355,10 +366,16 @@ public fun composeFace(
 }
 
 /** Interpolates between two expressions (weights and PAD coordinates). */
-public fun blendExpressions(a: Expression, b: Expression, t: Double): Expression {
+public fun blendExpressions(
+    a: Expression,
+    b: Expression,
+    t: Double,
+): Expression {
     val channels = a.weights.keys + b.weights.keys
-    val weights = channels.associateWith { channel -> lerp(a.weight(channel), b.weight(channel), t) }
-        .filterValues { it > 0.001 }
+    val weights =
+        channels
+            .associateWith { channel -> lerp(a.weight(channel), b.weight(channel), t) }
+            .filterValues { it > 0.001 }
     return Expression(
         id = if (t < 0.5) a.id else b.id,
         weights = weights,
@@ -368,7 +385,10 @@ public fun blendExpressions(a: Expression, b: Expression, t: Double): Expression
 }
 
 /** Nearest catalog expression to a valence/arousal point. */
-public fun expressionForMood(valence: Double, arousal: Double): Expression =
+public fun expressionForMood(
+    valence: Double,
+    arousal: Double,
+): Expression =
     Expressions.all.minByOrNull { expression ->
         val dv = expression.valence - clampDouble(valence, -1.0, 1.0)
         val da = expression.arousal - clampDouble(arousal, -1.0, 1.0)
@@ -377,312 +397,372 @@ public fun expressionForMood(valence: Double, arousal: Double): Expression =
 
 /** Viseme catalog and phoneme mapping (Spanish-first, IPA-ish ids). */
 public object Visemes {
-    public val rest: Viseme = Viseme(
-        id = "rest",
-        jawOpen = 0.02,
-        lipRound = 0.0,
-        lipWide = 0.05,
-        lipPress = 0.15,
-        teethShow = 0.0,
-        tongueVisible = 0.0,
-    )
-    public val a: Viseme = Viseme(
-        id = "a",
-        jawOpen = 0.85,
-        lipRound = 0.05,
-        lipWide = 0.25,
-        lipPress = 0.0,
-        teethShow = 0.25,
-        tongueVisible = 0.35,
-    )
-    public val e: Viseme = Viseme(
-        id = "e",
-        jawOpen = 0.45,
-        lipRound = 0.0,
-        lipWide = 0.65,
-        lipPress = 0.0,
-        teethShow = 0.55,
-        tongueVisible = 0.2,
-    )
-    public val i: Viseme = Viseme(
-        id = "i",
-        jawOpen = 0.25,
-        lipRound = 0.0,
-        lipWide = 0.85,
-        lipPress = 0.0,
-        teethShow = 0.7,
-        tongueVisible = 0.15,
-    )
-    public val o: Viseme = Viseme(
-        id = "o",
-        jawOpen = 0.6,
-        lipRound = 0.8,
-        lipWide = 0.05,
-        lipPress = 0.0,
-        teethShow = 0.1,
-        tongueVisible = 0.1,
-    )
-    public val u: Viseme = Viseme(
-        id = "u",
-        jawOpen = 0.3,
-        lipRound = 0.95,
-        lipWide = 0.0,
-        lipPress = 0.1,
-        teethShow = 0.0,
-        tongueVisible = 0.0,
-    )
-    public val p: Viseme = Viseme(
-        id = "p",
-        jawOpen = 0.05,
-        lipRound = 0.1,
-        lipWide = 0.1,
-        lipPress = 0.95,
-        teethShow = 0.0,
-        tongueVisible = 0.0,
-    )
-    public val m: Viseme = Viseme(
-        id = "m",
-        jawOpen = 0.03,
-        lipRound = 0.05,
-        lipWide = 0.15,
-        lipPress = 0.9,
-        teethShow = 0.0,
-        tongueVisible = 0.0,
-    )
-    public val f: Viseme = Viseme(
-        id = "f",
-        jawOpen = 0.18,
-        lipRound = 0.0,
-        lipWide = 0.4,
-        lipPress = 0.35,
-        teethShow = 0.8,
-        tongueVisible = 0.0,
-    )
-    public val t: Viseme = Viseme(
-        id = "t",
-        jawOpen = 0.3,
-        lipRound = 0.0,
-        lipWide = 0.35,
-        lipPress = 0.1,
-        teethShow = 0.6,
-        tongueVisible = 0.45,
-    )
-    public val n: Viseme = Viseme(
-        id = "n",
-        jawOpen = 0.22,
-        lipRound = 0.0,
-        lipWide = 0.3,
-        lipPress = 0.2,
-        teethShow = 0.4,
-        tongueVisible = 0.4,
-    )
-    public val l: Viseme = Viseme(
-        id = "l",
-        jawOpen = 0.35,
-        lipRound = 0.0,
-        lipWide = 0.4,
-        lipPress = 0.0,
-        teethShow = 0.5,
-        tongueVisible = 0.7,
-    )
-    public val r: Viseme = Viseme(
-        id = "r",
-        jawOpen = 0.4,
-        lipRound = 0.25,
-        lipWide = 0.3,
-        lipPress = 0.0,
-        teethShow = 0.45,
-        tongueVisible = 0.55,
-    )
-    public val s: Viseme = Viseme(
-        id = "s",
-        jawOpen = 0.15,
-        lipRound = 0.0,
-        lipWide = 0.55,
-        lipPress = 0.15,
-        teethShow = 0.85,
-        tongueVisible = 0.25,
-    )
-    public val k: Viseme = Viseme(
-        id = "k",
-        jawOpen = 0.5,
-        lipRound = 0.1,
-        lipWide = 0.25,
-        lipPress = 0.0,
-        teethShow = 0.3,
-        tongueVisible = 0.1,
-    )
-    public val sil: Viseme = Viseme(
-        id = "sil",
-        jawOpen = 0.02,
-        lipRound = 0.0,
-        lipWide = 0.05,
-        lipPress = 0.2,
-        teethShow = 0.0,
-        tongueVisible = 0.0,
-    )
+    public val rest: Viseme =
+        Viseme(
+            id = "rest",
+            jawOpen = 0.02,
+            lipRound = 0.0,
+            lipWide = 0.05,
+            lipPress = 0.15,
+            teethShow = 0.0,
+            tongueVisible = 0.0,
+        )
+    public val a: Viseme =
+        Viseme(
+            id = "a",
+            jawOpen = 0.85,
+            lipRound = 0.05,
+            lipWide = 0.25,
+            lipPress = 0.0,
+            teethShow = 0.25,
+            tongueVisible = 0.35,
+        )
+    public val e: Viseme =
+        Viseme(
+            id = "e",
+            jawOpen = 0.45,
+            lipRound = 0.0,
+            lipWide = 0.65,
+            lipPress = 0.0,
+            teethShow = 0.55,
+            tongueVisible = 0.2,
+        )
+    public val i: Viseme =
+        Viseme(
+            id = "i",
+            jawOpen = 0.25,
+            lipRound = 0.0,
+            lipWide = 0.85,
+            lipPress = 0.0,
+            teethShow = 0.7,
+            tongueVisible = 0.15,
+        )
+    public val o: Viseme =
+        Viseme(
+            id = "o",
+            jawOpen = 0.6,
+            lipRound = 0.8,
+            lipWide = 0.05,
+            lipPress = 0.0,
+            teethShow = 0.1,
+            tongueVisible = 0.1,
+        )
+    public val u: Viseme =
+        Viseme(
+            id = "u",
+            jawOpen = 0.3,
+            lipRound = 0.95,
+            lipWide = 0.0,
+            lipPress = 0.1,
+            teethShow = 0.0,
+            tongueVisible = 0.0,
+        )
+    public val p: Viseme =
+        Viseme(
+            id = "p",
+            jawOpen = 0.05,
+            lipRound = 0.1,
+            lipWide = 0.1,
+            lipPress = 0.95,
+            teethShow = 0.0,
+            tongueVisible = 0.0,
+        )
+    public val m: Viseme =
+        Viseme(
+            id = "m",
+            jawOpen = 0.03,
+            lipRound = 0.05,
+            lipWide = 0.15,
+            lipPress = 0.9,
+            teethShow = 0.0,
+            tongueVisible = 0.0,
+        )
+    public val f: Viseme =
+        Viseme(
+            id = "f",
+            jawOpen = 0.18,
+            lipRound = 0.0,
+            lipWide = 0.4,
+            lipPress = 0.35,
+            teethShow = 0.8,
+            tongueVisible = 0.0,
+        )
+    public val t: Viseme =
+        Viseme(
+            id = "t",
+            jawOpen = 0.3,
+            lipRound = 0.0,
+            lipWide = 0.35,
+            lipPress = 0.1,
+            teethShow = 0.6,
+            tongueVisible = 0.45,
+        )
+    public val n: Viseme =
+        Viseme(
+            id = "n",
+            jawOpen = 0.22,
+            lipRound = 0.0,
+            lipWide = 0.3,
+            lipPress = 0.2,
+            teethShow = 0.4,
+            tongueVisible = 0.4,
+        )
+    public val l: Viseme =
+        Viseme(
+            id = "l",
+            jawOpen = 0.35,
+            lipRound = 0.0,
+            lipWide = 0.4,
+            lipPress = 0.0,
+            teethShow = 0.5,
+            tongueVisible = 0.7,
+        )
+    public val r: Viseme =
+        Viseme(
+            id = "r",
+            jawOpen = 0.4,
+            lipRound = 0.25,
+            lipWide = 0.3,
+            lipPress = 0.0,
+            teethShow = 0.45,
+            tongueVisible = 0.55,
+        )
+    public val s: Viseme =
+        Viseme(
+            id = "s",
+            jawOpen = 0.15,
+            lipRound = 0.0,
+            lipWide = 0.55,
+            lipPress = 0.15,
+            teethShow = 0.85,
+            tongueVisible = 0.25,
+        )
+    public val k: Viseme =
+        Viseme(
+            id = "k",
+            jawOpen = 0.5,
+            lipRound = 0.1,
+            lipWide = 0.25,
+            lipPress = 0.0,
+            teethShow = 0.3,
+            tongueVisible = 0.1,
+        )
+    public val sil: Viseme =
+        Viseme(
+            id = "sil",
+            jawOpen = 0.02,
+            lipRound = 0.0,
+            lipWide = 0.05,
+            lipPress = 0.2,
+            teethShow = 0.0,
+            tongueVisible = 0.0,
+        )
 
     public val all: List<Viseme> = listOf(rest, a, e, i, o, u, p, m, f, t, n, l, r, s, k, sil)
 
-    private val phonemeToViseme: Map<String, Viseme> = mapOf(
-        "a" to a,
-        "e" to e,
-        "i" to i,
-        "o" to o,
-        "u" to u,
-        "p" to p,
-        "b" to p,
-        "m" to m,
-        "f" to f,
-        "v" to f,
-        "t" to t,
-        "d" to t,
-        "n" to n,
-        "l" to l,
-        "r" to r,
-        "s" to s,
-        "z" to s,
-        "k" to k,
-        "g" to k,
-        "sil" to sil,
-        "" to sil,
-    )
+    private val phonemeToViseme: Map<String, Viseme> =
+        mapOf(
+            "a" to a,
+            "e" to e,
+            "i" to i,
+            "o" to o,
+            "u" to u,
+            "p" to p,
+            "b" to p,
+            "m" to m,
+            "f" to f,
+            "v" to f,
+            "t" to t,
+            "d" to t,
+            "n" to n,
+            "l" to l,
+            "r" to r,
+            "s" to s,
+            "z" to s,
+            "k" to k,
+            "g" to k,
+            "sil" to sil,
+            "" to sil,
+        )
 
     /** Viseme for a phoneme id; unknown phonemes rest instead of crashing a render. */
-    public fun forPhoneme(phoneme: String): Viseme =
-        phonemeToViseme[phoneme.lowercase()] ?: rest
+    public fun forPhoneme(phoneme: String): Viseme = phonemeToViseme[phoneme.lowercase()] ?: rest
 
     public fun knownPhonemes(): Set<String> = phonemeToViseme.keys
 }
 
 /** Expression catalog placed in valence/arousal space. */
 public object Expressions {
-    public val neutral: Expression = Expression(
-        id = "neutral",
-        weights = mapOf(),
-        valence = 0.0,
-        arousal = 0.0,
-    )
-    public val happy: Expression = Expression(
-        id = "happy",
-        weights = mapOf("cheek-raise" to 0.7, "lip-wide" to 0.6, "brow-raise" to 0.2, "teeth-show" to 0.4),
-        valence = 0.8,
-        arousal = 0.4,
-    )
-    public val joyful: Expression = Expression(
-        id = "joyful",
-        weights = mapOf("cheek-raise" to 0.95, "lip-wide" to 0.85, "brow-raise" to 0.45, "teeth-show" to 0.75, "eye-wide" to 0.3),
-        valence = 0.95,
-        arousal = 0.85,
-    )
-    public val content: Expression = Expression(
-        id = "content",
-        weights = mapOf("cheek-raise" to 0.45, "lip-wide" to 0.35, "lid-lower" to 0.25),
-        valence = 0.55,
-        arousal = -0.35,
-    )
-    public val sad: Expression = Expression(
-        id = "sad",
-        weights = mapOf("brow-inner-raise" to 0.8, "lip-corner-down" to 0.7, "lid-lower" to 0.4),
-        valence = -0.75,
-        arousal = -0.45,
-    )
-    public val angry: Expression = Expression(
-        id = "angry",
-        weights = mapOf("brow-lower" to 0.9, "lip-press" to 0.6, "nose-wrinkle" to 0.55, "eye-wide" to 0.35),
-        valence = -0.8,
-        arousal = 0.8,
-    )
-    public val surprised: Expression = Expression(
-        id = "surprised",
-        weights = mapOf("brow-raise" to 0.95, "eye-wide" to 0.9, "jaw-open" to 0.45),
-        valence = 0.15,
-        arousal = 0.9,
-    )
-    public val fearful: Expression = Expression(
-        id = "fearful",
-        weights = mapOf("brow-inner-raise" to 0.75, "brow-raise" to 0.6, "eye-wide" to 0.85, "lip-wide" to 0.4),
-        valence = -0.65,
-        arousal = 0.85,
-    )
-    public val disgusted: Expression = Expression(
-        id = "disgusted",
-        weights = mapOf("nose-wrinkle" to 0.9, "lip-corner-down" to 0.5, "brow-lower" to 0.45),
-        valence = -0.7,
-        arousal = 0.35,
-    )
-    public val contempt: Expression = Expression(
-        id = "contempt",
-        weights = mapOf("lip-corner-down" to 0.35, "cheek-raise" to 0.3, "brow-lower" to 0.3),
-        valence = -0.45,
-        arousal = 0.1,
-    )
-    public val thinking: Expression = Expression(
-        id = "thinking",
-        weights = mapOf("brow-lower" to 0.4, "lip-press" to 0.35, "lid-lower" to 0.3),
-        valence = 0.05,
-        arousal = 0.15,
-    )
-    public val confused: Expression = Expression(
-        id = "confused",
-        weights = mapOf("brow-inner-raise" to 0.55, "brow-lower" to 0.35, "lip-corner-down" to 0.3),
-        valence = -0.25,
-        arousal = 0.4,
-    )
-    public val determined: Expression = Expression(
-        id = "determined",
-        weights = mapOf("brow-lower" to 0.55, "lip-press" to 0.5, "eye-wide" to 0.25),
-        valence = 0.35,
-        arousal = 0.55,
-    )
-    public val proud: Expression = Expression(
-        id = "proud",
-        weights = mapOf("cheek-raise" to 0.55, "lip-wide" to 0.45, "brow-raise" to 0.3),
-        valence = 0.75,
-        arousal = 0.3,
-    )
-    public val tired: Expression = Expression(
-        id = "tired",
-        weights = mapOf("lid-lower" to 0.85, "brow-inner-raise" to 0.3, "jaw-open" to 0.25),
-        valence = -0.3,
-        arousal = -0.8,
-    )
-    public val focused: Expression = Expression(
-        id = "focused",
-        weights = mapOf("brow-lower" to 0.45, "lid-lower" to 0.35, "lip-press" to 0.3),
-        valence = 0.1,
-        arousal = 0.35,
-    )
-    public val playful: Expression = Expression(
-        id = "playful",
-        weights = mapOf("cheek-raise" to 0.8, "lip-wide" to 0.7, "brow-raise" to 0.5, "teeth-show" to 0.6),
-        valence = 0.85,
-        arousal = 0.65,
-    )
-    public val embarrassed: Expression = Expression(
-        id = "embarrassed",
-        weights = mapOf("cheek-raise" to 0.4, "brow-inner-raise" to 0.45, "lip-wide" to 0.3, "lid-lower" to 0.35),
-        valence = -0.2,
-        arousal = 0.45,
-    )
-    public val skeptical: Expression = Expression(
-        id = "skeptical",
-        weights = mapOf("brow-lower" to 0.5, "lip-corner-down" to 0.4, "lid-lower" to 0.4),
-        valence = -0.15,
-        arousal = 0.2,
-    )
-    public val relieved: Expression = Expression(
-        id = "relieved",
-        weights = mapOf("brow-raise" to 0.35, "cheek-raise" to 0.4, "lid-lower" to 0.3, "lip-wide" to 0.3),
-        valence = 0.6,
-        arousal = -0.5,
-    )
+    public val neutral: Expression =
+        Expression(
+            id = "neutral",
+            weights = mapOf(),
+            valence = 0.0,
+            arousal = 0.0,
+        )
+    public val happy: Expression =
+        Expression(
+            id = "happy",
+            weights = mapOf("cheek-raise" to 0.7, "lip-wide" to 0.6, "brow-raise" to 0.2, "teeth-show" to 0.4),
+            valence = 0.8,
+            arousal = 0.4,
+        )
+    public val joyful: Expression =
+        Expression(
+            id = "joyful",
+            weights = mapOf("cheek-raise" to 0.95, "lip-wide" to 0.85, "brow-raise" to 0.45, "teeth-show" to 0.75, "eye-wide" to 0.3),
+            valence = 0.95,
+            arousal = 0.85,
+        )
+    public val content: Expression =
+        Expression(
+            id = "content",
+            weights = mapOf("cheek-raise" to 0.45, "lip-wide" to 0.35, "lid-lower" to 0.25),
+            valence = 0.55,
+            arousal = -0.35,
+        )
+    public val sad: Expression =
+        Expression(
+            id = "sad",
+            weights = mapOf("brow-inner-raise" to 0.8, "lip-corner-down" to 0.7, "lid-lower" to 0.4),
+            valence = -0.75,
+            arousal = -0.45,
+        )
+    public val angry: Expression =
+        Expression(
+            id = "angry",
+            weights = mapOf("brow-lower" to 0.9, "lip-press" to 0.6, "nose-wrinkle" to 0.55, "eye-wide" to 0.35),
+            valence = -0.8,
+            arousal = 0.8,
+        )
+    public val surprised: Expression =
+        Expression(
+            id = "surprised",
+            weights = mapOf("brow-raise" to 0.95, "eye-wide" to 0.9, "jaw-open" to 0.45),
+            valence = 0.15,
+            arousal = 0.9,
+        )
+    public val fearful: Expression =
+        Expression(
+            id = "fearful",
+            weights = mapOf("brow-inner-raise" to 0.75, "brow-raise" to 0.6, "eye-wide" to 0.85, "lip-wide" to 0.4),
+            valence = -0.65,
+            arousal = 0.85,
+        )
+    public val disgusted: Expression =
+        Expression(
+            id = "disgusted",
+            weights = mapOf("nose-wrinkle" to 0.9, "lip-corner-down" to 0.5, "brow-lower" to 0.45),
+            valence = -0.7,
+            arousal = 0.35,
+        )
+    public val contempt: Expression =
+        Expression(
+            id = "contempt",
+            weights = mapOf("lip-corner-down" to 0.35, "cheek-raise" to 0.3, "brow-lower" to 0.3),
+            valence = -0.45,
+            arousal = 0.1,
+        )
+    public val thinking: Expression =
+        Expression(
+            id = "thinking",
+            weights = mapOf("brow-lower" to 0.4, "lip-press" to 0.35, "lid-lower" to 0.3),
+            valence = 0.05,
+            arousal = 0.15,
+        )
+    public val confused: Expression =
+        Expression(
+            id = "confused",
+            weights = mapOf("brow-inner-raise" to 0.55, "brow-lower" to 0.35, "lip-corner-down" to 0.3),
+            valence = -0.25,
+            arousal = 0.4,
+        )
+    public val determined: Expression =
+        Expression(
+            id = "determined",
+            weights = mapOf("brow-lower" to 0.55, "lip-press" to 0.5, "eye-wide" to 0.25),
+            valence = 0.35,
+            arousal = 0.55,
+        )
+    public val proud: Expression =
+        Expression(
+            id = "proud",
+            weights = mapOf("cheek-raise" to 0.55, "lip-wide" to 0.45, "brow-raise" to 0.3),
+            valence = 0.75,
+            arousal = 0.3,
+        )
+    public val tired: Expression =
+        Expression(
+            id = "tired",
+            weights = mapOf("lid-lower" to 0.85, "brow-inner-raise" to 0.3, "jaw-open" to 0.25),
+            valence = -0.3,
+            arousal = -0.8,
+        )
+    public val focused: Expression =
+        Expression(
+            id = "focused",
+            weights = mapOf("brow-lower" to 0.45, "lid-lower" to 0.35, "lip-press" to 0.3),
+            valence = 0.1,
+            arousal = 0.35,
+        )
+    public val playful: Expression =
+        Expression(
+            id = "playful",
+            weights = mapOf("cheek-raise" to 0.8, "lip-wide" to 0.7, "brow-raise" to 0.5, "teeth-show" to 0.6),
+            valence = 0.85,
+            arousal = 0.65,
+        )
+    public val embarrassed: Expression =
+        Expression(
+            id = "embarrassed",
+            weights = mapOf("cheek-raise" to 0.4, "brow-inner-raise" to 0.45, "lip-wide" to 0.3, "lid-lower" to 0.35),
+            valence = -0.2,
+            arousal = 0.45,
+        )
+    public val skeptical: Expression =
+        Expression(
+            id = "skeptical",
+            weights = mapOf("brow-lower" to 0.5, "lip-corner-down" to 0.4, "lid-lower" to 0.4),
+            valence = -0.15,
+            arousal = 0.2,
+        )
+    public val relieved: Expression =
+        Expression(
+            id = "relieved",
+            weights = mapOf("brow-raise" to 0.35, "cheek-raise" to 0.4, "lid-lower" to 0.3, "lip-wide" to 0.3),
+            valence = 0.6,
+            arousal = -0.5,
+        )
 
-    public val all: List<Expression> = listOf(neutral, happy, joyful, content, sad, angry, surprised, fearful, disgusted, contempt, thinking, confused, determined, proud, tired, focused, playful, embarrassed, skeptical, relieved)
+    public val all: List<Expression> =
+        listOf(
+            neutral,
+            happy,
+            joyful,
+            content,
+            sad,
+            angry,
+            surprised,
+            fearful,
+            disgusted,
+            contempt,
+            thinking,
+            confused,
+            determined,
+            proud,
+            tired,
+            focused,
+            playful,
+            embarrassed,
+            skeptical,
+            relieved,
+        )
 
     private val byId: Map<String, Expression> = all.associateBy { it.id }
+
     public fun find(id: String): Expression? = byId[id]
-    public fun require(id: String): Expression =
-        byId[id] ?: throw PlatformException("expression.unknown", "unknown expression '$id'")
+
+    public fun require(id: String): Expression = byId[id] ?: throw PlatformException("expression.unknown", "unknown expression '$id'")
+
     public fun channels(): Set<String> = all.flatMap { it.weights.keys }.toSet()
 }

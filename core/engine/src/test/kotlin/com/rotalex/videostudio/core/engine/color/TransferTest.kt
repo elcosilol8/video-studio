@@ -8,8 +8,10 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class TransferTest {
-
-    private fun assertRoundTrip(tf: TransferFunction, values: List<Double>) {
+    private fun assertRoundTrip(
+        tf: TransferFunction,
+        values: List<Double>,
+    ) {
         for (value in values) {
             val back = tf.decode(tf.encode(value))
             assertEquals(value, back, 1e-6, "${tf.name} round trip $value")
@@ -138,21 +140,27 @@ class TransferTest {
     @Test
     fun `convert signal srgb to rec2020 pq`() {
         val srgbWhite = Vec3.ONE
-        val converted = convertSignal(
-            srgbWhite,
-            RgbColorSpace.SRGB, SrgbTransfer,
-            RgbColorSpace.REC2020, PqTransfer,
-        )
+        val converted =
+            convertSignal(
+                srgbWhite,
+                RgbColorSpace.SRGB,
+                SrgbTransfer,
+                RgbColorSpace.REC2020,
+                PqTransfer,
+            )
         // Linear white 1.0 in PQ-normalized domain is 10000 nits -> 1.0.
         assertEquals(1.0, converted.x, 1e-6)
         assertEquals(1.0, converted.y, 1e-6)
         assertEquals(1.0, converted.z, 1e-6)
         // Round trip back.
-        val back = convertSignal(
-            converted,
-            RgbColorSpace.REC2020, PqTransfer,
-            RgbColorSpace.SRGB, SrgbTransfer,
-        )
+        val back =
+            convertSignal(
+                converted,
+                RgbColorSpace.REC2020,
+                PqTransfer,
+                RgbColorSpace.SRGB,
+                SrgbTransfer,
+            )
         assertEquals(1.0, back.x, 1e-6)
     }
 

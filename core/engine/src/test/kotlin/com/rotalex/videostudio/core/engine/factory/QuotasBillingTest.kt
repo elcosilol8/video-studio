@@ -4,7 +4,6 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -13,7 +12,8 @@ class QuotasBillingTest {
 
     private fun engine(tier: PlanTier = PlanTier.CREATOR): QuotaEngine =
         QuotaEngine(
-            IdFactory(3L), "acc_test",
+            IdFactory(3L),
+            "acc_test",
             QuotaLimits.fromPlan(PlanCatalog.definition(tier)),
         )
 
@@ -23,19 +23,30 @@ class QuotasBillingTest {
         assertTrue(
             engine.consume(QuotaDimension.VIDEOS_PER_MONTH, 10, "usr", null, now).isOk,
         )
-        val over = engine.consume(
-            QuotaDimension.VIDEOS_PER_MONTH, 1, "usr", null, now,
-        )
+        val over =
+            engine.consume(
+                QuotaDimension.VIDEOS_PER_MONTH,
+                1,
+                "usr",
+                null,
+                now,
+            )
         // Videos allow overage, so this succeeds but reports overage.
         assertTrue(over.isOk)
         assertEquals(1L, engine.overage(QuotaDimension.VIDEOS_PER_MONTH, now))
         val projectEngine = engine(PlanTier.FREE)
-        val blocked = projectEngine.consume(
-            QuotaDimension.PROJECTS, 4, "usr", null, now,
-        )
+        val blocked =
+            projectEngine.consume(
+                QuotaDimension.PROJECTS,
+                4,
+                "usr",
+                null,
+                now,
+            )
         assertFalse(blocked.isOk)
         assertEquals(
-            FactoryErrorCode.QUOTA_EXCEEDED, blocked.errorOrNull()!!.code,
+            FactoryErrorCode.QUOTA_EXCEEDED,
+            blocked.errorOrNull()!!.code,
         )
     }
 
@@ -52,26 +63,43 @@ class QuotasBillingTest {
     @Test
     fun `reserve commit release lifecycle`() {
         val engine = engine(PlanTier.FREE)
-        val reservation = engine.reserve(
-            QuotaDimension.CONCURRENT_RENDERS, 1, "vid_1", now, ttlSec = 600,
-        ).valueOrNull()!!
+        val reservation =
+            engine
+                .reserve(
+                    QuotaDimension.CONCURRENT_RENDERS,
+                    1,
+                    "vid_1",
+                    now,
+                    ttlSec = 600,
+                ).valueOrNull()!!
         assertEquals(1L, engine.reserved(QuotaDimension.CONCURRENT_RENDERS, now))
-        val second = engine.reserve(
-            QuotaDimension.CONCURRENT_RENDERS, 1, "vid_2", now,
-        )
+        val second =
+            engine.reserve(
+                QuotaDimension.CONCURRENT_RENDERS,
+                1,
+                "vid_2",
+                now,
+            )
         assertFalse(second.isOk)
         assertTrue(
             engine.commitReservation(reservation.id, 1, "usr", now + 60).isOk,
         )
         assertEquals(0L, engine.reserved(QuotaDimension.CONCURRENT_RENDERS, now))
-        val third = engine.reserve(
-            QuotaDimension.RENDER_MINUTES_PER_MONTH, 10, "vid_3", now,
-            ttlSec = 60,
-        ).valueOrNull()!!
+        val third =
+            engine
+                .reserve(
+                    QuotaDimension.RENDER_MINUTES_PER_MONTH,
+                    10,
+                    "vid_3",
+                    now,
+                    ttlSec = 60,
+                ).valueOrNull()!!
         assertEquals(1, engine.sweepExpired(now + 120))
         assertEquals(
             ReservationStatus.EXPIRED,
-            engine.reservations().first { it.id == third.id }
+            engine
+                .reservations()
+                .first { it.id == third.id }
                 .effectiveStatus(now + 120),
         )
     }
@@ -95,8 +123,9 @@ class QuotasBillingTest {
         assertTrue(status.isAtLimit)
         assertFalse(status.canConsume(1))
         assertTrue(status.describe().contains("Projects"))
-        val unlimited = engine(PlanTier.INTERNAL)
-            .status(QuotaDimension.PROJECTS, now)
+        val unlimited =
+            engine(PlanTier.INTERNAL)
+                .status(QuotaDimension.PROJECTS, now)
         assertTrue(unlimited.unlimited)
         assertTrue(unlimited.canConsume(1_000_000))
     }
@@ -105,18 +134,24 @@ class QuotasBillingTest {
     fun `alerts fire once per threshold crossing`() {
         val engine = engine(PlanTier.FREE)
         engine.consume(QuotaDimension.VIDEOS_PER_MONTH, 9, "usr", null, now)
-        val alerts = engine.alerts(
-            now, listOf(70, 90, 100),
-            mapOf(QuotaDimension.VIDEOS_PER_MONTH to 50),
-        )
-        val videoAlerts = alerts.filter {
-            it.dimension == QuotaDimension.VIDEOS_PER_MONTH
-        }
+        val alerts =
+            engine.alerts(
+                now,
+                listOf(70, 90, 100),
+                mapOf(QuotaDimension.VIDEOS_PER_MONTH to 50),
+            )
+        val videoAlerts =
+            alerts.filter {
+                it.dimension == QuotaDimension.VIDEOS_PER_MONTH
+            }
         assertEquals(2, videoAlerts.size) // 70 and 90
-        val again = engine.alerts(
-            now, listOf(70, 90, 100),
-            mapOf(QuotaDimension.VIDEOS_PER_MONTH to 90),
-        ).filter { it.dimension == QuotaDimension.VIDEOS_PER_MONTH }
+        val again =
+            engine
+                .alerts(
+                    now,
+                    listOf(70, 90, 100),
+                    mapOf(QuotaDimension.VIDEOS_PER_MONTH to 90),
+                ).filter { it.dimension == QuotaDimension.VIDEOS_PER_MONTH }
         assertTrue(again.isEmpty())
     }
 
@@ -126,11 +161,17 @@ class QuotasBillingTest {
         val period = engine.periodFor(now)
         val dayIntoPeriod = period.startEpochSec + 86_400L
         engine.consume(
-            QuotaDimension.VIDEOS_PER_MONTH, 5, "usr", null, dayIntoPeriod,
+            QuotaDimension.VIDEOS_PER_MONTH,
+            5,
+            "usr",
+            null,
+            dayIntoPeriod,
         )
-        val forecast = engine.forecastExhaustion(
-            QuotaDimension.VIDEOS_PER_MONTH, dayIntoPeriod,
-        )
+        val forecast =
+            engine.forecastExhaustion(
+                QuotaDimension.VIDEOS_PER_MONTH,
+                dayIntoPeriod,
+            )
         assertNotNull(forecast)
         assertTrue(forecast!! < period.endEpochSec)
         assertNull(
@@ -144,22 +185,31 @@ class QuotasBillingTest {
         val engine = engine()
         engine.consume(QuotaDimension.RENDER_MINUTES_PER_MONTH, 10, "usr_a", "vid_1", now)
         engine.consume(QuotaDimension.RENDER_MINUTES_PER_MONTH, 5, "usr_b", "vid_1", now)
-        val byActor = engine.usageByActor(
-            QuotaDimension.RENDER_MINUTES_PER_MONTH, now,
-        )
+        val byActor =
+            engine.usageByActor(
+                QuotaDimension.RENDER_MINUTES_PER_MONTH,
+                now,
+            )
         assertEquals(10L, byActor["usr_a"])
-        assertEquals(15L, engine.usageByResource(
-            QuotaDimension.RENDER_MINUTES_PER_MONTH,
-        )["vid_1"])
+        assertEquals(
+            15L,
+            engine.usageByResource(
+                QuotaDimension.RENDER_MINUTES_PER_MONTH,
+            )["vid_1"],
+        )
     }
 
     @Test
     fun `quota simulation recommends plan`() {
-        val workload = QuotaSimulation.PlannedWorkload(
-            videosPerMonth = 90, avgRenderMinutesPerVideo = 2.0,
-            avgStorageMbPerVideo = 50.0, exportsPerMonth = 90,
-            seats = 2, projects = 10,
-        )
+        val workload =
+            QuotaSimulation.PlannedWorkload(
+                videosPerMonth = 90,
+                avgRenderMinutesPerVideo = 2.0,
+                avgStorageMbPerVideo = 50.0,
+                exportsPerMonth = 90,
+                seats = 2,
+                projects = 10,
+            )
         val result = QuotaSimulation.simulate(workload, PlanTier.FREE)
         assertFalse(result.fits)
         assertNotNull(result.recommendedPlan)
@@ -172,12 +222,16 @@ class QuotasBillingTest {
     fun `subscription pricing seats and renewal`() {
         val ids = IdFactory(8L)
         val period = FactoryTime.anchoredPeriod(now, 1)
-        val subscription = Subscription(
-            id = ids.next(IdKind.SUBSCRIPTION), accountId = "acc_test",
-            planTier = PlanTier.STUDIO, cycle = BillingCycle.MONTHLY,
-            status = SubscriptionStatus.ACTIVE, currentPeriod = period,
-            seatsPurchased = 12,
-        )
+        val subscription =
+            Subscription(
+                id = ids.next(IdKind.SUBSCRIPTION),
+                accountId = "acc_test",
+                planTier = PlanTier.STUDIO,
+                cycle = BillingCycle.MONTHLY,
+                status = SubscriptionStatus.ACTIVE,
+                currentPeriod = period,
+                seatsPurchased = 12,
+            )
         assertEquals(2, subscription.extraSeats())
         assertEquals(Money(3900 + 1800, "USD"), subscription.totalPeriodPrice())
         val renewed = subscription.renew(period.endEpochSec)
@@ -191,17 +245,22 @@ class QuotasBillingTest {
     @Test
     fun `invoice totals tax and overdue`() {
         val ids = IdFactory(9L)
-        val invoice = Invoice(
-            id = ids.next(IdKind.INVOICE), accountId = "acc_test",
-            subscriptionId = null, number = InvoiceNumbering.format(2027, 42),
-            status = InvoiceStatus.OPEN,
-            lines = listOf(
-                InvoiceLine("Studio plan", 1, Money(3900, "USD")),
-                InvoiceLine("Extra seats", 2, Money(900, "USD")),
-            ),
-            taxPercent = 21, issuedAtEpochSec = now,
-            dueAtEpochSec = now + 14 * 86_400L,
-        )
+        val invoice =
+            Invoice(
+                id = ids.next(IdKind.INVOICE),
+                accountId = "acc_test",
+                subscriptionId = null,
+                number = InvoiceNumbering.format(2027, 42),
+                status = InvoiceStatus.OPEN,
+                lines =
+                    listOf(
+                        InvoiceLine("Studio plan", 1, Money(3900, "USD")),
+                        InvoiceLine("Extra seats", 2, Money(900, "USD")),
+                    ),
+                taxPercent = 21,
+                issuedAtEpochSec = now,
+                dueAtEpochSec = now + 14 * 86_400L,
+            )
         assertEquals("VS-2027-000042", invoice.number)
         assertEquals(Money(5700, "USD"), invoice.subtotal())
         assertEquals(Money(1197, "USD"), invoice.tax())
@@ -226,7 +285,8 @@ class QuotasBillingTest {
         assertEquals(
             AccountStatus.SUSPENDED,
             DunningPolicy.accountStatusFor(
-                DunningPolicy.Stage.SUSPEND, AccountStatus.PAST_DUE,
+                DunningPolicy.Stage.SUSPEND,
+                AccountStatus.PAST_DUE,
             ),
         )
     }
@@ -235,15 +295,23 @@ class QuotasBillingTest {
     fun `mrr computation`() {
         val ids = IdFactory(10L)
         val period = FactoryTime.anchoredPeriod(now, 1)
-        fun sub(tier: PlanTier, cycle: BillingCycle) = Subscription(
-            id = ids.next(IdKind.SUBSCRIPTION), accountId = "acc_test",
-            planTier = tier, cycle = cycle,
-            status = SubscriptionStatus.ACTIVE, currentPeriod = period,
+
+        fun sub(
+            tier: PlanTier,
+            cycle: BillingCycle,
+        ) = Subscription(
+            id = ids.next(IdKind.SUBSCRIPTION),
+            accountId = "acc_test",
+            planTier = tier,
+            cycle = cycle,
+            status = SubscriptionStatus.ACTIVE,
+            currentPeriod = period,
         )
-        val subs = listOf(
-            sub(PlanTier.STUDIO, BillingCycle.MONTHLY),
-            sub(PlanTier.CREATOR, BillingCycle.ANNUAL),
-        )
+        val subs =
+            listOf(
+                sub(PlanTier.STUDIO, BillingCycle.MONTHLY),
+                sub(PlanTier.CREATOR, BillingCycle.ANNUAL),
+            )
         // 3900 + 12000/12 = 4900
         assertEquals(Money(4900, "USD"), BillingMath.monthlyRecurringRevenue(subs))
         assertEquals(0.5, BillingMath.conversionRate(10, 5), 0.001)

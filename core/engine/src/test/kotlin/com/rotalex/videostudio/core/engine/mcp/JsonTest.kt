@@ -10,7 +10,6 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 
 class JsonTest {
-
     @Test
     fun `parses scalars`() {
         assertEquals(JsonValue.Null, parseJson("null"))
@@ -82,9 +81,10 @@ class JsonTest {
 
     @Test
     fun `duplicate keys are rejected by default`() {
-        val error = assertThrows(JsonParseException::class.java) {
-            parseJson("""{"id":1,"id":2}""")
-        }
+        val error =
+            assertThrows(JsonParseException::class.java) {
+                parseJson("""{"id":1,"id":2}""")
+            }
         assertTrue(error.message!!.contains("Duplicate"))
         val lenient = JsonParser(rejectDuplicateKeys = false).parse("""{"id":1,"id":2}""")
         assertEquals(2.0, ((lenient as JsonValue.Obj)["id"] as JsonValue.Num).value)

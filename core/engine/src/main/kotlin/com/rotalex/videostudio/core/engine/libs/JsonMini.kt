@@ -12,34 +12,68 @@ package com.rotalex.videostudio.core.engine.libs
  * rewrite `1e2` into `100.0`, and object key order is preserved.
  */
 sealed interface JsonValue {
-    fun render(pretty: Boolean = false, indent: Int = 2): String {
+    fun render(
+        pretty: Boolean = false,
+        indent: Int = 2,
+    ): String {
         val sb = StringBuilder()
         writeTo(sb, if (pretty) 0 else -1, indent)
         return sb.toString()
     }
 
-    fun writeTo(sb: StringBuilder, level: Int, indent: Int)
+    fun writeTo(
+        sb: StringBuilder,
+        level: Int,
+        indent: Int,
+    )
 
     data object Null : JsonValue {
-        override fun writeTo(sb: StringBuilder, level: Int, indent: Int) { sb.append("null") }
+        override fun writeTo(
+            sb: StringBuilder,
+            level: Int,
+            indent: Int,
+        ) {
+            sb.append("null")
+        }
     }
 
-    data class Bool(val value: Boolean) : JsonValue {
-        override fun writeTo(sb: StringBuilder, level: Int, indent: Int) { sb.append(value) }
+    data class Bool(
+        val value: Boolean,
+    ) : JsonValue {
+        override fun writeTo(
+            sb: StringBuilder,
+            level: Int,
+            indent: Int,
+        ) {
+            sb.append(value)
+        }
     }
 
-    data class Num(val raw: String) : JsonValue {
-        init { require(isValidNumber(raw)) { "invalid JSON number: $raw" } }
+    data class Num(
+        val raw: String,
+    ) : JsonValue {
+        init {
+            require(isValidNumber(raw)) { "invalid JSON number: $raw" }
+        }
+
         val double: Double get() = raw.toDouble()
         val longOrNull: Long? get() = raw.toLongOrNull()
         val intOrNull: Int? get() = raw.toIntOrNull()
         val isIntegral: Boolean get() = raw.none { it == '.' || it == 'e' || it == 'E' }
 
-        override fun writeTo(sb: StringBuilder, level: Int, indent: Int) { sb.append(raw) }
+        override fun writeTo(
+            sb: StringBuilder,
+            level: Int,
+            indent: Int,
+        ) {
+            sb.append(raw)
+        }
 
         companion object {
             fun of(v: Int): Num = Num(v.toString())
+
             fun of(v: Long): Num = Num(v.toString())
+
             fun of(v: Double): Num {
                 require(v.isFinite()) { "JSON cannot represent $v" }
                 return Num(formatDouble(v))
@@ -56,10 +90,17 @@ sealed interface JsonValue {
             fun isValidNumber(s: String): Boolean {
                 if (s.isEmpty()) return false
                 var i = 0
-                if (s[i] == '-') { i++; if (i >= s.length) return false }
-                if (s[i] == '0') i++
-                else if (s[i] in '1'..'9') { while (i < s.length && s[i].isDigit()) i++ }
-                else return false
+                if (s[i] == '-') {
+                    i++
+                    if (i >= s.length) return false
+                }
+                if (s[i] == '0') {
+                    i++
+                } else if (s[i] in '1'..'9') {
+                    while (i < s.length && s[i].isDigit()) i++
+                } else {
+                    return false
+                }
                 if (i < s.length && s[i] == '.') {
                     i++
                     if (i >= s.length || !s[i].isDigit()) return false
@@ -76,44 +117,84 @@ sealed interface JsonValue {
         }
     }
 
-    data class Str(val value: String) : JsonValue {
-        override fun writeTo(sb: StringBuilder, level: Int, indent: Int) { writeEscaped(sb, value) }
+    data class Str(
+        val value: String,
+    ) : JsonValue {
+        override fun writeTo(
+            sb: StringBuilder,
+            level: Int,
+            indent: Int,
+        ) {
+            writeEscaped(sb, value)
+        }
     }
 
-    data class Arr(val items: List<JsonValue>) : JsonValue {
-        override fun writeTo(sb: StringBuilder, level: Int, indent: Int) {
-            if (items.isEmpty()) { sb.append("[]"); return }
+    data class Arr(
+        val items: List<JsonValue>,
+    ) : JsonValue {
+        override fun writeTo(
+            sb: StringBuilder,
+            level: Int,
+            indent: Int,
+        ) {
+            if (items.isEmpty()) {
+                sb.append("[]")
+                return
+            }
             sb.append('[')
             items.forEachIndexed { index, item ->
                 if (index > 0) sb.append(',')
-                if (level >= 0) { sb.append('\n'); repeat((level + 1) * indent) { sb.append(' ') } }
+                if (level >= 0) {
+                    sb.append('\n')
+                    repeat((level + 1) * indent) { sb.append(' ') }
+                }
                 item.writeTo(sb, if (level >= 0) level + 1 else -1, indent)
             }
-            if (level >= 0) { sb.append('\n'); repeat(level * indent) { sb.append(' ') } }
+            if (level >= 0) {
+                sb.append('\n')
+                repeat(level * indent) { sb.append(' ') }
+            }
             sb.append(']')
         }
 
         operator fun get(index: Int): JsonValue? = items.getOrNull(index)
+
         fun doubles(): List<Double>? = items.map { (it as? Num)?.double ?: return null }
     }
 
-    data class Obj(val entries: List<Pair<String, JsonValue>>) : JsonValue {
+    data class Obj(
+        val entries: List<Pair<String, JsonValue>>,
+    ) : JsonValue {
         private val byKey: Map<String, JsonValue> by lazy { entries.toMap() }
+
         operator fun get(key: String): JsonValue? = byKey[key]
+
         fun has(key: String): Boolean = byKey.containsKey(key)
+
         val keys: List<String> get() = entries.map { it.first }
 
         fun str(key: String): String? = (this[key] as? Str)?.value
+
         fun num(key: String): Double? = (this[key] as? Num)?.double
+
         fun int(key: String): Int? = (this[key] as? Num)?.let { it.intOrNull ?: it.double.toInt() }
+
         fun bool(key: String): Boolean? = (this[key] as? Bool)?.value
+
         fun arr(key: String): Arr? = this[key] as? Arr
+
         fun obj(key: String): Obj? = this[key] as? Obj
 
-        fun with(key: String, value: JsonValue): Obj {
+        fun with(
+            key: String,
+            value: JsonValue,
+        ): Obj {
             val idx = entries.indexOfFirst { it.first == key }
-            return if (idx < 0) Obj(entries + (key to value))
-            else Obj(entries.toMutableList().also { it[idx] = key to value })
+            return if (idx < 0) {
+                Obj(entries + (key to value))
+            } else {
+                Obj(entries.toMutableList().also { it[idx] = key to value })
+            }
         }
 
         fun without(key: String): Obj = Obj(entries.filter { it.first != key })
@@ -121,30 +202,47 @@ sealed interface JsonValue {
         /** Sorted-key copy: canonical form for hashing / cache keys. */
         fun canonical(): Obj = Obj(entries.sortedBy { it.first }.map { (k, v) -> k to canonicalValue(v) })
 
-        override fun writeTo(sb: StringBuilder, level: Int, indent: Int) {
-            if (entries.isEmpty()) { sb.append("{}"); return }
+        override fun writeTo(
+            sb: StringBuilder,
+            level: Int,
+            indent: Int,
+        ) {
+            if (entries.isEmpty()) {
+                sb.append("{}")
+                return
+            }
             sb.append('{')
             entries.forEachIndexed { index, (key, value) ->
                 if (index > 0) sb.append(',')
-                if (level >= 0) { sb.append('\n'); repeat((level + 1) * indent) { sb.append(' ') } }
+                if (level >= 0) {
+                    sb.append('\n')
+                    repeat((level + 1) * indent) { sb.append(' ') }
+                }
                 writeEscaped(sb, key)
                 sb.append(':')
                 if (level >= 0) sb.append(' ')
                 value.writeTo(sb, if (level >= 0) level + 1 else -1, indent)
             }
-            if (level >= 0) { sb.append('\n'); repeat(level * indent) { sb.append(' ') } }
+            if (level >= 0) {
+                sb.append('\n')
+                repeat(level * indent) { sb.append(' ') }
+            }
             sb.append('}')
         }
     }
 
     companion object {
-        fun canonicalValue(v: JsonValue): JsonValue = when (v) {
-            is Obj -> v.canonical()
-            is Arr -> Arr(v.items.map { canonicalValue(it) })
-            else -> v
-        }
+        fun canonicalValue(v: JsonValue): JsonValue =
+            when (v) {
+                is Obj -> v.canonical()
+                is Arr -> Arr(v.items.map { canonicalValue(it) })
+                else -> v
+            }
 
-        fun writeEscaped(sb: StringBuilder, s: String) {
+        fun writeEscaped(
+            sb: StringBuilder,
+            s: String,
+        ) {
             sb.append('"')
             for (c in s) {
                 when (c) {
@@ -155,28 +253,32 @@ sealed interface JsonValue {
                     '\t' -> sb.append("\\t")
                     '\b' -> sb.append("\\b")
                     '' -> sb.append("\\f")
-                    else -> if (c.code < 0x20) {
-                        sb.append("\\u")
-                        sb.append(c.code.toString(16).padStart(4, '0'))
-                    } else sb.append(c)
+                    else ->
+                        if (c.code < 0x20) {
+                            sb.append("\\u")
+                            sb.append(c.code.toString(16).padStart(4, '0'))
+                        } else {
+                            sb.append(c)
+                        }
                 }
             }
             sb.append('"')
         }
 
-        fun of(value: Any?): JsonValue = when (value) {
-            null -> Null
-            is JsonValue -> value
-            is Boolean -> Bool(value)
-            is Int -> Num.of(value)
-            is Long -> Num.of(value)
-            is Double -> Num.of(value)
-            is Float -> Num.of(value.toDouble())
-            is String -> Str(value)
-            is List<*> -> Arr(value.map { of(it) })
-            is Map<*, *> -> Obj(value.entries.map { it.key.toString() to of(it.value) })
-            else -> Str(value.toString())
-        }
+        fun of(value: Any?): JsonValue =
+            when (value) {
+                null -> Null
+                is JsonValue -> value
+                is Boolean -> Bool(value)
+                is Int -> Num.of(value)
+                is Long -> Num.of(value)
+                is Double -> Num.of(value)
+                is Float -> Num.of(value.toDouble())
+                is String -> Str(value)
+                is List<*> -> Arr(value.map { of(it) })
+                is Map<*, *> -> Obj(value.entries.map { it.key.toString() to of(it.value) })
+                else -> Str(value.toString())
+            }
     }
 }
 
@@ -187,13 +289,20 @@ data class JsonParseOptions(
 )
 
 object JsonParser {
-    fun parse(text: String, options: JsonParseOptions = JsonParseOptions()): LibResult<JsonValue> =
-        LibResult.catching { Parser(text, options).parseDocument() }
+    fun parse(
+        text: String,
+        options: JsonParseOptions = JsonParseOptions(),
+    ): LibResult<JsonValue> = LibResult.catching { Parser(text, options).parseDocument() }
 
-    fun parseOrThrow(text: String, options: JsonParseOptions = JsonParseOptions()): JsonValue =
-        Parser(text, options).parseDocument()
+    fun parseOrThrow(
+        text: String,
+        options: JsonParseOptions = JsonParseOptions(),
+    ): JsonValue = Parser(text, options).parseDocument()
 
-    private class Parser(private val text: String, private val options: JsonParseOptions) {
+    private class Parser(
+        private val text: String,
+        private val options: JsonParseOptions,
+    ) {
         private var pos = 0
 
         fun parseDocument(): JsonValue {
@@ -207,8 +316,7 @@ object JsonParser {
             return value
         }
 
-        private fun fail(message: String): Nothing =
-            libFail(LibError.ParseFailure("$message at offset $pos", pos))
+        private fun fail(message: String): Nothing = libFail(LibError.ParseFailure("$message at offset $pos", pos))
 
         private fun skipWs() {
             while (pos < text.length && (text[pos] == ' ' || text[pos] == '\t' || text[pos] == '\n' || text[pos] == '\r')) pos++
@@ -222,9 +330,18 @@ object JsonParser {
                 '{' -> parseObject(depth)
                 '[' -> parseArray(depth)
                 '"' -> JsonValue.Str(parseString())
-                't' -> { expectLiteral("true"); JsonValue.Bool(true) }
-                'f' -> { expectLiteral("false"); JsonValue.Bool(false) }
-                'n' -> { expectLiteral("null"); JsonValue.Null }
+                't' -> {
+                    expectLiteral("true")
+                    JsonValue.Bool(true)
+                }
+                'f' -> {
+                    expectLiteral("false")
+                    JsonValue.Bool(false)
+                }
+                'n' -> {
+                    expectLiteral("null")
+                    JsonValue.Null
+                }
                 '-', in '0'..'9' -> parseNumber()
                 else -> fail("unexpected character '$c'")
             }
@@ -240,7 +357,10 @@ object JsonParser {
             skipWs()
             val entries = mutableListOf<Pair<String, JsonValue>>()
             val seen = mutableSetOf<String>()
-            if (peek() == '}') { pos++; return JsonValue.Obj(entries) }
+            if (peek() == '}') {
+                pos++
+                return JsonValue.Obj(entries)
+            }
             while (true) {
                 skipWs()
                 if (peek() != '"') fail("object key must be a string")
@@ -254,7 +374,10 @@ object JsonParser {
                 skipWs()
                 when (peek()) {
                     ',' -> pos++
-                    '}' -> { pos++; return JsonValue.Obj(entries) }
+                    '}' -> {
+                        pos++
+                        return JsonValue.Obj(entries)
+                    }
                     else -> fail("expected ',' or '}' in object")
                 }
             }
@@ -264,14 +387,20 @@ object JsonParser {
             pos++ // [
             skipWs()
             val items = mutableListOf<JsonValue>()
-            if (peek() == ']') { pos++; return JsonValue.Arr(items) }
+            if (peek() == ']') {
+                pos++
+                return JsonValue.Arr(items)
+            }
             while (true) {
                 skipWs()
                 items += parseValue(depth + 1)
                 skipWs()
                 when (peek()) {
                     ',' -> pos++
-                    ']' -> { pos++; return JsonValue.Arr(items) }
+                    ']' -> {
+                        pos++
+                        return JsonValue.Arr(items)
+                    }
                     else -> fail("expected ',' or ']' in array")
                 }
             }
@@ -366,7 +495,10 @@ object JsonParser {
 
 /** Tiny JSON-path reader: `$.layers[0].ks.o.k` — enough for audits and tests. */
 object JsonPath {
-    fun query(root: JsonValue, path: String): JsonValue? {
+    fun query(
+        root: JsonValue,
+        path: String,
+    ): JsonValue? {
         if (!path.startsWith("$")) return null
         var current: JsonValue = root
         var i = 1
@@ -384,12 +516,13 @@ object JsonPath {
                     val close = path.indexOf(']', i)
                     if (close < 0) return null
                     val inside = path.substring(i + 1, close).trim()
-                    current = if (inside.startsWith("\"") && inside.endsWith("\"") && inside.length >= 2) {
-                        (current as? JsonValue.Obj)?.get(inside.substring(1, inside.length - 1)) ?: return null
-                    } else {
-                        val index = inside.toIntOrNull() ?: return null
-                        (current as? JsonValue.Arr)?.get(index) ?: return null
-                    }
+                    current =
+                        if (inside.startsWith("\"") && inside.endsWith("\"") && inside.length >= 2) {
+                            (current as? JsonValue.Obj)?.get(inside.substring(1, inside.length - 1)) ?: return null
+                        } else {
+                            val index = inside.toIntOrNull() ?: return null
+                            (current as? JsonValue.Arr)?.get(index) ?: return null
+                        }
                     i = close + 1
                 }
                 else -> return null
@@ -399,14 +532,19 @@ object JsonPath {
     }
 
     /** All values at [key] anywhere in the tree, in document order. */
-    fun findAll(root: JsonValue, key: String): List<JsonValue> {
+    fun findAll(
+        root: JsonValue,
+        key: String,
+    ): List<JsonValue> {
         val out = mutableListOf<JsonValue>()
+
         fun walk(v: JsonValue) {
             when (v) {
-                is JsonValue.Obj -> v.entries.forEach { (k, child) ->
-                    if (k == key) out += child
-                    walk(child)
-                }
+                is JsonValue.Obj ->
+                    v.entries.forEach { (k, child) ->
+                        if (k == key) out += child
+                        walk(child)
+                    }
                 is JsonValue.Arr -> v.items.forEach { walk(it) }
                 else -> Unit
             }
@@ -415,30 +553,60 @@ object JsonPath {
         return out
     }
 
-    fun depth(root: JsonValue): Int = when (root) {
-        is JsonValue.Obj -> if (root.entries.isEmpty()) 1 else 1 + root.entries.maxOf { depth(it.second) }
-        is JsonValue.Arr -> if (root.items.isEmpty()) 1 else 1 + root.items.maxOf { depth(it) }
-        else -> 1
-    }
+    fun depth(root: JsonValue): Int =
+        when (root) {
+            is JsonValue.Obj -> if (root.entries.isEmpty()) 1 else 1 + root.entries.maxOf { depth(it.second) }
+            is JsonValue.Arr -> if (root.items.isEmpty()) 1 else 1 + root.items.maxOf { depth(it) }
+            else -> 1
+        }
 
-    fun nodeCount(root: JsonValue): Int = when (root) {
-        is JsonValue.Obj -> 1 + root.entries.sumOf { nodeCount(it.second) }
-        is JsonValue.Arr -> 1 + root.items.sumOf { nodeCount(it) }
-        else -> 1
-    }
+    fun nodeCount(root: JsonValue): Int =
+        when (root) {
+            is JsonValue.Obj -> 1 + root.entries.sumOf { nodeCount(it.second) }
+            is JsonValue.Arr -> 1 + root.items.sumOf { nodeCount(it) }
+            else -> 1
+        }
 }
 
 /** Builder DSL so SBOM/config generation does not string-concatenate JSON. */
 class JsonObjBuilder {
     private val entries = mutableListOf<Pair<String, JsonValue>>()
-    fun put(key: String, value: JsonValue): JsonObjBuilder = apply { entries += key to value }
-    fun put(key: String, value: String?): JsonObjBuilder = apply { if (value != null) entries += key to JsonValue.Str(value) }
-    fun put(key: String, value: Int): JsonObjBuilder = apply { entries += key to JsonValue.Num.of(value) }
-    fun put(key: String, value: Long): JsonObjBuilder = apply { entries += key to JsonValue.Num.of(value) }
-    fun put(key: String, value: Double): JsonObjBuilder = apply { entries += key to JsonValue.Num.of(value) }
-    fun put(key: String, value: Boolean): JsonObjBuilder = apply { entries += key to JsonValue.Bool(value) }
-    fun putStrings(key: String, values: List<String>): JsonObjBuilder =
-        apply { entries += key to JsonValue.Arr(values.map { JsonValue.Str(it) }) }
+
+    fun put(
+        key: String,
+        value: JsonValue,
+    ): JsonObjBuilder = apply { entries += key to value }
+
+    fun put(
+        key: String,
+        value: String?,
+    ): JsonObjBuilder = apply { if (value != null) entries += key to JsonValue.Str(value) }
+
+    fun put(
+        key: String,
+        value: Int,
+    ): JsonObjBuilder = apply { entries += key to JsonValue.Num.of(value) }
+
+    fun put(
+        key: String,
+        value: Long,
+    ): JsonObjBuilder = apply { entries += key to JsonValue.Num.of(value) }
+
+    fun put(
+        key: String,
+        value: Double,
+    ): JsonObjBuilder = apply { entries += key to JsonValue.Num.of(value) }
+
+    fun put(
+        key: String,
+        value: Boolean,
+    ): JsonObjBuilder = apply { entries += key to JsonValue.Bool(value) }
+
+    fun putStrings(
+        key: String,
+        values: List<String>,
+    ): JsonObjBuilder = apply { entries += key to JsonValue.Arr(values.map { JsonValue.Str(it) }) }
+
     fun build(): JsonValue.Obj = JsonValue.Obj(entries.toList())
 }
 

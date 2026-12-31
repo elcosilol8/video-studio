@@ -13,16 +13,17 @@ public object Fixtures {
 
     public fun palette(): Palette = Palette.of(background, ink, accent)
 
-    public fun typography(): Typography = Typography(
-        displayFont = "Archivo",
-        bodyFont = "Archivo",
-        monoFont = "JetBrains Mono",
-        displaySizePx = 100,
-        supportSizePx = 40,
-        captionSizePx = 52,
-        displayWeight = 800,
-        bodyWeight = 400,
-    )
+    public fun typography(): Typography =
+        Typography(
+            displayFont = "Archivo",
+            bodyFont = "Archivo",
+            monoFont = "JetBrains Mono",
+            displaySizePx = 100,
+            supportSizePx = 40,
+            captionSizePx = 52,
+            displayWeight = 800,
+            bodyWeight = 400,
+        )
 
     public fun displayText(
         id: String = "title",
@@ -31,44 +32,47 @@ public object Fixtures {
         sizePx: Int = 100,
         fontFamily: String = "Archivo",
         gradient: GradientSpec? = null,
-    ): TextElement = TextElement(
-        id = id,
-        role = TextRole.DISPLAY,
-        text = text,
-        fontFamily = fontFamily,
-        sizePx = sizePx,
-        color = color,
-        gradient = gradient,
-        bold = true,
-        bounds = Rect(80, 640, 920, 240),
-    )
+    ): TextElement =
+        TextElement(
+            id = id,
+            role = TextRole.DISPLAY,
+            text = text,
+            fontFamily = fontFamily,
+            sizePx = sizePx,
+            color = color,
+            gradient = gradient,
+            bold = true,
+            bounds = Rect(80, 640, 920, 240),
+        )
 
     public fun supportText(
         id: String = "support",
         text: String = "Tres minutos alcanzan",
         color: RgbColor = supportInk,
         fontFamily: String = "Archivo",
-    ): TextElement = TextElement(
-        id = id,
-        role = TextRole.SUPPORT,
-        text = text,
-        fontFamily = fontFamily,
-        sizePx = 40,
-        color = color,
-        bounds = Rect(80, 920, 920, 80),
-    )
+    ): TextElement =
+        TextElement(
+            id = id,
+            role = TextRole.SUPPORT,
+            text = text,
+            fontFamily = fontFamily,
+            sizePx = 40,
+            color = color,
+            bounds = Rect(80, 920, 920, 80),
+        )
 
     public fun captions(
         sizePx: Int = 52,
         band: Rect = Rect(80, 1320, 920, 180),
-    ): CaptionSpec = CaptionSpec(
-        sizePx = sizePx,
-        band = band,
-        maxLines = 2,
-        karaoke = true,
-        color = ink,
-        backdropColor = background,
-    )
+    ): CaptionSpec =
+        CaptionSpec(
+            sizePx = sizePx,
+            band = band,
+            maxLines = 2,
+            karaoke = true,
+            color = ink,
+            backdropColor = background,
+        )
 
     public fun scene(
         id: String = "s1",
@@ -76,45 +80,50 @@ public object Fixtures {
         proofBeat: String? = "El contador pasa de cero a tres minutos",
         hookText: String? = "Hacé esto hoy",
         texts: List<TextElement> = listOf(displayText(), supportText()),
-        containers: ContainerNode = ContainerNode(
-            id = "root",
-            kind = ContainerKind.SCENE_ROOT,
-            children = listOf(
-                ContainerNode(
-                    id = "card-1",
-                    kind = ContainerKind.CARD,
-                    textIds = listOf("title", "support"),
-                    titleId = "title",
-                    cornerRadiusPx = 24,
-                ),
+        containers: ContainerNode =
+            ContainerNode(
+                id = "root",
+                kind = ContainerKind.SCENE_ROOT,
+                children =
+                    listOf(
+                        ContainerNode(
+                            id = "card-1",
+                            kind = ContainerKind.CARD,
+                            textIds = listOf("title", "support"),
+                            titleId = "title",
+                            cornerRadiusPx = 24,
+                        ),
+                    ),
             ),
-        ),
-        motion: MotionSpec = MotionSpec(
-            easings = listOf(
-                EasingUse(EasingKind.EXPONENTIAL_OUT, targetId = "title", declaredInRecipe = true),
+        motion: MotionSpec =
+            MotionSpec(
+                easings =
+                    listOf(
+                        EasingUse(EasingKind.EXPONENTIAL_OUT, targetId = "title", declaredInRecipe = true),
+                    ),
+                authoredMoments = 1,
+                hasReducedMotionVariant = true,
             ),
-            authoredMoments = 1,
-            hasReducedMotionVariant = true,
-        ),
         background: BackgroundSpec = BackgroundSpec(kind = BackgroundKind.SOLID),
         captions: CaptionSpec? = captions(),
         palette: Palette? = null,
         typography: Typography? = null,
         durationMs: Int = 4500,
-    ): Scene = Scene(
-        id = id,
-        durationMs = durationMs,
-        idea = idea,
-        proofBeat = proofBeat,
-        hookText = hookText,
-        palette = palette,
-        typography = typography,
-        texts = texts,
-        containers = containers,
-        motion = motion,
-        background = background,
-        captions = captions,
-    )
+    ): Scene =
+        Scene(
+            id = id,
+            durationMs = durationMs,
+            idea = idea,
+            proofBeat = proofBeat,
+            hookText = hookText,
+            palette = palette,
+            typography = typography,
+            texts = texts,
+            containers = containers,
+            motion = motion,
+            background = background,
+            captions = captions,
+        )
 
     public fun design(
         scenes: List<Scene> = listOf(scene()),
@@ -122,85 +131,92 @@ public object Fixtures {
         typography: Typography = typography(),
         waivers: List<Waiver> = emptyList(),
         canvas: CanvasSpec = CanvasSpec.VERTICAL_9_16,
-    ): VideoDesign = VideoDesign(
-        id = "hazlo-d01",
-        accountId = "hazlo-ahora",
-        canvas = canvas,
-        palette = palette,
-        typography = typography,
-        scenes = scenes,
-        waivers = waivers,
-    )
+    ): VideoDesign =
+        VideoDesign(
+            id = "hazlo-d01",
+            accountId = "hazlo-ahora",
+            canvas = canvas,
+            palette = palette,
+            typography = typography,
+            scenes = scenes,
+            waivers = waivers,
+        )
 
-    public fun context(): AccountContext = parseAccountContext(
-        accountId = "hazlo-ahora",
-        productMarkdown = """
-            # PRODUCT hazlo-ahora
-            account: hazlo-ahora
-            platform: vertical short-form
-            language: es
+    public fun context(): AccountContext =
+        parseAccountContext(
+            accountId = "hazlo-ahora",
+            productMarkdown =
+                """
+                # PRODUCT hazlo-ahora
+                account: hazlo-ahora
+                platform: vertical short-form
+                language: es
 
-            ## Audience
-            Personas que postergan tareas cortas
+                ## Audience
+                Personas que postergan tareas cortas
 
-            ## Job
-            Convertir intención en una micro-acción hoy
+                ## Job
+                Convertir intención en una micro-acción hoy
 
-            ## Constraints
-            - Sin cara en cámara
-            - Un solo acento por escena
+                ## Constraints
+                - Sin cara en cámara
+                - Un solo acento por escena
 
-            ## Tone
-            directo, cálido, sin culpa
-        """.trimIndent(),
-        designMarkdown = """
-            # DESIGN hazlo-ahora
+                ## Tone
+                directo, cálido, sin culpa
+                """.trimIndent(),
+            designMarkdown =
+                """
+                # DESIGN hazlo-ahora
 
-            ## Palette
-            - background: #0A1128
-            - ink: #FFFFFF
-            - accent: #FFC300
+                ## Palette
+                - background: #0A1128
+                - ink: #FFFFFF
+                - accent: #FFC300
 
-            ## Typography
-            - display: Archivo
-            - body: Archivo
-            - mono: JetBrains Mono
+                ## Typography
+                - display: Archivo
+                - body: Archivo
+                - mono: JetBrains Mono
 
-            ## Bans
-            - gradient-text
-            - nested-cards
-            - kicker
+                ## Bans
+                - gradient-text
+                - nested-cards
+                - kicker
 
-            ## Tone
-            Noche neón, un acento cálido
-        """.trimIndent(),
-    )
+                ## Tone
+                Noche neón, un acento cálido
+                """.trimIndent(),
+        )
 
     /** Clean measurements matching the clean design: hook up, contrast high. */
     public fun measurements(): FrameMeasurements {
-        val snapshots = listOf(
-            FrameSnapshot(
-                timeMs = 0,
-                sceneId = "s1",
-                meanLuma = 0.08,
-                textRegions = listOf(
-                    TextRegionSample("title", "s1", ink, background, sizePx = 100, bold = true),
-                    TextRegionSample("support", "s1", supportInk, background, sizePx = 40),
+        val snapshots =
+            listOf(
+                FrameSnapshot(
+                    timeMs = 0,
+                    sceneId = "s1",
+                    meanLuma = 0.08,
+                    textRegions =
+                        listOf(
+                            TextRegionSample("title", "s1", ink, background, sizePx = 100, bold = true),
+                            TextRegionSample("support", "s1", supportInk, background, sizePx = 40),
+                        ),
+                    hookVisible = true,
+                    hookAlpha = 1.0,
+                    hookContrast = ink.contrastRatio(background),
+                    captionBand = Rect(80, 1320, 920, 180),
+                    captionSizePx = 52,
+                    backgroundGridScore = 0.05,
                 ),
-                hookVisible = true,
-                hookAlpha = 1.0,
-                hookContrast = ink.contrastRatio(background),
-                captionBand = Rect(80, 1320, 920, 180),
-                captionSizePx = 52,
-                backgroundGridScore = 0.05,
-            ),
-            FrameSnapshot(timeMs = 1500, sceneId = "s1", meanLuma = 0.22),
-            FrameSnapshot(timeMs = 3000, sceneId = "s1", meanLuma = 0.31),
-            FrameSnapshot(timeMs = 4400, sceneId = "s1", meanLuma = 0.18),
-        )
-        val luma = (0..44).map { step ->
-            LumaPoint(timeMs = step * 100, meanLuma = 0.10 + 0.004 * step)
-        }
+                FrameSnapshot(timeMs = 1500, sceneId = "s1", meanLuma = 0.22),
+                FrameSnapshot(timeMs = 3000, sceneId = "s1", meanLuma = 0.31),
+                FrameSnapshot(timeMs = 4400, sceneId = "s1", meanLuma = 0.18),
+            )
+        val luma =
+            (0..44).map { step ->
+                LumaPoint(timeMs = step * 100, meanLuma = 0.10 + 0.004 * step)
+            }
         return FrameMeasurements(snapshots = snapshots, lumaSeries = luma)
     }
 

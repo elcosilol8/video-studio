@@ -35,9 +35,10 @@ class JsonParserTest {
     }
 
     @Test fun errorCarriesLineAndColumn() {
-        val error = assertThrows(LottieParseException::class.java) {
-            JsonParser.parse("{\n  \"a\": }")
-        }
+        val error =
+            assertThrows(LottieParseException::class.java) {
+                JsonParser.parse("{\n  \"a\": }")
+            }
         assertTrue(error.message!!.contains("line 2"))
     }
 
@@ -74,41 +75,46 @@ class AnimatedPropertyTest {
     }
 
     @Test fun keyframedInterpolation() {
-        val property = AnimatedProperty.Keyframed(
-            listOf(
-                Keyframe(0.0, listOf(0.0, 100.0)),
-                Keyframe(10.0, listOf(50.0, 0.0)),
-            ),
-        )
+        val property =
+            AnimatedProperty.Keyframed(
+                listOf(
+                    Keyframe(0.0, listOf(0.0, 100.0)),
+                    Keyframe(10.0, listOf(50.0, 0.0)),
+                ),
+            )
         assertEquals(listOf(25.0, 50.0), property.valueAt(5.0))
         assertEquals(listOf(0.0, 100.0), property.valueAt(-5.0))
         assertEquals(listOf(50.0, 0.0), property.valueAt(99.0))
     }
 
     @Test fun holdKeyframeFreezes() {
-        val property = AnimatedProperty.Keyframed(
-            listOf(
-                Keyframe(0.0, listOf(10.0), hold = true),
-                Keyframe(10.0, listOf(20.0)),
-            ),
-        )
+        val property =
+            AnimatedProperty.Keyframed(
+                listOf(
+                    Keyframe(0.0, listOf(10.0), hold = true),
+                    Keyframe(10.0, listOf(20.0)),
+                ),
+            )
         assertEquals(10.0, property.scalarAt(9.9), 1e-9)
         assertEquals(20.0, property.scalarAt(10.0), 1e-9)
     }
 
     @Test fun spatialTangentsCurveThePath() {
-        val property = AnimatedProperty.Keyframed(
-            listOf(
-                Keyframe(
-                    0.0, listOf(0.0, 0.0),
-                    spatialOut = listOf(0.0, 100.0),
+        val property =
+            AnimatedProperty.Keyframed(
+                listOf(
+                    Keyframe(
+                        0.0,
+                        listOf(0.0, 0.0),
+                        spatialOut = listOf(0.0, 100.0),
+                    ),
+                    Keyframe(
+                        10.0,
+                        listOf(100.0, 0.0),
+                        spatialIn = listOf(0.0, 100.0),
+                    ),
                 ),
-                Keyframe(
-                    10.0, listOf(100.0, 0.0),
-                    spatialIn = listOf(0.0, 100.0),
-                ),
-            ),
-        )
+            )
         val midpoint = property.valueAt(5.0)
         assertEquals(50.0, midpoint[0], 1e-6)
         assertTrue(midpoint[1] > 60.0, "curve should bow upward, got ${midpoint[1]}")
@@ -124,42 +130,43 @@ class AnimatedPropertyTest {
 }
 
 class LottieParserTest {
-    private val sample = """
-    {
-      "v": "5.7.0", "fr": 30, "ip": 0, "op": 60, "w": 400, "h": 400,
-      "nm": "sample",
-      "assets": [],
-      "layers": [
+    private val sample =
+        """
         {
-          "ddd": 0, "ind": 1, "ty": 4, "nm": "box", "sr": 1,
-          "ks": {
-            "o": {"a": 0, "k": 100},
-            "r": {"a": 1, "k": [
-              {"t": 0, "s": [0], "o": {"x": [0.42], "y": [0]}},
-              {"t": 60, "s": [360], "i": {"x": [0.58], "y": [1]}}
-            ]},
-            "p": {"a": 0, "k": [200, 200, 0]},
-            "a": {"a": 0, "k": [0, 0, 0]},
-            "s": {"a": 0, "k": [100, 100, 100]}
-          },
-          "ao": 0,
-          "shapes": [
-            {"ty": "gr", "nm": "group", "it": [
-              {"ty": "rc", "s": {"a": 0, "k": [100, 80]},
-               "p": {"a": 0, "k": [0, 0]}, "r": {"a": 0, "k": 8}},
-              {"ty": "fl", "c": {"a": 0, "k": [1, 0.25, 0, 1]},
-               "o": {"a": 0, "k": 100}},
-              {"ty": "tr", "p": {"a": 0, "k": [0, 0]},
-               "a": {"a": 0, "k": [0, 0]}, "s": {"a": 0, "k": [100, 100]},
-               "r": {"a": 0, "k": 0}, "o": {"a": 0, "k": 100}}
-            ]}
+          "v": "5.7.0", "fr": 30, "ip": 0, "op": 60, "w": 400, "h": 400,
+          "nm": "sample",
+          "assets": [],
+          "layers": [
+            {
+              "ddd": 0, "ind": 1, "ty": 4, "nm": "box", "sr": 1,
+              "ks": {
+                "o": {"a": 0, "k": 100},
+                "r": {"a": 1, "k": [
+                  {"t": 0, "s": [0], "o": {"x": [0.42], "y": [0]}},
+                  {"t": 60, "s": [360], "i": {"x": [0.58], "y": [1]}}
+                ]},
+                "p": {"a": 0, "k": [200, 200, 0]},
+                "a": {"a": 0, "k": [0, 0, 0]},
+                "s": {"a": 0, "k": [100, 100, 100]}
+              },
+              "ao": 0,
+              "shapes": [
+                {"ty": "gr", "nm": "group", "it": [
+                  {"ty": "rc", "s": {"a": 0, "k": [100, 80]},
+                   "p": {"a": 0, "k": [0, 0]}, "r": {"a": 0, "k": 8}},
+                  {"ty": "fl", "c": {"a": 0, "k": [1, 0.25, 0, 1]},
+                   "o": {"a": 0, "k": 100}},
+                  {"ty": "tr", "p": {"a": 0, "k": [0, 0]},
+                   "a": {"a": 0, "k": [0, 0]}, "s": {"a": 0, "k": [100, 100]},
+                   "r": {"a": 0, "k": 0}, "o": {"a": 0, "k": 100}}
+                ]}
+              ],
+              "ip": 0, "op": 60, "st": 0, "bm": 0
+            }
           ],
-          "ip": 0, "op": 60, "st": 0, "bm": 0
+          "markers": [{"cm": "intro", "tm": 0, "dr": 30}]
         }
-      ],
-      "markers": [{"cm": "intro", "tm": 0, "dr": 30}]
-    }
-    """.trimIndent()
+        """.trimIndent()
 
     @Test fun parsesComposition() {
         val composition = LottieParser().parse(sample)
@@ -178,41 +185,47 @@ class LottieParserTest {
     }
 
     @Test fun rejectsExpressionsByDefault() {
-        val withExpression = sample.replace(
-            "\"o\": {\"a\": 0, \"k\": 100}",
-            "\"o\": {\"a\": 0, \"k\": 100, \"x\": \"Math.random()*100\"}",
-        )
-        val error = assertThrows(LottieParseException::class.java) {
-            LottieParser().parse(withExpression)
-        }
+        val withExpression =
+            sample.replace(
+                "\"o\": {\"a\": 0, \"k\": 100}",
+                "\"o\": {\"a\": 0, \"k\": 100, \"x\": \"Math.random()*100\"}",
+            )
+        val error =
+            assertThrows(LottieParseException::class.java) {
+                LottieParser().parse(withExpression)
+            }
         assertTrue(error.message!!.contains("expressions are not supported"))
     }
 
     @Test fun tolerantModeDropsExpressionsWithReport() {
-        val withExpression = sample.replaceFirst(
-            "\"o\": {\"a\": 0, \"k\": 100}",
-            "\"o\": {\"a\": 0, \"k\": 100, \"x\": \"wiggle(2,10)\"}",
-        )
-        val result = LottieParser(LottieParseOptions(rejectExpressions = false))
-            .parseWithReport(withExpression)
+        val withExpression =
+            sample.replaceFirst(
+                "\"o\": {\"a\": 0, \"k\": 100}",
+                "\"o\": {\"a\": 0, \"k\": 100, \"x\": \"wiggle(2,10)\"}",
+            )
+        val result =
+            LottieParser(LottieParseOptions(rejectExpressions = false))
+                .parseWithReport(withExpression)
         assertEquals(1, result.droppedExpressions.size)
         assertEquals(1, result.composition.layers.size)
     }
 
     @Test fun findExpressionsPreflight() {
-        val withExpression = sample.replaceFirst(
-            "\"o\": {\"a\": 0, \"k\": 100}",
-            "\"o\": {\"a\": 0, \"k\": 100, \"x\": \"time*10\"}",
-        )
+        val withExpression =
+            sample.replaceFirst(
+                "\"o\": {\"a\": 0, \"k\": 100}",
+                "\"o\": {\"a\": 0, \"k\": 100, \"x\": \"time*10\"}",
+            )
         assertEquals(1, findLottieExpressions(withExpression).size)
         assertEquals(0, findLottieExpressions(sample).size)
     }
 
     @Test fun splitPositionParses() {
-        val split = sample.replace(
-            "\"p\": {\"a\": 0, \"k\": [200, 200, 0]}",
-            "\"p\": {\"s\": true, \"x\": {\"a\": 0, \"k\": 200}, \"y\": {\"a\": 0, \"k\": 150}}",
-        )
+        val split =
+            sample.replace(
+                "\"p\": {\"a\": 0, \"k\": [200, 200, 0]}",
+                "\"p\": {\"s\": true, \"x\": {\"a\": 0, \"k\": 200}, \"y\": {\"a\": 0, \"k\": 150}}",
+            )
         val layer = LottieParser().parse(split).layers[0]
         assertTrue(layer.transform.hasSplitPosition)
         assertEquals(200.0 to 150.0, layer.transform.evaluate(0.0).position)
@@ -275,8 +288,9 @@ class LottieEvaluatorTest {
     }
 
     @Test fun affineInverseRoundTrips() {
-        val matrix = Affine2D.translation(10.0, 20.0) *
-            Affine2D.rotationDegrees(33.0) * Affine2D.scaling(2.0, 0.5)
+        val matrix =
+            Affine2D.translation(10.0, 20.0) *
+                Affine2D.rotationDegrees(33.0) * Affine2D.scaling(2.0, 0.5)
         val inverse = matrix.inverse()!!
         val point = matrix.transformPoint(7.0, -3.0)
         val back = inverse.transformPoint(point.first, point.second)
@@ -299,12 +313,13 @@ class LottieGeometryTest {
     }
 
     @Test fun trimKeepsHalfTheLength() {
-        val line = BezierPath(
-            listOf(0.0 to 0.0, 100.0 to 0.0),
-            listOf(0.0 to 0.0, 0.0 to 0.0),
-            listOf(0.0 to 0.0, 0.0 to 0.0),
-            closed = false,
-        )
+        val line =
+            BezierPath(
+                listOf(0.0 to 0.0, 100.0 to 0.0),
+                listOf(0.0 to 0.0, 0.0 to 0.0),
+                listOf(0.0 to 0.0, 0.0 to 0.0),
+                closed = false,
+            )
         val trimmed = trimPath(line, 0.25, 0.75)
         assertEquals(50.0, pathLength(trimmed), 1.0)
         val start = trimmed.vertices.first()
@@ -325,26 +340,29 @@ class LottieGeometryTest {
     }
 
     @Test fun dashSegmentsSplitLine() {
-        val line = BezierPath(
-            listOf(0.0 to 0.0, 100.0 to 0.0),
-            listOf(0.0 to 0.0, 0.0 to 0.0),
-            listOf(0.0 to 0.0, 0.0 to 0.0),
-            closed = false,
-        )
+        val line =
+            BezierPath(
+                listOf(0.0 to 0.0, 100.0 to 0.0),
+                listOf(0.0 to 0.0, 0.0 to 0.0),
+                listOf(0.0 to 0.0, 0.0 to 0.0),
+                closed = false,
+            )
         val segments = dashSegments(line, listOf(10.0, 10.0))
         assertEquals(5, segments.size)
     }
 
     @Test fun gradientInterpolatesStops() {
-        val gradient = LottieGradient(
-            type = 1,
-            stops = listOf(
-                GradientStop(0.0, LottieColor(1.0, 0.0, 0.0)),
-                GradientStop(1.0, LottieColor(0.0, 0.0, 1.0)),
-            ),
-            startPoint = AnimatedProperty.static(0.0, 0.0),
-            endPoint = AnimatedProperty.static(100.0, 0.0),
-        )
+        val gradient =
+            LottieGradient(
+                type = 1,
+                stops =
+                    listOf(
+                        GradientStop(0.0, LottieColor(1.0, 0.0, 0.0)),
+                        GradientStop(1.0, LottieColor(0.0, 0.0, 1.0)),
+                    ),
+                startPoint = AnimatedProperty.static(0.0, 0.0),
+                endPoint = AnimatedProperty.static(100.0, 0.0),
+            )
         val middle = gradient.colorAt(0.5)
         assertEquals(0.5, middle.r, 1e-9)
         assertEquals(0.5, middle.b, 1e-9)

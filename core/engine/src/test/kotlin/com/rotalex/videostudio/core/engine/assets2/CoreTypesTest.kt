@@ -10,7 +10,6 @@ import org.junit.jupiter.api.assertThrows
 import kotlin.math.abs
 
 class CoreTypesTest {
-
     @Test
     fun `asset id validation`() {
         assertTrue(AssetId.isValid("asset-1"))
@@ -245,7 +244,7 @@ class CoreTypesTest {
         assertNull(normalizeTag("x".repeat(60)))
         assertEquals(
             setOf("drone", "playa"),
-            normalizeTags(listOf("Drone", "playa", "DRONE", ""))
+            normalizeTags(listOf("Drone", "playa", "DRONE", "")),
         )
     }
 

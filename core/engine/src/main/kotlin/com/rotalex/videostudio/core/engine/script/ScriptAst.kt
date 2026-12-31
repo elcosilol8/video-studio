@@ -11,11 +11,19 @@ package com.rotalex.videostudio.core.engine.script
 
 /** Binary operators, in the language's precedence order (loosest first in the parser). */
 public enum class BinaryOp {
-    OR, AND,
-    EQ, NEQ,
-    LT, LTE, GT, GTE,
-    ADD, SUB,
-    MUL, DIV, MOD,
+    OR,
+    AND,
+    EQ,
+    NEQ,
+    LT,
+    LTE,
+    GT,
+    GTE,
+    ADD,
+    SUB,
+    MUL,
+    DIV,
+    MOD,
 }
 
 /** Unary prefix operators. */
@@ -29,22 +37,39 @@ public sealed interface Expr {
     public val pos: SourcePos
 
     /** Numeric literal. */
-    public data class NumLit(public val value: Double, override val pos: SourcePos) : Expr
+    public data class NumLit(
+        public val value: Double,
+        override val pos: SourcePos,
+    ) : Expr
 
     /** String literal (already unescaped). */
-    public data class StrLit(public val value: String, override val pos: SourcePos) : Expr
+    public data class StrLit(
+        public val value: String,
+        override val pos: SourcePos,
+    ) : Expr
 
     /** Boolean literal. */
-    public data class BoolLit(public val value: Boolean, override val pos: SourcePos) : Expr
+    public data class BoolLit(
+        public val value: Boolean,
+        override val pos: SourcePos,
+    ) : Expr
 
     /** Null literal. */
-    public data class NullLit(override val pos: SourcePos) : Expr
+    public data class NullLit(
+        override val pos: SourcePos,
+    ) : Expr
 
     /** Variable reference. */
-    public data class Ident(public val name: String, override val pos: SourcePos) : Expr
+    public data class Ident(
+        public val name: String,
+        override val pos: SourcePos,
+    ) : Expr
 
     /** Array literal `[a, b, c]`. */
-    public data class ArrayLit(public val items: List<Expr>, override val pos: SourcePos) : Expr
+    public data class ArrayLit(
+        public val items: List<Expr>,
+        override val pos: SourcePos,
+    ) : Expr
 
     /** Object literal `{key: value, ...}` with identifier or string keys. */
     public data class ObjectLit(
@@ -132,7 +157,10 @@ public sealed interface Stmt {
     public val pos: SourcePos
 
     /** Block `{ ... }` introducing a lexical scope. */
-    public data class Block(public val statements: List<Stmt>, override val pos: SourcePos) : Stmt
+    public data class Block(
+        public val statements: List<Stmt>,
+        override val pos: SourcePos,
+    ) : Stmt
 
     /** `let`/`const` declaration with optional initializer (const requires one). */
     public data class Declare(
@@ -143,7 +171,10 @@ public sealed interface Stmt {
     ) : Stmt
 
     /** Expression evaluated for its side effects. */
-    public data class ExprStmt(public val expr: Expr, override val pos: SourcePos) : Stmt
+    public data class ExprStmt(
+        public val expr: Expr,
+        override val pos: SourcePos,
+    ) : Stmt
 
     /** `if (cond) ... else ...`. */
     public data class If(
@@ -178,16 +209,25 @@ public sealed interface Stmt {
     ) : Stmt
 
     /** `return expr;` (expr optional). */
-    public data class Return(public val value: Expr?, override val pos: SourcePos) : Stmt
+    public data class Return(
+        public val value: Expr?,
+        override val pos: SourcePos,
+    ) : Stmt
 
     /** `break;` */
-    public data class Break(override val pos: SourcePos) : Stmt
+    public data class Break(
+        override val pos: SourcePos,
+    ) : Stmt
 
     /** `continue;` */
-    public data class Continue(override val pos: SourcePos) : Stmt
+    public data class Continue(
+        override val pos: SourcePos,
+    ) : Stmt
 
     /** Empty statement `;`. */
-    public data class Empty(override val pos: SourcePos) : Stmt
+    public data class Empty(
+        override val pos: SourcePos,
+    ) : Stmt
 }
 
 /** A parsed program: top-level statements plus static metadata. */
@@ -200,43 +240,47 @@ public data class ScriptProgram(
     public fun nodeCount(): Int = statements.sumOf { countStmt(it) }
 
     /** Names of top-level function declarations, in order. */
-    public fun topLevelFunctions(): List<String> =
-        statements.filterIsInstance<Stmt.FunctionDecl>().map { it.name }
+    public fun topLevelFunctions(): List<String> = statements.filterIsInstance<Stmt.FunctionDecl>().map { it.name }
 
     /** True when the program declares a `draw` function (the frame entry point). */
     public fun hasDrawFunction(): Boolean = "draw" in topLevelFunctions()
 
-    private fun countStmt(stmt: Stmt): Int = when (stmt) {
-        is Stmt.Block -> 1 + stmt.statements.sumOf { countStmt(it) }
-        is Stmt.Declare -> 1 + (stmt.initializer?.let { countExpr(it) } ?: 0)
-        is Stmt.ExprStmt -> 1 + countExpr(stmt.expr)
-        is Stmt.If -> 1 + countExpr(stmt.condition) + countStmt(stmt.thenBranch) +
-            (stmt.elseBranch?.let { countStmt(it) } ?: 0)
-        is Stmt.For -> 1 + (stmt.init?.let { countStmt(it) } ?: 0) +
-            (stmt.condition?.let { countExpr(it) } ?: 0) +
-            (stmt.step?.let { countExpr(it) } ?: 0) + countStmt(stmt.body)
-        is Stmt.While -> 1 + countExpr(stmt.condition) + countStmt(stmt.body)
-        is Stmt.FunctionDecl -> 1 + stmt.body.sumOf { countStmt(it) }
-        is Stmt.Return -> 1 + (stmt.value?.let { countExpr(it) } ?: 0)
-        is Stmt.Break, is Stmt.Continue, is Stmt.Empty -> 1
-    }
+    private fun countStmt(stmt: Stmt): Int =
+        when (stmt) {
+            is Stmt.Block -> 1 + stmt.statements.sumOf { countStmt(it) }
+            is Stmt.Declare -> 1 + (stmt.initializer?.let { countExpr(it) } ?: 0)
+            is Stmt.ExprStmt -> 1 + countExpr(stmt.expr)
+            is Stmt.If ->
+                1 + countExpr(stmt.condition) + countStmt(stmt.thenBranch) +
+                    (stmt.elseBranch?.let { countStmt(it) } ?: 0)
+            is Stmt.For ->
+                1 + (stmt.init?.let { countStmt(it) } ?: 0) +
+                    (stmt.condition?.let { countExpr(it) } ?: 0) +
+                    (stmt.step?.let { countExpr(it) } ?: 0) + countStmt(stmt.body)
+            is Stmt.While -> 1 + countExpr(stmt.condition) + countStmt(stmt.body)
+            is Stmt.FunctionDecl -> 1 + stmt.body.sumOf { countStmt(it) }
+            is Stmt.Return -> 1 + (stmt.value?.let { countExpr(it) } ?: 0)
+            is Stmt.Break, is Stmt.Continue, is Stmt.Empty -> 1
+        }
 
-    private fun countExpr(expr: Expr): Int = when (expr) {
-        is Expr.NumLit, is Expr.StrLit, is Expr.BoolLit, is Expr.NullLit, is Expr.Ident -> 1
-        is Expr.ArrayLit -> 1 + expr.items.sumOf { countExpr(it) }
-        is Expr.ObjectLit -> 1 + expr.entries.sumOf { countExpr(it.second) }
-        is Expr.Binary -> 1 + countExpr(expr.left) + countExpr(expr.right)
-        is Expr.Unary -> 1 + countExpr(expr.operand)
-        is Expr.Conditional -> 1 + countExpr(expr.condition) +
-            countExpr(expr.thenExpr) + countExpr(expr.elseExpr)
-        is Expr.Assign -> 1 + countExpr(expr.target) + countExpr(expr.value)
-        is Expr.CompoundAssign -> 1 + countExpr(expr.target) + countExpr(expr.value)
-        is Expr.IncDec -> 1 + countExpr(expr.target)
-        is Expr.Call -> 1 + countExpr(expr.callee) + expr.args.sumOf { countExpr(it) }
-        is Expr.Member -> 1 + countExpr(expr.target)
-        is Expr.Index -> 1 + countExpr(expr.target) + countExpr(expr.index)
-        is Expr.FunctionExpr -> 1 + expr.body.sumOf { countStmt(it) }
-    }
+    private fun countExpr(expr: Expr): Int =
+        when (expr) {
+            is Expr.NumLit, is Expr.StrLit, is Expr.BoolLit, is Expr.NullLit, is Expr.Ident -> 1
+            is Expr.ArrayLit -> 1 + expr.items.sumOf { countExpr(it) }
+            is Expr.ObjectLit -> 1 + expr.entries.sumOf { countExpr(it.second) }
+            is Expr.Binary -> 1 + countExpr(expr.left) + countExpr(expr.right)
+            is Expr.Unary -> 1 + countExpr(expr.operand)
+            is Expr.Conditional ->
+                1 + countExpr(expr.condition) +
+                    countExpr(expr.thenExpr) + countExpr(expr.elseExpr)
+            is Expr.Assign -> 1 + countExpr(expr.target) + countExpr(expr.value)
+            is Expr.CompoundAssign -> 1 + countExpr(expr.target) + countExpr(expr.value)
+            is Expr.IncDec -> 1 + countExpr(expr.target)
+            is Expr.Call -> 1 + countExpr(expr.callee) + expr.args.sumOf { countExpr(it) }
+            is Expr.Member -> 1 + countExpr(expr.target)
+            is Expr.Index -> 1 + countExpr(expr.target) + countExpr(expr.index)
+            is Expr.FunctionExpr -> 1 + expr.body.sumOf { countStmt(it) }
+        }
 }
 
 /**
@@ -247,12 +291,27 @@ public data class ScriptProgram(
  */
 public object ScriptStaticCheck {
     /** Globals that must never be reachable from a script. */
-    public val FORBIDDEN_GLOBALS: Set<String> = setOf(
-        "eval", "Function", "require", "process", "globalThis", "window",
-        "document", "fetch", "XMLHttpRequest", "setTimeout", "setInterval",
-        "Date", "Promise", "Reflect", "Proxy", "constructor", "prototype",
-        "__proto__",
-    )
+    public val FORBIDDEN_GLOBALS: Set<String> =
+        setOf(
+            "eval",
+            "Function",
+            "require",
+            "process",
+            "globalThis",
+            "window",
+            "document",
+            "fetch",
+            "XMLHttpRequest",
+            "setTimeout",
+            "setInterval",
+            "Date",
+            "Promise",
+            "Reflect",
+            "Proxy",
+            "constructor",
+            "prototype",
+            "__proto__",
+        )
 
     /** Runs all static checks over [program]. */
     public fun check(program: ScriptProgram): List<String> {
@@ -327,7 +386,10 @@ public object ScriptStaticCheck {
         }
     }
 
-    private fun checkExpr(expr: Expr, problems: MutableList<String>) {
+    private fun checkExpr(
+        expr: Expr,
+        problems: MutableList<String>,
+    ) {
         when (expr) {
             is Expr.Ident -> {
                 if (expr.name in FORBIDDEN_GLOBALS) {
@@ -389,14 +451,21 @@ public object ScriptStaticCheck {
         }
     }
 
-    private fun checkTarget(target: Expr, problems: MutableList<String>) {
+    private fun checkTarget(
+        target: Expr,
+        problems: MutableList<String>,
+    ) {
         when (target) {
             is Expr.Ident, is Expr.Member, is Expr.Index -> checkExpr(target, problems)
             else -> problems.add("${target.pos}: invalid assignment target")
         }
     }
 
-    private fun checkName(name: String, pos: SourcePos, problems: MutableList<String>) {
+    private fun checkName(
+        name: String,
+        pos: SourcePos,
+        problems: MutableList<String>,
+    ) {
         if (name in ScriptLexer.RESERVED) {
             problems.add("$pos: reserved word '$name' cannot be declared")
         }
@@ -405,7 +474,11 @@ public object ScriptStaticCheck {
         }
     }
 
-    private fun checkParams(params: List<String>, pos: SourcePos, problems: MutableList<String>) {
+    private fun checkParams(
+        params: List<String>,
+        pos: SourcePos,
+        problems: MutableList<String>,
+    ) {
         val seen = HashSet<String>()
         for (param in params) {
             checkName(param, pos, problems)

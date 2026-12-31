@@ -6,22 +6,24 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class BatchAdaptersTest {
-
     @Test fun batchParseAndPlan() {
-        val nodes = BatchParser.parse("""
-            # plan de la semana
-            set account = hazlo-ahora
-            each day in 1..3
-              video create dia-${'$'}day --project reels
-              render enqueue dia-${'$'}day
-            end
-            if ${'$'}account == hazlo-ahora
-              echo listo
-            else
-              echo otro
-            end
-            retry 3 render tick --frames 600
-        """.trimIndent())
+        val nodes =
+            BatchParser.parse(
+                """
+                # plan de la semana
+                set account = hazlo-ahora
+                each day in 1..3
+                  video create dia-${'$'}day --project reels
+                  render enqueue dia-${'$'}day
+                end
+                if ${'$'}account == hazlo-ahora
+                  echo listo
+                else
+                  echo otro
+                end
+                retry 3 render tick --frames 600
+                """.trimIndent(),
+            )
         assertEquals(4, nodes.size)
         assertEquals(7, BatchParser.countCommands(nodes)) // 3*2 + retry
         val plan = BatchParser.plan(nodes)
@@ -31,15 +33,18 @@ class BatchAdaptersTest {
 
     @Test fun batchParseErrors() {
         for (bad in listOf(
-            "each day in 1..3\n  echo x",           // unclosed
-            "end",                                   // stray end
-            "set = value",                           // bad set
-            "retry 99 render tick",                  // attempts out of range
-            "if\n  echo x\nend",                     // empty condition
+            "each day in 1..3\n  echo x", // unclosed
+            "end", // stray end
+            "set = value", // bad set
+            "retry 99 render tick", // attempts out of range
+            "if\n  echo x\nend", // empty condition
         )) {
             var threw = false
-            try { BatchParser.parse(bad) }
-            catch (e: BatchParseException) { threw = true }
+            try {
+                BatchParser.parse(bad)
+            } catch (e: BatchParseException) {
+                threw = true
+            }
             assertTrue(threw, "expected parse error for: $bad")
         }
     }
@@ -47,10 +52,18 @@ class BatchAdaptersTest {
     @Test fun batchExecutionWithDispatcher() {
         val factory = InMemoryFactory(seed = 3)
         val dispatcher = Dispatcher(factory, confirmer = { true })
-        dispatcher.execute(listOf("account", "create", "hazlo",
-            "--plan", "creator"))
+        dispatcher.execute(
+            listOf(
+                "account",
+                "create",
+                "hazlo",
+                "--plan",
+                "creator",
+            ),
+        )
         dispatcher.execute(listOf("project", "create", "reels", "-a", "hazlo"))
-        val script = """
+        val script =
+            """
             set preset = story-arc
             each day in 1,2,3
               video create dia-${'$'}day --project reels --preset ${'$'}preset
@@ -60,10 +73,13 @@ class BatchAdaptersTest {
             else
               echo mal
             end
-        """.trimIndent()
-        val result = Dispatcher(factory, confirmer = { true },
-            readFile = { path -> if (path == "plan.vsbatch") script else null })
-            .execute(listOf("batch", "run", "plan.vsbatch", "--format", "json"))
+            """.trimIndent()
+        val result =
+            Dispatcher(
+                factory,
+                confirmer = { true },
+                readFile = { path -> if (path == "plan.vsbatch") script else null },
+            ).execute(listOf("batch", "run", "plan.vsbatch", "--format", "json"))
         assertEquals(0, result.exitCode, result.stdout + result.stderr)
         assertEquals(3, factory.listVideos().valueOrNull()!!.size)
         val data = (Json.parse(result.stdout) as JsonValue.Obj).obj("data")!!
@@ -74,11 +90,15 @@ class BatchAdaptersTest {
     @Test fun batchStopsOnErrorAndResumesFromCheckpoint() {
         val calls = mutableListOf<String>()
         var failSecond = true
-        val runner = BatchRunner(runCommand = { argv ->
-            calls.add(argv.joinToString(" "))
-            if (failSecond && argv.firstOrNull() == "second") 1 to "boom"
-            else 0 to "ok"
-        })
+        val runner =
+            BatchRunner(runCommand = { argv ->
+                calls.add(argv.joinToString(" "))
+                if (failSecond && argv.firstOrNull() == "second") {
+                    1 to "boom"
+                } else {
+                    0 to "ok"
+                }
+            })
         val nodes = BatchParser.parse("first a\nsecond b\nthird c")
         val report = runner.run(nodes)
         assertEquals(1, report.failed)
@@ -87,11 +107,18 @@ class BatchAdaptersTest {
 
         // Resume: completed steps are skipped via the checkpoint.
         failSecond = false
-        val checkpoint = BatchRunner.checkpointToJson(
-            setOf("1:first a"))
-        val resumed = BatchRunner(
-            runCommand = { argv -> calls.add(argv.joinToString(" ")); 0 to "ok" },
-            completedKeys = BatchRunner.checkpointFromJson(checkpoint))
+        val checkpoint =
+            BatchRunner.checkpointToJson(
+                setOf("1:first a"),
+            )
+        val resumed =
+            BatchRunner(
+                runCommand = { argv ->
+                    calls.add(argv.joinToString(" "))
+                    0 to "ok"
+                },
+                completedKeys = BatchRunner.checkpointFromJson(checkpoint),
+            )
         val second = resumed.run(nodes)
         assertEquals(1, second.skipped)
         assertEquals(2, second.succeeded)
@@ -100,20 +127,26 @@ class BatchAdaptersTest {
 
     @Test fun batchRetryAndContinueOnError() {
         var attempts = 0
-        val runner = BatchRunner(runCommand = {
-            attempts++
-            if (attempts < 3) 1 to "flaky" else 0 to "ok"
-        })
+        val runner =
+            BatchRunner(runCommand = {
+                attempts++
+                if (attempts < 3) 1 to "flaky" else 0 to "ok"
+            })
         val report = runner.run(BatchParser.parse("retry 3 flaky cmd"))
         assertEquals(0, report.failed)
         assertEquals(3, report.steps[0].attempts)
 
-        val continuing = BatchRunner(
-            runCommand = { argv ->
-                if (argv.firstOrNull() == "bad") 1 to "no" else 0 to "ok" },
-            continueOnError = true)
-        val continued = continuing.run(
-            BatchParser.parse("bad one\ngood two\nbad three"))
+        val continuing =
+            BatchRunner(
+                runCommand = { argv ->
+                    if (argv.firstOrNull() == "bad") 1 to "no" else 0 to "ok"
+                },
+                continueOnError = true,
+            )
+        val continued =
+            continuing.run(
+                BatchParser.parse("bad one\ngood two\nbad three"),
+            )
         assertEquals(2, continued.failed)
         assertEquals(1, continued.succeeded)
         assertFalse(continued.stoppedEarly)
@@ -139,8 +172,12 @@ class BatchAdaptersTest {
         assertTrue(help.contains("account"))
         assertTrue(help.lines().all { TextUtil.displayWidth(it) <= 82 }, help)
         val leaf = root.find(listOf("render", "enqueue"))!!
-        val leafHelp = HelpRenderer.render(
-            listOf("vs", "render", "enqueue"), leaf, width = 72)
+        val leafHelp =
+            HelpRenderer.render(
+                listOf("vs", "render", "enqueue"),
+                leaf,
+                width = 72,
+            )
         assertTrue(leafHelp.contains("--priority"))
         assertTrue(leafHelp.contains("urgent"))
         assertTrue(leafHelp.contains("Examples:"))
@@ -153,8 +190,12 @@ class BatchAdaptersTest {
         assertTrue(markdown.contains("## `vs account`"))
         assertTrue(markdown.contains("### `vs render enqueue`"))
         assertTrue(markdown.contains("| `--priority` |"))
-        val man = HelpRenderer.manPage(listOf("vs", "render", "enqueue"),
-            root.find(listOf("render", "enqueue"))!!, FactoryCommands.VERSION)
+        val man =
+            HelpRenderer.manPage(
+                listOf("vs", "render", "enqueue"),
+                root.find(listOf("render", "enqueue"))!!,
+                FactoryCommands.VERSION,
+            )
         assertTrue(man.contains(".TH VS-RENDER-ENQUEUE 1"))
         assertTrue(man.contains(".SH EXIT STATUS"))
         assertTrue(man.contains("130"))
@@ -177,51 +218,111 @@ class BatchAdaptersTest {
 
     @Test fun dynamicCompletion() {
         val root = FactoryCommands.root()
-        val engine = CompletionEngine(root) { name ->
-            if (name == "project") listOf(
-                CompletionCandidate("reels", "Reels", "project"),
-                CompletionCandidate("lab", "Lab", "project"))
-            else emptyList()
-        }
-        assertTrue(engine.complete(listOf("pro"))
-            .any { it.value == "project" })
-        assertTrue(engine.complete(listOf("project", ""))
-            .any { it.value == "create" })
-        assertTrue(engine.complete(listOf("project", "list", "--"))
-            .any { it.value == "--account" })
-        assertTrue(engine.complete(listOf("video", "create", "dia-1",
-            "--project", "re")).any { it.value == "reels" })
-        assertTrue(engine.complete(listOf("account", "create", "x",
-            "--plan", "")).any { it.value == "creator" })
-        assertTrue(engine.complete(listOf("video", "create", "dia-1",
-            "--resolution=")).any { it.value == "--resolution=1080x1920" })
+        val engine =
+            CompletionEngine(root) { name ->
+                if (name == "project") {
+                    listOf(
+                        CompletionCandidate("reels", "Reels", "project"),
+                        CompletionCandidate("lab", "Lab", "project"),
+                    )
+                } else {
+                    emptyList()
+                }
+            }
+        assertTrue(
+            engine
+                .complete(listOf("pro"))
+                .any { it.value == "project" },
+        )
+        assertTrue(
+            engine
+                .complete(listOf("project", ""))
+                .any { it.value == "create" },
+        )
+        assertTrue(
+            engine
+                .complete(listOf("project", "list", "--"))
+                .any { it.value == "--account" },
+        )
+        assertTrue(
+            engine
+                .complete(
+                    listOf(
+                        "video",
+                        "create",
+                        "dia-1",
+                        "--project",
+                        "re",
+                    ),
+                ).any { it.value == "reels" },
+        )
+        assertTrue(
+            engine
+                .complete(
+                    listOf(
+                        "account",
+                        "create",
+                        "x",
+                        "--plan",
+                        "",
+                    ),
+                ).any { it.value == "creator" },
+        )
+        assertTrue(
+            engine
+                .complete(
+                    listOf(
+                        "video",
+                        "create",
+                        "dia-1",
+                        "--resolution=",
+                    ),
+                ).any { it.value == "--resolution=1080x1920" },
+        )
         // Already-used non-multiple options disappear.
-        val afterAccount = engine.complete(
-            listOf("project", "list", "--account", "hazlo", "--"))
+        val afterAccount =
+            engine.complete(
+                listOf("project", "list", "--account", "hazlo", "--"),
+            )
         assertFalse(afterAccount.any { it.value == "--account" })
     }
 
     @Test fun capabilityProbe() {
-        val tty = CapabilityProbe.probe(
-            mapOf("TERM" to "xterm-256color", "LANG" to "es_AR.UTF-8",
-                "COLUMNS" to "132"), isTty = true)
+        val tty =
+            CapabilityProbe.probe(
+                mapOf(
+                    "TERM" to "xterm-256color",
+                    "LANG" to "es_AR.UTF-8",
+                    "COLUMNS" to "132",
+                ),
+                isTty = true,
+            )
         assertEquals(256, tty.colorDepth)
         assertTrue(tty.unicode)
         assertEquals(132, tty.width)
         assertTrue(tty.shouldColor(ColorMode.AUTO))
-        val noColor = CapabilityProbe.probe(
-            mapOf("TERM" to "xterm-256color", "NO_COLOR" to "1"), isTty = true)
+        val noColor =
+            CapabilityProbe.probe(
+                mapOf("TERM" to "xterm-256color", "NO_COLOR" to "1"),
+                isTty = true,
+            )
         assertEquals(0, noColor.colorDepth)
         assertFalse(noColor.shouldColor(ColorMode.AUTO))
         assertTrue(noColor.shouldColor(ColorMode.ALWAYS))
-        val ci = CapabilityProbe.probe(
-            mapOf("TERM" to "xterm-256color", "CI" to "true"), isTty = true)
+        val ci =
+            CapabilityProbe.probe(
+                mapOf("TERM" to "xterm-256color", "CI" to "true"),
+                isTty = true,
+            )
         assertTrue(ci.isCi)
         assertFalse(ci.shouldColor(ColorMode.AUTO))
         val dumb = CapabilityProbe.probe(mapOf("TERM" to "dumb"), isTty = true)
         assertEquals(0, dumb.colorDepth)
-        val trueColor = CapabilityProbe.probe(
-            mapOf("COLORTERM" to "truecolor"), isTty = true)
+        val trueColor =
+            CapabilityProbe.probe(
+                mapOf("COLORTERM" to "truecolor"),
+                isTty = true,
+            )
         assertEquals(16777216, trueColor.colorDepth)
     }
 
@@ -235,8 +336,11 @@ class BatchAdaptersTest {
         val priority = enqueue.options.first { "--priority" in it.names }
         assertTrue(priority.type.startsWith("choice("))
         val fake = FakeTerminalAdapter()
-        val table = Table(listOf(TableColumn("a")),
-            listOf(listOf("1")))
+        val table =
+            Table(
+                listOf(TableColumn("a")),
+                listOf(listOf("1")),
+            )
         fake.renderTable(table, TableStyle.PLAIN, false, 40)
         fake.renderProgress(0.5, "render", 40)
         assertEquals(2, fake.calls.size)
@@ -252,43 +356,65 @@ class BatchAdaptersTest {
         assertTrue(LibraryResearch.mordant.recommended)
         assertTrue(LibraryResearch.kotter.recommended)
         assertFalse(LibraryResearch.kotlinxCli.recommended)
-        assertTrue(LibraryResearch.kotlinxCli.weaknesses
-            .any { it.contains("obsolete") })
+        assertTrue(
+            LibraryResearch.kotlinxCli.weaknesses
+                .any { it.contains("obsolete") },
+        )
         assertTrue(LibraryResearch.all.all { it.license == "Apache-2.0" })
         assertTrue(LibraryResearch.recommendation().contains("Clikt"))
     }
 
     @Test fun doctorFindings() {
         val factory = InMemoryFactory(seed = 2)
-        val ctx = DoctorContext(factory, CliConfig(),
-            CapabilityProbe.probe(emptyMap(), isTty = false),
-            accountRef = null, nowMs = 0)
+        val ctx =
+            DoctorContext(
+                factory,
+                CliConfig(),
+                CapabilityProbe.probe(emptyMap(), isTty = false),
+                accountRef = null,
+                nowMs = 0,
+            )
         val report = DoctorChecks.run(ctx)
         assertTrue(report.findings.any { it.checkId == "account-selected" })
         assertTrue(report.checksRun >= 10)
         assertTrue(report.renderHuman().contains("doctor:"))
 
         factory.seedDemo()
-        val healthy = DoctorChecks.run(DoctorContext(factory,
-            CliConfig(mapOf("publish.require-approval" to "true")),
-            CapabilityProbe.probe(mapOf("TERM" to "xterm-256color",
-                "LANG" to "en_US.UTF-8"), isTty = true),
-            accountRef = "hazlo-ahora", nowMs = 0))
+        val healthy =
+            DoctorChecks.run(
+                DoctorContext(
+                    factory,
+                    CliConfig(mapOf("publish.require-approval" to "true")),
+                    CapabilityProbe.probe(
+                        mapOf(
+                            "TERM" to "xterm-256color",
+                            "LANG" to "en_US.UTF-8",
+                        ),
+                        isTty = true,
+                    ),
+                    accountRef = "hazlo-ahora",
+                    nowMs = 0,
+                ),
+            )
         assertTrue(healthy.healthy, healthy.renderHuman())
     }
 
     @Test fun redaction() {
-        val text = "token=abc123 mail me at jessica@example.com " +
-            "Authorization: Bearer xyz.123 home is /home/jessica"
+        val text =
+            "token=abc123 mail me at jessica@example.com " +
+                "Authorization: Bearer xyz.123 home is /home/jessica"
         val redacted = Redactor.redact(text, home = "/home/jessica")
         assertFalse(redacted.contains("abc123"))
         assertFalse(redacted.contains("jessica@example.com"))
         assertFalse(redacted.contains("/home/jessica"))
         assertTrue(redacted.contains("~"))
-        val json = Redactor.redactJson(jsonObj {
-            "auth" to jsonObj { "token" to "s3cr3t" }
-            "name" to "hazlo"
-        })
+        val json =
+            Redactor.redactJson(
+                jsonObj {
+                    "auth" to jsonObj { "token" to "s3cr3t" }
+                    "name" to "hazlo"
+                },
+            )
         assertFalse(Json.write(json).contains("s3cr3t"))
     }
 
@@ -317,10 +443,16 @@ class BatchAdaptersTest {
 
     @Test fun captionRules() {
         assertTrue(CaptionRules.validate("instagram", "hola #a #b").isEmpty())
-        assertTrue(CaptionRules.validate("threads", "x".repeat(501))
-            .isNotEmpty())
-        assertTrue(CaptionRules.validate("myspace", "hola")
-            .any { it.contains("unknown platform") })
+        assertTrue(
+            CaptionRules
+                .validate("threads", "x".repeat(501))
+                .isNotEmpty(),
+        )
+        assertTrue(
+            CaptionRules
+                .validate("myspace", "hola")
+                .any { it.contains("unknown platform") },
+        )
         val fitted = CaptionRules.fit("x", "palabra ".repeat(60) + "#tag")
         assertTrue(fitted.length <= 280)
         assertTrue(fitted.endsWith("#tag"))

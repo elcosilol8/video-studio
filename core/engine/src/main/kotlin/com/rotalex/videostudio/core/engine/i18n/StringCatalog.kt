@@ -46,8 +46,7 @@ data class CatalogEntry(
     }
 
     /** The locale that actually supplied [resolve], for diagnostics. */
-    fun resolvedLocale(locale: LanguageTag): LanguageTag? =
-        locale.fallbackChain().firstOrNull { it in messages }
+    fun resolvedLocale(locale: LanguageTag): LanguageTag? = locale.fallbackChain().firstOrNull { it in messages }
 
     companion object {
         private val KEY_PATTERN = Regex("[a-z0-9]+(\\.[a-z0-9_]+)*")
@@ -110,21 +109,29 @@ class StringCatalog(
 
     /** Every locale present anywhere in the catalog, sorted by tag. */
     fun locales(): List<LanguageTag> =
-        byKey.values.flatMap { it.locales }.distinct().sortedBy { it.toString() }
+        byKey.values
+            .flatMap { it.locales }
+            .distinct()
+            .sortedBy { it.toString() }
 
     /**
      * Raw pattern for [key] in [locale]: fallback chain of the request,
      * then of the default locale. Null when the key or every locale is
      * missing.
      */
-    fun pattern(key: String, locale: LanguageTag): String? {
+    fun pattern(
+        key: String,
+        locale: LanguageTag,
+    ): String? {
         val entry = byKey[key] ?: return null
         return entry.resolve(locale) ?: entry.resolve(defaultLocale)
     }
 
     /** True when [key] resolves in [locale] without default fallback. */
-    fun hasTranslation(key: String, locale: LanguageTag): Boolean =
-        byKey[key]?.resolve(locale) != null
+    fun hasTranslation(
+        key: String,
+        locale: LanguageTag,
+    ): Boolean = byKey[key]?.resolve(locale) != null
 
     /**
      * Formatted string. Missing keys render as the key; missing arguments
@@ -160,7 +167,9 @@ class StringCatalog(
 
     /** Coverage for every locale in the catalog plus [extra]. */
     fun coverageReport(extra: List<LanguageTag> = emptyList()): List<LocaleCoverage> =
-        (locales() + extra).distinct().map { coverage(it) }
+        (locales() + extra)
+            .distinct()
+            .map { coverage(it) }
             .sortedBy { it.locale.toString() }
 
     /**
@@ -174,7 +183,9 @@ class StringCatalog(
             val entry = byKey.getValue(key)
             val translated = entry.resolve(locale)
             val source = entry.resolve(defaultLocale)
-            translated != null && source != null && translated == source &&
+            translated != null &&
+                source != null &&
+                translated == source &&
                 entry.resolvedLocale(locale)?.language != defaultLocale.language
         }
     }
@@ -194,70 +205,96 @@ class StringCatalog(
         for (entry in byKey.values.sortedBy { it.key }) {
             val sourcePattern = entry.resolve(defaultLocale)
             if (sourcePattern == null) {
-                issues += CatalogIssue(
-                    entry.key, defaultLocale, CatalogIssueSeverity.ERROR,
-                    "missing-default", "no message in default locale $defaultLocale",
-                )
+                issues +=
+                    CatalogIssue(
+                        entry.key,
+                        defaultLocale,
+                        CatalogIssueSeverity.ERROR,
+                        "missing-default",
+                        "no message in default locale $defaultLocale",
+                    )
             }
-            val sourcePlaceholders = sourcePattern?.let {
-                runCatching { MessageFormatter.placeholders(it) }.getOrNull()
-            }
-            val sourceSelects = sourcePattern?.let {
-                runCatching { MessageFormatter.selectBranches(it) }.getOrNull()
-            }
+            val sourcePlaceholders =
+                sourcePattern?.let {
+                    runCatching { MessageFormatter.placeholders(it) }.getOrNull()
+                }
+            val sourceSelects =
+                sourcePattern?.let {
+                    runCatching { MessageFormatter.selectBranches(it) }.getOrNull()
+                }
             for ((locale, pattern) in entry.messages.entries.sortedBy { it.key.toString() }) {
                 val parsed = runCatching { MessageFormatter.parse(pattern) }
                 if (parsed.isFailure) {
-                    issues += CatalogIssue(
-                        entry.key, locale, CatalogIssueSeverity.ERROR,
-                        "parse-error", parsed.exceptionOrNull()?.message ?: "unparseable",
-                    )
+                    issues +=
+                        CatalogIssue(
+                            entry.key,
+                            locale,
+                            CatalogIssueSeverity.ERROR,
+                            "parse-error",
+                            parsed.exceptionOrNull()?.message ?: "unparseable",
+                        )
                     continue
                 }
                 if (pattern.isBlank()) {
-                    issues += CatalogIssue(
-                        entry.key, locale, CatalogIssueSeverity.ERROR,
-                        "blank", "message is blank",
-                    )
+                    issues +=
+                        CatalogIssue(
+                            entry.key,
+                            locale,
+                            CatalogIssueSeverity.ERROR,
+                            "blank",
+                            "message is blank",
+                        )
                 }
                 if (sourcePlaceholders != null && locale != defaultLocale) {
                     val placeholders = MessageFormatter.placeholders(pattern)
                     if (placeholders != sourcePlaceholders) {
-                        issues += CatalogIssue(
-                            entry.key, locale, CatalogIssueSeverity.ERROR,
-                            "placeholder-mismatch",
-                            "expected $sourcePlaceholders, found $placeholders",
-                        )
+                        issues +=
+                            CatalogIssue(
+                                entry.key,
+                                locale,
+                                CatalogIssueSeverity.ERROR,
+                                "placeholder-mismatch",
+                                "expected $sourcePlaceholders, found $placeholders",
+                            )
                     }
                 }
                 for ((arg, branches) in MessageFormatter.pluralBranches(pattern)) {
                     val needed = PluralRules.categoriesFor(locale.language)
                     val missing = needed - branches
                     if (missing.isNotEmpty()) {
-                        issues += CatalogIssue(
-                            entry.key, locale, CatalogIssueSeverity.ERROR,
-                            "plural-branches-missing",
-                            "argument '$arg' missing branches $missing for ${locale.language}",
-                        )
+                        issues +=
+                            CatalogIssue(
+                                entry.key,
+                                locale,
+                                CatalogIssueSeverity.ERROR,
+                                "plural-branches-missing",
+                                "argument '$arg' missing branches $missing for ${locale.language}",
+                            )
                     }
                     val extra = branches - needed
                     if (extra.isNotEmpty()) {
-                        issues += CatalogIssue(
-                            entry.key, locale, CatalogIssueSeverity.WARNING,
-                            "plural-branches-extra",
-                            "argument '$arg' has unreachable branches $extra for ${locale.language}",
-                        )
+                        issues +=
+                            CatalogIssue(
+                                entry.key,
+                                locale,
+                                CatalogIssueSeverity.WARNING,
+                                "plural-branches-extra",
+                                "argument '$arg' has unreachable branches $extra for ${locale.language}",
+                            )
                     }
                 }
                 if (sourceSelects != null) {
                     for ((arg, keys) in MessageFormatter.selectBranches(pattern)) {
                         val sourceKeys = sourceSelects[arg]
                         if (sourceKeys != null && keys != sourceKeys) {
-                            issues += CatalogIssue(
-                                entry.key, locale, CatalogIssueSeverity.WARNING,
-                                "select-keys-differ",
-                                "argument '$arg' keys $keys vs default $sourceKeys",
-                            )
+                            issues +=
+                                CatalogIssue(
+                                    entry.key,
+                                    locale,
+                                    CatalogIssueSeverity.WARNING,
+                                    "select-keys-differ",
+                                    "argument '$arg' keys $keys vs default $sourceKeys",
+                                )
                         }
                     }
                 }
@@ -265,29 +302,40 @@ class StringCatalog(
                 if (maxLength != null) {
                     val visible = visibleLength(pattern)
                     if (visible > maxLength) {
-                        issues += CatalogIssue(
-                            entry.key, locale, CatalogIssueSeverity.WARNING,
-                            "over-length-budget",
-                            "$visible visible chars over budget $maxLength",
-                        )
+                        issues +=
+                            CatalogIssue(
+                                entry.key,
+                                locale,
+                                CatalogIssueSeverity.WARNING,
+                                "over-length-budget",
+                                "$visible visible chars over budget $maxLength",
+                            )
                     }
                 }
             }
             for (required in requiredLocales) {
                 if (entry.resolve(required) == null) {
-                    issues += CatalogIssue(
-                        entry.key, required, CatalogIssueSeverity.ERROR,
-                        "missing-translation", "no message resolving for $required",
-                    )
+                    issues +=
+                        CatalogIssue(
+                            entry.key,
+                            required,
+                            CatalogIssueSeverity.ERROR,
+                            "missing-translation",
+                            "no message resolving for $required",
+                        )
                 }
             }
         }
         for (locale in locales()) {
             for (key in identicalToDefault(locale)) {
-                issues += CatalogIssue(
-                    key, locale, CatalogIssueSeverity.WARNING,
-                    "identical-to-default", "same text as $defaultLocale; untranslated?",
-                )
+                issues +=
+                    CatalogIssue(
+                        key,
+                        locale,
+                        CatalogIssueSeverity.WARNING,
+                        "identical-to-default",
+                        "same text as $defaultLocale; untranslated?",
+                    )
             }
         }
         return issues
@@ -303,19 +351,20 @@ class StringCatalog(
      * select branch. Used for overlay budgets.
      */
     fun visibleLength(pattern: String): Int {
-        fun lengthOf(nodes: List<MessageNode>): Int = nodes.sumOf { node ->
-            when (node) {
-                is MessageNode.Text -> TextMetrics.graphemeCount(node.value)
-                is MessageNode.Argument -> 8
-                is MessageNode.NumberArg -> 6
-                is MessageNode.DateArg -> 10
-                MessageNode.Pound -> 4
-                is MessageNode.Plural ->
-                    (node.exact.values + node.options.values).maxOfOrNull { lengthOf(it) } ?: 0
-                is MessageNode.Select ->
-                    node.options.values.maxOfOrNull { lengthOf(it) } ?: 0
+        fun lengthOf(nodes: List<MessageNode>): Int =
+            nodes.sumOf { node ->
+                when (node) {
+                    is MessageNode.Text -> TextMetrics.graphemeCount(node.value)
+                    is MessageNode.Argument -> 8
+                    is MessageNode.NumberArg -> 6
+                    is MessageNode.DateArg -> 10
+                    MessageNode.Pound -> 4
+                    is MessageNode.Plural ->
+                        (node.exact.values + node.options.values).maxOfOrNull { lengthOf(it) } ?: 0
+                    is MessageNode.Select ->
+                        node.options.values.maxOfOrNull { lengthOf(it) } ?: 0
+                }
             }
-        }
         return runCatching { lengthOf(MessageFormatter.parse(pattern)) }
             .getOrElse { TextMetrics.graphemeCount(pattern) }
     }
@@ -329,24 +378,24 @@ class StringCatalog(
         for (entry in byKey.values) merged[entry.key] = entry
         for (entry in other.byKey.values) {
             val existing = merged[entry.key]
-            merged[entry.key] = if (existing == null) {
-                entry
-            } else {
-                CatalogEntry(
-                    key = entry.key,
-                    messages = existing.messages + entry.messages,
-                    description = entry.description ?: existing.description,
-                    context = entry.context ?: existing.context,
-                    maxLength = entry.maxLength ?: existing.maxLength,
-                )
-            }
+            merged[entry.key] =
+                if (existing == null) {
+                    entry
+                } else {
+                    CatalogEntry(
+                        key = entry.key,
+                        messages = existing.messages + entry.messages,
+                        description = entry.description ?: existing.description,
+                        context = entry.context ?: existing.context,
+                        maxLength = entry.maxLength ?: existing.maxLength,
+                    )
+                }
         }
         return StringCatalog(merged.values.toList(), defaultLocale)
     }
 
     /** Sub-catalog with only keys starting with [prefix]. */
-    fun subset(prefix: String): StringCatalog =
-        StringCatalog(byKey.values.filter { it.key.startsWith(prefix) }, defaultLocale)
+    fun subset(prefix: String): StringCatalog = StringCatalog(byKey.values.filter { it.key.startsWith(prefix) }, defaultLocale)
 
     /**
      * Serializes one locale as `key=value` properties text (sorted keys,
@@ -359,7 +408,9 @@ class StringCatalog(
             val entry = byKey.getValue(key)
             val message = entry.messages[locale] ?: continue
             entry.description?.let { out.append("# ").append(it).append('\n') }
-            out.append(key).append('=')
+            out
+                .append(key)
+                .append('=')
                 .append(message.replace("\\", "\\\\").replace("\n", "\\n"))
                 .append('\n')
         }
@@ -367,7 +418,9 @@ class StringCatalog(
     }
 
     /** Builder DSL; later `entry` calls for a key replace earlier ones. */
-    class Builder(private val defaultLocale: LanguageTag = Locales.ES_AR) {
+    class Builder(
+        private val defaultLocale: LanguageTag = Locales.ES_AR,
+    ) {
         private val entries = LinkedHashMap<String, CatalogEntry>()
 
         fun entry(
@@ -376,17 +429,23 @@ class StringCatalog(
             context: String? = null,
             maxLength: Int? = null,
             messages: Map<LanguageTag, String>,
-        ): Builder = apply {
-            entries[key] = CatalogEntry(key, messages, description, context, maxLength)
-        }
+        ): Builder =
+            apply {
+                entries[key] = CatalogEntry(key, messages, description, context, maxLength)
+            }
 
         /** Convenience: `entry("home.title", "es" to "Inicio", "en" to "Home")`. */
-        fun entry(key: String, vararg messages: Pair<String, String>): Builder = apply {
-            entries[key] = CatalogEntry(
-                key,
-                messages.associate { LanguageTag.parse(it.first) to it.second },
-            )
-        }
+        fun entry(
+            key: String,
+            vararg messages: Pair<String, String>,
+        ): Builder =
+            apply {
+                entries[key] =
+                    CatalogEntry(
+                        key,
+                        messages.associate { LanguageTag.parse(it.first) to it.second },
+                    )
+            }
 
         fun add(entry: CatalogEntry): Builder = apply { entries[entry.key] = entry }
 
@@ -399,7 +458,10 @@ class StringCatalog(
          * `!` start comments; `\n` and `\\` escapes are honoured.
          * Malformed lines are skipped and counted in [ParseResult].
          */
-        data class ParseResult(val catalog: StringCatalog, val skippedLines: List<Int>)
+        data class ParseResult(
+            val catalog: StringCatalog,
+            val skippedLines: List<Int>,
+        )
 
         fun fromProperties(
             text: String,
@@ -415,30 +477,34 @@ class StringCatalog(
                 }
                 val eq = line.indexOf('=')
                 val colon = line.indexOf(':')
-                val split = when {
-                    eq >= 0 -> eq
-                    colon >= 0 -> colon
-                    else -> -1
-                }
+                val split =
+                    when {
+                        eq >= 0 -> eq
+                        colon >= 0 -> colon
+                        else -> -1
+                    }
                 if (split <= 0) {
                     skipped += index + 1
                     return@forEachIndexed
                 }
                 val key = line.substring(0, split).trim()
-                val value = line.substring(split + 1).trim()
-                    .replace("\\n", "\n")
-                    .replace("\\\\", "\\")
-                val entry = runCatching {
-                    CatalogEntry(key, mapOf(locale to value))
-                }.getOrNull()
+                val value =
+                    line
+                        .substring(split + 1)
+                        .trim()
+                        .replace("\\n", "\n")
+                        .replace("\\\\", "\\")
+                val entry =
+                    runCatching {
+                        CatalogEntry(key, mapOf(locale to value))
+                    }.getOrNull()
                 if (entry == null) skipped += index + 1 else entries += entry
             }
             return ParseResult(StringCatalog(entries, defaultLocale), skipped)
         }
 
         /** An empty catalog with the given default locale. */
-        fun empty(defaultLocale: LanguageTag = Locales.ES_AR): StringCatalog =
-            StringCatalog(emptyList(), defaultLocale)
+        fun empty(defaultLocale: LanguageTag = Locales.ES_AR): StringCatalog = StringCatalog(emptyList(), defaultLocale)
     }
 }
 
@@ -448,23 +514,38 @@ class StringCatalog(
  * visible before real translation exists. Deterministic.
  */
 object PseudoLocalizer {
-
-    private val ACCENTS: Map<Char, Char> = mapOf(
-        'a' to 'á', 'e' to 'é', 'i' to 'í', 'o' to 'ó', 'u' to 'ú',
-        'A' to 'Á', 'E' to 'É', 'I' to 'Í', 'O' to 'Ó', 'U' to 'Ú',
-        'n' to 'ñ', 'c' to 'ç', 'y' to 'ÿ',
-    )
+    private val ACCENTS: Map<Char, Char> =
+        mapOf(
+            'a' to 'á',
+            'e' to 'é',
+            'i' to 'í',
+            'o' to 'ó',
+            'u' to 'ú',
+            'A' to 'Á',
+            'E' to 'É',
+            'I' to 'Í',
+            'O' to 'Ó',
+            'U' to 'Ú',
+            'n' to 'ñ',
+            'c' to 'ç',
+            'y' to 'ÿ',
+        )
 
     /**
      * Pseudo-localizes the literal parts of a message pattern, leaving
      * placeholders untouched. [expansion] is the target growth factor
      * (1.4 ≈ German-from-English) achieved by padding with `·`.
      */
-    fun pseudo(pattern: String, expansion: Double = 1.4): String {
+    fun pseudo(
+        pattern: String,
+        expansion: Double = 1.4,
+    ): String {
         require(expansion >= 1.0) { "expansion must be >= 1.0" }
-        val nodes = runCatching { MessageFormatter.parse(pattern) }.getOrNull()
-            ?: return bracket(accent(pattern), expansion)
+        val nodes =
+            runCatching { MessageFormatter.parse(pattern) }.getOrNull()
+                ?: return bracket(accent(pattern), expansion)
         val out = StringBuilder()
+
         fun render(nodes: List<MessageNode>) {
             for (node in nodes) {
                 when (node) {
@@ -474,8 +555,9 @@ object PseudoLocalizer {
                     is MessageNode.DateArg -> out.append('{').append(node.name).append('}')
                     MessageNode.Pound -> out.append('#')
                     is MessageNode.Plural -> {
-                        val branch = node.options[PluralCategory.OTHER]
-                            ?: node.options.values.first()
+                        val branch =
+                            node.options[PluralCategory.OTHER]
+                                ?: node.options.values.first()
                         render(branch)
                     }
                     is MessageNode.Select -> {
@@ -489,29 +571,35 @@ object PseudoLocalizer {
         return bracket(out.toString(), expansion)
     }
 
-    private fun accent(text: String): String =
-        text.map { ACCENTS[it] ?: it }.joinToString("")
+    private fun accent(text: String): String = text.map { ACCENTS[it] ?: it }.joinToString("")
 
-    private fun bracket(text: String, expansion: Double): String {
+    private fun bracket(
+        text: String,
+        expansion: Double,
+    ): String {
         val target = (TextMetrics.graphemeCount(text) * expansion).toInt()
         val pad = (target - TextMetrics.graphemeCount(text)).coerceAtLeast(0)
         return "[${text}${"·".repeat(pad)}]"
     }
 
     /** Pseudo-localizes every entry of [catalog] into a new catalog. */
-    fun pseudoCatalog(catalog: StringCatalog, expansion: Double = 1.4): StringCatalog {
+    fun pseudoCatalog(
+        catalog: StringCatalog,
+        expansion: Double = 1.4,
+    ): StringCatalog {
         val pseudoLocale = LanguageTag.parse("qps-ploc")
-        val entries = catalog.keys().map { key ->
-            val entry = catalog.entry(key)!!
-            val source = entry.resolve(catalog.defaultLocale) ?: key
-            CatalogEntry(
-                key = key,
-                messages = entry.messages + (pseudoLocale to pseudo(source, expansion)),
-                description = entry.description,
-                context = entry.context,
-                maxLength = entry.maxLength,
-            )
-        }
+        val entries =
+            catalog.keys().map { key ->
+                val entry = catalog.entry(key)!!
+                val source = entry.resolve(catalog.defaultLocale) ?: key
+                CatalogEntry(
+                    key = key,
+                    messages = entry.messages + (pseudoLocale to pseudo(source, expansion)),
+                    description = entry.description,
+                    context = entry.context,
+                    maxLength = entry.maxLength,
+                )
+            }
         return StringCatalog(entries, catalog.defaultLocale)
     }
 }

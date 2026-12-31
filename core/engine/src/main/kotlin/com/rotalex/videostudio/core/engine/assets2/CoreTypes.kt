@@ -15,7 +15,9 @@ import kotlin.math.roundToLong
  */
 
 /** Stable identifier of an asset inside one account catalog. */
-data class AssetId(val value: String) {
+data class AssetId(
+    val value: String,
+) {
     init {
         require(isValid(value)) { "invalid asset id: '$value'" }
     }
@@ -28,14 +30,20 @@ data class AssetId(val value: String) {
         fun isValid(value: String): Boolean = PATTERN.matches(value)
 
         fun parse(value: String): AssetResult<AssetId> =
-            if (isValid(value)) AssetResult.ok(AssetId(value))
-            else AssetResult.err(AssetErrorCode.INVALID_ID, "invalid asset id: '$value'")
+            if (isValid(value)) {
+                AssetResult.ok(AssetId(value))
+            } else {
+                AssetResult.err(AssetErrorCode.INVALID_ID, "invalid asset id: '$value'")
+            }
 
         /**
          * Deterministic id derived from content hash and a caller counter,
          * so re-importing the same bytes in the same order yields the same id.
          */
-        fun derived(hash: ContentHash, counter: Long): AssetId {
+        fun derived(
+            hash: ContentHash,
+            counter: Long,
+        ): AssetId {
             require(counter >= 0) { "counter must be >= 0" }
             return AssetId("a-" + hash.hex.take(24) + "-" + counter.toString(36))
         }
@@ -43,7 +51,9 @@ data class AssetId(val value: String) {
 }
 
 /** Identifier of a collection (folder / album / bin) inside a catalog. */
-data class CollectionId(val value: String) {
+data class CollectionId(
+    val value: String,
+) {
     init {
         require(AssetId.isValid(value)) { "invalid collection id: '$value'" }
     }
@@ -52,7 +62,9 @@ data class CollectionId(val value: String) {
 }
 
 /** Identifier of a license record. */
-data class LicenseId(val value: String) {
+data class LicenseId(
+    val value: String,
+) {
     init {
         require(AssetId.isValid(value)) { "invalid license id: '$value'" }
     }
@@ -61,7 +73,9 @@ data class LicenseId(val value: String) {
 }
 
 /** SHA-256 content hash, lower-case hex, exactly 64 characters. */
-data class ContentHash(val hex: String) {
+data class ContentHash(
+    val hex: String,
+) {
     init {
         require(isValid(hex)) { "invalid sha256 hex: '$hex'" }
     }
@@ -92,8 +106,11 @@ data class ContentHash(val hex: String) {
 
         fun parse(raw: String): AssetResult<ContentHash> {
             val normalized = raw.trim().lowercase().removePrefix("sha256:")
-            return if (isValid(normalized)) AssetResult.ok(ContentHash(normalized))
-            else AssetResult.err(AssetErrorCode.INVALID_HASH, "invalid sha256 hex: '$raw'")
+            return if (isValid(normalized)) {
+                AssetResult.ok(ContentHash(normalized))
+            } else {
+                AssetResult.err(AssetErrorCode.INVALID_HASH, "invalid sha256 hex: '$raw'")
+            }
         }
 
         fun fromBytes(bytes: ByteArray): ContentHash {
@@ -130,7 +147,17 @@ fun hexToBytes(hex: String): ByteArray? {
 
 /** Coarse media classification used across catalog, import and planning. */
 enum class MediaKind {
-    VIDEO, AUDIO, IMAGE, VECTOR, ANIMATION, FONT, SUBTITLE, DOCUMENT, DATA, OTHER;
+    VIDEO,
+    AUDIO,
+    IMAGE,
+    VECTOR,
+    ANIMATION,
+    FONT,
+    SUBTITLE,
+    DOCUMENT,
+    DATA,
+    OTHER,
+    ;
 
     /** True for kinds that normally carry a duration. */
     val isTimed: Boolean get() = this == VIDEO || this == AUDIO || this == ANIMATION
@@ -139,33 +166,39 @@ enum class MediaKind {
     val isVisual: Boolean get() = this == VIDEO || this == IMAGE || this == VECTOR || this == ANIMATION
 
     companion object {
-        fun fromMime(mime: MimeType): MediaKind = when (mime.type) {
-            "video" -> VIDEO
-            "audio" -> AUDIO
-            "image" -> if (mime.subtype == "svg+xml") VECTOR else IMAGE
-            "font" -> FONT
-            "text" -> when (mime.subtype) {
-                "vtt", "srt", "x-subrip" -> SUBTITLE
-                else -> DOCUMENT
-            }
-            "application" -> when (mime.subtype) {
-                "x-font-ttf", "x-font-otf", "font-woff", "font-woff2",
-                "vnd.ms-fontobject" -> FONT
-                "x-subrip", "ttml+xml" -> SUBTITLE
-                "pdf", "msword", "rtf" -> DOCUMENT
-                "json", "xml", "zip", "octet-stream" -> DATA
+        fun fromMime(mime: MimeType): MediaKind =
+            when (mime.type) {
+                "video" -> VIDEO
+                "audio" -> AUDIO
+                "image" -> if (mime.subtype == "svg+xml") VECTOR else IMAGE
+                "font" -> FONT
+                "text" ->
+                    when (mime.subtype) {
+                        "vtt", "srt", "x-subrip" -> SUBTITLE
+                        else -> DOCUMENT
+                    }
+                "application" ->
+                    when (mime.subtype) {
+                        "x-font-ttf", "x-font-otf", "font-woff", "font-woff2",
+                        "vnd.ms-fontobject",
+                        -> FONT
+                        "x-subrip", "ttml+xml" -> SUBTITLE
+                        "pdf", "msword", "rtf" -> DOCUMENT
+                        "json", "xml", "zip", "octet-stream" -> DATA
+                        else -> OTHER
+                    }
                 else -> OTHER
             }
-            else -> OTHER
-        }
 
-        fun fromExtension(extension: String): MediaKind? =
-            MimeRegistry.byExtension(extension)?.let { fromMime(it) }
+        fun fromExtension(extension: String): MediaKind? = MimeRegistry.byExtension(extension)?.let { fromMime(it) }
     }
 }
 
 /** Parsed MIME type, parameters stripped, always lower-case. */
-data class MimeType(val type: String, val subtype: String) {
+data class MimeType(
+    val type: String,
+    val subtype: String,
+) {
     init {
         require(type.isNotEmpty() && subtype.isNotEmpty()) { "empty mime part" }
         require(type == type.lowercase() && subtype == subtype.lowercase()) { "mime must be lower-case" }
@@ -205,52 +238,121 @@ data class MimeType(val type: String, val subtype: String) {
  * Extension keys are lower-case without the dot.
  */
 object MimeRegistry {
-    private val byExtensionMap: Map<String, String> = mapOf(
-        "mp4" to "video/mp4", "m4v" to "video/mp4", "mov" to "video/quicktime",
-        "webm" to "video/webm", "mkv" to "video/x-matroska", "avi" to "video/x-msvideo",
-        "mpg" to "video/mpeg", "mpeg" to "video/mpeg", "ts" to "video/mp2t",
-        "mts" to "video/mp2t", "m2ts" to "video/mp2t", "wmv" to "video/x-ms-wmv",
-        "flv" to "video/x-flv", "3gp" to "video/3gpp", "ogv" to "video/ogg",
-        "mxf" to "application/mxf", "prores" to "video/quicktime",
-        "mp3" to "audio/mpeg", "wav" to "audio/wav", "wave" to "audio/wav",
-        "flac" to "audio/flac", "ogg" to "audio/ogg", "oga" to "audio/ogg",
-        "opus" to "audio/opus", "m4a" to "audio/mp4", "aac" to "audio/aac",
-        "aif" to "audio/aiff", "aiff" to "audio/aiff", "wma" to "audio/x-ms-wma",
-        "mid" to "audio/midi", "midi" to "audio/midi", "amr" to "audio/amr",
-        "png" to "image/png", "jpg" to "image/jpeg", "jpeg" to "image/jpeg",
-        "gif" to "image/gif", "webp" to "image/webp", "avif" to "image/avif",
-        "heic" to "image/heic", "heif" to "image/heif", "bmp" to "image/bmp",
-        "tif" to "image/tiff", "tiff" to "image/tiff", "ico" to "image/x-icon",
-        "svg" to "image/svg+xml", "psd" to "image/vnd.adobe.photoshop",
-        "exr" to "image/x-exr", "hdr" to "image/vnd.radiance", "dng" to "image/x-adobe-dng",
-        "cr2" to "image/x-canon-cr2", "nef" to "image/x-nikon-nef",
-        "ttf" to "font/ttf", "otf" to "font/otf", "woff" to "font/woff",
-        "woff2" to "font/woff2", "eot" to "application/vnd.ms-fontobject",
-        "srt" to "application/x-subrip", "vtt" to "text/vtt",
-        "ass" to "text/x-ssa", "ssa" to "text/x-ssa", "ttml" to "application/ttml+xml",
-        "sbv" to "text/sbv", "lrc" to "text/lrc",
-        "pdf" to "application/pdf", "txt" to "text/plain", "md" to "text/markdown",
-        "json" to "application/json", "xml" to "application/xml",
-        "csv" to "text/csv", "zip" to "application/zip", "tar" to "application/x-tar",
-        "gz" to "application/gzip", "lottie" to "application/json",
-        "cube" to "text/x-cube-lut", "3dl" to "text/x-3dl-lut",
-        "cube32" to "application/octet-stream"
-    )
+    private val byExtensionMap: Map<String, String> =
+        mapOf(
+            "mp4" to "video/mp4",
+            "m4v" to "video/mp4",
+            "mov" to "video/quicktime",
+            "webm" to "video/webm",
+            "mkv" to "video/x-matroska",
+            "avi" to "video/x-msvideo",
+            "mpg" to "video/mpeg",
+            "mpeg" to "video/mpeg",
+            "ts" to "video/mp2t",
+            "mts" to "video/mp2t",
+            "m2ts" to "video/mp2t",
+            "wmv" to "video/x-ms-wmv",
+            "flv" to "video/x-flv",
+            "3gp" to "video/3gpp",
+            "ogv" to "video/ogg",
+            "mxf" to "application/mxf",
+            "prores" to "video/quicktime",
+            "mp3" to "audio/mpeg",
+            "wav" to "audio/wav",
+            "wave" to "audio/wav",
+            "flac" to "audio/flac",
+            "ogg" to "audio/ogg",
+            "oga" to "audio/ogg",
+            "opus" to "audio/opus",
+            "m4a" to "audio/mp4",
+            "aac" to "audio/aac",
+            "aif" to "audio/aiff",
+            "aiff" to "audio/aiff",
+            "wma" to "audio/x-ms-wma",
+            "mid" to "audio/midi",
+            "midi" to "audio/midi",
+            "amr" to "audio/amr",
+            "png" to "image/png",
+            "jpg" to "image/jpeg",
+            "jpeg" to "image/jpeg",
+            "gif" to "image/gif",
+            "webp" to "image/webp",
+            "avif" to "image/avif",
+            "heic" to "image/heic",
+            "heif" to "image/heif",
+            "bmp" to "image/bmp",
+            "tif" to "image/tiff",
+            "tiff" to "image/tiff",
+            "ico" to "image/x-icon",
+            "svg" to "image/svg+xml",
+            "psd" to "image/vnd.adobe.photoshop",
+            "exr" to "image/x-exr",
+            "hdr" to "image/vnd.radiance",
+            "dng" to "image/x-adobe-dng",
+            "cr2" to "image/x-canon-cr2",
+            "nef" to "image/x-nikon-nef",
+            "ttf" to "font/ttf",
+            "otf" to "font/otf",
+            "woff" to "font/woff",
+            "woff2" to "font/woff2",
+            "eot" to "application/vnd.ms-fontobject",
+            "srt" to "application/x-subrip",
+            "vtt" to "text/vtt",
+            "ass" to "text/x-ssa",
+            "ssa" to "text/x-ssa",
+            "ttml" to "application/ttml+xml",
+            "sbv" to "text/sbv",
+            "lrc" to "text/lrc",
+            "pdf" to "application/pdf",
+            "txt" to "text/plain",
+            "md" to "text/markdown",
+            "json" to "application/json",
+            "xml" to "application/xml",
+            "csv" to "text/csv",
+            "zip" to "application/zip",
+            "tar" to "application/x-tar",
+            "gz" to "application/gzip",
+            "lottie" to "application/json",
+            "cube" to "text/x-cube-lut",
+            "3dl" to "text/x-3dl-lut",
+            "cube32" to "application/octet-stream",
+        )
 
-    private val canonicalExtension: Map<String, String> = mapOf(
-        "video/mp4" to "mp4", "video/quicktime" to "mov", "video/webm" to "webm",
-        "video/x-matroska" to "mkv", "video/mpeg" to "mpg", "video/mp2t" to "ts",
-        "audio/mpeg" to "mp3", "audio/wav" to "wav", "audio/flac" to "flac",
-        "audio/ogg" to "ogg", "audio/opus" to "opus", "audio/mp4" to "m4a",
-        "audio/aac" to "aac", "audio/aiff" to "aiff",
-        "image/png" to "png", "image/jpeg" to "jpg", "image/gif" to "gif",
-        "image/webp" to "webp", "image/avif" to "avif", "image/heic" to "heic",
-        "image/bmp" to "bmp", "image/tiff" to "tiff", "image/svg+xml" to "svg",
-        "font/ttf" to "ttf", "font/otf" to "otf", "font/woff" to "woff",
-        "font/woff2" to "woff2", "text/vtt" to "vtt",
-        "application/x-subrip" to "srt", "application/pdf" to "pdf",
-        "application/json" to "json", "application/zip" to "zip"
-    )
+    private val canonicalExtension: Map<String, String> =
+        mapOf(
+            "video/mp4" to "mp4",
+            "video/quicktime" to "mov",
+            "video/webm" to "webm",
+            "video/x-matroska" to "mkv",
+            "video/mpeg" to "mpg",
+            "video/mp2t" to "ts",
+            "audio/mpeg" to "mp3",
+            "audio/wav" to "wav",
+            "audio/flac" to "flac",
+            "audio/ogg" to "ogg",
+            "audio/opus" to "opus",
+            "audio/mp4" to "m4a",
+            "audio/aac" to "aac",
+            "audio/aiff" to "aiff",
+            "image/png" to "png",
+            "image/jpeg" to "jpg",
+            "image/gif" to "gif",
+            "image/webp" to "webp",
+            "image/avif" to "avif",
+            "image/heic" to "heic",
+            "image/bmp" to "bmp",
+            "image/tiff" to "tiff",
+            "image/svg+xml" to "svg",
+            "font/ttf" to "ttf",
+            "font/otf" to "otf",
+            "font/woff" to "woff",
+            "font/woff2" to "woff2",
+            "text/vtt" to "vtt",
+            "application/x-subrip" to "srt",
+            "application/pdf" to "pdf",
+            "application/json" to "json",
+            "application/zip" to "zip",
+        )
 
     fun byExtension(extension: String): MimeType? {
         val ext = extension.trim().lowercase().removePrefix(".")
@@ -261,12 +363,14 @@ object MimeRegistry {
     fun extensionFor(mime: MimeType): String? = canonicalExtension[mime.toString()]
 
     fun extensionsFor(mime: MimeType): List<String> =
-        byExtensionMap.entries.filter { it.value == mime.toString() }.map { it.key }.sorted()
+        byExtensionMap.entries
+            .filter { it.value == mime.toString() }
+            .map { it.key }
+            .sorted()
 
     fun knownExtensions(): Set<String> = byExtensionMap.keys
 
-    fun isKnownExtension(extension: String): Boolean =
-        extension.trim().lowercase().removePrefix(".") in byExtensionMap
+    fun isKnownExtension(extension: String): Boolean = extension.trim().lowercase().removePrefix(".") in byExtensionMap
 
     /** Extension of a file name, lower-case, empty when there is none. */
     fun extensionOf(fileName: String): String {
@@ -286,57 +390,86 @@ object MimeRegistry {
 
 /** Machine-readable error codes for the whole package. */
 enum class AssetErrorCode {
-    INVALID_ID, INVALID_HASH, INVALID_NAME, INVALID_MIME, NOT_FOUND,
-    ALREADY_EXISTS, VERSION_CONFLICT, VALIDATION_FAILED, QUOTA_EXCEEDED,
-    LICENSE_VIOLATION, UNSUPPORTED_FORMAT, CORRUPT_DATA, REFERENCED,
-    ILLEGAL_STATE, PARSE_ERROR, TOO_LARGE, EMPTY_FILE, DUPLICATE_CONTENT
+    INVALID_ID,
+    INVALID_HASH,
+    INVALID_NAME,
+    INVALID_MIME,
+    NOT_FOUND,
+    ALREADY_EXISTS,
+    VERSION_CONFLICT,
+    VALIDATION_FAILED,
+    QUOTA_EXCEEDED,
+    LICENSE_VIOLATION,
+    UNSUPPORTED_FORMAT,
+    CORRUPT_DATA,
+    REFERENCED,
+    ILLEGAL_STATE,
+    PARSE_ERROR,
+    TOO_LARGE,
+    EMPTY_FILE,
+    DUPLICATE_CONTENT,
 }
 
 /** One structured error; [details] carries field-level messages. */
 data class AssetError(
     val code: AssetErrorCode,
     val message: String,
-    val details: List<String> = emptyList()
+    val details: List<String> = emptyList(),
 ) {
     override fun toString(): String =
-        if (details.isEmpty()) "$code: $message"
-        else "$code: $message [${details.joinToString("; ")}]"
+        if (details.isEmpty()) {
+            "$code: $message"
+        } else {
+            "$code: $message [${details.joinToString("; ")}]"
+        }
 }
 
 /** Result type used instead of exceptions for expected failures. */
 sealed interface AssetResult<out T> {
-    data class Ok<out T>(val value: T) : AssetResult<T>
-    data class Err(val error: AssetError) : AssetResult<Nothing>
+    data class Ok<out T>(
+        val value: T,
+    ) : AssetResult<T>
+
+    data class Err(
+        val error: AssetError,
+    ) : AssetResult<Nothing>
 
     val isOk: Boolean get() = this is Ok
     val isErr: Boolean get() = this is Err
 
     fun getOrNull(): T? = (this as? Ok)?.value
+
     fun errorOrNull(): AssetError? = (this as? Err)?.error
 
-    fun <R> map(transform: (T) -> R): AssetResult<R> = when (this) {
-        is Ok -> Ok(transform(value))
-        is Err -> this
-    }
+    fun <R> map(transform: (T) -> R): AssetResult<R> =
+        when (this) {
+            is Ok -> Ok(transform(value))
+            is Err -> this
+        }
 
-    fun <R> flatMap(transform: (T) -> AssetResult<R>): AssetResult<R> = when (this) {
-        is Ok -> transform(value)
-        is Err -> this
-    }
-
+    fun <R> flatMap(transform: (T) -> AssetResult<R>): AssetResult<R> =
+        when (this) {
+            is Ok -> transform(value)
+            is Err -> this
+        }
 
     companion object {
         fun <T> ok(value: T): AssetResult<T> = Ok(value)
-        fun err(code: AssetErrorCode, message: String, details: List<String> = emptyList()): AssetResult<Nothing> =
-            Err(AssetError(code, message, details))
+
+        fun err(
+            code: AssetErrorCode,
+            message: String,
+            details: List<String> = emptyList(),
+        ): AssetResult<Nothing> = Err(AssetError(code, message, details))
     }
 }
 
 /** Value of an Ok, or [fallback] applied to the error. */
-fun <T> AssetResult<T>.getOrElse(fallback: (AssetError) -> T): T = when (this) {
-    is AssetResult.Ok -> value
-    is AssetResult.Err -> fallback(error)
-}
+fun <T> AssetResult<T>.getOrElse(fallback: (AssetError) -> T): T =
+    when (this) {
+        is AssetResult.Ok -> value
+        is AssetResult.Err -> fallback(error)
+    }
 
 /** Collects the values of all Ok results, or the first error. */
 fun <T> List<AssetResult<T>>.allOrFirstError(): AssetResult<List<T>> {
@@ -358,13 +491,15 @@ data class ValidationIssue(
     val severity: IssueSeverity,
     val code: String,
     val field: String,
-    val message: String
+    val message: String,
 ) {
     val isBlocking: Boolean get() = severity == IssueSeverity.BLOCKER || severity == IssueSeverity.ERROR
 }
 
 /** Aggregate of validation findings with convenience predicates. */
-data class ValidationReport(val issues: List<ValidationIssue> = emptyList()) {
+data class ValidationReport(
+    val issues: List<ValidationIssue> = emptyList(),
+) {
     val hasBlockers: Boolean get() = issues.any { it.severity == IssueSeverity.BLOCKER }
     val hasErrors: Boolean get() = issues.any { it.isBlocking }
     val warnings: List<ValidationIssue> get() = issues.filter { it.severity == IssueSeverity.WARNING }
@@ -372,6 +507,7 @@ data class ValidationReport(val issues: List<ValidationIssue> = emptyList()) {
     val isClean: Boolean get() = issues.isEmpty()
 
     fun plus(other: ValidationReport): ValidationReport = ValidationReport(issues + other.issues)
+
     fun codes(): List<String> = issues.map { it.code }
 
     companion object {
@@ -383,19 +519,35 @@ data class ValidationReport(val issues: List<ValidationIssue> = emptyList()) {
 class IssueCollector {
     private val issues = ArrayList<ValidationIssue>()
 
-    fun info(code: String, field: String, message: String) {
+    fun info(
+        code: String,
+        field: String,
+        message: String,
+    ) {
         issues.add(ValidationIssue(IssueSeverity.INFO, code, field, message))
     }
 
-    fun warning(code: String, field: String, message: String) {
+    fun warning(
+        code: String,
+        field: String,
+        message: String,
+    ) {
         issues.add(ValidationIssue(IssueSeverity.WARNING, code, field, message))
     }
 
-    fun error(code: String, field: String, message: String) {
+    fun error(
+        code: String,
+        field: String,
+        message: String,
+    ) {
         issues.add(ValidationIssue(IssueSeverity.ERROR, code, field, message))
     }
 
-    fun blocker(code: String, field: String, message: String) {
+    fun blocker(
+        code: String,
+        field: String,
+        message: String,
+    ) {
         issues.add(ValidationIssue(IssueSeverity.BLOCKER, code, field, message))
     }
 
@@ -403,7 +555,12 @@ class IssueCollector {
         issues.addAll(report.issues)
     }
 
-    fun check(condition: Boolean, code: String, field: String, message: String) {
+    fun check(
+        condition: Boolean,
+        code: String,
+        field: String,
+        message: String,
+    ) {
         if (!condition) error(code, field, message)
     }
 
@@ -411,7 +568,10 @@ class IssueCollector {
 }
 
 /** Pixel dimensions with aspect helpers. */
-data class Dimensions(val width: Int, val height: Int) {
+data class Dimensions(
+    val width: Int,
+    val height: Int,
+) {
     init {
         require(width > 0 && height > 0) { "dimensions must be positive" }
     }
@@ -438,19 +598,34 @@ data class Dimensions(val width: Int, val height: Int) {
 
     /** Nearest common aspect label within [tolerance], or the exact fraction. */
     fun commonAspectLabel(tolerance: Double = 0.02): String {
-        val common = listOf(
-            "9:16" to 9.0 / 16.0, "3:4" to 0.75, "1:1" to 1.0, "4:5" to 0.8,
-            "4:3" to 4.0 / 3.0, "3:2" to 1.5, "16:9" to 16.0 / 9.0,
-            "21:9" to 21.0 / 9.0, "2.39:1" to 2.39, "5:4" to 1.25
-        )
+        val common =
+            listOf(
+                "9:16" to 9.0 / 16.0,
+                "3:4" to 0.75,
+                "1:1" to 1.0,
+                "4:5" to 0.8,
+                "4:3" to 4.0 / 3.0,
+                "3:2" to 1.5,
+                "16:9" to 16.0 / 9.0,
+                "21:9" to 21.0 / 9.0,
+                "2.39:1" to 2.39,
+                "5:4" to 1.25,
+            )
         val ratio = aspectRatio
         val best = common.minByOrNull { abs(it.second - ratio) }
-        return if (best != null && abs(best.second - ratio) <= tolerance) best.first
-        else aspectLabel()
+        return if (best != null && abs(best.second - ratio) <= tolerance) {
+            best.first
+        } else {
+            aspectLabel()
+        }
     }
 
     /** Scales to fit inside [maxWidth]x[maxHeight], never upscaling unless allowed. */
-    fun fitWithin(maxWidth: Int, maxHeight: Int, allowUpscale: Boolean = false): Dimensions {
+    fun fitWithin(
+        maxWidth: Int,
+        maxHeight: Int,
+        allowUpscale: Boolean = false,
+    ): Dimensions {
         require(maxWidth > 0 && maxHeight > 0) { "bounds must be positive" }
         var scale = minOf(maxWidth.toDouble() / width, maxHeight.toDouble() / height)
         if (!allowUpscale) scale = minOf(scale, 1.0)
@@ -460,19 +635,21 @@ data class Dimensions(val width: Int, val height: Int) {
     }
 
     /** Scales so the long edge equals [targetLongEdge] (downscale only by default). */
-    fun scaleToLongEdge(targetLongEdge: Int, allowUpscale: Boolean = false): Dimensions {
+    fun scaleToLongEdge(
+        targetLongEdge: Int,
+        allowUpscale: Boolean = false,
+    ): Dimensions {
         require(targetLongEdge > 0) { "target must be positive" }
         if (!allowUpscale && longEdge <= targetLongEdge) return this
         val scale = targetLongEdge.toDouble() / longEdge
         return Dimensions(
             maxOf(1, (width * scale).roundToLong().toInt()),
-            maxOf(1, (height * scale).roundToLong().toInt())
+            maxOf(1, (height * scale).roundToLong().toInt()),
         )
     }
 
     /** Rounds both edges down to even numbers (codec requirement), min 2. */
-    fun evenAligned(): Dimensions =
-        Dimensions(maxOf(2, width - width % 2), maxOf(2, height - height % 2))
+    fun evenAligned(): Dimensions = Dimensions(maxOf(2, width - width % 2), maxOf(2, height - height % 2))
 
     fun rotated(degrees: Int): Dimensions {
         val normalized = ((degrees % 360) + 360) % 360
@@ -500,7 +677,10 @@ data class Dimensions(val width: Int, val height: Int) {
     }
 }
 
-fun gcd(a: Int, b: Int): Int {
+fun gcd(
+    a: Int,
+    b: Int,
+): Int {
     var x = abs(a)
     var y = abs(b)
     while (y != 0) {
@@ -511,7 +691,10 @@ fun gcd(a: Int, b: Int): Int {
     return if (x == 0) 1 else x
 }
 
-fun gcdLong(a: Long, b: Long): Long {
+fun gcdLong(
+    a: Long,
+    b: Long,
+): Long {
     var x = abs(a)
     var y = abs(b)
     while (y != 0L) {
@@ -523,7 +706,10 @@ fun gcdLong(a: Long, b: Long): Long {
 }
 
 /** Rational number kept reduced; used for frame rates and time bases. */
-data class Rational(val numerator: Long, val denominator: Long) {
+data class Rational(
+    val numerator: Long,
+    val denominator: Long,
+) {
     init {
         require(denominator != 0L) { "zero denominator" }
     }
@@ -539,11 +725,12 @@ data class Rational(val numerator: Long, val denominator: Long) {
     }
 
     operator fun plus(other: Rational): Rational =
-        Rational(numerator * other.denominator + other.numerator * denominator,
-            denominator * other.denominator).reduced()
+        Rational(
+            numerator * other.denominator + other.numerator * denominator,
+            denominator * other.denominator,
+        ).reduced()
 
-    operator fun times(other: Rational): Rational =
-        Rational(numerator * other.numerator, denominator * other.denominator).reduced()
+    operator fun times(other: Rational): Rational = Rational(numerator * other.numerator, denominator * other.denominator).reduced()
 
     operator fun div(other: Rational): Rational {
         require(other.numerator != 0L) { "division by zero rational" }
@@ -556,14 +743,20 @@ data class Rational(val numerator: Long, val denominator: Long) {
     /** Human label such as `29.97` or `30`. */
     fun fpsLabel(): String {
         val v = value
-        return if (abs(v - v.roundToLong()) < 0.001) v.roundToLong().toString()
-        else String.format(java.util.Locale.US, "%.2f", v)
+        return if (abs(v - v.roundToLong()) < 0.001) {
+            v.roundToLong().toString()
+        } else {
+            String.format(java.util.Locale.US, "%.2f", v)
+        }
     }
 
     override fun toString(): String = "$numerator/$denominator"
 
     companion object {
-        fun of(numerator: Long, denominator: Long): Rational = Rational(numerator, denominator).reduced()
+        fun of(
+            numerator: Long,
+            denominator: Long,
+        ): Rational = Rational(numerator, denominator).reduced()
 
         fun parse(raw: String): Rational? {
             val trimmed = raw.trim()
@@ -580,7 +773,10 @@ data class Rational(val numerator: Long, val denominator: Long) {
         }
 
         /** Best rational approximation with denominator capped at 1001 (NTSC rates). */
-        fun fromDouble(value: Double, maxDenominator: Long = 1001): Rational {
+        fun fromDouble(
+            value: Double,
+            maxDenominator: Long = 1001,
+        ): Rational {
             if (value == 0.0) return Rational(0, 1)
             var best = Rational(value.roundToLong(), 1)
             var bestError = abs(value - best.value)
@@ -611,7 +807,9 @@ data class Rational(val numerator: Long, val denominator: Long) {
 }
 
 /** Byte size with human formatting and parsing. */
-data class ByteSize(val bytes: Long) : Comparable<ByteSize> {
+data class ByteSize(
+    val bytes: Long,
+) : Comparable<ByteSize> {
     init {
         require(bytes >= 0) { "negative size" }
     }
@@ -624,8 +822,11 @@ data class ByteSize(val bytes: Long) : Comparable<ByteSize> {
     val gb: Double get() = bytes / 1_000_000_000.0
 
     operator fun plus(other: ByteSize): ByteSize = ByteSize(bytes + other.bytes)
+
     operator fun minus(other: ByteSize): ByteSize = ByteSize(maxOf(0L, bytes - other.bytes))
+
     operator fun times(factor: Double): ByteSize = ByteSize((bytes * factor).roundToLong())
+
     operator fun times(factor: Long): ByteSize = ByteSize(bytes * factor)
 
     override fun compareTo(other: ByteSize): Int = bytes.compareTo(other.bytes)
@@ -662,33 +863,53 @@ data class ByteSize(val bytes: Long) : Comparable<ByteSize> {
 
     companion object {
         val ZERO = ByteSize(0)
+
         fun kib(value: Double): ByteSize = ByteSize((value * 1024).roundToLong())
+
         fun mib(value: Double): ByteSize = ByteSize((value * 1024 * 1024).roundToLong())
+
         fun gib(value: Double): ByteSize = ByteSize((value * 1024.0.pow(3)).roundToLong())
+
         fun mb(value: Double): ByteSize = ByteSize((value * 1_000_000).roundToLong())
+
         fun gb(value: Double): ByteSize = ByteSize((value * 1_000_000_000).roundToLong())
 
         /** Parses `10MB`, `1.5 GiB`, `2048`, `3kb` (decimal unless `i` present). */
         fun parse(raw: String): ByteSize? {
-            val match = Regex("^\\s*([0-9]+(?:\\.[0-9]+)?)\\s*([a-zA-Z]{0,3})\\s*$").matchEntire(raw)
-                ?: return null
+            val match =
+                Regex("^\\s*([0-9]+(?:\\.[0-9]+)?)\\s*([a-zA-Z]{0,3})\\s*$").matchEntire(raw)
+                    ?: return null
             val number = match.groupValues[1].toDoubleOrNull() ?: return null
             val unit = match.groupValues[2].lowercase()
-            val multiplier: Double = when (unit) {
-                "", "b" -> 1.0
-                "kb" -> 1e3; "mb" -> 1e6; "gb" -> 1e9; "tb" -> 1e12; "pb" -> 1e15
-                "kib" -> 1024.0; "mib" -> 1024.0.pow(2); "gib" -> 1024.0.pow(3)
-                "tib" -> 1024.0.pow(4); "pib" -> 1024.0.pow(5)
-                "k" -> 1e3; "m" -> 1e6; "g" -> 1e9; "t" -> 1e12
-                else -> return null
-            }
+            val multiplier: Double =
+                when (unit) {
+                    "", "b" -> 1.0
+                    "kb" -> 1e3
+                    "mb" -> 1e6
+                    "gb" -> 1e9
+                    "tb" -> 1e12
+                    "pb" -> 1e15
+                    "kib" -> 1024.0
+                    "mib" -> 1024.0.pow(2)
+                    "gib" -> 1024.0.pow(3)
+                    "tib" -> 1024.0.pow(4)
+                    "pib" -> 1024.0.pow(5)
+                    "k" -> 1e3
+                    "m" -> 1e6
+                    "g" -> 1e9
+                    "t" -> 1e12
+                    else -> return null
+                }
             return ByteSize((number * multiplier).roundToLong())
         }
     }
 }
 
 /** Half-open time range in milliseconds inside a timed asset. */
-data class TimeRangeMs(val startMs: Long, val endMs: Long) {
+data class TimeRangeMs(
+    val startMs: Long,
+    val endMs: Long,
+) {
     init {
         require(startMs >= 0) { "negative start" }
         require(endMs >= startMs) { "end before start" }
@@ -707,8 +928,7 @@ data class TimeRangeMs(val startMs: Long, val endMs: Long) {
         return if (e > s) TimeRangeMs(s, e) else null
     }
 
-    fun union(other: TimeRangeMs): TimeRangeMs =
-        TimeRangeMs(minOf(startMs, other.startMs), maxOf(endMs, other.endMs))
+    fun union(other: TimeRangeMs): TimeRangeMs = TimeRangeMs(minOf(startMs, other.startMs), maxOf(endMs, other.endMs))
 
     /** Shifts the range, preserving duration and clamping at zero. */
     fun shifted(deltaMs: Long): TimeRangeMs {
@@ -716,17 +936,21 @@ data class TimeRangeMs(val startMs: Long, val endMs: Long) {
         return TimeRangeMs(startMs + effective, endMs + effective)
     }
 
-    fun clampedTo(durationMs: Long): TimeRangeMs =
-        TimeRangeMs(minOf(startMs, durationMs), minOf(endMs, durationMs))
+    fun clampedTo(durationMs: Long): TimeRangeMs = TimeRangeMs(minOf(startMs, durationMs), minOf(endMs, durationMs))
 
     companion object {
-        fun ofDuration(startMs: Long, durationMs: Long): TimeRangeMs =
-            TimeRangeMs(startMs, startMs + durationMs)
+        fun ofDuration(
+            startMs: Long,
+            durationMs: Long,
+        ): TimeRangeMs = TimeRangeMs(startMs, startMs + durationMs)
     }
 }
 
 /** Formats a duration as `mm:ss.mmm` or `hh:mm:ss.mmm`. */
-fun formatDurationMs(ms: Long, alwaysHours: Boolean = false): String {
+fun formatDurationMs(
+    ms: Long,
+    alwaysHours: Boolean = false,
+): String {
     require(ms >= 0) { "negative duration" }
     val totalSeconds = ms / 1000
     val millis = ms % 1000
@@ -762,7 +986,10 @@ const val HOUR_MS: Long = 3_600_000L
 const val MINUTE_MS: Long = 60_000L
 
 /** Whole days between two epoch-millisecond instants (floor for positives). */
-fun daysBetween(fromMs: Long, toMs: Long): Long = Math.floorDiv(toMs - fromMs, DAY_MS)
+fun daysBetween(
+    fromMs: Long,
+    toMs: Long,
+): Long = Math.floorDiv(toMs - fromMs, DAY_MS)
 
 /** Strips diacritics and lower-cases, for search and slugs. */
 fun foldAccents(text: String): String {
@@ -775,7 +1002,10 @@ fun foldAccents(text: String): String {
 }
 
 /** URL/file safe slug: folded accents, dashes, capped length. */
-fun slugify(text: String, maxLength: Int = 64): String {
+fun slugify(
+    text: String,
+    maxLength: Int = 64,
+): String {
     require(maxLength >= 1) { "maxLength must be positive" }
     val folded = foldAccents(text)
     val sb = StringBuilder()
@@ -798,18 +1028,23 @@ fun slugify(text: String, maxLength: Int = 64): String {
 /** Normalizes a tag: folded, trimmed, inner spaces collapsed to dashes. */
 fun normalizeTag(raw: String): String? {
     val folded = foldAccents(raw.trim())
-    val cleaned = folded.replace(Regex("[^a-z0-9 _-]"), "").trim()
-        .replace(Regex("[\\s_]+"), "-").trim('-')
+    val cleaned =
+        folded
+            .replace(Regex("[^a-z0-9 _-]"), "")
+            .trim()
+            .replace(Regex("[\\s_]+"), "-")
+            .trim('-')
     if (cleaned.isEmpty() || cleaned.length > 48) return null
     return cleaned
 }
 
 /** Normalizes a set of raw tags, dropping invalid ones, sorted. */
-fun normalizeTags(raw: Collection<String>): Set<String> =
-    raw.mapNotNull { normalizeTag(it) }.toSortedSet()
+fun normalizeTags(raw: Collection<String>): Set<String> = raw.mapNotNull { normalizeTag(it) }.toSortedSet()
 
 /** Deterministic seeded PRNG (SplitMix64) for sampling and tests. */
-class SeededRandom(seed: Long) {
+class SeededRandom(
+    seed: Long,
+) {
     private var state: Long = seed
 
     fun nextLong(): Long {
@@ -842,12 +1077,16 @@ class SeededRandom(seed: Long) {
         return copy
     }
 
-    fun <T> sample(items: List<T>, count: Int): List<T> =
-        shuffled(items).take(count.coerceIn(0, items.size))
+    fun <T> sample(
+        items: List<T>,
+        count: Int,
+    ): List<T> = shuffled(items).take(count.coerceIn(0, items.size))
 }
 
 /** Exponentially weighted moving average for throughput estimates. */
-class Ewma(private val alpha: Double) {
+class Ewma(
+    private val alpha: Double,
+) {
     init {
         require(alpha in 0.0..1.0) { "alpha out of range" }
     }
@@ -872,12 +1111,19 @@ class Ewma(private val alpha: Double) {
 }
 
 /** Percentile over a copy of the data (nearest-rank), deterministic. */
-fun percentile(values: List<Double>, p: Double): Double? {
+fun percentile(
+    values: List<Double>,
+    p: Double,
+): Double? {
     if (values.isEmpty()) return null
     require(p in 0.0..100.0) { "percentile out of range" }
     val sorted = values.sorted()
     if (p == 0.0) return sorted.first()
-    val rank = kotlin.math.ceil(p / 100.0 * sorted.size).toInt().coerceIn(1, sorted.size)
+    val rank =
+        kotlin.math
+            .ceil(p / 100.0 * sorted.size)
+            .toInt()
+            .coerceIn(1, sorted.size)
     return sorted[rank - 1]
 }
 
@@ -913,5 +1159,10 @@ fun escapeHtml(text: String): String {
 
 /** Escapes text for Markdown link labels. */
 fun escapeMarkdown(text: String): String =
-    text.replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]")
-        .replace("*", "\\*").replace("_", "\\_").replace("`", "\\`")
+    text
+        .replace("\\", "\\\\")
+        .replace("[", "\\[")
+        .replace("]", "\\]")
+        .replace("*", "\\*")
+        .replace("_", "\\_")
+        .replace("`", "\\`")

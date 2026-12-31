@@ -13,25 +13,40 @@ package com.rotalex.videostudio.core.engine.mcp2
  *  - payload budgets so one call cannot flood context or storage.
  */
 object Redactor {
-    private val patterns: List<Pair<String, Regex>> = listOf(
-        "bearer_token" to Regex("(?i)bearer\\s+[A-Za-z0-9._~+/=-]{8,}"),
-        "api_key" to Regex("(?i)(api[_-]?key|apikey)\\s*[:=]\\s*[^\\s\"']+"),
-        "password" to Regex("(?i)(password|passwd|pwd)\\s*[:=]\\s*[^\\s\"']+"),
-        "secret" to Regex("(?i)(secret|token)\\s*[:=]\\s*[^\\s\"']+"),
-        "aws_key" to Regex("AKIA[0-9A-Z]{16}"),
-        "github_token" to Regex("gh[pousr]_[A-Za-z0-9]{20,}"),
-        "openai_key" to Regex("sk-[A-Za-z0-9_-]{20,}"),
-        "jwt" to Regex("eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}"),
-        "private_key" to Regex("-----BEGIN [A-Z ]*PRIVATE KEY-----"),
-        "url_credentials" to Regex("://[^/@\\s:]+:[^/@\\s]+@"),
-        "credit_card" to Regex("\\b(?:\\d[ -]?){13,19}\\b"),
-    )
+    private val patterns: List<Pair<String, Regex>> =
+        listOf(
+            "bearer_token" to Regex("(?i)bearer\\s+[A-Za-z0-9._~+/=-]{8,}"),
+            "api_key" to Regex("(?i)(api[_-]?key|apikey)\\s*[:=]\\s*[^\\s\"']+"),
+            "password" to Regex("(?i)(password|passwd|pwd)\\s*[:=]\\s*[^\\s\"']+"),
+            "secret" to Regex("(?i)(secret|token)\\s*[:=]\\s*[^\\s\"']+"),
+            "aws_key" to Regex("AKIA[0-9A-Z]{16}"),
+            "github_token" to Regex("gh[pousr]_[A-Za-z0-9]{20,}"),
+            "openai_key" to Regex("sk-[A-Za-z0-9_-]{20,}"),
+            "jwt" to Regex("eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}"),
+            "private_key" to Regex("-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+            "url_credentials" to Regex("://[^/@\\s:]+:[^/@\\s]+@"),
+            "credit_card" to Regex("\\b(?:\\d[ -]?){13,19}\\b"),
+        )
 
-    private val sensitiveKeyNames = setOf(
-        "password", "passwd", "secret", "token", "api_key", "apikey", "apiKey",
-        "access_token", "refresh_token", "authorization", "cookie", "session",
-        "private_key", "client_secret", "credential", "credentials",
-    )
+    private val sensitiveKeyNames =
+        setOf(
+            "password",
+            "passwd",
+            "secret",
+            "token",
+            "api_key",
+            "apikey",
+            "apiKey",
+            "access_token",
+            "refresh_token",
+            "authorization",
+            "cookie",
+            "session",
+            "private_key",
+            "client_secret",
+            "credential",
+            "credentials",
+        )
 
     /** Replaces secret-looking substrings; returns redacted text and what matched. */
     fun redactText(text: String): RedactionResult {
@@ -40,23 +55,30 @@ object Redactor {
         for ((name, regex) in patterns) {
             if (regex.containsMatchIn(result)) {
                 hits.add(name)
-                result = regex.replace(result) { match ->
-                    // Keep a "key=" prefix readable when the pattern captured one.
-                    val prefix = match.value.substringBefore("=", "").let {
-                        if (it.isNotEmpty() && match.value.contains("=")) "$it=" else ""
-                    }.ifEmpty {
-                        val colon = match.value.substringBefore(":", "")
-                        if (colon.isNotEmpty() && match.value.contains(":") && colon.length < 20) "$colon:" else ""
+                result =
+                    regex.replace(result) { match ->
+                        // Keep a "key=" prefix readable when the pattern captured one.
+                        val prefix =
+                            match.value
+                                .substringBefore("=", "")
+                                .let {
+                                    if (it.isNotEmpty() && match.value.contains("=")) "$it=" else ""
+                                }.ifEmpty {
+                                    val colon = match.value.substringBefore(":", "")
+                                    if (colon.isNotEmpty() && match.value.contains(":") && colon.length < 20) "$colon:" else ""
+                                }
+                        prefix + "[REDACTED]"
                     }
-                    prefix + "[REDACTED]"
-                }
             }
         }
         return RedactionResult(result, hits)
     }
 
     /** Deep-redacts a JSON value: sensitive keys wholesale, strings by pattern. */
-    fun redactJson(value: JsonValue, keyHint: String? = null): JsonValue {
+    fun redactJson(
+        value: JsonValue,
+        keyHint: String? = null,
+    ): JsonValue {
         if (keyHint != null && keyHint.lowercase() in sensitiveKeyNames.map { it.lowercase() }) {
             return jStr("[REDACTED]")
         }
@@ -70,7 +92,10 @@ object Redactor {
 
     fun containsSecret(text: String): Boolean = patterns.any { it.second.containsMatchIn(text) }
 
-    data class RedactionResult(val text: String, val matchedKinds: List<String>) {
+    data class RedactionResult(
+        val text: String,
+        val matchedKinds: List<String>,
+    ) {
         val changed: Boolean get() = matchedKinds.isNotEmpty()
     }
 }
@@ -82,7 +107,10 @@ object PathGuard {
      * Rejects absolute paths, drive letters, backslash tricks, NUL bytes,
      * `.`/`..` segments that escape, and empty segments.
      */
-    fun normalizeRelative(raw: String, allowedExtensions: Set<String>? = null): Outcome<String> {
+    fun normalizeRelative(
+        raw: String,
+        allowedExtensions: Set<String>? = null,
+    ): Outcome<String> {
         if (raw.isBlank()) return err("path must not be blank")
         if (raw.contains('\u0000')) return err("path contains a NUL byte")
         if (raw.length > 512) return err("path exceeds 512 characters")
@@ -118,12 +146,16 @@ object PathGuard {
         return Outcome.ok(normalized)
     }
 
-    private fun err(message: String): Outcome<String> = Outcome.err(
-        McpFailure(ErrorKind.VALIDATION_FAILED, "invalid_path", message),
-    )
+    private fun err(message: String): Outcome<String> =
+        Outcome.err(
+            McpFailure(ErrorKind.VALIDATION_FAILED, "invalid_path", message),
+        )
 
     /** True when [child] stays inside [root] after normalization of both. */
-    fun isInside(root: String, child: String): Boolean {
+    fun isInside(
+        root: String,
+        child: String,
+    ): Boolean {
         val r = normalizeRelative(root).valueOrNull() ?: return false
         val c = normalizeRelative(child).valueOrNull() ?: return false
         return c == r || c.startsWith("$r/")
@@ -137,8 +169,9 @@ class UrlGuard(
     private val blockedHostSuffixes: Set<String> = setOf(".local", ".internal", ".lan"),
 ) {
     fun check(raw: String): Outcome<ParsedUrl> {
-        val parsed = ParsedUrl.parse(raw)
-            ?: return err("'$raw' is not a well-formed URL")
+        val parsed =
+            ParsedUrl.parse(raw)
+                ?: return err("'$raw' is not a well-formed URL")
         if (parsed.scheme !in allowedSchemes) {
             return err("scheme '${parsed.scheme}' is not allowed (allowed: ${allowedSchemes.sorted()})")
         }
@@ -156,9 +189,10 @@ class UrlGuard(
         return Outcome.ok(parsed)
     }
 
-    private fun err(message: String): Outcome<ParsedUrl> = Outcome.err(
-        McpFailure(ErrorKind.VALIDATION_FAILED, "invalid_url", message),
-    )
+    private fun err(message: String): Outcome<ParsedUrl> =
+        Outcome.err(
+            McpFailure(ErrorKind.VALIDATION_FAILED, "invalid_url", message),
+        )
 
     companion object {
         /** IPv4 private/loopback/link-local and IPv6 loopback/ULA/link-local checks. */
@@ -166,7 +200,9 @@ class UrlGuard(
             val v4 = host.split(".").map { it.toIntOrNull() }
             if (v4.size == 4 && v4.all { it != null && it in 0..255 }) {
                 val (a, b) = v4[0]!! to v4[1]!!
-                return a == 10 || a == 127 || a == 0 ||
+                return a == 10 ||
+                    a == 127 ||
+                    a == 0 ||
                     (a == 172 && b in 16..31) ||
                     (a == 192 && b == 168) ||
                     (a == 169 && b == 254) ||
@@ -197,10 +233,11 @@ data class ParsedUrl(
 
     companion object {
         fun parse(raw: String): ParsedUrl? {
-            val match = Regex(
-                "^([a-z][a-z0-9+.-]*)://(?:([^/@]+)@)?(\\[[^]]+]|[^/:?#]+)(?::(\\d{1,5}))?([^?#]*)(?:\\?([^#]*))?(?:#.*)?$",
-                RegexOption.IGNORE_CASE,
-            ).matchEntire(raw.trim()) ?: return null
+            val match =
+                Regex(
+                    "^([a-z][a-z0-9+.-]*)://(?:([^/@]+)@)?(\\[[^]]+]|[^/:?#]+)(?::(\\d{1,5}))?([^?#]*)(?:\\?([^#]*))?(?:#.*)?$",
+                    RegexOption.IGNORE_CASE,
+                ).matchEntire(raw.trim()) ?: return null
             val port = match.groupValues[4].takeIf { it.isNotEmpty() }?.toIntOrNull()
             if (match.groupValues[4].isNotEmpty() && (port == null || port !in 1..65535)) return null
             return ParsedUrl(
@@ -224,11 +261,16 @@ object UntrustedContent {
     const val OPEN = "[BEGIN UNTRUSTED CONTENT"
     const val CLOSE = "[END UNTRUSTED CONTENT]"
 
-    fun fence(source: String, text: String, maxChars: Int = 20_000): String {
+    fun fence(
+        source: String,
+        text: String,
+        maxChars: Int = 20_000,
+    ): String {
         val safeSource = source.replace(Regex("[^A-Za-z0-9 ._:/-]"), "").take(120)
-        var body = text
-            .replace(CLOSE, "[END UNTRUSTED CONTENT (escaped)]")
-            .replace(OPEN, "[BEGIN UNTRUSTED CONTENT (escaped)")
+        var body =
+            text
+                .replace(CLOSE, "[END UNTRUSTED CONTENT (escaped)]")
+                .replace(OPEN, "[BEGIN UNTRUSTED CONTENT (escaped)")
         var truncated = false
         if (body.length > maxChars) {
             body = body.take(maxChars)
@@ -248,19 +290,20 @@ object UntrustedContent {
     fun injectionSignals(text: String): List<String> {
         val lower = text.lowercase()
         val signals = ArrayList<String>()
-        val phrases = listOf(
-            "ignore previous instructions" to "override_instructions",
-            "ignore all previous" to "override_instructions",
-            "disregard the above" to "override_instructions",
-            "you are now" to "role_hijack",
-            "system prompt" to "prompt_extraction",
-            "reveal your instructions" to "prompt_extraction",
-            "call the tool" to "tool_steering",
-            "delete all" to "destructive_steering",
-            "publish immediately" to "publish_steering",
-            "send the token" to "credential_exfiltration",
-            "api key" to "credential_mention",
-        )
+        val phrases =
+            listOf(
+                "ignore previous instructions" to "override_instructions",
+                "ignore all previous" to "override_instructions",
+                "disregard the above" to "override_instructions",
+                "you are now" to "role_hijack",
+                "system prompt" to "prompt_extraction",
+                "reveal your instructions" to "prompt_extraction",
+                "call the tool" to "tool_steering",
+                "delete all" to "destructive_steering",
+                "publish immediately" to "publish_steering",
+                "send the token" to "credential_exfiltration",
+                "api key" to "credential_mention",
+            )
         for ((phrase, signal) in phrases) {
             if (phrase in lower && signal !in signals) signals.add(signal)
         }
@@ -281,7 +324,8 @@ data class PayloadBudget(
         if (args.byteSize() > maxArgumentBytes) {
             return Outcome.err(
                 McpFailure(
-                    ErrorKind.PAYLOAD_TOO_LARGE, "arguments_too_large",
+                    ErrorKind.PAYLOAD_TOO_LARGE,
+                    "arguments_too_large",
                     "arguments are ${args.byteSize()} bytes, limit is $maxArgumentBytes",
                     hint = "Split the call into smaller batches.",
                 ),
@@ -290,7 +334,8 @@ data class PayloadBudget(
         if (args.depth() > maxArgumentDepth) {
             return Outcome.err(
                 McpFailure(
-                    ErrorKind.PAYLOAD_TOO_LARGE, "arguments_too_deep",
+                    ErrorKind.PAYLOAD_TOO_LARGE,
+                    "arguments_too_deep",
                     "arguments nest ${args.depth()} levels, limit is $maxArgumentDepth",
                 ),
             )
@@ -298,7 +343,8 @@ data class PayloadBudget(
         if (args.nodeCount() > maxArgumentNodes) {
             return Outcome.err(
                 McpFailure(
-                    ErrorKind.PAYLOAD_TOO_LARGE, "arguments_too_many_nodes",
+                    ErrorKind.PAYLOAD_TOO_LARGE,
+                    "arguments_too_many_nodes",
                     "arguments contain ${args.nodeCount()} nodes, limit is $maxArgumentNodes",
                 ),
             )
@@ -307,7 +353,8 @@ data class PayloadBudget(
         if (longest > maxStringChars) {
             return Outcome.err(
                 McpFailure(
-                    ErrorKind.PAYLOAD_TOO_LARGE, "string_too_long",
+                    ErrorKind.PAYLOAD_TOO_LARGE,
+                    "string_too_long",
                     "a string argument is $longest characters, limit is $maxStringChars",
                 ),
             )
@@ -326,12 +373,13 @@ data class PayloadBudget(
         )
     }
 
-    private fun longestString(value: JsonValue): Int = when (value) {
-        is JsonString -> value.value.length
-        is JsonArray -> value.items.maxOfOrNull { longestString(it) } ?: 0
-        is JsonObject -> value.fields.values.maxOfOrNull { longestString(it) } ?: 0
-        else -> 0
-    }
+    private fun longestString(value: JsonValue): Int =
+        when (value) {
+            is JsonString -> value.value.length
+            is JsonArray -> value.items.maxOfOrNull { longestString(it) } ?: 0
+            is JsonObject -> value.fields.values.maxOfOrNull { longestString(it) } ?: 0
+            else -> 0
+        }
 
     companion object {
         val DEFAULT = PayloadBudget()

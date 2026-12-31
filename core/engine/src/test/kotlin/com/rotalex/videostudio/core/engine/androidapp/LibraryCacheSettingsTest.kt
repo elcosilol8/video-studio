@@ -6,13 +6,13 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class ProjectLibraryTest {
-
-    private val projects = listOf(
-        Fixtures.project(ProjectId("prj-1"), "Launch teaser", Fixtures.NOW, favorite = true, tags = listOf("promo")),
-        Fixtures.project(ProjectId("prj-2"), "Tutorial series", Fixtures.NOW - 86_400_000),
-        Fixtures.project(ProjectId("prj-3"), "Old draft", Fixtures.NOW - 30L * 86_400_000, archived = true),
-        Fixtures.project(ProjectId("prj-4"), "Deleted thing", Fixtures.NOW, trashed = true),
-    )
+    private val projects =
+        listOf(
+            Fixtures.project(ProjectId("prj-1"), "Launch teaser", Fixtures.NOW, favorite = true, tags = listOf("promo")),
+            Fixtures.project(ProjectId("prj-2"), "Tutorial series", Fixtures.NOW - 86_400_000),
+            Fixtures.project(ProjectId("prj-3"), "Old draft", Fixtures.NOW - 30L * 86_400_000, archived = true),
+            Fixtures.project(ProjectId("prj-4"), "Deleted thing", Fixtures.NOW, trashed = true),
+        )
 
     @Test
     fun `filters by tab and query`() {
@@ -49,15 +49,16 @@ class ProjectLibraryTest {
 
     @Test
     fun `search ranking prefers exact and prefix title matches`() {
-        val ranked = rankSearchResults(
-            listOf(
-                Fixtures.project(ProjectId("prj-a"), "My launch video"),
-                Fixtures.project(ProjectId("prj-b"), "Launch"),
-                Fixtures.project(ProjectId("prj-c"), "Launch teaser"),
-                Fixtures.project(ProjectId("prj-d"), "Unrelated", tags = listOf("launch")),
-            ),
-            "launch",
-        )
+        val ranked =
+            rankSearchResults(
+                listOf(
+                    Fixtures.project(ProjectId("prj-a"), "My launch video"),
+                    Fixtures.project(ProjectId("prj-b"), "Launch"),
+                    Fixtures.project(ProjectId("prj-c"), "Launch teaser"),
+                    Fixtures.project(ProjectId("prj-d"), "Unrelated", tags = listOf("launch")),
+                ),
+                "launch",
+            )
         assertEquals(
             listOf("prj-b", "prj-c", "prj-a", "prj-d"),
             ranked.map { it.id.value },
@@ -111,12 +112,13 @@ class ProjectLibraryTest {
 
     @Test
     fun `home feed composition`() {
-        val feed = buildHomeFeed(
-            projects = projects,
-            renderQueue = RenderQueueState(jobs = listOf(Fixtures.job())),
-            sync = SyncState(outbox = Outbox(listOf(Fixtures.mutation()))),
-            quota = null,
-        )
+        val feed =
+            buildHomeFeed(
+                projects = projects,
+                renderQueue = RenderQueueState(jobs = listOf(Fixtures.job())),
+                sync = SyncState(outbox = Outbox(listOf(Fixtures.mutation()))),
+                quota = null,
+            )
         assertEquals(2, feed.recentProjects.size)
         assertEquals(1, feed.favoriteProjects.size)
         assertEquals(1, feed.activeRenderCount)
@@ -133,15 +135,17 @@ class ProjectLibraryTest {
         assertEquals(
             DateGroup.OLDER,
             dateGroupFor(
-                Fixtures.NOW - 60 * day, Fixtures.NOW, Fixtures.NOW - day,
-                Fixtures.NOW - 7 * day, Fixtures.NOW - 30 * day,
+                Fixtures.NOW - 60 * day,
+                Fixtures.NOW,
+                Fixtures.NOW - day,
+                Fixtures.NOW - 7 * day,
+                Fixtures.NOW - 30 * day,
             ),
         )
     }
 }
 
 class MediaImportTest {
-
     private fun media(
         name: String = "clip.mp4",
         mime: String? = "video/mp4",
@@ -150,16 +154,17 @@ class MediaImportTest {
         width: Int? = 1080,
         height: Int? = 1920,
         hash: String? = null,
-    ): PickedMedia = PickedMedia(
-        uri = "content://media/$name",
-        displayName = name,
-        mimeType = mime,
-        sizeBytes = size,
-        durationMs = durationMs,
-        widthPx = width,
-        heightPx = height,
-        contentHash = hash,
-    )
+    ): PickedMedia =
+        PickedMedia(
+            uri = "content://media/$name",
+            displayName = name,
+            mimeType = mime,
+            sizeBytes = size,
+            durationMs = durationMs,
+            widthPx = width,
+            heightPx = height,
+            contentHash = hash,
+        )
 
     @Test
     fun `kind detection by mime then extension`() {
@@ -177,19 +182,25 @@ class MediaImportTest {
         assertTrue(mp4.plan.actions.contains(ImportAction.COPY_AS_IS))
         assertTrue(mp4.plan.actions.contains(ImportAction.GENERATE_THUMBNAIL))
 
-        val mov = planImport(
-            media(name = "clip.mov", mime = "video/quicktime"), limits,
-        ) as ImportVerdict.Accepted
+        val mov =
+            planImport(
+                media(name = "clip.mov", mime = "video/quicktime"),
+                limits,
+            ) as ImportVerdict.Accepted
         assertTrue(mov.plan.actions.contains(ImportAction.REMUX))
 
-        val avi = planImport(
-            media(name = "clip.avi", mime = "video/x-msvideo"), limits,
-        ) as ImportVerdict.Accepted
+        val avi =
+            planImport(
+                media(name = "clip.avi", mime = "video/x-msvideo"),
+                limits,
+            ) as ImportVerdict.Accepted
         assertTrue(avi.plan.actions.contains(ImportAction.TRANSCODE))
 
-        val uhd = planImport(
-            media(width = 2160, height = 3840), limits,
-        ) as ImportVerdict.Accepted
+        val uhd =
+            planImport(
+                media(width = 2160, height = 3840),
+                limits,
+            ) as ImportVerdict.Accepted
         assertTrue(uhd.plan.actions.contains(ImportAction.GENERATE_PROXY))
         assertTrue(uhd.plan.estimatedStoredBytes > 50 * Bytes.MB)
     }
@@ -201,17 +212,22 @@ class MediaImportTest {
         assertTrue(tooBig is ImportVerdict.Rejected)
         assertEquals("file_too_large", (tooBig as ImportVerdict.Rejected).reason)
 
-        val unknown = planImport(
-            media(name = "x.zip", mime = "application/zip", size = 1_000), ImportLimits(),
-        )
+        val unknown =
+            planImport(
+                media(name = "x.zip", mime = "application/zip", size = 1_000),
+                ImportLimits(),
+            )
         assertEquals(
             "unsupported_type",
             (unknown as ImportVerdict.Rejected).reason,
         )
 
-        val noStorage = planImport(
-            media(), ImportLimits(), freeStorageBytes = 1_000,
-        )
+        val noStorage =
+            planImport(
+                media(),
+                ImportLimits(),
+                freeStorageBytes = 1_000,
+            )
         assertEquals(
             "insufficient_storage",
             (noStorage as ImportVerdict.Rejected).reason,
@@ -228,11 +244,12 @@ class MediaImportTest {
 
     @Test
     fun `batch import dedups within batch and respects storage`() {
-        val items = listOf(
-            media(name = "a.mp4", hash = "h1"),
-            media(name = "a-copy.mp4", hash = "h1"),
-            media(name = "b.mp4", hash = "h2"),
-        )
+        val items =
+            listOf(
+                media(name = "a.mp4", hash = "h1"),
+                media(name = "a-copy.mp4", hash = "h1"),
+                media(name = "b.mp4", hash = "h2"),
+            )
         val plan = planBatchImport(items, ImportLimits())
         assertEquals(2, plan.accepted.size)
         assertEquals(1, plan.duplicates.size)
@@ -251,11 +268,12 @@ class MediaImportTest {
         val chunks = planUploadChunks(totalBytes = 12 * Bytes.MB, chunkBytes = 5 * Bytes.MB)
         assertEquals(3, chunks.size)
         assertEquals(12 * Bytes.MB, chunks.sumOf { it.sizeBytes })
-        val resumed = planUploadChunks(
-            totalBytes = 12 * Bytes.MB,
-            chunkBytes = 5 * Bytes.MB,
-            alreadyUploadedBytes = 5 * Bytes.MB,
-        )
+        val resumed =
+            planUploadChunks(
+                totalBytes = 12 * Bytes.MB,
+                chunkBytes = 5 * Bytes.MB,
+                alreadyUploadedBytes = 5 * Bytes.MB,
+            )
         assertEquals(2, resumed.size)
         assertEquals(5 * Bytes.MB, resumed.first().offsetBytes)
         assertTrue(planUploadChunks(0).isEmpty())
@@ -270,7 +288,6 @@ class MediaImportTest {
 }
 
 class CacheStorageTest {
-
     private fun entry(
         key: String,
         sizeMb: Long,
@@ -278,15 +295,16 @@ class CacheStorageTest {
         accessedAtMs: Long = Fixtures.NOW,
         pinned: Boolean = false,
         accessCount: Int = 0,
-    ): CacheEntry = CacheEntry(
-        key = key,
-        category = category,
-        sizeBytes = sizeMb * Bytes.MB,
-        createdAtMs = Fixtures.NOW,
-        lastAccessAtMs = accessedAtMs,
-        accessCount = accessCount,
-        pinned = pinned,
-    )
+    ): CacheEntry =
+        CacheEntry(
+            key = key,
+            category = category,
+            sizeBytes = sizeMb * Bytes.MB,
+            createdAtMs = Fixtures.NOW,
+            lastAccessAtMs = accessedAtMs,
+            accessCount = accessCount,
+            pinned = pinned,
+        )
 
     @Test
     fun `lru eviction keeps recent and pinned`() {
@@ -309,8 +327,9 @@ class CacheStorageTest {
     @Test
     fun `ttl expiry on get and purge`() {
         val index = CacheIndex()
-        val old = entry("frame", 1, CacheCategory.PREVIEW_FRAMES)
-            .copy(createdAtMs = Fixtures.NOW - 2L * 86_400_000)
+        val old =
+            entry("frame", 1, CacheCategory.PREVIEW_FRAMES)
+                .copy(createdAtMs = Fixtures.NOW - 2L * 86_400_000)
         index.put(old, Fixtures.NOW)
         assertEquals(null, index.get("frame", Fixtures.NOW))
 
@@ -325,10 +344,11 @@ class CacheStorageTest {
 
     @Test
     fun `category caps evict within category`() {
-        val policy = CachePolicy(
-            maxBytes = 1 * Bytes.GB,
-            categoryCaps = mapOf(CacheCategory.PROXIES to 50 * Bytes.MB),
-        )
+        val policy =
+            CachePolicy(
+                maxBytes = 1 * Bytes.GB,
+                categoryCaps = mapOf(CacheCategory.PROXIES to 50 * Bytes.MB),
+            )
         val index = CacheIndex(policy)
         index.put(entry("p1", 40, CacheCategory.PROXIES, accessedAtMs = Fixtures.NOW - 1_000), Fixtures.NOW)
         index.put(entry("p2", 40, CacheCategory.PROXIES), Fixtures.NOW)
@@ -349,16 +369,18 @@ class CacheStorageTest {
 
     @Test
     fun `storage report and preflight check`() {
-        val report = StorageReport(
-            totalDeviceBytes = 128 * Bytes.GB,
-            freeDeviceBytes = 800 * Bytes.MB,
-            appBytesByCategory = mapOf(
-                CacheCategory.THUMBNAILS to 300 * Bytes.MB,
-                CacheCategory.PROXIES to 700 * Bytes.MB,
-            ),
-            projectDataBytes = 2 * Bytes.GB,
-            databaseBytes = 50 * Bytes.MB,
-        )
+        val report =
+            StorageReport(
+                totalDeviceBytes = 128 * Bytes.GB,
+                freeDeviceBytes = 800 * Bytes.MB,
+                appBytesByCategory =
+                    mapOf(
+                        CacheCategory.THUMBNAILS to 300 * Bytes.MB,
+                        CacheCategory.PROXIES to 700 * Bytes.MB,
+                    ),
+                projectDataBytes = 2 * Bytes.GB,
+                databaseBytes = 50 * Bytes.MB,
+            )
         assertTrue(report.isLowStorage)
         assertEquals(StorageWarning.LOW, storageWarning(report))
         assertEquals(CacheCategory.PROXIES, report.largestCategory())
@@ -371,21 +393,22 @@ class CacheStorageTest {
 }
 
 class SettingsTest {
-
     @Test
     fun `codec round trips`() {
-        val settings = AppSettings(
-            theme = ThemeMode.DARK,
-            language = AppLanguage.SPANISH,
-            defaultResolution = DefaultResolution.P720,
-            defaultFps = 60,
-            renderPolicy = RenderPolicy(requireCharging = true, minBatteryPercent = 35),
-            notificationPreferences = NotificationPreferences(
-                quietHours = QuietHours.of(23, 7),
-            ),
-            onboardingDone = true,
-            lastSeenVersion = "1.4.0",
-        )
+        val settings =
+            AppSettings(
+                theme = ThemeMode.DARK,
+                language = AppLanguage.SPANISH,
+                defaultResolution = DefaultResolution.P720,
+                defaultFps = 60,
+                renderPolicy = RenderPolicy(requireCharging = true, minBatteryPercent = 35),
+                notificationPreferences =
+                    NotificationPreferences(
+                        quietHours = QuietHours.of(23, 7),
+                    ),
+                onboardingDone = true,
+                lastSeenVersion = "1.4.0",
+            )
         val decoded = SettingsCodec.decode(SettingsCodec.encode(settings))
         assertEquals(settings.theme, decoded.theme)
         assertEquals(settings.language, decoded.language)
@@ -403,13 +426,14 @@ class SettingsTest {
 
     @Test
     fun `migration from v1 schema`() {
-        val v1 = mapOf(
-            "schemaVersion" to "1",
-            "dark_mode" to "true",
-            "resolution_height" to "720",
-            "wifi_only" to "true",
-            "render_on_battery" to "false",
-        )
+        val v1 =
+            mapOf(
+                "schemaVersion" to "1",
+                "dark_mode" to "true",
+                "resolution_height" to "720",
+                "wifi_only" to "true",
+                "render_on_battery" to "false",
+            )
         val decoded = SettingsCodec.decode(v1)
         assertEquals(ThemeMode.DARK, decoded.theme)
         assertEquals(DefaultResolution.P720, decoded.defaultResolution)
@@ -420,14 +444,15 @@ class SettingsTest {
 
     @Test
     fun `corrupt values fall back to defaults`() {
-        val decoded = SettingsCodec.decode(
-            mapOf(
-                "schemaVersion" to "4",
-                "theme" to "PURPLE",
-                "defaultFps" to "not-a-number",
-                "cacheLimitBytes" to "-5",
-            ),
-        )
+        val decoded =
+            SettingsCodec.decode(
+                mapOf(
+                    "schemaVersion" to "4",
+                    "theme" to "PURPLE",
+                    "defaultFps" to "not-a-number",
+                    "cacheLimitBytes" to "-5",
+                ),
+            )
         assertEquals(ThemeMode.SYSTEM, decoded.theme)
         assertEquals(30, decoded.defaultFps)
         assertTrue(decoded.cacheLimitBytes >= 100 * Bytes.MB)
@@ -435,11 +460,12 @@ class SettingsTest {
 
     @Test
     fun `settings rows reflect plan and permission`() {
-        val rows = settingsRows(
-            AppSettings(defaultResolution = DefaultResolution.P2160),
-            PlanTier.FREE,
-            NotificationPermission.DENIED_PERMANENT,
-        )
+        val rows =
+            settingsRows(
+                AppSettings(defaultResolution = DefaultResolution.P2160),
+                PlanTier.FREE,
+                NotificationPermission.DENIED_PERMANENT,
+            )
         val resolution = rows.first { it.id == "defaultResolution" }
         assertTrue(resolution.summary.contains("needs upgrade"))
         val notifications = rows.first { it.id == "notifications" }

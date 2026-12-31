@@ -5,7 +5,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class BreakdownShotsTest {
-
     @Test
     fun `breakdown produces beats for every scene`() {
         val breakdown = Fixtures.sampleBreakdown()
@@ -31,21 +30,23 @@ class BreakdownShotsTest {
 
     @Test
     fun `classifier recognizes cta only near the end`() {
-        val early = BeatBreakdown.classify(
-            "Suscríbete a mi canal de cocina",
-            isFirstBeatOfScript = false,
-            isLastBeatOfScene = false,
-            positionRatio = 0.1,
-            hasDialogue = true,
-        )
+        val early =
+            BeatBreakdown.classify(
+                "Suscríbete a mi canal de cocina",
+                isFirstBeatOfScript = false,
+                isLastBeatOfScene = false,
+                positionRatio = 0.1,
+                hasDialogue = true,
+            )
         assertTrue(early != BeatKind.CALL_TO_ACTION)
-        val late = BeatBreakdown.classify(
-            "Suscríbete y guarda este video",
-            isFirstBeatOfScript = false,
-            isLastBeatOfScene = true,
-            positionRatio = 0.95,
-            hasDialogue = true,
-        )
+        val late =
+            BeatBreakdown.classify(
+                "Suscríbete y guarda este video",
+                isFirstBeatOfScript = false,
+                isLastBeatOfScene = true,
+                positionRatio = 0.95,
+                hasDialogue = true,
+            )
         assertEquals(BeatKind.CALL_TO_ACTION, late)
     }
 
@@ -55,29 +56,37 @@ class BreakdownShotsTest {
             BeatKind.REVEAL,
             BeatBreakdown.classify(
                 "La verdad es que nunca fue suerte",
-                false, false, 0.5, true,
+                false,
+                false,
+                0.5,
+                true,
             ),
         )
         assertEquals(
             BeatKind.CONFLICT,
             BeatBreakdown.classify(
                 "El problema es que no funciona",
-                false, false, 0.5, true,
+                false,
+                false,
+                0.5,
+                true,
             ),
         )
     }
 
     @Test
     fun `speaker change splits beats`() {
-        val scene = Fixtures.scene(
-            1,
-            elements = listOf(
-                Fixtures.action("ANA y LUIS en la cocina."),
-                Fixtures.dialogue("ANA", "Primera línea de Ana aquí."),
-                Fixtures.dialogue("LUIS", "Respuesta de Luis ahora."),
-                Fixtures.dialogue("ANA", "Ana cierra la conversación."),
-            ),
-        )
+        val scene =
+            Fixtures.scene(
+                1,
+                elements =
+                    listOf(
+                        Fixtures.action("ANA y LUIS en la cocina."),
+                        Fixtures.dialogue("ANA", "Primera línea de Ana aquí."),
+                        Fixtures.dialogue("LUIS", "Respuesta de Luis ahora."),
+                        Fixtures.dialogue("ANA", "Ana cierra la conversación."),
+                    ),
+            )
         val breakdown = BeatBreakdown.breakdownScene(scene)
         assertTrue(breakdown.beats.size >= 3)
         val speakers = breakdown.beats.flatMap { it.characters }.toSet()
@@ -105,7 +114,11 @@ class BreakdownShotsTest {
 
     @Test
     fun `pacing findings flag weak opening and dead zones`() {
-        fun beat(id: Int, kind: BeatKind, intensity: Int) = Beat(
+        fun beat(
+            id: Int,
+            kind: BeatKind,
+            intensity: Int,
+        ) = Beat(
             id = StoryboardIds.beatId(1, id),
             sceneNumber = 1,
             indexInScene = id,
@@ -115,26 +128,29 @@ class BreakdownShotsTest {
             intensity = intensity,
             estimatedSeconds = 4.0,
         )
-        val breakdown = ScriptBreakdown(
-            scenes = listOf(
-                SceneBreakdown(
-                    sceneNumber = 1,
-                    beats = listOf(
-                        beat(1, BeatKind.EXPOSITION, 3),
-                        beat(2, BeatKind.TRANSITION_BEAT, 2),
-                        beat(3, BeatKind.TRANSITION_BEAT, 2),
-                        beat(4, BeatKind.TRANSITION_BEAT, 3),
-                        beat(5, BeatKind.ESCALATION, 6),
-                        beat(6, BeatKind.PAYOFF, 6),
+        val breakdown =
+            ScriptBreakdown(
+                scenes =
+                    listOf(
+                        SceneBreakdown(
+                            sceneNumber = 1,
+                            beats =
+                                listOf(
+                                    beat(1, BeatKind.EXPOSITION, 3),
+                                    beat(2, BeatKind.TRANSITION_BEAT, 2),
+                                    beat(3, BeatKind.TRANSITION_BEAT, 2),
+                                    beat(4, BeatKind.TRANSITION_BEAT, 3),
+                                    beat(5, BeatKind.ESCALATION, 6),
+                                    beat(6, BeatKind.PAYOFF, 6),
+                                ),
+                            estimatedSeconds = 24.0,
+                            dialogueRatio = 0.5,
+                        ),
                     ),
-                    estimatedSeconds = 24.0,
-                    dialogueRatio = 0.5,
-                ),
-            ),
-            totalBeats = 6,
-            totalSeconds = 24.0,
-            actBoundaries = ActBoundaries(1, 1, 1),
-        )
+                totalBeats = 6,
+                totalSeconds = 24.0,
+                actBoundaries = ActBoundaries(1, 1, 1),
+            )
         val codes = BeatBreakdown.pacingFindings(breakdown).map { it.code }
         assertTrue("weak-opening" in codes)
         assertTrue("pacing-dead-zone" in codes)
@@ -145,16 +161,21 @@ class BreakdownShotsTest {
     fun `override kinds and merge beats`() {
         val breakdown = Fixtures.sampleBreakdown()
         val firstId = breakdown.allBeats().first().id
-        val overridden = BeatBreakdown.overrideKinds(
-            breakdown, mapOf(firstId to BeatKind.CLIMAX),
-        )
+        val overridden =
+            BeatBreakdown.overrideKinds(
+                breakdown,
+                mapOf(firstId to BeatKind.CLIMAX),
+            )
         assertEquals(BeatKind.CLIMAX, overridden.allBeats().first().kind)
 
         val scene = breakdown.scenes.first()
         if (scene.beats.size >= 2) {
-            val merged = BeatBreakdown.mergeBeats(
-                scene, scene.beats[0].id, scene.beats[1].id,
-            )
+            val merged =
+                BeatBreakdown.mergeBeats(
+                    scene,
+                    scene.beats[0].id,
+                    scene.beats[1].id,
+                )
             assertEquals(scene.beats.size - 1, merged.beats.size)
             assertEquals(
                 merged.beats.indices.map { it + 1 },
@@ -207,12 +228,17 @@ class BreakdownShotsTest {
 
     @Test
     fun `shot durations respect min and max`() {
-        val options = ShotListOptions(
-            minShotSeconds = 1.0, maxShotSeconds = 6.0,
-        )
-        val shots = ShotListGenerator.generate(
-            Fixtures.sampleScript(), Fixtures.sampleBreakdown(), options,
-        )
+        val options =
+            ShotListOptions(
+                minShotSeconds = 1.0,
+                maxShotSeconds = 6.0,
+            )
+        val shots =
+            ShotListGenerator.generate(
+                Fixtures.sampleScript(),
+                Fixtures.sampleBreakdown(),
+                options,
+            )
         for (shot in shots.shots) {
             assertTrue(shot.durationSeconds >= 1.0, shot.id)
             assertTrue(shot.durationSeconds <= 6.0, shot.id)
@@ -248,47 +274,61 @@ class BreakdownShotsTest {
 
     @Test
     fun `coverage findings detect jump cut risk`() {
-        val script = Script(
-            title = "T",
-            scenes = listOf(
-                Fixtures.scene(
-                    1,
-                    elements = listOf(
-                        Fixtures.dialogue("ANA", "Una línea larga de prueba."),
+        val script =
+            Script(
+                title = "T",
+                scenes =
+                    listOf(
+                        Fixtures.scene(
+                            1,
+                            elements =
+                                listOf(
+                                    Fixtures.dialogue("ANA", "Una línea larga de prueba."),
+                                ),
+                        ),
                     ),
-                ),
-            ),
-        )
-        val shots = ShotList(
-            shots = listOf(
-                Fixtures.shot(
-                    id = "sc001-s01", index = 1,
-                    size = ShotSize.CLOSE_UP, dialogue = "Una línea",
-                ),
-                Fixtures.shot(
-                    id = "sc001-s02", index = 2,
-                    size = ShotSize.CLOSE_UP, dialogue = "larga de prueba",
-                ),
-                Fixtures.shot(
-                    id = "sc001-s03", index = 3,
-                    size = ShotSize.CLOSE_UP, dialogue = "cierre",
-                ),
-            ),
-            totalSeconds = 9.0,
-        )
-        val codes = ShotListGenerator.coverageFindings(script, shots)
-            .map { it.code }
+            )
+        val shots =
+            ShotList(
+                shots =
+                    listOf(
+                        Fixtures.shot(
+                            id = "sc001-s01",
+                            index = 1,
+                            size = ShotSize.CLOSE_UP,
+                            dialogue = "Una línea",
+                        ),
+                        Fixtures.shot(
+                            id = "sc001-s02",
+                            index = 2,
+                            size = ShotSize.CLOSE_UP,
+                            dialogue = "larga de prueba",
+                        ),
+                        Fixtures.shot(
+                            id = "sc001-s03",
+                            index = 3,
+                            size = ShotSize.CLOSE_UP,
+                            dialogue = "cierre",
+                        ),
+                    ),
+                totalSeconds = 9.0,
+            )
+        val codes =
+            ShotListGenerator
+                .coverageFindings(script, shots)
+                .map { it.code }
         assertTrue("jump-cut-risk" in codes)
         assertTrue("no-wide-coverage" in codes)
     }
 
     @Test
     fun `renumber keeps order and fixes ids`() {
-        val shots = listOf(
-            Fixtures.shot(id = "sc001-s05", index = 5),
-            Fixtures.shot(id = "sc001-s09", index = 9),
-            Fixtures.shot(id = "sc002-s03", sceneNumber = 2, index = 3),
-        )
+        val shots =
+            listOf(
+                Fixtures.shot(id = "sc001-s05", index = 5),
+                Fixtures.shot(id = "sc001-s09", index = 9),
+                Fixtures.shot(id = "sc002-s03", sceneNumber = 2, index = 3),
+            )
         val renumbered = ShotListGenerator.renumber(shots)
         assertEquals(
             listOf("sc001-s01", "sc001-s02", "sc002-s01"),
@@ -298,17 +338,22 @@ class BreakdownShotsTest {
 
     @Test
     fun `setup cost counts lens and location changes`() {
-        val same = listOf(
-            Fixtures.shot(id = "sc001-s01", index = 1),
-            Fixtures.shot(id = "sc001-s02", index = 2),
-        )
-        val changed = listOf(
-            Fixtures.shot(id = "sc001-s01", index = 1),
-            Fixtures.shot(
-                id = "sc002-s01", sceneNumber = 2, index = 1,
-                lensMm = 85, location = "CALLE",
-            ),
-        )
+        val same =
+            listOf(
+                Fixtures.shot(id = "sc001-s01", index = 1),
+                Fixtures.shot(id = "sc001-s02", index = 2),
+            )
+        val changed =
+            listOf(
+                Fixtures.shot(id = "sc001-s01", index = 1),
+                Fixtures.shot(
+                    id = "sc002-s01",
+                    sceneNumber = 2,
+                    index = 1,
+                    lensMm = 85,
+                    location = "CALLE",
+                ),
+            )
         assertTrue(
             ShotListGenerator.totalSetupCost(changed) >
                 ShotListGenerator.totalSetupCost(same),

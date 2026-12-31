@@ -10,7 +10,10 @@ import org.junit.jupiter.api.Test
 private class WasmBuilder {
     private val sections = ArrayList<ByteArray>()
 
-    fun section(id: Int, payload: ByteArray): WasmBuilder {
+    fun section(
+        id: Int,
+        payload: ByteArray,
+    ): WasmBuilder {
         sections.add(byteArrayOf(id.toByte()) + lebU(payload.size.toLong()) + payload)
         return this
     }
@@ -63,27 +66,37 @@ private class WasmBuilder {
             return lebU(bytes.size.toLong()) + bytes
         }
 
-        fun funcType(params: List<Int>, results: List<Int>): ByteArray =
+        fun funcType(
+            params: List<Int>,
+            results: List<Int>,
+        ): ByteArray =
             byteArrayOf(0x60) + lebU(params.size.toLong()) +
                 params.map { it.toByte() }.toByteArray() +
                 lebU(results.size.toLong()) +
                 results.map { it.toByte() }.toByteArray()
 
-        fun body(locals: List<Int>, code: ByteArray): ByteArray {
-            val localDecls = if (locals.isEmpty()) {
-                lebU(0)
-            } else {
-                // One group per local for simplicity.
-                var out = lebU(locals.size.toLong())
-                for (type in locals) out += lebU(1) + byteArrayOf(type.toByte())
-                out
-            }
+        fun body(
+            locals: List<Int>,
+            code: ByteArray,
+        ): ByteArray {
+            val localDecls =
+                if (locals.isEmpty()) {
+                    lebU(0)
+                } else {
+                    // One group per local for simplicity.
+                    var out = lebU(locals.size.toLong())
+                    for (type in locals) out += lebU(1) + byteArrayOf(type.toByte())
+                    out
+                }
             val content = localDecls + code + byteArrayOf(0x0B)
             return lebU(content.size.toLong()) + content
         }
 
-        fun export(name: String, kind: Int, index: Int): ByteArray =
-            name(name) + byteArrayOf(kind.toByte()) + lebU(index.toLong())
+        fun export(
+            name: String,
+            kind: Int,
+            index: Int,
+        ): ByteArray = name(name) + byteArrayOf(kind.toByte()) + lebU(index.toLong())
 
         const val I32: Int = 0x7F
         const val I64: Int = 0x7E
@@ -130,12 +143,13 @@ private fun runI32(
 class WasmParserTest {
     @Test
     fun `parses add module structure`() {
-        val module = singleFunctionModule(
-            listOf(WasmBuilder.I32, WasmBuilder.I32),
-            listOf(WasmBuilder.I32),
-            emptyList(),
-            byteArrayOf(0x20, 0x00, 0x20, 0x01, 0x6A),
-        )
+        val module =
+            singleFunctionModule(
+                listOf(WasmBuilder.I32, WasmBuilder.I32),
+                listOf(WasmBuilder.I32),
+                emptyList(),
+                byteArrayOf(0x20, 0x00, 0x20, 0x01, 0x6A),
+            )
         val parsed = WasmParser().parse(module)
         assertEquals(1, parsed.types.size)
         assertEquals(1, parsed.functionCount)
@@ -168,17 +182,23 @@ class WasmParserTest {
 
     @Test
     fun `rejects truncated module and unknown opcode`() {
-        val module = singleFunctionModule(
-            emptyList(), listOf(WasmBuilder.I32), emptyList(),
-            byteArrayOf(0x41, 0x2A),
-        )
+        val module =
+            singleFunctionModule(
+                emptyList(),
+                listOf(WasmBuilder.I32),
+                emptyList(),
+                byteArrayOf(0x41, 0x2A),
+            )
         assertThrows(WasmParseException::class.java) {
             WasmParser().parse(module.copyOf(module.size - 2))
         }
-        val badOpcode = singleFunctionModule(
-            emptyList(), emptyList(), emptyList(),
-            byteArrayOf(0x06), // not in subset
-        )
+        val badOpcode =
+            singleFunctionModule(
+                emptyList(),
+                emptyList(),
+                emptyList(),
+                byteArrayOf(0x06), // not in subset
+            )
         assertThrows(WasmParseException::class.java) { WasmParser().parse(badOpcode) }
     }
 
@@ -210,11 +230,16 @@ class WasmParserTest {
 
     @Test
     fun `leb constants decode signed values`() {
-        val code = byteArrayOf(0x41) + WasmBuilder.lebS(-123456L) +
-            byteArrayOf(0x41) + WasmBuilder.lebS(123456L) + byteArrayOf(0x6A)
-        val module = singleFunctionModule(
-            emptyList(), listOf(WasmBuilder.I32), emptyList(), code,
-        )
+        val code =
+            byteArrayOf(0x41) + WasmBuilder.lebS(-123456L) +
+                byteArrayOf(0x41) + WasmBuilder.lebS(123456L) + byteArrayOf(0x6A)
+        val module =
+            singleFunctionModule(
+                emptyList(),
+                listOf(WasmBuilder.I32),
+                emptyList(),
+                code,
+            )
         assertEquals(listOf(WasmValue.I32(0)), runI32(module, emptyList()))
     }
 }
@@ -222,10 +247,13 @@ class WasmParserTest {
 class WasmInterpreterTest {
     @Test
     fun `add and multiply`() {
-        val add = singleFunctionModule(
-            listOf(WasmBuilder.I32, WasmBuilder.I32), listOf(WasmBuilder.I32),
-            emptyList(), byteArrayOf(0x20, 0x00, 0x20, 0x01, 0x6A),
-        )
+        val add =
+            singleFunctionModule(
+                listOf(WasmBuilder.I32, WasmBuilder.I32),
+                listOf(WasmBuilder.I32),
+                emptyList(),
+                byteArrayOf(0x20, 0x00, 0x20, 0x01, 0x6A),
+            )
         assertEquals(
             listOf(WasmValue.I32(42)),
             runI32(add, listOf(WasmValue.I32(19), WasmValue.I32(23))),
@@ -235,19 +263,42 @@ class WasmInterpreterTest {
     @Test
     fun `fibonacci recursion with if else`() {
         // run(n): if n < 2 then n else run(n-1) + run(n-2)
-        val code = byteArrayOf(
-            0x20, 0x00, 0x41, 0x02, 0x48, // local.get 0; i32.const 2; i32.lt_s
-            0x04, 0x7F, // if (result i32)
-            0x20, 0x00,
-            0x05, // else
-            0x20, 0x00, 0x41, 0x01, 0x6B, 0x10, 0x00, // run(n-1)
-            0x20, 0x00, 0x41, 0x02, 0x6B, 0x10, 0x00, // run(n-2)
-            0x6A,
-            0x0B, // end if
-        )
-        val module = singleFunctionModule(
-            listOf(WasmBuilder.I32), listOf(WasmBuilder.I32), emptyList(), code,
-        )
+        val code =
+            byteArrayOf(
+                0x20,
+                0x00,
+                0x41,
+                0x02,
+                0x48, // local.get 0; i32.const 2; i32.lt_s
+                0x04,
+                0x7F, // if (result i32)
+                0x20,
+                0x00,
+                0x05, // else
+                0x20,
+                0x00,
+                0x41,
+                0x01,
+                0x6B,
+                0x10,
+                0x00, // run(n-1)
+                0x20,
+                0x00,
+                0x41,
+                0x02,
+                0x6B,
+                0x10,
+                0x00, // run(n-2)
+                0x6A,
+                0x0B, // end if
+            )
+        val module =
+            singleFunctionModule(
+                listOf(WasmBuilder.I32),
+                listOf(WasmBuilder.I32),
+                emptyList(),
+                code,
+            )
         assertEquals(listOf(WasmValue.I32(55)), runI32(module, listOf(WasmValue.I32(10))))
         assertEquals(listOf(WasmValue.I32(0)), runI32(module, listOf(WasmValue.I32(0))))
         assertEquals(listOf(WasmValue.I32(1)), runI32(module, listOf(WasmValue.I32(1))))
@@ -256,31 +307,64 @@ class WasmInterpreterTest {
     @Test
     fun `loop sums with br_if`() {
         // locals: acc(1), i(2); while i < n: i += 1; acc += i
-        val code = byteArrayOf(
-            0x03, 0x40, // loop
-            0x20, 0x02, 0x20, 0x00, 0x4A, // i > n? use gt_s... careful below
-            0x0D, 0x01, // br_if 1 would need enclosing block; replaced in module below
-            0x0B,
-            0x20, 0x01,
-        )
+        val code =
+            byteArrayOf(
+                0x03,
+                0x40, // loop
+                0x20,
+                0x02,
+                0x20,
+                0x00,
+                0x4A, // i > n? use gt_s... careful below
+                0x0D,
+                0x01, // br_if 1 would need enclosing block; replaced in module below
+                0x0B,
+                0x20,
+                0x01,
+            )
         // Build properly: block { loop { br_if 1 (i >= n); i+=1; acc+=i; br 0 } } acc
-        val proper = byteArrayOf(
-            0x02, 0x40, // block
-            0x03, 0x40, // loop
-            0x20, 0x02, 0x20, 0x00, 0x4E, // i >= n (ge_s)
-            0x0D, 0x01, // br_if 1 (exit block)
-            0x20, 0x02, 0x41, 0x01, 0x6A, 0x21, 0x02, // i += 1
-            0x20, 0x01, 0x20, 0x02, 0x6A, 0x21, 0x01, // acc += i
-            0x0C, 0x00, // br 0 (loop)
-            0x0B, // end loop
-            0x0B, // end block
-            0x20, 0x01, // acc
-        )
+        val proper =
+            byteArrayOf(
+                0x02,
+                0x40, // block
+                0x03,
+                0x40, // loop
+                0x20,
+                0x02,
+                0x20,
+                0x00,
+                0x4E, // i >= n (ge_s)
+                0x0D,
+                0x01, // br_if 1 (exit block)
+                0x20,
+                0x02,
+                0x41,
+                0x01,
+                0x6A,
+                0x21,
+                0x02, // i += 1
+                0x20,
+                0x01,
+                0x20,
+                0x02,
+                0x6A,
+                0x21,
+                0x01, // acc += i
+                0x0C,
+                0x00, // br 0 (loop)
+                0x0B, // end loop
+                0x0B, // end block
+                0x20,
+                0x01, // acc
+            )
         assertTrue(code.isNotEmpty())
-        val module = singleFunctionModule(
-            listOf(WasmBuilder.I32), listOf(WasmBuilder.I32),
-            listOf(WasmBuilder.I32, WasmBuilder.I32), proper,
-        )
+        val module =
+            singleFunctionModule(
+                listOf(WasmBuilder.I32),
+                listOf(WasmBuilder.I32),
+                listOf(WasmBuilder.I32, WasmBuilder.I32),
+                proper,
+            )
         assertEquals(listOf(WasmValue.I32(5050)), runI32(module, listOf(WasmValue.I32(100))))
         assertEquals(listOf(WasmValue.I32(0)), runI32(module, listOf(WasmValue.I32(0))))
     }
@@ -298,12 +382,27 @@ class WasmInterpreterTest {
         builder.section(5, WasmBuilder.vec(listOf(byteArrayOf(0x00, 0x01)))) // memory min 1
         builder.section(7, WasmBuilder.vec(listOf(WasmBuilder.export("run", 0, 0))))
         // i32.const 16; i32.const 0x12345678-ish (42); i32.store; load data at 0; add
-        val code = byteArrayOf(
-            0x41, 0x10, 0x41, 0x2A, 0x36, 0x02, 0x00, // store 42 at 16
-            0x41, 0x10, 0x28, 0x02, 0x00, // load from 16
-            0x41, 0x00, 0x2C, 0x00, 0x00, // load8_u from 0 (data segment byte)
-            0x6A,
-        )
+        val code =
+            byteArrayOf(
+                0x41,
+                0x10,
+                0x41,
+                0x2A,
+                0x36,
+                0x02,
+                0x00, // store 42 at 16
+                0x41,
+                0x10,
+                0x28,
+                0x02,
+                0x00, // load from 16
+                0x41,
+                0x00,
+                0x2C,
+                0x00,
+                0x00, // load8_u from 0 (data segment byte)
+                0x6A,
+            )
         builder.section(10, WasmBuilder.vec(listOf(WasmBuilder.body(emptyList(), code))))
         builder.section(
             11,
@@ -329,11 +428,16 @@ class WasmInterpreterTest {
         builder.section(3, WasmBuilder.vec(listOf(WasmBuilder.lebU(0))))
         builder.section(5, WasmBuilder.vec(listOf(byteArrayOf(0x01, 0x01, 0x04))))
         builder.section(7, WasmBuilder.vec(listOf(WasmBuilder.export("run", 0, 0))))
-        val code = byteArrayOf(
-            0x41, 0x02, 0x40, 0x00, // grow by 2 -> old pages (1)
-            0x1A, // drop
-            0x3F, 0x00, // memory.size -> 3
-        )
+        val code =
+            byteArrayOf(
+                0x41,
+                0x02,
+                0x40,
+                0x00, // grow by 2 -> old pages (1)
+                0x1A, // drop
+                0x3F,
+                0x00, // memory.size -> 3
+            )
         builder.section(10, WasmBuilder.vec(listOf(WasmBuilder.body(emptyList(), code))))
         assertEquals(listOf(WasmValue.I32(3)), runI32(builder.build(), emptyList()))
     }
@@ -357,10 +461,18 @@ class WasmInterpreterTest {
             ),
         )
         builder.section(7, WasmBuilder.vec(listOf(WasmBuilder.export("run", 0, 0))))
-        val code = byteArrayOf(
-            0x23, 0x00, 0x41, 0x01, 0x6A, 0x24, 0x00, // global += 1
-            0x23, 0x00,
-        )
+        val code =
+            byteArrayOf(
+                0x23,
+                0x00,
+                0x41,
+                0x01,
+                0x6A,
+                0x24,
+                0x00, // global += 1
+                0x23,
+                0x00,
+            )
         builder.section(10, WasmBuilder.vec(listOf(WasmBuilder.body(emptyList(), code))))
         val parsed = WasmParser().parse(builder.build())
         val instance = WasmInterpreter().instantiate(parsed)
@@ -376,7 +488,8 @@ class WasmInterpreterTest {
             WasmBuilder.vec(
                 listOf(
                     WasmBuilder.funcType(
-                        listOf(WasmBuilder.I32), listOf(WasmBuilder.I32),
+                        listOf(WasmBuilder.I32),
+                        listOf(WasmBuilder.I32),
                     ),
                 ),
             ),
@@ -394,14 +507,16 @@ class WasmInterpreterTest {
         builder.section(7, WasmBuilder.vec(listOf(WasmBuilder.export("run", 0, 1))))
         val code = byteArrayOf(0x20, 0x00, 0x10, 0x00, 0x10, 0x00) // inc(inc(n))
         builder.section(10, WasmBuilder.vec(listOf(WasmBuilder.body(emptyList(), code))))
-        val host = mapOf(
-            "env.inc" to WasmHostFunction(
-                WasmFuncType(listOf(WasmValueType.I32), listOf(WasmValueType.I32)),
-                Capability.DETERMINISTIC_MATH,
-            ) { args ->
-                listOf(WasmValue.I32((args[0] as WasmValue.I32).value + 1))
-            },
-        )
+        val host =
+            mapOf(
+                "env.inc" to
+                    WasmHostFunction(
+                        WasmFuncType(listOf(WasmValueType.I32), listOf(WasmValueType.I32)),
+                        Capability.DETERMINISTIC_MATH,
+                    ) { args ->
+                        listOf(WasmValue.I32((args[0] as WasmValue.I32).value + 1))
+                    },
+            )
         assertEquals(
             listOf(WasmValue.I32(42)),
             runI32(builder.build(), listOf(WasmValue.I32(40)), host = host),
@@ -427,30 +542,39 @@ class WasmInterpreterTest {
             ),
         )
         val parsed = WasmParser().parse(builder.build())
-        val error = assertThrows(WasmTrapException::class.java) {
-            WasmInterpreter().instantiate(parsed)
-        }
+        val error =
+            assertThrows(WasmTrapException::class.java) {
+                WasmInterpreter().instantiate(parsed)
+            }
         assertEquals(WasmTrapKind.MISSING_IMPORT, error.kind)
     }
 
     @Test
     fun `traps divide by zero unreachable and oob`() {
-        val divZero = singleFunctionModule(
-            emptyList(), listOf(WasmBuilder.I32), emptyList(),
-            byteArrayOf(0x41, 0x01, 0x41, 0x00, 0x6D),
-        )
-        var error = assertThrows(WasmTrapException::class.java) {
-            runI32(divZero, emptyList())
-        }
+        val divZero =
+            singleFunctionModule(
+                emptyList(),
+                listOf(WasmBuilder.I32),
+                emptyList(),
+                byteArrayOf(0x41, 0x01, 0x41, 0x00, 0x6D),
+            )
+        var error =
+            assertThrows(WasmTrapException::class.java) {
+                runI32(divZero, emptyList())
+            }
         assertEquals(WasmTrapKind.DIVIDE_BY_ZERO, error.kind)
 
-        val unreachable = singleFunctionModule(
-            emptyList(), listOf(WasmBuilder.I32), emptyList(),
-            byteArrayOf(0x00),
-        )
-        error = assertThrows(WasmTrapException::class.java) {
-            runI32(unreachable, emptyList())
-        }
+        val unreachable =
+            singleFunctionModule(
+                emptyList(),
+                listOf(WasmBuilder.I32),
+                emptyList(),
+                byteArrayOf(0x00),
+            )
+        error =
+            assertThrows(WasmTrapException::class.java) {
+                runI32(unreachable, emptyList())
+            }
         assertEquals(WasmTrapKind.UNREACHABLE, error.kind)
 
         val builder = WasmBuilder()
@@ -463,78 +587,118 @@ class WasmInterpreterTest {
         builder.section(3, WasmBuilder.vec(listOf(WasmBuilder.lebU(0))))
         builder.section(5, WasmBuilder.vec(listOf(byteArrayOf(0x00, 0x01))))
         builder.section(7, WasmBuilder.vec(listOf(WasmBuilder.export("run", 0, 0))))
-        val oob = byteArrayOf(0x41) + WasmBuilder.lebS(70000L) +
-            byteArrayOf(0x28, 0x02, 0x00)
+        val oob =
+            byteArrayOf(0x41) + WasmBuilder.lebS(70000L) +
+                byteArrayOf(0x28, 0x02, 0x00)
         builder.section(10, WasmBuilder.vec(listOf(WasmBuilder.body(emptyList(), oob))))
-        error = assertThrows(WasmTrapException::class.java) {
-            runI32(builder.build(), emptyList())
-        }
+        error =
+            assertThrows(WasmTrapException::class.java) {
+                runI32(builder.build(), emptyList())
+            }
         assertEquals(WasmTrapKind.OUT_OF_BOUNDS_MEMORY, error.kind)
     }
 
     @Test
     fun `fuel limits infinite loop`() {
-        val loop = singleFunctionModule(
-            emptyList(), emptyList(), emptyList(),
-            byteArrayOf(0x03, 0x40, 0x0C, 0x00, 0x0B), // loop { br 0 }
-        )
-        val error = assertThrows(WasmTrapException::class.java) {
-            runI32(loop, emptyList(), fuel = 1_000L)
-        }
+        val loop =
+            singleFunctionModule(
+                emptyList(),
+                emptyList(),
+                emptyList(),
+                byteArrayOf(0x03, 0x40, 0x0C, 0x00, 0x0B), // loop { br 0 }
+            )
+        val error =
+            assertThrows(WasmTrapException::class.java) {
+                runI32(loop, emptyList(), fuel = 1_000L)
+            }
         assertEquals(WasmTrapKind.FUEL_EXHAUSTED, error.kind)
     }
 
     @Test
     fun `float arithmetic and conversions`() {
         // f64: (1.5 + 2.25) * 2 -> trunc to i32 = 7
-        val code = byteArrayOf(0x44) + doubleBytes(1.5) +
-            byteArrayOf(0x44) + doubleBytes(2.25) +
-            byteArrayOf(0xA0.toByte(), 0x44) + doubleBytes(2.0) +
-            byteArrayOf(0xA2.toByte(), 0xAA.toByte()) // f64.mul; i32.trunc_f64_s
-        val module = singleFunctionModule(
-            emptyList(), listOf(WasmBuilder.I32), emptyList(), code,
-        )
+        val code =
+            byteArrayOf(0x44) + doubleBytes(1.5) +
+                byteArrayOf(0x44) + doubleBytes(2.25) +
+                byteArrayOf(0xA0.toByte(), 0x44) + doubleBytes(2.0) +
+                byteArrayOf(0xA2.toByte(), 0xAA.toByte()) // f64.mul; i32.trunc_f64_s
+        val module =
+            singleFunctionModule(
+                emptyList(),
+                listOf(WasmBuilder.I32),
+                emptyList(),
+                code,
+            )
         assertEquals(listOf(WasmValue.I32(7)), runI32(module, emptyList()))
 
-        val nanTrunc = singleFunctionModule(
-            emptyList(), listOf(WasmBuilder.I32), emptyList(),
-            byteArrayOf(0x44) + doubleBytes(Double.NaN) + byteArrayOf(0xAA.toByte()),
-        )
-        val error = assertThrows(WasmTrapException::class.java) {
-            runI32(nanTrunc, emptyList())
-        }
+        val nanTrunc =
+            singleFunctionModule(
+                emptyList(),
+                listOf(WasmBuilder.I32),
+                emptyList(),
+                byteArrayOf(0x44) + doubleBytes(Double.NaN) + byteArrayOf(0xAA.toByte()),
+            )
+        val error =
+            assertThrows(WasmTrapException::class.java) {
+                runI32(nanTrunc, emptyList())
+            }
         assertEquals(WasmTrapKind.INVALID_CONVERSION, error.kind)
     }
 
     @Test
     fun `i64 arithmetic and select and br_table`() {
-        val i64 = singleFunctionModule(
-            listOf(WasmBuilder.I64), listOf(WasmBuilder.I64), emptyList(),
-            byteArrayOf(0x20, 0x00, 0x42, 0x02, 0x7E), // n * 2 (i64.mul)
-        )
+        val i64 =
+            singleFunctionModule(
+                listOf(WasmBuilder.I64),
+                listOf(WasmBuilder.I64),
+                emptyList(),
+                byteArrayOf(0x20, 0x00, 0x42, 0x02, 0x7E), // n * 2 (i64.mul)
+            )
         assertEquals(
             listOf(WasmValue.I64(84L)),
             runI32(i64, listOf(WasmValue.I64(42L))),
         )
 
         // br_table: switch(n) {0: 10, 1: 20, default: 30}
-        val switch = byteArrayOf(
-            0x02, 0x7F, // block (result i32) outer
-            0x02, 0x40, // block b2
-            0x02, 0x40, // block b1
-            0x02, 0x40, // block b0
-            0x20, 0x00, 0x0E, 0x02, 0x00, 0x01, 0x02, // br_table 0 1 default 2
-            0x0B, // end b0
-            0x41, 0x0A, 0x0C, 0x02, // 10; br outer
-            0x0B, // end b1
-            0x41, 0x14, 0x0C, 0x01, // 20; br outer
-            0x0B, // end b2
-            0x41, 0x1E, // 30
-            0x0B, // end outer
-        )
-        val module = singleFunctionModule(
-            listOf(WasmBuilder.I32), listOf(WasmBuilder.I32), emptyList(), switch,
-        )
+        val switch =
+            byteArrayOf(
+                0x02,
+                0x7F, // block (result i32) outer
+                0x02,
+                0x40, // block b2
+                0x02,
+                0x40, // block b1
+                0x02,
+                0x40, // block b0
+                0x20,
+                0x00,
+                0x0E,
+                0x02,
+                0x00,
+                0x01,
+                0x02, // br_table 0 1 default 2
+                0x0B, // end b0
+                0x41,
+                0x0A,
+                0x0C,
+                0x02, // 10; br outer
+                0x0B, // end b1
+                0x41,
+                0x14,
+                0x0C,
+                0x01, // 20; br outer
+                0x0B, // end b2
+                0x41,
+                0x1E, // 30
+                0x0B, // end outer
+            )
+        val module =
+            singleFunctionModule(
+                listOf(WasmBuilder.I32),
+                listOf(WasmBuilder.I32),
+                emptyList(),
+                switch,
+            )
         assertEquals(listOf(WasmValue.I32(10)), runI32(module, listOf(WasmValue.I32(0))))
         assertEquals(listOf(WasmValue.I32(20)), runI32(module, listOf(WasmValue.I32(1))))
         assertEquals(listOf(WasmValue.I32(30)), runI32(module, listOf(WasmValue.I32(9))))
@@ -550,32 +714,44 @@ class WasmValidatorTest {
     @Test
     fun `rejects type mismatch`() {
         // i64.add on i32 operands
-        val module = singleFunctionModule(
-            emptyList(), listOf(WasmBuilder.I64), emptyList(),
-            byteArrayOf(0x41, 0x01, 0x41, 0x02, 0x7C),
-        )
+        val module =
+            singleFunctionModule(
+                emptyList(),
+                listOf(WasmBuilder.I64),
+                emptyList(),
+                byteArrayOf(0x41, 0x01, 0x41, 0x02, 0x7C),
+            )
         val errors = WasmValidator().validate(WasmParser().parse(module))
         assertTrue(errors.isNotEmpty())
     }
 
     @Test
     fun `rejects stack underflow and bad local and bad branch`() {
-        val underflow = singleFunctionModule(
-            emptyList(), listOf(WasmBuilder.I32), emptyList(),
-            byteArrayOf(0x6A), // i32.add with empty stack
-        )
+        val underflow =
+            singleFunctionModule(
+                emptyList(),
+                listOf(WasmBuilder.I32),
+                emptyList(),
+                byteArrayOf(0x6A), // i32.add with empty stack
+            )
         assertTrue(
             WasmValidator().validate(WasmParser().parse(underflow)).isNotEmpty(),
         )
-        val badLocal = singleFunctionModule(
-            emptyList(), listOf(WasmBuilder.I32), emptyList(),
-            byteArrayOf(0x20, 0x05),
-        )
+        val badLocal =
+            singleFunctionModule(
+                emptyList(),
+                listOf(WasmBuilder.I32),
+                emptyList(),
+                byteArrayOf(0x20, 0x05),
+            )
         assertTrue(WasmValidator().validate(WasmParser().parse(badLocal)).isNotEmpty())
-        val badBranch = singleFunctionModule(
-            emptyList(), emptyList(), emptyList(),
-            byteArrayOf(0x0C, 0x05),
-        )
+        val badBranch =
+            singleFunctionModule(
+                emptyList(),
+                emptyList(),
+                emptyList(),
+                byteArrayOf(0x0C, 0x05),
+            )
         assertTrue(
             WasmValidator().validate(WasmParser().parse(badBranch)).isNotEmpty(),
         )
@@ -622,19 +798,25 @@ class WasmValidatorTest {
     @Test
     fun `unreachable code is polymorphic`() {
         // unreachable; i32.add  -- valid because stack is polymorphic
-        val module = singleFunctionModule(
-            emptyList(), listOf(WasmBuilder.I32), emptyList(),
-            byteArrayOf(0x00, 0x6A),
-        )
+        val module =
+            singleFunctionModule(
+                emptyList(),
+                listOf(WasmBuilder.I32),
+                emptyList(),
+                byteArrayOf(0x00, 0x6A),
+            )
         assertTrue(WasmValidator().validate(WasmParser().parse(module)).isEmpty())
     }
 
     @Test
     fun `memory op without memory rejected`() {
-        val module = singleFunctionModule(
-            emptyList(), listOf(WasmBuilder.I32), emptyList(),
-            byteArrayOf(0x41, 0x00, 0x28, 0x02, 0x00),
-        )
+        val module =
+            singleFunctionModule(
+                emptyList(),
+                listOf(WasmBuilder.I32),
+                emptyList(),
+                byteArrayOf(0x41, 0x00, 0x28, 0x02, 0x00),
+            )
         val errors = WasmValidator().validate(WasmParser().parse(module))
         assertTrue(errors.any { it.message.contains("without memory") })
         assertFalse(errors.isEmpty())

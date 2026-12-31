@@ -81,17 +81,18 @@ private fun manifest(
     capabilities: Set<Capability> = setOf(Capability.DETERMINISTIC_MATH),
     moduleBytes: ByteArray = byteArrayOf(0, 97, 115, 109),
     keyId: String = "publisher.main",
-): PluginManifest = PluginManifest(
-    id = "com.example.effect",
-    name = "Effect",
-    version = PluginVersion(1, 2, 3),
-    level = level,
-    entryPoint = "run",
-    requestedCapabilities = capabilities,
-    limits = PluginLimits.forLevel(level),
-    publisherKeyId = keyId,
-    moduleSha256Hex = Sha256.hex(moduleBytes),
-)
+): PluginManifest =
+    PluginManifest(
+        id = "com.example.effect",
+        name = "Effect",
+        version = PluginVersion(1, 2, 3),
+        level = level,
+        entryPoint = "run",
+        requestedCapabilities = capabilities,
+        limits = PluginLimits.forLevel(level),
+        publisherKeyId = keyId,
+        moduleSha256Hex = Sha256.hex(moduleBytes),
+    )
 
 class PluginModelTest {
     @Test
@@ -130,9 +131,10 @@ class PluginModelTest {
         assertTrue(a.canonicalBytes().contentEquals(manifest().canonicalBytes()))
         val renamed = a.copy(name = "Other")
         assertFalse(a.canonicalBytes().contentEquals(renamed.canonicalBytes()))
-        val moreCaps = a.copy(
-            requestedCapabilities = a.requestedCapabilities + Capability.LOG,
-        )
+        val moreCaps =
+            a.copy(
+                requestedCapabilities = a.requestedCapabilities + Capability.LOG,
+            )
         assertFalse(a.canonicalBytes().contentEquals(moreCaps.canonicalBytes()))
     }
 
@@ -150,8 +152,7 @@ class PluginModelTest {
 class SignatureAndAdmissionTest {
     private val key = ByteArray(32) { (it + 1).toByte() }
 
-    private fun keyring(): PublisherKeyring =
-        PublisherKeyring().apply { addKey("publisher.main", key) }
+    private fun keyring(): PublisherKeyring = PublisherKeyring().apply { addKey("publisher.main", key) }
 
     @Test
     fun `sign and verify round trip`() {
@@ -201,11 +202,12 @@ class SignatureAndAdmissionTest {
     fun `admission reports every failure`() {
         val admission = PluginAdmission(SignatureVerifier(keyring()))
         val module = byteArrayOf(1, 2, 3)
-        val m = manifest(
-            level = PluginLevel.L1_PURE_FUNCTION,
-            capabilities = setOf(Capability.NETWORK_FETCH, Capability.LOG),
-            moduleBytes = byteArrayOf(9, 9, 9), // digest mismatch
-        )
+        val m =
+            manifest(
+                level = PluginLevel.L1_PURE_FUNCTION,
+                capabilities = setOf(Capability.NETWORK_FETCH, Capability.LOG),
+                moduleBytes = byteArrayOf(9, 9, 9), // digest mismatch
+            )
         val result = admission.admit(PluginBundle(m, module, ByteArray(0)), emptySet())
         assertTrue(result is AdmissionResult.Rejected)
         val reasons = (result as AdmissionResult.Rejected).reasons
@@ -218,15 +220,17 @@ class SignatureAndAdmissionTest {
         val admission = PluginAdmission(verifier)
         val module = byteArrayOf(0, 97, 115, 109)
         val m = manifest(PluginLevel.L0_SIGNED, setOf(Capability.LOG), module)
-        val unsigned = admission.admit(
-            PluginBundle(m, module, ByteArray(0)),
-            setOf(Capability.LOG),
-        )
+        val unsigned =
+            admission.admit(
+                PluginBundle(m, module, ByteArray(0)),
+                setOf(Capability.LOG),
+            )
         assertTrue(unsigned is AdmissionResult.Rejected)
-        val signed = admission.admit(
-            PluginBundle(m, module, verifier.sign(m, key)),
-            setOf(Capability.LOG),
-        )
+        val signed =
+            admission.admit(
+                PluginBundle(m, module, verifier.sign(m, key)),
+                setOf(Capability.LOG),
+            )
         assertTrue(signed is AdmissionResult.Admitted)
     }
 }
@@ -234,10 +238,13 @@ class SignatureAndAdmissionTest {
 class CapabilitySandboxTest {
     private fun sandbox(
         granted: Set<Capability>,
-        limits: PluginLimits = PluginLimits(
-            maxFuel = 100L, maxDisplayCommands = 2, maxLogLines = 1,
-            maxOutputBytes = 10,
-        ),
+        limits: PluginLimits =
+            PluginLimits(
+                maxFuel = 100L,
+                maxDisplayCommands = 2,
+                maxLogLines = 1,
+                maxOutputBytes = 10,
+            ),
     ): CapabilitySandbox = CapabilitySandbox(manifest(), granted, limits)
 
     @Test
@@ -308,9 +315,13 @@ class DisplayListTest {
         assertFalse(FillCircle(0f, 0f, -1f, ArgbColor.WHITE).isWellFormed())
         assertFalse(FillRect(Float.NaN, 0f, 1f, 1f, ArgbColor.WHITE).isWellFormed())
         assertNull(PopClip.bounds())
-        val polyline = DrawPolyline(
-            listOf(0f, 0f, 10f, 5f, 20f, 0f), 2f, ArgbColor.BLACK, false,
-        )
+        val polyline =
+            DrawPolyline(
+                listOf(0f, 0f, 10f, 5f, 20f, 0f),
+                2f,
+                ArgbColor.BLACK,
+                false,
+            )
         assertTrue(polyline.isWellFormed())
         assertNotNull(polyline.bounds())
     }
@@ -321,41 +332,45 @@ class DisplayListTest {
         assertTrue(unbalanced.validate(100).isNotEmpty())
         val popWithoutPush = DisplayList(listOf(PopTransform))
         assertTrue(popWithoutPush.validate(100).isNotEmpty())
-        val malformed = DisplayList(
-            listOf(FillCircle(0f, 0f, Float.POSITIVE_INFINITY, ArgbColor.WHITE)),
-        )
+        val malformed =
+            DisplayList(
+                listOf(FillCircle(0f, 0f, Float.POSITIVE_INFINITY, ArgbColor.WHITE)),
+            )
         assertTrue(malformed.validate(100).isNotEmpty())
         val tooMany = DisplayList(List(5) { PopClip })
         assertTrue(tooMany.validate(2).any { it.message.contains("too many") })
-        val good = DisplayList(
-            listOf(
-                PushClip(0f, 0f, 100f, 100f),
-                FillRect(0f, 0f, 10f, 10f, ArgbColor.WHITE),
-                PopClip,
-            ),
-        )
+        val good =
+            DisplayList(
+                listOf(
+                    PushClip(0f, 0f, 100f, 100f),
+                    FillRect(0f, 0f, 10f, 10f, ArgbColor.WHITE),
+                    PopClip,
+                ),
+            )
         assertTrue(good.isValid(100))
         assertEquals(RectF(0f, 0f, 10f, 10f), good.paintBounds())
     }
 
     @Test
     fun `builder enforces capability budget and nesting`() {
-        val m = manifest(
-            PluginLevel.L2_DISPLAY_LIST,
-            setOf(Capability.EMIT_DISPLAY_LIST),
-        )
-        val box = CapabilitySandbox(
-            m,
-            setOf(Capability.EMIT_DISPLAY_LIST),
-            PluginLimits(maxDisplayCommands = 10),
-        )
-        val list = DisplayListBuilder(box)
-            .rect(0f, 0f, 100f, 100f, ArgbColor.BLACK)
-            .clipped(0f, 0f, 50f, 50f) {
-                circle(25f, 25f, 10f, ArgbColor.WHITE)
-                text("hola", 5f, 20f, 12f, ArgbColor.WHITE)
-            }
-            .build()
+        val m =
+            manifest(
+                PluginLevel.L2_DISPLAY_LIST,
+                setOf(Capability.EMIT_DISPLAY_LIST),
+            )
+        val box =
+            CapabilitySandbox(
+                m,
+                setOf(Capability.EMIT_DISPLAY_LIST),
+                PluginLimits(maxDisplayCommands = 10),
+            )
+        val list =
+            DisplayListBuilder(box)
+                .rect(0f, 0f, 100f, 100f, ArgbColor.BLACK)
+                .clipped(0f, 0f, 50f, 50f) {
+                    circle(25f, 25f, 10f, ArgbColor.WHITE)
+                    text("hola", 5f, 20f, 12f, ArgbColor.WHITE)
+                }.build()
         assertEquals(5, list.size)
         assertTrue(list.serialize().contains("FillRect"))
         assertEquals(64, list.contentHash().length)

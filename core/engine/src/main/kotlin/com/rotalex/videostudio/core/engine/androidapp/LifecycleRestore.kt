@@ -12,8 +12,10 @@ package com.rotalex.videostudio.core.engine.androidapp
 public enum class StateTier {
     /** ViewModel/store memory only. */
     MEMORY,
+
     /** SavedStateHandle / onSaveInstanceState bundle. Small and fast. */
     SAVED_STATE,
+
     /** Room / DataStore / files. Survives everything short of uninstall. */
     PERSISTENT,
 }
@@ -24,22 +26,23 @@ public data class StateAssignment(
     public val rationale: String,
 )
 
-public val STATE_ASSIGNMENTS: List<StateAssignment> = listOf(
-    StateAssignment("navigation stacks", StateTier.SAVED_STATE, "restore exact screen"),
-    StateAssignment("editor playhead/selection", StateTier.SAVED_STATE, "resume editing"),
-    StateAssignment("editor document", StateTier.PERSISTENT, "autosaved to Room"),
-    StateAssignment("undo stack", StateTier.MEMORY, "acceptable to lose on death"),
-    StateAssignment("outbox mutations", StateTier.PERSISTENT, "offline work must survive"),
-    StateAssignment("render queue", StateTier.PERSISTENT, "WorkManager also persists"),
-    StateAssignment("settings", StateTier.PERSISTENT, "DataStore"),
-    StateAssignment("session tokens", StateTier.PERSISTENT, "Keystore-backed storage"),
-    StateAssignment("scroll positions", StateTier.SAVED_STATE, "list state"),
-    StateAssignment("search query", StateTier.SAVED_STATE, "half-typed search"),
-    StateAssignment("preview playback", StateTier.MEMORY, "recreates from playhead"),
-    StateAssignment("banners", StateTier.MEMORY, "transient"),
-    StateAssignment("inbox", StateTier.PERSISTENT, "notifications history"),
-    StateAssignment("cache index", StateTier.PERSISTENT, "eviction bookkeeping"),
-)
+public val STATE_ASSIGNMENTS: List<StateAssignment> =
+    listOf(
+        StateAssignment("navigation stacks", StateTier.SAVED_STATE, "restore exact screen"),
+        StateAssignment("editor playhead/selection", StateTier.SAVED_STATE, "resume editing"),
+        StateAssignment("editor document", StateTier.PERSISTENT, "autosaved to Room"),
+        StateAssignment("undo stack", StateTier.MEMORY, "acceptable to lose on death"),
+        StateAssignment("outbox mutations", StateTier.PERSISTENT, "offline work must survive"),
+        StateAssignment("render queue", StateTier.PERSISTENT, "WorkManager also persists"),
+        StateAssignment("settings", StateTier.PERSISTENT, "DataStore"),
+        StateAssignment("session tokens", StateTier.PERSISTENT, "Keystore-backed storage"),
+        StateAssignment("scroll positions", StateTier.SAVED_STATE, "list state"),
+        StateAssignment("search query", StateTier.SAVED_STATE, "half-typed search"),
+        StateAssignment("preview playback", StateTier.MEMORY, "recreates from playhead"),
+        StateAssignment("banners", StateTier.MEMORY, "transient"),
+        StateAssignment("inbox", StateTier.PERSISTENT, "notifications history"),
+        StateAssignment("cache index", StateTier.PERSISTENT, "eviction bookkeeping"),
+    )
 
 /** The saved-state bundle content, before Android Bundle conversion. */
 public data class SavedAppState(
@@ -61,8 +64,7 @@ public data class SavedAppState(
         return bytes
     }
 
-    public fun fitsSavedStateLimit(limitBytes: Int = MAX_SAVED_STATE_BYTES): Boolean =
-        estimatedBytes() <= limitBytes
+    public fun fitsSavedStateLimit(limitBytes: Int = MAX_SAVED_STATE_BYTES): Boolean = estimatedBytes() <= limitBytes
 
     /**
      * Trims the least valuable parts until the bundle fits: selection first,
@@ -114,8 +116,10 @@ public object SavedStateCodec {
             editorProjectId = map["editor.projectId"],
             editorVideoId = map["editor.videoId"],
             editorPlayheadMs = map["editor.playheadMs"]?.toLongOrNull() ?: 0,
-            editorSelection = map["editor.selection"]
-                ?.split(',')?.filter { it.isNotEmpty() } ?: emptyList(),
+            editorSelection =
+                map["editor.selection"]
+                    ?.split(',')
+                    ?.filter { it.isNotEmpty() } ?: emptyList(),
             editorPanel = map["editor.panel"],
             projectListQuery = map["projects.query"] ?: "",
             projectListScrollIndex = map["projects.scrollIndex"]?.toIntOrNull() ?: 0,
@@ -131,21 +135,25 @@ public fun captureSavedState(
     projectListQuery: String,
     projectListScrollIndex: Int,
     nowMs: EpochMs,
-): SavedAppState = SavedAppState(
-    navEncoded = NavStateCodec.encode(app.nav),
-    editorProjectId = editor?.projectId?.value,
-    editorVideoId = editor?.videoId?.value,
-    editorPlayheadMs = editor?.playheadMs ?: 0,
-    editorSelection = editor?.selection?.clipIds?.toList() ?: emptyList(),
-    editorPanel = editor?.panel?.name,
-    projectListQuery = projectListQuery,
-    projectListScrollIndex = projectListScrollIndex,
-    savedAtMs = nowMs,
-).trimmedToFit()
+): SavedAppState =
+    SavedAppState(
+        navEncoded = NavStateCodec.encode(app.nav),
+        editorProjectId = editor?.projectId?.value,
+        editorVideoId = editor?.videoId?.value,
+        editorPlayheadMs = editor?.playheadMs ?: 0,
+        editorSelection = editor?.selection?.clipIds?.toList() ?: emptyList(),
+        editorPanel = editor?.panel?.name,
+        projectListQuery = projectListQuery,
+        projectListScrollIndex = projectListScrollIndex,
+        savedAtMs = nowMs,
+    ).trimmedToFit()
 
 public sealed interface RestoreOutcome {
     /** Fresh start: no saved state, or it was too old/corrupt. */
-    public data class FreshStart(public val reason: String) : RestoreOutcome
+    public data class FreshStart(
+        public val reason: String,
+    ) : RestoreOutcome
+
     public data class Restored(
         public val nav: NavState,
         public val editorProjectId: ProjectId?,
@@ -170,20 +178,23 @@ public fun restoreSavedState(
     maxAgeMs: Long = 24L * 3600 * 1000,
 ): RestoreOutcome {
     if (encoded.isNullOrBlank()) return RestoreOutcome.FreshStart("no saved state")
-    val saved = SavedStateCodec.decode(encoded)
-        ?: return RestoreOutcome.FreshStart("corrupt saved state")
+    val saved =
+        SavedStateCodec.decode(encoded)
+            ?: return RestoreOutcome.FreshStart("corrupt saved state")
     if (nowMs - saved.savedAtMs > maxAgeMs) {
         return RestoreOutcome.FreshStart("saved state too old")
     }
-    val nav = NavStateCodec.decode(saved.navEncoded)
-        ?: return RestoreOutcome.FreshStart("corrupt navigation state")
+    val nav =
+        NavStateCodec.decode(saved.navEncoded)
+            ?: return RestoreOutcome.FreshStart("corrupt navigation state")
 
     val signedIn = session.canShowAccountData
-    val safeNav = when {
-        !onboardingDone -> NavState.initial(signedIn = signedIn, onboardingDone = false)
-        !signedIn && nav.current.requiresAuth -> nav.onSignedOut()
-        else -> nav.copy(signedIn = signedIn)
-    }
+    val safeNav =
+        when {
+            !onboardingDone -> NavState.initial(signedIn = signedIn, onboardingDone = false)
+            !signedIn && nav.current.requiresAuth -> nav.onSignedOut()
+            else -> nav.copy(signedIn = signedIn)
+        }
     return RestoreOutcome.Restored(
         nav = safeNav,
         editorProjectId = projectIdOrNull(saved.editorProjectId),
@@ -196,17 +207,29 @@ public fun restoreSavedState(
 
 /** App lifecycle phases the model reacts to (mirrors AndroidX Lifecycle). */
 public enum class AppLifecyclePhase {
-    CREATED, STARTED, RESUMED, PAUSED, STOPPED, DESTROYED,
+    CREATED,
+    STARTED,
+    RESUMED,
+    PAUSED,
+    STOPPED,
+    DESTROYED,
 }
 
 public sealed interface LifecycleAction {
     public data object CaptureSavedState : LifecycleAction
+
     public data object FlushAutosave : LifecycleAction
+
     public data object PausePreview : LifecycleAction
+
     public data object RefreshConnectivity : LifecycleAction
+
     public data object CheckTokenExpiry : LifecycleAction
+
     public data object StartSyncIfNeeded : LifecycleAction
+
     public data object ReleasePlayer : LifecycleAction
+
     public data object UpdateWidget : LifecycleAction
 }
 
@@ -248,8 +271,13 @@ public fun lifecycleActions(
  */
 public sealed interface ColdStartRoute {
     public data object Onboarding : ColdStartRoute
+
     public data object SignIn : ColdStartRoute
-    public data class RestoredScreen(public val nav: NavState) : ColdStartRoute
+
+    public data class RestoredScreen(
+        public val nav: NavState,
+    ) : ColdStartRoute
+
     public data object Home : ColdStartRoute
 }
 

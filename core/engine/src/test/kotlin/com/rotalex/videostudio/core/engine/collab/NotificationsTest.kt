@@ -4,15 +4,22 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class NotificationsTest {
-
     private fun notification(
-        id: String, kind: NotificationKind = NotificationKind.REPLY,
-        at: Long = Fixtures.T0, actor: UserId? = Fixtures.editor,
-        recipient: UserId = Fixtures.reviewer, thread: String? = "thread-1"
+        id: String,
+        kind: NotificationKind = NotificationKind.REPLY,
+        at: Long = Fixtures.T0,
+        actor: UserId? = Fixtures.editor,
+        recipient: UserId = Fixtures.reviewer,
+        thread: String? = "thread-1",
     ) = Notification(
-        id = NotificationId(id), recipientId = recipient, actorId = actor,
-        kind = kind, createdAtMicros = at, videoId = Fixtures.video,
-        threadId = thread?.let { ThreadId(it) }, summary = "update $id"
+        id = NotificationId(id),
+        recipientId = recipient,
+        actorId = actor,
+        kind = kind,
+        createdAtMicros = at,
+        videoId = Fixtures.video,
+        threadId = thread?.let { ThreadId(it) },
+        summary = "update $id",
     )
 
     @Test fun `quiet hours wrap midnight`() {
@@ -31,8 +38,13 @@ class NotificationsTest {
     @Test fun `quiet hours respect utc offset`() {
         val dayStart = (Fixtures.T0 / TimeUnits.MICROS_PER_DAY) * TimeUnits.MICROS_PER_DAY
         // UTC-3 (Argentina): 02:00 UTC is 23:00 local previous day.
-        val rule = DigestRule(Fixtures.reviewer, quietStartMinute = 22 * 60,
-            quietEndMinute = 7 * 60, utcOffsetMinutes = -180)
+        val rule =
+            DigestRule(
+                Fixtures.reviewer,
+                quietStartMinute = 22 * 60,
+                quietEndMinute = 7 * 60,
+                utcOffsetMinutes = -180,
+            )
         assertTrue(rule.inQuietHours(dayStart + TimeUnits.hours(2)))
         assertFalse(rule.inQuietHours(dayStart + TimeUnits.hours(15))) // 12:00 local
         assertEquals(23 * 60, rule.localMinuteOfDay(dayStart + TimeUnits.hours(2)))
@@ -44,21 +56,33 @@ class NotificationsTest {
         assertEquals(DeliveryDecision.DIGEST, normal.decision)
         assertEquals(Fixtures.T0 + TimeUnits.minutes(60), normal.deliverAtMicros)
 
-        val urgent = NotificationRouter.plan(
-            notification("n2", NotificationKind.DEADLINE_SOON), rule, Fixtures.T0)
+        val urgent =
+            NotificationRouter.plan(
+                notification("n2", NotificationKind.DEADLINE_SOON),
+                rule,
+                Fixtures.T0,
+            )
         assertEquals(DeliveryDecision.IMMEDIATE, urgent.decision)
 
-        val own = NotificationRouter.plan(
-            notification("n3", actor = Fixtures.reviewer), rule, Fixtures.T0)
+        val own =
+            NotificationRouter.plan(
+                notification("n3", actor = Fixtures.reviewer),
+                rule,
+                Fixtures.T0,
+            )
         assertEquals(DeliveryDecision.SUPPRESSED, own.decision)
 
         val muted = DigestRule(Fixtures.reviewer, mutedKinds = setOf(NotificationKind.REPLY))
-        assertEquals(DeliveryDecision.SUPPRESSED,
-            NotificationRouter.plan(notification("n4"), muted, Fixtures.T0).decision)
+        assertEquals(
+            DeliveryDecision.SUPPRESSED,
+            NotificationRouter.plan(notification("n4"), muted, Fixtures.T0).decision,
+        )
 
         val immediate = DigestRule(Fixtures.reviewer, windowMinutes = 0)
-        assertEquals(DeliveryDecision.IMMEDIATE,
-            NotificationRouter.plan(notification("n5"), immediate, Fixtures.T0).decision)
+        assertEquals(
+            DeliveryDecision.IMMEDIATE,
+            NotificationRouter.plan(notification("n5"), immediate, Fixtures.T0).decision,
+        )
     }
 
     @Test fun `quiet deferral and urgent breakthrough`() {
@@ -69,13 +93,24 @@ class NotificationsTest {
         assertEquals(DeliveryDecision.DEFER_QUIET, deferred.decision)
         assertEquals(dayStart + TimeUnits.days(1) + TimeUnits.hours(7), deferred.deliverAtMicros)
 
-        val urgent = NotificationRouter.plan(
-            notification("n2", NotificationKind.CONFLICT, at = night), rule, night)
+        val urgent =
+            NotificationRouter.plan(
+                notification("n2", NotificationKind.CONFLICT, at = night),
+                rule,
+                night,
+            )
         assertEquals(DeliveryDecision.IMMEDIATE, urgent.decision)
 
         val strict = rule.copy(urgentBreaksQuiet = false)
-        assertEquals(DeliveryDecision.DEFER_QUIET, NotificationRouter.plan(
-            notification("n3", NotificationKind.CONFLICT, at = night), strict, night).decision)
+        assertEquals(
+            DeliveryDecision.DEFER_QUIET,
+            NotificationRouter
+                .plan(
+                    notification("n3", NotificationKind.CONFLICT, at = night),
+                    strict,
+                    night,
+                ).decision,
+        )
     }
 
     @Test fun `digest due by window batch and urgent`() {
@@ -86,10 +121,12 @@ class NotificationsTest {
         assertNotNull(byWindow)
         assertEquals(1, byWindow!!.notifications.size)
 
-        val three = listOf(
-            notification("a", thread = "t1"), notification("b", thread = "t2"),
-            notification("c", thread = "t3")
-        )
+        val three =
+            listOf(
+                notification("a", thread = "t1"),
+                notification("b", thread = "t2"),
+                notification("c", thread = "t3"),
+            )
         assertNotNull(DigestEngine.buildIfDue(three, rule, Fixtures.T0 + TimeUnits.minutes(1)))
 
         val urgent = listOf(notification("u", NotificationKind.DEADLINE_SOON, thread = "t9"))
@@ -98,11 +135,12 @@ class NotificationsTest {
 
     @Test fun `digest dedupes and renders subject`() {
         val rule = DigestRule(Fixtures.reviewer)
-        val pending = listOf(
-            notification("old", at = Fixtures.T0, thread = "t1"),
-            notification("new", at = Fixtures.T0 + 1000, thread = "t1"),
-            notification("mention", NotificationKind.MENTION, thread = "t2")
-        )
+        val pending =
+            listOf(
+                notification("old", at = Fixtures.T0, thread = "t1"),
+                notification("new", at = Fixtures.T0 + 1000, thread = "t1"),
+                notification("mention", NotificationKind.MENTION, thread = "t2"),
+            )
         val deduped = DigestEngine.dedupe(pending)
         assertEquals(2, deduped.size)
         assertTrue(deduped.any { it.id == NotificationId("new") })
@@ -115,10 +153,12 @@ class NotificationsTest {
     }
 
     @Test fun `only mentions mode and channels per kind`() {
-        val rule = DigestRule(
-            Fixtures.reviewer, onlyMentionsAndAssignments = true,
-            channelsByKind = mapOf(NotificationKind.MENTION to setOf(NotificationChannel.PUSH))
-        )
+        val rule =
+            DigestRule(
+                Fixtures.reviewer,
+                onlyMentionsAndAssignments = true,
+                channelsByKind = mapOf(NotificationKind.MENTION to setOf(NotificationChannel.PUSH)),
+            )
         assertTrue(rule.accepts(NotificationKind.MENTION))
         assertFalse(rule.accepts(NotificationKind.REPLY))
         assertEquals(setOf(NotificationChannel.PUSH), rule.channelsFor(NotificationKind.MENTION))
@@ -127,8 +167,13 @@ class NotificationsTest {
 
     @Test fun `deadline warnings target pending reviewers`() {
         val round = Fixtures.round(deadline = Fixtures.T0 + TimeUnits.hours(2))
-        val warnings = DigestEngine.deadlineWarnings(
-            listOf(round), Fixtures.T0, TimeUnits.hours(6), SequentialIdGenerator())
+        val warnings =
+            DigestEngine.deadlineWarnings(
+                listOf(round),
+                Fixtures.T0,
+                TimeUnits.hours(6),
+                SequentialIdGenerator(),
+            )
         assertEquals(2, warnings.size)
         assertTrue(warnings.all { it.kind == NotificationKind.DEADLINE_SOON })
         assertTrue(warnings.all { it.summary.contains("2h") })

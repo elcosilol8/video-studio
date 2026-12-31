@@ -5,20 +5,19 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class ScheduleDslTest {
+    private fun doc(): SceneDoc =
+        scene("plan") {
+            durationFrames = 90
+            solid("bg", 0x000000) // 0..90
+            card("a", preset = "p") { range(0, 30) } // 0..30
+            card("b", preset = "p") { range(30, 90) } // 30..90
+            text("c", "hola") { range(15, 45) } // 15..45
+            cue("c1", frame = 15, label = "uno")
+            cue("c2", frame = 30, label = "dos")
+            cue("c3", frame = 30, label = "dos bis")
+        }
 
-    private fun doc(): SceneDoc = scene("plan") {
-        durationFrames = 90
-        solid("bg", 0x000000)                       // 0..90
-        card("a", preset = "p") { range(0, 30) }    // 0..30
-        card("b", preset = "p") { range(30, 90) }   // 30..90
-        text("c", "hola") { range(15, 45) }         // 15..45
-        cue("c1", frame = 15, label = "uno")
-        cue("c2", frame = 30, label = "dos")
-        cue("c3", frame = 30, label = "dos bis")
-    }
-
-    private fun schedule(): Schedule =
-        SceneCompiler.compile(doc()).requireCompiled().schedule
+    private fun schedule(): Schedule = SceneCompiler.compile(doc()).requireCompiled().schedule
 
     @Test fun `layers activos por frame en orden z`() {
         val s = schedule()
@@ -86,18 +85,19 @@ class ScheduleDslTest {
     // ---- DSL ----
 
     @Test fun `dsl atajos y defaults`() {
-        val d = scene("dsl") {
-            fps = Fps.FPS_60
-            durationSeconds(2.0)
-            solid("bg", 0x112233)
-            text("t", "hola", fontSize = 72.0) {
-                from(10, 50)
-                opacity(0.5)
-                position(100.0, 200.0)
-                rotation(90.0)
+        val d =
+            scene("dsl") {
+                fps = Fps.FPS_60
+                durationSeconds(2.0)
+                solid("bg", 0x112233)
+                text("t", "hola", fontSize = 72.0) {
+                    from(10, 50)
+                    opacity(0.5)
+                    position(100.0, 200.0)
+                    rotation(90.0)
+                }
+                cueAtSeconds("medio", 1.0, "mitad")
             }
-            cueAtSeconds("medio", 1.0, "mitad")
-        }
         assertEquals(120, d.durationFrames)
         val t = d.layer(LayerId("t"))!!
         assertEquals(FrameRange.of(10, 50), t.range)
@@ -120,16 +120,24 @@ class ScheduleDslTest {
             }
         }
         assertEquals(build().tracks.map { it.id }, build().tracks.map { it.id })
-        assertEquals(2, build().tracks.map { it.id }.distinct().size)
+        assertEquals(
+            2,
+            build()
+                .tracks
+                .map { it.id }
+                .distinct()
+                .size,
+        )
     }
 
     @Test fun `dsl fade y pulso`() {
-        val d = scene("x") {
-            durationFrames = 90
-            card("c", preset = "p")
-            track("c", "opacity") { fade(0, 15, 0.0, 1.0, Easing.EASE_OUT) }
-            track("c", "scale") { pulse(30, 20, 1.0, 1.2) }
-        }
+        val d =
+            scene("x") {
+                durationFrames = 90
+                card("c", preset = "p")
+                track("c", "opacity") { fade(0, 15, 0.0, 1.0, Easing.EASE_OUT) }
+                track("c", "scale") { pulse(30, 20, 1.0, 1.2) }
+            }
         val c = SceneCompiler.compile(d).requireCompiled()
         val registry = BuiltinKinds.registry()
         val scale40 = c.propertyAt(LayerId("c"), "scale", Frame(40), registry) as Value.Scalar
@@ -139,15 +147,18 @@ class ScheduleDslTest {
     }
 
     @Test fun `validacion estructural del documento`() {
-        val d = SceneDoc(
-            name = "x", durationFrames = 30,
-            layers = listOf(
-                LayerDoc(LayerId("a"), "solid", FrameRange.of(0, 30)),
-                LayerDoc(LayerId("a"), "solid", FrameRange.of(0, 30)),
-                LayerDoc(LayerId("fuera"), "solid", FrameRange.of(100, 10)),
-            ),
-            cues = listOf(CueDoc(CueId("c"), Frame(99), "tarde")),
-        )
+        val d =
+            SceneDoc(
+                name = "x",
+                durationFrames = 30,
+                layers =
+                    listOf(
+                        LayerDoc(LayerId("a"), "solid", FrameRange.of(0, 30)),
+                        LayerDoc(LayerId("a"), "solid", FrameRange.of(0, 30)),
+                        LayerDoc(LayerId("fuera"), "solid", FrameRange.of(100, 10)),
+                    ),
+                cues = listOf(CueDoc(CueId("c"), Frame(99), "tarde")),
+            )
         val bag = d.validateStructure()
         assertTrue(bag.has(DiagnosticCode.DUPLICATE_LAYER), bag.render())
         assertTrue(bag.has(DiagnosticCode.RANGE_OUTSIDE_DURATION), bag.render())

@@ -27,22 +27,22 @@ data class ApiTokenRecord(
     /** Token this one replaced during rotation. */
     val rotatedFromId: String? = null,
 ) {
-    fun isUsableAt(nowMs: Long): Boolean =
-        revokedAtMs == null && (expiresAtMs == null || nowMs < expiresAtMs)
+    fun isUsableAt(nowMs: Long): Boolean = revokedAtMs == null && (expiresAtMs == null || nowMs < expiresAtMs)
 
     /** Safe view: never includes the hash. */
-    fun toJson(): JsonObject = jObj(
-        "id" to jStr(id),
-        "accountId" to jStr(accountId),
-        "principalId" to jStr(principalId),
-        "grantId" to jStr(grantId),
-        "label" to jStr(label),
-        "createdAtMs" to jNum(createdAtMs),
-        "expiresAtMs" to (expiresAtMs?.let { jNum(it) } ?: JsonNull),
-        "revokedAtMs" to (revokedAtMs?.let { jNum(it) } ?: JsonNull),
-        "lastUsedAtMs" to (lastUsedAtMs?.let { jNum(it) } ?: JsonNull),
-        "useCount" to jNum(useCount),
-    )
+    fun toJson(): JsonObject =
+        jObj(
+            "id" to jStr(id),
+            "accountId" to jStr(accountId),
+            "principalId" to jStr(principalId),
+            "grantId" to jStr(grantId),
+            "label" to jStr(label),
+            "createdAtMs" to jNum(createdAtMs),
+            "expiresAtMs" to (expiresAtMs?.let { jNum(it) } ?: JsonNull),
+            "revokedAtMs" to (revokedAtMs?.let { jNum(it) } ?: JsonNull),
+            "lastUsedAtMs" to (lastUsedAtMs?.let { jNum(it) } ?: JsonNull),
+            "useCount" to jNum(useCount),
+        )
 }
 
 data class IssuedToken(
@@ -51,7 +51,9 @@ data class IssuedToken(
     val plaintext: String,
 )
 
-class TokenStore(private val seed: Long = 31L) {
+class TokenStore(
+    private val seed: Long = 31L,
+) {
     private val byId = LinkedHashMap<String, ApiTokenRecord>()
     private val byHash = HashMap<String, String>()
     private val rng = SeededRng(seed)
@@ -67,22 +69,24 @@ class TokenStore(private val seed: Long = 31L) {
         rotatedFromId: String? = null,
     ): IssuedToken {
         sequence++
-        val body = buildString {
-            repeat(32) { append(ALPHABET[rng.nextInt(ALPHABET.length)]) }
-        }
+        val body =
+            buildString {
+                repeat(32) { append(ALPHABET[rng.nextInt(ALPHABET.length)]) }
+            }
         val checksum = Sha256.hex(body).take(6)
         val plaintext = "vsf_${body}_$checksum"
-        val record = ApiTokenRecord(
-            id = "tok_${sequence.toString(36).padStart(4, '0')}${rng.nextHex(6)}",
-            accountId = accountId,
-            principalId = principalId,
-            grantId = grantId,
-            tokenHash = Sha256.hex(plaintext),
-            label = label,
-            createdAtMs = nowMs,
-            expiresAtMs = expiresAtMs,
-            rotatedFromId = rotatedFromId,
-        )
+        val record =
+            ApiTokenRecord(
+                id = "tok_${sequence.toString(36).padStart(4, '0')}${rng.nextHex(6)}",
+                accountId = accountId,
+                principalId = principalId,
+                grantId = grantId,
+                tokenHash = Sha256.hex(plaintext),
+                label = label,
+                createdAtMs = nowMs,
+                expiresAtMs = expiresAtMs,
+                rotatedFromId = rotatedFromId,
+            )
         byId[record.id] = record
         byHash[record.tokenHash] = record.id
         return IssuedToken(record, plaintext)
@@ -93,12 +97,17 @@ class TokenStore(private val seed: Long = 31L) {
      * the specific reason is available to operators via [inspect] on the id,
      * never to the caller presenting the token.
      */
-    fun verify(plaintext: String, nowMs: Long): Outcome<ApiTokenRecord> {
-        val failure = McpFailure(
-            ErrorKind.UNAUTHENTICATED, "invalid_token",
-            "the presented token is not valid",
-            hint = "Check the token, or ask the account owner to issue a new one.",
-        )
+    fun verify(
+        plaintext: String,
+        nowMs: Long,
+    ): Outcome<ApiTokenRecord> {
+        val failure =
+            McpFailure(
+                ErrorKind.UNAUTHENTICATED,
+                "invalid_token",
+                "the presented token is not valid",
+                hint = "Check the token, or ask the account owner to issue a new one.",
+            )
         if (!looksLikeToken(plaintext)) return Outcome.err(failure)
         val id = byHash[Sha256.hex(plaintext)] ?: return Outcome.err(failure)
         val record = byId[id] ?: return Outcome.err(failure)
@@ -108,7 +117,10 @@ class TokenStore(private val seed: Long = 31L) {
         return Outcome.ok(touched)
     }
 
-    fun revoke(id: String, nowMs: Long): ApiTokenRecord? {
+    fun revoke(
+        id: String,
+        nowMs: Long,
+    ): ApiTokenRecord? {
         val record = byId[id] ?: return null
         if (record.revokedAtMs != null) return record
         val revoked = record.copy(revokedAtMs = nowMs)
@@ -116,10 +128,15 @@ class TokenStore(private val seed: Long = 31L) {
         return revoked
     }
 
-    fun revokeAllForPrincipal(accountId: String, principalId: String, nowMs: Long): Int {
+    fun revokeAllForPrincipal(
+        accountId: String,
+        principalId: String,
+        nowMs: Long,
+    ): Int {
         var count = 0
         for (record in byId.values.toList()) {
-            if (record.accountId == accountId && record.principalId == principalId &&
+            if (record.accountId == accountId &&
+                record.principalId == principalId &&
                 record.revokedAtMs == null
             ) {
                 byId[record.id] = record.copy(revokedAtMs = nowMs)
@@ -134,33 +151,54 @@ class TokenStore(private val seed: Long = 31L) {
      * the predecessor to expire after [graceMs] (or revokes immediately when
      * grace is zero, e.g. after a suspected leak).
      */
-    fun rotate(id: String, nowMs: Long, graceMs: Long, expiresAtMs: Long? = null): Outcome<IssuedToken> {
-        val current = byId[id]
-            ?: return Outcome.err(McpFailure.notFound("token", id))
+    fun rotate(
+        id: String,
+        nowMs: Long,
+        graceMs: Long,
+        expiresAtMs: Long? = null,
+    ): Outcome<IssuedToken> {
+        val current =
+            byId[id]
+                ?: return Outcome.err(McpFailure.notFound("token", id))
         if (current.revokedAtMs != null) {
             return Outcome.err(McpFailure.conflict("token $id is already revoked"))
         }
-        val successor = issue(
-            current.accountId, current.principalId, current.grantId,
-            current.label, nowMs, expiresAtMs, rotatedFromId = current.id,
-        )
-        byId[current.id] = if (graceMs <= 0) {
-            current.copy(revokedAtMs = nowMs)
-        } else {
-            current.copy(expiresAtMs = minOf(current.expiresAtMs ?: Long.MAX_VALUE, nowMs + graceMs))
-        }
+        val successor =
+            issue(
+                current.accountId,
+                current.principalId,
+                current.grantId,
+                current.label,
+                nowMs,
+                expiresAtMs,
+                rotatedFromId = current.id,
+            )
+        byId[current.id] =
+            if (graceMs <= 0) {
+                current.copy(revokedAtMs = nowMs)
+            } else {
+                current.copy(expiresAtMs = minOf(current.expiresAtMs ?: Long.MAX_VALUE, nowMs + graceMs))
+            }
         return Outcome.ok(successor)
     }
 
-    fun list(accountId: String, principalId: String? = null): List<ApiTokenRecord> =
-        byId.values.filter {
-            it.accountId == accountId && (principalId == null || it.principalId == principalId)
-        }.sortedBy { it.createdAtMs }
+    fun list(
+        accountId: String,
+        principalId: String? = null,
+    ): List<ApiTokenRecord> =
+        byId.values
+            .filter {
+                it.accountId == accountId && (principalId == null || it.principalId == principalId)
+            }.sortedBy { it.createdAtMs }
 
     fun inspect(id: String): ApiTokenRecord? = byId[id]
 
     /** Tokens unused for [idleMs] or expiring soon, for hygiene reviews. */
-    fun hygieneReport(accountId: String, nowMs: Long, idleMs: Long): List<JsonObject> =
+    fun hygieneReport(
+        accountId: String,
+        nowMs: Long,
+        idleMs: Long,
+    ): List<JsonObject> =
         list(accountId)
             .filter { it.revokedAtMs == null }
             .mapNotNull { record ->
@@ -175,8 +213,11 @@ class TokenStore(private val seed: Long = 31L) {
                 if (record.expiresAtMs != null && record.expiresAtMs - nowMs < idleMs) {
                     issues.add("expiring soon")
                 }
-                if (issues.isEmpty()) null
-                else record.toJson().with("issues", issues.toJsonArray())
+                if (issues.isEmpty()) {
+                    null
+                } else {
+                    record.toJson().with("issues", issues.toJsonArray())
+                }
             }
 
     companion object {
@@ -184,8 +225,9 @@ class TokenStore(private val seed: Long = 31L) {
 
         /** Shape check including checksum; cheap rejection before hashing. */
         fun looksLikeToken(plaintext: String): Boolean {
-            val match = Regex("^vsf_([a-z2-7]{32})_([0-9a-f]{6})$").matchEntire(plaintext)
-                ?: return false
+            val match =
+                Regex("^vsf_([a-z2-7]{32})_([0-9a-f]{6})$").matchEntire(plaintext)
+                    ?: return false
             return Sha256.hex(match.groupValues[1]).take(6) == match.groupValues[2]
         }
 

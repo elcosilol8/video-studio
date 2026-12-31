@@ -10,56 +10,91 @@ import kotlin.math.tan
  * [times] composes so that `outer * inner` applies `inner` first.
  */
 public data class Affine2D(
-    public val a: Double, public val b: Double,
-    public val c: Double, public val d: Double,
-    public val tx: Double, public val ty: Double,
+    public val a: Double,
+    public val b: Double,
+    public val c: Double,
+    public val d: Double,
+    public val tx: Double,
+    public val ty: Double,
 ) {
-    public operator fun times(other: Affine2D): Affine2D = Affine2D(
-        a = a * other.a + c * other.b,
-        b = b * other.a + d * other.b,
-        c = a * other.c + c * other.d,
-        d = b * other.c + d * other.d,
-        tx = a * other.tx + c * other.ty + tx,
-        ty = b * other.tx + d * other.ty + ty,
-    )
-    public fun transformPoint(x: Double, y: Double): Pair<Double, Double> =
-        (a * x + c * y + tx) to (b * x + d * y + ty)
-    public fun transformVector(x: Double, y: Double): Pair<Double, Double> =
-        (a * x + c * y) to (b * x + d * y)
+    public operator fun times(other: Affine2D): Affine2D =
+        Affine2D(
+            a = a * other.a + c * other.b,
+            b = b * other.a + d * other.b,
+            c = a * other.c + c * other.d,
+            d = b * other.c + d * other.d,
+            tx = a * other.tx + c * other.ty + tx,
+            ty = b * other.tx + d * other.ty + ty,
+        )
+
+    public fun transformPoint(
+        x: Double,
+        y: Double,
+    ): Pair<Double, Double> = (a * x + c * y + tx) to (b * x + d * y + ty)
+
+    public fun transformVector(
+        x: Double,
+        y: Double,
+    ): Pair<Double, Double> = (a * x + c * y) to (b * x + d * y)
+
     public val determinant: Double get() = a * d - b * c
+
     public fun inverse(): Affine2D? {
         val det = determinant
         if (det == 0.0 || !det.isFinite()) return null
-        val invA = d / det; val invB = -b / det
-        val invC = -c / det; val invD = a / det
+        val invA = d / det
+        val invB = -b / det
+        val invC = -c / det
+        val invD = a / det
         return Affine2D(
-            invA, invB, invC, invD,
-            -(invA * tx + invC * ty), -(invB * tx + invD * ty),
+            invA,
+            invB,
+            invC,
+            invD,
+            -(invA * tx + invC * ty),
+            -(invB * tx + invD * ty),
         )
     }
+
     /** Uniform scale factor implied by the matrix (geometric mean of axes). */
     public fun scaleFactor(): Double {
         val sx = kotlin.math.sqrt(a * a + b * b)
         val sy = kotlin.math.sqrt(c * c + d * d)
         return kotlin.math.sqrt(sx * sy)
     }
+
     public fun isIdentity(epsilon: Double = 1e-9): Boolean =
-        kotlin.math.abs(a - 1) < epsilon && kotlin.math.abs(d - 1) < epsilon &&
-            kotlin.math.abs(b) < epsilon && kotlin.math.abs(c) < epsilon &&
-            kotlin.math.abs(tx) < epsilon && kotlin.math.abs(ty) < epsilon
+        kotlin.math.abs(a - 1) < epsilon &&
+            kotlin.math.abs(d - 1) < epsilon &&
+            kotlin.math.abs(b) < epsilon &&
+            kotlin.math.abs(c) < epsilon &&
+            kotlin.math.abs(tx) < epsilon &&
+            kotlin.math.abs(ty) < epsilon
 
     public companion object {
         public val IDENTITY: Affine2D = Affine2D(1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
-        public fun translation(x: Double, y: Double): Affine2D =
-            Affine2D(1.0, 0.0, 0.0, 1.0, x, y)
-        public fun scaling(x: Double, y: Double): Affine2D =
-            Affine2D(x, 0.0, 0.0, y, 0.0, 0.0)
+
+        public fun translation(
+            x: Double,
+            y: Double,
+        ): Affine2D = Affine2D(1.0, 0.0, 0.0, 1.0, x, y)
+
+        public fun scaling(
+            x: Double,
+            y: Double,
+        ): Affine2D = Affine2D(x, 0.0, 0.0, y, 0.0, 0.0)
+
         public fun rotationDegrees(degrees: Double): Affine2D {
             val rad = Math.toRadians(degrees)
-            val cos = cos(rad); val sin = sin(rad)
+            val cos = cos(rad)
+            val sin = sin(rad)
             return Affine2D(cos, sin, -sin, cos, 0.0, 0.0)
         }
-        public fun skewDegrees(skew: Double, axisDegrees: Double): Affine2D {
+
+        public fun skewDegrees(
+            skew: Double,
+            axisDegrees: Double,
+        ): Affine2D {
             if (skew == 0.0) return IDENTITY
             val axis = Math.toRadians(axisDegrees)
             val shear = tan(Math.toRadians(skew))
@@ -83,23 +118,27 @@ public data class EvaluatedTransform(
 /** Evaluates a [LottieTransform] at [frame] into a matrix plus opacity. */
 public fun LottieTransform.evaluate(frame: Double): EvaluatedTransform {
     val anchor = anchor.vec2At(frame)
-    val position = if (hasSplitPosition) {
-        positionX!!.scalarAt(frame) to positionY!!.scalarAt(frame)
-    } else {
-        position.vec2At(frame)
-    }
+    val position =
+        if (hasSplitPosition) {
+            positionX!!.scalarAt(frame) to positionY!!.scalarAt(frame)
+        } else {
+            position.vec2At(frame)
+        }
     val scale = scale.vec2At(frame)
     val rotation = rotation.scalarAt(frame)
-    val matrix = Affine2D.translation(position.first, position.second) *
-        Affine2D.rotationDegrees(rotation) *
-        Affine2D.skewDegrees(skew.scalarAt(frame), skewAxis.scalarAt(frame)) *
-        Affine2D.scaling(scale.first / 100.0, scale.second / 100.0) *
-        Affine2D.translation(-anchor.first, -anchor.second)
+    val matrix =
+        Affine2D.translation(position.first, position.second) *
+            Affine2D.rotationDegrees(rotation) *
+            Affine2D.skewDegrees(skew.scalarAt(frame), skewAxis.scalarAt(frame)) *
+            Affine2D.scaling(scale.first / 100.0, scale.second / 100.0) *
+            Affine2D.translation(-anchor.first, -anchor.second)
     return EvaluatedTransform(
         matrix = matrix,
         opacity = percentToFactor(opacity.scalarAt(frame, 100.0)),
-        position = position, anchor = anchor,
-        scalePercent = scale, rotationDegrees = rotation,
+        position = position,
+        anchor = anchor,
+        scalePercent = scale,
+        rotationDegrees = rotation,
     )
 }
 
@@ -178,8 +217,9 @@ public data class EvaluatedFrame(
  * so rendering frame N twice (or out of order, or in parallel chunks)
  * yields identical output — the property the render scheduler relies on.
  */
-public class LottieEvaluator(private val composition: LottieComposition) {
-
+public class LottieEvaluator(
+    private val composition: LottieComposition,
+) {
     /** Evaluates [frame] (composition frames; fractional frames allowed). */
     public fun evaluate(frame: Double): EvaluatedFrame {
         val byIndex = composition.layers.associateBy { it.index }
@@ -193,8 +233,7 @@ public class LottieEvaluator(private val composition: LottieComposition) {
     }
 
     /** Evaluates at [seconds] using the composition frame rate. */
-    public fun evaluateAtSeconds(seconds: Double): EvaluatedFrame =
-        evaluate(composition.frameAtSeconds(seconds))
+    public fun evaluateAtSeconds(seconds: Double): EvaluatedFrame = evaluate(composition.frameAtSeconds(seconds))
 
     private fun evaluateLayer(
         layer: LottieLayer,
@@ -226,13 +265,21 @@ public class LottieEvaluator(private val composition: LottieComposition) {
                 val color = layer.solidColor ?: LottieColor.BLACK
                 commands.add(
                     LottieDrawCommand.FillPath(
-                        matrix = matrix, opacity = opacity, blendMode = layer.blendMode,
-                        path = BezierPath.rectangle(
-                            layer.solidWidth / 2.0, layer.solidHeight / 2.0,
-                            layer.solidWidth.toDouble(), layer.solidHeight.toDouble(),
-                        ),
-                        color = color, gradient = null,
-                        gradientStart = 0.0 to 0.0, gradientEnd = 0.0 to 0.0, fillRule = 1,
+                        matrix = matrix,
+                        opacity = opacity,
+                        blendMode = layer.blendMode,
+                        path =
+                            BezierPath.rectangle(
+                                layer.solidWidth / 2.0,
+                                layer.solidHeight / 2.0,
+                                layer.solidWidth.toDouble(),
+                                layer.solidHeight.toDouble(),
+                            ),
+                        color = color,
+                        gradient = null,
+                        gradientStart = 0.0 to 0.0,
+                        gradientEnd = 0.0 to 0.0,
+                        fillRule = 1,
                     ),
                 )
             }
@@ -251,28 +298,39 @@ public class LottieEvaluator(private val composition: LottieComposition) {
             }
             else -> Unit // image/text/null/camera: resolved by other lanes
         }
-        val masks = layer.masks.map { mask ->
-            EvaluatedMask(
-                mode = mask.mode, inverted = mask.inverted,
-                opacity = percentToFactor(mask.opacity.scalarAt(localFrame, 100.0)),
-                expansion = mask.expansion.scalarAt(localFrame),
-                path = mask.path.pathAt(localFrame),
-            )
-        }
+        val masks =
+            layer.masks.map { mask ->
+                EvaluatedMask(
+                    mode = mask.mode,
+                    inverted = mask.inverted,
+                    opacity = percentToFactor(mask.opacity.scalarAt(localFrame, 100.0)),
+                    expansion = mask.expansion.scalarAt(localFrame),
+                    path = mask.path.pathAt(localFrame),
+                )
+            }
         return EvaluatedLayer(
-            layer = layer, localFrame = localFrame,
-            worldMatrix = matrix, worldOpacity = opacity,
-            drawCommands = commands, masks = masks,
+            layer = layer,
+            localFrame = localFrame,
+            worldMatrix = matrix,
+            worldOpacity = opacity,
+            drawCommands = commands,
+            masks = masks,
             matteType = layer.matteType,
-            matteLayerIndex = layer.matteTargetIndex
-                ?: if (layer.matteType != MatteType.NONE) {
-                    composition.layers.getOrNull(composition.layers.indexOf(layer) - 1)?.index
-                } else null,
+            matteLayerIndex =
+                layer.matteTargetIndex
+                    ?: if (layer.matteType != MatteType.NONE) {
+                        composition.layers.getOrNull(composition.layers.indexOf(layer) - 1)?.index
+                    } else {
+                        null
+                    },
         )
     }
 
     /** Local frame honouring stretch and time remap (`tm`, in seconds). */
-    public fun layerFrame(layer: LottieLayer, compFrame: Double): Double {
+    public fun layerFrame(
+        layer: LottieLayer,
+        compFrame: Double,
+    ): Double {
         val remap = layer.timeRemap
         if (remap != null) {
             return remap.scalarAt(compFrame) * composition.frameRate
@@ -280,7 +338,10 @@ public class LottieEvaluator(private val composition: LottieComposition) {
         return layer.localFrame(compFrame)
     }
 
-    private fun autoOrientRotation(layer: LottieLayer, frame: Double): Affine2D {
+    private fun autoOrientRotation(
+        layer: LottieLayer,
+        frame: Double,
+    ): Affine2D {
         val epsilon = 0.01
         val before = layer.transform.position.vec2At(frame - epsilon)
         val after = layer.transform.position.vec2At(frame + epsilon)
@@ -291,13 +352,15 @@ public class LottieEvaluator(private val composition: LottieComposition) {
     }
 
     private fun LottieDrawCommand.withMatrix(
-        newMatrix: Affine2D, opacityScale: Double,
-    ): LottieDrawCommand = when (this) {
-        is LottieDrawCommand.FillPath ->
-            copy(matrix = newMatrix, opacity = opacity * opacityScale)
-        is LottieDrawCommand.StrokePath ->
-            copy(matrix = newMatrix, opacity = opacity * opacityScale)
-    }
+        newMatrix: Affine2D,
+        opacityScale: Double,
+    ): LottieDrawCommand =
+        when (this) {
+            is LottieDrawCommand.FillPath ->
+                copy(matrix = newMatrix, opacity = opacity * opacityScale)
+            is LottieDrawCommand.StrokePath ->
+                copy(matrix = newMatrix, opacity = opacity * opacityScale)
+        }
 
     private fun evaluateShape(
         shape: LottieShape,
@@ -309,10 +372,14 @@ public class LottieEvaluator(private val composition: LottieComposition) {
         if (shape.hidden) return
         when (shape.type) {
             ShapeType.GROUP -> evaluateGroup(shape, frame, parentMatrix, parentOpacity, out)
-            else -> evaluateGroup(
-                LottieShape(ShapeType.GROUP, children = listOf(shape)),
-                frame, parentMatrix, parentOpacity, out,
-            )
+            else ->
+                evaluateGroup(
+                    LottieShape(ShapeType.GROUP, children = listOf(shape)),
+                    frame,
+                    parentMatrix,
+                    parentOpacity,
+                    out,
+                )
         }
     }
 
@@ -346,7 +413,8 @@ public class LottieEvaluator(private val composition: LottieComposition) {
                 ShapeType.ELLIPSE -> paths.add(ellipsePath(child, frame))
                 ShapeType.POLYSTAR -> paths.add(polystarPath(child, frame))
                 ShapeType.FILL, ShapeType.STROKE,
-                ShapeType.GRADIENT_FILL, ShapeType.GRADIENT_STROKE -> styles.add(child)
+                ShapeType.GRADIENT_FILL, ShapeType.GRADIENT_STROKE,
+                -> styles.add(child)
                 ShapeType.TRIM -> trim = child
                 ShapeType.REPEATER -> repeater = child
                 ShapeType.ROUNDED_CORNERS -> rounded = child
@@ -364,7 +432,12 @@ public class LottieEvaluator(private val composition: LottieComposition) {
             val offset = (shape.trimOffset?.scalarAt(frame) ?: 0.0) / 360.0
             effectivePaths = effectivePaths.map { trimPath(it, start, end, offset) }
         }
-        val copies = repeater?.repeaterCopies?.scalarAt(frame)?.toInt()?.coerceIn(1, 512) ?: 1
+        val copies =
+            repeater
+                ?.repeaterCopies
+                ?.scalarAt(frame)
+                ?.toInt()
+                ?.coerceIn(1, 512) ?: 1
         val copyOffset = repeater?.repeaterOffset?.scalarAt(frame) ?: 0.0
         for (copyIndex in 0 until copies) {
             var copyMatrix = matrix
@@ -383,8 +456,9 @@ public class LottieEvaluator(private val composition: LottieComposition) {
                 }
             }
             for (style in styles) {
-                val styleOpacity = copyOpacity *
-                    percentToFactor(style.opacity?.scalarAt(frame, 100.0) ?: 100.0)
+                val styleOpacity =
+                    copyOpacity *
+                        percentToFactor(style.opacity?.scalarAt(frame, 100.0) ?: 100.0)
                 for (path in effectivePaths) {
                     out.add(styleCommand(style, frame, copyMatrix, styleOpacity, path))
                 }
@@ -418,29 +492,41 @@ public class LottieEvaluator(private val composition: LottieComposition) {
                     dashPattern = lengths
                 }
                 LottieDrawCommand.StrokePath(
-                    matrix = matrix, opacity = opacity, blendMode = style.blendMode,
+                    matrix = matrix,
+                    opacity = opacity,
+                    blendMode = style.blendMode,
                     path = path,
                     color = style.color?.colorAt(frame),
                     gradient = gradient,
-                    gradientStart = gradientStart, gradientEnd = gradientEnd,
+                    gradientStart = gradientStart,
+                    gradientEnd = gradientEnd,
                     width = style.width?.scalarAt(frame) ?: 1.0,
-                    lineCap = style.lineCap, lineJoin = style.lineJoin,
+                    lineCap = style.lineCap,
+                    lineJoin = style.lineJoin,
                     miterLimit = style.miterLimit,
-                    dashPattern = dashPattern, dashOffset = dashOffset,
+                    dashPattern = dashPattern,
+                    dashOffset = dashOffset,
                 )
             }
-            else -> LottieDrawCommand.FillPath(
-                matrix = matrix, opacity = opacity, blendMode = style.blendMode,
-                path = path,
-                color = style.color?.colorAt(frame),
-                gradient = gradient,
-                gradientStart = gradientStart, gradientEnd = gradientEnd,
-                fillRule = style.fillRule,
-            )
+            else ->
+                LottieDrawCommand.FillPath(
+                    matrix = matrix,
+                    opacity = opacity,
+                    blendMode = style.blendMode,
+                    path = path,
+                    color = style.color?.colorAt(frame),
+                    gradient = gradient,
+                    gradientStart = gradientStart,
+                    gradientEnd = gradientEnd,
+                    fillRule = style.fillRule,
+                )
         }
     }
 
-    private fun rectPath(shape: LottieShape, frame: Double): BezierPath {
+    private fun rectPath(
+        shape: LottieShape,
+        frame: Double,
+    ): BezierPath {
         val size = shape.size?.vec2At(frame) ?: (0.0 to 0.0)
         val position = shape.position?.vec2At(frame) ?: (0.0 to 0.0)
         val radius = shape.roundness?.scalarAt(frame) ?: 0.0
@@ -448,13 +534,19 @@ public class LottieEvaluator(private val composition: LottieComposition) {
         return if (radius > 0.0) roundCorners(base, radius) else base
     }
 
-    private fun ellipsePath(shape: LottieShape, frame: Double): BezierPath {
+    private fun ellipsePath(
+        shape: LottieShape,
+        frame: Double,
+    ): BezierPath {
         val size = shape.size?.vec2At(frame) ?: (0.0 to 0.0)
         val position = shape.position?.vec2At(frame) ?: (0.0 to 0.0)
         return BezierPath.ellipse(position.first, position.second, size.first, size.second)
     }
 
-    private fun polystarPath(shape: LottieShape, frame: Double): BezierPath {
+    private fun polystarPath(
+        shape: LottieShape,
+        frame: Double,
+    ): BezierPath {
         val points = (shape.points?.scalarAt(frame) ?: 5.0).toInt().coerceIn(3, 128)
         val outer = shape.outerRadius?.scalarAt(frame) ?: 0.0
         val inner = shape.innerRadius?.scalarAt(frame) ?: outer

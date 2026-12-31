@@ -120,19 +120,22 @@ public class ColorTest {
 
     @Test
     public fun `violet blue gradient detection`() {
-        val slop = GradientSpec(
-            listOf(RgbColor.parse("#7C3AED"), RgbColor.parse("#2563EB")),
-        )
+        val slop =
+            GradientSpec(
+                listOf(RgbColor.parse("#7C3AED"), RgbColor.parse("#2563EB")),
+            )
         assertTrue(slop.isVioletBlue())
-        val warm = GradientSpec(
-            listOf(RgbColor.parse("#FFC300"), RgbColor.parse("#FF6B35")),
-        )
+        val warm =
+            GradientSpec(
+                listOf(RgbColor.parse("#FFC300"), RgbColor.parse("#FF6B35")),
+            )
         assertFalse(warm.isVioletBlue())
         val grayRamp = GradientSpec(listOf(RgbColor.parse("#222222"), RgbColor.parse("#888888")))
         assertFalse(grayRamp.isVioletBlue())
-        val violetToGray = GradientSpec(
-            listOf(RgbColor.parse("#7C3AED"), RgbColor.parse("#888888")),
-        )
+        val violetToGray =
+            GradientSpec(
+                listOf(RgbColor.parse("#7C3AED"), RgbColor.parse("#888888")),
+            )
         assertTrue(violetToGray.isVioletBlue())
     }
 

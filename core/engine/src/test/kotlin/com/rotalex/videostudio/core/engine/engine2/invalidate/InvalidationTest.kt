@@ -7,7 +7,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class InvalidationTest {
-
     private fun graph(): InvalidationGraph {
         val graph = InvalidationGraph()
         graph.addNode(InvalidationNode("asset", NodeKind.ASSET, FrameRange(0, 600)))
@@ -83,13 +82,14 @@ class InvalidationTest {
 
     @Test
     fun editOpsDirtyRanges() {
-        val timeline = TimelineModel(
-            listOf(
-                ClipPlacement("c1", "v1", 0, 0, 300),
-                ClipPlacement("c2", "v1", 300, 0, 300),
-                ClipPlacement("c3", "v1", 600, 0, 300),
+        val timeline =
+            TimelineModel(
+                listOf(
+                    ClipPlacement("c1", "v1", 0, 0, 300),
+                    ClipPlacement("c2", "v1", 300, 0, 300),
+                    ClipPlacement("c3", "v1", 600, 0, 300),
+                ),
             )
-        )
         assertEquals(900L, timeline.durationFrames())
         // Split changes no pixels.
         assertTrue(EditOp.SplitClip("c2", 450).dirtyRanges(timeline).isEmpty())
@@ -112,19 +112,21 @@ class InvalidationTest {
 
     @Test
     fun timelineValidationAndGaps() {
-        val overlapping = TimelineModel(
-            listOf(
-                ClipPlacement("c1", "v1", 0, 0, 300),
-                ClipPlacement("c2", "v1", 200, 0, 300),
+        val overlapping =
+            TimelineModel(
+                listOf(
+                    ClipPlacement("c1", "v1", 0, 0, 300),
+                    ClipPlacement("c2", "v1", 200, 0, 300),
+                ),
             )
-        )
         assertTrue(overlapping.validate().isNotEmpty())
-        val gapped = TimelineModel(
-            listOf(
-                ClipPlacement("c1", "v1", 0, 0, 300),
-                ClipPlacement("c2", "v1", 400, 0, 300),
+        val gapped =
+            TimelineModel(
+                listOf(
+                    ClipPlacement("c1", "v1", 0, 0, 300),
+                    ClipPlacement("c2", "v1", 400, 0, 300),
+                ),
             )
-        )
         assertEquals(listOf(FrameRange(300, 400)), gapped.gaps("v1"))
         assertEquals(null, gapped.clipAt("v1", 350))
     }

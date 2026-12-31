@@ -21,10 +21,14 @@ data class CostEstimate(
 ) {
     /** Dominant cost category name. */
     fun dominant(): String {
-        val categories = listOf(
-            "fill" to fillUnits, "stroke" to strokeUnits, "image" to imageUnits,
-            "text" to textUnits, "backdrop" to backdropUnits,
-        )
+        val categories =
+            listOf(
+                "fill" to fillUnits,
+                "stroke" to strokeUnits,
+                "image" to imageUnits,
+                "text" to textUnits,
+                "backdrop" to backdropUnits,
+            )
         return categories.maxByOrNull { it.second }?.first ?: "none"
     }
 }
@@ -32,59 +36,85 @@ data class CostEstimate(
 /** Estimates relative render cost without rendering. */
 object DisplayListCost {
     /** Cost of one op given a canvas area for unbounded ops. */
-    fun opCost(op: DrawOp, canvasArea: Double): Double {
+    fun opCost(
+        op: DrawOp,
+        canvasArea: Double,
+    ): Double {
         val area = op.bounds()?.area() ?: canvasArea
         return when (op) {
-            is DrawOp.FillPath -> area * op.paint.brush.relativeCost() *
-                shadowFactor(op.shadow)
-            is DrawOp.FillRect -> area * op.paint.brush.relativeCost() *
-                shadowFactor(op.shadow)
-            is DrawOp.FillRRect -> area * op.paint.brush.relativeCost() *
-                shadowFactor(op.shadow)
-            is DrawOp.FillCircle -> area * 0.785 * op.paint.brush.relativeCost() *
-                shadowFactor(op.shadow)
-            is DrawOp.FillEllipse -> area * 0.785 * op.paint.brush.relativeCost() *
-                shadowFactor(op.shadow)
-            is DrawOp.StrokePath -> strokeArea(op.path.length(), op.paint) *
-                op.paint.brush.relativeCost()
-            is DrawOp.StrokeRect -> strokeArea(
-                2.0 * (op.rect.width + op.rect.height), op.paint,
-            ) * op.paint.brush.relativeCost()
-            is DrawOp.StrokeRRect -> strokeArea(
-                2.0 * (op.rect.width + op.rect.height), op.paint,
-            ) * op.paint.brush.relativeCost()
-            is DrawOp.StrokeCircle -> strokeArea(
-                2.0 * kotlin.math.PI * op.radius, op.paint,
-            ) * op.paint.brush.relativeCost()
-            is DrawOp.StrokeEllipse -> strokeArea(
-                kotlin.math.PI * (op.radiusX + op.radiusY), op.paint,
-            ) * op.paint.brush.relativeCost()
-            is DrawOp.DrawLine -> strokeArea(
-                op.from.distanceTo(op.to), op.paint,
-            ) * op.paint.brush.relativeCost()
-            is DrawOp.DrawPolyline -> strokeArea(
-                polylineLength(op.points, op.closed), op.paint,
-            ) * op.paint.brush.relativeCost()
-            is DrawOp.DrawImage -> area * when (op.filterQuality) {
-                FilterQuality.None -> 1.5
-                FilterQuality.Low -> 3.0
-                FilterQuality.Medium -> 8.0
-                FilterQuality.High -> 9.0
-            } * shadowFactor(op.shadow)
+            is DrawOp.FillPath ->
+                area * op.paint.brush.relativeCost() *
+                    shadowFactor(op.shadow)
+            is DrawOp.FillRect ->
+                area * op.paint.brush.relativeCost() *
+                    shadowFactor(op.shadow)
+            is DrawOp.FillRRect ->
+                area * op.paint.brush.relativeCost() *
+                    shadowFactor(op.shadow)
+            is DrawOp.FillCircle ->
+                area * 0.785 * op.paint.brush.relativeCost() *
+                    shadowFactor(op.shadow)
+            is DrawOp.FillEllipse ->
+                area * 0.785 * op.paint.brush.relativeCost() *
+                    shadowFactor(op.shadow)
+            is DrawOp.StrokePath ->
+                strokeArea(op.path.length(), op.paint) *
+                    op.paint.brush.relativeCost()
+            is DrawOp.StrokeRect ->
+                strokeArea(
+                    2.0 * (op.rect.width + op.rect.height),
+                    op.paint,
+                ) * op.paint.brush.relativeCost()
+            is DrawOp.StrokeRRect ->
+                strokeArea(
+                    2.0 * (op.rect.width + op.rect.height),
+                    op.paint,
+                ) * op.paint.brush.relativeCost()
+            is DrawOp.StrokeCircle ->
+                strokeArea(
+                    2.0 * kotlin.math.PI * op.radius,
+                    op.paint,
+                ) * op.paint.brush.relativeCost()
+            is DrawOp.StrokeEllipse ->
+                strokeArea(
+                    kotlin.math.PI * (op.radiusX + op.radiusY),
+                    op.paint,
+                ) * op.paint.brush.relativeCost()
+            is DrawOp.DrawLine ->
+                strokeArea(
+                    op.from.distanceTo(op.to),
+                    op.paint,
+                ) * op.paint.brush.relativeCost()
+            is DrawOp.DrawPolyline ->
+                strokeArea(
+                    polylineLength(op.points, op.closed),
+                    op.paint,
+                ) * op.paint.brush.relativeCost()
+            is DrawOp.DrawImage ->
+                area *
+                    when (op.filterQuality) {
+                        FilterQuality.None -> 1.5
+                        FilterQuality.Low -> 3.0
+                        FilterQuality.Medium -> 8.0
+                        FilterQuality.High -> 9.0
+                    } * shadowFactor(op.shadow)
             is DrawOp.DrawText -> {
-                val glyphArea = op.text.count { it != ' ' && it != '\n' } *
-                    op.style.fontSize * op.style.fontSize * 0.35
+                val glyphArea =
+                    op.text.count { it != ' ' && it != '\n' } *
+                        op.style.fontSize * op.style.fontSize * 0.35
                 glyphArea * op.paint.brush.relativeCost()
             }
             is DrawOp.DrawColor -> canvasArea
-            is DrawOp.ApplyBackdropEffect -> area * when (op.kind) {
-                BackdropEffectKind.Blur -> 12.0
-                BackdropEffectKind.Sharpen -> 6.0
-                BackdropEffectKind.ColorMatrix -> 4.0
-                BackdropEffectKind.BrightnessContrast -> 3.0
-                BackdropEffectKind.Saturation -> 4.0
-                BackdropEffectKind.Vignette -> 3.0
-            }
+            is DrawOp.ApplyBackdropEffect ->
+                area *
+                    when (op.kind) {
+                        BackdropEffectKind.Blur -> 12.0
+                        BackdropEffectKind.Sharpen -> 6.0
+                        BackdropEffectKind.ColorMatrix -> 4.0
+                        BackdropEffectKind.BrightnessContrast -> 3.0
+                        BackdropEffectKind.Saturation -> 4.0
+                        BackdropEffectKind.Vignette -> 3.0
+                    }
             is DrawOp.BeginAlphaLayer -> area * 1.5
             is DrawOp.ClipPath -> area * 0.5
             is DrawOp.ClipRect, is DrawOp.ClipRRect -> area * 0.1
@@ -92,14 +122,19 @@ object DisplayListCost {
         }
     }
 
-    private fun strokeArea(length: Double, paint: Paint): Double =
-        length * max(1.0, paint.stroke.width)
+    private fun strokeArea(
+        length: Double,
+        paint: Paint,
+    ): Double = length * max(1.0, paint.stroke.width)
 
-    private fun shadowFactor(shadow: Shadow?): Double =
-        if (shadow == null) 1.0 else 1.0 + min(6.0, shadow.blurRadius * 0.35)
+    private fun shadowFactor(shadow: Shadow?): Double = if (shadow == null) 1.0 else 1.0 + min(6.0, shadow.blurRadius * 0.35)
 
     /** Total estimate for [list] on a [canvasWidth]x[canvasHeight] canvas. */
-    fun estimate(list: DisplayList, canvasWidth: Int, canvasHeight: Int): CostEstimate {
+    fun estimate(
+        list: DisplayList,
+        canvasWidth: Int,
+        canvasHeight: Int,
+    ): CostEstimate {
         val canvasArea = canvasWidth.toDouble() * canvasHeight.toDouble()
         var fill = 0.0
         var stroke = 0.0
@@ -134,7 +169,11 @@ object DisplayListCost {
     }
 
     /** Overdraw factor: estimated filled area over canvas area. */
-    fun overdraw(list: DisplayList, canvasWidth: Int, canvasHeight: Int): Double {
+    fun overdraw(
+        list: DisplayList,
+        canvasWidth: Int,
+        canvasHeight: Int,
+    ): Double {
         val canvasArea = canvasWidth.toDouble() * canvasHeight.toDouble()
         if (canvasArea == 0.0) return 0.0
         return estimate(list, canvasWidth, canvasHeight).totalUnits / canvasArea
@@ -142,7 +181,11 @@ object DisplayListCost {
 }
 
 /** One tile of a partitioned canvas. */
-data class Tile(val column: Int, val row: Int, val rect: Rect) {
+data class Tile(
+    val column: Int,
+    val row: Int,
+    val rect: Rect,
+) {
     /** Stable tile id "col,row". */
     fun id(): String = "$column,$row"
 }
@@ -150,7 +193,11 @@ data class Tile(val column: Int, val row: Int, val rect: Rect) {
 /** Tile partitioning and per-tile op assignment. */
 object Tiling {
     /** Grid of [tileSize] tiles covering [width]x[height]; edge tiles shrink. */
-    fun tiles(width: Int, height: Int, tileSize: Int): List<Tile> {
+    fun tiles(
+        width: Int,
+        height: Int,
+        tileSize: Int,
+    ): List<Tile> {
         require(tileSize > 0) { "tileSize must be positive" }
         val result = mutableListOf<Tile>()
         var row = 0
@@ -161,9 +208,11 @@ object Tiling {
             while (x < width) {
                 result.add(
                     Tile(
-                        column, row,
+                        column,
+                        row,
                         Rect(
-                            x.toDouble(), y.toDouble(),
+                            x.toDouble(),
+                            y.toDouble(),
                             min(width, x + tileSize).toDouble(),
                             min(height, y + tileSize).toDouble(),
                         ),
@@ -193,11 +242,19 @@ object Tiling {
         val buckets = tileList.associateWith { mutableListOf<DrawOp>() }
         for (op in list.ops) {
             val bounds = op.bounds()
-            val everywhere = bounds == null || op is DrawOp.Save || op is DrawOp.Restore ||
-                op is DrawOp.SetTransform || op is DrawOp.ConcatTransform ||
-                op is DrawOp.ClipRect || op is DrawOp.ClipRRect || op is DrawOp.ClipPath ||
-                op is DrawOp.BeginAlphaLayer || op is DrawOp.EndAlphaLayer ||
-                op is DrawOp.DrawColor || op is DrawOp.ApplyBackdropEffect
+            val everywhere =
+                bounds == null ||
+                    op is DrawOp.Save ||
+                    op is DrawOp.Restore ||
+                    op is DrawOp.SetTransform ||
+                    op is DrawOp.ConcatTransform ||
+                    op is DrawOp.ClipRect ||
+                    op is DrawOp.ClipRRect ||
+                    op is DrawOp.ClipPath ||
+                    op is DrawOp.BeginAlphaLayer ||
+                    op is DrawOp.EndAlphaLayer ||
+                    op is DrawOp.DrawColor ||
+                    op is DrawOp.ApplyBackdropEffect
             for (tile in tileList) {
                 if (everywhere || bounds!!.intersects(tile.rect)) {
                     buckets.getValue(tile).add(op)
@@ -208,7 +265,12 @@ object Tiling {
     }
 
     /** Tiles intersecting any of [rects]. */
-    fun tilesForRects(rects: List<Rect>, width: Int, height: Int, tileSize: Int): List<Tile> =
+    fun tilesForRects(
+        rects: List<Rect>,
+        width: Int,
+        height: Int,
+        tileSize: Int,
+    ): List<Tile> =
         tiles(width, height, tileSize).filter { tile ->
             rects.any { it.intersects(tile.rect) }
         }
@@ -222,7 +284,10 @@ object DirtyRegions {
      * Returns null when a full redraw is required (backdrop reads, drawColor
      * change, or structural state changes that make bounds unreliable).
      */
-    fun diff(old: DisplayList, new: DisplayList): List<Rect>? {
+    fun diff(
+        old: DisplayList,
+        new: DisplayList,
+    ): List<Rect>? {
         if (old.readsBackdrop() || new.readsBackdrop()) return null
         val dirty = mutableListOf<Rect>()
         val maxSize = max(old.size, new.size)
@@ -246,7 +311,10 @@ object DirtyRegions {
     }
 
     /** Merges overlapping/touching rects until stable. */
-    fun mergeRects(rects: List<Rect>, gap: Double = 0.0): List<Rect> {
+    fun mergeRects(
+        rects: List<Rect>,
+        gap: Double = 0.0,
+    ): List<Rect> {
         if (rects.isEmpty()) return emptyList()
         val result = rects.filter { !it.isEmpty() }.toMutableList()
         var merged = true
@@ -270,7 +338,11 @@ object DirtyRegions {
     }
 
     /** Total dirty area as a fraction of the canvas. */
-    fun dirtyFraction(rects: List<Rect>, canvasWidth: Int, canvasHeight: Int): Double {
+    fun dirtyFraction(
+        rects: List<Rect>,
+        canvasWidth: Int,
+        canvasHeight: Int,
+    ): Double {
         val canvasArea = canvasWidth.toDouble() * canvasHeight.toDouble()
         if (canvasArea == 0.0) return 0.0
         return min(1.0, rects.sumOf { it.area() } / canvasArea)
@@ -288,7 +360,10 @@ object DirtyRegions {
     }
 
     /** Snaps rects outward to a [grid] (tile alignment for partial renders). */
-    fun snapToGrid(rects: List<Rect>, grid: Int): List<Rect> {
+    fun snapToGrid(
+        rects: List<Rect>,
+        grid: Int,
+    ): List<Rect> {
         require(grid > 0) { "grid must be positive" }
         return rects.map { rect ->
             Rect(

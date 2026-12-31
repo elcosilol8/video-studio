@@ -16,6 +16,7 @@ class TokenBucket(
         require(refillPerSecond > 0) { "refill rate must be positive" }
         require(initialTokens in 0.0..capacity.toDouble()) { "initial tokens out of range" }
     }
+
     private var tokens: Double = initialTokens
 
     private fun refill(nowEpochSec: Long) {
@@ -31,10 +32,15 @@ class TokenBucket(
     }
 
     data class Decision(
-        val allowed: Boolean, val remaining: Double, val retryAfterSec: Long,
+        val allowed: Boolean,
+        val remaining: Double,
+        val retryAfterSec: Long,
     )
 
-    fun tryAcquire(cost: Int = 1, nowEpochSec: Long): Decision {
+    fun tryAcquire(
+        cost: Int = 1,
+        nowEpochSec: Long,
+    ): Decision {
         require(cost > 0) { "cost must be positive" }
         refill(nowEpochSec)
         return if (tokens >= cost) {
@@ -54,10 +60,14 @@ class TokenBucket(
 }
 
 /** Sliding-window limiter over explicit timestamps. */
-class SlidingWindowLimiter(val maxEvents: Int, val windowSec: Long) {
+class SlidingWindowLimiter(
+    val maxEvents: Int,
+    val windowSec: Long,
+) {
     init {
         require(maxEvents > 0 && windowSec > 0) { "invalid window limiter" }
     }
+
     private val timestamps = ArrayDeque<Long>()
 
     private fun prune(nowEpochSec: Long) {
@@ -92,14 +102,22 @@ class RateLimiterRegistry(
 ) {
     private val buckets = mutableMapOf<String, TokenBucket>()
 
-    private fun bucket(key: String): TokenBucket = buckets.getOrPut(key) {
-        TokenBucket(capacityFor(key), refillFor(key))
-    }
+    private fun bucket(key: String): TokenBucket =
+        buckets.getOrPut(key) {
+            TokenBucket(capacityFor(key), refillFor(key))
+        }
 
-    fun tryAcquire(key: String, cost: Int = 1, nowEpochSec: Long): TokenBucket.Decision =
-        bucket(key).tryAcquire(cost, nowEpochSec)
+    fun tryAcquire(
+        key: String,
+        cost: Int = 1,
+        nowEpochSec: Long,
+    ): TokenBucket.Decision = bucket(key).tryAcquire(cost, nowEpochSec)
 
-    fun require(key: String, cost: Int = 1, nowEpochSec: Long) {
+    fun require(
+        key: String,
+        cost: Int = 1,
+        nowEpochSec: Long,
+    ) {
         val decision = tryAcquire(key, cost, nowEpochSec)
         if (!decision.allowed) {
             throw FactoryException(
@@ -111,10 +129,13 @@ class RateLimiterRegistry(
     }
 
     fun activeKeys(): Set<String> = buckets.keys.toSet()
+
     fun evictIdle(nowEpochSec: Long): Int {
-        val idle = buckets.filter { (_, bucket) ->
-            bucket.available(nowEpochSec) >= bucket.capacity
-        }.keys
+        val idle =
+            buckets
+                .filter { (_, bucket) ->
+                    bucket.available(nowEpochSec) >= bucket.capacity
+                }.keys
         idle.forEach { buckets.remove(it) }
         return idle.size
     }
@@ -122,37 +143,54 @@ class RateLimiterRegistry(
     companion object {
         /** Plan-aware defaults: burst = 2x sustained per-minute allowance. */
         fun forPlan(plan: PlanDefinition): RateLimiterRegistry {
-            val perMinute = when (plan.tier) {
-                PlanTier.FREE -> 60
-                PlanTier.CREATOR -> 300
-                PlanTier.STUDIO -> 1_200
-                PlanTier.AGENCY -> 3_000
-                PlanTier.ENTERPRISE -> 10_000
-                PlanTier.INTERNAL -> 60_000
-            }
+            val perMinute =
+                when (plan.tier) {
+                    PlanTier.FREE -> 60
+                    PlanTier.CREATOR -> 300
+                    PlanTier.STUDIO -> 1_200
+                    PlanTier.AGENCY -> 3_000
+                    PlanTier.ENTERPRISE -> 10_000
+                    PlanTier.INTERNAL -> 60_000
+                }
             return RateLimiterRegistry(
                 capacityFor = { perMinute * 2 },
                 refillFor = { perMinute / 60.0 },
             )
         }
-        fun key(accountId: String, actorId: String, action: String): String =
-            "$accountId|$actorId|$action"
+
+        fun key(
+            accountId: String,
+            actorId: String,
+            action: String,
+        ): String = "$accountId|$actorId|$action"
     }
 }
 
 /** Exponential backoff schedule with seeded jitter, for retry guidance. */
 object Backoff {
-    fun delaySec(attempt: Int, baseSec: Long = 1, maxSec: Long = 300): Long {
+    fun delaySec(
+        attempt: Int,
+        baseSec: Long = 1,
+        maxSec: Long = 300,
+    ): Long {
         require(attempt >= 0) { "attempt must not be negative" }
         var delay = baseSec
         repeat(attempt) { delay = minOf(maxSec, delay * 2) }
         return minOf(maxSec, delay)
     }
-    fun delayWithJitterSec(attempt: Int, rng: SeededRandom, baseSec: Long = 1): Long {
+
+    fun delayWithJitterSec(
+        attempt: Int,
+        rng: SeededRandom,
+        baseSec: Long = 1,
+    ): Long {
         val base = delaySec(attempt, baseSec)
         val jitter = (base * rng.nextDouble() * 0.5).toLong()
         return base + jitter
     }
-    fun schedule(attempts: Int, baseSec: Long = 1): List<Long> =
-        (0 until attempts).map { delaySec(it, baseSec) }
+
+    fun schedule(
+        attempts: Int,
+        baseSec: Long = 1,
+    ): List<Long> = (0 until attempts).map { delaySec(it, baseSec) }
 }

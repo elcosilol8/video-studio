@@ -3,24 +3,38 @@ package com.rotalex.videostudio.core.engine.factory
 enum class AccountKind { PERSONAL, TEAM, AGENCY, CLIENT, INTERNAL }
 
 enum class AccountStatus {
-    ACTIVE, TRIALING, PAST_DUE, SUSPENDED, PENDING_DELETION, DELETED;
+    ACTIVE,
+    TRIALING,
+    PAST_DUE,
+    SUSPENDED,
+    PENDING_DELETION,
+    DELETED,
+    ;
 
     fun canRender(): Boolean = this == ACTIVE || this == TRIALING
+
     fun canEdit(): Boolean = this == ACTIVE || this == TRIALING || this == PAST_DUE
+
     fun canRead(): Boolean = this != DELETED
+
     fun isTerminal(): Boolean = this == DELETED
 
     companion object {
-        private val transitions: Map<AccountStatus, Set<AccountStatus>> = mapOf(
-            ACTIVE to setOf(PAST_DUE, SUSPENDED, PENDING_DELETION),
-            TRIALING to setOf(ACTIVE, SUSPENDED, PENDING_DELETION),
-            PAST_DUE to setOf(ACTIVE, SUSPENDED, PENDING_DELETION),
-            SUSPENDED to setOf(ACTIVE, PENDING_DELETION),
-            PENDING_DELETION to setOf(ACTIVE, DELETED),
-            DELETED to emptySet(),
-        )
-        fun canTransition(from: AccountStatus, to: AccountStatus): Boolean =
-            from == to || transitions[from]?.contains(to) == true
+        private val transitions: Map<AccountStatus, Set<AccountStatus>> =
+            mapOf(
+                ACTIVE to setOf(PAST_DUE, SUSPENDED, PENDING_DELETION),
+                TRIALING to setOf(ACTIVE, SUSPENDED, PENDING_DELETION),
+                PAST_DUE to setOf(ACTIVE, SUSPENDED, PENDING_DELETION),
+                SUSPENDED to setOf(ACTIVE, PENDING_DELETION),
+                PENDING_DELETION to setOf(ACTIVE, DELETED),
+                DELETED to emptySet(),
+            )
+
+        fun canTransition(
+            from: AccountStatus,
+            to: AccountStatus,
+        ): Boolean = from == to || transitions[from]?.contains(to) == true
+
         fun allowedFrom(from: AccountStatus): Set<AccountStatus> = transitions[from] ?: emptySet()
     }
 }
@@ -45,13 +59,16 @@ data class BrandKit(
         require(watermarkOpacityPercent in 0..100) { "watermark opacity out of range" }
         require(cornerRadiusPx in 0..128) { "corner radius out of range" }
     }
-    fun normalized(): BrandKit = copy(
-        primaryColor = TextRules.normalizeHexColor(primaryColor),
-        accentColor = TextRules.normalizeHexColor(accentColor),
-        secondaryColor = TextRules.normalizeHexColor(secondaryColor),
-        backgroundColor = TextRules.normalizeHexColor(backgroundColor),
-        textColor = TextRules.normalizeHexColor(textColor),
-    )
+
+    fun normalized(): BrandKit =
+        copy(
+            primaryColor = TextRules.normalizeHexColor(primaryColor),
+            accentColor = TextRules.normalizeHexColor(accentColor),
+            secondaryColor = TextRules.normalizeHexColor(secondaryColor),
+            backgroundColor = TextRules.normalizeHexColor(backgroundColor),
+            textColor = TextRules.normalizeHexColor(textColor),
+        )
+
     /** WCAG AA for normal text is 4.5:1; returns failing pairs by name. */
     fun contrastProblems(): List<String> {
         val problems = mutableListOf<String>()
@@ -66,9 +83,11 @@ data class BrandKit(
         }
         return problems
     }
+
     fun palette(): List<String> =
         listOf(primaryColor, accentColor, secondaryColor, backgroundColor, textColor)
-            .map { TextRules.normalizeHexColor(it) }.distinct()
+            .map { TextRules.normalizeHexColor(it) }
+            .distinct()
 }
 
 data class AccountSettings(
@@ -101,8 +120,8 @@ data class AccountSettings(
             "quota notify percents must be sorted and unique"
         }
     }
-    fun offset(): FactoryTime.FixedOffset =
-        FactoryTime.FixedOffset(defaultLocale, timezoneOffsetMinutes)
+
+    fun offset(): FactoryTime.FixedOffset = FactoryTime.FixedOffset(defaultLocale, timezoneOffsetMinutes)
 }
 
 data class Account(
@@ -138,11 +157,12 @@ data class Account(
 
     fun plan(): PlanDefinition = PlanCatalog.definition(planTier)
 
-    fun hasFeature(feature: PlanFeature): Boolean =
-        featureOverrides[feature] ?: plan().hasFeature(feature)
+    fun hasFeature(feature: PlanFeature): Boolean = featureOverrides[feature] ?: plan().hasFeature(feature)
 
     fun transitionTo(
-        target: AccountStatus, nowEpochSec: Long, reason: String? = null,
+        target: AccountStatus,
+        nowEpochSec: Long,
+        reason: String? = null,
         deletionGraceDays: Int = 30,
     ): Account {
         if (!AccountStatus.canTransition(status, target)) {
@@ -157,40 +177,52 @@ data class Account(
             suspendedReason = if (target == AccountStatus.SUSPENDED) reason else null,
             deletionRequestedAtEpochSec =
                 if (target == AccountStatus.PENDING_DELETION) nowEpochSec else deletionRequestedAtEpochSec,
-            deletionScheduledAtEpochSec = when (target) {
-                AccountStatus.PENDING_DELETION -> nowEpochSec + deletionGraceDays * 86_400L
-                AccountStatus.ACTIVE -> null
-                else -> deletionScheduledAtEpochSec
-            },
+            deletionScheduledAtEpochSec =
+                when (target) {
+                    AccountStatus.PENDING_DELETION -> nowEpochSec + deletionGraceDays * 86_400L
+                    AccountStatus.ACTIVE -> null
+                    else -> deletionScheduledAtEpochSec
+                },
             revision = revision.next(),
         )
     }
 
-    fun rename(newName: String, nowEpochSec: Long): Account {
+    fun rename(
+        newName: String,
+        nowEpochSec: Long,
+    ): Account {
         require(newName.isNotBlank() && newName.length <= 120) { "invalid display name" }
         return copy(displayName = newName.trim(), updatedAtEpochSec = nowEpochSec, revision = revision.next())
     }
 
-    fun withPlan(tier: PlanTier, nowEpochSec: Long): Account =
-        copy(planTier = tier, updatedAtEpochSec = nowEpochSec, revision = revision.next())
+    fun withPlan(
+        tier: PlanTier,
+        nowEpochSec: Long,
+    ): Account = copy(planTier = tier, updatedAtEpochSec = nowEpochSec, revision = revision.next())
 
-    fun withSettings(settings: AccountSettings, nowEpochSec: Long): Account =
-        copy(settings = settings, updatedAtEpochSec = nowEpochSec, revision = revision.next())
+    fun withSettings(
+        settings: AccountSettings,
+        nowEpochSec: Long,
+    ): Account = copy(settings = settings, updatedAtEpochSec = nowEpochSec, revision = revision.next())
 
-    fun withBrandKit(brandKit: BrandKit, nowEpochSec: Long): Account =
-        copy(brandKit = brandKit.normalized(), updatedAtEpochSec = nowEpochSec, revision = revision.next())
+    fun withBrandKit(
+        brandKit: BrandKit,
+        nowEpochSec: Long,
+    ): Account = copy(brandKit = brandKit.normalized(), updatedAtEpochSec = nowEpochSec, revision = revision.next())
 
     fun deletionDue(nowEpochSec: Long): Boolean =
         status == AccountStatus.PENDING_DELETION &&
             (deletionScheduledAtEpochSec ?: Long.MAX_VALUE) <= nowEpochSec
 
-    fun summaryLine(): String =
-        "$displayName (@$slug) · $kind · ${plan().displayName} · $status"
+    fun summaryLine(): String = "$displayName (@$slug) · $kind · ${plan().displayName} · $status"
 }
 
 /** Slug allocation with deterministic collision suffixes. */
 object SlugAllocator {
-    fun allocate(desired: String, taken: Set<String>): String {
+    fun allocate(
+        desired: String,
+        taken: Set<String>,
+    ): String {
         val base = TextRules.slugify(desired)
         if (base !in taken && base !in RESERVED) return base
         var suffix = 2
@@ -200,24 +232,61 @@ object SlugAllocator {
             suffix += 1
         }
     }
-    fun isAvailable(slug: String, taken: Set<String>): Boolean =
-        TextRules.isSlug(slug) && slug !in taken && slug !in RESERVED
-    val RESERVED: Set<String> = setOf(
-        "admin", "api", "app", "www", "support", "help", "billing", "settings",
-        "login", "signup", "account", "accounts", "projects", "templates",
-        "video-studio", "rotalex", "system", "root", "null", "undefined",
-    )
+
+    fun isAvailable(
+        slug: String,
+        taken: Set<String>,
+    ): Boolean = TextRules.isSlug(slug) && slug !in taken && slug !in RESERVED
+
+    val RESERVED: Set<String> =
+        setOf(
+            "admin",
+            "api",
+            "app",
+            "www",
+            "support",
+            "help",
+            "billing",
+            "settings",
+            "login",
+            "signup",
+            "account",
+            "accounts",
+            "projects",
+            "templates",
+            "video-studio",
+            "rotalex",
+            "system",
+            "root",
+            "null",
+            "undefined",
+        )
 }
 
 /** Per-account feature flag evaluation with explicit override precedence. */
 object FeatureGate {
-    fun evaluate(account: Account, feature: PlanFeature): FResult<Unit> =
-        if (account.hasFeature(feature)) fOk(Unit)
-        else fErr(
-            FactoryErrorCode.PLAN_LIMIT,
-            "feature ${feature.displayName} requires a higher plan than ${account.plan().displayName}",
-        )
-    fun require(account: Account, feature: PlanFeature) { evaluate(account, feature).getOrThrow() }
-    fun missing(account: Account, features: Set<PlanFeature>): Set<PlanFeature> =
-        features.filter { !account.hasFeature(it) }.toSet()
+    fun evaluate(
+        account: Account,
+        feature: PlanFeature,
+    ): FResult<Unit> =
+        if (account.hasFeature(feature)) {
+            fOk(Unit)
+        } else {
+            fErr(
+                FactoryErrorCode.PLAN_LIMIT,
+                "feature ${feature.displayName} requires a higher plan than ${account.plan().displayName}",
+            )
+        }
+
+    fun require(
+        account: Account,
+        feature: PlanFeature,
+    ) {
+        evaluate(account, feature).getOrThrow()
+    }
+
+    fun missing(
+        account: Account,
+        features: Set<PlanFeature>,
+    ): Set<PlanFeature> = features.filter { !account.hasFeature(it) }.toSet()
 }

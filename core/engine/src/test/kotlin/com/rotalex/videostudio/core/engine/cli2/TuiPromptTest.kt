@@ -6,8 +6,8 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class TuiPromptTest {
-
     private fun key(c: Char) = KeyEvent.CharKey(c)
+
     private fun special(k: Key) = KeyEvent.Special(k)
 
     @Test fun keyDecoding() {
@@ -19,10 +19,14 @@ class TuiPromptTest {
         assertEquals(KeyEvent.Special(Key.ENTER), events[4])
         assertEquals(KeyEvent.Special(Key.BACKSPACE), events[5])
         assertEquals(KeyEvent.Special(Key.CTRL_C), events[6])
-        assertEquals(listOf(KeyEvent.Special(Key.PAGE_DOWN)),
-            KeyEvent.decode("\u001B[6~"))
-        assertEquals(listOf(KeyEvent.Special(Key.ESCAPE)),
-            KeyEvent.decode("\u001B"))
+        assertEquals(
+            listOf(KeyEvent.Special(Key.PAGE_DOWN)),
+            KeyEvent.decode("\u001B[6~"),
+        )
+        assertEquals(
+            listOf(KeyEvent.Special(Key.ESCAPE)),
+            KeyEvent.decode("\u001B"),
+        )
     }
 
     @Test fun lineEditorEditing() {
@@ -54,16 +58,25 @@ class TuiPromptTest {
     }
 
     @Test fun textPromptValidationAndCompletion() {
-        val prompt = TextPrompt("Slug", validator = { value ->
-            if (Validate.isSlug(value)) null else "must be a slug" },
-            completions = listOf("story-arc", "stick-figure", "neon-night"))
+        val prompt =
+            TextPrompt(
+                "Slug",
+                validator = { value ->
+                    if (Validate.isSlug(value)) null else "must be a slug"
+                },
+                completions = listOf("story-arc", "stick-figure", "neon-night"),
+            )
         "Not Slug".forEach { prompt.handle(key(it)) }
         prompt.handle(special(Key.ENTER))
         assertEquals(PromptStatus.EDITING, prompt.status)
         assertEquals("must be a slug", prompt.error)
-        val completing = TextPrompt("Preset",
-            completions = listOf("story-arc", "stick-figure"))
-        completing.handle(key('s')); completing.handle(key('t'))
+        val completing =
+            TextPrompt(
+                "Preset",
+                completions = listOf("story-arc", "stick-figure"),
+            )
+        completing.handle(key('s'))
+        completing.handle(key('t'))
         val matches = completing.complete()
         assertEquals(2, matches.size)
         assertEquals("st", completing.editor.text) // common prefix already typed
@@ -77,12 +90,14 @@ class TuiPromptTest {
     }
 
     @Test fun selectPromptNavigationAndFilter() {
-        val items = listOf("story-arc", "neon-night", "data-bars", "poster-pop")
-            .map { SelectItem(it, it) }
+        val items =
+            listOf("story-arc", "neon-night", "data-bars", "poster-pop")
+                .map { SelectItem(it, it) }
         val prompt = SelectPrompt("Preset", items)
         prompt.handle(special(Key.DOWN))
         assertEquals("neon-night", prompt.selected!!.value)
-        prompt.handle(special(Key.UP)); prompt.handle(special(Key.UP))
+        prompt.handle(special(Key.UP))
+        prompt.handle(special(Key.UP))
         assertEquals("poster-pop", prompt.selected!!.value) // wraps
         val filtered = SelectPrompt("Preset", items)
         "neon".forEach { filtered.handle(key(it)) }
@@ -94,8 +109,9 @@ class TuiPromptTest {
     }
 
     @Test fun multiSelectPrompt() {
-        val items = listOf("instagram", "threads", "tiktok")
-            .map { SelectItem(it, it) }
+        val items =
+            listOf("instagram", "threads", "tiktok")
+                .map { SelectItem(it, it) }
         val prompt = MultiSelectPrompt("Platforms", items, minChecked = 1)
         prompt.handle(special(Key.ENTER))
         assertEquals(PromptStatus.EDITING, prompt.status)
@@ -171,19 +187,26 @@ class TuiPromptTest {
         assertEquals(TuiMode.COMMAND, state.mode)
         "render enq".forEach { state.handleKey(key(it)) }
         val candidates = state.paletteCandidates(index)
-        assertTrue(candidates.any { it.first.contains("render enqueue") },
-            candidates.toString())
+        assertTrue(
+            candidates.any { it.first.contains("render enqueue") },
+            candidates.toString(),
+        )
         val action = state.handleKey(special(Key.ENTER), index)
         assertTrue(action is TuiAction.RunCommand, "$action")
-        assertEquals(listOf("render", "enqueue"),
-            (action as TuiAction.RunCommand).argv)
+        assertEquals(
+            listOf("render", "enqueue"),
+            (action as TuiAction.RunCommand).argv,
+        )
     }
 
     @Test fun tuiFormAndDialog() {
         val state = demoState()
-        state.openForm(listOf(
-            FormField("slug", "Slug", required = true),
-            FormField("title", "Title")))
+        state.openForm(
+            listOf(
+                FormField("slug", "Slug", required = true),
+                FormField("title", "Title"),
+            ),
+        )
         assertEquals(TuiMode.FORM, state.mode)
         state.handleKey(special(Key.ENTER)) // slug empty -> stays
         assertEquals(TuiMode.FORM, state.mode)
@@ -195,12 +218,20 @@ class TuiPromptTest {
         assertEquals("dia-7", (submit as TuiAction.SubmitForm).values["slug"])
         assertEquals("Hola", submit.values["title"])
 
-        state.openDialog(DialogState("Delete?", "This cannot be undone",
-            destructive = true, actionId = "delete:dia-7"))
+        state.openDialog(
+            DialogState(
+                "Delete?",
+                "This cannot be undone",
+                destructive = true,
+                actionId = "delete:dia-7",
+            ),
+        )
         val confirmed = state.handleKey(key('y'))
         assertTrue(confirmed is TuiAction.ConfirmDialog)
-        assertEquals("delete:dia-7",
-            (confirmed as TuiAction.ConfirmDialog).actionId)
+        assertEquals(
+            "delete:dia-7",
+            (confirmed as TuiAction.ConfirmDialog).actionId,
+        )
         state.openDialog(DialogState("Delete?", "sure", actionId = "x"))
         state.handleKey(key('n'))
         assertEquals(TuiMode.NORMAL, state.mode)
@@ -228,8 +259,11 @@ class TuiPromptTest {
         state.handleKey(key('3'))
         val before = state.rows().map { it.cells[0] }
         state.cycleSort(5)
-        assertTrue(state.sortLabel(TuiData.columns(TuiScreen.VIDEOS))
-            .contains("slug"))
+        assertTrue(
+            state
+                .sortLabel(TuiData.columns(TuiScreen.VIDEOS))
+                .contains("slug"),
+        )
         state.cycleSort(5) // descending
         val descending = state.rows().map { it.cells[0] }
         assertEquals(before.sortedDescending(), descending)
@@ -274,8 +308,17 @@ class TuiPromptTest {
 
     @Test fun columnWidthsFit() {
         val columns = listOf("slug", "title", "status")
-        val rows = listOf(TuiRow("1", listOf("dia-1",
-            "a very long title that should shrink", "ready")))
+        val rows =
+            listOf(
+                TuiRow(
+                    "1",
+                    listOf(
+                        "dia-1",
+                        "a very long title that should shrink",
+                        "ready",
+                    ),
+                ),
+            )
         val widths = TuiRenderer.columnWidths(columns, rows, 40)
         assertTrue(widths.sum() + columns.size - 1 <= 40, widths.toString())
         assertTrue(widths.all { it >= 3 })

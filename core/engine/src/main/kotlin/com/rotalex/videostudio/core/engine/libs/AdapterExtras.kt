@@ -4,7 +4,6 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -31,7 +30,9 @@ object PngEncoder {
         ihdr.u32be(pixels.height.toLong())
         ihdr.u8(8) // bit depth
         ihdr.u8(6) // RGBA
-        ihdr.u8(0); ihdr.u8(0); ihdr.u8(0)
+        ihdr.u8(0)
+        ihdr.u8(0)
+        ihdr.u8(0)
         writeChunk(writer, "IHDR", ihdr.toByteArray())
 
         // Raw scanlines with per-row filter choice (None vs Sub vs Up by
@@ -47,16 +48,18 @@ object PngEncoder {
                 row[x * 4 + 2] = (pixel and 0xFF).toByte()
                 row[x * 4 + 3] = ((pixel ushr 24) and 0xFF).toByte()
             }
-            val candidates = listOf(
-                0 to row,
-                1 to filterSub(row),
-                2 to filterUp(row, previousRow),
-                3 to filterAverage(row, previousRow),
-                4 to filterPaeth(row, previousRow),
-            )
-            val (filterType, filtered) = candidates.minByOrNull { (_, data) ->
-                data.sumOf { abs(it.toInt()) }
-            }!!
+            val candidates =
+                listOf(
+                    0 to row,
+                    1 to filterSub(row),
+                    2 to filterUp(row, previousRow),
+                    3 to filterAverage(row, previousRow),
+                    4 to filterPaeth(row, previousRow),
+                )
+            val (filterType, filtered) =
+                candidates.minByOrNull { (_, data) ->
+                    data.sumOf { abs(it.toInt()) }
+                }!!
             raw.u8(filterType)
             raw.bytes(filtered)
             previousRow = row
@@ -67,7 +70,11 @@ object PngEncoder {
         return writer.toByteArray()
     }
 
-    private fun writeChunk(writer: ByteWriter, type: String, data: ByteArray) {
+    private fun writeChunk(
+        writer: ByteWriter,
+        type: String,
+        data: ByteArray,
+    ) {
         writer.u32be(data.size.toLong())
         val crcStart = writer.size
         writer.ascii(type)
@@ -86,7 +93,10 @@ object PngEncoder {
         return out
     }
 
-    private fun filterUp(row: ByteArray, previous: ByteArray): ByteArray {
+    private fun filterUp(
+        row: ByteArray,
+        previous: ByteArray,
+    ): ByteArray {
         val out = ByteArray(row.size)
         for (i in row.indices) {
             out[i] = ((row[i].toInt() and 0xFF) - (previous[i].toInt() and 0xFF)).toByte()
@@ -94,7 +104,10 @@ object PngEncoder {
         return out
     }
 
-    private fun filterAverage(row: ByteArray, previous: ByteArray): ByteArray {
+    private fun filterAverage(
+        row: ByteArray,
+        previous: ByteArray,
+    ): ByteArray {
         val out = ByteArray(row.size)
         for (i in row.indices) {
             val left = if (i >= 4) row[i - 4].toInt() and 0xFF else 0
@@ -104,7 +117,10 @@ object PngEncoder {
         return out
     }
 
-    private fun filterPaeth(row: ByteArray, previous: ByteArray): ByteArray {
+    private fun filterPaeth(
+        row: ByteArray,
+        previous: ByteArray,
+    ): ByteArray {
         val out = ByteArray(row.size)
         for (i in row.indices) {
             val a = if (i >= 4) row[i - 4].toInt() and 0xFF else 0
@@ -115,7 +131,11 @@ object PngEncoder {
         return out
     }
 
-    fun paethPredictor(a: Int, b: Int, c: Int): Int {
+    fun paethPredictor(
+        a: Int,
+        b: Int,
+        c: Int,
+    ): Int {
         val p = a + b - c
         val pa = abs(p - a)
         val pb = abs(p - b)
@@ -149,9 +169,13 @@ object PngEncoder {
 // ---------------------------------------------------------------------------
 
 object ZipWriter {
-    data class Entry(val name: String, val data: ByteArray, val deflate: Boolean = true) {
-        override fun equals(other: Any?): Boolean =
-            other is Entry && name == other.name && data.contentEquals(other.data)
+    data class Entry(
+        val name: String,
+        val data: ByteArray,
+        val deflate: Boolean = true,
+    ) {
+        override fun equals(other: Any?): Boolean = other is Entry && name == other.name && data.contentEquals(other.data)
+
         override fun hashCode(): Int = 31 * name.hashCode() + data.contentHashCode()
     }
 
@@ -162,9 +186,14 @@ object ZipWriter {
      */
     fun write(entries: List<Entry>): ByteArray {
         val writer = ByteWriter()
+
         data class Central(
-            val name: String, val method: Int, val crc: Long,
-            val compressedSize: Int, val size: Int, val offset: Int,
+            val name: String,
+            val method: Int,
+            val crc: Long,
+            val compressedSize: Int,
+            val size: Int,
+            val offset: Int,
         )
         val centrals = mutableListOf<Central>()
         for (entry in entries) {
@@ -173,17 +202,20 @@ object ZipWriter {
             }
             val offset = writer.size
             val crc = Deterministic.crc32(entry.data).toLong() and 0xFFFFFFFFL
-            val compressed = if (entry.deflate && entry.data.size > 64) {
-                deflateRaw(entry.data)
-            } else {
-                entry.data
-            }
+            val compressed =
+                if (entry.deflate && entry.data.size > 64) {
+                    deflateRaw(entry.data)
+                } else {
+                    entry.data
+                }
             val method = if (compressed !== entry.data && compressed.size < entry.data.size) 8 else 0
             val payload = if (method == 8) compressed else entry.data
             writer.u32le(0x04034b50)
-            writer.u16le(20); writer.u16le(0x0800) // UTF-8 flag
+            writer.u16le(20)
+            writer.u16le(0x0800) // UTF-8 flag
             writer.u16le(method)
-            writer.u16le(0); writer.u16le(0x21) // 1980-01-01
+            writer.u16le(0)
+            writer.u16le(0x21) // 1980-01-01
             writer.u32le(crc)
             writer.u32le(payload.size.toLong())
             writer.u32le(entry.data.size.toLong())
@@ -196,22 +228,30 @@ object ZipWriter {
         val directoryOffset = writer.size
         for (central in centrals) {
             writer.u32le(0x02014b50)
-            writer.u16le(20); writer.u16le(20); writer.u16le(0x0800)
+            writer.u16le(20)
+            writer.u16le(20)
+            writer.u16le(0x0800)
             writer.u16le(central.method)
-            writer.u16le(0); writer.u16le(0x21)
+            writer.u16le(0)
+            writer.u16le(0x21)
             writer.u32le(central.crc)
             writer.u32le(central.compressedSize.toLong())
             writer.u32le(central.size.toLong())
             writer.u16le(central.name.encodeToByteArray().size)
-            writer.u16le(0); writer.u16le(0); writer.u16le(0); writer.u16le(0)
+            writer.u16le(0)
+            writer.u16le(0)
+            writer.u16le(0)
+            writer.u16le(0)
             writer.u32le(0)
             writer.u32le(central.offset.toLong())
             writer.bytes(central.name.encodeToByteArray())
         }
         val directorySize = writer.size - directoryOffset
         writer.u32le(0x06054b50)
-        writer.u16le(0); writer.u16le(0)
-        writer.u16le(centrals.size); writer.u16le(centrals.size)
+        writer.u16le(0)
+        writer.u16le(0)
+        writer.u16le(centrals.size)
+        writer.u16le(centrals.size)
         writer.u32le(directorySize.toLong())
         writer.u32le(directoryOffset.toLong())
         writer.u16le(0)
@@ -243,19 +283,20 @@ object DotLottieWriter {
         author: String = "",
     ): ByteArray {
         require(animations.isNotEmpty()) { "dotLottie needs at least one animation" }
-        val manifest = jsonObj {
-            put("version", "1.0")
-            put("generator", generator)
-            if (author.isNotEmpty()) put("author", author)
-            put(
-                "animations",
-                JsonValue.Arr(
-                    animations.keys.sorted().map { id ->
-                        jsonObj { put("id", id) }
-                    },
-                ),
-            )
-        }
+        val manifest =
+            jsonObj {
+                put("version", "1.0")
+                put("generator", generator)
+                if (author.isNotEmpty()) put("author", author)
+                put(
+                    "animations",
+                    JsonValue.Arr(
+                        animations.keys.sorted().map { id ->
+                            jsonObj { put("id", id) }
+                        },
+                    ),
+                )
+            }
         val entries = mutableListOf<ZipWriter.Entry>()
         entries += ZipWriter.Entry("manifest.json", manifest.render().encodeToByteArray())
         for ((id, json) in animations.toSortedMap()) {
@@ -278,63 +319,81 @@ object LottieDynamicApplier {
      * matching layers, so a variant can be exported as a standalone
      * file (e.g. per-account brand color) instead of only at runtime.
      */
-    fun apply(json: String, properties: List<DynamicProperty>): LibResult<String> =
+    fun apply(
+        json: String,
+        properties: List<DynamicProperty>,
+    ): LibResult<String> =
         JsonParser.parse(json).map { root ->
             val obj = root as? JsonValue.Obj ?: libFail(LibError.InvalidInput("Lottie root must be object"))
             val layers = obj.arr("layers") ?: return@map obj.render()
-            val newLayers = layers.items.map { item ->
-                val layer = item as? JsonValue.Obj ?: return@map item
-                applyToLayer(layer, properties)
-            }
+            val newLayers =
+                layers.items.map { item ->
+                    val layer = item as? JsonValue.Obj ?: return@map item
+                    applyToLayer(layer, properties)
+                }
             obj.with("layers", JsonValue.Arr(newLayers)).render()
         }
 
-    private fun applyToLayer(layer: JsonValue.Obj, properties: List<DynamicProperty>): JsonValue.Obj {
+    private fun applyToLayer(
+        layer: JsonValue.Obj,
+        properties: List<DynamicProperty>,
+    ): JsonValue.Obj {
         val name = layer.str("nm") ?: ""
         var result = layer
         for (property in properties) {
             if (!property.matches(name)) continue
-            result = when (property) {
-                is DynamicProperty.Recolor -> recolorLayer(result, property.color)
-                is DynamicProperty.SetText -> setLayerText(result, property.text)
-                is DynamicProperty.SetOpacity -> setLayerOpacity(result, property.opacity)
-                is DynamicProperty.SetProgress -> result
-            }
+            result =
+                when (property) {
+                    is DynamicProperty.Recolor -> recolorLayer(result, property.color)
+                    is DynamicProperty.SetText -> setLayerText(result, property.text)
+                    is DynamicProperty.SetOpacity -> setLayerOpacity(result, property.opacity)
+                    is DynamicProperty.SetProgress -> result
+                }
         }
         return result
     }
 
-    private fun recolorLayer(layer: JsonValue.Obj, color: Rgba): JsonValue.Obj {
+    private fun recolorLayer(
+        layer: JsonValue.Obj,
+        color: Rgba,
+    ): JsonValue.Obj {
         var result = layer
         if (result.has("sc")) {
             result = result.with("sc", JsonValue.Str(color.toHex().lowercase()))
         }
         val shapes = result.arr("shapes")
         if (shapes != null) {
-            result = result.with(
-                "shapes",
-                JsonValue.Arr(shapes.items.map { recolorShape(it, color) }),
-            )
+            result =
+                result.with(
+                    "shapes",
+                    JsonValue.Arr(shapes.items.map { recolorShape(it, color) }),
+                )
         }
         return result
     }
 
-    private fun recolorShape(shape: JsonValue, color: Rgba): JsonValue {
+    private fun recolorShape(
+        shape: JsonValue,
+        color: Rgba,
+    ): JsonValue {
         val obj = shape as? JsonValue.Obj ?: return shape
         var result = obj
         if (obj.str("ty") == "fl" || obj.str("ty") == "st") {
-            val colorJson = jsonObj {
-                put("a", 0)
-                put(
-                    "k",
-                    JsonValue.Arr(
-                        listOf(
-                            JsonValue.Num.of(color.r), JsonValue.Num.of(color.g),
-                            JsonValue.Num.of(color.b), JsonValue.Num.of(color.a),
+            val colorJson =
+                jsonObj {
+                    put("a", 0)
+                    put(
+                        "k",
+                        JsonValue.Arr(
+                            listOf(
+                                JsonValue.Num.of(color.r),
+                                JsonValue.Num.of(color.g),
+                                JsonValue.Num.of(color.b),
+                                JsonValue.Num.of(color.a),
+                            ),
                         ),
-                    ),
-                )
-            }
+                    )
+                }
             result = result.with("c", colorJson)
         }
         val items = result.arr("it")
@@ -344,7 +403,10 @@ object LottieDynamicApplier {
         return result
     }
 
-    private fun setLayerText(layer: JsonValue.Obj, text: String): JsonValue.Obj {
+    private fun setLayerText(
+        layer: JsonValue.Obj,
+        text: String,
+    ): JsonValue.Obj {
         val t = layer.obj("t") ?: return layer
         val d = t.obj("d") ?: return layer
         val k = d.arr("k") ?: return layer
@@ -356,12 +418,16 @@ object LottieDynamicApplier {
         return layer.with("t", t.with("d", d.with("k", newK)))
     }
 
-    private fun setLayerOpacity(layer: JsonValue.Obj, opacity: Double): JsonValue.Obj {
+    private fun setLayerOpacity(
+        layer: JsonValue.Obj,
+        opacity: Double,
+    ): JsonValue.Obj {
         val ks = layer.obj("ks") ?: return layer
-        val opacityJson = jsonObj {
-            put("a", 0)
-            put("k", Numeric.clamp01(opacity) * 100.0)
-        }
+        val opacityJson =
+            jsonObj {
+                put("a", 0)
+                put("k", Numeric.clamp01(opacity) * 100.0)
+            }
         return layer.with("ks", ks.with("o", opacityJson))
     }
 }
@@ -383,10 +449,25 @@ data class SceneProps(
     val colors: Map<String, Rgba>,
     val warnings: List<String>,
 ) {
-    fun number(name: String, default: Double = 0.0): Double = numbers[name] ?: default
-    fun string(name: String, default: String = ""): String = strings[name] ?: default
-    fun boolean(name: String, default: Boolean = false): Boolean = booleans[name] ?: default
-    fun color(name: String, default: Rgba = Rgba.BLACK): Rgba = colors[name] ?: default
+    fun number(
+        name: String,
+        default: Double = 0.0,
+    ): Double = numbers[name] ?: default
+
+    fun string(
+        name: String,
+        default: String = "",
+    ): String = strings[name] ?: default
+
+    fun boolean(
+        name: String,
+        default: Boolean = false,
+    ): Boolean = booleans[name] ?: default
+
+    fun color(
+        name: String,
+        default: Rgba = Rgba.BLACK,
+    ): Rgba = colors[name] ?: default
 }
 
 data class SceneSchema(
@@ -400,8 +481,9 @@ data class SceneSchema(
     val allKeys: Set<String> get() = numberKeys + stringKeys + booleanKeys + colorKeys
 
     fun validate(value: JsValue): LibResult<SceneProps> {
-        val obj = value as? JsValue.Obj
-            ?: return LibResult.Err(LibError.InvalidInput("preset script must return an object, got ${JsEquality.typeOf(value)}"))
+        val obj =
+            value as? JsValue.Obj
+                ?: return LibResult.Err(LibError.InvalidInput("preset script must return an object, got ${JsEquality.typeOf(value)}"))
         val warnings = mutableListOf<String>()
         val numbers = mutableMapOf<String, Double>()
         val strings = mutableMapOf<String, String>()
@@ -427,8 +509,9 @@ data class SceneSchema(
                 }
                 key in booleanKeys -> booleans[key] = entry.truthy
                 key in colorKeys -> {
-                    val color = parseColor(entry)
-                        ?: return LibResult.Err(LibError.InvalidInput("scene prop '$key' is not a color: ${entry.toJsString()}"))
+                    val color =
+                        parseColor(entry)
+                            ?: return LibResult.Err(LibError.InvalidInput("scene prop '$key' is not a color: ${entry.toJsString()}"))
                     colors[key] = color
                 }
                 else -> warnings += "unknown scene prop '$key' (ignored)"
@@ -441,38 +524,43 @@ data class SceneSchema(
         return LibResult.Ok(SceneProps(numbers, strings, booleans, colors, warnings))
     }
 
-    private fun parseColor(value: JsValue): Rgba? = when (value) {
-        is JsValue.Str -> Rgba.fromHex(value.value)
-        is JsValue.Arr -> {
-            val numbers = value.items.map { it.toNumber() }
-            when (numbers.size) {
-                3 -> Rgba.fromLottie(numbers.map { if (it > 1.0) it / 255.0 else it })
-                4 -> Rgba.fromLottie(numbers.mapIndexed { index, v ->
-                    if (index < 3 && v > 1.0) v / 255.0 else v
-                })
-                else -> null
+    private fun parseColor(value: JsValue): Rgba? =
+        when (value) {
+            is JsValue.Str -> Rgba.fromHex(value.value)
+            is JsValue.Arr -> {
+                val numbers = value.items.map { it.toNumber() }
+                when (numbers.size) {
+                    3 -> Rgba.fromLottie(numbers.map { if (it > 1.0) it / 255.0 else it })
+                    4 ->
+                        Rgba.fromLottie(
+                            numbers.mapIndexed { index, v ->
+                                if (index < 3 && v > 1.0) v / 255.0 else v
+                            },
+                        )
+                    else -> null
+                }
             }
+            is JsValue.Num -> {
+                val argb = value.value.toLong()
+                Rgba(
+                    ((argb shr 16) and 0xFF) / 255.0,
+                    ((argb shr 8) and 0xFF) / 255.0,
+                    (argb and 0xFF) / 255.0,
+                    ((argb shr 24) and 0xFF) / 255.0,
+                )
+            }
+            else -> null
         }
-        is JsValue.Num -> {
-            val argb = value.value.toLong()
-            Rgba(
-                ((argb shr 16) and 0xFF) / 255.0,
-                ((argb shr 8) and 0xFF) / 255.0,
-                (argb and 0xFF) / 255.0,
-                ((argb shr 24) and 0xFF) / 255.0,
-            )
-        }
-        else -> null
-    }
 
     companion object {
         /** Common preset surface: progress-driven transform + text + brand color. */
-        val PRESET = SceneSchema(
-            numberKeys = setOf("progress", "scale", "rotation", "opacity", "x", "y", "blur", "speed"),
-            stringKeys = setOf("title", "subtitle", "body", "cta"),
-            booleanKeys = setOf("visible", "loop", "reverse"),
-            colorKeys = setOf("color", "background", "accent"),
-        )
+        val PRESET =
+            SceneSchema(
+                numberKeys = setOf("progress", "scale", "rotation", "opacity", "x", "y", "blur", "speed"),
+                stringKeys = setOf("title", "subtitle", "body", "cta"),
+                booleanKeys = setOf("visible", "loop", "reverse"),
+                colorKeys = setOf("color", "background", "accent"),
+            )
     }
 }
 
@@ -581,7 +669,10 @@ object WasmPluginAbi {
         return writer.toByteArray()
     }
 
-    fun decodeString(bytes: ByteArray, offset: Int = 0): String {
+    fun decodeString(
+        bytes: ByteArray,
+        offset: Int = 0,
+    ): String {
         val reader = ByteReader(bytes, offset)
         val length = reader.u32le().toInt()
         require(length >= 0 && length <= reader.remaining) { "string length $length out of bounds" }
@@ -611,10 +702,15 @@ object WasmPluginAbi {
     }
 
     /** Drives one frame through an instance following the ABI. */
-    fun renderFrame(instance: WasmInstance, params: FrameParams, budget: WasmBudget = WasmBudget.PER_FRAME): LibResult<FrameResult> {
+    fun renderFrame(
+        instance: WasmInstance,
+        params: FrameParams,
+        budget: WasmBudget = WasmBudget.PER_FRAME,
+    ): LibResult<FrameResult> {
         val version = instance.call("abi_version", emptyList(), budget)
-        val versionValue = (version.valueOrNull()?.firstOrNull() as? WasmValue.I32)?.value
-            ?: return LibResult.Err(LibError.InvalidInput("abi_version call failed: ${version.errorOrNull()?.message}"))
+        val versionValue =
+            (version.valueOrNull()?.firstOrNull() as? WasmValue.I32)?.value
+                ?: return LibResult.Err(LibError.InvalidInput("abi_version call failed: ${version.errorOrNull()?.message}"))
         if (versionValue != ABI_VERSION) {
             return LibResult.Err(LibError.Unsupported("plugin abi_version $versionValue != $ABI_VERSION", "abi"))
         }
@@ -622,8 +718,9 @@ object WasmPluginAbi {
             if (it is LibResult.Err) return it
         }
         val status = instance.call("render_frame", listOf(WasmValue.I32(PARAM_OFFSET)), budget)
-        val statusValue = (status.valueOrNull()?.firstOrNull() as? WasmValue.I32)?.value
-            ?: return LibResult.Err(LibError.Trap("render_frame failed: ${status.errorOrNull()?.message}", "plugin"))
+        val statusValue =
+            (status.valueOrNull()?.firstOrNull() as? WasmValue.I32)?.value
+                ?: return LibResult.Err(LibError.Trap("render_frame failed: ${status.errorOrNull()?.message}", "plugin"))
         if (statusValue != 0) {
             return LibResult.Err(LibError.Trap("render_frame returned status $statusValue", "plugin"))
         }
@@ -644,10 +741,16 @@ object FontSubsetPlanner {
         val estimatedBytes: Int,
     )
 
-    fun plan(face: FontFace, texts: List<String>): SubsetPlan {
-        val codePoints = texts.flatMap { UnicodeText.codePoints(it) }
-            .filter { it > 0x20 }
-            .distinct().sorted()
+    fun plan(
+        face: FontFace,
+        texts: List<String>,
+    ): SubsetPlan {
+        val codePoints =
+            texts
+                .flatMap { UnicodeText.codePoints(it) }
+                .filter { it > 0x20 }
+                .distinct()
+                .sorted()
         val present = codePoints.filter { face.hasGlyph(it) }
         val missing = codePoints.filter { !face.hasGlyph(it) }
         val glyphIds = (listOf(0) + present.map { face.glyphId(it) }).distinct().sorted()
@@ -667,12 +770,14 @@ object FontSubsetPlanner {
         val parts = mutableListOf<String>()
         var start = sorted[0]
         var previous = sorted[0]
+
         fun flush() {
-            parts += if (start == previous) {
-                "U+%04X".format(start)
-            } else {
-                "U+%04X-%04X".format(start, previous)
-            }
+            parts +=
+                if (start == previous) {
+                    "U+%04X".format(start)
+                } else {
+                    "U+%04X-%04X".format(start, previous)
+                }
         }
         for (code in sorted.drop(1)) {
             if (code == previous + 1) {
@@ -687,16 +792,21 @@ object FontSubsetPlanner {
         return parts.joinToString(", ")
     }
 
-    private fun estimateSubsetBytes(face: FontFace, glyphCount: Int): Int {
+    private fun estimateSubsetBytes(
+        face: FontFace,
+        glyphCount: Int,
+    ): Int {
         if (face.numGlyphs == 0) return face.byteSize
         val glyphRatio = glyphCount.toDouble() / face.numGlyphs
         // Tables that do not shrink with glyph count (name, head, OS/2...).
-        val fixedBytes = face.tables
-            .filter { it.tag !in setOf("glyf", "CFF ", "hmtx", "loca", "cmap") }
-            .sumOf { it.length }
-        val variableBytes = face.tables
-            .filter { it.tag in setOf("glyf", "CFF ", "hmtx", "loca") }
-            .sumOf { (it.length * glyphRatio).toInt() }
+        val fixedBytes =
+            face.tables
+                .filter { it.tag !in setOf("glyf", "CFF ", "hmtx", "loca", "cmap") }
+                .sumOf { it.length }
+        val variableBytes =
+            face.tables
+                .filter { it.tag in setOf("glyf", "CFF ", "hmtx", "loca") }
+                .sumOf { (it.length * glyphRatio).toInt() }
         return fixedBytes + variableBytes + 1024
     }
 
@@ -706,16 +816,17 @@ object FontSubsetPlanner {
         weight: Int,
         italic: Boolean,
         unicodeRange: String,
-    ): String = buildString {
-        append("@font-face {\n")
-        append("  font-family: '$family';\n")
-        append("  src: url('$url') format('woff2');\n")
-        append("  font-weight: $weight;\n")
-        append("  font-style: ${if (italic) "italic" else "normal"};\n")
-        append("  font-display: swap;\n")
-        if (unicodeRange.isNotEmpty()) append("  unicode-range: $unicodeRange;\n")
-        append("}\n")
-    }
+    ): String =
+        buildString {
+            append("@font-face {\n")
+            append("  font-family: '$family';\n")
+            append("  src: url('$url') format('woff2');\n")
+            append("  font-weight: $weight;\n")
+            append("  font-style: ${if (italic) "italic" else "normal"};\n")
+            append("  font-display: swap;\n")
+            if (unicodeRange.isNotEmpty()) append("  unicode-range: $unicodeRange;\n")
+            append("}\n")
+        }
 }
 
 // ---------------------------------------------------------------------------
@@ -745,50 +856,76 @@ class BiquadFilter(
         val alpha = sin(omega) / (2 * q)
         val cosOmega = cos(omega)
         val a = 10.0.pow(gainDb / 40.0)
-        val coefficients = when (type) {
-            BiquadType.LOWPASS -> doubleArrayOf(
-                (1 - cosOmega) / 2, 1 - cosOmega, (1 - cosOmega) / 2,
-                1 + alpha, -2 * cosOmega, 1 - alpha,
-            )
-            BiquadType.HIGHPASS -> doubleArrayOf(
-                (1 + cosOmega) / 2, -(1 + cosOmega), (1 + cosOmega) / 2,
-                1 + alpha, -2 * cosOmega, 1 - alpha,
-            )
-            BiquadType.BANDPASS -> doubleArrayOf(
-                alpha, 0.0, -alpha,
-                1 + alpha, -2 * cosOmega, 1 - alpha,
-            )
-            BiquadType.NOTCH -> doubleArrayOf(
-                1.0, -2 * cosOmega, 1.0,
-                1 + alpha, -2 * cosOmega, 1 - alpha,
-            )
-            BiquadType.PEAKING -> doubleArrayOf(
-                1 + alpha * a, -2 * cosOmega, 1 - alpha * a,
-                1 + alpha / a, -2 * cosOmega, 1 - alpha / a,
-            )
-            BiquadType.LOW_SHELF -> {
-                val sqrtA = sqrt(a)
-                doubleArrayOf(
-                    a * ((a + 1) - (a - 1) * cosOmega + 2 * sqrtA * alpha),
-                    2 * a * ((a - 1) - (a + 1) * cosOmega),
-                    a * ((a + 1) - (a - 1) * cosOmega - 2 * sqrtA * alpha),
-                    (a + 1) + (a - 1) * cosOmega + 2 * sqrtA * alpha,
-                    -2 * ((a - 1) + (a + 1) * cosOmega),
-                    (a + 1) + (a - 1) * cosOmega - 2 * sqrtA * alpha,
-                )
+        val coefficients =
+            when (type) {
+                BiquadType.LOWPASS ->
+                    doubleArrayOf(
+                        (1 - cosOmega) / 2,
+                        1 - cosOmega,
+                        (1 - cosOmega) / 2,
+                        1 + alpha,
+                        -2 * cosOmega,
+                        1 - alpha,
+                    )
+                BiquadType.HIGHPASS ->
+                    doubleArrayOf(
+                        (1 + cosOmega) / 2,
+                        -(1 + cosOmega),
+                        (1 + cosOmega) / 2,
+                        1 + alpha,
+                        -2 * cosOmega,
+                        1 - alpha,
+                    )
+                BiquadType.BANDPASS ->
+                    doubleArrayOf(
+                        alpha,
+                        0.0,
+                        -alpha,
+                        1 + alpha,
+                        -2 * cosOmega,
+                        1 - alpha,
+                    )
+                BiquadType.NOTCH ->
+                    doubleArrayOf(
+                        1.0,
+                        -2 * cosOmega,
+                        1.0,
+                        1 + alpha,
+                        -2 * cosOmega,
+                        1 - alpha,
+                    )
+                BiquadType.PEAKING ->
+                    doubleArrayOf(
+                        1 + alpha * a,
+                        -2 * cosOmega,
+                        1 - alpha * a,
+                        1 + alpha / a,
+                        -2 * cosOmega,
+                        1 - alpha / a,
+                    )
+                BiquadType.LOW_SHELF -> {
+                    val sqrtA = sqrt(a)
+                    doubleArrayOf(
+                        a * ((a + 1) - (a - 1) * cosOmega + 2 * sqrtA * alpha),
+                        2 * a * ((a - 1) - (a + 1) * cosOmega),
+                        a * ((a + 1) - (a - 1) * cosOmega - 2 * sqrtA * alpha),
+                        (a + 1) + (a - 1) * cosOmega + 2 * sqrtA * alpha,
+                        -2 * ((a - 1) + (a + 1) * cosOmega),
+                        (a + 1) + (a - 1) * cosOmega - 2 * sqrtA * alpha,
+                    )
+                }
+                BiquadType.HIGH_SHELF -> {
+                    val sqrtA = sqrt(a)
+                    doubleArrayOf(
+                        a * ((a + 1) + (a - 1) * cosOmega + 2 * sqrtA * alpha),
+                        -2 * a * ((a - 1) + (a + 1) * cosOmega),
+                        a * ((a + 1) + (a - 1) * cosOmega - 2 * sqrtA * alpha),
+                        (a + 1) - (a - 1) * cosOmega + 2 * sqrtA * alpha,
+                        2 * ((a - 1) - (a + 1) * cosOmega),
+                        (a + 1) - (a - 1) * cosOmega - 2 * sqrtA * alpha,
+                    )
+                }
             }
-            BiquadType.HIGH_SHELF -> {
-                val sqrtA = sqrt(a)
-                doubleArrayOf(
-                    a * ((a + 1) + (a - 1) * cosOmega + 2 * sqrtA * alpha),
-                    -2 * a * ((a - 1) + (a + 1) * cosOmega),
-                    a * ((a + 1) + (a - 1) * cosOmega - 2 * sqrtA * alpha),
-                    (a + 1) - (a - 1) * cosOmega + 2 * sqrtA * alpha,
-                    2 * ((a - 1) - (a + 1) * cosOmega),
-                    (a + 1) - (a - 1) * cosOmega - 2 * sqrtA * alpha,
-                )
-            }
-        }
         val a0 = coefficients[3]
         b0 = coefficients[0] / a0
         b1 = coefficients[1] / a0
@@ -804,8 +941,9 @@ class BiquadFilter(
         for (frame in 0 until pcm.frameCount) {
             for (channel in 0 until pcm.channels) {
                 val x = pcm[frame, channel].toDouble()
-                val y = b0 * x + b1 * xHistory[channel][0] + b2 * xHistory[channel][1] -
-                    a1 * yHistory[channel][0] - a2 * yHistory[channel][1]
+                val y =
+                    b0 * x + b1 * xHistory[channel][0] + b2 * xHistory[channel][1] -
+                        a1 * yHistory[channel][0] - a2 * yHistory[channel][1]
                 xHistory[channel][1] = xHistory[channel][0]
                 xHistory[channel][0] = x
                 yHistory[channel][1] = yHistory[channel][0]
@@ -817,7 +955,10 @@ class BiquadFilter(
     }
 
     /** Magnitude response at [frequencyHz] in dB, for UI curves and tests. */
-    fun magnitudeDb(sampleRate: Int, frequencyHz: Double): Double {
+    fun magnitudeDb(
+        sampleRate: Int,
+        frequencyHz: Double,
+    ): Double {
         val omega = 2 * PI * frequencyHz / sampleRate
         val cos1 = cos(omega)
         val sin1 = sin(omega)
@@ -853,13 +994,18 @@ object AudioCompressor {
      * time: the envelope is already closing when a peak arrives
      * instead of letting the first cycle through uncompressed.
      */
-    fun process(pcm: PcmBuffer, settings: Settings = Settings()): PcmBuffer {
+    fun process(
+        pcm: PcmBuffer,
+        settings: Settings = Settings(),
+    ): PcmBuffer {
         val attackCoeff = coefficient(settings.attackMs, pcm.sampleRate)
         val releaseCoeff = coefficient(settings.releaseMs, pcm.sampleRate)
         val makeup = AudioDsp.gainDbToLinear(settings.makeupGainDb)
         val out = FloatArray(pcm.samples.size)
-        val lookaheadFrames = (settings.attackMs * pcm.sampleRate / 1000.0).toInt()
-            .coerceIn(0, pcm.frameCount)
+        val lookaheadFrames =
+            (settings.attackMs * pcm.sampleRate / 1000.0)
+                .toInt()
+                .coerceIn(0, pcm.frameCount)
         // Detector runs on the undelayed signal; the gain it computes
         // for frame f is applied to frame f - lookahead, which is the
         // signal-delay half of lookahead compression.
@@ -885,7 +1031,10 @@ object AudioCompressor {
         return PcmBuffer(pcm.sampleRate, pcm.channels, out)
     }
 
-    fun gainReductionDb(levelDb: Double, settings: Settings): Double {
+    fun gainReductionDb(
+        levelDb: Double,
+        settings: Settings,
+    ): Double {
         val over = levelDb - settings.thresholdDb
         val slope = 1.0 - 1.0 / settings.ratio
         return when {
@@ -899,18 +1048,25 @@ object AudioCompressor {
         }
     }
 
-    private fun coefficient(timeMs: Double, sampleRate: Int): Double =
-        kotlin.math.exp(-1.0 / (timeMs / 1000.0 * sampleRate))
+    private fun coefficient(
+        timeMs: Double,
+        sampleRate: Int,
+    ): Double = kotlin.math.exp(-1.0 / (timeMs / 1000.0 * sampleRate))
 
     /** Brick-wall limiter: compressor with infinite ratio + ceiling. */
-    fun limit(pcm: PcmBuffer, ceilingDb: Double = -1.0): PcmBuffer {
-        val compressed = process(
-            pcm,
-            Settings(thresholdDb = ceilingDb, ratio = 20.0, attackMs = 1.0, releaseMs = 50.0, kneeDb = 0.0),
-        )
+    fun limit(
+        pcm: PcmBuffer,
+        ceilingDb: Double = -1.0,
+    ): PcmBuffer {
+        val compressed =
+            process(
+                pcm,
+                Settings(thresholdDb = ceilingDb, ratio = 20.0, attackMs = 1.0, releaseMs = 50.0, kneeDb = 0.0),
+            )
         val ceiling = AudioDsp.gainDbToLinear(ceilingDb).toFloat()
         return PcmBuffer(
-            compressed.sampleRate, compressed.channels,
+            compressed.sampleRate,
+            compressed.channels,
             FloatArray(compressed.samples.size) { compressed.samples[it].coerceIn(-ceiling, ceiling) },
         )
     }

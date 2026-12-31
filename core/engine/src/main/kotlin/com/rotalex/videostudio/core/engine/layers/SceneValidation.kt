@@ -20,13 +20,30 @@ object SceneValidator {
         budget: ComplexityBudget? = ComplexityBudget.reel(),
     ): List<Diagnostic> {
         val diagnostics = mutableListOf<Diagnostic>()
-        fun error(code: String, layerId: LayerId?, message: String, fix: String = "") {
+
+        fun error(
+            code: String,
+            layerId: LayerId?,
+            message: String,
+            fix: String = "",
+        ) {
             diagnostics.add(Diagnostic(code, Severity.Error, layerId, message, fix))
         }
-        fun warn(code: String, layerId: LayerId?, message: String, fix: String = "") {
+
+        fun warn(
+            code: String,
+            layerId: LayerId?,
+            message: String,
+            fix: String = "",
+        ) {
             diagnostics.add(Diagnostic(code, Severity.Warning, layerId, message, fix))
         }
-        fun info(code: String, layerId: LayerId?, message: String) {
+
+        fun info(
+            code: String,
+            layerId: LayerId?,
+            message: String,
+        ) {
             diagnostics.add(Diagnostic(code, Severity.Info, layerId, message))
         }
 
@@ -35,7 +52,8 @@ object SceneValidator {
         }
         if (scene.width % 2 != 0 || scene.height % 2 != 0) {
             warn(
-                "canvas-odd-size", null,
+                "canvas-odd-size",
+                null,
                 "canvas ${scene.width}x${scene.height} has odd dimensions; encoders prefer even",
                 "round canvas size to even numbers",
             )
@@ -59,7 +77,8 @@ object SceneValidator {
             }
             if (layer.timing.startFrame >= scene.durationFrames) {
                 warn(
-                    "timing-never-visible", layer.id,
+                    "timing-never-visible",
+                    layer.id,
                     "'${layer.name}' starts at ${layer.timing.startFrame}, scene ends at ${scene.durationFrames}",
                     "move the layer earlier or extend the scene",
                 )
@@ -68,7 +87,8 @@ object SceneValidator {
                 layer.timing.endFrame > scene.durationFrames
             ) {
                 info(
-                    "timing-past-end", layer.id,
+                    "timing-past-end",
+                    layer.id,
                     "'${layer.name}' ends past the scene duration (clamped at render)",
                 )
             }
@@ -85,7 +105,8 @@ object SceneValidator {
                     }
                     if (layer.propNum("fontSize", 32.0) < 12.0) {
                         warn(
-                            "text-tiny", layer.id,
+                            "text-tiny",
+                            layer.id,
                             "'${layer.name}' fontSize ${layer.propNum("fontSize", 32.0)} may be unreadable on a phone",
                         )
                     }
@@ -129,7 +150,8 @@ object SceneValidator {
             val matte = layer.matte
             if (matte != null && matte.sourceLayerId !in idSet) {
                 error(
-                    "matte-source-missing", layer.id,
+                    "matte-source-missing",
+                    layer.id,
                     "'${layer.name}' matte source '${matte.sourceLayerId}' does not exist",
                 )
             }
@@ -148,7 +170,8 @@ object SceneValidator {
                 validateEffect(effect, layer)?.let { diagnostics.add(it) }
             }
             val bounds = SceneComposer.localBounds(layer)
-            if (layer.kind.rendersPixels && bounds.isEmpty() &&
+            if (layer.kind.rendersPixels &&
+                bounds.isEmpty() &&
                 layer.kind != LayerKind.Adjustment
             ) {
                 warn("layer-empty-bounds", layer.id, "'${layer.name}' (${layer.kind}) has empty bounds")
@@ -171,23 +194,31 @@ object SceneValidator {
         return diagnostics
     }
 
-    private fun validateEffect(effect: EffectInstance, layer: Layer): Diagnostic? {
-        val ranges: Map<String, Pair<Double, Double>> = when (effect.kind) {
-            EffectKind.Blur, EffectKind.Glow -> mapOf("radius" to (0.0 to 200.0))
-            EffectKind.Saturation -> mapOf("amount" to (0.0 to 4.0))
-            EffectKind.DropShadow -> mapOf(
-                "blur" to (0.0 to 200.0), "alpha" to (0.0 to 1.0),
-            )
-            EffectKind.Posterize -> mapOf("levels" to (2.0 to 64.0))
-            EffectKind.Noise -> mapOf("amount" to (0.0 to 1.0))
-            EffectKind.Vignette -> mapOf("strength" to (0.0 to 1.0))
-            else -> emptyMap()
-        }
+    private fun validateEffect(
+        effect: EffectInstance,
+        layer: Layer,
+    ): Diagnostic? {
+        val ranges: Map<String, Pair<Double, Double>> =
+            when (effect.kind) {
+                EffectKind.Blur, EffectKind.Glow -> mapOf("radius" to (0.0 to 200.0))
+                EffectKind.Saturation -> mapOf("amount" to (0.0 to 4.0))
+                EffectKind.DropShadow ->
+                    mapOf(
+                        "blur" to (0.0 to 200.0),
+                        "alpha" to (0.0 to 1.0),
+                    )
+                EffectKind.Posterize -> mapOf("levels" to (2.0 to 64.0))
+                EffectKind.Noise -> mapOf("amount" to (0.0 to 1.0))
+                EffectKind.Vignette -> mapOf("strength" to (0.0 to 1.0))
+                else -> emptyMap()
+            }
         for ((param, range) in ranges) {
             val value = effect.params[param] ?: continue
             if (value !in range.first..range.second) {
                 return Diagnostic(
-                    "effect-param-range", Severity.Warning, layer.id,
+                    "effect-param-range",
+                    Severity.Warning,
+                    layer.id,
                     "effect ${effect.kind} on '${layer.name}': $param=$value outside ${range.first}..${range.second}",
                 )
             }
@@ -196,14 +227,17 @@ object SceneValidator {
     }
 
     /** True when validation has no errors. */
-    fun isValid(scene: Scene, budget: ComplexityBudget? = ComplexityBudget.reel()): Boolean =
-        validate(scene, budget).none { it.severity == Severity.Error }
+    fun isValid(
+        scene: Scene,
+        budget: ComplexityBudget? = ComplexityBudget.reel(),
+    ): Boolean = validate(scene, budget).none { it.severity == Severity.Error }
 
     /** Counts by severity. */
-    fun summarize(diagnostics: List<Diagnostic>): Map<Severity, Int> =
-        diagnostics.groupingBy { it.severity }.eachCount()
+    fun summarize(diagnostics: List<Diagnostic>): Map<Severity, Int> = diagnostics.groupingBy { it.severity }.eachCount()
 
     /** Diagnostics for one layer. */
-    fun forLayer(diagnostics: List<Diagnostic>, id: LayerId): List<Diagnostic> =
-        diagnostics.filter { it.layerId == id }
+    fun forLayer(
+        diagnostics: List<Diagnostic>,
+        id: LayerId,
+    ): List<Diagnostic> = diagnostics.filter { it.layerId == id }
 }

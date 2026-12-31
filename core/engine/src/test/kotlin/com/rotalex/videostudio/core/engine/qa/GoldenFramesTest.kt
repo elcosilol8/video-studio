@@ -8,8 +8,10 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class GoldenFramesTest {
-    private fun gradient(w: Int = 64, h: Int = 64): ArgbFrame =
-        ArgbFrame.of(w, h) { x, y -> ArgbFrame.packArgb(255, x * 255 / w, y * 255 / h, 128) }
+    private fun gradient(
+        w: Int = 64,
+        h: Int = 64,
+    ): ArgbFrame = ArgbFrame.of(w, h) { x, y -> ArgbFrame.packArgb(255, x * 255 / w, y * 255 / h, 128) }
 
     @Test
     fun identicalFramesMatchExactly() {
@@ -25,9 +27,10 @@ class GoldenFramesTest {
     @Test
     fun singlePixelChangeIsLocalised() {
         val base = gradient()
-        val changed = ArgbFrame.of(64, 64) { x, y ->
-            if (x == 10 && y == 20) ArgbFrame.packArgb(255, 255, 255, 255) else base[x, y]
-        }
+        val changed =
+            ArgbFrame.of(64, 64) { x, y ->
+                if (x == 10 && y == 20) ArgbFrame.packArgb(255, 255, 255, 255) else base[x, y]
+            }
         val diff = GoldenCompare.compare(base, changed)
         assertEquals(QaVerdict.FAIL, diff.verdict)
         assertEquals(1L, diff.exactMismatchPixels)
@@ -58,9 +61,10 @@ class GoldenFramesTest {
     @Test
     fun ignoreRegionsExcludeVolatileArea() {
         val base = ArgbFrame.solid(64, 64, ArgbFrame.packArgb(255, 0, 0, 0))
-        val changed = ArgbFrame.of(64, 64) { x, y ->
-            if (x < 8 && y < 8) ArgbFrame.packArgb(255, 255, 255, 255) else base[x, y]
-        }
+        val changed =
+            ArgbFrame.of(64, 64) { x, y ->
+                if (x < 8 && y < 8) ArgbFrame.packArgb(255, 255, 255, 255) else base[x, y]
+            }
         val tolerance = GoldenTolerance(ignoreRegions = listOf(PixelRect(0, 0, 8, 8)))
         assertEquals(QaVerdict.PASS, GoldenCompare.compare(base, changed, tolerance).verdict)
         assertEquals(QaVerdict.FAIL, GoldenCompare.compare(base, changed).verdict)
@@ -69,12 +73,16 @@ class GoldenFramesTest {
     @Test
     fun ssimDropsWithStructuralChange() {
         val base = gradient()
-        val inverted = ArgbFrame.of(64, 64) { x, y ->
-            val p = base[x, y]
-            ArgbFrame.packArgb(
-                255, 255 - ArgbFrame.redOf(p), 255 - ArgbFrame.greenOf(p), 255 - ArgbFrame.blueOf(p),
-            )
-        }
+        val inverted =
+            ArgbFrame.of(64, 64) { x, y ->
+                val p = base[x, y]
+                ArgbFrame.packArgb(
+                    255,
+                    255 - ArgbFrame.redOf(p),
+                    255 - ArgbFrame.greenOf(p),
+                    255 - ArgbFrame.blueOf(p),
+                )
+            }
         val ssim = GoldenCompare.ssim(base, inverted)
         assertTrue(ssim < 0.5, "inverted SSIM should be low, was $ssim")
         assertEquals(1.0, GoldenCompare.ssim(base, base), 1e-9)
@@ -83,9 +91,10 @@ class GoldenFramesTest {
     @Test
     fun tileMismatchLocalisesToQuadrant() {
         val base = ArgbFrame.solid(64, 64, ArgbFrame.packArgb(255, 10, 10, 10))
-        val changed = ArgbFrame.of(64, 64) { x, y ->
-            if (x >= 32 && y >= 32) ArgbFrame.packArgb(255, 200, 200, 200) else base[x, y]
-        }
+        val changed =
+            ArgbFrame.of(64, 64) { x, y ->
+                if (x >= 32 && y >= 32) ArgbFrame.packArgb(255, 200, 200, 200) else base[x, y]
+            }
         val tiles = GoldenCompare.tileMismatch(base, changed, cols = 2, rows = 2)
         val hot = tiles.single { it.mismatchFraction > 0.9 }
         assertEquals(1, hot.col)
@@ -96,25 +105,31 @@ class GoldenFramesTest {
     @Test
     fun perceptualHashNearDuplicates() {
         val base = gradient()
-        val noisy = ArgbFrame.of(64, 64) { x, y ->
-            val p = base[x, y]
-            ArgbFrame.packArgb(
-                255,
-                (ArgbFrame.redOf(p) + 2).coerceAtMost(255),
-                ArgbFrame.greenOf(p),
-                ArgbFrame.blueOf(p),
+        val noisy =
+            ArgbFrame.of(64, 64) { x, y ->
+                val p = base[x, y]
+                ArgbFrame.packArgb(
+                    255,
+                    (ArgbFrame.redOf(p) + 2).coerceAtMost(255),
+                    ArgbFrame.greenOf(p),
+                    ArgbFrame.blueOf(p),
+                )
+            }
+        val inverted =
+            ArgbFrame.of(64, 64) { x, y ->
+                val p = base[x, y]
+                ArgbFrame.packArgb(255, 255 - ArgbFrame.redOf(p), 255 - ArgbFrame.greenOf(p), 128)
+            }
+        val nearDistance =
+            PerceptualHash.hammingDistance(
+                PerceptualHash.dHash(base),
+                PerceptualHash.dHash(noisy),
             )
-        }
-        val inverted = ArgbFrame.of(64, 64) { x, y ->
-            val p = base[x, y]
-            ArgbFrame.packArgb(255, 255 - ArgbFrame.redOf(p), 255 - ArgbFrame.greenOf(p), 128)
-        }
-        val nearDistance = PerceptualHash.hammingDistance(
-            PerceptualHash.dHash(base), PerceptualHash.dHash(noisy),
-        )
-        val farDistance = PerceptualHash.hammingDistance(
-            PerceptualHash.dHash(base), PerceptualHash.dHash(inverted),
-        )
+        val farDistance =
+            PerceptualHash.hammingDistance(
+                PerceptualHash.dHash(base),
+                PerceptualHash.dHash(inverted),
+            )
         assertTrue(nearDistance <= 4, "near duplicate distance $nearDistance")
         assertTrue(farDistance > nearDistance + 8, "far distance $farDistance")
         assertEquals(1.0, PerceptualHash.similarity(123L, 123L), 1e-9)

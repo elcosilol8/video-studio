@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class WasmAdapterTest {
-
     @Test
     fun `leb128 round trips`() {
         for (value in listOf(0L, 1L, 63L, 64L, 127L, 128L, 300L, 16384L, 1_000_000L, Long.MAX_VALUE)) {
@@ -25,10 +24,12 @@ class WasmAdapterTest {
     private fun addModule(): ByteArray {
         val builder = WasmModuleBuilder()
         val type = builder.type(listOf(WasmValueType.I32, WasmValueType.I32), listOf(WasmValueType.I32))
-        val add = builder.function(
-            type, emptyList(),
-            WasmAsm.concat(WasmAsm.localGet(0), WasmAsm.localGet(1), WasmAsm.I32_ADD, WasmAsm.END),
-        )
+        val add =
+            builder.function(
+                type,
+                emptyList(),
+                WasmAsm.concat(WasmAsm.localGet(0), WasmAsm.localGet(1), WasmAsm.I32_ADD, WasmAsm.END),
+            )
         builder.exportFunction("add", add)
         return builder.build()
     }
@@ -58,30 +59,45 @@ class WasmAdapterTest {
         val type = builder.type(listOf(WasmValueType.I32), listOf(WasmValueType.I32))
         // locals: 1=a 2=b 3=i 4=tmp ; a=0 b=1 i=0
         // block { loop { br_if block (i>=n) tmp=a+b; a=b; b=tmp; i++; br loop } } return a
-        val code = WasmAsm.concat(
-            WasmAsm.i32Const(0), WasmAsm.localSet(1),
-            WasmAsm.i32Const(1), WasmAsm.localSet(2),
-            WasmAsm.i32Const(0), WasmAsm.localSet(3),
-            WasmAsm.block(),
-            WasmAsm.loop(),
-            WasmAsm.localGet(3), WasmAsm.localGet(0), WasmAsm.I32_GE_S, WasmAsm.brIf(1),
-            WasmAsm.localGet(1), WasmAsm.localGet(2), WasmAsm.I32_ADD, WasmAsm.localSet(4),
-            WasmAsm.localGet(2), WasmAsm.localSet(1),
-            WasmAsm.localGet(4), WasmAsm.localSet(2),
-            WasmAsm.localGet(3), WasmAsm.i32Const(1), WasmAsm.I32_ADD, WasmAsm.localSet(3),
-            WasmAsm.br(0),
-            WasmAsm.END, // loop
-            WasmAsm.END, // block
-            WasmAsm.localGet(1),
-            WasmAsm.END,
-        )
+        val code =
+            WasmAsm.concat(
+                WasmAsm.i32Const(0),
+                WasmAsm.localSet(1),
+                WasmAsm.i32Const(1),
+                WasmAsm.localSet(2),
+                WasmAsm.i32Const(0),
+                WasmAsm.localSet(3),
+                WasmAsm.block(),
+                WasmAsm.loop(),
+                WasmAsm.localGet(3),
+                WasmAsm.localGet(0),
+                WasmAsm.I32_GE_S,
+                WasmAsm.brIf(1),
+                WasmAsm.localGet(1),
+                WasmAsm.localGet(2),
+                WasmAsm.I32_ADD,
+                WasmAsm.localSet(4),
+                WasmAsm.localGet(2),
+                WasmAsm.localSet(1),
+                WasmAsm.localGet(4),
+                WasmAsm.localSet(2),
+                WasmAsm.localGet(3),
+                WasmAsm.i32Const(1),
+                WasmAsm.I32_ADD,
+                WasmAsm.localSet(3),
+                WasmAsm.br(0),
+                WasmAsm.END, // loop
+                WasmAsm.END, // block
+                WasmAsm.localGet(1),
+                WasmAsm.END,
+            )
         val fib = builder.function(type, List(4) { WasmValueType.I32 }, code)
         builder.exportFunction("fib", fib)
         val runtime = FakeWasmRuntime()
         val module = (runtime.compile(builder.build()) as LibResult.Ok).value
         val instance = (runtime.instantiate(module, WasmHostRegistry()) as LibResult.Ok).value
-        fun fibOf(n: Int): Int =
-            ((instance.call("fib", listOf(WasmValue.I32(n))) as LibResult.Ok).value[0] as WasmValue.I32).value
+
+        fun fibOf(n: Int): Int = ((instance.call("fib", listOf(WasmValue.I32(n))) as LibResult.Ok).value[0] as WasmValue.I32).value
         assertEquals(0, fibOf(0))
         assertEquals(1, fibOf(1))
         assertEquals(55, fibOf(10))
@@ -93,18 +109,22 @@ class WasmAdapterTest {
         val builder = WasmModuleBuilder()
         val type = builder.type(listOf(WasmValueType.I32), listOf(WasmValueType.I32))
         // fact(n) = if n==0 then 1 else n * fact(n-1); function index 0
-        val code = WasmAsm.concat(
-            WasmAsm.localGet(0), WasmAsm.I32_EQZ,
-            WasmAsm.ifBlock(0x7F), // result i32
-            WasmAsm.i32Const(1),
-            WasmAsm.ELSE,
-            WasmAsm.localGet(0),
-            WasmAsm.localGet(0), WasmAsm.i32Const(1), WasmAsm.I32_SUB,
-            WasmAsm.call(0),
-            WasmAsm.I32_MUL,
-            WasmAsm.END,
-            WasmAsm.END,
-        )
+        val code =
+            WasmAsm.concat(
+                WasmAsm.localGet(0),
+                WasmAsm.I32_EQZ,
+                WasmAsm.ifBlock(0x7F), // result i32
+                WasmAsm.i32Const(1),
+                WasmAsm.ELSE,
+                WasmAsm.localGet(0),
+                WasmAsm.localGet(0),
+                WasmAsm.i32Const(1),
+                WasmAsm.I32_SUB,
+                WasmAsm.call(0),
+                WasmAsm.I32_MUL,
+                WasmAsm.END,
+                WasmAsm.END,
+            )
         val fact = builder.function(type, emptyList(), code)
         builder.exportFunction("fact", fact)
         val runtime = FakeWasmRuntime()
@@ -120,13 +140,18 @@ class WasmAdapterTest {
         val hostType = builder.type(listOf(WasmValueType.I32), listOf(WasmValueType.I32))
         val imported = builder.importFunction("host", "double_it", hostType)
         val mainType = builder.type(listOf(WasmValueType.I32), listOf(WasmValueType.I32))
-        val main = builder.function(
-            mainType, emptyList(),
-            WasmAsm.concat(
-                WasmAsm.localGet(0), WasmAsm.call(imported),
-                WasmAsm.i32Const(1), WasmAsm.I32_ADD, WasmAsm.END,
-            ),
-        )
+        val main =
+            builder.function(
+                mainType,
+                emptyList(),
+                WasmAsm.concat(
+                    WasmAsm.localGet(0),
+                    WasmAsm.call(imported),
+                    WasmAsm.i32Const(1),
+                    WasmAsm.I32_ADD,
+                    WasmAsm.END,
+                ),
+            )
         builder.exportFunction("main", main)
         val bytes = builder.build()
         val runtime = FakeWasmRuntime()
@@ -134,16 +159,24 @@ class WasmAdapterTest {
 
         assertTrue(runtime.instantiate(module, WasmHostRegistry()) is LibResult.Err)
 
-        val host = WasmHostRegistry().register(
-            "host", "double_it", listOf(WasmValueType.I32), listOf(WasmValueType.I32),
-        ) { args -> listOf(WasmValue.I32((args[0] as WasmValue.I32).value * 2)) }
+        val host =
+            WasmHostRegistry().register(
+                "host",
+                "double_it",
+                listOf(WasmValueType.I32),
+                listOf(WasmValueType.I32),
+            ) { args -> listOf(WasmValue.I32((args[0] as WasmValue.I32).value * 2)) }
         val instance = (runtime.instantiate(module, host) as LibResult.Ok).value
         val result = instance.call("main", listOf(WasmValue.I32(20))) as LibResult.Ok
         assertEquals(41, (result.value[0] as WasmValue.I32).value)
 
-        val wrongSignature = WasmHostRegistry().register(
-            "host", "double_it", listOf(WasmValueType.I64), listOf(WasmValueType.I64),
-        ) { args -> args }
+        val wrongSignature =
+            WasmHostRegistry().register(
+                "host",
+                "double_it",
+                listOf(WasmValueType.I64),
+                listOf(WasmValueType.I64),
+            ) { args -> args }
         assertTrue(runtime.instantiate(module, wrongSignature) is LibResult.Err)
     }
 
@@ -153,19 +186,24 @@ class WasmAdapterTest {
         builder.memory(1, 2)
         val storeType = builder.type(listOf(WasmValueType.I32, WasmValueType.I32), emptyList())
         // store(addr, value): i32.store offset=0 align=2
-        val store = builder.function(
-            storeType, emptyList(),
-            WasmAsm.concat(
-                WasmAsm.localGet(0), WasmAsm.localGet(1),
-                byteArrayOf(0x36, 0x02, 0x00),
-                WasmAsm.END,
-            ),
-        )
+        val store =
+            builder.function(
+                storeType,
+                emptyList(),
+                WasmAsm.concat(
+                    WasmAsm.localGet(0),
+                    WasmAsm.localGet(1),
+                    byteArrayOf(0x36, 0x02, 0x00),
+                    WasmAsm.END,
+                ),
+            )
         val loadType = builder.type(listOf(WasmValueType.I32), listOf(WasmValueType.I32))
-        val load = builder.function(
-            loadType, emptyList(),
-            WasmAsm.concat(WasmAsm.localGet(0), byteArrayOf(0x28, 0x02, 0x00), WasmAsm.END),
-        )
+        val load =
+            builder.function(
+                loadType,
+                emptyList(),
+                WasmAsm.concat(WasmAsm.localGet(0), byteArrayOf(0x28, 0x02, 0x00), WasmAsm.END),
+            )
         builder.exportFunction("store", store)
         builder.exportFunction("load", load)
         builder.exportMemory()
@@ -186,16 +224,20 @@ class WasmAdapterTest {
     fun `traps for div zero unreachable and fuel`() {
         val builder = WasmModuleBuilder()
         val type = builder.type(listOf(WasmValueType.I32, WasmValueType.I32), listOf(WasmValueType.I32))
-        val div = builder.function(
-            type, emptyList(),
-            WasmAsm.concat(WasmAsm.localGet(0), WasmAsm.localGet(1), byteArrayOf(0x6D), WasmAsm.END),
-        )
+        val div =
+            builder.function(
+                type,
+                emptyList(),
+                WasmAsm.concat(WasmAsm.localGet(0), WasmAsm.localGet(1), byteArrayOf(0x6D), WasmAsm.END),
+            )
         builder.exportFunction("div", div)
         val loopType = builder.type(emptyList(), emptyList())
-        val spin = builder.function(
-            loopType, emptyList(),
-            WasmAsm.concat(WasmAsm.loop(), WasmAsm.br(0), WasmAsm.END, WasmAsm.END),
-        )
+        val spin =
+            builder.function(
+                loopType,
+                emptyList(),
+                WasmAsm.concat(WasmAsm.loop(), WasmAsm.br(0), WasmAsm.END, WasmAsm.END),
+            )
         builder.exportFunction("spin", spin)
         val runtime = FakeWasmRuntime()
         val module = (runtime.compile(builder.build()) as LibResult.Ok).value
@@ -213,10 +255,12 @@ class WasmAdapterTest {
     fun `float arithmetic and conversions`() {
         val builder = WasmModuleBuilder()
         val type = builder.type(listOf(WasmValueType.F64, WasmValueType.F64), listOf(WasmValueType.F64))
-        val add = builder.function(
-            type, emptyList(),
-            WasmAsm.concat(WasmAsm.localGet(0), WasmAsm.localGet(1), byteArrayOf(0xA0.toByte()), WasmAsm.END),
-        )
+        val add =
+            builder.function(
+                type,
+                emptyList(),
+                WasmAsm.concat(WasmAsm.localGet(0), WasmAsm.localGet(1), byteArrayOf(0xA0.toByte()), WasmAsm.END),
+            )
         builder.exportFunction("fadd", add)
         val runtime = FakeWasmRuntime()
         val module = (runtime.compile(builder.build()) as LibResult.Ok).value

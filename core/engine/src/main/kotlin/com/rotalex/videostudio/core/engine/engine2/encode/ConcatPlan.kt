@@ -37,14 +37,18 @@ data class ConcatPlan(
     val totalEstimatedBytes: Long,
     val reasons: List<String>,
 ) {
-    fun render(): String = buildString {
-        appendLine("concat strategy=$strategy segments=${segments.size} frames=$totalFrames bytes~$totalEstimatedBytes")
-        reasons.forEach { appendLine("  $it") }
-    }
+    fun render(): String =
+        buildString {
+            appendLine("concat strategy=$strategy segments=${segments.size} frames=$totalFrames bytes~$totalEstimatedBytes")
+            reasons.forEach { appendLine("  $it") }
+        }
 }
 
 object ConcatPlanner {
-    fun plan(outputs: List<SegmentOutput>, total: FrameRange): Outcome<ConcatPlan> {
+    fun plan(
+        outputs: List<SegmentOutput>,
+        total: FrameRange,
+    ): Outcome<ConcatPlan> {
         if (outputs.isEmpty()) {
             return Outcome.err(StateConflict("concat", "segments present", "none"))
         }
@@ -53,14 +57,20 @@ object ConcatPlanner {
         var strategy = ConcatStrategy.STREAM_COPY
 
         // Coverage and contiguity.
-        if (sorted.first().segment.range.start != total.start) {
+        if (sorted
+                .first()
+                .segment.range.start != total.start
+        ) {
             return Outcome.err(
-                StateConflict("concat", "starts at ${total.start}", "starts at ${sorted.first().segment.range.start}")
+                StateConflict("concat", "starts at ${total.start}", "starts at ${sorted.first().segment.range.start}"),
             )
         }
-        if (sorted.last().segment.range.endExclusive != total.endExclusive) {
+        if (sorted
+                .last()
+                .segment.range.endExclusive != total.endExclusive
+        ) {
             return Outcome.err(
-                StateConflict("concat", "ends at ${total.endExclusive}", "ends at ${sorted.last().segment.range.endExclusive}")
+                StateConflict("concat", "ends at ${total.endExclusive}", "ends at ${sorted.last().segment.range.endExclusive}"),
             )
         }
         for (i in 1 until sorted.size) {
@@ -74,9 +84,10 @@ object ConcatPlanner {
         if (mismatched.isNotEmpty()) {
             return Outcome.err(
                 StateConflict(
-                    "concat", "exact frame counts",
+                    "concat",
+                    "exact frame counts",
                     "segments ${mismatched.map { it.segment.index }} have wrong frame counts",
-                )
+                ),
             )
         }
         val digests = sorted.map { it.codecParametersDigest }.distinct()
@@ -104,7 +115,7 @@ object ConcatPlanner {
                 totalFrames = sorted.sumOf { it.actualFrames },
                 totalEstimatedBytes = sorted.sumOf { it.actualBytes },
                 reasons = reasons,
-            )
+            ),
         )
     }
 }
@@ -145,11 +156,12 @@ data class VerificationResult(
     val problems: List<String>,
     val warnings: List<String>,
 ) {
-    fun render(): String = buildString {
-        appendLine("output verification ok=$ok")
-        problems.forEach { appendLine("  FAIL $it") }
-        warnings.forEach { appendLine("  warn $it") }
-    }
+    fun render(): String =
+        buildString {
+            appendLine("output verification ok=$ok")
+            problems.forEach { appendLine("  FAIL $it") }
+            warnings.forEach { appendLine("  warn $it") }
+        }
 }
 
 object OutputVerifier {
@@ -158,7 +170,10 @@ object OutputVerifier {
      * tolerance, exact dimensions, loudness at target (the factory
      * standard is -14 LUFS), true peak below ceiling.
      */
-    fun verify(expectation: OutputExpectation, probe: OutputProbe): VerificationResult {
+    fun verify(
+        expectation: OutputExpectation,
+        probe: OutputProbe,
+    ): VerificationResult {
         val problems = mutableListOf<String>()
         val warnings = mutableListOf<String>()
         if (probe.frames != expectation.totalFrames) {
@@ -197,16 +212,20 @@ object OutputVerifier {
     }
 
     /** Factory expectation for a vertical reel. */
-    fun reelExpectation(frames: Long, durationMillis: Long): OutputExpectation = OutputExpectation(
-        totalFrames = frames,
-        durationMillis = durationMillis,
-        durationToleranceMillis = 100,
-        width = 1080,
-        height = 1920,
-        targetLufs = -14.0,
-        lufsTolerance = 1.0,
-        maxTruePeakDbtp = -1.0,
-        hasAudio = true,
-        hasVideo = true,
-    )
+    fun reelExpectation(
+        frames: Long,
+        durationMillis: Long,
+    ): OutputExpectation =
+        OutputExpectation(
+            totalFrames = frames,
+            durationMillis = durationMillis,
+            durationToleranceMillis = 100,
+            width = 1080,
+            height = 1920,
+            targetLufs = -14.0,
+            lufsTolerance = 1.0,
+            maxTruePeakDbtp = -1.0,
+            hasAudio = true,
+            hasVideo = true,
+        )
 }

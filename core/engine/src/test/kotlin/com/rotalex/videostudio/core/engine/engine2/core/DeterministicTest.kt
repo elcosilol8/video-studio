@@ -9,7 +9,6 @@ import org.junit.jupiter.api.Test
 import kotlin.math.abs
 
 class DeterministicTest {
-
     @Test
     fun rngIsDeterministicPerSeed() {
         val a = SeededRng(42)
@@ -64,12 +63,13 @@ class DeterministicTest {
 
     @Test
     fun canonicalRoundTrip() {
-        val text = CanonicalWriter()
-            .field("name", "hola;mundo=con:simbolos")
-            .field("n", 42)
-            .field("flag", true)
-            .list("item", listOf("a", "b"))
-            .build()
+        val text =
+            CanonicalWriter()
+                .field("name", "hola;mundo=con:simbolos")
+                .field("n", 42)
+                .field("flag", true)
+                .list("item", listOf("a", "b"))
+                .build()
         val parsed = CanonicalReader.parse(text)!!
         assertEquals("hola;mundo=con:simbolos", parsed.fields["name"])
         assertEquals("42", parsed.fields["n"])
@@ -149,9 +149,10 @@ class DeterministicTest {
         val (left, right) = a.splitAt(20)
         assertEquals(FrameRange(10, 20), left)
         assertEquals(FrameRange(20, 30), right)
-        val coalesced = FrameRange.coalesce(
-            listOf(FrameRange(30, 40), FrameRange(0, 10), FrameRange(10, 30), FrameRange(100, 110))
-        )
+        val coalesced =
+            FrameRange.coalesce(
+                listOf(FrameRange(30, 40), FrameRange(0, 10), FrameRange(10, 30), FrameRange(100, 110)),
+            )
         assertEquals(listOf(FrameRange(0, 40), FrameRange(100, 110)), coalesced)
         assertEquals(50L, FrameRange.totalLength(coalesced))
     }
@@ -189,7 +190,6 @@ class DeterministicTest {
 }
 
 class ColorGeometryTextTest {
-
     @Test
     fun srgbLinearRoundTrip() {
         val color = Rgba(0.25, 0.5, 0.75)

@@ -18,39 +18,73 @@ sealed interface JsonValue {
     fun canonical(): String = JsonWriter.write(this, canonical = true)
 
     data object Null : JsonValue
-    data class Bool(val value: Boolean) : JsonValue
-    data class Num(val value: Double, val lexeme: String = Value.fmt(value)) : JsonValue {
-        val isIntegral: Boolean get() = value.isFinite() && value == kotlin.math.floor(value) &&
-            value >= Int.MIN_VALUE.toDouble() && value <= Int.MAX_VALUE.toDouble()
+
+    data class Bool(
+        val value: Boolean,
+    ) : JsonValue
+
+    data class Num(
+        val value: Double,
+        val lexeme: String = Value.fmt(value),
+    ) : JsonValue {
+        val isIntegral: Boolean get() =
+            value.isFinite() &&
+                value == kotlin.math.floor(value) &&
+                value >= Int.MIN_VALUE.toDouble() &&
+                value <= Int.MAX_VALUE.toDouble()
+
         fun asInt(): Int? = if (isIntegral) value.toInt() else null
-        fun asLong(): Long? =
-            if (value.isFinite() && value == kotlin.math.floor(value)) value.toLong() else null
+
+        fun asLong(): Long? = if (value.isFinite() && value == kotlin.math.floor(value)) value.toLong() else null
     }
-    data class Str(val value: String) : JsonValue
-    data class Arr(val items: List<JsonValue>) : JsonValue
-    data class Obj(val fields: Map<String, JsonValue>) : JsonValue {
+
+    data class Str(
+        val value: String,
+    ) : JsonValue
+
+    data class Arr(
+        val items: List<JsonValue>,
+    ) : JsonValue
+
+    data class Obj(
+        val fields: Map<String, JsonValue>,
+    ) : JsonValue {
         operator fun get(key: String): JsonValue? = fields[key]
+
         fun has(key: String): Boolean = key in fields
+
         fun keys(): Set<String> = fields.keys
     }
 
     companion object {
         fun obj(vararg pairs: Pair<String, JsonValue>): Obj = Obj(linkedMapOf(*pairs))
+
         fun arr(items: Iterable<JsonValue>): Arr = Arr(items.toList())
+
         fun str(s: String): Str = Str(s)
+
         fun num(x: Double): Num = Num(x)
+
         fun num(x: Int): Num = Num(x.toDouble(), x.toString())
+
         fun bool(b: Boolean): Bool = Bool(b)
     }
 }
 
-class JsonParseException(message: String, val position: Int, val line: Int, val column: Int) :
-    IllegalArgumentException("$message (línea $line, columna $column)")
+class JsonParseException(
+    message: String,
+    val position: Int,
+    val line: Int,
+    val column: Int,
+) : IllegalArgumentException("$message (línea $line, columna $column)")
 
 object JsonParser {
     const val DEFAULT_MAX_DEPTH = 256
 
-    fun parse(text: String, maxDepth: Int = DEFAULT_MAX_DEPTH): JsonValue {
+    fun parse(
+        text: String,
+        maxDepth: Int = DEFAULT_MAX_DEPTH,
+    ): JsonValue {
         val p = Parser(text, maxDepth)
         p.skipWs()
         val v = p.parseValue(0)
@@ -60,26 +94,42 @@ object JsonParser {
     }
 
     /** Parsea sin lanzar: devuelve valor o diagnóstico listo para el bag. */
-    fun parseOrDiagnostic(text: String, bag: DiagnosticBag): JsonValue? = try {
-        parse(text)
-    } catch (e: JsonParseException) {
-        bag.error(
-            DiagnosticCode.JSON_PARSE, e.message ?: "JSON inválido",
-            position = e.position,
-        )
-        null
-    }
+    fun parseOrDiagnostic(
+        text: String,
+        bag: DiagnosticBag,
+    ): JsonValue? =
+        try {
+            parse(text)
+        } catch (e: JsonParseException) {
+            bag.error(
+                DiagnosticCode.JSON_PARSE,
+                e.message ?: "JSON inválido",
+                position = e.position,
+            )
+            null
+        }
 
-    private class Parser(private val src: String, private val maxDepth: Int) {
+    private class Parser(
+        private val src: String,
+        private val maxDepth: Int,
+    ) {
         private var pos = 0
 
         fun atEnd(): Boolean = pos >= src.length
 
-        fun fail(message: String, at: Int = pos): Nothing {
+        fun fail(
+            message: String,
+            at: Int = pos,
+        ): Nothing {
             var line = 1
             var col = 1
             for (i in 0 until minOf(at, src.length)) {
-                if (src[i] == '\n') { line++; col = 1 } else col++
+                if (src[i] == '\n') {
+                    line++
+                    col = 1
+                } else {
+                    col++
+                }
             }
             throw JsonParseException(message, at, line, col)
         }
@@ -95,9 +145,18 @@ object JsonParser {
                 '{' -> parseObj(depth)
                 '[' -> parseArr(depth)
                 '"' -> JsonValue.Str(parseString())
-                't' -> { expectLiteral("true"); JsonValue.Bool(true) }
-                'f' -> { expectLiteral("false"); JsonValue.Bool(false) }
-                'n' -> { expectLiteral("null"); JsonValue.Null }
+                't' -> {
+                    expectLiteral("true")
+                    JsonValue.Bool(true)
+                }
+                'f' -> {
+                    expectLiteral("false")
+                    JsonValue.Bool(false)
+                }
+                'n' -> {
+                    expectLiteral("null")
+                    JsonValue.Null
+                }
                 '-', in '0'..'9' -> parseNum()
                 else -> fail("carácter inesperado: '$c'")
             }
@@ -112,7 +171,10 @@ object JsonParser {
             pos++ // {
             val fields = LinkedHashMap<String, JsonValue>()
             skipWs()
-            if (!atEnd() && src[pos] == '}') { pos++; return JsonValue.Obj(fields) }
+            if (!atEnd() && src[pos] == '}') {
+                pos++
+                return JsonValue.Obj(fields)
+            }
             while (true) {
                 skipWs()
                 if (atEnd() || src[pos] != '"') fail("se esperaba clave string en objeto")
@@ -128,7 +190,10 @@ object JsonParser {
                 if (atEnd()) fail("objeto sin cerrar")
                 when (src[pos]) {
                     ',' -> pos++
-                    '}' -> { pos++; return JsonValue.Obj(fields) }
+                    '}' -> {
+                        pos++
+                        return JsonValue.Obj(fields)
+                    }
                     else -> fail("se esperaba ',' o '}' en objeto")
                 }
             }
@@ -138,7 +203,10 @@ object JsonParser {
             pos++ // [
             val items = mutableListOf<JsonValue>()
             skipWs()
-            if (!atEnd() && src[pos] == ']') { pos++; return JsonValue.Arr(items) }
+            if (!atEnd() && src[pos] == ']') {
+                pos++
+                return JsonValue.Arr(items)
+            }
             while (true) {
                 skipWs()
                 items += parseValue(depth + 1)
@@ -146,7 +214,10 @@ object JsonParser {
                 if (atEnd()) fail("arreglo sin cerrar")
                 when (src[pos]) {
                     ',' -> pos++
-                    ']' -> { pos++; return JsonValue.Arr(items) }
+                    ']' -> {
+                        pos++
+                        return JsonValue.Arr(items)
+                    }
                     else -> fail("se esperaba ',' o ']' en arreglo")
                 }
             }
@@ -207,12 +278,13 @@ object JsonParser {
             var v = 0
             repeat(4) {
                 val c = src[pos++]
-                val d = when (c) {
-                    in '0'..'9' -> c - '0'
-                    in 'a'..'f' -> c - 'a' + 10
-                    in 'A'..'F' -> c - 'A' + 10
-                    else -> fail("dígito hex inválido: '$c'", pos - 1)
-                }
+                val d =
+                    when (c) {
+                        in '0'..'9' -> c - '0'
+                        in 'a'..'f' -> c - 'a' + 10
+                        in 'A'..'F' -> c - 'A' + 10
+                        else -> fail("dígito hex inválido: '$c'", pos - 1)
+                    }
                 v = v * 16 + d
             }
             return v
@@ -251,15 +323,22 @@ object JsonWriter {
      * Escribe JSON. [canonical]: claves ordenadas y sin espacios (estable
      * para hash/diff). [indent]: pretty-print con esa sangría por nivel.
      */
-    fun write(value: JsonValue, canonical: Boolean = false, indent: String? = null): String {
+    fun write(
+        value: JsonValue,
+        canonical: Boolean = false,
+        indent: String? = null,
+    ): String {
         val sb = StringBuilder()
         writeInto(sb, value, canonical, indent, 0)
         return sb.toString()
     }
 
     private fun writeInto(
-        sb: StringBuilder, value: JsonValue,
-        canonical: Boolean, indent: String?, depth: Int,
+        sb: StringBuilder,
+        value: JsonValue,
+        canonical: Boolean,
+        indent: String?,
+        depth: Int,
     ) {
         when (value) {
             JsonValue.Null -> sb.append("null")
@@ -270,7 +349,10 @@ object JsonWriter {
             }
             is JsonValue.Str -> writeString(sb, value.value)
             is JsonValue.Arr -> {
-                if (value.items.isEmpty()) { sb.append("[]"); return }
+                if (value.items.isEmpty()) {
+                    sb.append("[]")
+                    return
+                }
                 sb.append('[')
                 value.items.forEachIndexed { i, item ->
                     if (i > 0) sb.append(',')
@@ -281,12 +363,16 @@ object JsonWriter {
                 sb.append(']')
             }
             is JsonValue.Obj -> {
-                if (value.fields.isEmpty()) { sb.append("{}"); return }
-                val entries = if (canonical) {
-                    value.fields.entries.sortedBy { it.key }
-                } else {
-                    value.fields.entries.toList()
+                if (value.fields.isEmpty()) {
+                    sb.append("{}")
+                    return
                 }
+                val entries =
+                    if (canonical) {
+                        value.fields.entries.sortedBy { it.key }
+                    } else {
+                        value.fields.entries.toList()
+                    }
                 sb.append('{')
                 entries.forEachIndexed { i, (k, v) ->
                     if (i > 0) sb.append(',')
@@ -301,7 +387,11 @@ object JsonWriter {
         }
     }
 
-    private fun newline(sb: StringBuilder, indent: String?, depth: Int) {
+    private fun newline(
+        sb: StringBuilder,
+        indent: String?,
+        depth: Int,
+    ) {
         if (indent != null) {
             sb.append('\n')
             repeat(depth) { sb.append(indent) }
@@ -314,20 +404,26 @@ object JsonWriter {
         return if (num.isIntegral) v.toLong().toString() else Value.fmt(v)
     }
 
-    fun writeString(sb: StringBuilder, s: String) {
+    fun writeString(
+        sb: StringBuilder,
+        s: String,
+    ) {
         sb.append('"')
-        for (c in s) when (c) {
-            '"' -> sb.append("\\\"")
-            '\\' -> sb.append("\\\\")
-            '\b' -> sb.append("\\b")
-            '\u000C' -> sb.append("\\f")
-            '\n' -> sb.append("\\n")
-            '\r' -> sb.append("\\r")
-            '\t' -> sb.append("\\t")
-            else -> if (c < ' ') {
-                sb.append("\\u%04x".format(c.code))
-            } else {
-                sb.append(c)
+        for (c in s) {
+            when (c) {
+                '"' -> sb.append("\\\"")
+                '\\' -> sb.append("\\\\")
+                '\b' -> sb.append("\\b")
+                '\u000C' -> sb.append("\\f")
+                '\n' -> sb.append("\\n")
+                '\r' -> sb.append("\\r")
+                '\t' -> sb.append("\\t")
+                else ->
+                    if (c < ' ') {
+                        sb.append("\\u%04x".format(c.code))
+                    } else {
+                        sb.append(c)
+                    }
             }
         }
         sb.append('"')

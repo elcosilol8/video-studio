@@ -6,9 +6,9 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class BidiTest {
-
     // Hebrew letters: alef bet gimel
     private val hebrew = "\u05D0\u05D1\u05D2"
+
     // Arabic: beh teh theh
     private val arabic = "\u0628\u062A\u062B"
 
@@ -69,9 +69,10 @@ class BidiTest {
         val result = Bidi.resolve("$hebrew 123 $hebrew")
         assertTrue(result.visualString().contains("123"))
         // EN in RTL paragraph gets level 2.
-        val digitLevels = result.levels.filterIndexed { i, _ ->
-            result.classes[i] == BidiClass.EN
-        }
+        val digitLevels =
+            result.levels.filterIndexed { i, _ ->
+                result.classes[i] == BidiClass.EN
+            }
         assertTrue(digitLevels.all { it == 2 })
     }
 
@@ -93,8 +94,10 @@ class BidiTest {
     @Test
     fun `currency terminator joins number`() {
         val result = Bidi.resolve("$hebrew $5 $hebrew")
-        assertTrue(result.visualString().contains("$5") ||
-            result.visualString().contains("5$"))
+        assertTrue(
+            result.visualString().contains("$5") ||
+                result.visualString().contains("5$"),
+        )
     }
 
     @Test

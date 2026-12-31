@@ -7,7 +7,6 @@ import kotlin.math.abs
  * output (reports and CLI surfaces must render identically everywhere).
  */
 object Units {
-
     fun bytes(bytes: Long): String {
         require(bytes >= 0)
         val units = listOf("B", "KiB", "MiB", "GiB", "TiB")
@@ -21,20 +20,22 @@ object Units {
     }
 
     fun parseBytes(text: String): Long? {
-        val match = Regex("""^\s*([0-9]+(?:\.[0-9]+)?)\s*(B|KiB|MiB|GiB|TiB|KB|MB|GB)?\s*$""")
-            .matchEntire(text) ?: return null
+        val match =
+            Regex("""^\s*([0-9]+(?:\.[0-9]+)?)\s*(B|KiB|MiB|GiB|TiB|KB|MB|GB)?\s*$""")
+                .matchEntire(text) ?: return null
         val value = match.groupValues[1].toDoubleOrNull() ?: return null
-        val multiplier = when (match.groupValues[2]) {
-            "", "B" -> 1.0
-            "KiB" -> 1024.0
-            "MiB" -> 1024.0 * 1024
-            "GiB" -> 1024.0 * 1024 * 1024
-            "TiB" -> 1024.0 * 1024 * 1024 * 1024
-            "KB" -> 1000.0
-            "MB" -> 1000.0 * 1000
-            "GB" -> 1000.0 * 1000 * 1000
-            else -> return null
-        }
+        val multiplier =
+            when (match.groupValues[2]) {
+                "", "B" -> 1.0
+                "KiB" -> 1024.0
+                "MiB" -> 1024.0 * 1024
+                "GiB" -> 1024.0 * 1024 * 1024
+                "TiB" -> 1024.0 * 1024 * 1024 * 1024
+                "KB" -> 1000.0
+                "MB" -> 1000.0 * 1000
+                "GB" -> 1000.0 * 1000 * 1000
+                else -> return null
+            }
         return (value * multiplier).toLong()
     }
 
@@ -57,8 +58,9 @@ object Units {
         val trimmed = text.trim()
         // Plain milliseconds.
         trimmed.toLongOrNull()?.let { return it }
-        val match = Regex("""^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+(?:\.\d+)?)s)?$""").matchEntire(trimmed)
-            ?: return null
+        val match =
+            Regex("""^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+(?:\.\d+)?)s)?$""").matchEntire(trimmed)
+                ?: return null
         val (h, m, s) = match.destructured
         if (h.isEmpty() && m.isEmpty() && s.isEmpty()) return null
         val hours = h.toLongOrNull() ?: 0
@@ -68,17 +70,24 @@ object Units {
     }
 
     /** Bitrate as kbps/Mbps. */
-    fun bitrate(bitsPerSecond: Long): String = when {
-        bitsPerSecond >= 1_000_000 -> "%.2f Mbps".format(bitsPerSecond / 1_000_000.0)
-        bitsPerSecond >= 1000 -> "%.1f kbps".format(bitsPerSecond / 1000.0)
-        else -> "$bitsPerSecond bps"
-    }
+    fun bitrate(bitsPerSecond: Long): String =
+        when {
+            bitsPerSecond >= 1_000_000 -> "%.2f Mbps".format(bitsPerSecond / 1_000_000.0)
+            bitsPerSecond >= 1000 -> "%.1f kbps".format(bitsPerSecond / 1000.0)
+            else -> "$bitsPerSecond bps"
+        }
 
-    fun percent(fraction: Double, decimals: Int = 1): String =
-        "%.${decimals}f%%".format(fraction * 100)
+    fun percent(
+        fraction: Double,
+        decimals: Int = 1,
+    ): String = "%.${decimals}f%%".format(fraction * 100)
 
     /** Signed delta with unit, for regression reports. */
-    fun signedDelta(value: Double, unit: String, decimals: Int = 2): String {
+    fun signedDelta(
+        value: Double,
+        unit: String,
+        decimals: Int = 2,
+    ): String {
         val sign = if (value > 0) "+" else ""
         return "$sign%.${decimals}f %s".format(value, unit)
     }

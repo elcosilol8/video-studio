@@ -31,35 +31,47 @@ data class CalendarSlot(
 object ContentCalendar {
     /** Planned slots for the next [weeks] weeks given a cadence rule. */
     fun plannedSlots(
-        rule: CadenceRule, fromEpochSec: Long, weeks: Int,
+        rule: CadenceRule,
+        fromEpochSec: Long,
+        weeks: Int,
         scheduledVideos: List<CatalogVideo>,
     ): List<CalendarSlot> {
         require(weeks in 1..12) { "weeks out of range" }
         val offset = FactoryTime.FixedOffset("calendar", rule.timezoneOffsetMinutes)
         val startDate = offset.localDateTime(fromEpochSec).date
         val slots = mutableListOf<CalendarSlot>()
-        val scheduledByDay = scheduledVideos
-            .filter { it.scheduledAtEpochSec != null }
-            .groupBy {
-                offset.localDateTime(it.scheduledAtEpochSec!!).date
-            }
+        val scheduledByDay =
+            scheduledVideos
+                .filter { it.scheduledAtEpochSec != null }
+                .groupBy {
+                    offset.localDateTime(it.scheduledAtEpochSec!!).date
+                }
         var weekStart = startDate.plusDays(-startDate.dayOfWeek().toLong())
         repeat(weeks) {
-            val daysThisWeek = rule.preferredWeekdays.sorted()
-                .take(rule.videosPerWeek)
+            val daysThisWeek =
+                rule.preferredWeekdays
+                    .sorted()
+                    .take(rule.videosPerWeek)
             for (weekday in daysThisWeek) {
                 val date = weekStart.plusDays(weekday.toLong())
                 if (date.toEpochDay() < startDate.toEpochDay()) continue
-                val at = offset.toEpochSec(
-                    FactoryTime.CivilDateTime(
-                        date, rule.preferredHourLocal, 0, 0,
-                    ),
-                )
+                val at =
+                    offset.toEpochSec(
+                        FactoryTime.CivilDateTime(
+                            date,
+                            rule.preferredHourLocal,
+                            0,
+                            0,
+                        ),
+                    )
                 val video = scheduledByDay[date]?.firstOrNull()
-                slots += CalendarSlot(
-                    projectId = rule.projectId, atEpochSec = at,
-                    videoId = video?.id, isGap = video == null,
-                )
+                slots +=
+                    CalendarSlot(
+                        projectId = rule.projectId,
+                        atEpochSec = at,
+                        videoId = video?.id,
+                        isGap = video == null,
+                    )
             }
             weekStart = weekStart.plusDays(7)
         }
@@ -80,25 +92,36 @@ object ContentCalendar {
     }
 
     fun report(
-        rule: CadenceRule, videos: List<CatalogVideo>, nowEpochSec: Long,
+        rule: CadenceRule,
+        videos: List<CatalogVideo>,
+        nowEpochSec: Long,
     ): CadenceReport {
-        val published = videos.count {
-            it.projectId == rule.projectId &&
-                it.status == VideoStatus.PUBLISHED &&
-                (it.publishedAtEpochSec ?: 0L) >= nowEpochSec - 28 * 86_400L
-        }
-        val slots = plannedSlots(
-            rule, nowEpochSec, weeks = 2,
-            scheduledVideos = videos.filter {
+        val published =
+            videos.count {
                 it.projectId == rule.projectId &&
-                    it.status == VideoStatus.SCHEDULED
-            },
-        )
+                    it.status == VideoStatus.PUBLISHED &&
+                    (it.publishedAtEpochSec ?: 0L) >= nowEpochSec - 28 * 86_400L
+            }
+        val slots =
+            plannedSlots(
+                rule,
+                nowEpochSec,
+                weeks = 2,
+                scheduledVideos =
+                    videos.filter {
+                        it.projectId == rule.projectId &&
+                            it.status == VideoStatus.SCHEDULED
+                    },
+            )
         val scheduled = slots.count { !it.isGap }
         val gaps = slots.count { it.isGap }
-        val adherence = if (rule.videosPerWeek == 0) 1.0
-        else (published.toDouble() / (rule.videosPerWeek * 4))
-            .coerceIn(0.0, 1.0)
+        val adherence =
+            if (rule.videosPerWeek == 0) {
+                1.0
+            } else {
+                (published.toDouble() / (rule.videosPerWeek * 4))
+                    .coerceIn(0.0, 1.0)
+            }
         return CadenceReport(
             projectId = rule.projectId,
             targetPerWeek = rule.videosPerWeek,
@@ -111,18 +134,21 @@ object ContentCalendar {
 
     /** Drafts that could fill the next gaps, oldest first. */
     fun fillSuggestions(
-        slots: List<CalendarSlot>, drafts: List<CatalogVideo>,
+        slots: List<CalendarSlot>,
+        drafts: List<CatalogVideo>,
     ): List<Pair<CalendarSlot, CatalogVideo>> {
         val gaps = slots.filter { it.isGap }.sortedBy { it.atEpochSec }
-        val candidates = drafts
-            .filter { it.status == VideoStatus.DRAFT || it.status == VideoStatus.READY }
-            .sortedBy { it.updatedAtEpochSec }
+        val candidates =
+            drafts
+                .filter { it.status == VideoStatus.DRAFT || it.status == VideoStatus.READY }
+                .sortedBy { it.updatedAtEpochSec }
         return gaps.zip(candidates)
     }
 
     /** Days with more than [maxPerDay] scheduled videos (audience fatigue). */
     fun overloadedDays(
-        videos: List<CatalogVideo>, maxPerDay: Int = 3,
+        videos: List<CatalogVideo>,
+        maxPerDay: Int = 3,
         timezoneOffsetMinutes: Int = -180,
     ): Map<FactoryTime.CivilDate, Int> {
         val offset = FactoryTime.FixedOffset("calendar", timezoneOffsetMinutes)
@@ -147,9 +173,12 @@ object AccountTransfer {
     }
 
     fun plan(
-        catalog: CatalogRepository, sourceAccount: Account,
-        targetAccount: Account, projectIds: List<String>,
-        targetUsage: AccountUsageSnapshot, nowEpochSec: Long,
+        catalog: CatalogRepository,
+        sourceAccount: Account,
+        targetAccount: Account,
+        projectIds: List<String>,
+        targetUsage: AccountUsageSnapshot,
+        nowEpochSec: Long,
     ): TransferPlan {
         val blockers = mutableListOf<String>()
         if (sourceAccount.id == targetAccount.id) {
@@ -171,8 +200,10 @@ object AccountTransfer {
             videoCount += videos.size
             storage += videos.sumOf { it.storageBytes }
             videos.mapNotNull { it.templateId }.forEach { templateIds += it }
-            val slugClash = catalog.projectsOf(targetAccount.id)
-                .any { it.slug == project.slug }
+            val slugClash =
+                catalog
+                    .projectsOf(targetAccount.id)
+                    .any { it.slug == project.slug }
             if (slugClash) {
                 blockers += "slug '${project.slug}' already exists in target"
             }
@@ -193,8 +224,10 @@ object AccountTransfer {
             blockers += "target storage quota would be exceeded"
         }
         return TransferPlan(
-            projectIds = projectIds, videoCount = videoCount,
-            templateCount = templateIds.size, storageBytes = storage,
+            projectIds = projectIds,
+            videoCount = videoCount,
+            templateCount = templateIds.size,
+            storageBytes = storage,
             blockers = blockers,
         )
     }
@@ -205,8 +238,11 @@ object AccountTransfer {
      * the moved resources goes to the target owner.
      */
     fun execute(
-        catalog: CatalogRepository, sourceAccount: Account,
-        targetAccount: Account, plan: TransferPlan, nowEpochSec: Long,
+        catalog: CatalogRepository,
+        sourceAccount: Account,
+        targetAccount: Account,
+        plan: TransferPlan,
+        nowEpochSec: Long,
     ): List<Project> {
         if (!plan.allowed) {
             throw FactoryException(
@@ -218,15 +254,16 @@ object AccountTransfer {
         for (projectId in plan.projectIds) {
             val project = catalog.projectOrThrow(projectId)
             val videos = catalog.videosOfProject(projectId)
-            val movedProject = catalog.saveProject(
-                project.copy(
-                    accountId = targetAccount.id,
-                    ownerUserId = targetAccount.ownerUserId,
-                    folderId = null,
-                    updatedAtEpochSec = nowEpochSec,
-                    revision = project.revision.next(),
-                ),
-            )
+            val movedProject =
+                catalog.saveProject(
+                    project.copy(
+                        accountId = targetAccount.id,
+                        ownerUserId = targetAccount.ownerUserId,
+                        folderId = null,
+                        updatedAtEpochSec = nowEpochSec,
+                        revision = project.revision.next(),
+                    ),
+                )
             for (video in videos) {
                 catalog.saveVideo(
                     video.copy(

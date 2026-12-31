@@ -31,7 +31,8 @@ class RoiTest {
     }
 
     @Test fun `interseccion union y contencion`() {
-        val a = Roi(0, 0, 100, 100); val b = Roi(50, 50, 100, 100)
+        val a = Roi(0, 0, 100, 100)
+        val b = Roi(50, 50, 100, 100)
         assertEquals(Roi(50, 50, 50, 50), a.intersect(b))
         assertEquals(Roi(0, 0, 150, 150), a.union(b))
         assertTrue(a.contains(Roi(10, 10, 10, 10)))
@@ -70,10 +71,11 @@ class ImageBufferTest {
         assertThrows(IllegalArgumentException::class.java) {
             ImageBuffer.assemble(Roi(0, 0, 4, 4), one)
         }
-        val overlap = mapOf(
-            Roi(0, 0, 4, 4) to ImageBuffer.solid(4, 4, 1),
-            Roi(0, 0, 2, 2) to ImageBuffer.solid(2, 2, 2),
-        )
+        val overlap =
+            mapOf(
+                Roi(0, 0, 4, 4) to ImageBuffer.solid(4, 4, 1),
+                Roi(0, 0, 2, 2) to ImageBuffer.solid(2, 2, 2),
+            )
         assertThrows(IllegalArgumentException::class.java) {
             ImageBuffer.assemble(Roi(0, 0, 4, 4), overlap)
         }
@@ -89,7 +91,8 @@ class ImageBufferTest {
 class HashingTest {
     @Test fun `hash de imagen estable y sensible a un pixel`() {
         val a = ImageBuffer.solid(8, 8, 0xFF112233.toInt())
-        val b = a.copy(); b.argb[0] = 0
+        val b = a.copy()
+        b.argb[0] = 0
         assertEquals(hashImage(a), hashImage(a.copy()))
         assertNotEquals(hashImage(a), hashImage(b))
         assertEquals(64, hashImage(a).length)

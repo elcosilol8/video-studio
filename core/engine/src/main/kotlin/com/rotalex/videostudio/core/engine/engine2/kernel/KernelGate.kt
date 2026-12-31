@@ -55,7 +55,11 @@ data class ParityResult(
 
     companion object {
         /** Compare two RGBA float buffers (values in [0,1]). */
-        fun compare(reference: FloatArray, candidate: FloatArray, tolerance: Double = 1.0 / 255.0): ParityResult {
+        fun compare(
+            reference: FloatArray,
+            candidate: FloatArray,
+            tolerance: Double = 1.0 / 255.0,
+        ): ParityResult {
             require(reference.size == candidate.size) { "buffer size mismatch" }
             require(reference.size % 4 == 0) { "RGBA buffers must be multiple of 4" }
             var maxDiff = 0.0
@@ -113,8 +117,13 @@ data class GatePolicy(
 }
 
 enum class GateFailure {
-    PARITY, SPEEDUP_TOO_SMALL, NOT_SIGNIFICANT, AMORTIZATION,
-    MEMORY_BUDGET, INVALID_MEASUREMENT, ENVIRONMENT_MISMATCH,
+    PARITY,
+    SPEEDUP_TOO_SMALL,
+    NOT_SIGNIFICANT,
+    AMORTIZATION,
+    MEMORY_BUDGET,
+    INVALID_MEASUREMENT,
+    ENVIRONMENT_MISMATCH,
 }
 
 data class GateDecision(
@@ -134,7 +143,6 @@ data class GateDecision(
 }
 
 object KernelGate {
-
     /**
      * Evaluate [candidate] against the pure-Kotlin [reference] measurement.
      * Every criterion is checked and reported; the decision lists all
@@ -152,17 +160,33 @@ object KernelGate {
         }
         if (!reference.isValid || !candidate.measurement.isValid) {
             failures += GateFailure.INVALID_MEASUREMENT
-            return decision(candidate, failures, null, null,
-                "measurements must be valid (swap-free) before any adoption decision")
+            return decision(
+                candidate,
+                failures,
+                null,
+                null,
+                "measurements must be valid (swap-free) before any adoption decision",
+            )
         }
         if (!reference.fingerprint.comparableWith(candidate.measurement.fingerprint)) {
             failures += GateFailure.ENVIRONMENT_MISMATCH
-            return decision(candidate, failures, null, null,
-                "reference and candidate measured in different environments")
+            return decision(
+                candidate,
+                failures,
+                null,
+                null,
+                "reference and candidate measured in different environments",
+            )
         }
-        val comparison = Regression.compare(reference, candidate.measurement).valueOrNull()
-            ?: return decision(candidate, failures + GateFailure.INVALID_MEASUREMENT, null, null,
-                "comparison rejected")
+        val comparison =
+            Regression.compare(reference, candidate.measurement).valueOrNull()
+                ?: return decision(
+                    candidate,
+                    failures + GateFailure.INVALID_MEASUREMENT,
+                    null,
+                    null,
+                    "comparison rejected",
+                )
         val speedup = comparison.speedup
         if (speedup < policy.minSpeedup) failures += GateFailure.SPEEDUP_TOO_SMALL
         if (policy.requireSignificant && comparison.verdict != Verdict.IMPROVEMENT) {
@@ -180,12 +204,13 @@ object KernelGate {
             val budgetCalls = policy.maxAmortizationRenders * candidate.spec.expectedCallsPerRender
             if (breakEvenCalls > budgetCalls) failures += GateFailure.AMORTIZATION
         }
-        val explanation = if (failures.isEmpty()) {
-            "parity ok, speedup ${"%.2fx".format(speedup)}, compile amortizes in " +
-                "${"%.0f".format(breakEvenCalls ?: 0.0)} calls"
-        } else {
-            "rejected: ${failures.joinToString(",")}; pure-Kotlin remains canonical"
-        }
+        val explanation =
+            if (failures.isEmpty()) {
+                "parity ok, speedup ${"%.2fx".format(speedup)}, compile amortizes in " +
+                    "${"%.0f".format(breakEvenCalls ?: 0.0)} calls"
+            } else {
+                "rejected: ${failures.joinToString(",")}; pure-Kotlin remains canonical"
+            }
         return decision(candidate, failures, speedup, breakEvenCalls, explanation)
     }
 
@@ -195,15 +220,16 @@ object KernelGate {
         speedup: Double?,
         breakEvenCalls: Double?,
         explanation: String,
-    ): GateDecision = GateDecision(
-        kernelId = candidate.spec.identity(),
-        backend = candidate.backend,
-        adopted = failures.isEmpty(),
-        failures = failures,
-        speedup = speedup,
-        breakEvenCalls = breakEvenCalls,
-        explanation = explanation,
-    )
+    ): GateDecision =
+        GateDecision(
+            kernelId = candidate.spec.identity(),
+            backend = candidate.backend,
+            adopted = failures.isEmpty(),
+            failures = failures,
+            speedup = speedup,
+            breakEvenCalls = breakEvenCalls,
+            explanation = explanation,
+        )
 }
 
 /**
@@ -220,8 +246,10 @@ class KernelRegistry {
         if (existing != null && existing != spec) {
             return Outcome.err(
                 com.rotalex.videostudio.core.engine.engine2.core.StateConflict(
-                    spec.identity(), "identical spec", "different spec under same identity"
-                )
+                    spec.identity(),
+                    "identical spec",
+                    "different spec under same identity",
+                ),
             )
         }
         specs[spec.identity()] = spec
@@ -231,7 +259,8 @@ class KernelRegistry {
     fun recordDecision(decision: GateDecision): Outcome<GateDecision> {
         if (decision.kernelId !in specs) {
             return Outcome.err(
-                com.rotalex.videostudio.core.engine.engine2.core.UnknownEntity("kernel", decision.kernelId)
+                com.rotalex.videostudio.core.engine.engine2.core
+                    .UnknownEntity("kernel", decision.kernelId),
             )
         }
         decisions[decision.kernelId + "@" + decision.backend.name] = decision
@@ -240,32 +269,42 @@ class KernelRegistry {
 
     /** Backend to actually run: adopted native if proven, else pure Kotlin. */
     fun selectedBackend(kernelIdentity: String): KernelBackend {
-        val adopted = decisions.values
-            .filter { it.kernelId == kernelIdentity && it.adopted && it.backend != KernelBackend.PURE_KOTLIN }
-            .maxByOrNull { it.speedup ?: 0.0 }
+        val adopted =
+            decisions.values
+                .filter { it.kernelId == kernelIdentity && it.adopted && it.backend != KernelBackend.PURE_KOTLIN }
+                .maxByOrNull { it.speedup ?: 0.0 }
         return adopted?.backend ?: KernelBackend.PURE_KOTLIN
     }
 
-    fun requireAdopted(kernelIdentity: String, backend: KernelBackend): Outcome<Unit> {
+    fun requireAdopted(
+        kernelIdentity: String,
+        backend: KernelBackend,
+    ): Outcome<Unit> {
         if (backend == KernelBackend.PURE_KOTLIN) return Outcome.ok(Unit)
         val decision = decisions[kernelIdentity + "@" + backend.name]
-        return if (decision?.adopted == true) Outcome.ok(Unit)
-        else Outcome.err(
-            GateRejected(
-                "kernel", "$backend not adopted for $kernelIdentity",
-                mapOf("kernel" to kernelIdentity, "backend" to backend.name),
+        return if (decision?.adopted == true) {
+            Outcome.ok(Unit)
+        } else {
+            Outcome.err(
+                GateRejected(
+                    "kernel",
+                    "$backend not adopted for $kernelIdentity",
+                    mapOf("kernel" to kernelIdentity, "backend" to backend.name),
+                ),
             )
-        )
+        }
     }
 
     fun specs(): List<KernelSpec> = specs.values.sortedBy { it.identity() }
+
     fun decisions(): List<GateDecision> = decisions.values.sortedBy { it.kernelId + it.backend.name }
 
-    fun render(): String = buildString {
-        appendLine("kernels registered=${specs.size} decisions=${decisions.size}")
-        for (spec in specs()) {
-            appendLine("  ${spec.identity()} selected=${selectedBackend(spec.identity())} — ${spec.description}")
+    fun render(): String =
+        buildString {
+            appendLine("kernels registered=${specs.size} decisions=${decisions.size}")
+            for (spec in specs()) {
+                appendLine("  ${spec.identity()} selected=${selectedBackend(spec.identity())} — ${spec.description}")
+            }
+            for (decision in decisions()) appendLine("  ${decision.render()}")
         }
-        for (decision in decisions()) appendLine("  ${decision.render()}")
-    }
 }

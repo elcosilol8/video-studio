@@ -30,24 +30,42 @@ import com.rotalex.videostudio.core.engine.engine2.core.Validator
  */
 
 @JvmInline
-value class AccountId(val value: String) {
-    init { require(Ids.isSlug(value)) { "invalid account id: $value" } }
+value class AccountId(
+    val value: String,
+) {
+    init {
+        require(Ids.isSlug(value)) { "invalid account id: $value" }
+    }
+
     override fun toString(): String = value
+
     companion object {
         fun parse(raw: String): Outcome<AccountId> =
-            if (Ids.isSlug(raw)) Outcome.ok(AccountId(raw))
-            else Outcome.err(InvalidInput("account", "'$raw' is not a slug"))
+            if (Ids.isSlug(raw)) {
+                Outcome.ok(AccountId(raw))
+            } else {
+                Outcome.err(InvalidInput("account", "'$raw' is not a slug"))
+            }
     }
 }
 
 @JvmInline
-value class ProjectId(val value: String) {
-    init { require(Ids.isSlug(value)) { "invalid project id: $value" } }
+value class ProjectId(
+    val value: String,
+) {
+    init {
+        require(Ids.isSlug(value)) { "invalid project id: $value" }
+    }
+
     override fun toString(): String = value
+
     companion object {
         fun parse(raw: String): Outcome<ProjectId> =
-            if (Ids.isSlug(raw)) Outcome.ok(ProjectId(raw))
-            else Outcome.err(InvalidInput("project", "'$raw' is not a slug"))
+            if (Ids.isSlug(raw)) {
+                Outcome.ok(ProjectId(raw))
+            } else {
+                Outcome.err(InvalidInput("project", "'$raw' is not a slug"))
+            }
     }
 }
 
@@ -56,7 +74,9 @@ value class ProjectId(val value: String) {
  * are rejected at the boundary because 0.1-style values have no exact binary
  * form and would fragment the cache across producers.
  */
-data class Density(val scale: Rational) : Comparable<Density> {
+data class Density(
+    val scale: Rational,
+) : Comparable<Density> {
     init {
         require(scale > Rational.ZERO) { "density must be positive: $scale" }
         require(scale <= MAX) { "density above maximum $MAX: $scale" }
@@ -83,13 +103,18 @@ data class Density(val scale: Rational) : Comparable<Density> {
         val X2 = Density(Rational(2, 1))
         val X3 = Density(Rational(3, 1))
 
-        fun of(numerator: Long, denominator: Long): Density = Density(Rational(numerator, denominator).normalized())
+        fun of(
+            numerator: Long,
+            denominator: Long,
+        ): Density = Density(Rational(numerator, denominator).normalized())
 
         /** Parse "2", "3/2" or a decimal string with at most 3 places, exactly. */
         fun parse(raw: String): Outcome<Density> {
             val text = raw.trim()
-            Rational.parse(text)?.let { return runCatching { Outcome.ok(Density(it)) }
-                .getOrElse { e -> Outcome.err(InvalidInput("density", e.message ?: text)) } }
+            Rational.parse(text)?.let {
+                return runCatching { Outcome.ok(Density(it)) }
+                    .getOrElse { e -> Outcome.err(InvalidInput("density", e.message ?: text)) }
+            }
             val dot = text.indexOf('.')
             if (dot > 0) {
                 val whole = text.substring(0, dot).toLongOrNull()
@@ -110,35 +135,58 @@ data class Density(val scale: Rational) : Comparable<Density> {
          * so producers do not fragment the cache with 1.99 vs 2.0. Snapping is
          * explicit and reported; the key always stores the snapped value.
          */
-        fun snap(requested: Density, supported: List<Density>): Density {
+        fun snap(
+            requested: Density,
+            supported: List<Density>,
+        ): Density {
             require(supported.isNotEmpty())
             return supported.minWithOrNull(
                 compareBy<Density> { kotlin.math.abs(it.scale.toDouble() - requested.scale.toDouble()) }
-                    .thenBy { it.scale }
+                    .thenBy { it.scale },
             )!!
         }
     }
 }
 
-enum class ColorSpace(val code: String) {
-    SRGB("srgb"), DISPLAY_P3("p3"), REC709("709"), REC2020("2020"), LINEAR_SRGB("linsrgb");
+enum class ColorSpace(
+    val code: String,
+) {
+    SRGB("srgb"),
+    DISPLAY_P3("p3"),
+    REC709("709"),
+    REC2020("2020"),
+    LINEAR_SRGB("linsrgb"),
+    ;
 
     companion object {
         fun fromCode(code: String): ColorSpace? = entries.firstOrNull { it.code == code }
     }
 }
 
-enum class AlphaMode(val code: String) {
-    OPAQUE("opaque"), PREMULTIPLIED("premul"), STRAIGHT("straight");
+enum class AlphaMode(
+    val code: String,
+) {
+    OPAQUE("opaque"),
+    PREMULTIPLIED("premul"),
+    STRAIGHT("straight"),
+    ;
 
     companion object {
         fun fromCode(code: String): AlphaMode? = entries.firstOrNull { it.code == code }
     }
 }
 
-enum class ChunkKind(val code: String) {
-    FRAMES("frames"), AUDIO("audio"), ENCODED_SEGMENT("segment"), THUMBNAIL("thumb"),
-    WAVEFORM("wave"), SUBTITLE_TRACK("subs"), METADATA("meta");
+enum class ChunkKind(
+    val code: String,
+) {
+    FRAMES("frames"),
+    AUDIO("audio"),
+    ENCODED_SEGMENT("segment"),
+    THUMBNAIL("thumb"),
+    WAVEFORM("wave"),
+    SUBTITLE_TRACK("subs"),
+    METADATA("meta"),
+    ;
 
     companion object {
         fun fromCode(code: String): ChunkKind? = entries.firstOrNull { it.code == code }
@@ -146,15 +194,21 @@ enum class ChunkKind(val code: String) {
 }
 
 /** Canvas in logical units; pixel size derives from density. */
-data class Canvas(val width: Int, val height: Int) {
+data class Canvas(
+    val width: Int,
+    val height: Int,
+) {
     init {
         require(width in 16..16384) { "canvas width out of range: $width" }
         require(height in 16..16384) { "canvas height out of range: $height" }
     }
 
     fun pixelWidth(density: Density): Int = density.scaleDimension(width)
+
     fun pixelHeight(density: Density): Int = density.scaleDimension(height)
+
     fun pixelCount(density: Density): Long = pixelWidth(density).toLong() * pixelHeight(density)
+
     val aspect: Rational get() = Rational(width.toLong(), height.toLong()).normalized()
     val isVertical: Boolean get() = height > width
     val isSquare: Boolean get() = width == height
@@ -167,18 +221,18 @@ data class Canvas(val width: Int, val height: Int) {
 }
 
 /** Frame rate as exact rational: 30000/1001 stays 30000/1001, never 29.97. */
-data class FrameRate(val rate: Rational) {
+data class FrameRate(
+    val rate: Rational,
+) {
     init {
         require(rate > Rational.ZERO) { "frame rate must be positive" }
         require(rate <= Rational(240, 1)) { "frame rate above 240: $rate" }
     }
 
     /** Exact microseconds of a frame index (floor). */
-    fun frameToMicros(frame: Long): Long =
-        (Rational(frame * 1_000_000L, 1) / rate).floorToLong()
+    fun frameToMicros(frame: Long): Long = (Rational(frame * 1_000_000L, 1) / rate).floorToLong()
 
-    fun microsToFrame(micros: Long): Long =
-        (Rational(micros, 1) * rate / Rational(1_000_000L, 1)).floorToLong()
+    fun microsToFrame(micros: Long): Long = (Rational(micros, 1) * rate / Rational(1_000_000L, 1)).floorToLong()
 
     fun durationMicros(frames: Long): Long = frameToMicros(frames)
 
@@ -227,32 +281,37 @@ data class CasKeyComponents(
 
     val frameCount: Long get() = frameEndExclusive - frameStart
 
-    fun canonical(): String = CanonicalWriter()
-        .field("v", CasKeyV2.VERSION)
-        .field("account", account.value)
-        .field("project", project.value)
-        .field("kind", kind.code)
-        .field("density", density.scale.normalized().toString())
-        .field("canvas", "${canvas.width}x${canvas.height}")
-        .field("frames", "$frameStart-$frameEndExclusive")
-        .field("fps", frameRate.rate.normalized().toString())
-        .field("color", colorSpace.code)
-        .field("alpha", alpha.code)
-        .field("preset", presetId)
-        .field("preset_v", presetVersion)
-        .field("params", paramsDigest)
-        .field("assets", assetsDigest)
-        .field("engine", engineVersion)
-        .field("encoder", encoderProfile)
-        .build()
+    fun canonical(): String =
+        CanonicalWriter()
+            .field("v", CasKeyV2.VERSION)
+            .field("account", account.value)
+            .field("project", project.value)
+            .field("kind", kind.code)
+            .field("density", density.scale.normalized().toString())
+            .field("canvas", "${canvas.width}x${canvas.height}")
+            .field("frames", "$frameStart-$frameEndExclusive")
+            .field("fps", frameRate.rate.normalized().toString())
+            .field("color", colorSpace.code)
+            .field("alpha", alpha.code)
+            .field("preset", presetId)
+            .field("preset_v", presetVersion)
+            .field("params", paramsDigest)
+            .field("assets", assetsDigest)
+            .field("engine", engineVersion)
+            .field("encoder", encoderProfile)
+            .build()
 
     fun digest(): String = Hashing.sha256Hex(canonical())
 
     /** Same render identity at another density: a different key, by design. */
     fun atDensity(other: Density): CasKeyComponents = copy(density = other)
+
     fun forAccount(other: AccountId): CasKeyComponents = copy(account = other)
-    fun withFrameRange(start: Long, endExclusive: Long): CasKeyComponents =
-        copy(frameStart = start, frameEndExclusive = endExclusive)
+
+    fun withFrameRange(
+        start: Long,
+        endExclusive: Long,
+    ): CasKeyComponents = copy(frameStart = start, frameEndExclusive = endExclusive)
 }
 
 /**
@@ -260,11 +319,12 @@ data class CasKeyComponents(
  * plus the full canonical components for audit. The digest is over the
  * canonical components, so tampering with the readable parts is detectable.
  */
-data class CasKeyV2(val components: CasKeyComponents) {
+data class CasKeyV2(
+    val components: CasKeyComponents,
+) {
     val digest: String = components.digest()
 
-    fun storagePath(): String =
-        "cas2/${components.account.value}/${components.density.bucket()}/${digest.substring(0, 2)}/$digest"
+    fun storagePath(): String = "cas2/${components.account.value}/${components.density.bucket()}/${digest.substring(0, 2)}/$digest"
 
     fun toTransportString(): String = "cas2:" + components.canonical()
 
@@ -294,28 +354,39 @@ data class CasKeyV2(val components: CasKeyComponents) {
             if (!text.startsWith(TRANSPORT_PREFIX)) {
                 return Outcome.err(InvalidInput("cas_key", "missing '$TRANSPORT_PREFIX' prefix"))
             }
-            val parsed = CanonicalReader.parse(text.substring(TRANSPORT_PREFIX.length))
-                ?: return Outcome.err(InvalidInput("cas_key", "malformed canonical body"))
+            val parsed =
+                CanonicalReader.parse(text.substring(TRANSPORT_PREFIX.length))
+                    ?: return Outcome.err(InvalidInput("cas_key", "malformed canonical body"))
             val f = parsed.fields
+
             fun req(name: String): String? = f[name]
-            val version = req("v")?.toIntOrNull()
-                ?: return Outcome.err(InvalidInput("cas_key", "missing version"))
+            val version =
+                req("v")?.toIntOrNull()
+                    ?: return Outcome.err(InvalidInput("cas_key", "missing version"))
             if (version != VERSION) {
                 return Outcome.err(LegacyKeyRejected(text, "unsupported key version $version"))
             }
-            val account = req("account")?.let { AccountId.parse(it).valueOrNull() }
-                ?: return Outcome.err(InvalidInput("cas_key", "bad account"))
-            val project = req("project")?.let { ProjectId.parse(it).valueOrNull() }
-                ?: return Outcome.err(InvalidInput("cas_key", "bad project"))
-            val kind = req("kind")?.let { ChunkKind.fromCode(it) }
-                ?: return Outcome.err(InvalidInput("cas_key", "bad kind"))
-            val density = req("density")?.let { Density.parse(it).valueOrNull() }
-                ?: return Outcome.err(InvalidInput("cas_key", "bad density"))
+            val account =
+                req("account")?.let { AccountId.parse(it).valueOrNull() }
+                    ?: return Outcome.err(InvalidInput("cas_key", "bad account"))
+            val project =
+                req("project")?.let { ProjectId.parse(it).valueOrNull() }
+                    ?: return Outcome.err(InvalidInput("cas_key", "bad project"))
+            val kind =
+                req("kind")?.let { ChunkKind.fromCode(it) }
+                    ?: return Outcome.err(InvalidInput("cas_key", "bad kind"))
+            val density =
+                req("density")?.let { Density.parse(it).valueOrNull() }
+                    ?: return Outcome.err(InvalidInput("cas_key", "bad density"))
             val canvasParts = req("canvas")?.split('x')
-            val canvas = if (canvasParts?.size == 2) {
-                val w = canvasParts[0].toIntOrNull(); val h = canvasParts[1].toIntOrNull()
-                if (w != null && h != null) runCatching { Canvas(w, h) }.getOrNull() else null
-            } else null
+            val canvas =
+                if (canvasParts?.size == 2) {
+                    val w = canvasParts[0].toIntOrNull()
+                    val h = canvasParts[1].toIntOrNull()
+                    if (w != null && h != null) runCatching { Canvas(w, h) }.getOrNull() else null
+                } else {
+                    null
+                }
             canvas ?: return Outcome.err(InvalidInput("cas_key", "bad canvas"))
             val frameParts = req("frames")?.split('-')
             val frameStart = frameParts?.getOrNull(0)?.toLongOrNull()
@@ -323,25 +394,44 @@ data class CasKeyV2(val components: CasKeyComponents) {
             if (frameStart == null || frameEnd == null) {
                 return Outcome.err(InvalidInput("cas_key", "bad frame range"))
             }
-            val fps = req("fps")?.let { Rational.parse(it) }?.let { runCatching { FrameRate(it) }.getOrNull() }
-                ?: return Outcome.err(InvalidInput("cas_key", "bad fps"))
-            val color = req("color")?.let { ColorSpace.fromCode(it) }
-                ?: return Outcome.err(InvalidInput("cas_key", "bad color space"))
-            val alpha = req("alpha")?.let { AlphaMode.fromCode(it) }
-                ?: return Outcome.err(InvalidInput("cas_key", "bad alpha mode"))
+            val fps =
+                req("fps")?.let { Rational.parse(it) }?.let { runCatching { FrameRate(it) }.getOrNull() }
+                    ?: return Outcome.err(InvalidInput("cas_key", "bad fps"))
+            val color =
+                req("color")?.let { ColorSpace.fromCode(it) }
+                    ?: return Outcome.err(InvalidInput("cas_key", "bad color space"))
+            val alpha =
+                req("alpha")?.let { AlphaMode.fromCode(it) }
+                    ?: return Outcome.err(InvalidInput("cas_key", "bad alpha mode"))
             val preset = req("preset") ?: return Outcome.err(InvalidInput("cas_key", "missing preset"))
-            val presetV = req("preset_v")?.toIntOrNull()
-                ?: return Outcome.err(InvalidInput("cas_key", "bad preset version"))
+            val presetV =
+                req("preset_v")?.toIntOrNull()
+                    ?: return Outcome.err(InvalidInput("cas_key", "bad preset version"))
             val params = req("params") ?: return Outcome.err(InvalidInput("cas_key", "missing params digest"))
             val assets = req("assets") ?: return Outcome.err(InvalidInput("cas_key", "missing assets digest"))
             val engine = req("engine") ?: return Outcome.err(InvalidInput("cas_key", "missing engine version"))
             val encoder = req("encoder") ?: return Outcome.err(InvalidInput("cas_key", "missing encoder profile"))
-            val components = runCatching {
-                CasKeyComponents(
-                    account, project, kind, density, canvas, frameStart, frameEnd, fps,
-                    color, alpha, preset, presetV, params, assets, engine, encoder,
-                )
-            }.getOrElse { return Outcome.err(InvalidInput("cas_key", it.message ?: "invalid components")) }
+            val components =
+                runCatching {
+                    CasKeyComponents(
+                        account,
+                        project,
+                        kind,
+                        density,
+                        canvas,
+                        frameStart,
+                        frameEnd,
+                        fps,
+                        color,
+                        alpha,
+                        preset,
+                        presetV,
+                        params,
+                        assets,
+                        engine,
+                        encoder,
+                    )
+                }.getOrElse { return Outcome.err(InvalidInput("cas_key", it.message ?: "invalid components")) }
             // Round-trip check: re-encoding must reproduce the input exactly,
             // which rejects non-canonical spellings (e.g. density 2/2).
             val key = CasKeyV2(components)
@@ -401,36 +491,75 @@ class CasKeyBuilder {
     private var encoderProfile: String = "h264-default"
 
     fun account(v: AccountId) = apply { account = v }
+
     fun project(v: ProjectId) = apply { project = v }
+
     fun kind(v: ChunkKind) = apply { kind = v }
+
     fun density(v: Density) = apply { density = v }
+
     fun canvas(v: Canvas) = apply { canvas = v }
-    fun frames(start: Long, endExclusive: Long) = apply { frameStart = start; frameEnd = endExclusive }
+
+    fun frames(
+        start: Long,
+        endExclusive: Long,
+    ) = apply {
+        frameStart = start
+        frameEnd = endExclusive
+    }
+
     fun frameRate(v: FrameRate) = apply { frameRate = v }
+
     fun colorSpace(v: ColorSpace) = apply { colorSpace = v }
+
     fun alpha(v: AlphaMode) = apply { alpha = v }
-    fun preset(id: String, version: Int) = apply { presetId = id; presetVersion = version }
+
+    fun preset(
+        id: String,
+        version: Int,
+    ) = apply {
+        presetId = id
+        presetVersion = version
+    }
+
     fun paramsDigest(v: String) = apply { paramsDigest = v }
+
     fun assetsDigest(v: String) = apply { assetsDigest = v }
+
     fun engineVersion(v: String) = apply { engineVersion = v }
+
     fun encoderProfile(v: String) = apply { encoderProfile = v }
 
     fun build(): Outcome<CasKeyV2> {
-        val v = Validator()
-            .check(account != null, "account is mandatory in key v2")
-            .check(project != null, "project is mandatory in key v2")
-            .check(density != null, "density is mandatory in key v2")
-            .check(frameEnd > frameStart, "frame range must be non-empty")
-            .checkNonBlank("presetId", presetId)
-            .checkNonBlank("engineVersion", engineVersion)
-            .check(Hashing.isHex(paramsDigest, 64), "paramsDigest must be sha256 hex")
+        val v =
+            Validator()
+                .check(account != null, "account is mandatory in key v2")
+                .check(project != null, "project is mandatory in key v2")
+                .check(density != null, "density is mandatory in key v2")
+                .check(frameEnd > frameStart, "frame range must be non-empty")
+                .checkNonBlank("presetId", presetId)
+                .checkNonBlank("engineVersion", engineVersion)
+                .check(Hashing.isHex(paramsDigest, 64), "paramsDigest must be sha256 hex")
         return v.outcome {
             CasKeyV2(
                 CasKeyComponents(
-                    account!!, project!!, kind, density!!, canvas, frameStart, frameEnd,
-                    frameRate, colorSpace, alpha, presetId, presetVersion,
-                    paramsDigest, assetsDigest, engineVersion, encoderProfile,
-                )
+                    account!!,
+                    project!!,
+                    kind,
+                    density!!,
+                    canvas,
+                    frameStart,
+                    frameEnd,
+                    frameRate,
+                    colorSpace,
+                    alpha,
+                    presetId,
+                    presetVersion,
+                    paramsDigest,
+                    assetsDigest,
+                    engineVersion,
+                    encoderProfile,
+                ),
             )
         }
     }

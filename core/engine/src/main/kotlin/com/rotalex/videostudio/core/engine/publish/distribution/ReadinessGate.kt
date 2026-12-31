@@ -39,84 +39,102 @@ data class ReadinessReport(
 }
 
 object ReadinessGate {
-    fun evaluate(pkg: PublishPackage, context: ReadinessContext): ReadinessReport {
+    fun evaluate(
+        pkg: PublishPackage,
+        context: ReadinessContext,
+    ): ReadinessReport {
         val results = mutableListOf<GateResult>()
         val details = mutableListOf<String>()
 
         // Package structure.
         val completeness = pkg.completenessIssues()
-        results += GateResult(
-            "package.complete",
-            completeness.isEmpty(),
-            completeness.joinToString("; "),
-        )
+        results +=
+            GateResult(
+                "package.complete",
+                completeness.isEmpty(),
+                completeness.joinToString("; "),
+            )
         details += completeness.map { "package: $it" }
 
         // Media per platform.
         for (platform in pkg.platforms.sortedBy { it.id }) {
             val validation = MediaValidator.validate(pkg.media, PlatformProfiles.of(platform))
-            results += GateResult(
-                "media.${platform.id}",
-                validation.isPublishable,
-                validation.blockers.joinToString("; ") { it.message },
-            )
+            results +=
+                GateResult(
+                    "media.${platform.id}",
+                    validation.isPublishable,
+                    validation.blockers.joinToString("; ") { it.message },
+                )
             details += validation.warnings.map { "media.${platform.id} warning: ${it.message}" }
         }
 
         // Captions per platform.
-        val lintContext = LintContext(
-            accountHandle = context.accountHandle,
-            sponsored = context.sponsored,
-            aiGenerated = context.aiGenerated,
-            requireCallToAction = context.requireCallToAction,
-            bannedPhrases = context.bannedPhrases,
-            competitorHandles = context.competitorHandles,
-        )
+        val lintContext =
+            LintContext(
+                accountHandle = context.accountHandle,
+                sponsored = context.sponsored,
+                aiGenerated = context.aiGenerated,
+                requireCallToAction = context.requireCallToAction,
+                bannedPhrases = context.bannedPhrases,
+                competitorHandles = context.competitorHandles,
+            )
         for ((platform, caption) in pkg.captions.entries.sortedBy { it.key.id }) {
-            val report = CaptionLinter.lint(
-                caption.text, PlatformProfiles.of(platform), lintContext,
-            )
-            results += GateResult(
-                "caption.${platform.id}",
-                report.isPublishable,
-                report.blockers.joinToString("; ") { it.description },
-            )
+            val report =
+                CaptionLinter.lint(
+                    caption.text,
+                    PlatformProfiles.of(platform),
+                    lintContext,
+                )
+            results +=
+                GateResult(
+                    "caption.${platform.id}",
+                    report.isPublishable,
+                    report.blockers.joinToString("; ") { it.description },
+                )
             details += report.warnings.map { "caption.${platform.id} warning: ${it.description}" }
         }
 
         // Credits and licences.
-        val creditIssues = CreditChecker.check(
-            pkg.credits, context.monetised, context.creditsText,
-        )
-        results += GateResult(
-            "credits.licences",
-            creditIssues.none { it.blocker },
-            creditIssues.filter { it.blocker }.joinToString("; ") { it.message },
-        )
+        val creditIssues =
+            CreditChecker.check(
+                pkg.credits,
+                context.monetised,
+                context.creditsText,
+            )
+        results +=
+            GateResult(
+                "credits.licences",
+                creditIssues.none { it.blocker },
+                creditIssues.filter { it.blocker }.joinToString("; ") { it.message },
+            )
 
         // Subtitles.
         if (context.requireSubtitles && pkg.subtitleTracks.isEmpty()) {
             results += GateResult("subtitles.present", false, "no subtitle track in package")
         } else {
-            val subtitleIssues = pkg.subtitleTracks.flatMap { track ->
-                SubtitleValidator.validate(track, pkg.media.durationSeconds)
-                    .map { "${track.language}: ${it.message}" }
-            }
-            results += GateResult(
-                "subtitles.valid",
-                subtitleIssues.isEmpty(),
-                subtitleIssues.joinToString("; "),
-            )
+            val subtitleIssues =
+                pkg.subtitleTracks.flatMap { track ->
+                    SubtitleValidator
+                        .validate(track, pkg.media.durationSeconds)
+                        .map { "${track.language}: ${it.message}" }
+                }
+            results +=
+                GateResult(
+                    "subtitles.valid",
+                    subtitleIssues.isEmpty(),
+                    subtitleIssues.joinToString("; "),
+                )
         }
 
         // Cover.
         val coverIssues = pkg.cover?.issues().orEmpty()
         val needsCover = pkg.platforms.any { PlatformProfiles.of(it).supportsCustomCover }
-        results += GateResult(
-            "cover.ready",
-            !needsCover || (pkg.cover != null && coverIssues.isEmpty()),
-            coverIssues.joinToString("; "),
-        )
+        results +=
+            GateResult(
+                "cover.ready",
+                !needsCover || (pkg.cover != null && coverIssues.isEmpty()),
+                coverIssues.joinToString("; "),
+            )
 
         return ReadinessReport(
             packageId = pkg.packageId,
@@ -127,13 +145,17 @@ object ReadinessGate {
     }
 
     /** Platforms in the package whose individual gates all pass. */
-    fun readyPlatforms(pkg: PublishPackage, context: ReadinessContext): Set<Platform> {
+    fun readyPlatforms(
+        pkg: PublishPackage,
+        context: ReadinessContext,
+    ): Set<Platform> {
         val report = evaluate(pkg, context)
         val failed = report.failedGates.toSet()
         val globalFailure = failed.any { !it.contains('.') || it.startsWith("package") || it.startsWith("credits") }
         if (globalFailure) return emptySet()
-        return pkg.platforms.filter { platform ->
-            "media.${platform.id}" !in failed && "caption.${platform.id}" !in failed
-        }.toSet()
+        return pkg.platforms
+            .filter { platform ->
+                "media.${platform.id}" !in failed && "caption.${platform.id}" !in failed
+            }.toSet()
     }
 }

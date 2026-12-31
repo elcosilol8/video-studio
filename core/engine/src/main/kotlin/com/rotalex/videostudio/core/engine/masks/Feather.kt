@@ -17,7 +17,6 @@ enum class FeatherProfile { LINEAR, SMOOTH, GAUSSIAN, COSINE }
  * Gaussian, which is O(w*h) regardless of radius thanks to prefix sums.
  */
 object Feather {
-
     /**
      * Coverage for a point at signed [distancePx] from the edge
      * (negative inside) with feather width [featherPx]. The feather is
@@ -69,7 +68,13 @@ object Feather {
      * radius r approximate a Gaussian of sigma ~ r. Edge handling clamps
      * coordinates (replicate), so uniform mattes stay uniform.
      */
-    fun boxBlur(matte: FloatArray, width: Int, height: Int, radius: Int, passes: Int = 3): FloatArray {
+    fun boxBlur(
+        matte: FloatArray,
+        width: Int,
+        height: Int,
+        radius: Int,
+        passes: Int = 3,
+    ): FloatArray {
         require(matte.size == width * height) { "matte size mismatch" }
         require(radius >= 0 && passes >= 1) { "bad blur parameters" }
         if (radius == 0) return matte.copyOf()
@@ -81,7 +86,12 @@ object Feather {
         return current
     }
 
-    private fun boxBlurHorizontal(src: FloatArray, width: Int, height: Int, radius: Int): FloatArray {
+    private fun boxBlurHorizontal(
+        src: FloatArray,
+        width: Int,
+        height: Int,
+        radius: Int,
+    ): FloatArray {
         val out = FloatArray(src.size)
         val window = radius * 2 + 1
         for (y in 0 until height) {
@@ -98,7 +108,12 @@ object Feather {
         return out
     }
 
-    private fun boxBlurVertical(src: FloatArray, width: Int, height: Int, radius: Int): FloatArray {
+    private fun boxBlurVertical(
+        src: FloatArray,
+        width: Int,
+        height: Int,
+        radius: Int,
+    ): FloatArray {
         val out = FloatArray(src.size)
         val window = radius * 2 + 1
         for (x in 0 until width) {
@@ -115,7 +130,12 @@ object Feather {
     }
 
     /** True separable Gaussian blur for small radii / reference checks. */
-    fun gaussianBlur(matte: FloatArray, width: Int, height: Int, radius: Int): FloatArray {
+    fun gaussianBlur(
+        matte: FloatArray,
+        width: Int,
+        height: Int,
+        radius: Int,
+    ): FloatArray {
         require(matte.size == width * height) { "matte size mismatch" }
         if (radius == 0) return matte.copyOf()
         val kernel = gaussianKernel(radius)
@@ -149,7 +169,10 @@ object Feather {
      * [choke]) or outward (negative), preserving softness shape.
      * Implemented as a smoothstep remap of alpha.
      */
-    fun choke(matte: FloatArray, choke: Float): FloatArray {
+    fun choke(
+        matte: FloatArray,
+        choke: Float,
+    ): FloatArray {
         val c = choke.coerceIn(-0.9f, 0.9f)
         return FloatArray(matte.size) { i ->
             val a = matte[i]
@@ -162,7 +185,10 @@ object Feather {
     }
 
     /** Gamma-corrects matte falloff (edge contrast control). */
-    fun gamma(matte: FloatArray, gamma: Double): FloatArray {
+    fun gamma(
+        matte: FloatArray,
+        gamma: Double,
+    ): FloatArray {
         require(gamma > 0.0) { "gamma must be positive" }
         return FloatArray(matte.size) { i ->
             Math.pow(matte[i].toDouble().coerceIn(0.0, 1.0), gamma).toFloat()
@@ -173,8 +199,10 @@ object Feather {
     fun invert(matte: FloatArray): FloatArray = FloatArray(matte.size) { 1f - matte[it] }
 
     /** Scales matte opacity. */
-    fun scale(matte: FloatArray, factor: Float): FloatArray =
-        FloatArray(matte.size) { (matte[it] * factor).coerceIn(0f, 1f) }
+    fun scale(
+        matte: FloatArray,
+        factor: Float,
+    ): FloatArray = FloatArray(matte.size) { (matte[it] * factor).coerceIn(0f, 1f) }
 
     /** Coverage statistics: mean, min, max, fraction fully opaque/transparent. */
     fun stats(matte: FloatArray): MatteStats {
@@ -200,7 +228,10 @@ object Feather {
     }
 
     /** Root-mean-square difference between two mattes (regression metric). */
-    fun rmsDifference(a: FloatArray, b: FloatArray): Double {
+    fun rmsDifference(
+        a: FloatArray,
+        b: FloatArray,
+    ): Double {
         require(a.size == b.size) { "matte sizes differ" }
         if (a.isEmpty()) return 0.0
         var sum = 0.0

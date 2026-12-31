@@ -1,6 +1,6 @@
 package com.rotalex.videostudio.core.engine.encode
-import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Test
 
 class PlatformPresetsGeneratedTest {
     @Test fun platform_instagram_reel() {

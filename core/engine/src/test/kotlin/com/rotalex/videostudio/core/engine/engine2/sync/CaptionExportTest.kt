@@ -6,11 +6,11 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class CaptionExportTest {
-
-    private val cues = listOf(
-        Cue(1, 0, 90, "Hola mundo"),
-        Cue(2, 90, 180, "Segunda línea\ncon dos renglones"),
-    )
+    private val cues =
+        listOf(
+            Cue(1, 0, 90, "Hola mundo"),
+            Cue(2, 90, 180, "Segunda línea\ncon dos renglones"),
+        )
 
     @Test
     fun webVttExportAndParse() {

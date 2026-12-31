@@ -13,10 +13,18 @@ package com.rotalex.videostudio.core.engine.mcp2
  * original arguments is kept so a replay can prove which call happened
  * without retaining secrets.
  */
-enum class AuditOutcome(val label: String) {
-    ALLOWED("allowed"), DENIED("denied"), DRY_RUN("dry_run"),
-    APPROVAL_REQUESTED("approval_requested"), APPROVED("approved"),
-    REJECTED("rejected"), FAILED("failed"), REPLAYED("replayed");
+enum class AuditOutcome(
+    val label: String,
+) {
+    ALLOWED("allowed"),
+    DENIED("denied"),
+    DRY_RUN("dry_run"),
+    APPROVAL_REQUESTED("approval_requested"),
+    APPROVED("approved"),
+    REJECTED("rejected"),
+    FAILED("failed"),
+    REPLAYED("replayed"),
+    ;
 
     companion object {
         fun fromLabel(label: String): AuditOutcome? = entries.firstOrNull { it.label == label }
@@ -48,27 +56,28 @@ data class AuditEntry(
     val hash: String,
 ) {
     /** Canonical form that is hashed; excludes [hash] itself. */
-    fun hashableJson(): JsonObject = jObj(
-        "sequence" to jNum(sequence),
-        "id" to jStr(id),
-        "atMs" to jNum(atMs),
-        "accountId" to jStr(accountId),
-        "principalId" to jStr(principalId),
-        "principalKind" to jStr(principalKind.label),
-        "grantId" to jStr(grantId),
-        "toolName" to jStr(toolName),
-        "outcome" to jStr(outcome.label),
-        "riskTier" to jStr(riskTier.label),
-        "arguments" to arguments,
-        "argumentsFingerprint" to jStr(argumentsFingerprint),
-        "costUnits" to jNum(costUnits),
-        "durationMs" to jNum(durationMs),
-        "errorCode" to errorCode.toJson(),
-        "approvalId" to approvalId.toJson(),
-        "planToken" to planToken.toJson(),
-        "idempotencyKey" to idempotencyKey.toJson(),
-        "previousHash" to jStr(previousHash),
-    )
+    fun hashableJson(): JsonObject =
+        jObj(
+            "sequence" to jNum(sequence),
+            "id" to jStr(id),
+            "atMs" to jNum(atMs),
+            "accountId" to jStr(accountId),
+            "principalId" to jStr(principalId),
+            "principalKind" to jStr(principalKind.label),
+            "grantId" to jStr(grantId),
+            "toolName" to jStr(toolName),
+            "outcome" to jStr(outcome.label),
+            "riskTier" to jStr(riskTier.label),
+            "arguments" to arguments,
+            "argumentsFingerprint" to jStr(argumentsFingerprint),
+            "costUnits" to jNum(costUnits),
+            "durationMs" to jNum(durationMs),
+            "errorCode" to errorCode.toJson(),
+            "approvalId" to approvalId.toJson(),
+            "planToken" to planToken.toJson(),
+            "idempotencyKey" to idempotencyKey.toJson(),
+            "previousHash" to jStr(previousHash),
+        )
 
     fun toJson(): JsonObject = hashableJson().with("hash", jStr(hash))
 
@@ -125,39 +134,44 @@ data class AuditAppendRequest(
     val idempotencyKey: String? = null,
 )
 
-class AuditLog(private val seed: Long = 7L) {
+class AuditLog(
+    private val seed: Long = 7L,
+) {
     private val entries = ArrayList<AuditEntry>()
     private val rng = SeededRng(seed)
 
     val size: Int get() = entries.size
+
     fun lastHash(): String = entries.lastOrNull()?.hash ?: AuditEntry.GENESIS_HASH
+
     fun all(): List<AuditEntry> = entries.toList()
 
     fun append(request: AuditAppendRequest): AuditEntry {
         val sequence = entries.size.toLong() + 1
         val redacted = Redactor.redactJson(request.arguments) as JsonObject
-        val draft = AuditEntry(
-            sequence = sequence,
-            id = "aud_${sequence.toString(36).padStart(4, '0')}${rng.nextHex(6)}",
-            atMs = request.atMs,
-            accountId = request.accountId,
-            principalId = request.principalId,
-            principalKind = request.principalKind,
-            grantId = request.grantId,
-            toolName = request.toolName,
-            outcome = request.outcome,
-            riskTier = request.riskTier,
-            arguments = redacted,
-            argumentsFingerprint = Sha256.fingerprint(request.arguments),
-            costUnits = request.costUnits,
-            durationMs = request.durationMs,
-            errorCode = request.errorCode,
-            approvalId = request.approvalId,
-            planToken = request.planToken,
-            idempotencyKey = request.idempotencyKey,
-            previousHash = lastHash(),
-            hash = "",
-        )
+        val draft =
+            AuditEntry(
+                sequence = sequence,
+                id = "aud_${sequence.toString(36).padStart(4, '0')}${rng.nextHex(6)}",
+                atMs = request.atMs,
+                accountId = request.accountId,
+                principalId = request.principalId,
+                principalKind = request.principalKind,
+                grantId = request.grantId,
+                toolName = request.toolName,
+                outcome = request.outcome,
+                riskTier = request.riskTier,
+                arguments = redacted,
+                argumentsFingerprint = Sha256.fingerprint(request.arguments),
+                costUnits = request.costUnits,
+                durationMs = request.durationMs,
+                errorCode = request.errorCode,
+                approvalId = request.approvalId,
+                planToken = request.planToken,
+                idempotencyKey = request.idempotencyKey,
+                previousHash = lastHash(),
+                hash = "",
+            )
         val sealed = draft.copy(hash = AuditEntry.computeHash(draft.hashableJson()))
         entries.add(sealed)
         return sealed
@@ -169,12 +183,13 @@ class AuditLog(private val seed: Long = 7L) {
         val firstBrokenSequence: Long? = null,
         val problem: String? = null,
     ) {
-        fun toJson(): JsonObject = jObj(
-            "valid" to jBool(valid),
-            "entriesChecked" to jNum(entriesChecked),
-            "firstBrokenSequence" to (firstBrokenSequence?.let { jNum(it) } ?: JsonNull),
-            "problem" to problem.toJson(),
-        )
+        fun toJson(): JsonObject =
+            jObj(
+                "valid" to jBool(valid),
+                "entriesChecked" to jNum(entriesChecked),
+                "firstBrokenSequence" to (firstBrokenSequence?.let { jNum(it) } ?: JsonNull),
+                "problem" to problem.toJson(),
+            )
     }
 
     /** Recomputes every hash and link; reports the first inconsistency. */
@@ -183,17 +198,29 @@ class AuditLog(private val seed: Long = 7L) {
         var expectedSequence = 1L
         for (entry in candidate) {
             if (entry.sequence != expectedSequence) {
-                return Verification(false, candidate.size, entry.sequence,
-                    "sequence gap: expected $expectedSequence, found ${entry.sequence}")
+                return Verification(
+                    false,
+                    candidate.size,
+                    entry.sequence,
+                    "sequence gap: expected $expectedSequence, found ${entry.sequence}",
+                )
             }
             if (entry.previousHash != previousHash) {
-                return Verification(false, candidate.size, entry.sequence,
-                    "previousHash does not match the prior entry hash")
+                return Verification(
+                    false,
+                    candidate.size,
+                    entry.sequence,
+                    "previousHash does not match the prior entry hash",
+                )
             }
             val recomputed = AuditEntry.computeHash(entry.hashableJson())
             if (recomputed != entry.hash) {
-                return Verification(false, candidate.size, entry.sequence,
-                    "entry hash mismatch (content was modified after sealing)")
+                return Verification(
+                    false,
+                    candidate.size,
+                    entry.sequence,
+                    "entry hash mismatch (content was modified after sealing)",
+                )
             }
             previousHash = entry.hash
             expectedSequence++
@@ -210,17 +237,22 @@ class AuditLog(private val seed: Long = 7L) {
         toMs: Long? = null,
         limit: Int = 100,
     ): List<AuditEntry> =
-        entries.filter { entry ->
-            entry.accountId == accountId &&
-                (toolName == null || entry.toolName == toolName) &&
-                (outcome == null || entry.outcome == outcome) &&
-                (principalId == null || entry.principalId == principalId) &&
-                (fromMs == null || entry.atMs >= fromMs) &&
-                (toMs == null || entry.atMs <= toMs)
-        }.takeLast(limit)
+        entries
+            .filter { entry ->
+                entry.accountId == accountId &&
+                    (toolName == null || entry.toolName == toolName) &&
+                    (outcome == null || entry.outcome == outcome) &&
+                    (principalId == null || entry.principalId == principalId) &&
+                    (fromMs == null || entry.atMs >= fromMs) &&
+                    (toMs == null || entry.atMs <= toMs)
+            }.takeLast(limit)
 
     /** Aggregate counts for dashboards and anomaly checks. */
-    fun summarize(accountId: String, fromMs: Long, toMs: Long): AuditSummary {
+    fun summarize(
+        accountId: String,
+        fromMs: Long,
+        toMs: Long,
+    ): AuditSummary {
         val window = entries.filter { it.accountId == accountId && it.atMs in fromMs..toMs }
         return AuditSummary(
             total = window.size,
@@ -229,15 +261,17 @@ class AuditLog(private val seed: Long = 7L) {
             byPrincipal = window.groupingBy { it.principalId }.eachCount(),
             totalCostUnits = window.sumOf { it.costUnits },
             deniedCount = window.count { it.outcome == AuditOutcome.DENIED },
-            destructiveCount = window.count {
-                it.riskTier.level >= RiskTier.DESTRUCTIVE.level && it.outcome == AuditOutcome.ALLOWED
-            },
+            destructiveCount =
+                window.count {
+                    it.riskTier.level >= RiskTier.DESTRUCTIVE.level && it.outcome == AuditOutcome.ALLOWED
+                },
         )
     }
 
     /** JSON Lines export; one canonical entry per line, chain order. */
     fun exportJsonLines(accountId: String? = null): String =
-        entries.filter { accountId == null || it.accountId == accountId }
+        entries
+            .filter { accountId == null || it.accountId == accountId }
             .joinToString("\n") { it.toJson().canonical() }
 
     /** Imports an export for verification; does not trust it until [verify] passes. */
@@ -245,10 +279,12 @@ class AuditLog(private val seed: Long = 7L) {
         val parsed = ArrayList<AuditEntry>()
         for ((index, line) in text.lines().withIndex()) {
             if (line.isBlank()) continue
-            val json = JsonParser.parseOrNull(line) as? JsonObject
-                ?: return Outcome.err(McpFailure.invalidParams("audit line ${index + 1} is not a JSON object"))
-            val entry = AuditEntry.fromJson(json)
-                ?: return Outcome.err(McpFailure.invalidParams("audit line ${index + 1} is missing required fields"))
+            val json =
+                JsonParser.parseOrNull(line) as? JsonObject
+                    ?: return Outcome.err(McpFailure.invalidParams("audit line ${index + 1} is not a JSON object"))
+            val entry =
+                AuditEntry.fromJson(json)
+                    ?: return Outcome.err(McpFailure.invalidParams("audit line ${index + 1} is missing required fields"))
             parsed.add(entry)
         }
         return Outcome.ok(parsed)
@@ -271,11 +307,15 @@ class AuditLog(private val seed: Long = 7L) {
         return ArchiveResult(archived, anchor, entries.size)
     }
 
-    fun verifyFromAnchor(anchorHash: String, anchorSequence: Long): Verification {
+    fun verifyFromAnchor(
+        anchorHash: String,
+        anchorSequence: Long,
+    ): Verification {
         var previousHash = anchorHash
         var expectedSequence = anchorSequence + 1
         for (entry in entries) {
-            if (entry.sequence != expectedSequence || entry.previousHash != previousHash ||
+            if (entry.sequence != expectedSequence ||
+                entry.previousHash != previousHash ||
                 AuditEntry.computeHash(entry.hashableJson()) != entry.hash
             ) {
                 return Verification(false, entries.size, entry.sequence, "chain broken after archive anchor")
@@ -286,7 +326,11 @@ class AuditLog(private val seed: Long = 7L) {
         return Verification(true, entries.size)
     }
 
-    data class ArchiveResult(val archived: List<AuditEntry>, val anchorHash: String, val remaining: Int)
+    data class ArchiveResult(
+        val archived: List<AuditEntry>,
+        val anchorHash: String,
+        val remaining: Int,
+    )
 }
 
 data class AuditSummary(
@@ -298,15 +342,16 @@ data class AuditSummary(
     val deniedCount: Int,
     val destructiveCount: Int,
 ) {
-    fun toJson(): JsonObject = jObj(
-        "total" to jNum(total),
-        "byOutcome" to JsonObject(byOutcome.mapValues { jNum(it.value) }),
-        "byTool" to JsonObject(byTool.mapValues { jNum(it.value) }),
-        "byPrincipal" to JsonObject(byPrincipal.mapValues { jNum(it.value) }),
-        "totalCostUnits" to jNum(totalCostUnits),
-        "deniedCount" to jNum(deniedCount),
-        "destructiveCount" to jNum(destructiveCount),
-    )
+    fun toJson(): JsonObject =
+        jObj(
+            "total" to jNum(total),
+            "byOutcome" to JsonObject(byOutcome.mapValues { jNum(it.value) }),
+            "byTool" to JsonObject(byTool.mapValues { jNum(it.value) }),
+            "byPrincipal" to JsonObject(byPrincipal.mapValues { jNum(it.value) }),
+            "totalCostUnits" to jNum(totalCostUnits),
+            "deniedCount" to jNum(deniedCount),
+            "destructiveCount" to jNum(destructiveCount),
+        )
 }
 
 /**
@@ -315,7 +360,12 @@ data class AuditSummary(
  * the caller.
  */
 object AuditAnomalies {
-    data class Signal(val kind: String, val principalId: String, val detail: String, val count: Int)
+    data class Signal(
+        val kind: String,
+        val principalId: String,
+        val detail: String,
+        val count: Int,
+    )
 
     fun detect(
         entries: List<AuditEntry>,
@@ -331,25 +381,50 @@ object AuditAnomalies {
         for ((principal, own) in byPrincipal) {
             val denied = own.count { it.outcome == AuditOutcome.DENIED }
             if (denied >= denialThreshold) {
-                signals.add(Signal("denial_burst", principal,
-                    "$denied denied calls in window (possible permission probing)", denied))
+                signals.add(
+                    Signal(
+                        "denial_burst",
+                        principal,
+                        "$denied denied calls in window (possible permission probing)",
+                        denied,
+                    ),
+                )
             }
-            val destructive = own.count {
-                it.riskTier.level >= RiskTier.DESTRUCTIVE.level && it.outcome == AuditOutcome.ALLOWED
-            }
+            val destructive =
+                own.count {
+                    it.riskTier.level >= RiskTier.DESTRUCTIVE.level && it.outcome == AuditOutcome.ALLOWED
+                }
             if (destructive >= destructiveThreshold) {
-                signals.add(Signal("destructive_burst", principal,
-                    "$destructive destructive calls in window", destructive))
+                signals.add(
+                    Signal(
+                        "destructive_burst",
+                        principal,
+                        "$destructive destructive calls in window",
+                        destructive,
+                    ),
+                )
             }
             val cost = own.sumOf { it.costUnits }
             if (cost >= costThreshold) {
-                signals.add(Signal("cost_spike", principal,
-                    "$cost cost units in window", own.size))
+                signals.add(
+                    Signal(
+                        "cost_spike",
+                        principal,
+                        "$cost cost units in window",
+                        own.size,
+                    ),
+                )
             }
             val distinctTools = own.map { it.toolName }.toSet().size
             if (distinctTools >= 25) {
-                signals.add(Signal("tool_sweep", principal,
-                    "called $distinctTools distinct tools in window", distinctTools))
+                signals.add(
+                    Signal(
+                        "tool_sweep",
+                        principal,
+                        "called $distinctTools distinct tools in window",
+                        distinctTools,
+                    ),
+                )
             }
         }
         return signals.sortedWith(compareBy({ it.kind }, { it.principalId }))

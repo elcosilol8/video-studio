@@ -7,54 +7,53 @@ import org.junit.jupiter.api.Test
 import kotlin.math.abs
 
 class LottieAdapterTest {
+    private val sampleJson =
+        """
+        {
+          "v": "5.7.4", "nm": "sample", "fr": 30, "ip": 0, "op": 60, "w": 200, "h": 100,
+          "assets": [
+            {"id": "img1", "w": 50, "h": 50, "u": "images/", "p": "logo.png"},
+            {"id": "pre1", "layers": [
+              {"ind": 10, "nm": "inner", "ty": 4, "ip": 0, "op": 60,
+               "ks": {"o": {"a": 0, "k": 100}, "r": {"a": 0, "k": 0},
+                      "p": {"a": 0, "k": [10, 10, 0]}, "a": {"a": 0, "k": [0, 0, 0]},
+                      "s": {"a": 0, "k": [100, 100, 100]}},
+               "shapes": [{"ty": "gr", "it": [
+                 {"ty": "rc", "p": {"a": 0, "k": [0, 0]}, "s": {"a": 0, "k": [20, 20]}},
+                 {"ty": "fl", "c": {"a": 0, "k": [1, 0, 0, 1]}, "o": {"a": 0, "k": 100}}
+               ]}]}
+            ]}
+          ],
+          "layers": [
+            {"ind": 1, "nm": "title", "ty": 5, "ip": 0, "op": 60,
+             "ks": {"o": {"a": 1, "k": [
+                       {"t": 0, "s": [0], "e": [100], "o": {"x": [0.42], "y": [0]}},
+                       {"t": 30, "s": [100], "i": {"x": [0.58], "y": [1]}}]},
+                    "r": {"a": 0, "k": 0},
+                    "p": {"a": 1, "k": [
+                       {"t": 0, "s": [0, 50, 0], "e": [100, 50, 0], "to": [30, -40, 0]},
+                       {"t": 60, "s": [100, 50, 0], "ti": [-30, -40, 0]}]},
+                    "a": {"a": 0, "k": [0, 0, 0]},
+                    "s": {"a": 0, "k": [100, 100, 100]}},
+             "t": {"d": {"k": [{"s": {"t": "Hola", "f": "Inter", "s": 40}}]}}},
+            {"ind": 2, "nm": "bg", "ty": 1, "ip": 0, "op": 60, "sc": "#0a1128", "sw": 200, "sh": 100,
+             "ks": {"o": {"a": 0, "k": 100}, "r": {"a": 0, "k": 0},
+                    "p": {"a": 0, "k": [100, 50, 0]}, "a": {"a": 0, "k": [100, 50, 0]},
+                    "s": {"a": 0, "k": [100, 100, 100]}}},
+            {"ind": 3, "nm": "logo", "ty": 2, "refId": "img1", "ip": 10, "op": 50, "parent": 2,
+             "ks": {"o": {"a": 0, "k": 80}, "r": {"a": 0, "k": 0},
+                    "p": {"a": 0, "k": [20, 20, 0]}, "a": {"a": 0, "k": [0, 0, 0]},
+                    "s": {"a": 0, "k": [50, 50, 100]}}},
+            {"ind": 4, "nm": "nested", "ty": 0, "refId": "pre1", "ip": 0, "op": 60,
+             "ks": {"o": {"a": 0, "k": 100}, "r": {"a": 0, "k": 0},
+                    "p": {"a": 0, "k": [0, 0, 0]}, "a": {"a": 0, "k": [0, 0, 0]},
+                    "s": {"a": 0, "k": [100, 100, 100]}}}
+          ],
+          "markers": [{"cm": "intro", "tm": 0, "dr": 30}, {"cm": "loop", "tm": 30, "dr": 30}]
+        }
+        """.trimIndent()
 
-    private val sampleJson = """
-    {
-      "v": "5.7.4", "nm": "sample", "fr": 30, "ip": 0, "op": 60, "w": 200, "h": 100,
-      "assets": [
-        {"id": "img1", "w": 50, "h": 50, "u": "images/", "p": "logo.png"},
-        {"id": "pre1", "layers": [
-          {"ind": 10, "nm": "inner", "ty": 4, "ip": 0, "op": 60,
-           "ks": {"o": {"a": 0, "k": 100}, "r": {"a": 0, "k": 0},
-                  "p": {"a": 0, "k": [10, 10, 0]}, "a": {"a": 0, "k": [0, 0, 0]},
-                  "s": {"a": 0, "k": [100, 100, 100]}},
-           "shapes": [{"ty": "gr", "it": [
-             {"ty": "rc", "p": {"a": 0, "k": [0, 0]}, "s": {"a": 0, "k": [20, 20]}},
-             {"ty": "fl", "c": {"a": 0, "k": [1, 0, 0, 1]}, "o": {"a": 0, "k": 100}}
-           ]}]}
-        ]}
-      ],
-      "layers": [
-        {"ind": 1, "nm": "title", "ty": 5, "ip": 0, "op": 60,
-         "ks": {"o": {"a": 1, "k": [
-                   {"t": 0, "s": [0], "e": [100], "o": {"x": [0.42], "y": [0]}},
-                   {"t": 30, "s": [100], "i": {"x": [0.58], "y": [1]}}]},
-                "r": {"a": 0, "k": 0},
-                "p": {"a": 1, "k": [
-                   {"t": 0, "s": [0, 50, 0], "e": [100, 50, 0], "to": [30, -40, 0]},
-                   {"t": 60, "s": [100, 50, 0], "ti": [-30, -40, 0]}]},
-                "a": {"a": 0, "k": [0, 0, 0]},
-                "s": {"a": 0, "k": [100, 100, 100]}},
-         "t": {"d": {"k": [{"s": {"t": "Hola", "f": "Inter", "s": 40}}]}}},
-        {"ind": 2, "nm": "bg", "ty": 1, "ip": 0, "op": 60, "sc": "#0a1128", "sw": 200, "sh": 100,
-         "ks": {"o": {"a": 0, "k": 100}, "r": {"a": 0, "k": 0},
-                "p": {"a": 0, "k": [100, 50, 0]}, "a": {"a": 0, "k": [100, 50, 0]},
-                "s": {"a": 0, "k": [100, 100, 100]}}},
-        {"ind": 3, "nm": "logo", "ty": 2, "refId": "img1", "ip": 10, "op": 50, "parent": 2,
-         "ks": {"o": {"a": 0, "k": 80}, "r": {"a": 0, "k": 0},
-                "p": {"a": 0, "k": [20, 20, 0]}, "a": {"a": 0, "k": [0, 0, 0]},
-                "s": {"a": 0, "k": [50, 50, 100]}}},
-        {"ind": 4, "nm": "nested", "ty": 0, "refId": "pre1", "ip": 0, "op": 60,
-         "ks": {"o": {"a": 0, "k": 100}, "r": {"a": 0, "k": 0},
-                "p": {"a": 0, "k": [0, 0, 0]}, "a": {"a": 0, "k": [0, 0, 0]},
-                "s": {"a": 0, "k": [100, 100, 100]}}}
-      ],
-      "markers": [{"cm": "intro", "tm": 0, "dr": 30}, {"cm": "loop", "tm": 30, "dr": 30}]
-    }
-    """.trimIndent()
-
-    private fun parseSample(): LottieComposition =
-        (LottieParser.parse(sampleJson) as LibResult.Ok).value
+    private fun parseSample(): LottieComposition = (LottieParser.parse(sampleJson) as LibResult.Ok).value
 
     @Test
     fun `parse composition model`() {
@@ -92,13 +91,14 @@ class LottieAdapterTest {
         val mid = opacity.sampleScalar(15.0)
         assertTrue(mid in 40.0..60.0, "eased midpoint $mid")
 
-        val hold = AnimatableProperty(
-            null,
-            listOf(
-                Keyframe(0.0, listOf(5.0), hold = true),
-                Keyframe(10.0, listOf(9.0)),
-            ),
-        )
+        val hold =
+            AnimatableProperty(
+                null,
+                listOf(
+                    Keyframe(0.0, listOf(5.0), hold = true),
+                    Keyframe(10.0, listOf(9.0)),
+                ),
+            )
         assertEquals(5.0, hold.sampleScalar(9.9), 1e-9)
         assertEquals(9.0, hold.sampleScalar(10.0), 1e-9)
     }
@@ -157,9 +157,10 @@ class LottieAdapterTest {
     fun `fake renderer emits painter order commands`() {
         val comp = parseSample()
         val renderer = FakeLottieRenderer()
-        val result = renderer.render(
-            LottieRenderRequest(comp, frame = 20.0, viewportWidth = 400, viewportHeight = 200),
-        ) as LibResult.Ok
+        val result =
+            renderer.render(
+                LottieRenderRequest(comp, frame = 20.0, viewportWidth = 400, viewportHeight = 200),
+            ) as LibResult.Ok
         val commands = result.value.flattened()
         // Painter order: nested precomp (inner shape), logo, bg, title reversed listing.
         assertTrue(commands.any { it is DrawCommand.Solid && it.layerName == "bg" })
@@ -179,21 +180,38 @@ class LottieAdapterTest {
         val early = renderer.render(LottieRenderRequest(comp, 5.0, 200, 100)) as LibResult.Ok
         assertFalse(early.value.flattened().any { it.layerName == "logo" })
 
-        val recolored = renderer.render(
-            LottieRenderRequest(
-                comp, 20.0, 200, 100,
-                dynamicProperties = listOf(
-                    DynamicProperty.Recolor("bg", Rgba(1.0, 0.0, 0.0)),
-                    DynamicProperty.SetText("title", "Chau"),
-                    DynamicProperty.SetOpacity("logo", 0.25),
+        val recolored =
+            renderer.render(
+                LottieRenderRequest(
+                    comp,
+                    20.0,
+                    200,
+                    100,
+                    dynamicProperties =
+                        listOf(
+                            DynamicProperty.Recolor("bg", Rgba(1.0, 0.0, 0.0)),
+                            DynamicProperty.SetText("title", "Chau"),
+                            DynamicProperty.SetOpacity("logo", 0.25),
+                        ),
                 ),
-            ),
-        ) as LibResult.Ok
-        val solid = recolored.value.flattened().filterIsInstance<DrawCommand.Solid>().first()
+            ) as LibResult.Ok
+        val solid =
+            recolored.value
+                .flattened()
+                .filterIsInstance<DrawCommand.Solid>()
+                .first()
         assertEquals(Rgba(1.0, 0.0, 0.0), solid.color)
-        val text = recolored.value.flattened().filterIsInstance<DrawCommand.TextRun>().first()
+        val text =
+            recolored.value
+                .flattened()
+                .filterIsInstance<DrawCommand.TextRun>()
+                .first()
         assertEquals("Chau", text.text)
-        val image = recolored.value.flattened().filterIsInstance<DrawCommand.ImageRef>().first()
+        val image =
+            recolored.value
+                .flattened()
+                .filterIsInstance<DrawCommand.ImageRef>()
+                .first()
         assertEquals(0.25, image.opacity, 1e-9)
     }
 
@@ -209,10 +227,11 @@ class LottieAdapterTest {
         assertEquals("compottie-lite", audit.recommendedArtifact())
         assertTrue(audit.warnings.any { it.contains("external image") })
 
-        val withExpression = sampleJson.replace(
-            "\"o\": {\"a\": 1, \"k\": [",
-            "\"o\": {\"a\": 1, \"x\": \"time * 10\", \"k\": [",
-        )
+        val withExpression =
+            sampleJson.replace(
+                "\"o\": {\"a\": 1, \"k\": [",
+                "\"o\": {\"a\": 1, \"x\": \"time * 10\", \"k\": [",
+            )
         val parsed = (LottieParser.parse(withExpression) as LibResult.Ok).value
         val exprAudit = LottieAuditor.audit(parsed)
         assertTrue(exprAudit.requiresFullCompottie())
@@ -237,9 +256,10 @@ class LottieAdapterTest {
 
     @Test
     fun `dotlottie manifest parsing`() {
-        val manifest = DotLottie.parseManifest(
-            """{"version":"1.0","generator":"test","animations":[{"id":"main","speed":1.5,"loop":true}]}""",
-        ) as LibResult.Ok
+        val manifest =
+            DotLottie.parseManifest(
+                """{"version":"1.0","generator":"test","animations":[{"id":"main","speed":1.5,"loop":true}]}""",
+            ) as LibResult.Ok
         assertEquals("main", manifest.value.animations[0].id)
         assertEquals(1.5, manifest.value.animations[0].speed, 1e-9)
         assertTrue(manifest.value.animations[0].loop)

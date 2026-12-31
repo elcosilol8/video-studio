@@ -1,15 +1,15 @@
 package com.rotalex.videostudio.core.engine.distributed
-import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.Assertions.*
-
 import com.rotalex.videostudio.core.engine.segments.CasKeys
 import com.rotalex.videostudio.core.engine.segments.CasObjectKind
 import com.rotalex.videostudio.core.engine.segments.FrameRate
 import com.rotalex.videostudio.core.engine.segments.SegmentPlanner
 import com.rotalex.videostudio.core.engine.segments.Sha256
+import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Test
+
 class RemoteCasPartitionRetryTest {
-    private fun key(seed: String) =
-        CasKeys.contentKey(CasObjectKind.ENCODED_SEGMENT, seed.encodeToByteArray())
+    private fun key(seed: String) = CasKeys.contentKey(CasObjectKind.ENCODED_SEGMENT, seed.encodeToByteArray())
+
     @Test fun casPutGetRoundTrip() {
         val cas = InMemoryRemoteCas()
         val bytes = "encoded-segment-bytes".encodeToByteArray()
@@ -19,6 +19,7 @@ class RemoteCasPartitionRetryTest {
         assertArrayEquals(bytes, cas.get(key("a")))
         assertEquals(bytes.size.toLong(), cas.totalBytes())
     }
+
     @Test fun casPutIdempotentAndConflict() {
         val cas = InMemoryRemoteCas()
         val bytes = "bytes".encodeToByteArray()
@@ -30,6 +31,7 @@ class RemoteCasPartitionRetryTest {
         assertTrue(conflict is CasPutResult.KeyConflict)
         assertArrayEquals(bytes, cas.get(key("a")))
     }
+
     @Test fun casRejectsDigestMismatch() {
         val cas = InMemoryRemoteCas()
         val bytes = "bytes".encodeToByteArray()
@@ -38,12 +40,14 @@ class RemoteCasPartitionRetryTest {
         assertFalse(cas.contains(key("a")))
         assertNull(cas.get(key("a")))
     }
+
     @Test fun casPresentKeysBatch() {
         val cas = InMemoryRemoteCas()
         val bytes = "b".encodeToByteArray()
         cas.put(key("a"), bytes, Sha256.hex(bytes), "w1", 1L)
         assertEquals(setOf(key("a")), cas.presentKeys(listOf(key("a"), key("b"))))
     }
+
     @Test fun uploadChunkPlanning() {
         val ranges = UploadPlanner.chunkRanges(10L, 4)
         assertEquals(listOf(0L to 4L, 4L to 4L, 8L to 2L), ranges)
@@ -52,6 +56,7 @@ class RemoteCasPartitionRetryTest {
         assertEquals(listOf(4L to 4L), missing)
         assertFalse(UploadPlanner.isComplete(10L, listOf(0L to 4L)))
     }
+
     @Test fun partitionAssignsEverySegmentOnce() {
         val plan = SegmentPlanner.plan(3600L, FrameRate.FPS_30)
         val workers = listOf(WorkerCapacity("w1", 2), WorkerCapacity("w2", 2), WorkerCapacity("w3", 1))
@@ -63,6 +68,7 @@ class RemoteCasPartitionRetryTest {
             assertTrue(SegmentPartition.imbalance(assignments) >= 1.0)
         }
     }
+
     @Test fun partitionRespectsSpeed() {
         val plan = SegmentPlanner.plan(3600L, FrameRate.FPS_30)
         val workers = listOf(WorkerCapacity("fast", 4, relativeSpeed = 4.0), WorkerCapacity("slow", 1, relativeSpeed = 1.0))
@@ -71,6 +77,7 @@ class RemoteCasPartitionRetryTest {
         val slow = assignments.first { it.workerId == "slow" }
         assertTrue(fast.segmentCount >= slow.segmentCount)
     }
+
     @Test fun tasksForPlanPrioritized() {
         val plan = SegmentPlanner.plan(1800L, FrameRate.FPS_30)
         val keys = plan.segments.associate { it.index to key("s${it.index}") }
@@ -81,6 +88,7 @@ class RemoteCasPartitionRetryTest {
             SegmentPartition.tasksFor(plan, emptyMap())
         }
     }
+
     @Test fun retryBackoffDeterministicAndBounded() {
         val policy = RetryPolicy(maxAttempts = 5, baseDelayMillis = 250L, maxDelayMillis = 5000L)
         val first = IdempotentRetry.delayMillis(policy, 1, "op:seg:abc")
@@ -90,6 +98,7 @@ class RemoteCasPartitionRetryTest {
         assertTrue(later <= 5000L * 2L)
         assertTrue(IdempotentRetry.totalDelayBudgetMillis(policy, "op:seg:abc") > 0L)
     }
+
     @Test fun retryPolicyDecisions() {
         val policy = RetryPolicy(maxAttempts = 3)
         assertTrue(IdempotentRetry.shouldRetry(policy, 1, ErrorClass.TRANSIENT))
@@ -98,6 +107,7 @@ class RemoteCasPartitionRetryTest {
         assertFalse(IdempotentRetry.shouldRetry(policy, 1, ErrorClass.LEASE_LOST))
         assertEquals("upload:seg:x", IdempotentRetry.idempotencyKey("upload", "seg:x"))
     }
+
     @Test fun deterministicUnitRange() {
         for (salt in 0 until 50) {
             val unit = IdempotentRetry.deterministicUnit("seed-$salt", salt)
@@ -105,6 +115,7 @@ class RemoteCasPartitionRetryTest {
         }
         assertEquals(IdempotentRetry.deterministicUnit("s", 1), IdempotentRetry.deterministicUnit("s", 1), 0.0)
     }
+
     @Test fun dedupLedgerSemantics() {
         val ledger = DedupLedger()
         val entry = LedgerEntry("op:1", Sha256.hex("result"), LamportTimestamp(1L, "w1"), "w1")

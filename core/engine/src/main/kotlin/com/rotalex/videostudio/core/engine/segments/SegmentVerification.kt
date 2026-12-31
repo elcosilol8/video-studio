@@ -44,29 +44,64 @@ public data class SegmentExpectation(
 /** One verification failure, named precisely. */
 public sealed interface VerificationProblem {
     /** Codec mismatch. */
-    public data class CodecMismatch(public val expected: String, public val actual: String) : VerificationProblem
+    public data class CodecMismatch(
+        public val expected: String,
+        public val actual: String,
+    ) : VerificationProblem
+
     /** Dimension mismatch. */
-    public data class DimensionMismatch(public val expectedWidth: Int, public val expectedHeight: Int, public val actualWidth: Int, public val actualHeight: Int) : VerificationProblem
+    public data class DimensionMismatch(
+        public val expectedWidth: Int,
+        public val expectedHeight: Int,
+        public val actualWidth: Int,
+        public val actualHeight: Int,
+    ) : VerificationProblem
+
     /** Frame count mismatch. */
-    public data class FrameCountMismatch(public val expected: Long, public val actual: Long) : VerificationProblem
+    public data class FrameCountMismatch(
+        public val expected: Long,
+        public val actual: Long,
+    ) : VerificationProblem
+
     /** First packet is not a keyframe: stream-copy concat would break. */
     public data object FirstPacketNotKeyframe : VerificationProblem
+
     /** A keyframe inside the segment is off the GOP grid. */
-    public data class KeyframeOffGopGrid(public val frameIndex: Long, public val gopSize: Int) : VerificationProblem
+    public data class KeyframeOffGopGrid(
+        public val frameIndex: Long,
+        public val gopSize: Int,
+    ) : VerificationProblem
+
     /** Expected GOP keyframe missing at [frameIndex] (relative to segment). */
-    public data class MissingGopKeyframe(public val frameIndex: Long) : VerificationProblem
+    public data class MissingGopKeyframe(
+        public val frameIndex: Long,
+    ) : VerificationProblem
+
     /** Pixel format mismatch. */
-    public data class PixelFormatMismatch(public val expected: String, public val actual: String) : VerificationProblem
+    public data class PixelFormatMismatch(
+        public val expected: String,
+        public val actual: String,
+    ) : VerificationProblem
+
     /** Color description mismatch in [fields]. */
-    public data class ColorMismatch(public val fields: List<String>) : VerificationProblem
+    public data class ColorMismatch(
+        public val fields: List<String>,
+    ) : VerificationProblem
+
     /** Empty file. */
     public data object EmptyFile : VerificationProblem
+
     /** Duration far from frame-count expectation. */
-    public data class DurationMismatch(public val expectedMicros: Long, public val actualMicros: Long) : VerificationProblem
+    public data class DurationMismatch(
+        public val expectedMicros: Long,
+        public val actualMicros: Long,
+    ) : VerificationProblem
 }
 
 /** Verification verdict. */
-public data class VerificationResult(public val problems: List<VerificationProblem>) {
+public data class VerificationResult(
+    public val problems: List<VerificationProblem>,
+) {
     /** True when no problem was found. */
     public val isValid: Boolean get() = problems.isEmpty()
 }
@@ -77,15 +112,24 @@ public object SegmentVerification {
      * Verifies [probe] against [expectation]. Keyframe indexes in the probe
      * are relative to the segment start. Duration tolerance is one frame.
      */
-    public fun verify(probe: SegmentProbe, expectation: SegmentExpectation): VerificationResult {
+    public fun verify(
+        probe: SegmentProbe,
+        expectation: SegmentExpectation,
+    ): VerificationResult {
         val problems = mutableListOf<VerificationProblem>()
         if (probe.byteSize == 0L) problems.add(VerificationProblem.EmptyFile)
         if (probe.codec != expectation.expectedCodecName) {
             problems.add(VerificationProblem.CodecMismatch(expectation.expectedCodecName, probe.codec))
         }
         if (probe.width != expectation.canvas.width || probe.height != expectation.canvas.height) {
-            problems.add(VerificationProblem.DimensionMismatch(
-                expectation.canvas.width, expectation.canvas.height, probe.width, probe.height))
+            problems.add(
+                VerificationProblem.DimensionMismatch(
+                    expectation.canvas.width,
+                    expectation.canvas.height,
+                    probe.width,
+                    probe.height,
+                ),
+            )
         }
         if (probe.pixelFormat != expectation.canvas.pixelFormat) {
             problems.add(VerificationProblem.PixelFormatMismatch(expectation.canvas.pixelFormat, probe.pixelFormat))
@@ -120,11 +164,17 @@ public object SegmentVerification {
     }
 
     /** Expected relative keyframe indexes for a segment of [frameCount] frames. */
-    public fun expectedKeyframes(frameCount: Long, gopSize: Int): List<Long> {
+    public fun expectedKeyframes(
+        frameCount: Long,
+        gopSize: Int,
+    ): List<Long> {
         require(frameCount >= 0L && gopSize > 0) { "invalid keyframe inputs" }
         val result = mutableListOf<Long>()
         var frame = 0L
-        while (frame < frameCount) { result.add(frame); frame += gopSize }
+        while (frame < frameCount) {
+            result.add(frame)
+            frame += gopSize
+        }
         return result
     }
 }

@@ -6,8 +6,11 @@ import org.junit.jupiter.api.Test
 import kotlin.math.abs
 
 class SequenceAndAudioTest {
-    private fun summary(index: Int, luma: Double, hash: Long): FrameSummary =
-        FrameSummary(index, index * 33L, luma, 0, 255, hash, hash * 31)
+    private fun summary(
+        index: Int,
+        luma: Double,
+        hash: Long,
+    ): FrameSummary = FrameSummary(index, index * 33L, luma, 0, 255, hash, hash * 31)
 
     @Test
     fun frozenRunsDetected() {
@@ -21,9 +24,10 @@ class SequenceAndAudioTest {
 
     @Test
     fun blackAndWhiteRunsDetected() {
-        val frames = (0 until 20).map {
-            summary(it, if (it in 5..9) 1.0 else 120.0, it.toLong())
-        }
+        val frames =
+            (0 until 20).map {
+                summary(it, if (it in 5..9) 1.0 else 120.0, it.toLong())
+            }
         val issues = FrameSequenceQa.blankRuns(frames)
         assertEquals(1, issues.size)
         assertEquals("black", issues[0].kind)
@@ -39,11 +43,12 @@ class SequenceAndAudioTest {
 
     @Test
     fun hardCutsDetected() {
-        val frames = listOf(
-            summary(0, 100.0, 0L),
-            summary(1, 100.0, 1L),
-            summary(2, 100.0, -1L),
-        )
+        val frames =
+            listOf(
+                summary(0, 100.0, 0L),
+                summary(1, 100.0, 1L),
+                summary(2, 100.0, -1L),
+            )
         val cuts = FrameSequenceQa.hardCuts(frames, hashDistance = 28)
         assertEquals(1, cuts.size)
         assertEquals(2, cuts[0].startFrame)
@@ -51,13 +56,14 @@ class SequenceAndAudioTest {
 
     @Test
     fun contentRectFindsLetterbox() {
-        val frame = ArgbFrame.of(100, 100) { _, y ->
-            if (y in 20 until 80) {
-                ArgbFrame.packArgb(255, 200, 200, 200)
-            } else {
-                ArgbFrame.packArgb(255, 0, 0, 0)
+        val frame =
+            ArgbFrame.of(100, 100) { _, y ->
+                if (y in 20 until 80) {
+                    ArgbFrame.packArgb(255, 200, 200, 200)
+                } else {
+                    ArgbFrame.packArgb(255, 0, 0, 0)
+                }
             }
-        }
         val rect = FrameSequenceQa.contentRect(frame)
         assertEquals(20, rect.y)
         assertEquals(60, rect.height)
@@ -67,9 +73,10 @@ class SequenceAndAudioTest {
     fun firstFrameCompleteGate() {
         val blank = ArgbFrame.solid(64, 64, ArgbFrame.packArgb(255, 0, 0, 0))
         assertEquals(QaVerdict.FAIL, FrameSequenceQa.firstFrameComplete(blank).verdict)
-        val rich = ArgbFrame.of(64, 64) { x, y ->
-            ArgbFrame.packArgb(255, x * 4, y * 4, (x + y) * 2)
-        }
+        val rich =
+            ArgbFrame.of(64, 64) { x, y ->
+                ArgbFrame.packArgb(255, x * 4, y * 4, (x + y) * 2)
+            }
         assertEquals(QaVerdict.PASS, FrameSequenceQa.firstFrameComplete(rich).verdict)
     }
 
@@ -94,13 +101,19 @@ class SequenceAndAudioTest {
     fun safeZoneChecks() {
         val safe = SafeZoneSpec.REELS.safeRect(1080, 1920)
         assertTrue(safe.width < 1080 && safe.height < 1920)
-        val inside = SafeZoneQa.contentInsideSafeZone(
-            1080, 1920, PixelRect(safe.x + 10, safe.y + 10, 200, 100),
-        )
+        val inside =
+            SafeZoneQa.contentInsideSafeZone(
+                1080,
+                1920,
+                PixelRect(safe.x + 10, safe.y + 10, 200, 100),
+            )
         assertEquals(QaVerdict.PASS, inside.verdict)
-        val escaping = SafeZoneQa.contentInsideSafeZone(
-            1080, 1920, PixelRect(0, 1800, 1080, 100),
-        )
+        val escaping =
+            SafeZoneQa.contentInsideSafeZone(
+                1080,
+                1920,
+                PixelRect(0, 1800, 1080, 100),
+            )
         assertEquals(QaVerdict.FAIL, escaping.verdict)
     }
 
@@ -111,21 +124,25 @@ class SequenceAndAudioTest {
         assertEquals(21.0, ContrastQa.contrastRatio(white, black), 0.1)
         assertEquals(1.0, ContrastQa.contrastRatio(white, white), 1e-9)
         val darkFrame = ArgbFrame.solid(64, 64, ArgbFrame.packArgb(255, 10, 17, 40))
-        val result = ContrastQa.captionContrast(
-            darkFrame, PixelRect(0, 40, 64, 20), white,
-        )
+        val result =
+            ContrastQa.captionContrast(
+                darkFrame,
+                PixelRect(0, 40, 64, 20),
+                white,
+            )
         assertEquals(QaVerdict.PASS, result.verdict)
     }
 
     @Test
     fun sharpnessSeparatesEdgesFromBlur() {
-        val checker = ArgbFrame.of(64, 64) { x, y ->
-            if ((x + y) % 2 == 0) {
-                ArgbFrame.packArgb(255, 255, 255, 255)
-            } else {
-                ArgbFrame.packArgb(255, 0, 0, 0)
+        val checker =
+            ArgbFrame.of(64, 64) { x, y ->
+                if ((x + y) % 2 == 0) {
+                    ArgbFrame.packArgb(255, 255, 255, 255)
+                } else {
+                    ArgbFrame.packArgb(255, 0, 0, 0)
+                }
             }
-        }
         val flat = ArgbFrame.solid(64, 64, ArgbFrame.packArgb(255, 128, 128, 128))
         assertTrue(SharpnessQa.laplacianVariance(checker) > SharpnessQa.laplacianVariance(flat))
         assertEquals(QaVerdict.FAIL, SharpnessQa.sharpnessCheck(flat, 40.0).verdict)
@@ -163,7 +180,8 @@ class SequenceAndAudioTest {
         val tone = PcmAudio.sine(48_000, 3000, 1000.0, amplitude = 0.19, channels = 2)
         val result = AudioQa.audioGate(tone)
         assertEquals(
-            QaVerdict.PASS, result.verdict,
+            QaVerdict.PASS,
+            result.verdict,
             "gate failed: ${result.message} measurements=${result.measurements}",
         )
     }
@@ -180,9 +198,12 @@ class SequenceAndAudioTest {
     fun silenceSegmentsFound() {
         val tone = PcmAudio.sine(48_000, 1000, 440.0, amplitude = 0.5)
         val gap = PcmAudio.silence(48_000, 800)
-        val combined = PcmAudio(
-            48_000, 1, tone.samplesCopy() + gap.samplesCopy() + tone.samplesCopy(),
-        )
+        val combined =
+            PcmAudio(
+                48_000,
+                1,
+                tone.samplesCopy() + gap.samplesCopy() + tone.samplesCopy(),
+            )
         val segments = AudioQa.silenceSegments(combined, minMs = 300)
         assertEquals(1, segments.size)
         assertTrue(segments[0].first in 900..1100, "segment ${segments[0]}")
@@ -194,10 +215,12 @@ class SequenceAndAudioTest {
         assertEquals(0.0, AudioQa.stereoBalanceDb(mono), 0.01)
         assertEquals(1.0, AudioQa.phaseCorrelation(mono), 0.001)
         val left = mono.channelData(0)
-        val inverted = PcmAudio(
-            48_000, 2,
-            FloatArray(left.size * 2) { i -> if (i % 2 == 0) left[i / 2] else -left[i / 2] },
-        )
+        val inverted =
+            PcmAudio(
+                48_000,
+                2,
+                FloatArray(left.size * 2) { i -> if (i % 2 == 0) left[i / 2] else -left[i / 2] },
+            )
         assertEquals(-1.0, AudioQa.phaseCorrelation(inverted), 0.001)
     }
 

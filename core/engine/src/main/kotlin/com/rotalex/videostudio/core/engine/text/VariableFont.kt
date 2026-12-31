@@ -36,8 +36,7 @@ public data class VariationAxis(
     public val isRegistered: Boolean get() = tag.all { it.isLowerCase() }
 
     /** Clamps [value] into the axis range. */
-    public fun clamp(value: Double): Double =
-        value.coerceIn(minValue, maxValue)
+    public fun clamp(value: Double): Double = value.coerceIn(minValue, maxValue)
 
     /**
      * Snaps [value] to the quantization grid anchored at [minValue],
@@ -52,19 +51,27 @@ public data class VariationAxis(
 
     /** Number of distinct quantized positions on this axis. */
     public val quantizedPositions: Int
-        get() = (round((maxValue - minValue) / quantizationStep) + 1)
-            .toInt().coerceAtLeast(1)
+        get() =
+            (round((maxValue - minValue) / quantizationStep) + 1)
+                .toInt()
+                .coerceAtLeast(1)
 
     /** Normalized coordinate -1..0..1 (OpenType normalized space). */
     public fun normalize(value: Double): Double {
         val v = clamp(value)
         return when {
             v < defaultValue ->
-                if (defaultValue == minValue) 0.0
-                else (v - defaultValue) / (defaultValue - minValue)
+                if (defaultValue == minValue) {
+                    0.0
+                } else {
+                    (v - defaultValue) / (defaultValue - minValue)
+                }
             v > defaultValue ->
-                if (maxValue == defaultValue) 0.0
-                else (v - defaultValue) / (maxValue - defaultValue)
+                if (maxValue == defaultValue) {
+                    0.0
+                } else {
+                    (v - defaultValue) / (maxValue - defaultValue)
+                }
             else -> 0.0
         }
     }
@@ -81,32 +88,26 @@ public data class VariationAxis(
 
     public companion object {
         /** Weight axis, step 25 (100, 125, ..., 900). */
-        public fun weight(step: Double = 25.0): VariationAxis =
-            VariationAxis("wght", 100.0, 400.0, 900.0, step, "Weight")
+        public fun weight(step: Double = 25.0): VariationAxis = VariationAxis("wght", 100.0, 400.0, 900.0, step, "Weight")
 
         /** Width axis (percent), step 2.5. */
-        public fun width(step: Double = 2.5): VariationAxis =
-            VariationAxis("wdth", 50.0, 100.0, 200.0, step, "Width")
+        public fun width(step: Double = 2.5): VariationAxis = VariationAxis("wdth", 50.0, 100.0, 200.0, step, "Width")
 
         /** Optical size axis (points), step 1. */
         public fun opticalSize(
             min: Double = 6.0,
             max: Double = 144.0,
             step: Double = 1.0,
-        ): VariationAxis =
-            VariationAxis("opsz", min, 14.0.coerceIn(min, max), max, step, "Optical size")
+        ): VariationAxis = VariationAxis("opsz", min, 14.0.coerceIn(min, max), max, step, "Optical size")
 
         /** Slant axis (degrees, negative = oblique forward), step 1. */
-        public fun slant(step: Double = 1.0): VariationAxis =
-            VariationAxis("slnt", -12.0, 0.0, 0.0, step, "Slant")
+        public fun slant(step: Double = 1.0): VariationAxis = VariationAxis("slnt", -12.0, 0.0, 0.0, step, "Slant")
 
         /** Italic axis 0..1, step 1 (discrete in practice). */
-        public fun italic(): VariationAxis =
-            VariationAxis("ital", 0.0, 0.0, 1.0, 1.0, "Italic")
+        public fun italic(): VariationAxis = VariationAxis("ital", 0.0, 0.0, 1.0, 1.0, "Italic")
 
         /** Grade axis, step 10. */
-        public fun grade(step: Double = 10.0): VariationAxis =
-            VariationAxis("GRAD", -200.0, 0.0, 150.0, step, "Grade")
+        public fun grade(step: Double = 10.0): VariationAxis = VariationAxis("GRAD", -200.0, 0.0, 150.0, step, "Grade")
     }
 }
 
@@ -137,25 +138,22 @@ public class VariableFont(
     public fun hasAxis(tag: String): Boolean = tag in byTag
 
     /** Default coordinates (every axis at its default). */
-    public fun defaultCoordinates(): Map<String, Double> =
-        axes.associate { it.tag to it.defaultValue }
+    public fun defaultCoordinates(): Map<String, Double> = axes.associate { it.tag to it.defaultValue }
 
     /**
      * Quantizes requested [coordinates]: unknown tags are dropped,
      * missing axes take defaults, values snap to their grids.
      */
-    public fun quantize(
-        coordinates: Map<String, Double>,
-    ): Map<String, Double> = axes.associate { axis ->
-        axis.tag to axis.quantize(coordinates[axis.tag] ?: axis.defaultValue)
-    }
+    public fun quantize(coordinates: Map<String, Double>): Map<String, Double> =
+        axes.associate { axis ->
+            axis.tag to axis.quantize(coordinates[axis.tag] ?: axis.defaultValue)
+        }
 
     /** Normalized (-1..1) coordinates for quantized [coordinates]. */
-    public fun normalize(
-        coordinates: Map<String, Double>,
-    ): Map<String, Double> = axes.associate { axis ->
-        axis.tag to axis.normalize(coordinates[axis.tag] ?: axis.defaultValue)
-    }
+    public fun normalize(coordinates: Map<String, Double>): Map<String, Double> =
+        axes.associate { axis ->
+            axis.tag to axis.normalize(coordinates[axis.tag] ?: axis.defaultValue)
+        }
 
     /**
      * Stable cache fingerprint of the quantized instance, e.g.
@@ -164,27 +162,24 @@ public class VariableFont(
      */
     public fun fingerprint(coordinates: Map<String, Double>): String {
         val q = quantize(coordinates)
-        val parts = q.entries.sortedBy { it.key }.map { (tag, value) ->
-            "$tag=${formatAxisValue(value)}"
-        }
+        val parts =
+            q.entries.sortedBy { it.key }.map { (tag, value) ->
+                "$tag=${formatAxisValue(value)}"
+            }
         return (listOf(familyName) + parts).joinToString("|")
     }
 
     /** Total distinct quantized instances (product of axis positions). */
-    public fun quantizedInstanceCount(): Long =
-        axes.fold(1L) { acc, axis -> acc * axis.quantizedPositions }
+    public fun quantizedInstanceCount(): Long = axes.fold(1L) { acc, axis -> acc * axis.quantizedPositions }
 
     /** Named instance by name (case-insensitive), or null. */
-    public fun namedInstance(name: String): NamedInstance? =
-        namedInstances.firstOrNull { it.name.equals(name, ignoreCase = true) }
+    public fun namedInstance(name: String): NamedInstance? = namedInstances.firstOrNull { it.name.equals(name, ignoreCase = true) }
 
     /**
      * Nearest named instance to [coordinates] by normalized Euclidean
      * distance, or null when the font declares none.
      */
-    public fun nearestNamedInstance(
-        coordinates: Map<String, Double>,
-    ): NamedInstance? {
+    public fun nearestNamedInstance(coordinates: Map<String, Double>): NamedInstance? {
         if (namedInstances.isEmpty()) return null
         val target = normalize(quantize(coordinates))
         return namedInstances.minByOrNull { instance ->
@@ -207,11 +202,12 @@ public class VariableFont(
         t: Double,
     ): Map<String, Double> {
         val clamped = t.coerceIn(0.0, 1.0)
-        val raw = axes.associate { axis ->
-            val a = from[axis.tag] ?: axis.defaultValue
-            val b = target[axis.tag] ?: axis.defaultValue
-            axis.tag to a + (b - a) * clamped
-        }
+        val raw =
+            axes.associate { axis ->
+                val a = from[axis.tag] ?: axis.defaultValue
+                val b = target[axis.tag] ?: axis.defaultValue
+                axis.tag to a + (b - a) * clamped
+            }
         return quantize(raw)
     }
 
@@ -238,30 +234,35 @@ public class VariableFont(
     public companion object {
         /** Formats an axis value without trailing zeros. */
         public fun formatAxisValue(value: Double): String =
-            if (value == round(value)) round(value).toLong().toString()
-            else value.toString().trimEnd('0').trimEnd('.')
+            if (value == round(value)) {
+                round(value).toLong().toString()
+            } else {
+                value.toString().trimEnd('0').trimEnd('.')
+            }
 
         /** A typical caption font: weight + width + optical size. */
         public fun captionDefault(familyName: String = "CaptionSans"): VariableFont =
             VariableFont(
                 familyName = familyName,
-                axes = listOf(
-                    VariationAxis.weight(),
-                    VariationAxis.width(),
-                    VariationAxis.opticalSize(),
-                ),
-                namedInstances = listOf(
-                    NamedInstance("Regular", mapOf("wght" to 400.0)),
-                    NamedInstance("Medium", mapOf("wght" to 500.0)),
-                    NamedInstance("SemiBold", mapOf("wght" to 600.0)),
-                    NamedInstance("Bold", mapOf("wght" to 700.0)),
-                    NamedInstance("ExtraBold", mapOf("wght" to 800.0)),
-                    NamedInstance("Black", mapOf("wght" to 900.0)),
-                    NamedInstance(
-                        "Condensed Bold",
-                        mapOf("wght" to 700.0, "wdth" to 75.0),
+                axes =
+                    listOf(
+                        VariationAxis.weight(),
+                        VariationAxis.width(),
+                        VariationAxis.opticalSize(),
                     ),
-                ),
+                namedInstances =
+                    listOf(
+                        NamedInstance("Regular", mapOf("wght" to 400.0)),
+                        NamedInstance("Medium", mapOf("wght" to 500.0)),
+                        NamedInstance("SemiBold", mapOf("wght" to 600.0)),
+                        NamedInstance("Bold", mapOf("wght" to 700.0)),
+                        NamedInstance("ExtraBold", mapOf("wght" to 800.0)),
+                        NamedInstance("Black", mapOf("wght" to 900.0)),
+                        NamedInstance(
+                            "Condensed Bold",
+                            mapOf("wght" to 700.0, "wdth" to 75.0),
+                        ),
+                    ),
             )
     }
 }
@@ -278,7 +279,6 @@ public class InterpolatedMetrics(
     public val boldMaster: GlyphMetrics,
     coordinates: Map<String, Double>,
 ) : GlyphMetrics {
-
     /** Quantized coordinates this instance was built for. */
     public val coordinates: Map<String, Double> = font.quantize(coordinates)
 
@@ -286,11 +286,12 @@ public class InterpolatedMetrics(
         font.axis(axisTag) ?: throw IllegalArgumentException("no axis $axisTag")
 
     /** Blend factor 0 (light master) .. 1 (bold master). */
-    public val blend: Double = run {
-        val value = this.coordinates[axisTag] ?: axis.defaultValue
-        val span = axis.maxValue - axis.minValue
-        if (span == 0.0) 0.0 else (value - axis.minValue) / span
-    }
+    public val blend: Double =
+        run {
+            val value = this.coordinates[axisTag] ?: axis.defaultValue
+            val span = axis.maxValue - axis.minValue
+            if (span == 0.0) 0.0 else (value - axis.minValue) / span
+        }
 
     override fun advanceEm(codePoint: Int): Double {
         val a = lightMaster.advanceEm(codePoint)
@@ -298,14 +299,16 @@ public class InterpolatedMetrics(
         return a + (b - a) * blend
     }
 
-    override fun kernEm(left: Int, right: Int): Double {
+    override fun kernEm(
+        left: Int,
+        right: Int,
+    ): Double {
         val a = lightMaster.kernEm(left, right)
         val b = boldMaster.kernEm(left, right)
         return a + (b - a) * blend
     }
 
-    override fun hasGlyph(codePoint: Int): Boolean =
-        lightMaster.hasGlyph(codePoint) && boldMaster.hasGlyph(codePoint)
+    override fun hasGlyph(codePoint: Int): Boolean = lightMaster.hasGlyph(codePoint) && boldMaster.hasGlyph(codePoint)
 
     /** Cache fingerprint of this metrics instance. */
     public fun fingerprint(): String = font.fingerprint(coordinates)
@@ -321,27 +324,28 @@ public class SyntheticVariableMetrics(
     coordinates: Map<String, Double>,
     private val base: GlyphMetrics = TableMetrics,
 ) : GlyphMetrics {
-
     /** Quantized coordinates. */
     public val coordinates: Map<String, Double> = font.quantize(coordinates)
 
     private val widthScale: Double =
         (coordinates["wdth"] ?: 100.0) / 100.0
 
-    private val weightScale: Double = run {
-        val wght = coordinates["wght"] ?: 400.0
-        1.0 + (wght - 400.0) / 500.0 * 0.045
-    }
-
-    private val opticalTrackingEm: Double = run {
-        val opsz = coordinates["opsz"] ?: 14.0
-        when {
-            opsz <= 12.0 -> 0.012
-            opsz <= 20.0 -> 0.0
-            opsz <= 48.0 -> -0.008
-            else -> -0.016
+    private val weightScale: Double =
+        run {
+            val wght = coordinates["wght"] ?: 400.0
+            1.0 + (wght - 400.0) / 500.0 * 0.045
         }
-    }
+
+    private val opticalTrackingEm: Double =
+        run {
+            val opsz = coordinates["opsz"] ?: 14.0
+            when {
+                opsz <= 12.0 -> 0.012
+                opsz <= 20.0 -> 0.0
+                opsz <= 48.0 -> -0.008
+                else -> -0.016
+            }
+        }
 
     override fun advanceEm(codePoint: Int): Double {
         val baseAdvance = base.advanceEm(codePoint)
@@ -349,8 +353,10 @@ public class SyntheticVariableMetrics(
         return baseAdvance * widthScale * weightScale + opticalTrackingEm
     }
 
-    override fun kernEm(left: Int, right: Int): Double =
-        base.kernEm(left, right) * widthScale
+    override fun kernEm(
+        left: Int,
+        right: Int,
+    ): Double = base.kernEm(left, right) * widthScale
 
     override fun hasGlyph(codePoint: Int): Boolean = base.hasGlyph(codePoint)
 

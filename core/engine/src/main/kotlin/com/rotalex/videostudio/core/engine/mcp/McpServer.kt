@@ -107,12 +107,13 @@ public class McpServer(
     public val audit: AuditLog = AuditLog(clockMillis = clockMillis)
 
     private val rateLimiter = RateLimiter(config.policy.maxCallsPerMinute, clockMillis)
-    private val context = McpToolContext(
-        policy = config.policy,
-        audit = audit,
-        serverName = config.serverName,
-        serverVersion = config.serverVersion,
-    )
+    private val context =
+        McpToolContext(
+            policy = config.policy,
+            audit = audit,
+            serverName = config.serverName,
+            serverVersion = config.serverVersion,
+        )
 
     /**
      * Serves until the transport returns EOF. Returns the number of
@@ -141,13 +142,14 @@ public class McpServer(
         }
 
     /** Handles one decoded message. */
-    public fun handleMessage(message: RpcInbound): List<RpcOutbound> = when (message) {
-        is RpcInbound.Notification -> {
-            handleNotification(message)
-            emptyList()
+    public fun handleMessage(message: RpcInbound): List<RpcOutbound> =
+        when (message) {
+            is RpcInbound.Notification -> {
+                handleNotification(message)
+                emptyList()
+            }
+            is RpcInbound.Request -> listOf(handleRequest(message))
         }
-        is RpcInbound.Request -> listOf(handleRequest(message))
-    }
 
     private fun handleNotification(notification: RpcInbound.Notification) {
         when (notification.method) {
@@ -159,8 +161,8 @@ public class McpServer(
         }
     }
 
-    private fun handleRequest(request: RpcInbound.Request): RpcOutbound {
-        return try {
+    private fun handleRequest(request: RpcInbound.Request): RpcOutbound =
+        try {
             val result = dispatch(request)
             RpcOutbound.Result(request.id, result)
         } catch (e: JsonRpcException) {
@@ -171,7 +173,6 @@ public class McpServer(
                 JsonRpcError.internal(e.message?.take(256) ?: e::class.simpleName ?: "failure"),
             )
         }
-    }
 
     private fun dispatch(request: RpcInbound.Request): JsonValue {
         if (request.method !in McpMethods.CLIENT_METHODS) {
@@ -195,21 +196,24 @@ public class McpServer(
     }
 
     private fun initialize(params: JsonValue): JsonValue {
-        val obj = params as? JsonValue.Obj
-            ?: throw JsonRpcException(JsonRpcError.invalidParams("initialize params must be an object"))
+        val obj =
+            params as? JsonValue.Obj
+                ?: throw JsonRpcException(JsonRpcError.invalidParams("initialize params must be an object"))
         val requested = obj["protocolVersion"]?.asStringOrNull()
         negotiatedVersion = McpProtocol.negotiate(requested)
         clientName = (obj["clientInfo"] as? JsonValue.Obj)?.get("name")?.asStringOrNull()
         state = McpServerState.INITIALIZING
         return jsonObjOf(
             "protocolVersion" to JsonValue.Str(negotiatedVersion ?: McpProtocol.LATEST),
-            "capabilities" to jsonObjOf(
-                "tools" to jsonObjOf("listChanged" to JsonValue.Bool(false)),
-            ),
-            "serverInfo" to jsonObjOf(
-                "name" to JsonValue.Str(config.serverName),
-                "version" to JsonValue.Str(config.serverVersion),
-            ),
+            "capabilities" to
+                jsonObjOf(
+                    "tools" to jsonObjOf("listChanged" to JsonValue.Bool(false)),
+                ),
+            "serverInfo" to
+                jsonObjOf(
+                    "name" to JsonValue.Str(config.serverName),
+                    "version" to JsonValue.Str(config.serverVersion),
+                ),
             "instructions" to JsonValue.Str(config.instructions),
         )
     }
@@ -221,19 +225,22 @@ public class McpServer(
         if (cursor != null && cursor.isNotEmpty()) {
             throw JsonRpcException(JsonRpcError.invalidParams("unknown pagination cursor"))
         }
-        val visible = registry.all().filter { tool ->
-            config.policy.decide(tool.name, tool.risk) is PermissionDecision.Allowed
-        }
+        val visible =
+            registry.all().filter { tool ->
+                config.policy.decide(tool.name, tool.risk) is PermissionDecision.Allowed
+            }
         return jsonObjOf(
             "tools" to JsonValue.Arr(visible.map { it.toJson() }),
         )
     }
 
     private fun toolsCall(params: JsonValue): JsonValue {
-        val obj = params as? JsonValue.Obj
-            ?: throw JsonRpcException(JsonRpcError.invalidParams("tools/call params must be an object"))
-        val name = obj["name"]?.asStringOrNull()
-            ?: throw JsonRpcException(JsonRpcError.invalidParams("tools/call requires a tool name"))
+        val obj =
+            params as? JsonValue.Obj
+                ?: throw JsonRpcException(JsonRpcError.invalidParams("tools/call params must be an object"))
+        val name =
+            obj["name"]?.asStringOrNull()
+                ?: throw JsonRpcException(JsonRpcError.invalidParams("tools/call requires a tool name"))
         val arguments = obj["arguments"] ?: jsonObjOf()
         if (arguments !is JsonValue.Obj) {
             throw JsonRpcException(JsonRpcError.invalidParams("tool arguments must be an object"))
@@ -265,42 +272,46 @@ public class McpServer(
             PermissionDecision.Allowed -> Unit
         }
 
-        val validated = when (val result = validator.validate(tool.inputSchema, arguments)) {
-            is ValidationResult.Valid -> result.value as JsonValue.Obj
-            is ValidationResult.Invalid -> {
-                audit.record(name, tool.risk, AuditOutcomes.INVALID, result.issues.firstOrNull()?.path)
-                throw JsonRpcException(result.toRpcError(name))
+        val validated =
+            when (val result = validator.validate(tool.inputSchema, arguments)) {
+                is ValidationResult.Valid -> result.value as JsonValue.Obj
+                is ValidationResult.Invalid -> {
+                    audit.record(name, tool.risk, AuditOutcomes.INVALID, result.issues.firstOrNull()?.path)
+                    throw JsonRpcException(result.toRpcError(name))
+                }
             }
-        }
 
-        val output = try {
-            tool.handler(ToolArguments(validated), context)
-        } catch (e: JsonRpcException) {
-            audit.record(name, tool.risk, AuditOutcomes.ERROR, e.error.message.take(256))
-            throw e
-        } catch (e: Exception) {
-            audit.record(name, tool.risk, AuditOutcomes.ERROR, e.message?.take(256))
-            throw JsonRpcException(
-                JsonRpcError.internal("tool '$name' failed: ${e.message?.take(256)}"),
-            )
-        }
+        val output =
+            try {
+                tool.handler(ToolArguments(validated), context)
+            } catch (e: JsonRpcException) {
+                audit.record(name, tool.risk, AuditOutcomes.ERROR, e.error.message.take(256))
+                throw e
+            } catch (e: Exception) {
+                audit.record(name, tool.risk, AuditOutcomes.ERROR, e.message?.take(256))
+                throw JsonRpcException(
+                    JsonRpcError.internal("tool '$name' failed: ${e.message?.take(256)}"),
+                )
+            }
         audit.record(name, tool.risk, AuditOutcomes.OK)
         return toolResult(output)
     }
 
     /** MCP tool result envelope: text content plus structured content. */
-    private fun toolResult(output: JsonValue): JsonValue.Obj = jsonObjOf(
-        "content" to JsonValue.Arr(
-            listOf(
-                jsonObjOf(
-                    "type" to JsonValue.Str("text"),
-                    "text" to JsonValue.Str(JsonWriter.write(output, pretty = true)),
+    private fun toolResult(output: JsonValue): JsonValue.Obj =
+        jsonObjOf(
+            "content" to
+                JsonValue.Arr(
+                    listOf(
+                        jsonObjOf(
+                            "type" to JsonValue.Str("text"),
+                            "text" to JsonValue.Str(JsonWriter.write(output, pretty = true)),
+                        ),
+                    ),
                 ),
-            ),
-        ),
-        "structuredContent" to output,
-        "isError" to JsonValue.Bool(false),
-    )
+            "structuredContent" to output,
+            "isError" to JsonValue.Bool(false),
+        )
 }
 
 /**
@@ -312,48 +323,53 @@ public object McpSkillDocGenerator {
     public fun generate(
         registry: McpToolRegistry = defaultMcpTools(),
         config: McpServerConfig = McpServerConfig(),
-    ): String = buildString {
-        append("# ").append(config.serverName).append(" MCP skill\n\n")
-        append("Thin, deterministic MCP server for the video-studio engine ")
-        append("(version ").append(config.serverVersion).append("). ")
-        append("Protocol versions: ").append(McpProtocol.SUPPORTED.joinToString(", "))
-        append(". Transport: stdio, one JSON-RPC 2.0 message per line.\n\n")
-        append("## Rules\n\n")
-        append("- Call `initialize`, then send `notifications/initialized`, before any tool.\n")
-        append("- `render_plan` executes nothing; the host verifies the binary pin and approves execution.\n")
-        append("- Scenes and scripts are deterministic: same input, same output, every run.\n")
-        append("- Validate with `scene_validate` / `script_check` before planning or running.\n")
-        append("- Arguments are closed schemas: unknown fields are rejected.\n\n")
-        append("## Tools (").append(registry.size).append(")\n\n")
-        append("| Tool | Risk | Description |\n|---|---|---|\n")
-        for (tool in registry.all()) {
-            append("| `").append(tool.name).append("` | ").append(tool.risk.name)
-            append(" | ").append(tool.description.replace("|", "\\|")).append(" |\n")
-        }
-        append("\n")
-        for (tool in registry.all()) {
-            append("### `").append(tool.name).append("` — ").append(tool.title).append("\n\n")
-            append(tool.description).append("\n\n")
-            append("Risk: `").append(tool.risk.name).append("`. Arguments:\n\n")
-            if (tool.inputSchema.properties.isEmpty()) {
-                append("- (none)\n\n")
-            } else {
-                for ((name, schema) in tool.inputSchema.properties) {
-                    append("- `").append(name).append("` (").append(schema.typeName)
-                    if (name in tool.inputSchema.required) append(", required")
-                    append("): ").append(schema.description).append("\n")
-                }
-                append("\n")
+    ): String =
+        buildString {
+            append("# ").append(config.serverName).append(" MCP skill\n\n")
+            append("Thin, deterministic MCP server for the video-studio engine ")
+            append("(version ").append(config.serverVersion).append("). ")
+            append("Protocol versions: ").append(McpProtocol.SUPPORTED.joinToString(", "))
+            append(". Transport: stdio, one JSON-RPC 2.0 message per line.\n\n")
+            append("## Rules\n\n")
+            append("- Call `initialize`, then send `notifications/initialized`, before any tool.\n")
+            append("- `render_plan` executes nothing; the host verifies the binary pin and approves execution.\n")
+            append("- Scenes and scripts are deterministic: same input, same output, every run.\n")
+            append("- Validate with `scene_validate` / `script_check` before planning or running.\n")
+            append("- Arguments are closed schemas: unknown fields are rejected.\n\n")
+            append("## Tools (").append(registry.size).append(")\n\n")
+            append("| Tool | Risk | Description |\n|---|---|---|\n")
+            for (tool in registry.all()) {
+                append("| `").append(tool.name).append("` | ").append(tool.risk.name)
+                append(" | ").append(tool.description.replace("|", "\\|")).append(" |\n")
             }
-            append("Input schema:\n\n```json\n")
-            append(JsonWriter.write(tool.inputSchema.toJsonSchema(), pretty = true))
-            append("\n```\n\n")
+            append("\n")
+            for (tool in registry.all()) {
+                append("### `")
+                    .append(tool.name)
+                    .append("` — ")
+                    .append(tool.title)
+                    .append("\n\n")
+                append(tool.description).append("\n\n")
+                append("Risk: `").append(tool.risk.name).append("`. Arguments:\n\n")
+                if (tool.inputSchema.properties.isEmpty()) {
+                    append("- (none)\n\n")
+                } else {
+                    for ((name, schema) in tool.inputSchema.properties) {
+                        append("- `").append(name).append("` (").append(schema.typeName)
+                        if (name in tool.inputSchema.required) append(", required")
+                        append("): ").append(schema.description).append("\n")
+                    }
+                    append("\n")
+                }
+                append("Input schema:\n\n```json\n")
+                append(JsonWriter.write(tool.inputSchema.toJsonSchema(), pretty = true))
+                append("\n```\n\n")
+            }
+            append("## Errors\n\n")
+            append("Failures are JSON-RPC errors with typed codes: parse -32700, ")
+            append("invalid request -32600, method not found -32601, invalid params -32602, ")
+            append("permission denied -32001, tool not found -32002, validation -32003 ")
+            append("(with per-field issues in `data.issues`), rate limited -32004, ")
+            append("not initialized -32005.\n")
         }
-        append("## Errors\n\n")
-        append("Failures are JSON-RPC errors with typed codes: parse -32700, ")
-        append("invalid request -32600, method not found -32601, invalid params -32602, ")
-        append("permission denied -32001, tool not found -32002, validation -32003 ")
-        append("(with per-field issues in `data.issues`), rate limited -32004, ")
-        append("not initialized -32005.\n")
-    }
 }

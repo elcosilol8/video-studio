@@ -8,7 +8,10 @@ package com.rotalex.videostudio.core.engine.layers
  */
 
 /** Pipeline stages in canonical execution order (rank ascending). */
-enum class PipelineStage(val rank: Int, val description: String) {
+enum class PipelineStage(
+    val rank: Int,
+    val description: String,
+) {
     Timing(0, "trim/stretch decides if the layer exists this frame"),
     Source(1, "resolve source pixels/text/data"),
     Transform(2, "local-to-parent transform"),
@@ -49,32 +52,81 @@ data class OrderViolation(
 /** Canonical order rules, validation and explanation. */
 object CanonicalOrder {
     /** The rule table; every rule is checked by [validateOperations]. */
-    val rules: List<OrderRule> = listOf(
-        OrderRule("timing-before-source", PipelineStage.Timing, PipelineStage.Source,
-            "inactive layers must not resolve sources"),
-        OrderRule("source-before-transform", PipelineStage.Source, PipelineStage.Transform,
-            "content exists in local space before placement"),
-        OrderRule("transform-before-mask", PipelineStage.Transform, PipelineStage.Mask,
-            "masks are authored in layer space and move with the layer"),
-        OrderRule("mask-before-matte", PipelineStage.Mask, PipelineStage.Matte,
-            "own masks clip first, then the track matte modulates"),
-        OrderRule("matte-before-effects", PipelineStage.Matte, PipelineStage.Effects,
-            "effects (glow/shadow) follow the matted silhouette"),
-        OrderRule("effects-before-opacity", PipelineStage.Effects, PipelineStage.Opacity,
-            "opacity fades the effected result, not the input"),
-        OrderRule("opacity-before-blend", PipelineStage.Opacity, PipelineStage.Blend,
-            "blend math uses the faded source alpha"),
-        OrderRule("blend-before-composite", PipelineStage.Blend, PipelineStage.Composite,
-            "blending is part of compositing into the backdrop"),
-        OrderRule("composite-before-adjustment", PipelineStage.Composite, PipelineStage.AdjustmentBackdrop,
-            "adjustment layers read everything composited below them"),
-        OrderRule("adjustment-before-output", PipelineStage.AdjustmentBackdrop, PipelineStage.Output,
-            "output is the final stage"),
-        OrderRule("timing-before-composite", PipelineStage.Timing, PipelineStage.Composite,
-            "a layer outside its timing never composites"),
-        OrderRule("mask-before-composite", PipelineStage.Mask, PipelineStage.Composite,
-            "clipped-away pixels never reach the backdrop"),
-    )
+    val rules: List<OrderRule> =
+        listOf(
+            OrderRule(
+                "timing-before-source",
+                PipelineStage.Timing,
+                PipelineStage.Source,
+                "inactive layers must not resolve sources",
+            ),
+            OrderRule(
+                "source-before-transform",
+                PipelineStage.Source,
+                PipelineStage.Transform,
+                "content exists in local space before placement",
+            ),
+            OrderRule(
+                "transform-before-mask",
+                PipelineStage.Transform,
+                PipelineStage.Mask,
+                "masks are authored in layer space and move with the layer",
+            ),
+            OrderRule(
+                "mask-before-matte",
+                PipelineStage.Mask,
+                PipelineStage.Matte,
+                "own masks clip first, then the track matte modulates",
+            ),
+            OrderRule(
+                "matte-before-effects",
+                PipelineStage.Matte,
+                PipelineStage.Effects,
+                "effects (glow/shadow) follow the matted silhouette",
+            ),
+            OrderRule(
+                "effects-before-opacity",
+                PipelineStage.Effects,
+                PipelineStage.Opacity,
+                "opacity fades the effected result, not the input",
+            ),
+            OrderRule(
+                "opacity-before-blend",
+                PipelineStage.Opacity,
+                PipelineStage.Blend,
+                "blend math uses the faded source alpha",
+            ),
+            OrderRule(
+                "blend-before-composite",
+                PipelineStage.Blend,
+                PipelineStage.Composite,
+                "blending is part of compositing into the backdrop",
+            ),
+            OrderRule(
+                "composite-before-adjustment",
+                PipelineStage.Composite,
+                PipelineStage.AdjustmentBackdrop,
+                "adjustment layers read everything composited below them",
+            ),
+            OrderRule(
+                "adjustment-before-output",
+                PipelineStage.AdjustmentBackdrop,
+                PipelineStage.Output,
+                "output is the final stage",
+            ),
+            OrderRule(
+                "timing-before-composite",
+                PipelineStage.Timing,
+                PipelineStage.Composite,
+                "a layer outside its timing never composites",
+            ),
+            OrderRule(
+                "mask-before-composite",
+                PipelineStage.Mask,
+                PipelineStage.Composite,
+                "clipped-away pixels never reach the backdrop",
+            ),
+        )
 
     /** Canonical operations for one layer, in execution order. */
     fun operationsFor(layer: Layer): List<LayerOperation> {
@@ -108,8 +160,12 @@ object CanonicalOrder {
     }
 
     /** Operations for a whole scene: layers bottom-to-top, each canonical. */
-    fun operationsForScene(scene: Scene, frame: Int): List<LayerOperation> {
+    fun operationsForScene(
+        scene: Scene,
+        frame: Int,
+    ): List<LayerOperation> {
         val ops = mutableListOf<LayerOperation>()
+
         fun walk(layers: List<Layer>) {
             for (layer in layers) {
                 if (!layer.isRenderableAt(frame)) continue
@@ -150,7 +206,8 @@ object CanonicalOrder {
             }
         }
         for (op in ops) {
-            if (op.readsBackdrop && op.stage != PipelineStage.Blend &&
+            if (op.readsBackdrop &&
+                op.stage != PipelineStage.Blend &&
                 op.stage != PipelineStage.AdjustmentBackdrop
             ) {
                 violations.add(
@@ -175,8 +232,7 @@ object CanonicalOrder {
     }
 
     /** Stable-sorts operations into canonical stage order. */
-    fun canonicalize(ops: List<LayerOperation>): List<LayerOperation> =
-        ops.sortedBy { it.stage.rank }
+    fun canonicalize(ops: List<LayerOperation>): List<LayerOperation> = ops.sortedBy { it.stage.rank }
 
     /**
      * Scene-level order validation: backgrounds below content, adjustment
@@ -196,7 +252,8 @@ object CanonicalOrder {
                     ),
                 )
             }
-            if (layer.kind.category == LayerCategory.Background && index > 0 &&
+            if (layer.kind.category == LayerCategory.Background &&
+                index > 0 &&
                 top.take(index).any { it.kind.category == LayerCategory.Content }
             ) {
                 violations.add(

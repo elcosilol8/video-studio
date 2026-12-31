@@ -28,30 +28,40 @@ public data class QaRunRecord(
             report: QaReport,
             inputDescription: String,
             commitSha: String = "",
-        ): QaRunRecord = QaRunRecord(
-            runId = runId,
-            suiteName = report.suiteName,
-            startedAtEpochMs = report.startedAtEpochMs,
-            verdict = report.verdict,
-            passCount = report.passCount,
-            failCount = report.failCount,
-            warnCount = report.warnCount,
-            skippedCount = report.skippedCount,
-            inputFingerprint = ContentHash.fingerprint(inputDescription),
-            commitSha = commitSha,
-            failedCheckIds = report.results
-                .filter { it.verdict.isBlocking }
-                .map { it.id }
-                .sorted(),
-        )
+        ): QaRunRecord =
+            QaRunRecord(
+                runId = runId,
+                suiteName = report.suiteName,
+                startedAtEpochMs = report.startedAtEpochMs,
+                verdict = report.verdict,
+                passCount = report.passCount,
+                failCount = report.failCount,
+                warnCount = report.warnCount,
+                skippedCount = report.skippedCount,
+                inputFingerprint = ContentHash.fingerprint(inputDescription),
+                commitSha = commitSha,
+                failedCheckIds =
+                    report.results
+                        .filter { it.verdict.isBlocking }
+                        .map { it.id }
+                        .sorted(),
+            )
     }
 
-    public fun serialize(): String = listOf(
-        runId, suiteName, startedAtEpochMs.toString(), verdict.name,
-        passCount.toString(), failCount.toString(), warnCount.toString(),
-        skippedCount.toString(), inputFingerprint, commitSha,
-        failedCheckIds.joinToString(","),
-    ).joinToString("|")
+    public fun serialize(): String =
+        listOf(
+            runId,
+            suiteName,
+            startedAtEpochMs.toString(),
+            verdict.name,
+            passCount.toString(),
+            failCount.toString(),
+            warnCount.toString(),
+            skippedCount.toString(),
+            inputFingerprint,
+            commitSha,
+            failedCheckIds.joinToString(","),
+        ).joinToString("|")
 
     public object Parser {
         public fun parse(line: String): QaRunRecord? {
@@ -75,7 +85,9 @@ public data class QaRunRecord(
     }
 }
 
-public class QaRunHistory(private val maxRuns: Int = 1000) {
+public class QaRunHistory(
+    private val maxRuns: Int = 1000,
+) {
     private val runs = ArrayDeque<QaRunRecord>()
 
     public fun record(record: QaRunRecord) {
@@ -84,10 +96,10 @@ public class QaRunHistory(private val maxRuns: Int = 1000) {
     }
 
     public fun all(): List<QaRunRecord> = runs.toList()
+
     public val size: Int get() = runs.size
 
-    public fun forSuite(suiteName: String): List<QaRunRecord> =
-        runs.filter { it.suiteName == suiteName }
+    public fun forSuite(suiteName: String): List<QaRunRecord> = runs.filter { it.suiteName == suiteName }
 
     /** First run where [checkId] started failing after passing. */
     public fun firstFailureOf(checkId: String): QaRunRecord? {
@@ -110,7 +122,10 @@ public class QaRunHistory(private val maxRuns: Int = 1000) {
     }
 
     /** Pass rate over the last [window] runs of a suite. */
-    public fun passRate(suiteName: String, window: Int = 50): Double {
+    public fun passRate(
+        suiteName: String,
+        window: Int = 50,
+    ): Double {
         val recent = forSuite(suiteName).takeLast(window)
         if (recent.isEmpty()) return 1.0
         return recent.count { it.verdict == QaVerdict.PASS }.toDouble() / recent.size
@@ -163,40 +178,42 @@ public data class DashboardSnapshot(
     val firingAlerts: List<String>,
     val recentErrors: List<String>,
 ) {
-    public fun renderText(): String = buildString {
-        appendLine("video-studio observability — ${overallStatus.name}")
-        for (panel in panels) {
-            append("[${panel.status.name}] ${panel.title}: ${panel.valueText}")
-            if (panel.sparkline.isNotEmpty()) append("  ${panel.sparkline}")
-            if (panel.detail.isNotEmpty()) append("  (${panel.detail})")
-            appendLine()
-        }
-        if (firingAlerts.isNotEmpty()) {
-            appendLine("firing alerts: ${firingAlerts.joinToString(", ")}")
-        }
-        if (recentErrors.isNotEmpty()) {
-            appendLine("recent errors:")
-            for (error in recentErrors) appendLine("  $error")
-        }
-    }.trimEnd()
+    public fun renderText(): String =
+        buildString {
+            appendLine("video-studio observability — ${overallStatus.name}")
+            for (panel in panels) {
+                append("[${panel.status.name}] ${panel.title}: ${panel.valueText}")
+                if (panel.sparkline.isNotEmpty()) append("  ${panel.sparkline}")
+                if (panel.detail.isNotEmpty()) append("  (${panel.detail})")
+                appendLine()
+            }
+            if (firingAlerts.isNotEmpty()) {
+                appendLine("firing alerts: ${firingAlerts.joinToString(", ")}")
+            }
+            if (recentErrors.isNotEmpty()) {
+                appendLine("recent errors:")
+                for (error in recentErrors) appendLine("  $error")
+            }
+        }.trimEnd()
 
-    public fun toJson(): String = buildString {
-        append("{\"generatedAt\":").append(generatedAtEpochMs)
-        append(",\"status\":").append(JsonEscape.quoted(overallStatus.name))
-        append(",\"panels\":[")
-        panels.forEachIndexed { index, panel ->
-            if (index > 0) append(',')
-            append("{\"id\":").append(JsonEscape.quoted(panel.id))
-            append(",\"title\":").append(JsonEscape.quoted(panel.title))
-            append(",\"value\":").append(JsonEscape.quoted(panel.valueText))
-            append(",\"status\":").append(JsonEscape.quoted(panel.status.name))
-            append(",\"detail\":").append(JsonEscape.quoted(panel.detail))
-            append('}')
+    public fun toJson(): String =
+        buildString {
+            append("{\"generatedAt\":").append(generatedAtEpochMs)
+            append(",\"status\":").append(JsonEscape.quoted(overallStatus.name))
+            append(",\"panels\":[")
+            panels.forEachIndexed { index, panel ->
+                if (index > 0) append(',')
+                append("{\"id\":").append(JsonEscape.quoted(panel.id))
+                append(",\"title\":").append(JsonEscape.quoted(panel.title))
+                append(",\"value\":").append(JsonEscape.quoted(panel.valueText))
+                append(",\"status\":").append(JsonEscape.quoted(panel.status.name))
+                append(",\"detail\":").append(JsonEscape.quoted(panel.detail))
+                append('}')
+            }
+            append("],\"firingAlerts\":[")
+            append(firingAlerts.joinToString(",") { JsonEscape.quoted(it) })
+            append("]}")
         }
-        append("],\"firingAlerts\":[")
-        append(firingAlerts.joinToString(",") { JsonEscape.quoted(it) })
-        append("]}")
-    }
 }
 
 public object DashboardBuilder {
@@ -215,86 +232,99 @@ public object DashboardBuilder {
     ): DashboardSnapshot {
         val panels = mutableListOf<DashboardPanel>()
         health?.let {
-            panels += DashboardPanel(
-                id = "health",
-                title = "health",
-                valueText = it.status.name,
-                status = it.status,
-                detail = it.checks.joinToString(", ") { check -> "${check.name}=${check.status.name}" },
-            )
+            panels +=
+                DashboardPanel(
+                    id = "health",
+                    title = "health",
+                    valueText = it.status.name,
+                    status = it.status,
+                    detail = it.checks.joinToString(", ") { check -> "${check.name}=${check.status.name}" },
+                )
         }
         alertEngine?.let { engine ->
             val firing = engine.firing()
-            panels += DashboardPanel(
-                id = "alerts",
-                title = "alerts",
-                valueText = "${firing.size} firing",
-                status = when {
-                    firing.any { alert -> alert.severity == Severity.CRITICAL } -> HealthStatus.DOWN
-                    firing.isNotEmpty() -> HealthStatus.DEGRADED
-                    else -> HealthStatus.UP
-                },
-                detail = firing.joinToString(", ") { it.ruleId },
-            )
+            panels +=
+                DashboardPanel(
+                    id = "alerts",
+                    title = "alerts",
+                    valueText = "${firing.size} firing",
+                    status =
+                        when {
+                            firing.any { alert -> alert.severity == Severity.CRITICAL } -> HealthStatus.DOWN
+                            firing.isNotEmpty() -> HealthStatus.DEGRADED
+                            else -> HealthStatus.UP
+                        },
+                    detail = firing.joinToString(", ") { it.ruleId },
+                )
         }
         metrics?.let { registry ->
-            panels += DashboardPanel(
-                id = "metrics",
-                title = "metrics",
-                valueText = "${registry.metricNames().size} metrics / ${registry.totalSeries()} series",
-                status = if (registry.refusedSeriesCount() > 0) {
-                    HealthStatus.DEGRADED
-                } else {
-                    HealthStatus.UP
-                },
-                detail = if (registry.refusedSeriesCount() > 0) {
-                    "${registry.refusedSeriesCount()} series refused (cardinality)"
-                } else {
-                    ""
-                },
-            )
+            panels +=
+                DashboardPanel(
+                    id = "metrics",
+                    title = "metrics",
+                    valueText = "${registry.metricNames().size} metrics / ${registry.totalSeries()} series",
+                    status =
+                        if (registry.refusedSeriesCount() > 0) {
+                            HealthStatus.DEGRADED
+                        } else {
+                            HealthStatus.UP
+                        },
+                    detail =
+                        if (registry.refusedSeriesCount() > 0) {
+                            "${registry.refusedSeriesCount()} series refused (cardinality)"
+                        } else {
+                            ""
+                        },
+                )
         }
         timeSeries?.let { store ->
             for (name in store.names().take(6)) {
                 val series = store.series(name)
                 val latest = series.latest() ?: continue
-                panels += DashboardPanel(
-                    id = "series:$name",
-                    title = name,
-                    valueText = QaMath.formatFixed(latest.value, 2),
-                    status = HealthStatus.UP,
-                    sparkline = series.sparkline(24),
-                )
+                panels +=
+                    DashboardPanel(
+                        id = "series:$name",
+                        title = name,
+                        valueText = QaMath.formatFixed(latest.value, 2),
+                        status = HealthStatus.UP,
+                        sparkline = series.sparkline(24),
+                    )
             }
         }
         qaHistory?.let { history ->
             val suites = history.all().map { it.suiteName }.toSet()
             for (suite in suites.sorted().take(4)) {
                 val rate = history.passRate(suite)
-                panels += DashboardPanel(
-                    id = "qa:$suite",
-                    title = "QA $suite",
-                    valueText = "${QaMath.formatFixed(rate * 100, 0)}% pass",
-                    status = when {
-                        rate >= 0.95 -> HealthStatus.UP
-                        rate >= 0.8 -> HealthStatus.DEGRADED
-                        else -> HealthStatus.DOWN
-                    },
-                    detail = history.mostFailingChecks(3)
-                        .joinToString(", ") { "${it.first} x${it.second}" },
-                )
+                panels +=
+                    DashboardPanel(
+                        id = "qa:$suite",
+                        title = "QA $suite",
+                        valueText = "${QaMath.formatFixed(rate * 100, 0)}% pass",
+                        status =
+                            when {
+                                rate >= 0.95 -> HealthStatus.UP
+                                rate >= 0.8 -> HealthStatus.DEGRADED
+                                else -> HealthStatus.DOWN
+                            },
+                        detail =
+                            history
+                                .mostFailingChecks(3)
+                                .joinToString(", ") { "${it.first} x${it.second}" },
+                    )
             }
         }
-        val overall = when {
-            panels.any { it.status == HealthStatus.DOWN } -> HealthStatus.DOWN
-            panels.any { it.status == HealthStatus.DEGRADED } -> HealthStatus.DEGRADED
-            panels.isEmpty() -> HealthStatus.UNKNOWN
-            else -> HealthStatus.UP
-        }
-        val recentErrors = recentLogs
-            .filter { it.level.atLeast(LogLevel.ERROR) }
-            .takeLast(5)
-            .map { "${it.logger}: ${it.message}" }
+        val overall =
+            when {
+                panels.any { it.status == HealthStatus.DOWN } -> HealthStatus.DOWN
+                panels.any { it.status == HealthStatus.DEGRADED } -> HealthStatus.DEGRADED
+                panels.isEmpty() -> HealthStatus.UNKNOWN
+                else -> HealthStatus.UP
+            }
+        val recentErrors =
+            recentLogs
+                .filter { it.level.atLeast(LogLevel.ERROR) }
+                .takeLast(5)
+                .map { "${it.logger}: ${it.message}" }
         return DashboardSnapshot(
             generatedAtEpochMs = nowEpochMs,
             overallStatus = overall,

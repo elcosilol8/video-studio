@@ -59,16 +59,18 @@ class PerfAndSuiteTest {
 
     @Test
     fun mannWhitneyKnownCase() {
-        val (u, p) = RegressionDetection.mannWhitneyU(
-            doubleArrayOf(1.0, 2.0, 3.0),
-            doubleArrayOf(4.0, 5.0, 6.0),
-        )
+        val (u, p) =
+            RegressionDetection.mannWhitneyU(
+                doubleArrayOf(1.0, 2.0, 3.0),
+                doubleArrayOf(4.0, 5.0, 6.0),
+            )
         assertEquals(9.0, u, 1e-9)
         assertTrue(p < 0.2, "p was $p")
-        val (_, pSame) = RegressionDetection.mannWhitneyU(
-            doubleArrayOf(1.0, 2.0, 3.0),
-            doubleArrayOf(1.0, 2.0, 3.0),
-        )
+        val (_, pSame) =
+            RegressionDetection.mannWhitneyU(
+                doubleArrayOf(1.0, 2.0, 3.0),
+                doubleArrayOf(1.0, 2.0, 3.0),
+            )
         assertTrue(pSame > 0.8, "pSame was $pSame")
     }
 
@@ -93,15 +95,17 @@ class PerfAndSuiteTest {
     @Test
     fun benchmarkHarnessWithScriptedClock() {
         var now = 0L
-        val harness = BenchmarkHarness(
-            nanoClock = { now },
-            warmupRounds = 2,
-            measureRounds = 5,
-        )
-        val result = harness.run("fake") {
-            now += 5_000_000L // 5 ms per call
-            42
-        }
+        val harness =
+            BenchmarkHarness(
+                nanoClock = { now },
+                warmupRounds = 2,
+                measureRounds = 5,
+            )
+        val result =
+            harness.run("fake") {
+                now += 5_000_000L // 5 ms per call
+                42
+            }
         assertEquals(5.0, result.stats.median, 1e-9)
         assertEquals(5, result.samplesMs.size)
     }
@@ -179,16 +183,19 @@ class PerfAndSuiteTest {
 
     @Test
     fun reportersRenderAllFormats() {
-        val report = QaReport(
-            "demo",
-            listOf(
-                CheckResult.pass("ok", "fine"),
-                CheckResult.fail(
-                    "bad", "broken <thing>", "it broke | badly",
-                    measurements = listOf(Measurement("x", 1.5, "ms", "<= 1", false)),
+        val report =
+            QaReport(
+                "demo",
+                listOf(
+                    CheckResult.pass("ok", "fine"),
+                    CheckResult.fail(
+                        "bad",
+                        "broken <thing>",
+                        "it broke | badly",
+                        measurements = listOf(Measurement("x", 1.5, "ms", "<= 1", false)),
+                    ),
                 ),
-            ),
-        )
+            )
         assertTrue(QaReporters.text(report).contains("[FAIL] bad"))
         assertTrue(QaReporters.markdown(report).contains("broken <thing>"))
         val json = QaReporters.json(report)
@@ -202,22 +209,24 @@ class PerfAndSuiteTest {
 
     @Test
     fun reportComparisonFindsRegressions() {
-        val before = QaReport(
-            "s",
-            listOf(
-                CheckResult.pass("a", "a"),
-                CheckResult.fail("b", "b", "x"),
-                CheckResult.pass("gone", "gone"),
-            ),
-        )
-        val after = QaReport(
-            "s",
-            listOf(
-                CheckResult.fail("a", "a", "y"),
-                CheckResult.pass("b", "b"),
-                CheckResult.pass("new", "new"),
-            ),
-        )
+        val before =
+            QaReport(
+                "s",
+                listOf(
+                    CheckResult.pass("a", "a"),
+                    CheckResult.fail("b", "b", "x"),
+                    CheckResult.pass("gone", "gone"),
+                ),
+            )
+        val after =
+            QaReport(
+                "s",
+                listOf(
+                    CheckResult.fail("a", "a", "y"),
+                    CheckResult.pass("b", "b"),
+                    CheckResult.pass("new", "new"),
+                ),
+            )
         val comparison = compareReports(before, after)
         assertEquals(listOf("a"), comparison.regressed)
         assertEquals(listOf("b"), comparison.improved)

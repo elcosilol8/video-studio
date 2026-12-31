@@ -29,12 +29,13 @@ data class WeeklyReview(
         get() {
             val views = aggregate.views.toLong()
             val trend = comparison?.delta("views")?.relativeChange
-            val trendText = when {
-                trend == null -> "no previous week to compare"
-                trend > 0.05 -> "views up ${(trend * 100).toInt()}% week over week"
-                trend < -0.05 -> "views down ${(-trend * 100).toInt()}% week over week"
-                else -> "views flat week over week"
-            }
+            val trendText =
+                when {
+                    trend == null -> "no previous week to compare"
+                    trend > 0.05 -> "views up ${(trend * 100).toInt()}% week over week"
+                    trend < -0.05 -> "views down ${(-trend * 100).toInt()}% week over week"
+                    else -> "views flat week over week"
+                }
             return "$views views, $trendText, " +
                 "${recommendations.count { it.priority == RecommendationPriority.HIGH }} " +
                 "high-priority recommendation(s)"
@@ -57,21 +58,30 @@ object WeeklyReviewBuilder {
     ): WeeklyReview {
         val aggregate = MetricAggregator.combineAggregates(currentWeekPosts, accountId)
         val previous = MetricAggregator.combineAggregates(previousWeekPosts, "$accountId-prev")
-        val comparison = if (previousWeekPosts.isEmpty()) null
-        else MetricAggregator.compare(previous, aggregate)
-        val snapshot = SnapshotBuilder.build(
-            posts = currentWeekPosts,
-            retentionCurves = retentionCurves,
-            publishEpochSeconds = publishEpochSeconds,
-            targetPostsPerWeek = targetPostsPerWeek,
-            nowEpochSecond = nowEpochSecond,
-        ).copy(
-            viewsTrendRatio = comparison?.delta("views")
-                ?.let { 1.0 + it.relativeChange } ?: 1.0,
-            activeExperiments = experimentEvaluations.count {
-                it.verdict == ExperimentVerdict.INSUFFICIENT_DATA
-            },
-        )
+        val comparison =
+            if (previousWeekPosts.isEmpty()) {
+                null
+            } else {
+                MetricAggregator.compare(previous, aggregate)
+            }
+        val snapshot =
+            SnapshotBuilder
+                .build(
+                    posts = currentWeekPosts,
+                    retentionCurves = retentionCurves,
+                    publishEpochSeconds = publishEpochSeconds,
+                    targetPostsPerWeek = targetPostsPerWeek,
+                    nowEpochSecond = nowEpochSecond,
+                ).copy(
+                    viewsTrendRatio =
+                        comparison
+                            ?.delta("views")
+                            ?.let { 1.0 + it.relativeChange } ?: 1.0,
+                    activeExperiments =
+                        experimentEvaluations.count {
+                            it.verdict == ExperimentVerdict.INSUFFICIENT_DATA
+                        },
+                )
         return WeeklyReview(
             accountId = accountId,
             weekStart = weekStart,
@@ -93,15 +103,16 @@ object WeeklyReviewBuilder {
         recommendation: Recommendation,
         decidedAtEpochSecond: Long,
         reviewAfterDays: Long = 14,
-    ): DecisionRecord = DecisionRecord(
-        id = "dec-${review.accountId}-${recommendation.code}-$decidedAtEpochSecond",
-        decidedAtEpochSecond = decidedAtEpochSecond,
-        subject = recommendation.category.name.lowercase(),
-        choice = recommendation.action,
-        rationale = recommendation.title,
-        evidenceSummary = review.headline,
-        reviewAtEpochSecond = decidedAtEpochSecond + reviewAfterDays * 86400,
-    )
+    ): DecisionRecord =
+        DecisionRecord(
+            id = "dec-${review.accountId}-${recommendation.code}-$decidedAtEpochSecond",
+            decidedAtEpochSecond = decidedAtEpochSecond,
+            subject = recommendation.category.name.lowercase(),
+            choice = recommendation.action,
+            rationale = recommendation.title,
+            evidenceSummary = review.headline,
+            reviewAtEpochSecond = decidedAtEpochSecond + reviewAfterDays * 86400,
+        )
 
     /** Renders the review as a checklist the creator can walk top to bottom. */
     fun renderChecklist(review: WeeklyReview): String {
@@ -161,8 +172,7 @@ data class ChangeGuardrails(
         return elapsedDays >= minDaysBetweenStructuralChanges
     }
 
-    fun canStartExperiment(activeExperiments: Int): Boolean =
-        activeExperiments < maxConcurrentExperiments
+    fun canStartExperiment(activeExperiments: Int): Boolean = activeExperiments < maxConcurrentExperiments
 
     fun canJudge(postsSinceChange: Int): Boolean = postsSinceChange >= minPostsBeforeJudging
 
@@ -172,14 +182,15 @@ data class ChangeGuardrails(
         activeExperiments: Int,
         postsSinceChange: Int,
         nowEpochSecond: Long,
-    ): String? = when {
-        !canStartStructuralChange(lastChangeEpochSecond, nowEpochSecond) ->
-            "structural change cooldown: wait " +
-                "${minDaysBetweenStructuralChanges - (nowEpochSecond - (lastChangeEpochSecond ?: nowEpochSecond)) / 86400} more day(s)"
-        !canStartExperiment(activeExperiments) ->
-            "already $activeExperiments active experiments (max $maxConcurrentExperiments)"
-        !canJudge(postsSinceChange) ->
-            "only $postsSinceChange posts since the last change (need $minPostsBeforeJudging to judge)"
-        else -> null
-    }
+    ): String? =
+        when {
+            !canStartStructuralChange(lastChangeEpochSecond, nowEpochSecond) ->
+                "structural change cooldown: wait " +
+                    "${minDaysBetweenStructuralChanges - (nowEpochSecond - (lastChangeEpochSecond ?: nowEpochSecond)) / 86400} more day(s)"
+            !canStartExperiment(activeExperiments) ->
+                "already $activeExperiments active experiments (max $maxConcurrentExperiments)"
+            !canJudge(postsSinceChange) ->
+                "only $postsSinceChange posts since the last change (need $minPostsBeforeJudging to judge)"
+            else -> null
+        }
 }

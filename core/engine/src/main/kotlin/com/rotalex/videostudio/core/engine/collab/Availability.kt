@@ -6,8 +6,18 @@ package com.rotalex.videostudio.core.engine.collab
  * keeps the arithmetic deterministic and testable.
  */
 
-enum class Weekday { MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY, SUNDAY;
+enum class Weekday {
+    MONDAY,
+    TUESDAY,
+    WEDNESDAY,
+    THURSDAY,
+    FRIDAY,
+    SATURDAY,
+    SUNDAY,
+    ;
+
     val isWeekend: Boolean get() = this == SATURDAY || this == SUNDAY
+
     companion object {
         /** Epoch day 0 (1970-01-01) was a Thursday. */
         fun ofEpochDay(epochDay: Long): Weekday {
@@ -20,10 +30,15 @@ enum class Weekday { MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY, SUN
 data class WorkingHours(
     val startMinute: Int = 9 * 60,
     val endMinute: Int = 18 * 60,
-    val workdays: Set<Weekday> = setOf(
-        Weekday.MONDAY, Weekday.TUESDAY, Weekday.WEDNESDAY, Weekday.THURSDAY, Weekday.FRIDAY
-    ),
-    val utcOffsetMinutes: Int = 0
+    val workdays: Set<Weekday> =
+        setOf(
+            Weekday.MONDAY,
+            Weekday.TUESDAY,
+            Weekday.WEDNESDAY,
+            Weekday.THURSDAY,
+            Weekday.FRIDAY,
+        ),
+    val utcOffsetMinutes: Int = 0,
 ) {
     init {
         require(startMinute in 0..1439 && endMinute in 1..1440) { "invalid working hours" }
@@ -33,11 +48,9 @@ data class WorkingHours(
 
     val minutesPerDay: Int get() = endMinute - startMinute
 
-    private fun localMicros(nowMicros: Long): Long =
-        nowMicros + utcOffsetMinutes * TimeUnits.MICROS_PER_MINUTE
+    private fun localMicros(nowMicros: Long): Long = nowMicros + utcOffsetMinutes * TimeUnits.MICROS_PER_MINUTE
 
-    fun epochDay(nowMicros: Long): Long =
-        Math.floorDiv(localMicros(nowMicros), TimeUnits.MICROS_PER_DAY)
+    fun epochDay(nowMicros: Long): Long = Math.floorDiv(localMicros(nowMicros), TimeUnits.MICROS_PER_DAY)
 
     fun minuteOfDay(nowMicros: Long): Int {
         val local = localMicros(nowMicros)
@@ -66,8 +79,9 @@ data class WorkingHours(
             }
             // Jump to next local midnight.
             val local = localMicros(candidate)
-            val nextMidnightLocal = (Math.floorDiv(local, TimeUnits.MICROS_PER_DAY) + 1) *
-                TimeUnits.MICROS_PER_DAY
+            val nextMidnightLocal =
+                (Math.floorDiv(local, TimeUnits.MICROS_PER_DAY) + 1) *
+                    TimeUnits.MICROS_PER_DAY
             candidate = nextMidnightLocal - utcOffsetMinutes * TimeUnits.MICROS_PER_MINUTE
         }
         return candidate
@@ -77,7 +91,10 @@ data class WorkingHours(
      * Adds [workingMinutes] of working time to [startMicros], skipping
      * nights and non-workdays. Used for SLA/deadline promises.
      */
-    fun addWorkingMinutes(startMicros: Long, workingMinutes: Long): Long {
+    fun addWorkingMinutes(
+        startMicros: Long,
+        workingMinutes: Long,
+    ): Long {
         require(workingMinutes >= 0) { "workingMinutes must not be negative" }
         var cursor = nextWorkingStart(startMicros)
         var remaining = workingMinutes
@@ -94,7 +111,10 @@ data class WorkingHours(
     }
 
     /** Working minutes between two instants (0 when end <= start). */
-    fun workingMinutesBetween(startMicros: Long, endMicros: Long): Long {
+    fun workingMinutesBetween(
+        startMicros: Long,
+        endMicros: Long,
+    ): Long {
         if (endMicros <= startMicros) return 0
         var cursor = nextWorkingStart(startMicros)
         var total = 0L
@@ -117,9 +137,11 @@ data class ReviewerAvailability(
     val workingHours: WorkingHours,
     /** Epoch days the reviewer is away (vacation, etc.). */
     val awayEpochDays: Set<Long> = emptySet(),
-    val maxConcurrentRounds: Int = 3
+    val maxConcurrentRounds: Int = 3,
 ) {
-    init { require(maxConcurrentRounds > 0) { "maxConcurrentRounds must be positive" } }
+    init {
+        require(maxConcurrentRounds > 0) { "maxConcurrentRounds must be positive" }
+    }
 
     fun isAvailableAt(nowMicros: Long): Boolean =
         workingHours.isWorkingTime(nowMicros) &&
@@ -142,7 +164,9 @@ object DeadlinePlanner {
      * [workingMinutesEach] of working time, based on the slowest calendar.
      */
     fun suggestDeadline(
-        reviewers: List<ReviewerAvailability>, startMicros: Long, workingMinutesEach: Long
+        reviewers: List<ReviewerAvailability>,
+        startMicros: Long,
+        workingMinutesEach: Long,
     ): Long {
         require(reviewers.isNotEmpty()) { "need reviewers" }
         return reviewers.maxOf { reviewer ->
@@ -163,8 +187,10 @@ object DeadlinePlanner {
                     remaining = 0
                 } else {
                     remaining -= availableToday
-                    cursor = reviewer.nextAvailable(
-                        cursor + availableToday * TimeUnits.MICROS_PER_MINUTE)
+                    cursor =
+                        reviewer.nextAvailable(
+                            cursor + availableToday * TimeUnits.MICROS_PER_MINUTE,
+                        )
                 }
                 guard++
             }
@@ -174,7 +200,8 @@ object DeadlinePlanner {
 
     /** Reviewers over their concurrent-round capacity. */
     fun overloaded(
-        rounds: List<ReviewRound>, availability: List<ReviewerAvailability>
+        rounds: List<ReviewRound>,
+        availability: List<ReviewerAvailability>,
     ): List<UserId> {
         val activeCounts = mutableMapOf<UserId, Int>()
         for (round in rounds.filter { it.status.isActive }) {
@@ -182,8 +209,10 @@ object DeadlinePlanner {
                 activeCounts[participant.userId] = (activeCounts[participant.userId] ?: 0) + 1
             }
         }
-        return availability.filter { reviewer ->
-            (activeCounts[reviewer.userId] ?: 0) > reviewer.maxConcurrentRounds
-        }.map { it.userId }.sortedBy { it.value }
+        return availability
+            .filter { reviewer ->
+                (activeCounts[reviewer.userId] ?: 0) > reviewer.maxConcurrentRounds
+            }.map { it.userId }
+            .sortedBy { it.value }
     }
 }

@@ -47,22 +47,34 @@ public data class PerfBudget(
 
     public fun evaluate(samples: DoubleArray): CheckResult {
         val value = statisticOf(samples)
-        val measurement = Measurement(
-            name, value, unit, "${statistic.name.lowercase()} <= $ceiling", value <= ceiling,
-        )
+        val measurement =
+            Measurement(
+                name,
+                value,
+                unit,
+                "${statistic.name.lowercase()} <= $ceiling",
+                value <= ceiling,
+            )
         return when {
-            value > ceiling -> CheckResult.fail(
-                "budget:$name", "perf budget $name",
-                "${statistic.name.lowercase()} ${QaMath.formatFixed(value, 3)}$unit exceeds " +
-                    "ceiling $ceiling$unit by ${QaMath.formatFixed((value / ceiling - 1) * 100, 1)}%",
-                severity, listOf(measurement),
-            )
-            value > ceiling * warnFraction -> CheckResult(
-                "budget:$name", "perf budget $name", QaVerdict.WARN, Severity.MEDIUM,
-                "${statistic.name.lowercase()} ${QaMath.formatFixed(value, 3)}$unit within " +
-                    "${QaMath.formatFixed((1 - warnFraction) * 100, 0)}% of ceiling $ceiling$unit",
-                listOf(measurement),
-            )
+            value > ceiling ->
+                CheckResult.fail(
+                    "budget:$name",
+                    "perf budget $name",
+                    "${statistic.name.lowercase()} ${QaMath.formatFixed(value, 3)}$unit exceeds " +
+                        "ceiling $ceiling$unit by ${QaMath.formatFixed((value / ceiling - 1) * 100, 1)}%",
+                    severity,
+                    listOf(measurement),
+                )
+            value > ceiling * warnFraction ->
+                CheckResult(
+                    "budget:$name",
+                    "perf budget $name",
+                    QaVerdict.WARN,
+                    Severity.MEDIUM,
+                    "${statistic.name.lowercase()} ${QaMath.formatFixed(value, 3)}$unit within " +
+                        "${QaMath.formatFixed((1 - warnFraction) * 100, 0)}% of ceiling $ceiling$unit",
+                    listOf(measurement),
+                )
             else -> CheckResult.pass("budget:$name", "perf budget $name", listOf(measurement))
         }
     }
@@ -141,31 +153,38 @@ public object RegressionDetection {
         val (u, p) = mannWhitneyU(baseline, candidate)
         val baseMedian = QaMath.median(baseline)
         val candMedian = QaMath.median(candidate)
-        val relative = if (baseMedian == 0.0) {
-            if (candMedian == 0.0) 0.0 else Double.POSITIVE_INFINITY
-        } else {
-            candMedian / baseMedian - 1.0
-        }
+        val relative =
+            if (baseMedian == 0.0) {
+                if (candMedian == 0.0) 0.0 else Double.POSITIVE_INFINITY
+            } else {
+                candMedian / baseMedian - 1.0
+            }
         val effect = 1.0 - 2.0 * u / (baseline.size.toDouble() * candidate.size)
         val significant = p < alpha
         val practical = abs(relative) > minRelativeChange && abs(effect) > minEffect
         val worse = if (lowerIsBetter) relative > 0 else relative < 0
-        val (verdict, explanation) = when {
-            significant && practical && worse -> QaVerdict.FAIL to
-                "regression: median ${QaMath.formatFixed(relative * 100, 1)}% worse " +
-                "(p=${QaMath.formatFixed(p, 4)}, effect=${QaMath.formatFixed(effect, 2)})"
-            significant && practical && !worse -> QaVerdict.PASS to
-                "improvement: median ${QaMath.formatFixed(relative * 100, 1)}% " +
-                "(p=${QaMath.formatFixed(p, 4)}, effect=${QaMath.formatFixed(effect, 2)})"
-            significant && !practical -> QaVerdict.PASS to
-                "statistically detectable but below practical threshold " +
-                "(${QaMath.formatFixed(relative * 100, 1)}% median change)"
-            !significant && abs(relative) > minRelativeChange -> QaVerdict.WARN to
-                "median moved ${QaMath.formatFixed(relative * 100, 1)}% but samples are too " +
-                "noisy to conclude (p=${QaMath.formatFixed(p, 4)}); collect more samples"
-            else -> QaVerdict.PASS to
-                "no significant change (p=${QaMath.formatFixed(p, 4)})"
-        }
+        val (verdict, explanation) =
+            when {
+                significant && practical && worse ->
+                    QaVerdict.FAIL to
+                        "regression: median ${QaMath.formatFixed(relative * 100, 1)}% worse " +
+                        "(p=${QaMath.formatFixed(p, 4)}, effect=${QaMath.formatFixed(effect, 2)})"
+                significant && practical && !worse ->
+                    QaVerdict.PASS to
+                        "improvement: median ${QaMath.formatFixed(relative * 100, 1)}% " +
+                        "(p=${QaMath.formatFixed(p, 4)}, effect=${QaMath.formatFixed(effect, 2)})"
+                significant && !practical ->
+                    QaVerdict.PASS to
+                        "statistically detectable but below practical threshold " +
+                        "(${QaMath.formatFixed(relative * 100, 1)}% median change)"
+                !significant && abs(relative) > minRelativeChange ->
+                    QaVerdict.WARN to
+                        "median moved ${QaMath.formatFixed(relative * 100, 1)}% but samples are too " +
+                        "noisy to conclude (p=${QaMath.formatFixed(p, 4)}); collect more samples"
+                else ->
+                    QaVerdict.PASS to
+                        "no significant change (p=${QaMath.formatFixed(p, 4)})"
+            }
         return Comparison(baseMedian, candMedian, relative, u, p, effect, verdict, explanation)
     }
 
@@ -179,7 +198,9 @@ public object RegressionDetection {
     ): CheckResult {
         val comparison = compare(baseline, candidate, lowerIsBetter = lowerIsBetter)
         return CheckResult(
-            id, title, comparison.verdict,
+            id,
+            title,
+            comparison.verdict,
             if (comparison.verdict == QaVerdict.FAIL) Severity.HIGH else Severity.INFO,
             comparison.explanation,
             listOf(
@@ -196,7 +217,10 @@ public object RegressionDetection {
      * Mann-Whitney U for [candidate] vs [baseline] with tie-corrected normal
      * approximation. Returns (U_candidate, two-sided p).
      */
-    public fun mannWhitneyU(baseline: DoubleArray, candidate: DoubleArray): Pair<Double, Double> {
+    public fun mannWhitneyU(
+        baseline: DoubleArray,
+        candidate: DoubleArray,
+    ): Pair<Double, Double> {
         val n1 = baseline.size
         val n2 = candidate.size
         val combined = ArrayList<Pair<Double, Boolean>>(n1 + n2)
@@ -222,8 +246,9 @@ public object RegressionDetection {
         val n = (n1 + n2).toDouble()
         var tieCorrection = 0.0
         for (t in tieSizes) tieCorrection += t.toDouble() * t * t - t
-        val variance = n1.toDouble() * n2 / 12.0 *
-            ((n + 1) - tieCorrection / (n * (n - 1)))
+        val variance =
+            n1.toDouble() * n2 / 12.0 *
+                ((n + 1) - tieCorrection / (n * (n - 1)))
         if (variance <= 0.0) return uCandidate to 1.0
         val z = (abs(uCandidate - meanU) - 0.5) / sqrt(variance)
         val p = 2.0 * (1.0 - normalCdf(maxOf(0.0, z)))
@@ -235,8 +260,13 @@ public object RegressionDetection {
         val sign = if (z < 0) -1.0 else 1.0
         val x = abs(z) / sqrt(2.0)
         val t = 1.0 / (1.0 + 0.3275911 * x)
-        val y = 1.0 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t -
-            0.284496736) * t + 0.254829592) * t * exp(-x * x)
+        val y =
+            1.0 - (
+                (
+                    (((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t -
+                        0.284496736
+                ) * t + 0.254829592
+            ) * t * exp(-x * x)
         return 0.5 * (1.0 + sign * y)
     }
 
@@ -271,7 +301,10 @@ public object RegressionDetection {
     }
 
     /** Outlier trimming by MAD: drops samples beyond [k] MADs from the median. */
-    public fun trimOutliers(samples: DoubleArray, k: Double = 5.0): DoubleArray {
+    public fun trimOutliers(
+        samples: DoubleArray,
+        k: Double = 5.0,
+    ): DoubleArray {
         if (samples.size < 5) return samples.copyOf()
         val median = QaMath.median(samples)
         val mad = QaMath.mad(samples)
@@ -304,7 +337,10 @@ public class BenchmarkHarness(
         public fun budgetCheck(budget: PerfBudget): CheckResult = budget.evaluate(samplesMs)
     }
 
-    public fun <T> run(name: String, block: () -> T): Result {
+    public fun <T> run(
+        name: String,
+        block: () -> T,
+    ): Result {
         var sink: Any? = null
         repeat(warmupRounds) { sink = block() }
         val raw = DoubleArray(measureRounds)
@@ -366,24 +402,18 @@ public class BenchmarkHarness(
 /** Frame-time budget presets for the render paths that exist today. */
 public object PerfBudgetPresets {
     /** 30 fps render: p95 frame time must stay under the frame interval. */
-    public fun frameTime30Fps(): PerfBudget =
-        PerfBudget("frame-time-30fps", "ms", BudgetStatistic.P95, 33.3)
+    public fun frameTime30Fps(): PerfBudget = PerfBudget("frame-time-30fps", "ms", BudgetStatistic.P95, 33.3)
 
-    public fun frameTime60Fps(): PerfBudget =
-        PerfBudget("frame-time-60fps", "ms", BudgetStatistic.P95, 16.7)
+    public fun frameTime60Fps(): PerfBudget = PerfBudget("frame-time-60fps", "ms", BudgetStatistic.P95, 16.7)
 
     /** 45 s Reel encode ceiling on the reference machine class. */
-    public fun encode45s(): PerfBudget =
-        PerfBudget("encode-45s", "s", BudgetStatistic.MEDIAN, 90.0)
+    public fun encode45s(): PerfBudget = PerfBudget("encode-45s", "s", BudgetStatistic.MEDIAN, 90.0)
 
-    public fun peakHeapMb(ceilingMb: Double = 1536.0): PerfBudget =
-        PerfBudget("peak-heap", "MB", BudgetStatistic.MAX, ceilingMb)
+    public fun peakHeapMb(ceilingMb: Double = 1536.0): PerfBudget = PerfBudget("peak-heap", "MB", BudgetStatistic.MAX, ceilingMb)
 
-    public fun outputSizeMb(ceilingMb: Double = 25.0): PerfBudget =
-        PerfBudget("output-size", "MB", BudgetStatistic.MAX, ceilingMb)
+    public fun outputSizeMb(ceilingMb: Double = 25.0): PerfBudget = PerfBudget("output-size", "MB", BudgetStatistic.MAX, ceilingMb)
 
-    public fun coldStartMs(ceilingMs: Double = 2500.0): PerfBudget =
-        PerfBudget("cold-start", "ms", BudgetStatistic.P95, ceilingMs)
+    public fun coldStartMs(ceilingMs: Double = 2500.0): PerfBudget = PerfBudget("cold-start", "ms", BudgetStatistic.P95, ceilingMs)
 }
 
 /**
@@ -391,30 +421,52 @@ public object PerfBudgetPresets {
  * segments and caches, so size regressions are caught without a profiler.
  */
 public object SizeBudgets {
-    public fun frameBytes(width: Int, height: Int, bytesPerPixel: Int = 4): Long =
-        width.toLong() * height * bytesPerPixel
+    public fun frameBytes(
+        width: Int,
+        height: Int,
+        bytesPerPixel: Int = 4,
+    ): Long = width.toLong() * height * bytesPerPixel
 
-    public fun sequenceBytes(width: Int, height: Int, frames: Int, bytesPerPixel: Int = 4): Long =
-        frameBytes(width, height, bytesPerPixel) * frames
+    public fun sequenceBytes(
+        width: Int,
+        height: Int,
+        frames: Int,
+        bytesPerPixel: Int = 4,
+    ): Long = frameBytes(width, height, bytesPerPixel) * frames
 
     /** Estimated bitrate in kbps for a file of [bytes] over [durationMs]. */
-    public fun bitrateKbps(bytes: Long, durationMs: Long): Double {
+    public fun bitrateKbps(
+        bytes: Long,
+        durationMs: Long,
+    ): Double {
         require(durationMs > 0) { "duration must be positive" }
         return bytes * 8.0 / durationMs
     }
 
-    public fun sizeCheck(id: String, title: String, actualBytes: Long, ceilingBytes: Long): CheckResult {
-        val measurement = Measurement(
-            "sizeBytes", actualBytes.toDouble(), "B", "<= $ceilingBytes", actualBytes <= ceilingBytes,
-        )
+    public fun sizeCheck(
+        id: String,
+        title: String,
+        actualBytes: Long,
+        ceilingBytes: Long,
+    ): CheckResult {
+        val measurement =
+            Measurement(
+                "sizeBytes",
+                actualBytes.toDouble(),
+                "B",
+                "<= $ceilingBytes",
+                actualBytes <= ceilingBytes,
+            )
         return if (actualBytes <= ceilingBytes) {
             CheckResult.pass(id, title, listOf(measurement))
         } else {
             CheckResult.fail(
-                id, title,
+                id,
+                title,
                 "size $actualBytes B exceeds ceiling $ceilingBytes B by " +
                     "${QaMath.formatFixed((actualBytes.toDouble() / ceilingBytes - 1) * 100, 1)}%",
-                Severity.MEDIUM, listOf(measurement),
+                Severity.MEDIUM,
+                listOf(measurement),
             )
         }
     }
@@ -429,23 +481,32 @@ public object SizeBudgets {
     ): CheckResult {
         require(beforeBytes > 0) { "before size must be positive" }
         val growth = afterBytes.toDouble() / beforeBytes - 1.0
-        val measurement = Measurement(
-            "growthPct", growth * 100, "%", "<= ${maxGrowthFraction * 100}",
-            growth <= maxGrowthFraction,
-        )
+        val measurement =
+            Measurement(
+                "growthPct",
+                growth * 100,
+                "%",
+                "<= ${maxGrowthFraction * 100}",
+                growth <= maxGrowthFraction,
+            )
         return if (growth <= maxGrowthFraction) {
             CheckResult.pass(id, title, listOf(measurement))
         } else {
             CheckResult.fail(
-                id, title,
+                id,
+                title,
                 "grew ${QaMath.formatFixed(growth * 100, 1)}% ($beforeBytes -> $afterBytes B)",
-                Severity.MEDIUM, listOf(measurement),
+                Severity.MEDIUM,
+                listOf(measurement),
             )
         }
     }
 
     /** Log-scale sanity: orders of magnitude between two quantities. */
-    public fun ordersOfMagnitude(a: Double, b: Double): Double {
+    public fun ordersOfMagnitude(
+        a: Double,
+        b: Double,
+    ): Double {
         require(a > 0 && b > 0) { "values must be positive" }
         return abs(ln(a / b) / ln(10.0))
     }

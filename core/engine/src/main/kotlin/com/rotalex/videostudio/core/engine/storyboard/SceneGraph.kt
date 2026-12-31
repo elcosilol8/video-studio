@@ -61,39 +61,39 @@ data class SceneGraph(
 
     /** Outgoing edges of a scene, sorted by target then kind. */
     fun outgoing(sceneNumber: Int): List<SceneEdge> =
-        edges.filter { it.from == sceneNumber }
+        edges
+            .filter { it.from == sceneNumber }
             .sortedWith(compareBy({ it.to }, { it.kind.name }, { it.label }))
 
     /** Incoming edges of a scene, sorted by source then kind. */
     fun incoming(sceneNumber: Int): List<SceneEdge> =
-        edges.filter { it.to == sceneNumber }
+        edges
+            .filter { it.to == sceneNumber }
             .sortedWith(compareBy({ it.from }, { it.kind.name }, { it.label }))
 
-    fun successors(sceneNumber: Int): List<Int> =
-        outgoing(sceneNumber).map { it.to }.distinct()
+    fun successors(sceneNumber: Int): List<Int> = outgoing(sceneNumber).map { it.to }.distinct()
 
-    fun predecessors(sceneNumber: Int): List<Int> =
-        incoming(sceneNumber).map { it.from }.distinct()
+    fun predecessors(sceneNumber: Int): List<Int> = incoming(sceneNumber).map { it.from }.distinct()
 
     val isLinear: Boolean
-        get() = edges.all { it.kind == EdgeKind.SEQUENCE } &&
-            sceneNumbers.all { successors(it).size <= 1 }
+        get() =
+            edges.all { it.kind == EdgeKind.SEQUENCE } &&
+                sceneNumbers.all { successors(it).size <= 1 }
 
     /** Branch points: scenes with 2+ distinct successors. */
-    fun branchPoints(): List<Int> =
-        sceneNumbers.filter { successors(it).size >= 2 }.sorted()
+    fun branchPoints(): List<Int> = sceneNumbers.filter { successors(it).size >= 2 }.sorted()
 
     /** Merge points: scenes with 2+ distinct predecessors. */
-    fun mergePoints(): List<Int> =
-        sceneNumbers.filter { predecessors(it).size >= 2 }.sorted()
+    fun mergePoints(): List<Int> = sceneNumbers.filter { predecessors(it).size >= 2 }.sorted()
 
     companion object {
         /** Implicit chain 1 -> 2 -> ... -> n for a linear script. */
         fun linear(script: Script): SceneGraph {
             val numbers = script.scenes.map { it.number }
-            val edges = numbers.zipWithNext { a, b ->
-                SceneEdge(a, b, EdgeKind.SEQUENCE)
-            }
+            val edges =
+                numbers.zipWithNext { a, b ->
+                    SceneEdge(a, b, EdgeKind.SEQUENCE)
+                }
             return SceneGraph(
                 sceneNumbers = numbers,
                 edges = edges,
@@ -113,14 +113,17 @@ data class SceneGraph(
             val base = linear(script)
             val deps = mutableListOf<SceneEdge>()
             for (prop in data.props) {
-                val usage = data.propUsage[prop.key]
-                    ?: ContinuityChecker.scenesMentioning(script, prop.name)
+                val usage =
+                    data.propUsage[prop.key]
+                        ?: ContinuityChecker.scenesMentioning(script, prop.name)
                 for (sceneNumber in usage) {
                     if (sceneNumber > prop.introducedInScene) {
                         deps.add(
                             SceneEdge(
-                                prop.introducedInScene, sceneNumber,
-                                EdgeKind.DEPENDENCY, prop.name,
+                                prop.introducedInScene,
+                                sceneNumber,
+                                EdgeKind.DEPENDENCY,
+                                prop.name,
                             ),
                         )
                     }
@@ -132,7 +135,6 @@ data class SceneGraph(
 }
 
 object SceneGraphValidator {
-
     /** Full validation report for [graph]. */
     fun validate(graph: SceneGraph): CheckReport {
         val findings = mutableListOf<Finding>()
@@ -151,7 +153,8 @@ object SceneGraphValidator {
             if (!graph.contains(edge.from)) {
                 findings.add(
                     Finding(
-                        "edge-from-unknown-scene", Severity.ERROR,
+                        "edge-from-unknown-scene",
+                        Severity.ERROR,
                         "Edge ${edge.from} -> ${edge.to} starts at a " +
                             "scene not in the graph",
                         edge.from,
@@ -161,7 +164,8 @@ object SceneGraphValidator {
             if (!graph.contains(edge.to)) {
                 findings.add(
                     Finding(
-                        "edge-to-unknown-scene", Severity.ERROR,
+                        "edge-to-unknown-scene",
+                        Severity.ERROR,
                         "Edge ${edge.from} -> ${edge.to} ends at a " +
                             "scene not in the graph",
                         edge.from,
@@ -171,7 +175,8 @@ object SceneGraphValidator {
             if (edge.from == edge.to && edge.kind != EdgeKind.LOOP) {
                 findings.add(
                     Finding(
-                        "self-loop", Severity.WARNING,
+                        "self-loop",
+                        Severity.WARNING,
                         "Scene ${edge.from} has a self-loop edge of kind " +
                             edge.kind.name,
                         edge.from,
@@ -184,7 +189,8 @@ object SceneGraphValidator {
         ) {
             findings.add(
                 Finding(
-                    "entry-not-in-graph", Severity.ERROR,
+                    "entry-not-in-graph",
+                    Severity.ERROR,
                     "Entry scene ${graph.entryScene} is not in the graph",
                     graph.entryScene,
                 ),
@@ -194,8 +200,10 @@ object SceneGraphValidator {
             if (!graph.contains(ending)) {
                 findings.add(
                     Finding(
-                        "ending-not-in-graph", Severity.ERROR,
-                        "Ending scene $ending is not in the graph", ending,
+                        "ending-not-in-graph",
+                        Severity.ERROR,
+                        "Ending scene $ending is not in the graph",
+                        ending,
                     ),
                 )
             }
@@ -204,13 +212,18 @@ object SceneGraphValidator {
     }
 
     fun checkDuplicates(graph: SceneGraph): List<Finding> {
-        val counts = graph.edges.groupingBy { Triple(it.from, it.to, it.kind) }
-            .eachCount()
-        return counts.filterValues { it > 1 }.entries
+        val counts =
+            graph.edges
+                .groupingBy { Triple(it.from, it.to, it.kind) }
+                .eachCount()
+        return counts
+            .filterValues { it > 1 }
+            .entries
             .sortedWith(compareBy({ it.key.first }, { it.key.second }))
             .map { (key, count) ->
                 Finding(
-                    "duplicate-edge", Severity.WARNING,
+                    "duplicate-edge",
+                    Severity.WARNING,
                     "Edge ${key.first} -> ${key.second} (${key.third}) " +
                         "appears $count times",
                     key.first,
@@ -224,13 +237,15 @@ object SceneGraphValidator {
      */
     fun checkCycles(graph: SceneGraph): List<Finding> {
         val findings = mutableListOf<Finding>()
-        val dependencyGraph = graph.copy(
-            edges = graph.edges.filter { it.kind == EdgeKind.DEPENDENCY },
-        )
+        val dependencyGraph =
+            graph.copy(
+                edges = graph.edges.filter { it.kind == EdgeKind.DEPENDENCY },
+            )
         for (cycle in findCycles(dependencyGraph)) {
             findings.add(
                 Finding(
-                    "dependency-cycle", Severity.ERROR,
+                    "dependency-cycle",
+                    Severity.ERROR,
                     "Dependency cycle: " +
                         cycle.joinToString(" -> ") +
                         " -> ${cycle.first()}",
@@ -238,15 +253,18 @@ object SceneGraphValidator {
                 ),
             )
         }
-        val flowGraph = graph.copy(
-            edges = graph.edges.filter {
-                it.kind == EdgeKind.SEQUENCE || it.kind == EdgeKind.CHOICE
-            },
-        )
+        val flowGraph =
+            graph.copy(
+                edges =
+                    graph.edges.filter {
+                        it.kind == EdgeKind.SEQUENCE || it.kind == EdgeKind.CHOICE
+                    },
+            )
         for (cycle in findCycles(flowGraph)) {
             findings.add(
                 Finding(
-                    "flow-cycle", Severity.WARNING,
+                    "flow-cycle",
+                    Severity.WARNING,
                     "Flow cycle without LOOP marker: " +
                         cycle.joinToString(" -> ") +
                         " -> ${cycle.first()}",
@@ -315,7 +333,8 @@ object SceneGraphValidator {
         val reachable = reachableFromEntry(graph)
         return graph.sceneNumbers.filter { it !in reachable }.sorted().map {
             Finding(
-                "unreachable-scene", Severity.WARNING,
+                "unreachable-scene",
+                Severity.WARNING,
                 "Scene $it is not reachable from entry scene " +
                     graph.entryScene,
                 it,
@@ -326,13 +345,15 @@ object SceneGraphValidator {
     fun checkDeadEnds(graph: SceneGraph): List<Finding> {
         val findings = mutableListOf<Finding>()
         for (sceneNumber in graph.sceneNumbers.sorted()) {
-            val flowOut = graph.outgoing(sceneNumber).any {
-                it.kind != EdgeKind.DEPENDENCY
-            }
+            val flowOut =
+                graph.outgoing(sceneNumber).any {
+                    it.kind != EdgeKind.DEPENDENCY
+                }
             if (!flowOut && sceneNumber !in graph.endingScenes) {
                 findings.add(
                     Finding(
-                        "dead-end-scene", Severity.WARNING,
+                        "dead-end-scene",
+                        Severity.WARNING,
                         "Scene $sceneNumber has no outgoing flow edge and " +
                             "is not marked as an ending",
                         sceneNumber,
@@ -351,7 +372,8 @@ object SceneGraphValidator {
             if (edges.map { it.to }.distinct().size < 2) {
                 findings.add(
                     Finding(
-                        "single-option-choice", Severity.WARNING,
+                        "single-option-choice",
+                        Severity.WARNING,
                         "Scene $from has a CHOICE edge but only one " +
                             "distinct target",
                         from,
@@ -362,7 +384,8 @@ object SceneGraphValidator {
             if (unlabeled > 0) {
                 findings.add(
                     Finding(
-                        "unlabeled-choice", Severity.INFO,
+                        "unlabeled-choice",
+                        Severity.INFO,
                         "Scene $from has $unlabeled choice edge(s) " +
                             "without a label",
                         from,
@@ -412,7 +435,11 @@ object SceneGraphValidator {
     }
 
     /** Shortest path (fewest scenes) from [from] to [to], flow edges. */
-    fun shortestPath(graph: SceneGraph, from: Int, to: Int): List<Int>? {
+    fun shortestPath(
+        graph: SceneGraph,
+        from: Int,
+        to: Int,
+    ): List<Int>? {
         if (!graph.contains(from) || !graph.contains(to)) return null
         if (from == to) return listOf(from)
         val parent = mutableMapOf<Int, Int>()
@@ -456,8 +483,10 @@ object SceneGraphValidator {
         val best = mutableMapOf<Int, Double>()
         val parent = mutableMapOf<Int, Int?>()
         for (node in order) {
-            val preds = graph.predecessors(node)
-                .filter { it in best }
+            val preds =
+                graph
+                    .predecessors(node)
+                    .filter { it in best }
             val bestPred = preds.maxByOrNull { best[it] ?: 0.0 }
             best[node] = (durations[node] ?: 0.0) +
                 (bestPred?.let { best[it] } ?: 0.0)
@@ -490,12 +519,14 @@ object SceneGraphValidator {
             if (paths.size >= maxPaths) return
             stack.add(node)
             inStack.add(node)
-            val nexts = graph.outgoing(node)
-                .filter { it.kind != EdgeKind.DEPENDENCY }
-                .map { it.to }
-                .filter { graph.contains(it) && it !in inStack }
-                .distinct()
-                .sorted()
+            val nexts =
+                graph
+                    .outgoing(node)
+                    .filter { it.kind != EdgeKind.DEPENDENCY }
+                    .map { it.to }
+                    .filter { graph.contains(it) && it !in inStack }
+                    .distinct()
+                    .sorted()
             if (nexts.isEmpty()) {
                 if (node in graph.endingScenes ||
                     graph.endingScenes.isEmpty()
@@ -523,15 +554,19 @@ object SceneGraphValidator {
     ): Pair<Double, Double>? {
         val paths = allPaths(graph, maxPaths)
         if (paths.isEmpty()) return null
-        val totals = paths.map { path ->
-            path.sumOf { durations[it] ?: 0.0 }
-        }
+        val totals =
+            paths.map { path ->
+                path.sumOf { durations[it] ?: 0.0 }
+            }
         return StoryboardMath.seconds3(totals.min()) to
             StoryboardMath.seconds3(totals.max())
     }
 
     /** Scenes that must be produced before [sceneNumber] (dependencies). */
-    fun prerequisites(graph: SceneGraph, sceneNumber: Int): Set<Int> {
+    fun prerequisites(
+        graph: SceneGraph,
+        sceneNumber: Int,
+    ): Set<Int> {
         val result = LinkedHashSet<Int>()
         val queue = ArrayDeque<Int>()
         queue.add(sceneNumber)
@@ -564,37 +599,57 @@ object SceneGraphValidator {
     }
 
     /** DOT (Graphviz) rendering, deterministic ordering. */
-    fun toDot(graph: SceneGraph, title: String = "storyboard"): String {
+    fun toDot(
+        graph: SceneGraph,
+        title: String = "storyboard",
+    ): String {
         val sb = StringBuilder()
-        sb.append("digraph ").append(StoryboardIds.slugify(title, "graph"))
+        sb
+            .append("digraph ")
+            .append(StoryboardIds.slugify(title, "graph"))
             .append(" {\n")
         sb.append("  rankdir=LR;\n")
         for (node in graph.sceneNumbers.sorted()) {
-            val shape = when {
-                node == graph.entryScene -> "doublecircle"
-                node in graph.endingScenes -> "box"
-                else -> "ellipse"
-            }
-            sb.append("  sc").append(node)
-                .append(" [label=\"").append(node)
-                .append("\", shape=").append(shape).append("];\n")
+            val shape =
+                when {
+                    node == graph.entryScene -> "doublecircle"
+                    node in graph.endingScenes -> "box"
+                    else -> "ellipse"
+                }
+            sb
+                .append("  sc")
+                .append(node)
+                .append(" [label=\"")
+                .append(node)
+                .append("\", shape=")
+                .append(shape)
+                .append("];\n")
         }
-        val sortedEdges = graph.edges.sortedWith(
-            compareBy({ it.from }, { it.to }, { it.kind.name }, { it.label }),
-        )
+        val sortedEdges =
+            graph.edges.sortedWith(
+                compareBy({ it.from }, { it.to }, { it.kind.name }, { it.label }),
+            )
         for (edge in sortedEdges) {
-            val style = when (edge.kind) {
-                EdgeKind.DEPENDENCY -> "dashed"
-                EdgeKind.CHOICE -> "bold"
-                EdgeKind.TIME_JUMP -> "dotted"
-                EdgeKind.LOOP -> "dashed"
-                EdgeKind.SEQUENCE -> "solid"
-            }
-            sb.append("  sc").append(edge.from).append(" -> sc")
-                .append(edge.to).append(" [style=").append(style)
+            val style =
+                when (edge.kind) {
+                    EdgeKind.DEPENDENCY -> "dashed"
+                    EdgeKind.CHOICE -> "bold"
+                    EdgeKind.TIME_JUMP -> "dotted"
+                    EdgeKind.LOOP -> "dashed"
+                    EdgeKind.SEQUENCE -> "solid"
+                }
+            sb
+                .append("  sc")
+                .append(edge.from)
+                .append(" -> sc")
+                .append(edge.to)
+                .append(" [style=")
+                .append(style)
             if (edge.label.isNotEmpty()) {
-                sb.append(", label=\"")
-                    .append(edge.label.replace("\"", "'")).append('"')
+                sb
+                    .append(", label=\"")
+                    .append(edge.label.replace("\"", "'"))
+                    .append('"')
             }
             sb.append("];\n")
         }

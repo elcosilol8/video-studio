@@ -1,6 +1,5 @@
 package com.rotalex.videostudio.core.engine.platform
 
-
 /**
  * Number 101 — backups: content-addressed chunks, incremental manifests,
  * grandfather-father-son retention and verified restore plans.
@@ -19,7 +18,14 @@ public data class BackupChunk(
     public val sizeBytes: Long,
 ) {
     init {
-        platformRequire(hashHex.length == 64 && hashHex.all { it in '0'..'9' || it in 'a'..'f' }, "backup.chunk_hash", "chunk hash must be sha256 hex")
+        platformRequire(
+            hashHex.length == 64 &&
+                hashHex.all {
+                    it in '0'..'9' || it in 'a'..'f'
+                },
+            "backup.chunk_hash",
+            "chunk hash must be sha256 hex",
+        )
         platformRequire(sizeBytes >= 0, "backup.chunk_size", "chunk size must not be negative")
     }
 }
@@ -66,13 +72,13 @@ public data class BackupManifest(
     public val totalBytes: Long get() = files.sumOf { it.sizeBytes }
     public val fileCount: Int get() = files.size
     public val chunkCount: Int get() = files.sumOf { it.chunks.size }
+
     public fun uniqueChunkHashes(): Set<String> = files.flatMap { it.chunks }.map { it.hashHex }.toSet()
-    public fun uniqueChunkBytes(): Long =
-        files.flatMap { it.chunks }.distinctBy { it.hashHex }.sumOf { it.sizeBytes }
+
+    public fun uniqueChunkBytes(): Long = files.flatMap { it.chunks }.distinctBy { it.hashHex }.sumOf { it.sizeBytes }
 
     /** Dedup saving versus storing every file byte separately, 0..1. */
-    public fun dedupRatio(): Double =
-        if (totalBytes == 0L) 0.0 else 1.0 - uniqueChunkBytes().toDouble() / totalBytes.toDouble()
+    public fun dedupRatio(): Double = if (totalBytes == 0L) 0.0 else 1.0 - uniqueChunkBytes().toDouble() / totalBytes.toDouble()
 
     public fun computeManifestHashHex(): String {
         val fields = ArrayList<String>()
@@ -95,12 +101,14 @@ public data class BackupManifest(
     public fun hashMatches(): Boolean = constantTimeEquals(computeManifestHashHex(), manifestHashHex.lowercase())
 
     /** Merkle root over file hashes: one value that commits to the whole tree. */
-    public fun treeRootHex(): String =
-        merkleRoot(files.sortedBy { it.path }.map { hexToBytes(it.sha256Hex) }).toHex()
+    public fun treeRootHex(): String = merkleRoot(files.sortedBy { it.path }.map { hexToBytes(it.sha256Hex) }).toHex()
 }
 
 /** Splits content into fixed-size chunks and hashes each one. */
-public fun chunkContent(content: ByteArray, chunkSizeBytes: Int): List<BackupChunk> {
+public fun chunkContent(
+    content: ByteArray,
+    chunkSizeBytes: Int,
+): List<BackupChunk> {
     platformRequire(chunkSizeBytes > 0, "backup.chunk_size", "chunk size must be positive")
     if (content.isEmpty()) return emptyList()
     val chunks = ArrayList<BackupChunk>()
@@ -150,8 +158,11 @@ public fun contentDefinedChunkLengths(
 }
 
 /** Builds a file entry from in-memory content (small files, tests, metadata). */
-public fun backupFileEntry(path: String, content: ByteArray, chunkSizeBytes: Int): BackupFileEntry =
-    BackupFileEntry(path, content.size.toLong(), sha256(content).toHex(), chunkContent(content, chunkSizeBytes))
+public fun backupFileEntry(
+    path: String,
+    content: ByteArray,
+    chunkSizeBytes: Int,
+): BackupFileEntry = BackupFileEntry(path, content.size.toLong(), sha256(content).toHex(), chunkContent(content, chunkSizeBytes))
 
 /** Assembles a manifest and stamps its hash. */
 public fun buildBackupManifest(
@@ -164,10 +175,18 @@ public fun buildBackupManifest(
     appVersion: String,
     files: List<BackupFileEntry>,
 ): BackupManifest {
-    val draft = BackupManifest(
-        backupId, accountId, kind, createdAtMs, parentBackupId,
-        schemaVersion, appVersion, files.sortedBy { it.path }, "",
-    )
+    val draft =
+        BackupManifest(
+            backupId,
+            accountId,
+            kind,
+            createdAtMs,
+            parentBackupId,
+            schemaVersion,
+            appVersion,
+            files.sortedBy { it.path },
+            "",
+        )
     return draft.copy(manifestHashHex = draft.computeManifestHashHex())
 }
 
@@ -185,7 +204,10 @@ public data class BackupDiff(
 }
 
 /** Computes the diff from [base] to [next] (either may be a full manifest). */
-public fun diffBackups(base: BackupManifest, next: BackupManifest): BackupDiff {
+public fun diffBackups(
+    base: BackupManifest,
+    next: BackupManifest,
+): BackupDiff {
     val baseByPath = base.files.associateBy { it.path }
     val nextByPath = next.files.associateBy { it.path }
     val added = (nextByPath.keys - baseByPath.keys).sorted()
@@ -215,8 +237,7 @@ public fun diffBackups(base: BackupManifest, next: BackupManifest): BackupDiff {
 }
 
 /** Chunks still referenced by any manifest in [manifests] (GC keep-set). */
-public fun referencedChunkHashes(manifests: List<BackupManifest>): Set<String> =
-    manifests.flatMap { it.uniqueChunkHashes() }.toSet()
+public fun referencedChunkHashes(manifests: List<BackupManifest>): Set<String> = manifests.flatMap { it.uniqueChunkHashes() }.toSet()
 
 /** Stored chunks no manifest references anymore; safe to garbage-collect. */
 public fun garbageCollectableChunks(
@@ -234,7 +255,11 @@ public data class RetentionPolicy(
     public val maxAgeDays: Int?,
 ) {
     init {
-        platformRequire(keepDaily >= 0 && keepWeekly >= 0 && keepMonthly >= 0 && keepYearly >= 0, "retention.counts", "keep counts must not be negative")
+        platformRequire(
+            keepDaily >= 0 && keepWeekly >= 0 && keepMonthly >= 0 && keepYearly >= 0,
+            "retention.counts",
+            "keep counts must not be negative",
+        )
         platformRequire(minKeep >= 0, "retention.min", "minKeep must not be negative")
         if (maxAgeDays != null) platformRequire(maxAgeDays > 0, "retention.age", "max age must be positive")
     }
@@ -262,13 +287,26 @@ public fun applyRetention(
 ): RetentionDecision {
     val sorted = backups.sortedByDescending { it.createdAtMs }
     val keepReasons = LinkedHashMap<String, String>()
-    fun keep(backup: BackupManifest, reason: String) {
+
+    fun keep(
+        backup: BackupManifest,
+        reason: String,
+    ) {
         if (backup.backupId !in keepReasons) keepReasons[backup.backupId] = reason
     }
     for (backup in sorted.take(policy.minKeep)) keep(backup, "within minKeep=${policy.minKeep}")
     val dayMs = 24L * 60 * 60 * 1000
-    fun bucket(backup: BackupManifest, divisorDays: Long): Long = (backup.createdAtMs / dayMs) / divisorDays
-    fun keepBuckets(divisorDays: Long, count: Int, label: String) {
+
+    fun bucket(
+        backup: BackupManifest,
+        divisorDays: Long,
+    ): Long = (backup.createdAtMs / dayMs) / divisorDays
+
+    fun keepBuckets(
+        divisorDays: Long,
+        count: Int,
+        label: String,
+    ) {
         if (count == 0) return
         val seen = HashSet<Long>()
         for (backup in sorted) {
@@ -286,9 +324,10 @@ public fun applyRetention(
     if (policy.maxAgeDays != null) {
         val cutoff = nowMs - policy.maxAgeDays.toLong() * dayMs
         val protectedIds = sorted.take(policy.minKeep).map { it.backupId }.toSet()
-        val expired = keepReasons.keys.filter { id ->
-            id !in protectedIds && sorted.first { it.backupId == id }.createdAtMs < cutoff
-        }
+        val expired =
+            keepReasons.keys.filter { id ->
+                id !in protectedIds && sorted.first { it.backupId == id }.createdAtMs < cutoff
+            }
         for (id in expired) keepReasons.remove(id)
     }
     val byId = backups.associateBy { it.backupId }
@@ -389,18 +428,23 @@ public fun planRestore(
     if (missing.isNotEmpty()) {
         problems.add("${missing.size} chunks are missing from the store")
     }
-    val steps = manifest.files.sortedBy { it.path }.map { file ->
-        RestoreFileStep(file.path, file.sizeBytes, file.sha256Hex, file.chunks.map { it.hashHex })
-    }
+    val steps =
+        manifest.files.sortedBy { it.path }.map { file ->
+            RestoreFileStep(file.path, file.sizeBytes, file.sha256Hex, file.chunks.map { it.hashHex })
+        }
     return RestorePlan(manifest.backupId, steps, manifest.totalBytes, problems)
 }
 
 /** Reassembles one file from its chunks and checks the whole-file hash. */
-public fun reassembleFile(entry: BackupFileEntry, chunkContents: Map<String, ByteArray>): ByteArray {
+public fun reassembleFile(
+    entry: BackupFileEntry,
+    chunkContents: Map<String, ByteArray>,
+): ByteArray {
     val out = ArrayList<Byte>()
     for (chunk in entry.chunks) {
-        val content = chunkContents[chunk.hashHex]
-            ?: throw PlatformException("backup.missing_chunk", "chunk ${chunk.hashHex} of '${entry.path}' is missing")
+        val content =
+            chunkContents[chunk.hashHex]
+                ?: throw PlatformException("backup.missing_chunk", "chunk ${chunk.hashHex} of '${entry.path}' is missing")
         platformRequire(sha256(content).toHex() == chunk.hashHex, "backup.corrupt_chunk", "chunk ${chunk.hashHex} is corrupt")
         for (byte in content) out.add(byte)
     }
@@ -418,7 +462,10 @@ public data class BackupEstimate(
     public val newChunkCount: Int,
 )
 
-public fun estimateBackup(manifest: BackupManifest, storedChunkHashes: Set<String>): BackupEstimate {
+public fun estimateBackup(
+    manifest: BackupManifest,
+    storedChunkHashes: Set<String>,
+): BackupEstimate {
     val unique = manifest.files.flatMap { it.chunks }.distinctBy { it.hashHex }
     val newChunks = unique.filter { it.hashHex !in storedChunkHashes }
     val upload = newChunks.sumOf { it.sizeBytes }
@@ -439,7 +486,11 @@ public data class BackupHealth(
     public val warnings: List<String>,
 )
 
-public fun backupHealth(backups: List<BackupManifest>, nowMs: Long, maxNewestAgeMs: Long): BackupHealth {
+public fun backupHealth(
+    backups: List<BackupManifest>,
+    nowMs: Long,
+    maxNewestAgeMs: Long,
+): BackupHealth {
     val warnings = ArrayList<String>()
     if (backups.isEmpty()) warnings.add("no backups exist")
     val newest = backups.maxByOrNull { it.createdAtMs }
@@ -449,11 +500,16 @@ public fun backupHealth(backups: List<BackupManifest>, nowMs: Long, maxNewestAge
     }
     val hasFull = backups.any { it.kind == BackupKind.FULL }
     if (backups.isNotEmpty() && !hasFull) warnings.add("no full backup; restore depends on an incremental chain")
-    val stored = backups.flatMap { it.files }.flatMap { it.chunks }
-        .distinctBy { it.hashHex }.sumOf { it.sizeBytes }
-    val brokenParents = backups.filter { backup ->
-        backup.parentBackupId != null && backups.none { it.backupId == backup.parentBackupId }
-    }
+    val stored =
+        backups
+            .flatMap { it.files }
+            .flatMap { it.chunks }
+            .distinctBy { it.hashHex }
+            .sumOf { it.sizeBytes }
+    val brokenParents =
+        backups.filter { backup ->
+            backup.parentBackupId != null && backups.none { it.backupId == backup.parentBackupId }
+        }
     if (brokenParents.isNotEmpty()) {
         warnings.add("${brokenParents.size} incremental backups have a missing parent")
     }
@@ -473,172 +529,186 @@ public data class BackupProfile(
 
 /** Shipped backup profiles; accounts pick one and may then tune retention. */
 public object BackupProfiles {
-    public val all: List<BackupProfile> = listOf(
-        BackupProfile(
-            id = "personal-local",
-            label = "Personal local",
-            chunkSizeBytes = 262144,
-            retention = RetentionPolicy(
-                keepDaily = 7,
-                keepWeekly = 4,
-                keepMonthly = 6,
-                keepYearly = 2,
-                minKeep = 3,
-                maxAgeDays = 400,
+    public val all: List<BackupProfile> =
+        listOf(
+            BackupProfile(
+                id = "personal-local",
+                label = "Personal local",
+                chunkSizeBytes = 262144,
+                retention =
+                    RetentionPolicy(
+                        keepDaily = 7,
+                        keepWeekly = 4,
+                        keepMonthly = 6,
+                        keepYearly = 2,
+                        minKeep = 3,
+                        maxAgeDays = 400,
+                    ),
+                encryptAtRest = false,
+                verifyEveryDays = 7,
+                description = "single-user desktop, local disk",
             ),
-            encryptAtRest = false,
-            verifyEveryDays = 7,
-            description = "single-user desktop, local disk",
-        ),
-        BackupProfile(
-            id = "personal-cloud",
-            label = "Personal cloud",
-            chunkSizeBytes = 1048576,
-            retention = RetentionPolicy(
-                keepDaily = 14,
-                keepWeekly = 8,
-                keepMonthly = 12,
-                keepYearly = 3,
-                minKeep = 5,
-                maxAgeDays = 800,
+            BackupProfile(
+                id = "personal-cloud",
+                label = "Personal cloud",
+                chunkSizeBytes = 1048576,
+                retention =
+                    RetentionPolicy(
+                        keepDaily = 14,
+                        keepWeekly = 8,
+                        keepMonthly = 12,
+                        keepYearly = 3,
+                        minKeep = 5,
+                        maxAgeDays = 800,
+                    ),
+                encryptAtRest = true,
+                verifyEveryDays = 7,
+                description = "single-user with encrypted cloud copy",
             ),
-            encryptAtRest = true,
-            verifyEveryDays = 7,
-            description = "single-user with encrypted cloud copy",
-        ),
-        BackupProfile(
-            id = "team-shared",
-            label = "Team shared",
-            chunkSizeBytes = 1048576,
-            retention = RetentionPolicy(
-                keepDaily = 14,
-                keepWeekly = 8,
-                keepMonthly = 12,
-                keepYearly = 5,
-                minKeep = 7,
-                maxAgeDays = 1200,
+            BackupProfile(
+                id = "team-shared",
+                label = "Team shared",
+                chunkSizeBytes = 1048576,
+                retention =
+                    RetentionPolicy(
+                        keepDaily = 14,
+                        keepWeekly = 8,
+                        keepMonthly = 12,
+                        keepYearly = 5,
+                        minKeep = 7,
+                        maxAgeDays = 1200,
+                    ),
+                encryptAtRest = true,
+                verifyEveryDays = 3,
+                description = "team account, shared projects",
             ),
-            encryptAtRest = true,
-            verifyEveryDays = 3,
-            description = "team account, shared projects",
-        ),
-        BackupProfile(
-            id = "studio-production",
-            label = "Studio production",
-            chunkSizeBytes = 4194304,
-            retention = RetentionPolicy(
-                keepDaily = 30,
-                keepWeekly = 12,
-                keepMonthly = 24,
-                keepYearly = 10,
-                minKeep = 14,
-                maxAgeDays = 3650,
+            BackupProfile(
+                id = "studio-production",
+                label = "Studio production",
+                chunkSizeBytes = 4194304,
+                retention =
+                    RetentionPolicy(
+                        keepDaily = 30,
+                        keepWeekly = 12,
+                        keepMonthly = 24,
+                        keepYearly = 10,
+                        minKeep = 14,
+                        maxAgeDays = 3650,
+                    ),
+                encryptAtRest = true,
+                verifyEveryDays = 1,
+                description = "production studio, long retention",
             ),
-            encryptAtRest = true,
-            verifyEveryDays = 1,
-            description = "production studio, long retention",
-        ),
-        BackupProfile(
-            id = "archive-cold",
-            label = "Cold archive",
-            chunkSizeBytes = 8388608,
-            retention = RetentionPolicy(
-                keepDaily = 0,
-                keepWeekly = 0,
-                keepMonthly = 12,
-                keepYearly = 20,
-                minKeep = 2,
-                maxAgeDays = 7300,
+            BackupProfile(
+                id = "archive-cold",
+                label = "Cold archive",
+                chunkSizeBytes = 8388608,
+                retention =
+                    RetentionPolicy(
+                        keepDaily = 0,
+                        keepWeekly = 0,
+                        keepMonthly = 12,
+                        keepYearly = 20,
+                        minKeep = 2,
+                        maxAgeDays = 7300,
+                    ),
+                encryptAtRest = true,
+                verifyEveryDays = 30,
+                description = "monthly/yearly archive only",
             ),
-            encryptAtRest = true,
-            verifyEveryDays = 30,
-            description = "monthly/yearly archive only",
-        ),
-        BackupProfile(
-            id = "pre-migration",
-            label = "Pre-migration safety",
-            chunkSizeBytes = 524288,
-            retention = RetentionPolicy(
-                keepDaily = 3,
-                keepWeekly = 0,
-                keepMonthly = 0,
-                keepYearly = 0,
-                minKeep = 3,
-                maxAgeDays = 30,
+            BackupProfile(
+                id = "pre-migration",
+                label = "Pre-migration safety",
+                chunkSizeBytes = 524288,
+                retention =
+                    RetentionPolicy(
+                        keepDaily = 3,
+                        keepWeekly = 0,
+                        keepMonthly = 0,
+                        keepYearly = 0,
+                        minKeep = 3,
+                        maxAgeDays = 30,
+                    ),
+                encryptAtRest = true,
+                verifyEveryDays = 1,
+                description = "short-lived safety net around migrations",
             ),
-            encryptAtRest = true,
-            verifyEveryDays = 1,
-            description = "short-lived safety net around migrations",
-        ),
-        BackupProfile(
-            id = "pre-update",
-            label = "Pre-update safety",
-            chunkSizeBytes = 524288,
-            retention = RetentionPolicy(
-                keepDaily = 3,
-                keepWeekly = 0,
-                keepMonthly = 0,
-                keepYearly = 0,
-                minKeep = 3,
-                maxAgeDays = 30,
+            BackupProfile(
+                id = "pre-update",
+                label = "Pre-update safety",
+                chunkSizeBytes = 524288,
+                retention =
+                    RetentionPolicy(
+                        keepDaily = 3,
+                        keepWeekly = 0,
+                        keepMonthly = 0,
+                        keepYearly = 0,
+                        minKeep = 3,
+                        maxAgeDays = 30,
+                    ),
+                encryptAtRest = false,
+                verifyEveryDays = 1,
+                description = "short-lived safety net around app updates",
             ),
-            encryptAtRest = false,
-            verifyEveryDays = 1,
-            description = "short-lived safety net around app updates",
-        ),
-        BackupProfile(
-            id = "mobile-light",
-            label = "Mobile light",
-            chunkSizeBytes = 131072,
-            retention = RetentionPolicy(
-                keepDaily = 7,
-                keepWeekly = 2,
-                keepMonthly = 3,
-                keepYearly = 1,
-                minKeep = 2,
-                maxAgeDays = 200,
+            BackupProfile(
+                id = "mobile-light",
+                label = "Mobile light",
+                chunkSizeBytes = 131072,
+                retention =
+                    RetentionPolicy(
+                        keepDaily = 7,
+                        keepWeekly = 2,
+                        keepMonthly = 3,
+                        keepYearly = 1,
+                        minKeep = 2,
+                        maxAgeDays = 200,
+                    ),
+                encryptAtRest = true,
+                verifyEveryDays = 14,
+                description = "phone with limited storage/bandwidth",
             ),
-            encryptAtRest = true,
-            verifyEveryDays = 14,
-            description = "phone with limited storage/bandwidth",
-        ),
-        BackupProfile(
-            id = "ci-artifacts",
-            label = "CI artifacts",
-            chunkSizeBytes = 2097152,
-            retention = RetentionPolicy(
-                keepDaily = 7,
-                keepWeekly = 4,
-                keepMonthly = 0,
-                keepYearly = 0,
-                minKeep = 7,
-                maxAgeDays = 90,
+            BackupProfile(
+                id = "ci-artifacts",
+                label = "CI artifacts",
+                chunkSizeBytes = 2097152,
+                retention =
+                    RetentionPolicy(
+                        keepDaily = 7,
+                        keepWeekly = 4,
+                        keepMonthly = 0,
+                        keepYearly = 0,
+                        minKeep = 7,
+                        maxAgeDays = 90,
+                    ),
+                encryptAtRest = false,
+                verifyEveryDays = 7,
+                description = "build/render artifacts, short lived",
             ),
-            encryptAtRest = false,
-            verifyEveryDays = 7,
-            description = "build/render artifacts, short lived",
-        ),
-        BackupProfile(
-            id = "legal-hold",
-            label = "Legal hold",
-            chunkSizeBytes = 4194304,
-            retention = RetentionPolicy(
-                keepDaily = 30,
-                keepWeekly = 52,
-                keepMonthly = 120,
-                keepYearly = 50,
-                minKeep = 30,
-                maxAgeDays = null,
+            BackupProfile(
+                id = "legal-hold",
+                label = "Legal hold",
+                chunkSizeBytes = 4194304,
+                retention =
+                    RetentionPolicy(
+                        keepDaily = 30,
+                        keepWeekly = 52,
+                        keepMonthly = 120,
+                        keepYearly = 50,
+                        minKeep = 30,
+                        maxAgeDays = null,
+                    ),
+                encryptAtRest = true,
+                verifyEveryDays = 7,
+                description = "no expiry while hold is active",
             ),
-            encryptAtRest = true,
-            verifyEveryDays = 7,
-            description = "no expiry while hold is active",
-        ),
-    )
+        )
 
     private val byId: Map<String, BackupProfile> = all.associateBy { it.id }
+
     public fun find(id: String): BackupProfile? = byId[id]
+
     public fun require(id: String): BackupProfile =
         byId[id] ?: throw PlatformException("backup.unknown_profile", "unknown backup profile '$id'")
+
     public fun encrypted(): List<BackupProfile> = all.filter { it.encryptAtRest }
 }

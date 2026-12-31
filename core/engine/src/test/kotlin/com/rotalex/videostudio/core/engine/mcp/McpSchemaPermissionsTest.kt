@@ -8,26 +8,29 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 
 class McpSchemaPermissionsTest {
-
-    private val schema = McpSchema.Obj(
-        description = "Demo arguments.",
-        properties = linkedMapOf(
-            "name" to McpSchema.Str("A name.", minLength = 1, maxLength = 8),
-            "count" to McpSchema.Num("A count.", integer = true, minimum = 0.0, maximum = 10.0, default = 3.0),
-            "mode" to McpSchema.Str("Mode.", enumValues = listOf("fast", "slow"), default = "fast"),
-            "tags" to McpSchema.Arr(
-                "Tags.",
-                McpSchema.Str("One tag.", maxLength = 4),
-                maxItems = 3,
-                uniqueItems = true,
-            ),
-            "nested" to McpSchema.Obj(
-                "Nested.",
-                linkedMapOf("flag" to McpSchema.Bool("A flag.", default = false)),
-            ),
-        ),
-        required = setOf("name"),
-    )
+    private val schema =
+        McpSchema.Obj(
+            description = "Demo arguments.",
+            properties =
+                linkedMapOf(
+                    "name" to McpSchema.Str("A name.", minLength = 1, maxLength = 8),
+                    "count" to McpSchema.Num("A count.", integer = true, minimum = 0.0, maximum = 10.0, default = 3.0),
+                    "mode" to McpSchema.Str("Mode.", enumValues = listOf("fast", "slow"), default = "fast"),
+                    "tags" to
+                        McpSchema.Arr(
+                            "Tags.",
+                            McpSchema.Str("One tag.", maxLength = 4),
+                            maxItems = 3,
+                            uniqueItems = true,
+                        ),
+                    "nested" to
+                        McpSchema.Obj(
+                            "Nested.",
+                            linkedMapOf("flag" to McpSchema.Bool("A flag.", default = false)),
+                        ),
+                ),
+            required = setOf("name"),
+        )
     private val validator = SchemaValidator()
 
     @Test
@@ -41,10 +44,11 @@ class McpSchemaPermissionsTest {
 
     @Test
     fun `all violations are collected with paths`() {
-        val result = validator.validate(
-            schema,
-            parseJson("""{"name":"","count":99,"mode":"wild","extra":1,"tags":["toolong","a","a","b"]}"""),
-        )
+        val result =
+            validator.validate(
+                schema,
+                parseJson("""{"name":"","count":99,"mode":"wild","extra":1,"tags":["toolong","a","a","b"]}"""),
+            )
         val invalid = result as ValidationResult.Invalid
         val paths = invalid.issues.map { it.path }
         assertTrue("$.name" in paths, paths.toString())
@@ -61,23 +65,34 @@ class McpSchemaPermissionsTest {
         val missing = validator.validate(schema, parseJson("""{}""")) as ValidationResult.Invalid
         assertEquals(listOf("$.name"), missing.issues.map { it.path })
         val wrong = validator.validate(schema, parseJson("""{"name":7}""")) as ValidationResult.Invalid
-        assertTrue(wrong.issues.single().expected.contains("string"))
-        val fractional = validator.validate(
-            schema, parseJson("""{"name":"x","count":1.5}"""),
-        ) as ValidationResult.Invalid
+        assertTrue(
+            wrong.issues
+                .single()
+                .expected
+                .contains("string"),
+        )
+        val fractional =
+            validator.validate(
+                schema,
+                parseJson("""{"name":"x","count":1.5}"""),
+            ) as ValidationResult.Invalid
         assertTrue(fractional.issues.any { it.expected == "integer" })
     }
 
     @Test
     fun `nested defaults and unknown nested keys`() {
-        val ok = validator.validate(
-            schema, parseJson("""{"name":"x","nested":{}}"""),
-        ) as ValidationResult.Valid
+        val ok =
+            validator.validate(
+                schema,
+                parseJson("""{"name":"x","nested":{}}"""),
+            ) as ValidationResult.Valid
         val nested = (ok.value as JsonValue.Obj)["nested"] as JsonValue.Obj
         assertEquals(false, (nested["flag"] as JsonValue.Bool).value)
-        val bad = validator.validate(
-            schema, parseJson("""{"name":"x","nested":{"nope":1}}"""),
-        ) as ValidationResult.Invalid
+        val bad =
+            validator.validate(
+                schema,
+                parseJson("""{"name":"x","nested":{"nope":1}}"""),
+            ) as ValidationResult.Invalid
         assertTrue(bad.issues.any { it.path == "$.nested.nope" })
     }
 
@@ -108,10 +123,14 @@ class McpSchemaPermissionsTest {
         val deny = McpPermissionPolicy(denylist = setOf("a"))
         assertTrue(deny.decide("a", ToolRisk.READ_ONLY) is PermissionDecision.Denied)
         assertTrue(deny.decide("b", ToolRisk.WORKSPACE_WRITE) is PermissionDecision.Allowed)
-        assertTrue(McpPermissionPolicy.readOnly().decide("x", ToolRisk.WORKSPACE_WRITE)
-            is PermissionDecision.Denied)
-        assertTrue(McpPermissionPolicy.full().decide("x", ToolRisk.JOB_START)
-            is PermissionDecision.Allowed)
+        assertTrue(
+            McpPermissionPolicy.readOnly().decide("x", ToolRisk.WORKSPACE_WRITE)
+                is PermissionDecision.Denied,
+        )
+        assertTrue(
+            McpPermissionPolicy.full().decide("x", ToolRisk.JOB_START)
+                is PermissionDecision.Allowed,
+        )
     }
 
     @ParameterizedTest
@@ -134,9 +153,10 @@ class McpSchemaPermissionsTest {
 
     @Test
     fun `workspace guard requires a configured root`() {
-        val error = org.junit.jupiter.api.Assertions.assertThrows(JsonRpcException::class.java) {
-            WorkspacePathGuard.resolve(null, "input/a.html")
-        }
+        val error =
+            org.junit.jupiter.api.Assertions.assertThrows(JsonRpcException::class.java) {
+                WorkspacePathGuard.resolve(null, "input/a.html")
+            }
         assertEquals(RpcErrorCodes.PERMISSION_DENIED, error.error.code)
     }
 
@@ -174,10 +194,11 @@ class McpSchemaPermissionsTest {
 
     @Test
     fun `tool arguments typed accessors`() {
-        val args = ToolArguments(
-            parseJson("""{"s":"x","i":7,"d":1.5,"b":true,"list":["a","b"],"o":{"k":1}}""")
-                as JsonValue.Obj,
-        )
+        val args =
+            ToolArguments(
+                parseJson("""{"s":"x","i":7,"d":1.5,"b":true,"list":["a","b"],"o":{"k":1}}""")
+                    as JsonValue.Obj,
+            )
         assertEquals("x", args.string("s"))
         assertEquals("fallback", args.string("missing", "fallback"))
         assertEquals(7, args.int("i"))

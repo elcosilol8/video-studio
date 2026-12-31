@@ -16,7 +16,6 @@ import kotlin.math.abs
 import kotlin.math.sin
 
 class DataTest {
-
     @Test
     fun `series sampling interpolations`() {
         val series = DataSeries.fromValues(listOf(0.0, 10.0, 20.0), stepMs = 1000)
@@ -60,12 +59,16 @@ class DataTest {
         assertTrue(downsampled.size <= 20)
         // Extrema preserved: global max survives.
         assertEquals(series.stats().max, downsampled.stats().max, 0.001)
-        val crossings = DataSeries.fromValues(listOf(-1.0, 1.0, -1.0, 1.0), stepMs = 1000)
-            .crossings(0.0)
+        val crossings =
+            DataSeries
+                .fromValues(listOf(-1.0, 1.0, -1.0, 1.0), stepMs = 1000)
+                .crossings(0.0)
         assertEquals(3, crossings.size)
         assertEquals(500L, crossings.first().timeMs)
-        val extrema = DataSeries.fromValues(listOf(0.0, 5.0, 0.0, 5.0, 0.0), stepMs = 1000)
-            .extrema(minProminence = 1.0)
+        val extrema =
+            DataSeries
+                .fromValues(listOf(0.0, 5.0, 0.0, 5.0, 0.0), stepMs = 1000)
+                .extrema(minProminence = 1.0)
         assertEquals(3, extrema.size)
     }
 
@@ -129,9 +132,10 @@ class DataTest {
     @Test
     fun `rms envelope and level helpers`() {
         val sampleRate = 8000
-        val samples = DoubleArray(sampleRate) { i ->
-            if (i < sampleRate / 2) 0.0 else sin(2.0 * PI * 440.0 * i / sampleRate)
-        }
+        val samples =
+            DoubleArray(sampleRate) { i ->
+                if (i < sampleRate / 2) 0.0 else sin(2.0 * PI * 440.0 * i / sampleRate)
+            }
         assertEquals(0.5, AudioReactive.rms(doubleArrayOf(0.5, -0.5, 0.5, -0.5)), 0.001)
         assertEquals(1.0, AudioReactive.peak(samples), 0.01)
         val envelope = AudioReactive.rmsEnvelope(samples, sampleRate, windowSamples = 800, hopSamples = 400)
@@ -148,11 +152,12 @@ class DataTest {
     @Test
     fun `onset detection finds synthetic beats`() {
         // Flux-like envelope: spikes every 500 ms over a low floor.
-        val points = (0..100).map { i ->
-            val time = i * 50L
-            val isBeat = time % 500L == 0L && time > 0
-            DataPoint(time, if (isBeat) 10.0 else 0.2)
-        }
+        val points =
+            (0..100).map { i ->
+                val time = i * 50L
+                val isBeat = time % 500L == 0L && time > 0
+                DataPoint(time, if (isBeat) 10.0 else 0.2)
+            }
         val envelope = DataSeries(points)
         val beats = AudioReactive.detectOnsets(envelope)
         assertTrue(beats.size >= 8, "beats ${beats.map { it.timeMs }}")
@@ -168,9 +173,10 @@ class DataTest {
     @Test
     fun `flux envelope detects a burst`() {
         val sampleRate = 16_000
-        val samples = DoubleArray(sampleRate) { i ->
-            if (i in 8000..9000) sin(2.0 * PI * 1000.0 * i / sampleRate) else 0.0
-        }
+        val samples =
+            DoubleArray(sampleRate) { i ->
+                if (i in 8000..9000) sin(2.0 * PI * 1000.0 * i / sampleRate) else 0.0
+            }
         val flux = AudioReactive.fluxEnvelope(samples, sampleRate, fftSize = 1024, hopSamples = 256)
         val peakPoint = flux.points.maxByOrNull { it.value }!!
         assertTrue(peakPoint.timeMs in 400..700, "flux peak at ${peakPoint.timeMs}ms")
@@ -225,12 +231,13 @@ class DataTest {
 
     @Test
     fun `factorial variants`() {
-        val variants = Variants.factorial(
-            mapOf(
-                "hook" to listOf("pregunta", "dato"),
-                "color" to listOf("verde", "azul", "rojo"),
+        val variants =
+            Variants.factorial(
+                mapOf(
+                    "hook" to listOf("pregunta", "dato"),
+                    "color" to listOf("verde", "azul", "rojo"),
+                ),
             )
-        )
         assertEquals(6, variants.size)
         assertEquals(6, variants.map { it.parameters }.distinct().size)
         assertThrows(IllegalArgumentException::class.java) {
@@ -238,25 +245,35 @@ class DataTest {
         }
     }
 
-    private fun goodLedger(): SemanticLedger = SemanticLedger(
-        listOf(
-            SemanticEvent("v0", SemanticKind.IMPORTANT_VISUAL, TimeRange(0, 2000), "número grande en pantalla"),
-            SemanticEvent(
-                "d1", SemanticKind.DIALOGUE, TimeRange(200, 3200),
-                "El 80 por ciento abandona antes de empezar.", "Ana",
+    private fun goodLedger(): SemanticLedger =
+        SemanticLedger(
+            listOf(
+                SemanticEvent("v0", SemanticKind.IMPORTANT_VISUAL, TimeRange(0, 2000), "número grande en pantalla"),
+                SemanticEvent(
+                    "d1",
+                    SemanticKind.DIALOGUE,
+                    TimeRange(200, 3200),
+                    "El 80 por ciento abandona antes de empezar.",
+                    "Ana",
+                ),
+                SemanticEvent("t1", SemanticKind.ON_SCREEN_TEXT, TimeRange(200, 3200), "80%"),
+                SemanticEvent(
+                    "d2",
+                    SemanticKind.DIALOGUE,
+                    TimeRange(3400, 6400),
+                    "La solución es empezar con dos minutos hoy.",
+                    "Ana",
+                ),
+                SemanticEvent(
+                    "d3",
+                    SemanticKind.DIALOGUE,
+                    TimeRange(6600, 9600),
+                    "Guardá este video y probalo ahora mismo.",
+                    "Ana",
+                ),
             ),
-            SemanticEvent("t1", SemanticKind.ON_SCREEN_TEXT, TimeRange(200, 3200), "80%"),
-            SemanticEvent(
-                "d2", SemanticKind.DIALOGUE, TimeRange(3400, 6400),
-                "La solución es empezar con dos minutos hoy.", "Ana",
-            ),
-            SemanticEvent(
-                "d3", SemanticKind.DIALOGUE, TimeRange(6600, 9600),
-                "Guardá este video y probalo ahora mismo.", "Ana",
-            ),
-        ),
-        timelineMs = 10_000,
-    )
+            timelineMs = 10_000,
+        )
 
     @Test
     fun `semantic script check passes a good script`() {
@@ -269,21 +286,25 @@ class DataTest {
 
     @Test
     fun `semantic script check flags problems`() {
-        val bad = SemanticLedger(
-            listOf(
-                SemanticEvent(
-                    "d1", SemanticKind.DIALOGUE, TimeRange(6000, 9000),
-                    "Esta es una frase extremadamente larga que sigue y sigue sin pausa " +
-                        "mencionando el 95 por ciento de algo sin mostrarlo nunca en pantalla jamas",
-                    "Ana",
+        val bad =
+            SemanticLedger(
+                listOf(
+                    SemanticEvent(
+                        "d1",
+                        SemanticKind.DIALOGUE,
+                        TimeRange(6000, 9000),
+                        "Esta es una frase extremadamente larga que sigue y sigue sin pausa " +
+                            "mencionando el 95 por ciento de algo sin mostrarlo nunca en pantalla jamas",
+                        "Ana",
+                    ),
                 ),
-            ),
-            timelineMs = 20_000,
-        )
-        val report = SemanticScriptCheck.check(
-            bad,
-            ScriptCheckConfig(forbiddenPhrases = listOf("jamas")),
-        )
+                timelineMs = 20_000,
+            )
+        val report =
+            SemanticScriptCheck.check(
+                bad,
+                ScriptCheckConfig(forbiddenPhrases = listOf("jamas")),
+            )
         val codes = report.findings.map { it.code }
         assertTrue("late-hook" in codes, codes.toString())
         assertTrue("long-sentence" in codes, codes.toString())
@@ -298,9 +319,10 @@ class DataTest {
         assertEquals(2, SemanticScriptCheck.sentences("Hola mundo. ¿Cómo estás?").size)
         assertEquals(listOf("hola", "mundo"), SemanticScriptCheck.tokenize("¡Hola, mundo!"))
         val easy = SemanticScriptCheck.readingLevel("El sol sale. El gato duerme. Todo bien.")
-        val hard = SemanticScriptCheck.readingLevel(
-            "La implementación de la infraestructura distribuida requiere consideración."
-        )
+        val hard =
+            SemanticScriptCheck.readingLevel(
+                "La implementación de la infraestructura distribuida requiere consideración.",
+            )
         assertTrue(easy > hard, "easy $easy hard $hard")
         val repetition = SemanticScriptCheck.repetition("video video video contenido nuevo")
         assertNotNull(repetition)
@@ -310,13 +332,14 @@ class DataTest {
 
     @Test
     fun `script check pace and silence findings`() {
-        val slow = SemanticLedger(
-            listOf(
-                SemanticEvent("d1", SemanticKind.DIALOGUE, TimeRange(0, 20_000), "muy pocas palabras acá.", "Ana"),
-                SemanticEvent("d2", SemanticKind.DIALOGUE, TimeRange(25_000, 27_000), "Guardá esto.", "Ana"),
-            ),
-            timelineMs = 28_000,
-        )
+        val slow =
+            SemanticLedger(
+                listOf(
+                    SemanticEvent("d1", SemanticKind.DIALOGUE, TimeRange(0, 20_000), "muy pocas palabras acá.", "Ana"),
+                    SemanticEvent("d2", SemanticKind.DIALOGUE, TimeRange(25_000, 27_000), "Guardá esto.", "Ana"),
+                ),
+                timelineMs = 28_000,
+            )
         val codes = SemanticScriptCheck.check(slow).findings.map { it.code }
         assertTrue("speech-slow" in codes, codes.toString())
         assertTrue("silence-gap" in codes, codes.toString())

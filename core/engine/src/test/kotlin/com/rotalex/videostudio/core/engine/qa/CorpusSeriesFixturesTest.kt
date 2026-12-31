@@ -7,19 +7,23 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class CorpusSeriesFixturesTest {
-    private fun candidate(id: String, hash: Long, preset: String = "p1"): CorpusCandidate =
-        CorpusCandidate(id, preset, hash)
+    private fun candidate(
+        id: String,
+        hash: Long,
+        preset: String = "p1",
+    ): CorpusCandidate = CorpusCandidate(id, preset, hash)
 
     @Test
     fun diverseSelectionSpreadsAcrossHashSpace() {
-        val candidates = listOf(
-            candidate("a", 0L),
-            candidate("b", 1L),
-            candidate("c", 3L),
-            candidate("d", -1L),
-            candidate("e", -2L),
-            candidate("f", 0x0F0F0F0F0F0F0F0FL),
-        )
+        val candidates =
+            listOf(
+                candidate("a", 0L),
+                candidate("b", 1L),
+                candidate("c", 3L),
+                candidate("d", -1L),
+                candidate("e", -2L),
+                candidate("f", 0x0F0F0F0F0F0F0F0FL),
+            )
         val selected = CorpusSelection.selectDiverse(candidates, 3)
         assertEquals(3, selected.size)
         val coverage = CorpusSelection.coverage(candidates, selected, maxDistance = 4)
@@ -31,33 +35,39 @@ class CorpusSeriesFixturesTest {
 
     @Test
     fun redundantPairsWithinPresetOnly() {
-        val entries = listOf(
-            candidate("a", 100L, "p1"),
-            candidate("b", 101L, "p1"),
-            candidate("c", 100L, "p2"),
-            candidate("d", -100L, "p1"),
-        )
+        val entries =
+            listOf(
+                candidate("a", 100L, "p1"),
+                candidate("b", 101L, "p1"),
+                candidate("c", 100L, "p2"),
+                candidate("d", -100L, "p1"),
+            )
         val pairs = CorpusSelection.redundantPairs(entries, maxDistance = 2)
         assertEquals(listOf("a" to "b"), pairs)
     }
 
     @Test
     fun coverageMatrixHolesAndSuggestion() {
-        val matrix = CoverageMatrix(
-            mapOf(
-                "preset" to listOf("neon", "poster"),
-                "aspect" to listOf("9:16", "1:1"),
-                "theme" to listOf("dark", "light"),
-            ),
-        )
+        val matrix =
+            CoverageMatrix(
+                mapOf(
+                    "preset" to listOf("neon", "poster"),
+                    "aspect" to listOf("9:16", "1:1"),
+                    "theme" to listOf("dark", "light"),
+                ),
+            )
         assertEquals(8, matrix.totalCells)
         matrix.markCovered(mapOf("preset" to "neon", "aspect" to "9:16", "theme" to "dark"))
         assertEquals(0.125, matrix.coverageFraction(), 1e-9)
         assertEquals(7, matrix.holes().size)
         val suggestion = matrix.suggestNext()
-        assertTrue(suggestion != null && suggestion !in listOf(
-            mapOf("preset" to "neon", "aspect" to "9:16", "theme" to "dark"),
-        ))
+        assertTrue(
+            suggestion != null &&
+                suggestion !in
+                listOf(
+                    mapOf("preset" to "neon", "aspect" to "9:16", "theme" to "dark"),
+                ),
+        )
         val presetCoverage = matrix.dimensionCoverage("preset")
         assertEquals(0.25, presetCoverage.getValue("neon"), 1e-9)
         assertEquals(0.0, presetCoverage.getValue("poster"), 1e-9)
@@ -66,13 +76,15 @@ class CorpusSeriesFixturesTest {
 
     @Test
     fun reviewQueueTriage() {
-        val changes = listOf(
-            GoldenChange("g1", "neon", perceptualDistance = 1, mismatchFraction = 0.0001, psnrDb = 55.0, 0),
-            GoldenChange("g2", "neon", perceptualDistance = 30, mismatchFraction = 0.4, psnrDb = 18.0, 0),
-            GoldenChange("g3", "poster", perceptualDistance = 12, mismatchFraction = 0.05, psnrDb = 28.0, 0),
-        ) + (4..9).map {
-            GoldenChange("g$it", "kinetic", perceptualDistance = 15, mismatchFraction = 0.1, psnrDb = 25.0, 0)
-        }
+        val changes =
+            listOf(
+                GoldenChange("g1", "neon", perceptualDistance = 1, mismatchFraction = 0.0001, psnrDb = 55.0, 0),
+                GoldenChange("g2", "neon", perceptualDistance = 30, mismatchFraction = 0.4, psnrDb = 18.0, 0),
+                GoldenChange("g3", "poster", perceptualDistance = 12, mismatchFraction = 0.05, psnrDb = 28.0, 0),
+            ) +
+                (4..9).map {
+                    GoldenChange("g$it", "kinetic", perceptualDistance = 15, mismatchFraction = 0.1, psnrDb = 25.0, 0)
+                }
         val triage = ReviewQueue.triage(changes, systematicThreshold = 5)
         assertEquals(listOf("g1"), triage.autoApprovable.map { it.entryId })
         assertEquals("g2", triage.needsReview.first().entryId)
@@ -109,9 +121,10 @@ class CorpusSeriesFixturesTest {
     @Test
     fun ddminMinimises() {
         val input = (1..20).toList()
-        val minimised = FailureTriage.ddmin(input) { subset ->
-            7 in subset && 13 in subset
-        }
+        val minimised =
+            FailureTriage.ddmin(input) { subset ->
+                7 in subset && 13 in subset
+            }
         assertEquals(listOf(7, 13), minimised)
     }
 
@@ -158,16 +171,22 @@ class CorpusSeriesFixturesTest {
 
     @Test
     fun incidentTimelineMergesAndCollapses() {
-        val transitions = listOf(
-            AlertTransition("disk", AlertState.INACTIVE, AlertState.FIRING, 10_000, 5.0, true, Severity.HIGH),
-            AlertTransition("disk", AlertState.FIRING, AlertState.RESOLVED, 70_000, 50.0, true, Severity.HIGH),
-        )
-        val errors = (0 until 5).map { i ->
-            LogRecord(11_000L + i * 1000, LogLevel.ERROR, "encode", "failed", errorType = "IOException")
-        }
-        val slowSpan = Span(
-            TraceContext.seeded(3L), "render", startEpochMs = 9000, endEpochMs = 50_000,
-        )
+        val transitions =
+            listOf(
+                AlertTransition("disk", AlertState.INACTIVE, AlertState.FIRING, 10_000, 5.0, true, Severity.HIGH),
+                AlertTransition("disk", AlertState.FIRING, AlertState.RESOLVED, 70_000, 50.0, true, Severity.HIGH),
+            )
+        val errors =
+            (0 until 5).map { i ->
+                LogRecord(11_000L + i * 1000, LogLevel.ERROR, "encode", "failed", errorType = "IOException")
+            }
+        val slowSpan =
+            Span(
+                TraceContext.seeded(3L),
+                "render",
+                startEpochMs = 9000,
+                endEpochMs = 50_000,
+            )
         val events = IncidentTimeline.build(transitions, errors, listOf(slowSpan))
         assertEquals(1, events.count { it.kind == IncidentEventKind.ERROR_LOG })
         assertTrue(events.single { it.kind == IncidentEventKind.ERROR_LOG }.detail.contains("x5"))
@@ -177,11 +196,12 @@ class CorpusSeriesFixturesTest {
 
     @Test
     fun notificationPolicyRoutes() {
-        val policy = NotificationPolicy(
-            quietWindows = listOf(SilenceWindow(23 * 60, 7 * 60)),
-            utcOffsetMinutes = 0,
-            maxImmediatePerHour = 2,
-        )
+        val policy =
+            NotificationPolicy(
+                quietWindows = listOf(SilenceWindow(23 * 60, 7 * 60)),
+                utcOffsetMinutes = 0,
+                maxImmediatePerHour = 2,
+            )
         val noon = 12L * 3600 * 1000
         val night = 2L * 3600 * 1000
         assertEquals(
@@ -248,9 +268,12 @@ class CorpusSeriesFixturesTest {
         assertTrue(AudioQa.silenceSegments(speech, minMs = 100).isNotEmpty())
         val joined = SyntheticAudio.concat(listOf(clicks, clicks))
         assertEquals(clicks.frameCount * 2, joined.frameCount)
-        val faded = SyntheticAudio.withFades(
-            PcmAudio.sine(48_000, 1000, 440.0, amplitude = 0.5), 100, 100,
-        )
+        val faded =
+            SyntheticAudio.withFades(
+                PcmAudio.sine(48_000, 1000, 440.0, amplitude = 0.5),
+                100,
+                100,
+            )
         assertEquals(0f, faded.sample(0, 0))
     }
 
@@ -258,7 +281,8 @@ class CorpusSeriesFixturesTest {
     fun qaSelfCheckPasses() {
         val report = QaSelfCheck.run()
         assertEquals(
-            QaVerdict.PASS, report.verdict,
+            QaVerdict.PASS,
+            report.verdict,
             QaReporters.text(report, includePassing = true),
         )
         assertFalse(report.results.any { it.verdict == QaVerdict.SKIPPED })

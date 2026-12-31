@@ -2,17 +2,26 @@ package com.rotalex.videostudio.core.engine.platform
 
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
-import kotlin.math.abs
 
 class SessionsAuditTest {
-
     private val signer = TokenSigner("key-1", ByteArray(32) { 11 })
     private val now = 1_700_000_000_000L
 
     @Test
     fun issueAndVerify() {
         val manager = SessionManager(signer)
-        val pair = manager.startSession("user-1", "acc-1", PrincipalKind.USER, setOf("project.view"), "sess-1", "fam-1", "tok-a", "tok-r", now)
+        val pair =
+            manager.startSession(
+                "user-1",
+                "acc-1",
+                PrincipalKind.USER,
+                setOf("project.view"),
+                "sess-1",
+                "fam-1",
+                "tok-a",
+                "tok-r",
+                now,
+            )
         val verified = manager.verifyAccess(pair.accessToken, now + 1000)
         assertTrue(verified is TokenVerification.Valid)
         val claims = (verified as TokenVerification.Valid).claims
@@ -77,11 +86,12 @@ class SessionsAuditTest {
 
     @Test
     fun sessionHygiene() {
-        val sessions = listOf(
-            DeviceSession("s1", "u", "phone", now - 10_000, now - 1000, "ip1", "ua1"),
-            DeviceSession("s2", "u", "laptop", now - 10_000, now - 9_000, "ip2", "ua2"),
-            DeviceSession("s3", "u", "tablet", now - 10_000, now - 500, "ip1", "ua1"),
-        )
+        val sessions =
+            listOf(
+                DeviceSession("s1", "u", "phone", now - 10_000, now - 1000, "ip1", "ua1"),
+                DeviceSession("s2", "u", "laptop", now - 10_000, now - 9_000, "ip2", "ua2"),
+                DeviceSession("s3", "u", "tablet", now - 10_000, now - 500, "ip1", "ua1"),
+            )
         assertEquals(listOf("s2"), SessionHygiene.excessSessions(sessions, keep = 2).map { it.sessionId })
         assertEquals(1, SessionHygiene.prunable(sessions, now, maxIdleMs = 5_000, maxAgeMs = 100_000).size)
         assertTrue(SessionHygiene.fingerprintChanged(sessions[0], "other", "ua1"))
@@ -134,5 +144,4 @@ class SessionsAuditTest {
         assertFalse(auditEntryExpired(chain.entries()[0], now + 1000))
         assertTrue(auditEntryExpired(chain.entries()[0], now + 400L * 24 * 3600 * 1000))
     }
-
 }

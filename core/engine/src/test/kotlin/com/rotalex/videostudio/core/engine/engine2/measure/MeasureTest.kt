@@ -7,12 +7,17 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class MeasureTest {
-
-    private fun fingerprint(cpu: String = "cpu-a"): EnvFingerprint = EnvFingerprint(
-        cpuModel = cpu, cores = 8, totalRamBytes = 16L * 1024 * 1024 * 1024,
-        osName = "Linux", osVersion = "6.8", jvmVersion = "21",
-        engineVersion = "2.0.0", storageKind = "nvme",
-    )
+    private fun fingerprint(cpu: String = "cpu-a"): EnvFingerprint =
+        EnvFingerprint(
+            cpuModel = cpu,
+            cores = 8,
+            totalRamBytes = 16L * 1024 * 1024 * 1024,
+            osName = "Linux",
+            osVersion = "6.8",
+            jvmVersion = "21",
+            engineVersion = "2.0.0",
+            storageKind = "nvme",
+        )
 
     private fun measurement(
         name: String,
@@ -24,7 +29,8 @@ class MeasureTest {
         builder.sampleMillis(999.0, LogicalTime(0), warmup = true)
         durations.forEachIndexed { i, duration ->
             builder.sampleMillis(
-                duration, LogicalTime(i * 1000L),
+                duration,
+                LogicalTime(i * 1000L),
                 swapInPages = if (swap && i == 2) 10 else 0,
             )
         }
@@ -154,16 +160,18 @@ class MeasureTest {
 
     @Test
     fun memoryLeakSuspects() {
-        val snapshots = (0..4).map { i ->
-            MemorySnapshot(
-                atMillis = i * 1000L,
-                heapUsedBytes = 100_000_000L + i * 10_000_000L,
-                sites = listOf(
-                    AllocationSite("cache", 1_000_000L + i * 2_000_000L, 100),
-                    AllocationSite("temp", 5_000_000L, 100),
-                ),
-            )
-        }
+        val snapshots =
+            (0..4).map { i ->
+                MemorySnapshot(
+                    atMillis = i * 1000L,
+                    heapUsedBytes = 100_000_000L + i * 10_000_000L,
+                    sites =
+                        listOf(
+                            AllocationSite("cache", 1_000_000L + i * 2_000_000L, 100),
+                            AllocationSite("temp", 5_000_000L, 100),
+                        ),
+                )
+            }
         val suspects = MemoryAnalyzer.leakSuspects(snapshots)
         assertEquals(listOf("cache"), suspects.map { it.site })
         assertTrue(MemoryAnalyzer.heapTrendMillis(snapshots) > 0)
@@ -171,17 +179,23 @@ class MeasureTest {
 
     @Test
     fun calibrationFromValidMeasurements() {
-        val ops = mapOf(
-            "composite" to measurement("composite", stable),
-            "blur" to measurement("blur", stable.map { it * 0.2 }),
-        )
+        val ops =
+            mapOf(
+                "composite" to measurement("composite", stable),
+                "blur" to measurement("blur", stable.map { it * 0.2 }),
+            )
         val model = Calibrator.calibrate(ops, null, 0, 1_000_000, LogicalTime(0)).valueOrNull()!!
         assertEquals(100.0, model.millisPerFrame("composite")!!, 1.0)
         assertFalse(Calibrator.isStale(model, fingerprint()))
         assertTrue(Calibrator.isStale(model, fingerprint(cpu = "other")))
-        val invalid = Calibrator.calibrate(
-            mapOf("x" to measurement("x", stable, swap = true)), null, 0, 1, LogicalTime(0),
-        )
+        val invalid =
+            Calibrator.calibrate(
+                mapOf("x" to measurement("x", stable, swap = true)),
+                null,
+                0,
+                1,
+                LogicalTime(0),
+            )
         assertFalse(invalid.isOk)
     }
 }

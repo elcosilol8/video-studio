@@ -8,25 +8,31 @@ import org.junit.jupiter.api.Test
 import kotlin.math.abs
 
 class SceneDirectorTest {
-    private fun character(id: String, seed: Long): SceneCharacter = SceneCharacter(
-        id = id,
-        displayName = id,
-        designHeight = 900.0,
-        skinStack = SkinStack(listOf(CharacterSkin("base-$id", "Base"))),
-        behavior = StandardBehaviors.machine(seed),
-        face = ProceduralFace(
-            blinkSettings = BlinkSettings(seed = seed),
-            gazeSettings = GazeSettings(seed = seed),
-            breathingSettings = BreathingSettings(seed = seed),
-        ),
-    )
+    private fun character(
+        id: String,
+        seed: Long,
+    ): SceneCharacter =
+        SceneCharacter(
+            id = id,
+            displayName = id,
+            designHeight = 900.0,
+            skinStack = SkinStack(listOf(CharacterSkin("base-$id", "Base"))),
+            behavior = StandardBehaviors.machine(seed),
+            face =
+                ProceduralFace(
+                    blinkSettings = BlinkSettings(seed = seed),
+                    gazeSettings = GazeSettings(seed = seed),
+                    breathingSettings = BreathingSettings(seed = seed),
+                ),
+        )
 
     private fun director(): SceneDirector {
-        val director = SceneDirector(
-            Stage.VERTICAL,
-            listOf(character("ana", 1), character("beto", 2), character("cora", 3)),
-            seed = 5,
-        )
+        val director =
+            SceneDirector(
+                Stage.VERTICAL,
+                listOf(character("ana", 1), character("beto", 2), character("cora", 3)),
+                seed = 5,
+            )
         director.autoBlock()
         director.setDialogue(
             listOf(
@@ -85,14 +91,15 @@ class SceneDirectorTest {
     }
 
     @Test fun dialogueValidation() {
-        val problems = validateDialogue(
-            listOf(
-                DialogueTurn("ana", 0.0, 2.0),
-                DialogueTurn("beto", 1.0, 3.0),
-                DialogueTurn("ghost", 4.0, 4.05),
-            ),
-            setOf("ana", "beto"),
-        )
+        val problems =
+            validateDialogue(
+                listOf(
+                    DialogueTurn("ana", 0.0, 2.0),
+                    DialogueTurn("beto", 1.0, 3.0),
+                    DialogueTurn("ghost", 4.0, 4.05),
+                ),
+                setOf("ana", "beto"),
+            )
         assertTrue(problems.any { it.contains("overlapping") })
         assertTrue(problems.any { it.contains("unknown") })
         assertTrue(problems.any { it.contains("shorter") })
@@ -123,20 +130,21 @@ class CharacterPoseTest {
     }
 
     @Test fun poseClipLoopsAndInterpolates() {
-        val clip = PoseClip(
-            "wave",
-            listOf(
-                PoseKeyframe(
-                    0.0,
-                    CharacterPose("a", mapOf("arm" to SlotPose(rotationDegrees = 0.0))),
+        val clip =
+            PoseClip(
+                "wave",
+                listOf(
+                    PoseKeyframe(
+                        0.0,
+                        CharacterPose("a", mapOf("arm" to SlotPose(rotationDegrees = 0.0))),
+                    ),
+                    PoseKeyframe(
+                        1.0,
+                        CharacterPose("b", mapOf("arm" to SlotPose(rotationDegrees = 90.0))),
+                    ),
                 ),
-                PoseKeyframe(
-                    1.0,
-                    CharacterPose("b", mapOf("arm" to SlotPose(rotationDegrees = 90.0))),
-                ),
-            ),
-            loop = true,
-        )
+                loop = true,
+            )
         assertEquals(45.0, clip.poseAt(0.5).slot("arm").rotationDegrees, 1.0)
         assertEquals(
             clip.poseAt(0.25).slot("arm").rotationDegrees,
@@ -147,32 +155,39 @@ class CharacterPoseTest {
 
     @Test fun blenderOverlaysGestureAndProcedural() {
         val blender = PoseBlender()
-        val base = CharacterPose(
-            "idle", mapOf("head" to SlotPose(rotationDegrees = 0.0)),
-        )
-        val gesture = PoseClip(
-            "nod",
-            listOf(
-                PoseKeyframe(0.0, CharacterPose("g0")),
-                PoseKeyframe(
-                    0.4,
-                    CharacterPose(
-                        "g1",
-                        mapOf("head" to SlotPose(rotationDegrees = 12.0)),
+        val base =
+            CharacterPose(
+                "idle",
+                mapOf("head" to SlotPose(rotationDegrees = 0.0)),
+            )
+        val gesture =
+            PoseClip(
+                "nod",
+                listOf(
+                    PoseKeyframe(0.0, CharacterPose("g0")),
+                    PoseKeyframe(
+                        0.4,
+                        CharacterPose(
+                            "g1",
+                            mapOf("head" to SlotPose(rotationDegrees = 12.0)),
+                        ),
                     ),
+                    PoseKeyframe(0.8, CharacterPose("g2")),
                 ),
-                PoseKeyframe(0.8, CharacterPose("g2")),
-            ),
-            loop = false,
-        )
+                loop = false,
+            )
         blender.triggerGesture(gesture, 1.0)
         assertTrue(blender.gestureWeightAt(1.2) > 0.0)
         assertEquals(0.0, blender.gestureWeightAt(3.0), 1e-9)
-        val face = ProceduralFaceState(
-            blinkClosure = 0.0, gazeDirection = Point2.ZERO,
-            breathRise = 0.5, brow = BrowState.NEUTRAL,
-            headTiltDegrees = 2.0, headBobPixels = -1.0,
-        )
+        val face =
+            ProceduralFaceState(
+                blinkClosure = 0.0,
+                gazeDirection = Point2.ZERO,
+                breathRise = 0.5,
+                brow = BrowState.NEUTRAL,
+                headTiltDegrees = 2.0,
+                headBobPixels = -1.0,
+            )
         val pose = blender.evaluate(base, null, 1.0, face, 1.4)
         assertTrue(pose.isSane())
         assertTrue(pose.slot("head").rotationDegrees > 2.0)
@@ -186,10 +201,11 @@ class CharacterPoseTest {
 
     @Test fun poseDistanceMetric() {
         val a = CharacterPose("a", mapOf("head" to SlotPose()))
-        val b = CharacterPose(
-            "b",
-            mapOf("head" to SlotPose(offset = Point2(10.0, 0.0), rotationDegrees = 20.0)),
-        )
+        val b =
+            CharacterPose(
+                "b",
+                mapOf("head" to SlotPose(offset = Point2(10.0, 0.0), rotationDegrees = 20.0)),
+            )
         assertEquals(0.0, poseDistance(a, a), 1e-9)
         assertTrue(poseDistance(a, b) > 10.0)
     }

@@ -39,8 +39,10 @@ data class CompiledScene(
     fun nodeHash(id: NodeId): String = nodeHashes.getValue(id)
 
     /** Clave CAS de un nodo en un frame (estática si no depende del tiempo). */
-    fun frameKey(id: NodeId, frame: Frame): String =
-        CanonicalHash.frameKey(nodeHash(id), frame, timeDependence[id] == true)
+    fun frameKey(
+        id: NodeId,
+        frame: Frame,
+    ): String = CanonicalHash.frameKey(nodeHash(id), frame, timeDependence[id] == true)
 
     /**
      * Nodos que hace falta evaluar para un frame, en orden topológico:
@@ -51,10 +53,11 @@ data class CompiledScene(
         val needed = graph.reachableFrom(videoOutput).toMutableSet()
         audioOutput?.let { needed += graph.reachableFrom(it) }
         val activeIds = schedule.activeLayerIds(frame).toSet()
-        val inactiveLayerNodes = schedule.layers
-            .filter { it.id !in activeIds }
-            .map { NodeId(it.id.value) }
-            .filter { it in graph.nodes }
+        val inactiveLayerNodes =
+            schedule.layers
+                .filter { it.id !in activeIds }
+                .map { NodeId(it.id.value) }
+                .filter { it in graph.nodes }
         if (inactiveLayerNodes.isEmpty()) {
             return topoOrder.filter { it in needed }
         }
@@ -81,7 +84,9 @@ data class CompiledScene(
 
     /** Valor de una propiedad de un layer en un frame (default del kind si no hay track). */
     fun propertyAt(
-        layer: LayerId, property: String, frame: Frame,
+        layer: LayerId,
+        property: String,
+        frame: Frame,
         registry: NodeKindRegistry,
     ): Value? {
         val node = graph.node(NodeId(layer.value)) ?: return null
@@ -96,6 +101,7 @@ data class CompileResult(
     val diagnostics: DiagnosticBag,
 ) {
     val isSuccess: Boolean get() = compiled != null && !diagnostics.hasErrors
+
     fun requireCompiled(): CompiledScene =
         compiled ?: throw IllegalStateException(
             "compilación fallida:\n" + diagnostics.render(),
@@ -103,7 +109,6 @@ data class CompileResult(
 }
 
 object SceneCompiler {
-
     fun compile(
         doc: SceneDoc,
         registry: NodeKindRegistry = BuiltinKinds.registry(),
@@ -145,9 +150,10 @@ object SceneCompiler {
 
         for (layer in enabled) {
             val kind = kinds.getValue(layer.id)
-            val inputs = layer.inputs.mapValues { (_, ref) ->
-                Connection(gatedId(ref, kinds), PortName.OUT)
-            }
+            val inputs =
+                layer.inputs.mapValues { (_, ref) ->
+                    Connection(gatedId(ref, kinds), PortName.OUT)
+                }
             val properties = LinkedHashMap<String, Property<Value>>()
             for ((name, value) in layer.properties) {
                 properties[name] = Property.Constant(value) { it.canonical() }
@@ -169,12 +175,22 @@ object SceneCompiler {
                     val gateId = NodeId(layer.id.value + "#gate")
                     builder.add(
                         IrNode(
-                            id = gateId, kind = "gate",
+                            id = gateId,
+                            kind = "gate",
                             inputs = mapOf(PortName.IN to Connection(NodeId(layer.id.value))),
-                            params = mapOf(
-                                "start" to Value.Scalar(layer.range.start.index.toDouble()),
-                                "end" to Value.Scalar(layer.range.endExclusive.index.toDouble()),
-                            ),
+                            params =
+                                mapOf(
+                                    "start" to
+                                        Value.Scalar(
+                                            layer.range.start.index
+                                                .toDouble(),
+                                        ),
+                                    "end" to
+                                        Value.Scalar(
+                                            layer.range.endExclusive.index
+                                                .toDouble(),
+                                        ),
+                                ),
                         ),
                     )
                     layerOutputs[layer.id] = gateId
@@ -183,12 +199,22 @@ object SceneCompiler {
                     val gateId = NodeId(layer.id.value + "#agate")
                     builder.add(
                         IrNode(
-                            id = gateId, kind = "audioGate",
+                            id = gateId,
+                            kind = "audioGate",
                             inputs = mapOf(PortName.IN to Connection(NodeId(layer.id.value))),
-                            params = mapOf(
-                                "start" to Value.Scalar(layer.range.start.index.toDouble()),
-                                "end" to Value.Scalar(layer.range.endExclusive.index.toDouble()),
-                            ),
+                            params =
+                                mapOf(
+                                    "start" to
+                                        Value.Scalar(
+                                            layer.range.start.index
+                                                .toDouble(),
+                                        ),
+                                    "end" to
+                                        Value.Scalar(
+                                            layer.range.endExclusive.index
+                                                .toDouble(),
+                                        ),
+                                ),
                         ),
                     )
                     layerOutputs[layer.id] = gateId
@@ -214,38 +240,44 @@ object SceneCompiler {
         }
         if (bag.hasErrors || videoOutput == null) return CompileResult(null, bag)
 
-        val composition = Composition(
-            id = CompId(doc.name.ifBlank { "scene" }),
-            graph = graph,
-            output = videoOutput,
-            fps = doc.fps,
-            size = doc.size,
-            durationFrames = doc.durationFrames,
-        )
-        val schedule = Schedule(
-            doc = doc,
-            layers = enabled,
-            cues = doc.cues.sortedWith(compareBy({ it.frame }, { it.id.value })),
-        )
-        val compiled = CompiledScene(
-            doc = doc,
-            graph = graph,
-            videoOutput = videoOutput,
-            audioOutput = audioOutput,
-            topoOrder = graph.topoOrder(),
-            levels = graph.levels(),
-            nodeHashes = CanonicalHash.nodeHashes(graph),
-            compositionHash = CanonicalHash.compositionHash(composition),
-            timeDependence = CanonicalHash.timeDependence(graph, registry),
-            schedule = schedule,
-            cueIndex = CueIndex(doc.cues),
-            layerOutputs = layerOutputs,
-        )
+        val composition =
+            Composition(
+                id = CompId(doc.name.ifBlank { "scene" }),
+                graph = graph,
+                output = videoOutput,
+                fps = doc.fps,
+                size = doc.size,
+                durationFrames = doc.durationFrames,
+            )
+        val schedule =
+            Schedule(
+                doc = doc,
+                layers = enabled,
+                cues = doc.cues.sortedWith(compareBy({ it.frame }, { it.id.value })),
+            )
+        val compiled =
+            CompiledScene(
+                doc = doc,
+                graph = graph,
+                videoOutput = videoOutput,
+                audioOutput = audioOutput,
+                topoOrder = graph.topoOrder(),
+                levels = graph.levels(),
+                nodeHashes = CanonicalHash.nodeHashes(graph),
+                compositionHash = CanonicalHash.compositionHash(composition),
+                timeDependence = CanonicalHash.timeDependence(graph, registry),
+                schedule = schedule,
+                cueIndex = CueIndex(doc.cues),
+                layerOutputs = layerOutputs,
+            )
         return CompileResult(compiled, bag)
     }
 
     /** Id del nodo compuerta de un layer (o el propio si no lleva compuerta). */
-    private fun gatedId(ref: LayerId, kinds: Map<LayerId, NodeKind>): NodeId {
+    private fun gatedId(
+        ref: LayerId,
+        kinds: Map<LayerId, NodeKind>,
+    ): NodeId {
         val kind = kinds[ref] ?: return NodeId(ref.value)
         return when {
             BuiltinKinds.isVisual(kind) -> NodeId(ref.value + "#gate")
@@ -261,21 +293,24 @@ object SceneCompiler {
         layerOutputs: Map<LayerId, NodeId>,
         builder: GraphBuilder,
     ): NodeId? {
-        val chain = enabled.filter {
-            val k = kinds[it.id]
-            k != null && BuiltinKinds.isVisual(k) && it.id !in consumed
-        }
+        val chain =
+            enabled.filter {
+                val k = kinds[it.id]
+                k != null && BuiltinKinds.isVisual(k) && it.id !in consumed
+            }
         if (chain.isEmpty()) return null
         var acc = layerOutputs.getValue(chain.first().id)
         for (layer in chain.drop(1)) {
             val compId = NodeId(layer.id.value + "#comp")
             builder.add(
                 IrNode(
-                    id = compId, kind = "composite",
-                    inputs = mapOf(
-                        PortName.BASE to Connection(acc),
-                        PortName.OVER to Connection(layerOutputs.getValue(layer.id)),
-                    ),
+                    id = compId,
+                    kind = "composite",
+                    inputs =
+                        mapOf(
+                            PortName.BASE to Connection(acc),
+                            PortName.OVER to Connection(layerOutputs.getValue(layer.id)),
+                        ),
                 ),
             )
             acc = compId
@@ -290,21 +325,24 @@ object SceneCompiler {
         layerOutputs: Map<LayerId, NodeId>,
         builder: GraphBuilder,
     ): NodeId? {
-        val chain = enabled.filter {
-            val k = kinds[it.id]
-            k != null && BuiltinKinds.isAudio(k) && it.id !in consumed
-        }
+        val chain =
+            enabled.filter {
+                val k = kinds[it.id]
+                k != null && BuiltinKinds.isAudio(k) && it.id !in consumed
+            }
         if (chain.isEmpty()) return null
         var acc = layerOutputs.getValue(chain.first().id)
         for (layer in chain.drop(1)) {
             val mixId = NodeId(layer.id.value + "#mix")
             builder.add(
                 IrNode(
-                    id = mixId, kind = "audioMix",
-                    inputs = mapOf(
-                        PortName("a") to Connection(acc),
-                        PortName("b") to Connection(layerOutputs.getValue(layer.id)),
-                    ),
+                    id = mixId,
+                    kind = "audioMix",
+                    inputs =
+                        mapOf(
+                            PortName("a") to Connection(acc),
+                            PortName("b") to Connection(layerOutputs.getValue(layer.id)),
+                        ),
                 ),
             )
             acc = mixId
@@ -327,7 +365,8 @@ object SceneCompiler {
                     bag.error(
                         DiagnosticCode.UNKNOWN_PORT,
                         "layer '${layer.id}' (${layer.kind}) no tiene puerto de entrada '$port'",
-                        layerId = layer.id, port = port,
+                        layerId = layer.id,
+                        port = port,
                     )
                     continue
                 }
@@ -335,7 +374,8 @@ object SceneCompiler {
                     bag.error(
                         DiagnosticCode.UNKNOWN_LAYER,
                         "layer '${layer.id}'.$port referencia layer deshabilitado '$ref'",
-                        layerId = layer.id, port = port,
+                        layerId = layer.id,
+                        port = port,
                     )
                     continue
                 }
@@ -346,7 +386,8 @@ object SceneCompiler {
                         DiagnosticCode.TYPE_MISMATCH,
                         "layer '${layer.id}'.$port espera ${portDef.type}, " +
                             "'$ref' produce $outType",
-                        layerId = layer.id, port = port,
+                        layerId = layer.id,
+                        port = port,
                     )
                 }
             }
@@ -356,7 +397,8 @@ object SceneCompiler {
                         DiagnosticCode.MISSING_REQUIRED_INPUT,
                         "layer '${layer.id}' (${layer.kind}): entrada requerida " +
                             "'${portDef.name}' sin conectar",
-                        layerId = layer.id, port = portDef.name,
+                        layerId = layer.id,
+                        port = portDef.name,
                     )
                 }
             }
@@ -366,6 +408,7 @@ object SceneCompiler {
         val byId = enabled.associateBy { it.id }
         val color = HashMap<LayerId, Int>()
         val stack = mutableListOf<LayerId>()
+
         fun dfs(id: LayerId): List<LayerId>? {
             color[id] = 1
             stack += id
@@ -438,7 +481,8 @@ object SceneCompiler {
                     bag.warning(
                         DiagnosticCode.TRACK_TARGET_MISSING,
                         "track '${track.id}' apunta a layer deshabilitado '${track.layer}'; se ignora",
-                        trackId = track.id, layerId = track.layer,
+                        trackId = track.id,
+                        layerId = track.layer,
                     )
                 }
                 continue
@@ -450,7 +494,8 @@ object SceneCompiler {
                     DiagnosticCode.UNKNOWN_PROPERTY,
                     "track '${track.id}': '${track.layer}' (${kind.name}) no declara " +
                         "propiedad '${track.property}'",
-                    trackId = track.id, layerId = track.layer,
+                    trackId = track.id,
+                    layerId = track.layer,
                 )
                 continue
             }
@@ -459,7 +504,8 @@ object SceneCompiler {
                     DiagnosticCode.TRACK_TYPE_MISMATCH,
                     "track '${track.id}' produce ${track.source.valueType}, " +
                         "'${track.layer}.${track.property}' espera ${def.type}",
-                    trackId = track.id, layerId = track.layer,
+                    trackId = track.id,
+                    layerId = track.layer,
                 )
                 continue
             }
@@ -477,7 +523,11 @@ object SceneCompiler {
         return result
     }
 
-    private fun validateExpression(doc: SceneDoc, track: TrackDoc, bag: DiagnosticBag) {
+    private fun validateExpression(
+        doc: SceneDoc,
+        track: TrackDoc,
+        bag: DiagnosticBag,
+    ) {
         val source = (track.source as TrackSource.Expression).source
         try {
             val expr = ExprParser.parse(source)
@@ -487,56 +537,78 @@ object SceneCompiler {
                     DiagnosticCode.UNKNOWN_VARIABLE,
                     "track '${track.id}': variables no declaradas: " +
                         unknown.sorted().joinToString(", "),
-                    trackId = track.id, layerId = track.layer,
+                    trackId = track.id,
+                    layerId = track.layer,
                 )
             }
         } catch (e: ExprException) {
             bag.error(
                 DiagnosticCode.EXPRESSION_PARSE,
                 "track '${track.id}': ${e.message}",
-                trackId = track.id, layerId = track.layer,
+                trackId = track.id,
+                layerId = track.layer,
                 position = e.position,
             )
         }
     }
 
     /** Fusiona fuentes del mismo tipo keyframed; null + diagnóstico si no se puede. */
-    private fun mergeSources(group: List<TrackDoc>, bag: DiagnosticBag): TrackSource? {
+    private fun mergeSources(
+        group: List<TrackDoc>,
+        bag: DiagnosticBag,
+    ): TrackSource? {
         if (group.size == 1) return group.first().source
         val sources = group.map { it.source }
+
         fun fail(): TrackSource? {
             bag.error(
                 DiagnosticCode.TRACK_OVERLAP,
                 "tracks ${group.joinToString(", ") { "'${it.id}'" }} sobre la misma " +
                     "propiedad no se pueden fusionar (mezcla de tipos de fuente)",
-                trackId = group.last().id, layerId = group.first().layer,
+                trackId = group.last().id,
+                layerId = group.first().layer,
             )
             return null
         }
         return when {
-            sources.all { it is TrackSource.ScalarKeys } -> TrackSource.ScalarKeys(
-                sources.filterIsInstance<TrackSource.ScalarKeys>()
-                    .flatMap { it.keys }.sortedBy { it.frame },
-                (sources.first() as TrackSource.ScalarKeys).extrapolation,
-            )
-            sources.all { it is TrackSource.Vec2Keys } -> TrackSource.Vec2Keys(
-                sources.filterIsInstance<TrackSource.Vec2Keys>()
-                    .flatMap { it.keys }.sortedBy { it.frame },
-                (sources.first() as TrackSource.Vec2Keys).extrapolation,
-            )
-            sources.all { it is TrackSource.ColorKeys } -> TrackSource.ColorKeys(
-                sources.filterIsInstance<TrackSource.ColorKeys>()
-                    .flatMap { it.keys }.sortedBy { it.frame },
-                (sources.first() as TrackSource.ColorKeys).extrapolation,
-            )
-            sources.all { it is TrackSource.TextKeys } -> TrackSource.TextKeys(
-                sources.filterIsInstance<TrackSource.TextKeys>()
-                    .flatMap { it.keys }.sortedBy { it.frame },
-            )
-            sources.all { it is TrackSource.BoolKeys } -> TrackSource.BoolKeys(
-                sources.filterIsInstance<TrackSource.BoolKeys>()
-                    .flatMap { it.keys }.sortedBy { it.frame },
-            )
+            sources.all { it is TrackSource.ScalarKeys } ->
+                TrackSource.ScalarKeys(
+                    sources
+                        .filterIsInstance<TrackSource.ScalarKeys>()
+                        .flatMap { it.keys }
+                        .sortedBy { it.frame },
+                    (sources.first() as TrackSource.ScalarKeys).extrapolation,
+                )
+            sources.all { it is TrackSource.Vec2Keys } ->
+                TrackSource.Vec2Keys(
+                    sources
+                        .filterIsInstance<TrackSource.Vec2Keys>()
+                        .flatMap { it.keys }
+                        .sortedBy { it.frame },
+                    (sources.first() as TrackSource.Vec2Keys).extrapolation,
+                )
+            sources.all { it is TrackSource.ColorKeys } ->
+                TrackSource.ColorKeys(
+                    sources
+                        .filterIsInstance<TrackSource.ColorKeys>()
+                        .flatMap { it.keys }
+                        .sortedBy { it.frame },
+                    (sources.first() as TrackSource.ColorKeys).extrapolation,
+                )
+            sources.all { it is TrackSource.TextKeys } ->
+                TrackSource.TextKeys(
+                    sources
+                        .filterIsInstance<TrackSource.TextKeys>()
+                        .flatMap { it.keys }
+                        .sortedBy { it.frame },
+                )
+            sources.all { it is TrackSource.BoolKeys } ->
+                TrackSource.BoolKeys(
+                    sources
+                        .filterIsInstance<TrackSource.BoolKeys>()
+                        .flatMap { it.keys }
+                        .sortedBy { it.frame },
+                )
             else -> fail()
         }
     }

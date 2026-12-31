@@ -17,14 +17,18 @@ package com.rotalex.videostudio.core.engine.i18n
 /** Source of locale profiles; built-in table or an ICU-backed adapter. */
 interface LocaleDataProvider {
     fun profile(tag: LanguageTag): LocaleProfile
+
     fun supportedTags(): List<LanguageTag>
+
     fun supports(tag: LanguageTag): Boolean
 }
 
 /** Provider over the built-in [LocaleProfiles] table. */
 object BuiltInLocaleData : LocaleDataProvider {
     override fun profile(tag: LanguageTag): LocaleProfile = LocaleProfiles.resolve(tag)
+
     override fun supportedTags(): List<LanguageTag> = LocaleProfiles.tags()
+
     override fun supports(tag: LanguageTag): Boolean = LocaleProfiles.supports(tag)
 }
 
@@ -36,8 +40,14 @@ object BuiltInLocaleData : LocaleDataProvider {
  * this same interface on JVM when full CLDR behaviour is required.
  */
 interface MessageEngine {
-    fun format(pattern: String, locale: LanguageTag, args: Map<String, Any?>): String
+    fun format(
+        pattern: String,
+        locale: LanguageTag,
+        args: Map<String, Any?>,
+    ): String
+
     fun isValid(pattern: String): Boolean
+
     fun placeholders(pattern: String): Set<String>
 }
 
@@ -51,8 +61,7 @@ object BuiltInMessageEngine : MessageEngine {
 
     override fun isValid(pattern: String): Boolean = MessageFormatter.isValid(pattern)
 
-    override fun placeholders(pattern: String): Set<String> =
-        MessageFormatter.placeholders(pattern)
+    override fun placeholders(pattern: String): Set<String> = MessageFormatter.placeholders(pattern)
 }
 
 // ---- Text to speech -----------------------------------------------------------
@@ -105,8 +114,11 @@ data class TtsResult(
  */
 interface TtsEngine {
     val engineId: String
+
     fun voices(locale: LanguageTag): List<TtsVoice>
+
     fun supportsSsml(): Boolean
+
     fun synthesize(request: TtsRequest): TtsResult
 }
 
@@ -119,9 +131,9 @@ class FakeTtsEngine(
     override val engineId: String = "fake-tts",
     private val voiceCatalog: List<TtsVoice> = defaultVoices(),
 ) : TtsEngine {
-
     override fun voices(locale: LanguageTag): List<TtsVoice> =
-        voiceCatalog.filter { it.locale.sameLanguageAs(locale) }
+        voiceCatalog
+            .filter { it.locale.sameLanguageAs(locale) }
             .sortedByDescending { it.locale.matchScore(locale) }
 
     override fun supportsSsml(): Boolean = true
@@ -138,11 +150,12 @@ class FakeTtsEngine(
             val share = weights[index] / totalWeight * duration
             val start = cursor
             cursor += share
-            spoken += SpokenWord(
-                word = word,
-                startMs = start.toLong(),
-                endMs = if (index == words.lastIndex) duration else cursor.toLong(),
-            )
+            spoken +=
+                SpokenWord(
+                    word = word,
+                    startMs = start.toLong(),
+                    endMs = if (index == words.lastIndex) duration else cursor.toLong(),
+                )
         }
         return TtsResult(
             durationMs = duration,
@@ -154,23 +167,23 @@ class FakeTtsEngine(
 
     companion object {
         /** One fake voice per shipped narration locale. */
-        fun defaultVoices(): List<TtsVoice> = listOf(
-            TtsVoice("fake-es-ar-f", Locales.ES_AR, "Fake Rioplatense", GrammaticalGender.FEMININE, true),
-            TtsVoice("fake-es-es-m", Locales.ES_ES, "Fake Peninsular", GrammaticalGender.MASCULINE, true),
-            TtsVoice("fake-en-us-f", Locales.EN_US, "Fake US", GrammaticalGender.FEMININE, true),
-            TtsVoice("fake-en-gb-m", Locales.EN_GB, "Fake UK", GrammaticalGender.MASCULINE, true),
-            TtsVoice("fake-pt-br-f", Locales.PT_BR, "Fake Brasileiro", GrammaticalGender.FEMININE, true),
-            TtsVoice("fake-fr-m", Locales.FR, "Fake Français", GrammaticalGender.MASCULINE, true),
-            TtsVoice("fake-de-f", Locales.DE, "Fake Deutsch", GrammaticalGender.FEMININE, true),
-            TtsVoice("fake-it-m", Locales.IT, "Fake Italiano", GrammaticalGender.MASCULINE, true),
-            TtsVoice("fake-ja-f", Locales.JA, "Fake Japanese", GrammaticalGender.FEMININE, true),
-        )
+        fun defaultVoices(): List<TtsVoice> =
+            listOf(
+                TtsVoice("fake-es-ar-f", Locales.ES_AR, "Fake Rioplatense", GrammaticalGender.FEMININE, true),
+                TtsVoice("fake-es-es-m", Locales.ES_ES, "Fake Peninsular", GrammaticalGender.MASCULINE, true),
+                TtsVoice("fake-en-us-f", Locales.EN_US, "Fake US", GrammaticalGender.FEMININE, true),
+                TtsVoice("fake-en-gb-m", Locales.EN_GB, "Fake UK", GrammaticalGender.MASCULINE, true),
+                TtsVoice("fake-pt-br-f", Locales.PT_BR, "Fake Brasileiro", GrammaticalGender.FEMININE, true),
+                TtsVoice("fake-fr-m", Locales.FR, "Fake Français", GrammaticalGender.MASCULINE, true),
+                TtsVoice("fake-de-f", Locales.DE, "Fake Deutsch", GrammaticalGender.FEMININE, true),
+                TtsVoice("fake-it-m", Locales.IT, "Fake Italiano", GrammaticalGender.MASCULINE, true),
+                TtsVoice("fake-ja-f", Locales.JA, "Fake Japanese", GrammaticalGender.FEMININE, true),
+            )
     }
 }
 
 /** Picks the best voice for a locale/gender preference. */
 object VoiceSelector {
-
     fun select(
         engine: TtsEngine,
         locale: LanguageTag,
@@ -211,10 +224,12 @@ data class MtResult(
  */
 interface MachineTranslationProvider {
     val providerId: String
+
     fun supportedPairs(): List<Pair<LanguageTag, LanguageTag>>
+
     fun translate(request: MtRequest): MtResult
-    fun translateBatch(requests: List<MtRequest>): List<MtResult> =
-        requests.map { translate(it) }
+
+    fun translateBatch(requests: List<MtRequest>): List<MtResult> = requests.map { translate(it) }
 }
 
 /**
@@ -229,23 +244,25 @@ class DictionaryMtProvider(
     private val pairs: List<Pair<LanguageTag, LanguageTag>> =
         listOf(Locales.ES to Locales.EN, Locales.EN to Locales.ES),
 ) : MachineTranslationProvider {
-
     override fun supportedPairs(): List<Pair<LanguageTag, LanguageTag>> = pairs
 
     override fun translate(request: MtRequest): MtResult {
-        val translated = Regex("""[\p{L}]+""").replace(request.text) { match ->
-            val word = match.value
-            val replacement = dictionary[word.lowercase()] ?: return@replace word
-            when {
-                word.all { it.isUpperCase() } && word.length > 1 -> replacement.uppercase()
-                word.first().isUpperCase() ->
-                    replacement.replaceFirstChar { it.uppercase() }
-                else -> replacement
+        val translated =
+            Regex("""[\p{L}]+""").replace(request.text) { match ->
+                val word = match.value
+                val replacement = dictionary[word.lowercase()] ?: return@replace word
+                when {
+                    word.all { it.isUpperCase() } && word.length > 1 -> replacement.uppercase()
+                    word.first().isUpperCase() ->
+                        replacement.replaceFirstChar { it.uppercase() }
+                    else -> replacement
+                }
             }
-        }
         val enforced = request.glossary?.enforce(translated) ?: translated
-        val known = TextMetrics.words(request.text.lowercase())
-            .count { it in dictionary }
+        val known =
+            TextMetrics
+                .words(request.text.lowercase())
+                .count { it in dictionary }
         val total = TextMetrics.wordCount(request.text).coerceAtLeast(1)
         return MtResult(
             text = enforced,
@@ -269,8 +286,9 @@ data class PipelineResult(
     val issues: List<TranslationIssue>,
 ) {
     val needsReview: Boolean
-        get() = source != TranslationSource.TM_EXACT ||
-            issues.any { it.severity == CatalogIssueSeverity.ERROR }
+        get() =
+            source != TranslationSource.TM_EXACT ||
+                issues.any { it.severity == CatalogIssueSeverity.ERROR }
 }
 
 class TranslationPipeline(
@@ -291,29 +309,43 @@ class TranslationPipeline(
         val exact = memory.exact(text, sourceLocale, targetLocale)
         if (exact != null) {
             return PipelineResult(
-                exact.target, TranslationSource.TM_EXACT, 1.0,
+                exact.target,
+                TranslationSource.TM_EXACT,
+                1.0,
                 TranslationQa.check(text, exact.target, sourceLocale, targetLocale, glossary),
             )
         }
-        val fuzzy = memory.search(text, sourceLocale, targetLocale, fuzzyThreshold, 1)
-            .firstOrNull()
+        val fuzzy =
+            memory
+                .search(text, sourceLocale, targetLocale, fuzzyThreshold, 1)
+                .firstOrNull()
         if (fuzzy != null) {
             return PipelineResult(
-                fuzzy.unit.target, TranslationSource.TM_FUZZY, fuzzy.score,
+                fuzzy.unit.target,
+                TranslationSource.TM_FUZZY,
+                fuzzy.score,
                 TranslationQa.check(
-                    text, fuzzy.unit.target, sourceLocale, targetLocale, glossary,
+                    text,
+                    fuzzy.unit.target,
+                    sourceLocale,
+                    targetLocale,
+                    glossary,
                 ),
             )
         }
         if (mt != null) {
             val result = mt.translate(MtRequest(text, sourceLocale, targetLocale, glossary))
             return PipelineResult(
-                result.text, TranslationSource.MACHINE, result.confidence ?: 0.0,
+                result.text,
+                TranslationSource.MACHINE,
+                result.confidence ?: 0.0,
                 TranslationQa.check(text, result.text, sourceLocale, targetLocale, glossary),
             )
         }
         return PipelineResult(
-            text, TranslationSource.UNTRANSLATED, 0.0,
+            text,
+            TranslationSource.UNTRANSLATED,
+            0.0,
             TranslationQa.check(text, text, sourceLocale, targetLocale, glossary),
         )
     }
@@ -329,14 +361,18 @@ class TranslationPipeline(
      * Translates a whole subtitle track segment by segment, preserving
      * timing; line breaks are re-applied for the target locale.
      */
-    fun translateTrack(track: SubtitleTrack, targetLocale: LanguageTag): SubtitleTrack {
+    fun translateTrack(
+        track: SubtitleTrack,
+        targetLocale: LanguageTag,
+    ): SubtitleTrack {
         val profile = LocaleProfiles.resolve(targetLocale)
-        val cues = track.cues.map { cue ->
-            val result = translate(cue.plainOneLine, track.locale, targetLocale)
-            cue.copy(
-                text = LineBreaker.breakLines(result.text, profile).joinToString("\n"),
-            )
-        }
+        val cues =
+            track.cues.map { cue ->
+                val result = translate(cue.plainOneLine, track.locale, targetLocale)
+                cue.copy(
+                    text = LineBreaker.breakLines(result.text, profile).joinToString("\n"),
+                )
+            }
         return SubtitleTrack(targetLocale, cues, track.title, track.forced, track.sdh)
     }
 
@@ -356,10 +392,11 @@ class TranslationPipeline(
             val source = entry.resolve(catalog.defaultLocale) ?: continue
             val result = translate(source, catalog.defaultLocale, targetLocale)
             if (result.source == TranslationSource.UNTRANSLATED) continue
-            additions += CatalogEntry(
-                key = key,
-                messages = mapOf(targetLocale to result.text),
-            )
+            additions +=
+                CatalogEntry(
+                    key = key,
+                    messages = mapOf(targetLocale to result.text),
+                )
         }
         return catalog.merge(StringCatalog(additions, catalog.defaultLocale))
     }
@@ -368,7 +405,10 @@ class TranslationPipeline(
 // ---- Subtitle format registry -------------------------------------------------
 
 /** A subtitle file format the engine can read/write. */
-enum class SubtitleFileFormat(val extension: String, val mimeType: String) {
+enum class SubtitleFileFormat(
+    val extension: String,
+    val mimeType: String,
+) {
     SRT("srt", "application/x-subrip"),
     WEBVTT("vtt", "text/vtt"),
     ASS("ass", "text/x-ssa"),
@@ -383,35 +423,36 @@ enum class SubtitleFileFormat(val extension: String, val mimeType: String) {
         }
 
         /** Format sniffed from content, null when unrecognisable. */
-        fun detect(content: String): SubtitleFileFormat? = when {
-            WebVttFormat.looksLikeVtt(content) -> WEBVTT
-            AssFormat.looksLikeAss(content) -> ASS
-            SrtFormat.looksLikeSrt(content) -> SRT
-            else -> null
-        }
+        fun detect(content: String): SubtitleFileFormat? =
+            when {
+                WebVttFormat.looksLikeVtt(content) -> WEBVTT
+                AssFormat.looksLikeAss(content) -> ASS
+                SrtFormat.looksLikeSrt(content) -> SRT
+                else -> null
+            }
     }
 }
 
 /** Format-agnostic subtitle IO over SRT / WebVTT / ASS. */
 object SubtitleIo {
-
     /** Parses [content] in [format] (detected when null). */
     fun parse(
         content: String,
         locale: LanguageTag,
         format: SubtitleFileFormat? = null,
-    ): SubtitleParseResult? = when (format ?: SubtitleFileFormat.detect(content)) {
-        SubtitleFileFormat.SRT -> SrtFormat.parse(content, locale)
-        SubtitleFileFormat.WEBVTT -> {
-            val file = WebVttFormat.parse(content, locale)
-            SubtitleParseResult(file.track, file.diagnostics)
+    ): SubtitleParseResult? =
+        when (format ?: SubtitleFileFormat.detect(content)) {
+            SubtitleFileFormat.SRT -> SrtFormat.parse(content, locale)
+            SubtitleFileFormat.WEBVTT -> {
+                val file = WebVttFormat.parse(content, locale)
+                SubtitleParseResult(file.track, file.diagnostics)
+            }
+            SubtitleFileFormat.ASS -> {
+                val file = AssFormat.parse(content, locale)
+                SubtitleParseResult(file.track, file.diagnostics)
+            }
+            null -> SubtitleConvert.parseAny(content, locale)
         }
-        SubtitleFileFormat.ASS -> {
-            val file = AssFormat.parse(content, locale)
-            SubtitleParseResult(file.track, file.diagnostics)
-        }
-        null -> SubtitleConvert.parseAny(content, locale)
-    }
 
     /** Serializes [track] in [format] with default styling. */
     fun serialize(
@@ -420,23 +461,34 @@ object SubtitleIo {
         style: CaptionStyle = CaptionStyle.BROADCAST,
         playResX: Int = 1920,
         playResY: Int = 1080,
-    ): String = when (format) {
-        SubtitleFileFormat.SRT -> SrtFormat.serialize(track)
-        SubtitleFileFormat.WEBVTT -> WebVttFormat.serialize(
-            track,
-            styles = listOf(style.toVttCss()),
-        )
-        SubtitleFileFormat.ASS -> AssFormat.serialize(
-            track, listOf(style), playResX, playResY,
-        )
-    }
+    ): String =
+        when (format) {
+            SubtitleFileFormat.SRT -> SrtFormat.serialize(track)
+            SubtitleFileFormat.WEBVTT ->
+                WebVttFormat.serialize(
+                    track,
+                    styles = listOf(style.toVttCss()),
+                )
+            SubtitleFileFormat.ASS ->
+                AssFormat.serialize(
+                    track,
+                    listOf(style),
+                    playResX,
+                    playResY,
+                )
+        }
 
     /** Conventional file name: `video.es-AR.srt`, `video.en.forced.vtt`. */
-    fun fileName(base: String, track: SubtitleTrack, format: SubtitleFileFormat): String {
-        val flags = buildString {
-            if (track.forced) append(".forced")
-            if (track.sdh) append(".sdh")
-        }
+    fun fileName(
+        base: String,
+        track: SubtitleTrack,
+        format: SubtitleFileFormat,
+    ): String {
+        val flags =
+            buildString {
+                if (track.forced) append(".forced")
+                if (track.sdh) append(".sdh")
+            }
         return "$base.${track.locale}$flags.${format.extension}"
     }
 

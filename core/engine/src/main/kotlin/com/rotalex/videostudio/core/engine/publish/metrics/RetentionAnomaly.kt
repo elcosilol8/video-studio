@@ -111,12 +111,13 @@ data class RetentionCurve(
         ): RetentionCurve {
             require(viewersPerSecond.isNotEmpty()) { "viewer counts must not be empty" }
             val start = maxOf(viewersPerSecond.first(), 1L).toDouble()
-            val points = viewersPerSecond.mapIndexed { index, viewers ->
-                RetentionPoint(
-                    second = durationSeconds * index / maxOf(viewersPerSecond.size - 1, 1),
-                    share = clampDouble(viewers / start, 0.0, 1.5),
-                )
-            }
+            val points =
+                viewersPerSecond.mapIndexed { index, viewers ->
+                    RetentionPoint(
+                        second = durationSeconds * index / maxOf(viewersPerSecond.size - 1, 1),
+                        share = clampDouble(viewers / start, 0.0, 1.5),
+                    )
+                }
             return RetentionCurve(videoId, durationSeconds, points)
         }
     }
@@ -152,23 +153,27 @@ object RetentionAnalyzer {
         }
     }
 
-    fun advice(diagnosis: RetentionDiagnosis): String = when (diagnosis) {
-        RetentionDiagnosis.WEAK_HOOK ->
-            "viewers leave in the first 3s: open on the payoff, cut the intro"
-        RetentionDiagnosis.MID_SAG ->
-            "the middle sags: add a visual change or open loop at the drop point"
-        RetentionDiagnosis.END_CLIFF ->
-            "viewers leave before the end: move the payoff earlier or shorten"
-        RetentionDiagnosis.STRONG_HOOK_STRONG_BODY ->
-            "hook and body hold: replicate this structure"
-        RetentionDiagnosis.LOOPING ->
-            "viewers loop the video: the ending feeds the beginning, keep it"
-        RetentionDiagnosis.STEADY_DECLINE ->
-            "steady decline: tighten pacing throughout"
-    }
+    fun advice(diagnosis: RetentionDiagnosis): String =
+        when (diagnosis) {
+            RetentionDiagnosis.WEAK_HOOK ->
+                "viewers leave in the first 3s: open on the payoff, cut the intro"
+            RetentionDiagnosis.MID_SAG ->
+                "the middle sags: add a visual change or open loop at the drop point"
+            RetentionDiagnosis.END_CLIFF ->
+                "viewers leave before the end: move the payoff earlier or shorten"
+            RetentionDiagnosis.STRONG_HOOK_STRONG_BODY ->
+                "hook and body hold: replicate this structure"
+            RetentionDiagnosis.LOOPING ->
+                "viewers loop the video: the ending feeds the beginning, keep it"
+            RetentionDiagnosis.STEADY_DECLINE ->
+                "steady decline: tighten pacing throughout"
+        }
 
     /** Mean curve across videos, resampled to a common bucket count. */
-    fun averageCurve(curves: List<RetentionCurve>, buckets: Int = 20): List<Double> {
+    fun averageCurve(
+        curves: List<RetentionCurve>,
+        buckets: Int = 20,
+    ): List<Double> {
         if (curves.isEmpty()) return List(buckets) { 0.0 }
         val resampled = curves.map { it.resample(buckets) }
         return (0 until buckets).map { index ->
@@ -177,7 +182,11 @@ object RetentionAnalyzer {
     }
 
     /** Curve similarity: mean absolute difference of resampled shares. */
-    fun distance(a: RetentionCurve, b: RetentionCurve, buckets: Int = 20): Double {
+    fun distance(
+        a: RetentionCurve,
+        b: RetentionCurve,
+        buckets: Int = 20,
+    ): Double {
         val left = a.resample(buckets)
         val right = b.resample(buckets)
         return left.zip(right).sumOf { (x, y) -> abs(x - y) } / buckets
@@ -200,31 +209,35 @@ data class FunnelAnalysis(
 object FunnelAnalyzer {
     fun analyze(steps: List<FunnelStep>): FunnelAnalysis {
         require(steps.isNotEmpty()) { "a funnel needs at least one step" }
-        val conversions = steps.zipWithNext().map { (from, to) ->
-            safeRatio(to.count.toDouble(), from.count.toDouble())
-        }
-        val overall = if (steps.size < 2) {
-            1.0
-        } else {
-            safeRatio(steps.last().count.toDouble(), steps.first().count.toDouble())
-        }
-        val weakest = if (conversions.isEmpty()) {
-            0
-        } else {
-            conversions.indices.minByOrNull { conversions[it] } ?: 0
-        }
+        val conversions =
+            steps.zipWithNext().map { (from, to) ->
+                safeRatio(to.count.toDouble(), from.count.toDouble())
+            }
+        val overall =
+            if (steps.size < 2) {
+                1.0
+            } else {
+                safeRatio(steps.last().count.toDouble(), steps.first().count.toDouble())
+            }
+        val weakest =
+            if (conversions.isEmpty()) {
+                0
+            } else {
+                conversions.indices.minByOrNull { conversions[it] } ?: 0
+            }
         return FunnelAnalysis(steps, conversions, overall, weakest)
     }
 
     /** Standard short-video funnel from an aggregate's counters. */
-    fun standardFunnel(aggregate: MetricAggregate): FunnelAnalysis = analyze(
-        listOf(
-            FunnelStep("views", aggregate.views.toLong()),
-            FunnelStep("engaged", aggregate.interactions.toLong()),
-            FunnelStep("profile_visits", aggregate.value("profile_visits").toLong()),
-            FunnelStep("follows", aggregate.value("follows").toLong()),
-        ),
-    )
+    fun standardFunnel(aggregate: MetricAggregate): FunnelAnalysis =
+        analyze(
+            listOf(
+                FunnelStep("views", aggregate.views.toLong()),
+                FunnelStep("engaged", aggregate.interactions.toLong()),
+                FunnelStep("profile_visits", aggregate.value("profile_visits").toLong()),
+                FunnelStep("follows", aggregate.value("follows").toLong()),
+            ),
+        )
 }
 
 /** Posts grouped by publish week, tracked as they age. */
@@ -237,17 +250,16 @@ data class CohortRow(
 )
 
 object CohortAnalyzer {
-    fun summarize(
-        cohorts: Map<String, List<MetricAggregate>>,
-    ): List<CohortRow> = cohorts.entries.sortedBy { it.key }.map { (key, posts) ->
-        CohortRow(
-            cohortKey = key,
-            postCount = posts.size,
-            medianViews = Stats.median(posts.map { it.views }),
-            meanEngagementRate = Stats.mean(posts.map { it.engagementRate }),
-            medianCompletionRate = Stats.median(posts.map { it.value("completion_rate") }),
-        )
-    }
+    fun summarize(cohorts: Map<String, List<MetricAggregate>>): List<CohortRow> =
+        cohorts.entries.sortedBy { it.key }.map { (key, posts) ->
+            CohortRow(
+                cohortKey = key,
+                postCount = posts.size,
+                medianViews = Stats.median(posts.map { it.views }),
+                meanEngagementRate = Stats.mean(posts.map { it.engagementRate }),
+                medianCompletionRate = Stats.median(posts.map { it.value("completion_rate") }),
+            )
+        }
 
     /** True when the newest cohort beats the previous on median views. */
     fun isImproving(rows: List<CohortRow>): Boolean {
@@ -278,7 +290,10 @@ object AnomalyDetector {
      * viral spike cannot inflate the way mean/std would. [threshold] is in
      * robust-sigma units; 3.5 is the classic Iglewicz-Hoaglin cut.
      */
-    fun detect(points: List<SeriesPoint>, threshold: Double = 3.5): List<Anomaly> {
+    fun detect(
+        points: List<SeriesPoint>,
+        threshold: Double = 3.5,
+    ): List<Anomaly> {
         require(threshold > 0) { "threshold must be positive" }
         if (points.size < 5) return emptyList()
         val values = points.map { it.value }
@@ -354,20 +369,21 @@ object VelocityAnalyzer {
         hours: Double,
     ): Double? {
         val target = publishedEpochSecond + (hours * 3600).toLong()
-        val series = snapshots
-            .mapNotNull { snapshot ->
-                snapshot.value("views")?.let { SeriesPoint(snapshot.observedAtEpochSecond, it) }
-            }
-            .sortedBy { it.epochSecond }
+        val series =
+            snapshots
+                .mapNotNull { snapshot ->
+                    snapshot.value("views")?.let { SeriesPoint(snapshot.observedAtEpochSecond, it) }
+                }.sortedBy { it.epochSecond }
         if (series.isEmpty()) return null
         if (target <= series.first().epochSecond) return series.first().value
         if (target >= series.last().epochSecond) return series.last().value
         for ((a, b) in series.zipWithNext()) {
             if (target in a.epochSecond..b.epochSecond) {
-                val fraction = safeRatio(
-                    (target - a.epochSecond).toDouble(),
-                    (b.epochSecond - a.epochSecond).toDouble(),
-                )
+                val fraction =
+                    safeRatio(
+                        (target - a.epochSecond).toDouble(),
+                        (b.epochSecond - a.epochSecond).toDouble(),
+                    )
                 return a.value + (b.value - a.value) * fraction
             }
         }
@@ -375,7 +391,10 @@ object VelocityAnalyzer {
     }
 
     /** Share of the eventual total earned in the first day. */
-    fun firstDayShare(snapshots: List<MetricSnapshot>, publishedEpochSecond: Long): Double? {
+    fun firstDayShare(
+        snapshots: List<MetricSnapshot>,
+        publishedEpochSecond: Long,
+    ): Double? {
         val firstDay = viewsWithinHours(snapshots, publishedEpochSecond, 24.0) ?: return null
         val total = snapshots.maxOfOrNull { it.value("views") ?: 0.0 } ?: return null
         if (total <= 0.0) return null
@@ -383,10 +402,11 @@ object VelocityAnalyzer {
     }
 
     /** Classifies a post's trajectory from its first-day share. */
-    fun trajectory(firstDayShare: Double): String = when {
-        firstDayShare >= 0.9 -> "front-loaded: distribution decided in day one"
-        firstDayShare >= 0.6 -> "typical decay"
-        firstDayShare >= 0.3 -> "slow burn: still being discovered"
-        else -> "evergreen/search-driven"
-    }
+    fun trajectory(firstDayShare: Double): String =
+        when {
+            firstDayShare >= 0.9 -> "front-loaded: distribution decided in day one"
+            firstDayShare >= 0.6 -> "typical decay"
+            firstDayShare >= 0.3 -> "slow burn: still being discovered"
+            else -> "evergreen/search-driven"
+        }
 }

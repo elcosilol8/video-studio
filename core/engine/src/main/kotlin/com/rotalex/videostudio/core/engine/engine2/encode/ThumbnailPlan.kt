@@ -35,17 +35,21 @@ data class FrameStats(
 }
 
 object ThumbnailPlanner {
-
     /** Best cover frame from candidates, excluding near-black/white. */
     fun pickCover(candidates: List<FrameStats>): FrameStats? =
-        candidates.filter { !it.isNearBlack && !it.isNearWhite }
+        candidates
+            .filter { !it.isNearBlack && !it.isNearWhite }
             .maxWithOrNull(compareBy<FrameStats> { it.coverScore() }.thenBy { -it.frame })
 
     /**
      * Evenly spaced preview frames with a minimum separation, preferring
      * higher scores within each bucket.
      */
-    fun pickPreviews(candidates: List<FrameStats>, count: Int, totalFrames: Long): List<FrameStats> {
+    fun pickPreviews(
+        candidates: List<FrameStats>,
+        count: Int,
+        totalFrames: Long,
+    ): List<FrameStats> {
         require(count >= 1 && totalFrames > 0)
         if (candidates.isEmpty()) return emptyList()
         val bucketSize = totalFrames.toDouble() / count
@@ -54,9 +58,10 @@ object ThumbnailPlanner {
             val start = bucket * bucketSize
             val end = (bucket + 1) * bucketSize
             val inBucket = candidates.filter { it.frame >= start && it.frame < end }
-            val best = inBucket.maxWithOrNull(
-                compareBy<FrameStats> { it.coverScore() }.thenBy { -it.frame }
-            )
+            val best =
+                inBucket.maxWithOrNull(
+                    compareBy<FrameStats> { it.coverScore() }.thenBy { -it.frame },
+                )
             if (best != null) picked += best
         }
         return picked.sortedBy { it.frame }
@@ -90,8 +95,10 @@ object ThumbnailPlanner {
         /** Frame shown for a scrub position in [0,1]. */
         fun frameAtPosition(position: Double): Long {
             if (frames.isEmpty()) return 0
-            val index = (position.coerceIn(0.0, 1.0) * frames.size).toInt()
-                .coerceAtMost(frames.lastIndex)
+            val index =
+                (position.coerceIn(0.0, 1.0) * frames.size)
+                    .toInt()
+                    .coerceAtMost(frames.lastIndex)
             return frames[index]
         }
     }

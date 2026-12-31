@@ -35,53 +35,74 @@ object SeriesPlanner {
      * Validates a series against its placed posts: every part present exactly
      * once, in order, spaced between the min and max gap.
      */
-    fun validate(plan: SeriesPlan, posts: List<PlannedPost>): List<SeriesIssue> {
+    fun validate(
+        plan: SeriesPlan,
+        posts: List<PlannedPost>,
+    ): List<SeriesIssue> {
         val issues = mutableListOf<SeriesIssue>()
         val parts = posts.filter { it.seriesId == plan.seriesId && it.seriesPart != null }
         val byPart = parts.groupBy { it.seriesPart!! }
         for (part in 1..plan.totalParts) {
             val placed = byPart[part].orEmpty()
             when {
-                placed.isEmpty() -> issues += SeriesIssue(
-                    "series.part.missing", "part $part of ${plan.totalParts} is not placed", part,
-                )
-                placed.size > 1 -> issues += SeriesIssue(
-                    "series.part.duplicate", "part $part is placed ${placed.size} times", part,
-                )
+                placed.isEmpty() ->
+                    issues +=
+                        SeriesIssue(
+                            "series.part.missing",
+                            "part $part of ${plan.totalParts} is not placed",
+                            part,
+                        )
+                placed.size > 1 ->
+                    issues +=
+                        SeriesIssue(
+                            "series.part.duplicate",
+                            "part $part is placed ${placed.size} times",
+                            part,
+                        )
             }
         }
         val ordered = parts.sortedBy { it.seriesPart }
         for ((previous, next) in ordered.zipWithNext()) {
             val gapSeconds = next.epochSecond - previous.epochSecond
             when {
-                gapSeconds <= 0 -> issues += SeriesIssue(
-                    "series.order",
-                    "part ${next.seriesPart} publishes before part ${previous.seriesPart}",
-                    next.seriesPart,
-                )
-                gapSeconds < plan.minGapHoursBetweenParts * 3600L -> issues += SeriesIssue(
-                    "series.gap.short",
-                    "parts ${previous.seriesPart}->${next.seriesPart} are " +
-                        "${gapSeconds / 3600}h apart (minimum ${plan.minGapHoursBetweenParts}h)",
-                    next.seriesPart,
-                )
-                gapSeconds > plan.maxGapDaysBetweenParts * 86400L -> issues += SeriesIssue(
-                    "series.gap.long",
-                    "parts ${previous.seriesPart}->${next.seriesPart} are " +
-                        "${gapSeconds / 86400}d apart (maximum ${plan.maxGapDaysBetweenParts}d)",
-                    next.seriesPart,
-                )
+                gapSeconds <= 0 ->
+                    issues +=
+                        SeriesIssue(
+                            "series.order",
+                            "part ${next.seriesPart} publishes before part ${previous.seriesPart}",
+                            next.seriesPart,
+                        )
+                gapSeconds < plan.minGapHoursBetweenParts * 3600L ->
+                    issues +=
+                        SeriesIssue(
+                            "series.gap.short",
+                            "parts ${previous.seriesPart}->${next.seriesPart} are " +
+                                "${gapSeconds / 3600}h apart (minimum ${plan.minGapHoursBetweenParts}h)",
+                            next.seriesPart,
+                        )
+                gapSeconds > plan.maxGapDaysBetweenParts * 86400L ->
+                    issues +=
+                        SeriesIssue(
+                            "series.gap.long",
+                            "parts ${previous.seriesPart}->${next.seriesPart} are " +
+                                "${gapSeconds / 86400}d apart (maximum ${plan.maxGapDaysBetweenParts}d)",
+                            next.seriesPart,
+                        )
             }
         }
         return issues
     }
 
     /** Next part number to produce, or null when the series is complete. */
-    fun nextPartToProduce(plan: SeriesPlan, producedParts: Set<Int>): Int? =
-        (1..plan.totalParts).firstOrNull { it !in producedParts }
+    fun nextPartToProduce(
+        plan: SeriesPlan,
+        producedParts: Set<Int>,
+    ): Int? = (1..plan.totalParts).firstOrNull { it !in producedParts }
 
-    fun completionRatio(plan: SeriesPlan, publishedParts: Set<Int>): Double =
-        publishedParts.count { it in 1..plan.totalParts }.toDouble() / plan.totalParts
+    fun completionRatio(
+        plan: SeriesPlan,
+        publishedParts: Set<Int>,
+    ): Double = publishedParts.count { it in 1..plan.totalParts }.toDouble() / plan.totalParts
 }
 
 /** A content pillar: a recurring theme with a target share of the feed. */
@@ -110,13 +131,15 @@ object PillarRotation {
         val window = recentPillarIds.takeLast(windowSize)
         val counts = window.groupingBy { it }.eachCount()
         val total = maxOf(window.size, 1)
-        val scored = pillars.map { pillar ->
-            val actualShare = (counts[pillar.id] ?: 0).toDouble() / total
-            pillar to (pillar.targetShare - actualShare)
-        }.sortedWith(
-            compareByDescending<Pair<ContentPillar, Double>> { it.second }
-                .thenBy { it.first.id },
-        )
+        val scored =
+            pillars
+                .map { pillar ->
+                    val actualShare = (counts[pillar.id] ?: 0).toDouble() / total
+                    pillar to (pillar.targetShare - actualShare)
+                }.sortedWith(
+                    compareByDescending<Pair<ContentPillar, Double>> { it.second }
+                        .thenBy { it.first.id },
+                )
         val previous = recentPillarIds.lastOrNull()
         val best = scored.first()
         if (best.first.id == previous && scored.size > 1 && scored[1].second > -0.05) {
@@ -181,20 +204,26 @@ data class SeasonalTheme(
         }
     }
 
-    private fun safeDate(year: Int, month: Int, day: Int): CivilDate =
-        CivilDate(year, month, minOf(day, CivilDate.daysInMonth(year, month)))
+    private fun safeDate(
+        year: Int,
+        month: Int,
+        day: Int,
+    ): CivilDate = CivilDate(year, month, minOf(day, CivilDate.daysInMonth(year, month)))
 }
 
 object SeasonalCalendar {
-    val defaultThemes: List<SeasonalTheme> = listOf(
-        SeasonalTheme("new-year", "Año nuevo / metas", 1, 1, 1, 15, leadDays = 10),
-        SeasonalTheme("back-to-school", "Vuelta a clases", 2, 15, 3, 15, leadDays = 14),
-        SeasonalTheme("mothers-day", "Día de la madre", 10, 1, 10, 20, leadDays = 14),
-        SeasonalTheme("black-friday", "Black Friday", 11, 20, 11, 30, leadDays = 21),
-        SeasonalTheme("christmas", "Navidad", 12, 1, 12, 25, leadDays = 21),
-        SeasonalTheme("year-review", "Resumen del año", 12, 26, 12, 31, leadDays = 7),
-    )
+    val defaultThemes: List<SeasonalTheme> =
+        listOf(
+            SeasonalTheme("new-year", "Año nuevo / metas", 1, 1, 1, 15, leadDays = 10),
+            SeasonalTheme("back-to-school", "Vuelta a clases", 2, 15, 3, 15, leadDays = 14),
+            SeasonalTheme("mothers-day", "Día de la madre", 10, 1, 10, 20, leadDays = 14),
+            SeasonalTheme("black-friday", "Black Friday", 11, 20, 11, 30, leadDays = 21),
+            SeasonalTheme("christmas", "Navidad", 12, 1, 12, 25, leadDays = 21),
+            SeasonalTheme("year-review", "Resumen del año", 12, 26, 12, 31, leadDays = 7),
+        )
 
-    fun activeThemes(date: CivilDate, themes: List<SeasonalTheme> = defaultThemes): List<SeasonalTheme> =
-        themes.filter { it.isActiveOn(date) }
+    fun activeThemes(
+        date: CivilDate,
+        themes: List<SeasonalTheme> = defaultThemes,
+    ): List<SeasonalTheme> = themes.filter { it.isActiveOn(date) }
 }

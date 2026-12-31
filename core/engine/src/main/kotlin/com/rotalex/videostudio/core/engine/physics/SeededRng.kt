@@ -12,7 +12,9 @@ import kotlin.math.sqrt
  * what makes particle simulations reproducible and checkpointable: the
  * full state is four longs and can be snapshotted/restored.
  */
-public class SeededRng(seed: Long) {
+public class SeededRng(
+    seed: Long,
+) {
     private val state = LongArray(4)
 
     init {
@@ -56,17 +58,22 @@ public class SeededRng(seed: Long) {
     }
 
     /** Uniform int in [from, until). */
-    public fun nextInt(from: Int, until: Int): Int {
+    public fun nextInt(
+        from: Int,
+        until: Int,
+    ): Int {
         require(until > from) { "until must be > from" }
         return from + nextInt(until - from)
     }
 
     /** Uniform double in [0, 1) with 53 bits of precision. */
-    public fun nextDouble(): Double =
-        (nextLong() ushr 11).toDouble() / (1L shl 53).toDouble()
+    public fun nextDouble(): Double = (nextLong() ushr 11).toDouble() / (1L shl 53).toDouble()
 
     /** Uniform double in [from, until). */
-    public fun nextDouble(from: Double, until: Double): Double {
+    public fun nextDouble(
+        from: Double,
+        until: Double,
+    ): Double {
         require(until > from) { "until must be > from" }
         return from + nextDouble() * (until - from)
     }
@@ -91,8 +98,10 @@ public class SeededRng(seed: Long) {
     }
 
     /** Normal sample with [mean] and [stdDev]. */
-    public fun nextGaussian(mean: Double, stdDev: Double): Double =
-        mean + nextGaussian() * stdDev
+    public fun nextGaussian(
+        mean: Double,
+        stdDev: Double,
+    ): Double = mean + nextGaussian() * stdDev
 
     /** Random unit vector in 2D. */
     public fun nextUnitVec2(): Vec2 {
@@ -101,29 +110,35 @@ public class SeededRng(seed: Long) {
     }
 
     /** Random point in the disk of [radius] (uniform by area). */
-    public fun nextInDisk(radius: Double): Vec2 =
-        nextUnitVec2() * (radius * sqrt(nextDouble()))
+    public fun nextInDisk(radius: Double): Vec2 = nextUnitVec2() * (radius * sqrt(nextDouble()))
 
     /** Random point in the annulus [innerRadius, outerRadius]. */
-    public fun nextInAnnulus(innerRadius: Double, outerRadius: Double): Vec2 {
+    public fun nextInAnnulus(
+        innerRadius: Double,
+        outerRadius: Double,
+    ): Vec2 {
         require(innerRadius >= 0.0 && outerRadius >= innerRadius) { "bad radii" }
         val t = nextDouble()
-        val radius = sqrt(
-            innerRadius * innerRadius +
-                t * (outerRadius * outerRadius - innerRadius * innerRadius),
-        )
+        val radius =
+            sqrt(
+                innerRadius * innerRadius +
+                    t * (outerRadius * outerRadius - innerRadius * innerRadius),
+            )
         return nextUnitVec2() * radius
     }
 
     /** Random point in the axis-aligned box. */
-    public fun nextInBox(min: Vec2, max: Vec2): Vec2 = Vec2(
-        nextDouble(min.x, max.x),
-        nextDouble(min.y, max.y),
-    )
+    public fun nextInBox(
+        min: Vec2,
+        max: Vec2,
+    ): Vec2 =
+        Vec2(
+            nextDouble(min.x, max.x),
+            nextDouble(min.y, max.y),
+        )
 
     /** Picks a random element, or null when empty. */
-    public fun <T> pick(items: List<T>): T? =
-        if (items.isEmpty()) null else items[nextInt(items.size)]
+    public fun <T> pick(items: List<T>): T? = if (items.isEmpty()) null else items[nextInt(items.size)]
 
     /** Fisher-Yates shuffle in place. */
     public fun <T> shuffle(items: MutableList<T>) {
@@ -159,12 +174,17 @@ public class SeededRng(seed: Long) {
         }
 
         /** Hashes two ints into a well-mixed long (spatial hashing). */
-        public fun hash2(a: Int, b: Int): Long =
-            splitMix64((a.toLong() shl 32) xor (b.toLong() and 0xFFFFFFFFL))
+        public fun hash2(
+            a: Int,
+            b: Int,
+        ): Long = splitMix64((a.toLong() shl 32) xor (b.toLong() and 0xFFFFFFFFL))
 
         /** Hashes three ints into a well-mixed long. */
-        public fun hash3(a: Int, b: Int, c: Int): Long =
-            splitMix64(hash2(a, b) xor c.toLong())
+        public fun hash3(
+            a: Int,
+            b: Int,
+            c: Int,
+        ): Long = splitMix64(hash2(a, b) xor c.toLong())
 
         /** Restores an RNG from a state snapshot. */
         public fun fromState(state: LongArray): SeededRng {
@@ -172,7 +192,9 @@ public class SeededRng(seed: Long) {
             return SeededRng(state.copyOf())
         }
 
-        private fun rotateLeft(value: Long, bits: Int): Long =
-            (value shl bits) or (value ushr (64 - bits))
+        private fun rotateLeft(
+            value: Long,
+            bits: Int,
+        ): Long = (value shl bits) or (value ushr (64 - bits))
     }
 }

@@ -47,37 +47,67 @@ enum class BlendMode {
     fun isSeparable(): Boolean = this in SEPARABLE
 
     /** True for HSL-based blend functions. */
-    fun isNonSeparable(): Boolean =
-        this == Hue || this == Saturation || this == Color || this == Luminosity
+    fun isNonSeparable(): Boolean = this == Hue || this == Saturation || this == Color || this == Luminosity
 
     /** True for pure Porter-Duff alpha operators (no blend function). */
     fun isPorterDuff(): Boolean = this in PORTER_DUFF
 
     /** True when the result can lighten the backdrop (used by cost/analysis code). */
-    fun canLighten(): Boolean = when (this) {
-        Screen, Lighten, ColorDodge, Plus, Overlay, HardLight, SoftLight -> true
-        else -> false
-    }
+    fun canLighten(): Boolean =
+        when (this) {
+            Screen, Lighten, ColorDodge, Plus, Overlay, HardLight, SoftLight -> true
+            else -> false
+        }
 
     /** True when the result can darken the backdrop. */
-    fun canDarken(): Boolean = when (this) {
-        Multiply, Darken, ColorBurn, Overlay, HardLight, SoftLight -> true
-        else -> false
-    }
+    fun canDarken(): Boolean =
+        when (this) {
+            Multiply, Darken, ColorBurn, Overlay, HardLight, SoftLight -> true
+            else -> false
+        }
 
     companion object {
-        private val SEPARABLE = setOf(
-            Normal, Multiply, Screen, Overlay, Darken, Lighten, ColorDodge,
-            ColorBurn, HardLight, SoftLight, Difference, Exclusion, Plus, Modulate,
-        )
-        private val PORTER_DUFF = setOf(
-            Src, Dst, SrcOver, DstOver, SrcIn, DstIn,
-            SrcOut, DstOut, SrcAtop, DstAtop, Xor, Clear,
-        )
+        private val SEPARABLE =
+            setOf(
+                Normal,
+                Multiply,
+                Screen,
+                Overlay,
+                Darken,
+                Lighten,
+                ColorDodge,
+                ColorBurn,
+                HardLight,
+                SoftLight,
+                Difference,
+                Exclusion,
+                Plus,
+                Modulate,
+            )
+        private val PORTER_DUFF =
+            setOf(
+                Src,
+                Dst,
+                SrcOver,
+                DstOver,
+                SrcIn,
+                DstIn,
+                SrcOut,
+                DstOut,
+                SrcAtop,
+                DstAtop,
+                Xor,
+                Clear,
+            )
 
         /** Parses a mode by name, case-insensitive, ignoring '-'/'_'/' '. */
         fun parse(name: String): BlendMode? {
-            val normalized = name.lowercase().replace("-", "").replace("_", "").replace(" ", "")
+            val normalized =
+                name
+                    .lowercase()
+                    .replace("-", "")
+                    .replace("_", "")
+                    .replace(" ", "")
             return entries.firstOrNull { it.name.lowercase() == normalized }
         }
     }
@@ -93,35 +123,43 @@ object BlendMath {
      * Separable blend function B(backdrop, source) for one channel.
      * Non-separable and Porter-Duff modes return [source] (identity).
      */
-    fun blendChannel(mode: BlendMode, backdrop: Double, source: Double): Double {
+    fun blendChannel(
+        mode: BlendMode,
+        backdrop: Double,
+        source: Double,
+    ): Double {
         val cb = clamp01(backdrop)
         val cs = clamp01(source)
         return when (mode) {
             BlendMode.Normal, BlendMode.SrcOver -> cs
             BlendMode.Multiply -> cb * cs
             BlendMode.Screen -> cb + cs - cb * cs
-            BlendMode.Overlay -> if (cb <= 0.5) {
-                2.0 * cb * cs
-            } else {
-                1.0 - 2.0 * (1.0 - cb) * (1.0 - cs)
-            }
+            BlendMode.Overlay ->
+                if (cb <= 0.5) {
+                    2.0 * cb * cs
+                } else {
+                    1.0 - 2.0 * (1.0 - cb) * (1.0 - cs)
+                }
             BlendMode.Darken -> min(cb, cs)
             BlendMode.Lighten -> max(cb, cs)
-            BlendMode.ColorDodge -> when {
-                cb == 0.0 -> 0.0
-                cs >= 1.0 -> 1.0
-                else -> min(1.0, cb / (1.0 - cs))
-            }
-            BlendMode.ColorBurn -> when {
-                cb >= 1.0 -> 1.0
-                cs <= 0.0 -> 0.0
-                else -> 1.0 - min(1.0, (1.0 - cb) / cs)
-            }
-            BlendMode.HardLight -> if (cs <= 0.5) {
-                2.0 * cb * cs
-            } else {
-                1.0 - 2.0 * (1.0 - cb) * (1.0 - cs)
-            }
+            BlendMode.ColorDodge ->
+                when {
+                    cb == 0.0 -> 0.0
+                    cs >= 1.0 -> 1.0
+                    else -> min(1.0, cb / (1.0 - cs))
+                }
+            BlendMode.ColorBurn ->
+                when {
+                    cb >= 1.0 -> 1.0
+                    cs <= 0.0 -> 0.0
+                    else -> 1.0 - min(1.0, (1.0 - cb) / cs)
+                }
+            BlendMode.HardLight ->
+                if (cs <= 0.5) {
+                    2.0 * cb * cs
+                } else {
+                    1.0 - 2.0 * (1.0 - cb) * (1.0 - cs)
+                }
             BlendMode.SoftLight -> softLight(cb, cs)
             BlendMode.Difference -> abs(cb - cs)
             BlendMode.Exclusion -> cb + cs - 2.0 * cb * cs
@@ -131,27 +169,42 @@ object BlendMath {
         }
     }
 
-    private fun softLight(cb: Double, cs: Double): Double {
-        return if (cs <= 0.5) {
+    private fun softLight(
+        cb: Double,
+        cs: Double,
+    ): Double =
+        if (cs <= 0.5) {
             cb - (1.0 - 2.0 * cs) * cb * (1.0 - cb)
         } else {
-            val d = if (cb <= 0.25) {
-                ((16.0 * cb - 12.0) * cb + 4.0) * cb
-            } else {
-                sqrt(cb)
-            }
+            val d =
+                if (cb <= 0.25) {
+                    ((16.0 * cb - 12.0) * cb + 4.0) * cb
+                } else {
+                    sqrt(cb)
+                }
             cb + (2.0 * cs - 1.0) * (d - cb)
         }
-    }
 
     /** Luminosity per W3C: 0.3R + 0.59G + 0.11B. */
-    fun lum(r: Double, g: Double, b: Double): Double = 0.3 * r + 0.59 * g + 0.11 * b
+    fun lum(
+        r: Double,
+        g: Double,
+        b: Double,
+    ): Double = 0.3 * r + 0.59 * g + 0.11 * b
 
     /** Saturation per W3C: max - min. */
-    fun sat(r: Double, g: Double, b: Double): Double = max(r, max(g, b)) - min(r, min(g, b))
+    fun sat(
+        r: Double,
+        g: Double,
+        b: Double,
+    ): Double = max(r, max(g, b)) - min(r, min(g, b))
 
     /** Clips a color back into gamut preserving luminosity (W3C ClipColor). */
-    fun clipColor(r: Double, g: Double, b: Double): Triple<Double, Double, Double> {
+    fun clipColor(
+        r: Double,
+        g: Double,
+        b: Double,
+    ): Triple<Double, Double, Double> {
         val l = lum(r, g, b)
         val n = min(r, min(g, b))
         val x = max(r, max(g, b))
@@ -178,13 +231,23 @@ object BlendMath {
     }
 
     /** Returns the color with luminosity set to [l] (W3C SetLum). */
-    fun setLum(r: Double, g: Double, b: Double, l: Double): Triple<Double, Double, Double> {
+    fun setLum(
+        r: Double,
+        g: Double,
+        b: Double,
+        l: Double,
+    ): Triple<Double, Double, Double> {
         val d = l - lum(r, g, b)
         return clipColor(r + d, g + d, b + d)
     }
 
     /** Returns the color with saturation set to [s] (W3C SetSat). */
-    fun setSat(r: Double, g: Double, b: Double, s: Double): Triple<Double, Double, Double> {
+    fun setSat(
+        r: Double,
+        g: Double,
+        b: Double,
+        s: Double,
+    ): Triple<Double, Double, Double> {
         val channels = doubleArrayOf(r, g, b)
         val order = intArrayOf(0, 1, 2).sortedBy { channels[it] }
         val minIdx = order[0]
@@ -207,31 +270,45 @@ object BlendMath {
      * Blend function on whole colors (straight channels), alpha ignored:
      * result alpha is the source alpha. For final pixels use [composite].
      */
-    fun blendColor(mode: BlendMode, source: ArgbColor, backdrop: ArgbColor): ArgbColor {
-        val sr = source.redF(); val sg = source.greenF(); val sb = source.blueF()
-        val br = backdrop.redF(); val bg = backdrop.greenF(); val bb = backdrop.blueF()
-        val (r, g, b) = when (mode) {
-            BlendMode.Hue -> {
-                val satSet = setSat(sr, sg, sb, sat(br, bg, bb))
-                setLum(satSet.first, satSet.second, satSet.third, lum(br, bg, bb))
+    fun blendColor(
+        mode: BlendMode,
+        source: ArgbColor,
+        backdrop: ArgbColor,
+    ): ArgbColor {
+        val sr = source.redF()
+        val sg = source.greenF()
+        val sb = source.blueF()
+        val br = backdrop.redF()
+        val bg = backdrop.greenF()
+        val bb = backdrop.blueF()
+        val (r, g, b) =
+            when (mode) {
+                BlendMode.Hue -> {
+                    val satSet = setSat(sr, sg, sb, sat(br, bg, bb))
+                    setLum(satSet.first, satSet.second, satSet.third, lum(br, bg, bb))
+                }
+                BlendMode.Saturation -> {
+                    val satSet = setSat(br, bg, bb, sat(sr, sg, sb))
+                    setLum(satSet.first, satSet.second, satSet.third, lum(br, bg, bb))
+                }
+                BlendMode.Color -> setLum(sr, sg, sb, lum(br, bg, bb))
+                BlendMode.Luminosity -> setLum(br, bg, bb, lum(sr, sg, sb))
+                else ->
+                    Triple(
+                        blendChannel(mode, br, sr),
+                        blendChannel(mode, bg, sg),
+                        blendChannel(mode, bb, sb),
+                    )
             }
-            BlendMode.Saturation -> {
-                val satSet = setSat(br, bg, bb, sat(sr, sg, sb))
-                setLum(satSet.first, satSet.second, satSet.third, lum(br, bg, bb))
-            }
-            BlendMode.Color -> setLum(sr, sg, sb, lum(br, bg, bb))
-            BlendMode.Luminosity -> setLum(br, bg, bb, lum(sr, sg, sb))
-            else -> Triple(
-                blendChannel(mode, br, sr),
-                blendChannel(mode, bg, sg),
-                blendChannel(mode, bb, sb),
-            )
-        }
         return ArgbColor.fromFloats(r, g, b, source.alphaF())
     }
 
     /** Porter-Duff factors (Fa, Fb) for [mode] given source/backdrop alpha. */
-    fun porterDuffFactors(mode: BlendMode, sourceAlpha: Double, backdropAlpha: Double): Pair<Double, Double> {
+    fun porterDuffFactors(
+        mode: BlendMode,
+        sourceAlpha: Double,
+        backdropAlpha: Double,
+    ): Pair<Double, Double> {
         val sa = clamp01(sourceAlpha)
         val ba = clamp01(backdropAlpha)
         return when (mode) {
@@ -268,8 +345,11 @@ object BlendMath {
             val (fa, fb) = porterDuffFactors(mode, sa, ba)
             val ao = sa * fa + ba * fb
             if (ao <= 0.0) return ArgbColor.TRANSPARENT
-            fun channel(cs: Double, cb: Double): Double =
-                (cs * sa * fa + cb * ba * fb) / ao
+
+            fun channel(
+                cs: Double,
+                cb: Double,
+            ): Double = (cs * sa * fa + cb * ba * fb) / ao
             return ArgbColor.fromFloats(
                 channel(source.redF(), backdrop.redF()),
                 channel(source.greenF(), backdrop.greenF()),
@@ -281,7 +361,12 @@ object BlendMath {
         val blended = blendColor(mode, source, backdrop)
         val ao = sa + ba - sa * ba
         if (ao <= 0.0) return ArgbColor.TRANSPARENT
-        fun channel(cs: Double, cb: Double, blendedChannel: Double): Double {
+
+        fun channel(
+            cs: Double,
+            cb: Double,
+            blendedChannel: Double,
+        ): Double {
             val co = sa * (1.0 - ba) * cs + sa * ba * blendedChannel + (1.0 - sa) * ba * cb
             return co / ao
         }
@@ -308,9 +393,11 @@ object BlendMath {
     }
 
     /** True when [mode] with an opaque source fully replaces the backdrop color. */
-    fun replacesBackdropWhenOpaque(mode: BlendMode): Boolean = when (mode) {
-        BlendMode.Normal, BlendMode.Src, BlendMode.SrcOver, BlendMode.SrcIn,
-        BlendMode.SrcAtop, BlendMode.Clear -> true
-        else -> false
-    }
+    fun replacesBackdropWhenOpaque(mode: BlendMode): Boolean =
+        when (mode) {
+            BlendMode.Normal, BlendMode.Src, BlendMode.SrcOver, BlendMode.SrcIn,
+            BlendMode.SrcAtop, BlendMode.Clear,
+            -> true
+            else -> false
+        }
 }

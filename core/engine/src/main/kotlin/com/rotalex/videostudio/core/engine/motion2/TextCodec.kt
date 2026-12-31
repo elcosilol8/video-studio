@@ -3,7 +3,6 @@ package com.rotalex.videostudio.core.engine.motion2
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
-import kotlin.math.floor
 import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.min
@@ -39,13 +38,21 @@ data class CodecConfig(
         require(bandCount in 1..32) { "bandCount 1..32" }
         require(channels in 1..2) { "channels 1..2" }
     }
+
     val hop: Int get() = frameSize
     val windowSize: Int get() = frameSize * 2
     val framesPerSecond: Double get() = sampleRate.toDouble() / frameSize
 }
 
-data class SparseCoeff(val bin: Int, val quantized: Int)
-data class BandEnergy(val band: Int, val energy: Double)
+data class SparseCoeff(
+    val bin: Int,
+    val quantized: Int,
+)
+
+data class BandEnergy(
+    val band: Int,
+    val energy: Double,
+)
 
 data class CodecFrame(
     val index: Int,
@@ -105,12 +112,18 @@ object Mdct {
     }
 
     /** Frequency (Hz) of MDCT bin [k]. */
-    fun binFrequency(k: Int, frameSize: Int, sampleRate: Int): Double =
-        (k + 0.5) * sampleRate / (2.0 * frameSize)
+    fun binFrequency(
+        k: Int,
+        frameSize: Int,
+        sampleRate: Int,
+    ): Double = (k + 0.5) * sampleRate / (2.0 * frameSize)
 }
 
 /** Log-spaced band edges over MDCT bins (perceptual-ish grouping). */
-fun bandEdges(frameSize: Int, bandCount: Int): IntArray {
+fun bandEdges(
+    frameSize: Int,
+    bandCount: Int,
+): IntArray {
     val edges = IntArray(bandCount + 1)
     edges[0] = 0
     edges[bandCount] = frameSize
@@ -118,25 +131,34 @@ fun bandEdges(frameSize: Int, bandCount: Int): IntArray {
         val f = b.toDouble() / bandCount
         // Exponential spacing: more bands at low frequencies.
         val edge = (Math.pow(frameSize.toDouble(), f)).roundToInt()
-        edges[b] = clamp(edge.toDouble(), (edges[b - 1] + 1).toDouble(), frameSize.toDouble())
-            .toInt()
+        edges[b] =
+            clamp(edge.toDouble(), (edges[b - 1] + 1).toDouble(), frameSize.toDouble())
+                .toInt()
     }
     return edges
 }
 
-fun bandOfBin(bin: Int, edges: IntArray): Int {
+fun bandOfBin(
+    bin: Int,
+    edges: IntArray,
+): Int {
     for (b in 0 until edges.size - 1) {
         if (bin >= edges[b] && bin < edges[b + 1]) return b
     }
     return edges.size - 2
 }
 
-class TextCodecEncoder(private val config: CodecConfig = CodecConfig()) {
+class TextCodecEncoder(
+    private val config: CodecConfig = CodecConfig(),
+) {
     /**
      * Encodes mono PCM in [-1,1]. Stereo: pass interleaved samples with
      * config.channels = 2; channels are coded independently.
      */
-    fun encode(samples: DoubleArray, seed: Long = 1234L): EncodedSound {
+    fun encode(
+        samples: DoubleArray,
+        seed: Long = 1234L,
+    ): EncodedSound {
         val channels = config.channels
         val perChannel = samples.size / channels
         val frames = ArrayList<CodecFrame>()
@@ -148,8 +170,11 @@ class TextCodecEncoder(private val config: CodecConfig = CodecConfig()) {
         return EncodedSound(config, perChannel, frames, seed)
     }
 
-    private fun encodeChannel(mono: DoubleArray, channel: Int, edges: IntArray):
-        List<CodecFrame> {
+    private fun encodeChannel(
+        mono: DoubleArray,
+        channel: Int,
+        edges: IntArray,
+    ): List<CodecFrame> {
         val n = config.frameSize
         val windowSize = config.windowSize
         // Pad with one hop of silence on both sides for TDAC edges.
@@ -187,9 +212,11 @@ class TextCodecEncoder(private val config: CodecConfig = CodecConfig()) {
             }
         }
         sparse.sortBy { it.bin }
-        val bands = bandResidual.mapIndexed { band, energy ->
-            BandEnergy(band, sqrt(energy))
-        }.filter { it.energy > 1e-6 }
+        val bands =
+            bandResidual
+                .mapIndexed { band, energy ->
+                    BandEnergy(band, sqrt(energy))
+                }.filter { it.energy > 1e-6 }
         return CodecFrame(index, channel, sparse, bands)
     }
 
@@ -197,7 +224,10 @@ class TextCodecEncoder(private val config: CodecConfig = CodecConfig()) {
      * Rate/distortion sweep helper: encode at several keep-counts and
      * report (keep, approx kbit/s as text, SNR dB) for tuning.
      */
-    fun sweep(samples: DoubleArray, keeps: List<Int>): List<Triple<Int, Double, Double>> {
+    fun sweep(
+        samples: DoubleArray,
+        keeps: List<Int>,
+    ): List<Triple<Int, Double, Double>> {
         val decoder = TextCodecDecoder()
         return keeps.map { keep ->
             val cfg = config.copy(keepPerFrame = keep)
@@ -227,7 +257,10 @@ class TextCodecDecoder {
         return out
     }
 
-    private fun decodeChannel(encoded: EncodedSound, channel: Int): DoubleArray {
+    private fun decodeChannel(
+        encoded: EncodedSound,
+        channel: Int,
+    ): DoubleArray {
         val config = encoded.config
         val n = config.frameSize
         val windowSize = config.windowSize
@@ -278,10 +311,14 @@ class TextCodecDecoder {
             val freeBins = (lo until hi).filter { it !in keptBins }
             if (freeBins.isEmpty() || band.energy <= 0.0) continue
             // Random unit-energy vector over free bins, then scale.
-            val raw = DoubleArray(freeBins.size) { i ->
-                hashSigned(seed, frame.index.toLong() * 100003L + freeBins[i] * 131L +
-                    frame.channel * 17L)
-            }
+            val raw =
+                DoubleArray(freeBins.size) { i ->
+                    hashSigned(
+                        seed,
+                        frame.index.toLong() * 100003L + freeBins[i] * 131L +
+                            frame.channel * 17L,
+                    )
+                }
             val norm = sqrt(raw.sumOf { it * it })
             if (norm < 1e-12) continue
             val scale = band.energy / norm
@@ -292,7 +329,10 @@ class TextCodecDecoder {
     }
 }
 
-fun signalToNoiseDb(reference: DoubleArray, decoded: DoubleArray): Double {
+fun signalToNoiseDb(
+    reference: DoubleArray,
+    decoded: DoubleArray,
+): Double {
     val n = min(reference.size, decoded.size)
     if (n == 0) return 0.0
     var signal = 0.0
@@ -307,8 +347,7 @@ fun signalToNoiseDb(reference: DoubleArray, decoded: DoubleArray): Double {
     return 10.0 * log10(signal / noise)
 }
 
-fun peakAmplitude(samples: DoubleArray): Double =
-    samples.maxOfOrNull { abs(it) } ?: 0.0
+fun peakAmplitude(samples: DoubleArray): Double = samples.maxOfOrNull { abs(it) } ?: 0.0
 
 fun rmsAmplitude(samples: DoubleArray): Double {
     if (samples.isEmpty()) return 0.0
@@ -321,22 +360,38 @@ fun rmsAmplitude(samples: DoubleArray): Double {
  * Compact mode packs coefficients as "bin:q,bin:q" for smaller files.
  */
 object TextCodecFormat {
-    fun serialize(encoded: EncodedSound, compact: Boolean = false): String {
+    fun serialize(
+        encoded: EncodedSound,
+        compact: Boolean = false,
+    ): String {
         val c = encoded.config
         val sb = StringBuilder()
-        sb.append("<sound version=\"1\" sampleRate=\"").append(c.sampleRate)
-            .append("\" frameSize=\"").append(c.frameSize)
-            .append("\" keep=\"").append(c.keepPerFrame)
-            .append("\" quant=\"").append(c.quantStep)
-            .append("\" bands=\"").append(c.bandCount)
-            .append("\" channels=\"").append(c.channels)
-            .append("\" samples=\"").append(encoded.totalSamplesPerChannel)
-            .append("\" seed=\"").append(encoded.seed)
+        sb
+            .append("<sound version=\"1\" sampleRate=\"")
+            .append(c.sampleRate)
+            .append("\" frameSize=\"")
+            .append(c.frameSize)
+            .append("\" keep=\"")
+            .append(c.keepPerFrame)
+            .append("\" quant=\"")
+            .append(c.quantStep)
+            .append("\" bands=\"")
+            .append(c.bandCount)
+            .append("\" channels=\"")
+            .append(c.channels)
+            .append("\" samples=\"")
+            .append(encoded.totalSamplesPerChannel)
+            .append("\" seed=\"")
+            .append(encoded.seed)
             .append("\">\n")
         val sorted = encoded.frames.sortedWith(compareBy({ it.channel }, { it.index }))
         for (frame in sorted) {
-            sb.append("<frame i=\"").append(frame.index)
-                .append("\" ch=\"").append(frame.channel).append("\">")
+            sb
+                .append("<frame i=\"")
+                .append(frame.index)
+                .append("\" ch=\"")
+                .append(frame.channel)
+                .append("\">")
             if (compact) {
                 sb.append("<c>")
                 sb.append(frame.coeffs.joinToString(",") { "${it.bin}:${it.quantized}" })
@@ -352,12 +407,20 @@ object TextCodecFormat {
                 }
             } else {
                 for (coeff in frame.coeffs) {
-                    sb.append("<cosine k=\"").append(coeff.bin)
-                        .append("\" q=\"").append(coeff.quantized).append("\"/>")
+                    sb
+                        .append("<cosine k=\"")
+                        .append(coeff.bin)
+                        .append("\" q=\"")
+                        .append(coeff.quantized)
+                        .append("\"/>")
                 }
                 for (band in frame.bands) {
-                    sb.append("<band b=\"").append(band.band)
-                        .append("\" e=\"").append(formatEnergy(band.energy)).append("\"/>")
+                    sb
+                        .append("<band b=\"")
+                        .append(band.band)
+                        .append("\" e=\"")
+                        .append(formatEnergy(band.energy))
+                        .append("\"/>")
                 }
             }
             sb.append("</frame>\n")
@@ -375,20 +438,25 @@ object TextCodecFormat {
     }
 
     fun parse(text: String): EncodedSound {
-        fun attr(tag: String, name: String): String? {
+        fun attr(
+            tag: String,
+            name: String,
+        ): String? {
             val regex = Regex("$name\\s*=\\s*\"([^\"]*)\"")
             return regex.find(tag)?.groupValues?.get(1)
         }
-        val soundTag = Regex("<sound[^>]*>").find(text)?.value
-            ?: throw IllegalArgumentException("missing <sound> header")
-        val config = CodecConfig(
-            sampleRate = attr(soundTag, "sampleRate")?.toIntOrNull() ?: 22050,
-            frameSize = attr(soundTag, "frameSize")?.toIntOrNull() ?: 512,
-            keepPerFrame = attr(soundTag, "keep")?.toIntOrNull() ?: 42,
-            quantStep = attr(soundTag, "quant")?.toDoubleOrNull() ?: 0.012,
-            bandCount = attr(soundTag, "bands")?.toIntOrNull() ?: 10,
-            channels = attr(soundTag, "channels")?.toIntOrNull() ?: 1,
-        )
+        val soundTag =
+            Regex("<sound[^>]*>").find(text)?.value
+                ?: throw IllegalArgumentException("missing <sound> header")
+        val config =
+            CodecConfig(
+                sampleRate = attr(soundTag, "sampleRate")?.toIntOrNull() ?: 22050,
+                frameSize = attr(soundTag, "frameSize")?.toIntOrNull() ?: 512,
+                keepPerFrame = attr(soundTag, "keep")?.toIntOrNull() ?: 42,
+                quantStep = attr(soundTag, "quant")?.toDoubleOrNull() ?: 0.012,
+                bandCount = attr(soundTag, "bands")?.toIntOrNull() ?: 10,
+                channels = attr(soundTag, "channels")?.toIntOrNull() ?: 1,
+            )
         val samples = attr(soundTag, "samples")?.toIntOrNull() ?: 0
         val seed = attr(soundTag, "seed")?.toLongOrNull() ?: 1234L
         val frames = ArrayList<CodecFrame>()
@@ -442,12 +510,16 @@ object TextCodecFormat {
     }
 
     /** Estimated text bitrate for a serialized sound. */
-    fun bitrateKbps(text: String, durationSeconds: Double): Double =
-        if (durationSeconds <= 0.0) 0.0 else text.length * 8.0 / durationSeconds / 1000.0
+    fun bitrateKbps(
+        text: String,
+        durationSeconds: Double,
+    ): Double = if (durationSeconds <= 0.0) 0.0 else text.length * 8.0 / durationSeconds / 1000.0
 }
 
 /** Streaming encoder: push PCM chunks, pull frames as hops complete. */
-class StreamingTextEncoder(private val config: CodecConfig = CodecConfig()) {
+class StreamingTextEncoder(
+    private val config: CodecConfig = CodecConfig(),
+) {
     private val buffer = ArrayList<Double>()
     private var nextFrameIndex = 0
     private var totalSamples = 0
@@ -487,7 +559,10 @@ class StreamingTextEncoder(private val config: CodecConfig = CodecConfig()) {
         return out
     }
 
-    private fun sparsifyStreaming(index: Int, coeffs: DoubleArray): CodecFrame {
+    private fun sparsifyStreaming(
+        index: Int,
+        coeffs: DoubleArray,
+    ): CodecFrame {
         val ranked = coeffs.indices.sortedByDescending { abs(coeffs[it]) }
         val kept = ranked.take(config.keepPerFrame).toSet()
         val sparse = ArrayList<SparseCoeff>()
@@ -503,29 +578,38 @@ class StreamingTextEncoder(private val config: CodecConfig = CodecConfig()) {
             }
         }
         sparse.sortBy { it.bin }
-        val bands = bandResidual.mapIndexed { band, energy ->
-            BandEnergy(band, sqrt(energy))
-        }.filter { it.energy > 1e-6 }
+        val bands =
+            bandResidual
+                .mapIndexed { band, energy ->
+                    BandEnergy(band, sqrt(energy))
+                }.filter { it.energy > 1e-6 }
         return CodecFrame(index, 0, sparse, bands)
     }
 }
 
 /** Radix-2 FFT for analysis (spectrum display, codec diagnostics). */
 object Fft {
-    data class Complex(val re: Double, val im: Double) {
+    data class Complex(
+        val re: Double,
+        val im: Double,
+    ) {
         operator fun plus(o: Complex): Complex = Complex(re + o.re, im + o.im)
+
         operator fun minus(o: Complex): Complex = Complex(re - o.re, im - o.im)
-        operator fun times(o: Complex): Complex =
-            Complex(re * o.re - im * o.im, re * o.im + im * o.re)
+
+        operator fun times(o: Complex): Complex = Complex(re * o.re - im * o.im, re * o.im + im * o.re)
+
         fun magnitude(): Double = sqrt(re * re + im * im)
+
         fun phase(): Double = kotlin.math.atan2(im, re)
     }
 
     fun forward(input: DoubleArray): Array<Complex> {
         val n = nextPowerOfTwo(input.size)
-        val data = Array(n) { i ->
-            Complex(if (i < input.size) input[i] else 0.0, 0.0)
-        }
+        val data =
+            Array(n) { i ->
+                Complex(if (i < input.size) input[i] else 0.0, 0.0)
+            }
         fft(data, inverse = false)
         return data
     }
@@ -536,22 +620,29 @@ object Fft {
         return DoubleArray(data.size) { data[it].re / data.size }
     }
 
-    fun magnitudes(input: DoubleArray, window: Boolean = true): DoubleArray {
-        val windowed = if (window) {
-            DoubleArray(input.size) { i ->
-                val w = 0.5 - 0.5 * cos(TAU * i / max(1, input.size - 1))
-                input[i] * w
+    fun magnitudes(
+        input: DoubleArray,
+        window: Boolean = true,
+    ): DoubleArray {
+        val windowed =
+            if (window) {
+                DoubleArray(input.size) { i ->
+                    val w = 0.5 - 0.5 * cos(TAU * i / max(1, input.size - 1))
+                    input[i] * w
+                }
+            } else {
+                input
             }
-        } else {
-            input
-        }
         val spectrum = forward(windowed)
         val half = spectrum.size / 2
         return DoubleArray(half) { spectrum[it].magnitude() * 2.0 / input.size }
     }
 
     /** Peak frequency estimate with parabolic interpolation. */
-    fun dominantFrequency(samples: DoubleArray, sampleRate: Int): Double {
+    fun dominantFrequency(
+        samples: DoubleArray,
+        sampleRate: Int,
+    ): Double {
         if (samples.size < 8) return 0.0
         val mags = magnitudes(samples)
         var peak = 1
@@ -573,7 +664,10 @@ object Fft {
         return n
     }
 
-    private fun fft(data: Array<Complex>, inverse: Boolean) {
+    private fun fft(
+        data: Array<Complex>,
+        inverse: Boolean,
+    ) {
         val n = data.size
         // Bit-reversal permutation.
         var j = 0
@@ -585,7 +679,9 @@ object Fft {
             }
             j = j xor bit
             if (i < j) {
-                val tmp = data[i]; data[i] = data[j]; data[j] = tmp
+                val tmp = data[i]
+                data[i] = data[j]
+                data[j] = tmp
             }
         }
         var length = 2
@@ -617,7 +713,8 @@ fun waveformFrame(
 ): MotionFrame {
     val b = FrameBuilder()
     b.line(
-        Vec2(box.left, box.center.y), Vec2(box.right, box.center.y),
+        Vec2(box.left, box.center.y),
+        Vec2(box.right, box.center.y),
         Paint(Rgba(1.0, 1.0, 1.0, 0.22), 1.0, false),
     )
     if (samples.isEmpty()) return b.build(t, "waveform")
@@ -637,14 +734,16 @@ fun waveformFrame(
         val yBottom = box.center.y - trough * box.height * 0.48
         val played = playhead >= 0.0 && col.toDouble() / columns <= playhead
         b.line(
-            Vec2(x, yTop), Vec2(x, max(yTop + 1.0, yBottom)),
+            Vec2(x, yTop),
+            Vec2(x, max(yTop + 1.0, yBottom)),
             Paint(color.scaleAlpha(if (played) 1.0 else 0.55), 1.6, false),
         )
     }
     if (playhead in 0.0..1.0) {
         val x = box.left + playhead * box.width
         b.line(
-            Vec2(x, box.top), Vec2(x, box.bottom),
+            Vec2(x, box.top),
+            Vec2(x, box.bottom),
             Paint(Rgba.fromHex("#FFC300"), 2.0, false),
         )
     }

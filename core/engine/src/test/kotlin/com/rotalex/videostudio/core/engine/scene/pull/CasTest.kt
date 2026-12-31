@@ -14,7 +14,8 @@ class CasStoreTest {
 
     @Test fun `lru desaloja el menos reciente`() {
         val cas = imageCas(quotaBytes = 1000)
-        cas.put("a", img(416)); cas.put("b", img(416))
+        cas.put("a", img(416))
+        cas.put("b", img(416))
         cas.get("a") // a pasa a ser el más reciente
         cas.put("c", img(416)) // debe salir b
         assertNotNull(cas.peek("a"))
@@ -26,7 +27,8 @@ class CasStoreTest {
 
     @Test fun `peek no toca el orden lru`() {
         val cas = imageCas(1000)
-        cas.put("a", img(416)); cas.put("b", img(416))
+        cas.put("a", img(416))
+        cas.put("b", img(416))
         cas.peek("a")
         cas.put("c", img(416))
         assertNull(cas.peek("a")) // a seguía siendo el LRU
@@ -34,10 +36,12 @@ class CasStoreTest {
 
     @Test fun `pin protege del desalojo y unpin libera`() {
         val cas = imageCas(1000)
-        cas.put("a", img(416)); cas.put("b", img(416))
+        cas.put("a", img(416))
+        cas.put("b", img(416))
         assertTrue(cas.pin("a"))
         cas.put("c", img(416)) // sale b, no a
-        assertNotNull(cas.peek("a")); assertNull(cas.peek("b"))
+        assertNotNull(cas.peek("a"))
+        assertNull(cas.peek("b"))
         assertTrue(cas.unpin("a"))
         cas.put("d", img(416))
         assertNull(cas.peek("a"))
@@ -46,7 +50,8 @@ class CasStoreTest {
     @Test fun `refcount de pins`() {
         val cas = imageCas(1000)
         cas.put("a", img(416))
-        cas.pin("a"); cas.pin("a")
+        cas.pin("a")
+        cas.pin("a")
         assertEquals(2, cas.pinCount("a"))
         cas.unpin("a")
         assertEquals(1, cas.pinCount("a"))
@@ -65,7 +70,8 @@ class CasStoreTest {
 
     @Test fun `rechaza si los pins ocupan la cuota sin desalojar pineados`() {
         val cas = imageCas(1000)
-        cas.put("a", img(816)); cas.pin("a")
+        cas.put("a", img(816))
+        cas.pin("a")
         assertEquals(PutResult.REJECTED_PINNED_QUOTA, cas.put("b", img(416)))
         assertNotNull(cas.peek("a"))
         assertTrue(cas.stats().bytes <= 1000)
@@ -73,7 +79,8 @@ class CasStoreTest {
 
     @Test fun `reemplazo ajusta bytes y conserva pins`() {
         val cas = imageCas(2000)
-        cas.put("a", img(416)); cas.pin("a")
+        cas.put("a", img(416))
+        cas.pin("a")
         val before = cas.stats().bytes
         cas.put("a", img(816))
         assertEquals(before + 400, cas.stats().bytes)
@@ -83,17 +90,21 @@ class CasStoreTest {
 
     @Test fun `bajar cuota desaloja lru pero no pineados`() {
         val cas = imageCas(5000)
-        cas.put("a", img(816)); cas.put("b", img(816)); cas.put("c", img(816))
+        cas.put("a", img(816))
+        cas.put("b", img(816))
+        cas.put("c", img(816))
         cas.pin("a")
         cas.setQuota(900)
         assertNotNull(cas.peek("a"))
-        assertNull(cas.peek("b")); assertNull(cas.peek("c"))
+        assertNull(cas.peek("b"))
+        assertNull(cas.peek("c"))
         assertTrue(cas.stats().bytes <= 900)
     }
 
     @Test fun `cuota por debajo de lo pineado no rompe pins`() {
         val cas = imageCas(5000)
-        cas.put("a", img(816)); cas.pin("a")
+        cas.put("a", img(816))
+        cas.pin("a")
         cas.setQuota(100) // imposible sin desalojar el pin: se conserva
         assertNotNull(cas.peek("a"))
         assertEquals(816, cas.stats().pinnedBytes)
@@ -103,11 +114,15 @@ class CasStoreTest {
 
     @Test fun `clearUnpinned conserva pineados y stats cuentan`() {
         val cas = imageCas(5000)
-        cas.put("a", img(416)); cas.put("b", img(416)); cas.pin("b")
+        cas.put("a", img(416))
+        cas.put("b", img(416))
+        cas.pin("b")
         assertEquals(1, cas.clearUnpinned())
-        assertNull(cas.get("a")); assertNotNull(cas.get("b"))
+        assertNull(cas.get("a"))
+        assertNotNull(cas.get("b"))
         val s = cas.stats()
-        assertEquals(1, s.hits); assertEquals(1, s.misses)
+        assertEquals(1, s.hits)
+        assertEquals(1, s.misses)
         assertEquals(1, s.pinnedEntries)
     }
 
@@ -122,7 +137,12 @@ class DiskCasTest {
     @TempDir lateinit var tmp: File
 
     private fun key(n: Int): String = "%064x".format(n)
-    private fun img(color: Int, w: Int = 8, h: Int = 8) = ImageBuffer.solid(w, h, color)
+
+    private fun img(
+        color: Int,
+        w: Int = 8,
+        h: Int = 8,
+    ) = ImageBuffer.solid(w, h, color)
 
     @Test fun `roundtrip disco y persistencia entre instancias`() {
         val dir = File(tmp, "cas")
@@ -154,7 +174,8 @@ class DiskCasTest {
         val cas = DiskCas(dir, 1_000_000)
         cas.put(key(1), img(123))
         val f = File(dir, "${key(1)}.img")
-        val data = f.readBytes(); data[20] = (data[20] + 1).toByte()
+        val data = f.readBytes()
+        data[20] = (data[20] + 1).toByte()
         f.writeBytes(data)
         assertNull(cas.get(key(1)))
         assertEquals(1, cas.stats().corrupt)
@@ -182,7 +203,9 @@ class DiskCasTest {
         val dir = File(tmp, "cas")
         val entryBytes = DiskCas.encode(img(1)).size.toLong()
         val cas = DiskCas(dir, entryBytes * 2 + 10)
-        cas.put(key(1), img(1)); cas.pin(key(1)); cas.pin(key(1))
+        cas.put(key(1), img(1))
+        cas.pin(key(1))
+        cas.pin(key(1))
         val reopened = DiskCas(dir, entryBytes * 2 + 10)
         assertEquals(2, reopened.pinCount(key(1)))
         reopened.put(key(2), img(2))
@@ -190,7 +213,8 @@ class DiskCasTest {
         assertTrue(reopened.contains(key(1)))
         assertFalse(reopened.contains(key(2)))
         assertFalse(reopened.remove(key(1)))
-        reopened.unpin(key(1)); reopened.unpin(key(1))
+        reopened.unpin(key(1))
+        reopened.unpin(key(1))
         assertTrue(reopened.remove(key(1)))
     }
 
@@ -206,7 +230,8 @@ class DiskCasTest {
         assertEquals(img(42, 4, 3), DiskCas.decode(data))
         assertNull(DiskCas.decode(data.copyOf(data.size - 5))) // truncado
         assertNull(DiskCas.decode(ByteArray(10))) // basura corta
-        val badMagic = data.copyOf(); badMagic[0] = 0
+        val badMagic = data.copyOf()
+        badMagic[0] = 0
         assertNull(DiskCas.decode(badMagic))
     }
 }

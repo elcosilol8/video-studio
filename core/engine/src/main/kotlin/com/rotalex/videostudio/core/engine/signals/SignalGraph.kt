@@ -4,8 +4,10 @@ package com.rotalex.videostudio.core.engine.signals
 sealed interface SignalNode {
     /** Stable node id. */
     val id: String
+
     /** Declared output unit. */
     val unit: SignalUnit
+
     /** Ids this node reads. */
     val inputs: List<String>
 }
@@ -28,7 +30,11 @@ data class DerivedNode(
 ) : SignalNode
 
 /** A graph problem found by validation. */
-data class GraphIssue(val nodeId: String?, val code: String, val message: String)
+data class GraphIssue(
+    val nodeId: String?,
+    val code: String,
+    val message: String,
+)
 
 /**
  * Directed acyclic graph of typed signals with memoised evaluation.
@@ -39,7 +45,9 @@ data class GraphIssue(val nodeId: String?, val code: String, val message: String
  * is immutable; editing produces a new graph, which keeps cache keys
  * (graph fingerprint + time) sound.
  */
-class SignalGraph(nodes: List<SignalNode>) {
+class SignalGraph(
+    nodes: List<SignalNode>,
+) {
     /** Nodes by id. */
     val nodesById: Map<String, SignalNode>
 
@@ -59,11 +67,15 @@ class SignalGraph(nodes: List<SignalNode>) {
     private fun topologicalOrder(byId: Map<String, SignalNode>): List<String> {
         val order = mutableListOf<String>()
         val state = mutableMapOf<String, Int>() // 0 unvisited, 1 in-stack, 2 done
-        fun visit(id: String, path: List<String>) {
+
+        fun visit(
+            id: String,
+            path: List<String>,
+        ) {
             when (state[id] ?: 0) {
                 2 -> return
                 1 -> throw IllegalArgumentException(
-                    "signal graph cycle: ${(path + id).joinToString(" -> ")}"
+                    "signal graph cycle: ${(path + id).joinToString(" -> ")}",
                 )
             }
             val node = byId[id] ?: throw IllegalArgumentException("unknown signal node: $id")
@@ -80,25 +92,30 @@ class SignalGraph(nodes: List<SignalNode>) {
     fun evaluate(timeSec: Double): Map<String, Quantity> {
         val values = mutableMapOf<String, Quantity>()
         for (id in evaluationOrder) {
-            values[id] = when (val node = nodesById.getValue(id)) {
-                is SourceNode -> node.signal.sample(timeSec)
-                is DerivedNode -> node.compute(timeSec, values)
-            }
+            values[id] =
+                when (val node = nodesById.getValue(id)) {
+                    is SourceNode -> node.signal.sample(timeSec)
+                    is DerivedNode -> node.compute(timeSec, values)
+                }
         }
         return values
     }
 
     /** Evaluates only [nodeId] and its transitive inputs at [timeSec]. */
-    fun evaluateNode(nodeId: String, timeSec: Double): Quantity {
+    fun evaluateNode(
+        nodeId: String,
+        timeSec: Double,
+    ): Quantity {
         require(nodeId in nodesById) { "unknown node: $nodeId" }
         val needed = transitiveInputs(nodeId) + nodeId
         val values = mutableMapOf<String, Quantity>()
         for (id in evaluationOrder) {
             if (id !in needed) continue
-            values[id] = when (val node = nodesById.getValue(id)) {
-                is SourceNode -> node.signal.sample(timeSec)
-                is DerivedNode -> node.compute(timeSec, values)
-            }
+            values[id] =
+                when (val node = nodesById.getValue(id)) {
+                    is SourceNode -> node.signal.sample(timeSec)
+                    is DerivedNode -> node.compute(timeSec, values)
+                }
         }
         return values.getValue(nodeId)
     }
@@ -118,11 +135,14 @@ class SignalGraph(nodes: List<SignalNode>) {
     }
 
     /** Nodes that directly or transitively depend on [nodeId]. */
-    fun dependentsOf(nodeId: String): Set<String> =
-        nodesById.keys.filter { it != nodeId && nodeId in transitiveInputs(it) }.toSet()
+    fun dependentsOf(nodeId: String): Set<String> = nodesById.keys.filter { it != nodeId && nodeId in transitiveInputs(it) }.toSet()
 
     /** Leaf (source) node ids. */
-    fun sources(): List<String> = nodesById.values.filterIsInstance<SourceNode>().map { it.id }.sorted()
+    fun sources(): List<String> =
+        nodesById.values
+            .filterIsInstance<SourceNode>()
+            .map { it.id }
+            .sorted()
 
     /** Sink nodes: nothing depends on them. */
     fun sinks(): List<String> {
@@ -133,10 +153,12 @@ class SignalGraph(nodes: List<SignalNode>) {
     /** Longest dependency chain length (graph depth). */
     fun depth(): Int {
         val memo = mutableMapOf<String, Int>()
-        fun depthOf(id: String): Int = memo.getOrPut(id) {
-            val inputs = nodesById.getValue(id).inputs
-            if (inputs.isEmpty()) 0 else 1 + inputs.maxOf { depthOf(it) }
-        }
+
+        fun depthOf(id: String): Int =
+            memo.getOrPut(id) {
+                val inputs = nodesById.getValue(id).inputs
+                if (inputs.isEmpty()) 0 else 1 + inputs.maxOf { depthOf(it) }
+            }
         return nodesById.keys.maxOfOrNull { depthOf(it) } ?: 0
     }
 
@@ -159,19 +181,23 @@ class SignalGraph(nodes: List<SignalNode>) {
             }
         }
         for (time in probeTimes) {
-            val values = runCatching { evaluate(time) }.getOrElse { error ->
-                issues += GraphIssue(null, "evaluation-failed", "at t=$time: ${error.message}")
-                return issues
-            }
+            val values =
+                runCatching { evaluate(time) }.getOrElse { error ->
+                    issues += GraphIssue(null, "evaluation-failed", "at t=$time: ${error.message}")
+                    return issues
+                }
             for ((id, quantity) in values) {
                 val declared = nodesById.getValue(id).unit
-                if (quantity.unit != declared && quantity.unit != SignalUnit.UNITLESS &&
+                if (quantity.unit != declared &&
+                    quantity.unit != SignalUnit.UNITLESS &&
                     declared != SignalUnit.UNITLESS
                 ) {
-                    issues += GraphIssue(
-                        id, "unit-mismatch",
-                        "declared $declared but sampled ${quantity.unit} at t=$time",
-                    )
+                    issues +=
+                        GraphIssue(
+                            id,
+                            "unit-mismatch",
+                            "declared $declared but sampled ${quantity.unit} at t=$time",
+                        )
                 }
                 if (quantity.value.isNaN() || quantity.value.isInfinite()) {
                     issues += GraphIssue(id, "non-finite", "value ${quantity.value} at t=$time")
@@ -182,8 +208,7 @@ class SignalGraph(nodes: List<SignalNode>) {
     }
 
     /** Returns a new graph with [node] added or replacing the same id. */
-    fun withNode(node: SignalNode): SignalGraph =
-        SignalGraph(nodesById.values.filterNot { it.id == node.id } + node)
+    fun withNode(node: SignalNode): SignalGraph = SignalGraph(nodesById.values.filterNot { it.id == node.id } + node)
 
     /** Returns a new graph without [nodeId]; fails if dependents remain. */
     fun withoutNode(nodeId: String): SignalGraph {
@@ -195,6 +220,7 @@ class SignalGraph(nodes: List<SignalNode>) {
     /** Deterministic fingerprint of graph structure (not signal values). */
     fun structureFingerprint(): Long {
         var hash = -3750763034362895579L
+
         fun mix(text: String) {
             for (ch in text) {
                 hash = hash xor ch.code.toLong()
@@ -216,28 +242,51 @@ class SignalGraph(nodes: List<SignalNode>) {
 
 /** Fluent builder for common derived nodes. */
 object SignalGraphBuilder {
-
     /** Node computing a + b (unit-checked). */
-    fun add(id: String, a: String, b: String, unit: SignalUnit): DerivedNode =
-        DerivedNode(id, unit, listOf(a, b)) { _, values -> values.getValue(a) + values.getValue(b) }
+    fun add(
+        id: String,
+        a: String,
+        b: String,
+        unit: SignalUnit,
+    ): DerivedNode = DerivedNode(id, unit, listOf(a, b)) { _, values -> values.getValue(a) + values.getValue(b) }
 
     /** Node computing a - b. */
-    fun subtract(id: String, a: String, b: String, unit: SignalUnit): DerivedNode =
-        DerivedNode(id, unit, listOf(a, b)) { _, values -> values.getValue(a) - values.getValue(b) }
+    fun subtract(
+        id: String,
+        a: String,
+        b: String,
+        unit: SignalUnit,
+    ): DerivedNode = DerivedNode(id, unit, listOf(a, b)) { _, values -> values.getValue(a) - values.getValue(b) }
 
     /** Node computing input * factor. */
-    fun scale(id: String, input: String, factor: Double, unit: SignalUnit): DerivedNode =
-        DerivedNode(id, unit, listOf(input)) { _, values -> values.getValue(input) * factor }
+    fun scale(
+        id: String,
+        input: String,
+        factor: Double,
+        unit: SignalUnit,
+    ): DerivedNode = DerivedNode(id, unit, listOf(input)) { _, values -> values.getValue(input) * factor }
 
     /** Node clamping input to [minValue, maxValue]. */
-    fun clamp(id: String, input: String, minValue: Double, maxValue: Double, unit: SignalUnit): DerivedNode =
+    fun clamp(
+        id: String,
+        input: String,
+        minValue: Double,
+        maxValue: Double,
+        unit: SignalUnit,
+    ): DerivedNode =
         DerivedNode(id, unit, listOf(input)) { _, values ->
             val q = values.getValue(input)
             Quantity(q.value.coerceIn(minValue, maxValue), q.unit)
         }
 
     /** Node mixing a and b by a unitless amount node. */
-    fun mix(id: String, a: String, b: String, amount: String, unit: SignalUnit): DerivedNode =
+    fun mix(
+        id: String,
+        a: String,
+        b: String,
+        amount: String,
+        unit: SignalUnit,
+    ): DerivedNode =
         DerivedNode(id, unit, listOf(a, b, amount)) { _, values ->
             val qa = values.getValue(a)
             val qb = values.getValue(b)
@@ -246,11 +295,13 @@ object SignalGraphBuilder {
         }
 
     /** Node exposing the current time in seconds. */
-    fun time(id: String = "time"): SourceNode =
-        SourceNode(id, SignalUnit.SECONDS, Signal { t -> Quantity(t, SignalUnit.SECONDS) })
+    fun time(id: String = "time"): SourceNode = SourceNode(id, SignalUnit.SECONDS, Signal { t -> Quantity(t, SignalUnit.SECONDS) })
 
     /** Node exposing the current frame number at [fps]. */
-    fun frame(id: String = "frame", fps: Double): SourceNode {
+    fun frame(
+        id: String = "frame",
+        fps: Double,
+    ): SourceNode {
         require(fps > 0) { "fps must be positive" }
         return SourceNode(id, SignalUnit.FRAMES, Signal { t -> Quantity(t * fps, SignalUnit.FRAMES) })
     }

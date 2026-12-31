@@ -144,7 +144,7 @@ jobs:
           echo "ed1ddfec55f7531a1c52c5e2a5155f2e26b8aeb38597949d95557f42b6561db2  $ZIP" | sha256sum -c -
           rm -rf /tmp/fast-compose-extract && mkdir -p /tmp/fast-compose-extract
           unzip -q "$ZIP" -d /tmp/fast-compose-extract
-          BIN_DIR="$(find /tmp/fast-compose-extract -type d -name bin | head -n 1)"
+          BIN_DIR="$(dirname "$(find /tmp/fast-compose-extract -type f -path "*/bin/fast-compose" | head -n 1)")"
           test -n "$BIN_DIR"
           APP_DIR="$(dirname "$BIN_DIR")"
           mkdir -p tools/fast-compose

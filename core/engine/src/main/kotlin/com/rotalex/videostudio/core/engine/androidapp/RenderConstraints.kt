@@ -8,15 +8,28 @@ package com.rotalex.videostudio.core.engine.androidapp
  * service enforces that part using this policy.
  */
 public enum class ThermalState {
-    NONE, LIGHT, MODERATE, SEVERE, CRITICAL, EMERGENCY, SHUTDOWN;
+    NONE,
+    LIGHT,
+    MODERATE,
+    SEVERE,
+    CRITICAL,
+    EMERGENCY,
+    SHUTDOWN,
+    ;
 
     /** Android PowerManager thermal status mapping (API 29+). */
     public companion object {
-        public fun fromAndroidStatus(status: Int): ThermalState = when (status) {
-            0 -> NONE; 1 -> LIGHT; 2 -> MODERATE; 3 -> SEVERE
-            4 -> CRITICAL; 5 -> EMERGENCY; 6 -> SHUTDOWN
-            else -> MODERATE
-        }
+        public fun fromAndroidStatus(status: Int): ThermalState =
+            when (status) {
+                0 -> NONE
+                1 -> LIGHT
+                2 -> MODERATE
+                3 -> SEVERE
+                4 -> CRITICAL
+                5 -> EMERGENCY
+                6 -> SHUTDOWN
+                else -> MODERATE
+            }
     }
 
     public val allowsHeavyWork: Boolean get() = this <= MODERATE
@@ -32,7 +45,10 @@ public data class DeviceConditions(
     public val deviceIdle: Boolean = false,
     public val connectivity: ConnectivityState = ConnectivityState.Unknown,
 ) {
-    init { require(batteryPercent in 0..100) { "battery percent out of range" } }
+    init {
+        require(batteryPercent in 0..100) { "battery percent out of range" }
+    }
+
     public val batteryLow: Boolean get() = batteryPercent < 20 && !charging
     public val batteryCritical: Boolean get() = batteryPercent < 10 && !charging
 }
@@ -58,10 +74,11 @@ public data class ConstraintDecision(
     public val reasons: List<String> = emptyList(),
 ) {
     public val firstReason: String? get() = reasons.firstOrNull()
+
     public companion object {
         public val ALLOWED: ConstraintDecision = ConstraintDecision(true)
-        public fun denied(vararg reasons: String): ConstraintDecision =
-            ConstraintDecision(false, reasons.toList())
+
+        public fun denied(vararg reasons: String): ConstraintDecision = ConstraintDecision(false, reasons.toList())
     }
 }
 
@@ -86,7 +103,8 @@ public class RenderConstraints(
         if (policy.pauseOnThermalSevere && conditions.thermal.requiresPause) {
             reasons += "thermal_${conditions.thermal.name.lowercase()}"
         }
-        if (conditions.powerSaveMode && !conditions.charging &&
+        if (conditions.powerSaveMode &&
+            !conditions.charging &&
             job.priority.weight < RenderPriority.HIGH.weight
         ) {
             reasons += "power_save_mode"
@@ -95,17 +113,26 @@ public class RenderConstraints(
         if (conditions.freeStorageBytes < needed) {
             reasons += "insufficient_storage"
         }
-        return if (reasons.isEmpty()) ConstraintDecision.ALLOWED
-        else ConstraintDecision(false, reasons)
+        return if (reasons.isEmpty()) {
+            ConstraintDecision.ALLOWED
+        } else {
+            ConstraintDecision(false, reasons)
+        }
     }
 
     public fun allowCloudSubmit(job: RenderJob): ConstraintDecision {
-        val prefs = networkPrefs.copy(
-            uploadOnMetered = networkPrefs.uploadOnMetered || policy.allowOnMeteredUpload,
-        )
-        return when (val decision = networkDecision(
-            conditions.connectivity, prefs, NetworkWorkKind.ASSET_UPLOAD,
-        )) {
+        val prefs =
+            networkPrefs.copy(
+                uploadOnMetered = networkPrefs.uploadOnMetered || policy.allowOnMeteredUpload,
+            )
+        return when (
+            val decision =
+                networkDecision(
+                    conditions.connectivity,
+                    prefs,
+                    NetworkWorkKind.ASSET_UPLOAD,
+                )
+        ) {
             NetworkDecision.Allowed -> ConstraintDecision.ALLOWED
             is NetworkDecision.Deferred -> ConstraintDecision.denied(decision.reason)
             is NetworkDecision.Blocked -> ConstraintDecision.denied(decision.reason)
@@ -124,8 +151,11 @@ public class RenderConstraints(
         if (conditions.freeStorageBytes < policy.storageHeadroomBytes / 2) {
             reasons += "storage_critical"
         }
-        return if (reasons.isEmpty()) ConstraintDecision.ALLOWED
-        else ConstraintDecision(false, reasons)
+        return if (reasons.isEmpty()) {
+            ConstraintDecision.ALLOWED
+        } else {
+            ConstraintDecision(false, reasons)
+        }
     }
 }
 
@@ -152,32 +182,40 @@ public data class WorkRequestSpec(
         require(uniqueName.isNotBlank()) { "unique name required" }
         require(initialDelayMs >= 0) { "negative delay" }
         // WorkManager input Data is capped at 10 KB serialised.
-        val inputBytes = input.entries.sumOf {
-            it.key.encodeToByteArray().size + it.value.encodeToByteArray().size
-        }
+        val inputBytes =
+            input.entries.sumOf {
+                it.key.encodeToByteArray().size + it.value.encodeToByteArray().size
+            }
         require(inputBytes <= 9_500) { "work input exceeds WorkManager Data limit" }
     }
 }
 
 public enum class WorkerKind { RENDER, SYNC_PUSH, SYNC_PULL, ASSET_UPLOAD, ASSET_DOWNLOAD, CLEANUP, TOKEN_REFRESH }
+
 public enum class NetworkRequirement { NOT_REQUIRED, CONNECTED, UNMETERED, NOT_ROAMING }
+
 public enum class UniqueWorkPolicy { KEEP, REPLACE, APPEND, APPEND_OR_REPLACE }
 
-public fun renderWorkSpec(job: RenderJob, policy: RenderPolicy): WorkRequestSpec =
+public fun renderWorkSpec(
+    job: RenderJob,
+    policy: RenderPolicy,
+): WorkRequestSpec =
     WorkRequestSpec(
         uniqueName = "render-${job.id.value}",
         workerKind = WorkerKind.RENDER,
-        input = mapOf(
-            "jobId" to job.id.value,
-            "projectId" to job.projectId.value,
-            "videoId" to job.videoId.value,
-            "checkpointFrame" to job.checkpointFrame.toString(),
-        ),
-        requiresNetwork = if (job.target == RenderTarget.CLOUD) {
-            NetworkRequirement.CONNECTED
-        } else {
-            NetworkRequirement.NOT_REQUIRED
-        },
+        input =
+            mapOf(
+                "jobId" to job.id.value,
+                "projectId" to job.projectId.value,
+                "videoId" to job.videoId.value,
+                "checkpointFrame" to job.checkpointFrame.toString(),
+            ),
+        requiresNetwork =
+            if (job.target == RenderTarget.CLOUD) {
+                NetworkRequirement.CONNECTED
+            } else {
+                NetworkRequirement.NOT_REQUIRED
+            },
         requiresCharging = policy.requireCharging,
         requiresBatteryNotLow = !policy.requireCharging,
         requiresStorageNotLow = true,
@@ -187,28 +225,33 @@ public fun renderWorkSpec(job: RenderJob, policy: RenderPolicy): WorkRequestSpec
         tags = setOf("render", "account:${job.accountId.value}"),
     )
 
-public fun syncWorkSpec(accountId: AccountId, prefs: NetworkPreferences): WorkRequestSpec =
+public fun syncWorkSpec(
+    accountId: AccountId,
+    prefs: NetworkPreferences,
+): WorkRequestSpec =
     WorkRequestSpec(
         uniqueName = "sync-${accountId.value}",
         workerKind = WorkerKind.SYNC_PUSH,
         input = mapOf("accountId" to accountId.value),
-        requiresNetwork = if (prefs.syncOnMetered) {
-            NetworkRequirement.CONNECTED
-        } else {
-            NetworkRequirement.UNMETERED
-        },
+        requiresNetwork =
+            if (prefs.syncOnMetered) {
+                NetworkRequirement.CONNECTED
+            } else {
+                NetworkRequirement.UNMETERED
+            },
         backoff = BackoffPolicy.SYNC,
         tags = setOf("sync"),
     )
 
-public fun periodicCleanupSpec(): WorkRequestSpec = WorkRequestSpec(
-    uniqueName = "periodic-cleanup",
-    workerKind = WorkerKind.CLEANUP,
-    input = emptyMap(),
-    requiresDeviceIdle = true,
-    requiresBatteryNotLow = true,
-    tags = setOf("cleanup"),
-)
+public fun periodicCleanupSpec(): WorkRequestSpec =
+    WorkRequestSpec(
+        uniqueName = "periodic-cleanup",
+        workerKind = WorkerKind.CLEANUP,
+        input = emptyMap(),
+        requiresDeviceIdle = true,
+        requiresBatteryNotLow = true,
+        tags = setOf("cleanup"),
+    )
 
 /**
  * Foreground-service decision: local renders longer than a few seconds run
@@ -221,16 +264,20 @@ public fun executionModeFor(
     job: RenderJob,
     estimatedDurationMs: Long,
     appInForeground: Boolean,
-): ExecutionMode = when {
-    job.target == RenderTarget.CLOUD -> ExecutionMode.WORK_MANAGER
-    estimatedDurationMs < 10_000 && appInForeground -> ExecutionMode.IN_PROCESS
-    job.priority.weight >= RenderPriority.NORMAL.weight ->
-        ExecutionMode.FOREGROUND_SERVICE
-    else -> ExecutionMode.WORK_MANAGER
-}
+): ExecutionMode =
+    when {
+        job.target == RenderTarget.CLOUD -> ExecutionMode.WORK_MANAGER
+        estimatedDurationMs < 10_000 && appInForeground -> ExecutionMode.IN_PROCESS
+        job.priority.weight >= RenderPriority.NORMAL.weight ->
+            ExecutionMode.FOREGROUND_SERVICE
+        else -> ExecutionMode.WORK_MANAGER
+    }
 
 /** Battery cost estimate for a local render, for the "render on battery?" UI. */
-public fun estimatedBatteryPercent(job: RenderJob, device: DeviceProfile): Double {
+public fun estimatedBatteryPercent(
+    job: RenderJob,
+    device: DeviceProfile,
+): Double {
     // Crude but monotonic model: cost units scaled by device efficiency.
     val milliAmpHours = job.spec.costUnits * device.mahPerCostUnit
     return (milliAmpHours / device.batteryCapacityMah * 100).coerceIn(0.0, 100.0)
@@ -248,8 +295,11 @@ public data class DeviceProfile(
         val reasons = ArrayList<String>()
         if (spec.codec !in supportedCodecs) reasons += "codec_unsupported"
         if (spec.heightPx > maxEncodeHeightPx) reasons += "resolution_unsupported"
-        return if (reasons.isEmpty()) ConstraintDecision.ALLOWED
-        else ConstraintDecision(false, reasons)
+        return if (reasons.isEmpty()) {
+            ConstraintDecision.ALLOWED
+        } else {
+            ConstraintDecision(false, reasons)
+        }
     }
 
     /** Suggests cloud when local is impossible or would drain the battery. */

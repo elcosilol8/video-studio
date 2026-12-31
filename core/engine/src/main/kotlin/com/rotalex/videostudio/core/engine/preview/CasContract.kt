@@ -6,7 +6,9 @@ package com.rotalex.videostudio.core.engine.preview
  * of the CAS layer under the preview cache: exact stills survive process
  * restarts and are shared between compositions that render identically.
  */
-public data class ContentAddress(val hex: String) {
+public data class ContentAddress(
+    val hex: String,
+) {
     init {
         require(hex.length == 32 && hex.all { it in '0'..'9' || it in 'a'..'f' }) {
             "content address must be 32 lowercase hex chars"
@@ -29,8 +31,9 @@ public data class ContentAddress(val hex: String) {
 
         /** Address of a frame's pixels plus its geometry/quality header. */
         public fun ofFrame(frame: PreviewFrame): ContentAddress {
-            val header = "${frame.size.width}x${frame.size.height}:${frame.quality.name}:"
-                .encodeToByteArray()
+            val header =
+                "${frame.size.width}x${frame.size.height}:${frame.quality.name}:"
+                    .encodeToByteArray()
             val all = ByteArray(header.size + frame.pixels.size)
             header.copyInto(all)
             frame.pixels.copyInto(all, header.size)
@@ -45,7 +48,11 @@ public data class ContentAddress(val hex: String) {
                 null
             }
 
-        private fun fnv(bytes: ByteArray, seed: Long, prime: Long): Long {
+        private fun fnv(
+            bytes: ByteArray,
+            seed: Long,
+            prime: Long,
+        ): Long {
             var h = seed
             for (byte in bytes) {
                 h = (h xor (byte.toLong() and 0xFFL)) * prime
@@ -88,10 +95,16 @@ public data class CasEntryMeta(
  */
 public interface CasStore {
     /** Stores [bytes], returning their address. Idempotent. */
-    public fun put(bytes: ByteArray, nowNanos: Long): ContentAddress
+    public fun put(
+        bytes: ByteArray,
+        nowNanos: Long,
+    ): ContentAddress
 
     /** Returns a copy of the blob at [address], or null when absent/corrupt. */
-    public fun get(address: ContentAddress, nowNanos: Long): ByteArray?
+    public fun get(
+        address: ContentAddress,
+        nowNanos: Long,
+    ): ByteArray?
 
     /** True when a blob exists at [address] (without reading it). */
     public fun contains(address: ContentAddress): Boolean
@@ -142,7 +155,10 @@ public class InMemoryCasStore : CasStore {
     public var duplicatePuts: Long = 0L
         private set
 
-    override fun put(bytes: ByteArray, nowNanos: Long): ContentAddress {
+    override fun put(
+        bytes: ByteArray,
+        nowNanos: Long,
+    ): ContentAddress {
         val address = ContentAddress.of(bytes)
         val existing = entries[address]
         if (existing != null) {
@@ -155,7 +171,10 @@ public class InMemoryCasStore : CasStore {
         return address
     }
 
-    override fun get(address: ContentAddress, nowNanos: Long): ByteArray? {
+    override fun get(
+        address: ContentAddress,
+        nowNanos: Long,
+    ): ByteArray? {
         val entry = entries[address] ?: return null
         if (ContentAddress.of(entry.bytes) != address) {
             corruptReads++
@@ -195,9 +214,10 @@ public class InMemoryCasStore : CasStore {
     override fun gc(maxBytes: Long): Long {
         require(maxBytes >= 0L) { "maxBytes must be >= 0" }
         if (total <= maxBytes) return 0L
-        val candidates = entries.entries
-            .filter { it.value.refs == 0 }
-            .sortedBy { it.value.lastAccessNanos }
+        val candidates =
+            entries.entries
+                .filter { it.value.refs == 0 }
+                .sortedBy { it.value.lastAccessNanos }
         var freed = 0L
         for ((address, entry) in candidates) {
             if (total <= maxBytes) break
@@ -229,7 +249,9 @@ public class InMemoryCasStore : CasStore {
  * rendered once can be reloaded after restart without re-rendering. Only
  * full-quality frames are indexed; proxies are cheap and ephemeral.
  */
-public class StillIndex(private val store: CasStore) {
+public class StillIndex(
+    private val store: CasStore,
+) {
     private val index = HashMap<FrameKey, ContentAddress>()
 
     /** Number of indexed stills. */
@@ -239,7 +261,10 @@ public class StillIndex(private val store: CasStore) {
      * Stores [frame] in the CAS and indexes it. Returns the address, or
      * null when [frame] is not an exact still (proxies are refused).
      */
-    public fun storeStill(frame: PreviewFrame, nowNanos: Long): ContentAddress? {
+    public fun storeStill(
+        frame: PreviewFrame,
+        nowNanos: Long,
+    ): ContentAddress? {
         if (!frame.isExactStill) return null
         val address = store.put(frame.pixels, nowNanos)
         val previous = index.put(frame.key, address)
@@ -255,12 +280,17 @@ public class StillIndex(private val store: CasStore) {
      * Loads the exact still for [key] at [fullSize], or null when not
      * indexed, evicted, or corrupt. The returned frame is always FULL.
      */
-    public fun loadStill(key: FrameKey, fullSize: FrameSize, nowNanos: Long): PreviewFrame? {
+    public fun loadStill(
+        key: FrameKey,
+        fullSize: FrameSize,
+        nowNanos: Long,
+    ): PreviewFrame? {
         val address = index[key] ?: return null
-        val bytes = store.get(address, nowNanos) ?: run {
-            index.remove(key)
-            return null
-        }
+        val bytes =
+            store.get(address, nowNanos) ?: run {
+                index.remove(key)
+                return null
+            }
         if (bytes.size.toLong() != fullSize.rgbaBytes) return null
         return PreviewFrame(key, PreviewQuality.FULL, fullSize, bytes, nowNanos, 0L)
     }
@@ -273,10 +303,14 @@ public class StillIndex(private val store: CasStore) {
     }
 
     /** Drops index entries for other revisions of [compositionId]. */
-    public fun invalidateRevision(compositionId: String, currentRevision: Long): Int {
-        val stale = index.keys.filter {
-            it.compositionId == compositionId && it.revision != currentRevision
-        }
+    public fun invalidateRevision(
+        compositionId: String,
+        currentRevision: Long,
+    ): Int {
+        val stale =
+            index.keys.filter {
+                it.compositionId == compositionId && it.revision != currentRevision
+            }
         for (key in stale) forget(key)
         return stale.size
     }

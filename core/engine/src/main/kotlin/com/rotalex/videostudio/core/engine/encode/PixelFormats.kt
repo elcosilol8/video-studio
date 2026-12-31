@@ -21,12 +21,18 @@ public data class PixelFormat(
         require(bitsPerPixel > 0) { "bitsPerPixel must be positive" }
         require(planes in 1..4) { "planes must be in 1..4" }
     }
+
     /** Bytes per pixel as a double (12 bpp = 1.5). */
     public val bytesPerPixel: Double get() = bitsPerPixel / 8.0
+
     /** True for 4:2:0 formats: width and height must be even. */
     public val requiresEvenDimensions: Boolean get() = chromaSubsampling == "4:2:0" || chromaSubsampling == "4:2:2"
+
     /** Tight frame size in bytes for [width]x[height], no stride padding. */
-    public fun frameBytes(width: Int, height: Int): Long {
+    public fun frameBytes(
+        width: Int,
+        height: Int,
+    ): Long {
         require(width > 0 && height > 0) { "dimensions must be positive" }
         if (requiresEvenDimensions) {
             require(width % 2 == 0 && height % 2 == 0) { "$ffmpegName requires even dimensions, got ${width}x$height" }
@@ -34,6 +40,7 @@ public data class PixelFormat(
         val bits = width.toLong() * height.toLong() * bitsPerPixel.toLong()
         return (bits + 7L) / 8L
     }
+
     /** Row stride in bytes for the primary plane under tight packing. */
     public fun rowBytes(width: Int): Long {
         require(width > 0) { "width must be positive" }
@@ -93,73 +100,83 @@ public object PixelFormats {
     public val MONOB: PixelFormat = PixelFormat("monob", 1, 1, "mono", false)
 
     /** Every catalogued format, declaration order. */
-    public val ALL: List<PixelFormat> = listOf(
-        YUV420P,
-        YUVJ420P,
-        YUV422P,
-        YUV444P,
-        YUV410P,
-        YUV411P,
-        GRAY,
-        GRAY16LE,
-        GRAY16BE,
-        YUV420P10LE,
-        YUV422P10LE,
-        YUV444P10LE,
-        YUV420P12LE,
-        YUV422P12LE,
-        YUV444P12LE,
-        NV12,
-        NV21,
-        NV16,
-        NV24,
-        P010LE,
-        P016LE,
-        RGB24,
-        BGR24,
-        RGBA,
-        BGRA,
-        ARGB,
-        ABGR,
-        RGB48LE,
-        RGBA64LE,
-        GBRP,
-        GBRP10LE,
-        GBRP12LE,
-        GBRAP,
-        YUV420P16LE,
-        YUV422P16LE,
-        YUV444P16LE,
-        YUVA420P,
-        YUVA422P,
-        YUVA444P,
-        RGB565LE,
-        BGR565LE,
-        RGB555LE,
-        YUYV422,
-        UYVY422,
-        YVYU422,
-        PAL8,
-        MONOW,
-        MONOB,
-    )
+    public val ALL: List<PixelFormat> =
+        listOf(
+            YUV420P,
+            YUVJ420P,
+            YUV422P,
+            YUV444P,
+            YUV410P,
+            YUV411P,
+            GRAY,
+            GRAY16LE,
+            GRAY16BE,
+            YUV420P10LE,
+            YUV422P10LE,
+            YUV444P10LE,
+            YUV420P12LE,
+            YUV422P12LE,
+            YUV444P12LE,
+            NV12,
+            NV21,
+            NV16,
+            NV24,
+            P010LE,
+            P016LE,
+            RGB24,
+            BGR24,
+            RGBA,
+            BGRA,
+            ARGB,
+            ABGR,
+            RGB48LE,
+            RGBA64LE,
+            GBRP,
+            GBRP10LE,
+            GBRP12LE,
+            GBRAP,
+            YUV420P16LE,
+            YUV422P16LE,
+            YUV444P16LE,
+            YUVA420P,
+            YUVA422P,
+            YUVA444P,
+            RGB565LE,
+            BGR565LE,
+            RGB555LE,
+            YUYV422,
+            UYVY422,
+            YVYU422,
+            PAL8,
+            MONOW,
+            MONOB,
+        )
     private val byName: Map<String, PixelFormat> = ALL.associateBy { it.ffmpegName }
+
     /** Format by ffmpeg name, or null when unknown. */
     public fun byName(name: String): PixelFormat? = byName[name.lowercase()]
+
     /** Format by ffmpeg name; throws with the known set size on unknown input. */
     public fun require(name: String): PixelFormat =
         byName(name) ?: throw IllegalArgumentException("unknown pixel format: $name (${ALL.size} catalogued)")
+
     /** Formats with alpha, for overlay/alpha-matte pipes. */
     public fun withAlpha(): List<PixelFormat> = ALL.filter { it.hasAlpha }
+
     /** Formats at or below [maxBitsPerPixel], cheapest first. */
     public fun atMostBitsPerPixel(maxBitsPerPixel: Int): List<PixelFormat> =
         ALL.filter { it.bitsPerPixel <= maxBitsPerPixel }.sortedBy { it.bitsPerPixel }
+
     /**
      * Cheapest format preserving the requested chroma and alpha. This is the
      * pipe-format choice rule: never pipe RGBA when the encoder wants
      * yuv420p and alpha is already composited.
      */
-    public fun cheapest(chromaSubsampling: String, needsAlpha: Boolean): PixelFormat? =
-        ALL.filter { it.chromaSubsampling == chromaSubsampling && it.hasAlpha == needsAlpha }
+    public fun cheapest(
+        chromaSubsampling: String,
+        needsAlpha: Boolean,
+    ): PixelFormat? =
+        ALL
+            .filter { it.chromaSubsampling == chromaSubsampling && it.hasAlpha == needsAlpha }
             .minByOrNull { it.bitsPerPixel }
 }

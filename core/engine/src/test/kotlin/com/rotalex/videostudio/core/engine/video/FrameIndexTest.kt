@@ -7,7 +7,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class FrameIndexTest {
-
     @Test
     fun `rational arithmetic and normalization`() {
         assertEquals(Rational(1, 2), Rational(2, 4).normalized())
@@ -159,10 +158,14 @@ class FrameIndexTest {
 
     @Test
     fun `vfr index from pts`() {
-        val pts = listOf(
-            Rational(0, 1), Rational(1, 30), Rational(3, 30),
-            Rational(4, 30), Rational(10, 30),
-        )
+        val pts =
+            listOf(
+                Rational(0, 1),
+                Rational(1, 30),
+                Rational(3, 30),
+                Rational(4, 30),
+                Rational(10, 30),
+            )
         val index = FrameIndex.fromPts(pts, FrameRate.FPS_30)
         assertFalse(index.isConstantFrameRate())
         assertEquals(2L, index.frameAtTime(Rational(3, 30))?.index)
@@ -171,12 +174,13 @@ class FrameIndexTest {
 
     @Test
     fun `validate flags missing keyframe`() {
-        val index = FrameIndex(
-            listOf(
-                FrameEntry(0, Rational.ZERO, Rational.ZERO, keyFrame = false),
-            ),
-            FrameRate.FPS_30,
-        )
+        val index =
+            FrameIndex(
+                listOf(
+                    FrameEntry(0, Rational.ZERO, Rational.ZERO, keyFrame = false),
+                ),
+                FrameRate.FPS_30,
+            )
         assertTrue(index.validate().any { it.contains("keyframe") })
     }
 

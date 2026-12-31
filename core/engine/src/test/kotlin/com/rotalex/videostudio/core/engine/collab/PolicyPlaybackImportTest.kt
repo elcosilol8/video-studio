@@ -4,10 +4,14 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class PolicyPlaybackImportTest {
-
     @Test fun `token bucket limits and refills`() {
-        val bucket = TokenBucket(capacity = 3, refillTokens = 1,
-            refillPeriodMicros = TimeUnits.MICROS_PER_MINUTE, startMicros = Fixtures.T0)
+        val bucket =
+            TokenBucket(
+                capacity = 3,
+                refillTokens = 1,
+                refillPeriodMicros = TimeUnits.MICROS_PER_MINUTE,
+                startMicros = Fixtures.T0,
+            )
         repeat(3) { assertTrue(bucket.tryAcquire(Fixtures.T0)) }
         assertFalse(bucket.tryAcquire(Fixtures.T0))
         assertTrue(bucket.waitMicros(Fixtures.T0) > 0)
@@ -26,43 +30,90 @@ class PolicyPlaybackImportTest {
     @Test fun `content policy checks`() {
         val okCheck = ContentPolicy.checkComment("please fix https://example.com/ref", emptyList())
         assertTrue(okCheck.allowed)
-        val badAttachment = Attachment(AttachmentId("a"), "evil.exe",
-            "application/x-msdownload", 100, "hash")
+        val badAttachment =
+            Attachment(
+                AttachmentId("a"),
+                "evil.exe",
+                "application/x-msdownload",
+                100,
+                "hash",
+            )
         assertFalse(ContentPolicy.checkComment("hi", listOf(badAttachment)).allowed)
-        val huge = Attachment(AttachmentId("b"), "big.png", "image/png",
-            ContentPolicy.MAX_ATTACHMENT_BYTES + 1, "hash")
+        val huge =
+            Attachment(
+                AttachmentId("b"),
+                "big.png",
+                "image/png",
+                ContentPolicy.MAX_ATTACHMENT_BYTES + 1,
+                "hash",
+            )
         assertFalse(ContentPolicy.checkComment("hi", listOf(huge)).allowed)
-        assertFalse(ContentPolicy.checkComment("THIS IS ALL CAPS AND IT IS VERY LONG INDEED YES",
-            emptyList()).allowed)
-        assertEquals(listOf("https://example.com/a"),
-            ContentPolicy.extractLinks("see https://example.com/a."))
+        assertFalse(
+            ContentPolicy
+                .checkComment(
+                    "THIS IS ALL CAPS AND IT IS VERY LONG INDEED YES",
+                    emptyList(),
+                ).allowed,
+        )
+        assertEquals(
+            listOf("https://example.com/a"),
+            ContentPolicy.extractLinks("see https://example.com/a."),
+        )
     }
 
     @Test fun `duplicate detection`() {
         val thread = Fixtures.thread(body = "Fix the audio please")
-        assertTrue(ContentPolicy.isDuplicate("fix the audio please!",
-            Fixtures.reviewer, thread, Fixtures.T0 + TimeUnits.minutes(1)))
-        assertFalse(ContentPolicy.isDuplicate("fix the audio please",
-            Fixtures.editor, thread, Fixtures.T0 + TimeUnits.minutes(1)))
-        assertFalse(ContentPolicy.isDuplicate("fix the audio please",
-            Fixtures.reviewer, thread, Fixtures.T0 + TimeUnits.hours(2)))
+        assertTrue(
+            ContentPolicy.isDuplicate(
+                "fix the audio please!",
+                Fixtures.reviewer,
+                thread,
+                Fixtures.T0 + TimeUnits.minutes(1),
+            ),
+        )
+        assertFalse(
+            ContentPolicy.isDuplicate(
+                "fix the audio please",
+                Fixtures.editor,
+                thread,
+                Fixtures.T0 + TimeUnits.minutes(1),
+            ),
+        )
+        assertFalse(
+            ContentPolicy.isDuplicate(
+                "fix the audio please",
+                Fixtures.reviewer,
+                thread,
+                Fixtures.T0 + TimeUnits.hours(2),
+            ),
+        )
         assertEquals(1000, ContentPolicy.similarityPermille("audio dip", "audio dip"))
         assertTrue(ContentPolicy.similarityPermille("audio dip", "color grade") < 300)
-        val candidates = ContentPolicy.duplicateCandidates(
-            "Fix the audio dip", Anchor.RangeAnchor(FrameRange(110, 150)),
-            listOf(Fixtures.thread(title = "Fix the audio dip")))
+        val candidates =
+            ContentPolicy.duplicateCandidates(
+                "Fix the audio dip",
+                Anchor.RangeAnchor(FrameRange(110, 150)),
+                listOf(Fixtures.thread(title = "Fix the audio dip")),
+            )
         assertEquals(1, candidates.size)
     }
 
     @Test fun `markers cluster and navigate`() {
-        val threads = listOf(
-            Fixtures.thread(id = "a", anchor = Anchor.FrameAnchor(100)),
-            Fixtures.thread(id = "b", anchor = Anchor.FrameAnchor(110),
-                kind = CommentKind.BLOCKER),
-            Fixtures.thread(id = "c", anchor = Anchor.FrameAnchor(500),
-                status = ThreadStatus.RESOLVED),
-            Fixtures.thread(id = "d", anchor = Anchor.GlobalAnchor)
-        )
+        val threads =
+            listOf(
+                Fixtures.thread(id = "a", anchor = Anchor.FrameAnchor(100)),
+                Fixtures.thread(
+                    id = "b",
+                    anchor = Anchor.FrameAnchor(110),
+                    kind = CommentKind.BLOCKER,
+                ),
+                Fixtures.thread(
+                    id = "c",
+                    anchor = Anchor.FrameAnchor(500),
+                    status = ThreadStatus.RESOLVED,
+                ),
+                Fixtures.thread(id = "d", anchor = Anchor.GlobalAnchor),
+            )
         val markers = MarkerBuilder.build(threads, clusterWindowFrames = 25)
         assertEquals(2, markers.size)
         assertTrue(markers.first().hasBlocker)
@@ -74,12 +125,16 @@ class PolicyPlaybackImportTest {
     }
 
     @Test fun `review playlist navigation`() {
-        val threads = listOf(
-            Fixtures.thread(id = "b", anchor = Anchor.FrameAnchor(300)),
-            Fixtures.thread(id = "a", anchor = Anchor.FrameAnchor(100)),
-            Fixtures.thread(id = "done", anchor = Anchor.FrameAnchor(200),
-                status = ThreadStatus.RESOLVED)
-        )
+        val threads =
+            listOf(
+                Fixtures.thread(id = "b", anchor = Anchor.FrameAnchor(300)),
+                Fixtures.thread(id = "a", anchor = Anchor.FrameAnchor(100)),
+                Fixtures.thread(
+                    id = "done",
+                    anchor = Anchor.FrameAnchor(200),
+                    status = ThreadStatus.RESOLVED,
+                ),
+            )
         val playlist = ReviewPlaylist(threads)
         assertEquals(2, playlist.size)
         assertEquals("a", playlist.next()!!.id.value)
@@ -92,10 +147,11 @@ class PolicyPlaybackImportTest {
     }
 
     @Test fun `chapters and padded ranges`() {
-        val threads = listOf(
-            Fixtures.thread(id = "a", anchor = Anchor.FrameAnchor(50)),
-            Fixtures.thread(id = "b", anchor = Anchor.FrameAnchor(150))
-        )
+        val threads =
+            listOf(
+                Fixtures.thread(id = "a", anchor = Anchor.FrameAnchor(50)),
+                Fixtures.thread(id = "b", anchor = Anchor.FrameAnchor(150)),
+            )
         val chapters = ChapterBuilder.equalChapters(200, 100, threads)
         assertEquals(2, chapters.size)
         assertEquals(1, chapters[0].threadCount)
@@ -105,17 +161,27 @@ class PolicyPlaybackImportTest {
     }
 
     @Test fun `version diff`() {
-        val before = VersionSnapshot("v1", "h1", listOf(
-            Fixtures.thread(id = "a", kind = CommentKind.BLOCKER),
-            Fixtures.thread(id = "b"),
-            Fixtures.thread(id = "c", status = ThreadStatus.RESOLVED)
-        ))
-        val after = VersionSnapshot("v2", "h2", listOf(
-            Fixtures.thread(id = "a", kind = CommentKind.BLOCKER, status = ThreadStatus.RESOLVED),
-            Fixtures.thread(id = "b"),
-            Fixtures.thread(id = "c", status = ThreadStatus.REOPENED),
-            Fixtures.thread(id = "d")
-        ))
+        val before =
+            VersionSnapshot(
+                "v1",
+                "h1",
+                listOf(
+                    Fixtures.thread(id = "a", kind = CommentKind.BLOCKER),
+                    Fixtures.thread(id = "b"),
+                    Fixtures.thread(id = "c", status = ThreadStatus.RESOLVED),
+                ),
+            )
+        val after =
+            VersionSnapshot(
+                "v2",
+                "h2",
+                listOf(
+                    Fixtures.thread(id = "a", kind = CommentKind.BLOCKER, status = ThreadStatus.RESOLVED),
+                    Fixtures.thread(id = "b"),
+                    Fixtures.thread(id = "c", status = ThreadStatus.REOPENED),
+                    Fixtures.thread(id = "d"),
+                ),
+            )
         val diff = VersionDiffer.diff(before, after)
         assertEquals(listOf(ThreadId("a")), diff.resolvedBetween)
         assertEquals(listOf(ThreadId("c")), diff.reopenedBetween)
@@ -149,19 +215,27 @@ class PolicyPlaybackImportTest {
     @Test fun `deadline planner and overload`() {
         val hours = WorkingHours()
         val monday9am = 4 * TimeUnits.MICROS_PER_DAY + TimeUnits.hours(9)
-        val reviewers = listOf(
-            ReviewerAvailability(Fixtures.reviewer, hours),
-            ReviewerAvailability(Fixtures.client, hours,
-                awayEpochDays = setOf(4L)) // away Monday
-        )
+        val reviewers =
+            listOf(
+                ReviewerAvailability(Fixtures.reviewer, hours),
+                ReviewerAvailability(
+                    Fixtures.client,
+                    hours,
+                    awayEpochDays = setOf(4L),
+                ), // away Monday
+            )
         val deadline = DeadlinePlanner.suggestDeadline(reviewers, monday9am, 60)
         // Client starts Tuesday 09:00, needs 1h -> Tuesday 10:00.
         assertEquals(5 * TimeUnits.MICROS_PER_DAY + TimeUnits.hours(10), deadline)
 
         val rounds = (1..4).map { Fixtures.round(id = "r$it") }
-        val overloaded = DeadlinePlanner.overloaded(rounds, listOf(
-            ReviewerAvailability(Fixtures.reviewer, hours, maxConcurrentRounds = 3)
-        ))
+        val overloaded =
+            DeadlinePlanner.overloaded(
+                rounds,
+                listOf(
+                    ReviewerAvailability(Fixtures.reviewer, hours, maxConcurrentRounds = 3),
+                ),
+            )
         assertEquals(listOf(Fixtures.reviewer), overloaded)
     }
 
@@ -175,14 +249,21 @@ class PolicyPlaybackImportTest {
     }
 
     @Test fun `csv import maps columns and statuses`() {
-        val csv = """
+        val csv =
+            """
             title,comment,author,timecode,status,assignee
             Audio dip,"Dip at intro, please fix",Jane Doe,00:00:04:00,open,editor
             Color,Too warm,jane@example.com,00:00:08:00,resolved,
             ,,ghost,,open,
-        """.trimIndent()
-        val report = ReviewImporter.importCsv(
-            csv, Fixtures.video, FrameRate.FPS_25, Fixtures.T0, SequentialIdGenerator())
+            """.trimIndent()
+        val report =
+            ReviewImporter.importCsv(
+                csv,
+                Fixtures.video,
+                FrameRate.FPS_25,
+                Fixtures.T0,
+                SequentialIdGenerator(),
+            )
         assertEquals(2, report.importedCount)
         assertEquals(1, report.skipped.size)
         val first = report.threads[0]
@@ -195,21 +276,39 @@ class PolicyPlaybackImportTest {
 
     @Test fun `webhook signing retry and dispatch`() {
         val secret = "0123456789abcdef-secret"
-        val payload = WebhookPayloads.forThread(
-            WebhookEventKind.THREAD_CREATED, Fixtures.thread(), Fixtures.T0)
+        val payload =
+            WebhookPayloads.forThread(
+                WebhookEventKind.THREAD_CREATED,
+                Fixtures.thread(),
+                Fixtures.T0,
+            )
         val signature = WebhookSigner.sign(secret, payload)
         assertTrue(WebhookSigner.verify(secret, payload, signature))
         assertFalse(WebhookSigner.verify(secret, payload + "x", signature))
         assertFalse(WebhookSigner.verify("wrong-secret-0123456", payload, signature))
 
         val dispatcher = WebhookDispatcher()
-        assertTrue(dispatcher.subscribe(WebhookSubscription(
-            "sub-1", Fixtures.video, "https://example.com/hook", secret)).isOk)
+        assertTrue(
+            dispatcher
+                .subscribe(
+                    WebhookSubscription(
+                        "sub-1",
+                        Fixtures.video,
+                        "https://example.com/hook",
+                        secret,
+                    ),
+                ).isOk,
+        )
         assertThrows(IllegalArgumentException::class.java) {
             WebhookSubscription("sub-2", null, "http://example.com/hook", secret)
         }
-        val planned = dispatcher.plan(
-            WebhookEventKind.THREAD_CREATED, Fixtures.video, payload, Fixtures.T0)
+        val planned =
+            dispatcher.plan(
+                WebhookEventKind.THREAD_CREATED,
+                Fixtures.video,
+                payload,
+                Fixtures.T0,
+            )
         assertEquals(1, planned.size)
         assertEquals(signature, planned.first().signatureHex)
         // Failure schedules a retry; success does not.

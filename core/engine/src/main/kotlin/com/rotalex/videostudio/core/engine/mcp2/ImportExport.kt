@@ -18,20 +18,22 @@ data class ExportBundle(
     val templates: List<JsonObject>,
     val checksum: String,
 ) {
-    fun payloadJson(): JsonObject = jObj(
-        "recipes" to JsonArray(recipes),
-        "presets" to JsonArray(presets),
-        "templates" to JsonArray(templates),
-    )
+    fun payloadJson(): JsonObject =
+        jObj(
+            "recipes" to JsonArray(recipes),
+            "presets" to JsonArray(presets),
+            "templates" to JsonArray(templates),
+        )
 
-    fun toJson(): JsonObject = jObj(
-        "format" to jStr(FORMAT),
-        "formatVersion" to jStr(formatVersion.toString()),
-        "exportedAtMs" to jNum(exportedAtMs),
-        "sourceAccountId" to jStr(sourceAccountId),
-        "payload" to payloadJson(),
-        "checksum" to jStr(checksum),
-    )
+    fun toJson(): JsonObject =
+        jObj(
+            "format" to jStr(FORMAT),
+            "formatVersion" to jStr(formatVersion.toString()),
+            "exportedAtMs" to jNum(exportedAtMs),
+            "sourceAccountId" to jStr(sourceAccountId),
+            "payload" to payloadJson(),
+            "checksum" to jStr(checksum),
+        )
 
     fun verifyChecksum(): Boolean = Sha256.fingerprint(payloadJson()) == checksum
 
@@ -44,8 +46,10 @@ data class ExportBundle(
 enum class ImportConflictMode {
     /** Abort the whole import if any name conflicts. */
     FAIL,
+
     /** Skip conflicting items, import the rest. */
     SKIP,
+
     /** Import conflicting items under a suffixed name. */
     RENAME,
 }
@@ -60,18 +64,18 @@ data class ImportReport(
     val totalImported: Int
         get() = importedRecipes.size + importedPresets.size + importedTemplates.size
 
-    fun toJson(): JsonObject = jObj(
-        "importedRecipes" to importedRecipes.toJsonArray(),
-        "importedPresets" to importedPresets.toJsonArray(),
-        "importedTemplates" to importedTemplates.toJsonArray(),
-        "skipped" to skipped.toJsonArray(),
-        "renamed" to JsonObject(renamed.mapValues { jStr(it.value) }),
-        "totalImported" to jNum(totalImported),
-    )
+    fun toJson(): JsonObject =
+        jObj(
+            "importedRecipes" to importedRecipes.toJsonArray(),
+            "importedPresets" to importedPresets.toJsonArray(),
+            "importedTemplates" to importedTemplates.toJsonArray(),
+            "skipped" to skipped.toJsonArray(),
+            "renamed" to JsonObject(renamed.mapValues { jStr(it.value) }),
+            "totalImported" to jNum(totalImported),
+        )
 }
 
 object BundleService {
-
     fun export(
         state: FactoryState,
         accountId: String,
@@ -80,43 +84,53 @@ object BundleService {
         includePresets: Boolean = true,
         includeTemplates: Boolean = true,
     ): ExportBundle {
-        val recipes = if (includeRecipes) {
-            state.list(Collection.RECIPES, accountId).map { record ->
-                jObj(
-                    "name" to (record.string("name") ?: "").toJson(),
-                    "definition" to (record.fields.obj("definition") ?: JsonObject.EMPTY),
-                )
+        val recipes =
+            if (includeRecipes) {
+                state.list(Collection.RECIPES, accountId).map { record ->
+                    jObj(
+                        "name" to (record.string("name") ?: "").toJson(),
+                        "definition" to (record.fields.obj("definition") ?: JsonObject.EMPTY),
+                    )
+                }
+            } else {
+                emptyList()
             }
-        } else emptyList()
-        val presets = if (includePresets) {
-            state.list(Collection.PRESETS, accountId).map { record ->
-                jObj(
-                    "name" to (record.string("name") ?: "").toJson(),
-                    "slug" to (record.string("slug") ?: "").toJson(),
-                    "family" to (record.string("family") ?: "background").toJson(),
-                    "background" to (record.string("background") ?: "#0A1128").toJson(),
-                    "accent" to (record.string("accent") ?: "#FFC300").toJson(),
-                )
+        val presets =
+            if (includePresets) {
+                state.list(Collection.PRESETS, accountId).map { record ->
+                    jObj(
+                        "name" to (record.string("name") ?: "").toJson(),
+                        "slug" to (record.string("slug") ?: "").toJson(),
+                        "family" to (record.string("family") ?: "background").toJson(),
+                        "background" to (record.string("background") ?: "#0A1128").toJson(),
+                        "accent" to (record.string("accent") ?: "#FFC300").toJson(),
+                    )
+                }
+            } else {
+                emptyList()
             }
-        } else emptyList()
-        val templates = if (includeTemplates) {
-            state.list(Collection.TEMPLATES, accountId).map { record ->
-                jObj(
-                    "name" to (record.string("name") ?: "").toJson(),
-                    "durationMs" to jNum(record.long("durationMs") ?: 45_000L),
-                    "sceneNames" to (record.fields.stringList("sceneNames") ?: emptyList()).toJsonArray(),
-                )
+        val templates =
+            if (includeTemplates) {
+                state.list(Collection.TEMPLATES, accountId).map { record ->
+                    jObj(
+                        "name" to (record.string("name") ?: "").toJson(),
+                        "durationMs" to jNum(record.long("durationMs") ?: 45_000L),
+                        "sceneNames" to (record.fields.stringList("sceneNames") ?: emptyList()).toJsonArray(),
+                    )
+                }
+            } else {
+                emptyList()
             }
-        } else emptyList()
-        val draft = ExportBundle(
-            formatVersion = ExportBundle.CURRENT_VERSION,
-            exportedAtMs = nowMs,
-            sourceAccountId = accountId,
-            recipes = recipes,
-            presets = presets,
-            templates = templates,
-            checksum = "",
-        )
+        val draft =
+            ExportBundle(
+                formatVersion = ExportBundle.CURRENT_VERSION,
+                exportedAtMs = nowMs,
+                sourceAccountId = accountId,
+                recipes = recipes,
+                presets = presets,
+                templates = templates,
+                checksum = "",
+            )
         return draft.copy(checksum = Sha256.fingerprint(draft.payloadJson()))
     }
 
@@ -126,8 +140,9 @@ object BundleService {
                 McpFailure.invalidParams("not a ${ExportBundle.FORMAT} bundle"),
             )
         }
-        val version = json.string("formatVersion")?.let { SemVer.parse(it) }
-            ?: return Outcome.err(McpFailure.invalidParams("bundle has no valid formatVersion"))
+        val version =
+            json.string("formatVersion")?.let { SemVer.parse(it) }
+                ?: return Outcome.err(McpFailure.invalidParams("bundle has no valid formatVersion"))
         if (version.major != ExportBundle.CURRENT_VERSION.major) {
             return Outcome.err(
                 McpFailure.unsupported(
@@ -136,23 +151,26 @@ object BundleService {
                 ),
             )
         }
-        val payload = json.obj("payload")
-            ?: return Outcome.err(McpFailure.invalidParams("bundle has no payload"))
-        fun objects(field: String): List<JsonObject> =
-            payload.arr(field)?.items?.filterIsInstance<JsonObject>() ?: emptyList()
-        val bundle = ExportBundle(
-            formatVersion = version,
-            exportedAtMs = json.long("exportedAtMs") ?: 0,
-            sourceAccountId = json.string("sourceAccountId") ?: "",
-            recipes = objects("recipes"),
-            presets = objects("presets"),
-            templates = objects("templates"),
-            checksum = json.string("checksum") ?: "",
-        )
+        val payload =
+            json.obj("payload")
+                ?: return Outcome.err(McpFailure.invalidParams("bundle has no payload"))
+
+        fun objects(field: String): List<JsonObject> = payload.arr(field)?.items?.filterIsInstance<JsonObject>() ?: emptyList()
+        val bundle =
+            ExportBundle(
+                formatVersion = version,
+                exportedAtMs = json.long("exportedAtMs") ?: 0,
+                sourceAccountId = json.string("sourceAccountId") ?: "",
+                recipes = objects("recipes"),
+                presets = objects("presets"),
+                templates = objects("templates"),
+                checksum = json.string("checksum") ?: "",
+            )
         if (!bundle.verifyChecksum()) {
             return Outcome.err(
                 McpFailure(
-                    ErrorKind.VALIDATION_FAILED, "bundle_checksum_mismatch",
+                    ErrorKind.VALIDATION_FAILED,
+                    "bundle_checksum_mismatch",
                     "bundle checksum does not match its payload; the file is corrupted or was edited",
                 ),
             )
@@ -176,7 +194,8 @@ object BundleService {
         if (!bundle.verifyChecksum()) {
             return Outcome.err(
                 McpFailure(
-                    ErrorKind.VALIDATION_FAILED, "bundle_checksum_mismatch",
+                    ErrorKind.VALIDATION_FAILED,
+                    "bundle_checksum_mismatch",
                     "bundle checksum does not match its payload",
                 ),
             )
@@ -186,12 +205,13 @@ object BundleService {
         for (recipeJson in bundle.recipes) {
             val name = recipeJson.string("name") ?: "recipe"
             val definition = recipeJson.obj("definition") ?: JsonObject.EMPTY
-            val recipe = when (val decoded = RecipeCodec.decode(definition, name)) {
-                is Outcome.Err -> return Outcome.err(
-                    McpFailure.invalidParams("recipe '$name' in bundle is invalid: ${decoded.failure.message}"),
-                )
-                is Outcome.Ok -> decoded.value
-            }
+            val recipe =
+                when (val decoded = RecipeCodec.decode(definition, name)) {
+                    is Outcome.Err -> return Outcome.err(
+                        McpFailure.invalidParams("recipe '$name' in bundle is invalid: ${decoded.failure.message}"),
+                    )
+                    is Outcome.Ok -> decoded.value
+                }
             val problems = RecipeValidator.validate(recipe, registry)
             if (problems.isNotEmpty()) {
                 return Outcome.err(
@@ -212,12 +232,21 @@ object BundleService {
             }
         }
 
-        val existingRecipeNames = state.list(Collection.RECIPES, accountId)
-            .mapNotNull { it.string("name") }.toMutableSet()
-        val existingPresetSlugs = state.list(Collection.PRESETS, accountId)
-            .mapNotNull { it.string("slug") }.toMutableSet()
-        val existingTemplateNames = state.list(Collection.TEMPLATES, accountId)
-            .mapNotNull { it.string("name") }.toMutableSet()
+        val existingRecipeNames =
+            state
+                .list(Collection.RECIPES, accountId)
+                .mapNotNull { it.string("name") }
+                .toMutableSet()
+        val existingPresetSlugs =
+            state
+                .list(Collection.PRESETS, accountId)
+                .mapNotNull { it.string("slug") }
+                .toMutableSet()
+        val existingTemplateNames =
+            state
+                .list(Collection.TEMPLATES, accountId)
+                .mapNotNull { it.string("name") }
+                .toMutableSet()
 
         val conflicts = ArrayList<String>()
         decodedRecipes.forEach { (name, _) ->
@@ -246,7 +275,10 @@ object BundleService {
         val skipped = ArrayList<String>()
         val renamed = LinkedHashMap<String, String>()
 
-        fun uniqueName(base: String, taken: Set<String>): String {
+        fun uniqueName(
+            base: String,
+            taken: Set<String>,
+        ): String {
             var candidate = "$base (imported)"
             var counter = 2
             while (candidate in taken) {
@@ -260,7 +292,10 @@ object BundleService {
             var finalName = name
             if (name in existingRecipeNames) {
                 when (mode) {
-                    ImportConflictMode.SKIP -> { skipped.add("recipe:$name"); continue }
+                    ImportConflictMode.SKIP -> {
+                        skipped.add("recipe:$name")
+                        continue
+                    }
                     ImportConflictMode.RENAME -> {
                         finalName = uniqueName(name, existingRecipeNames)
                         renamed[name] = finalName
@@ -268,16 +303,18 @@ object BundleService {
                     ImportConflictMode.FAIL -> Unit // handled above
                 }
             }
-            val record = state.insert(
-                Collection.RECIPES, accountId,
-                jObj(
-                    "name" to jStr(finalName),
-                    "definition" to RecipeCodec.encode(recipe.copy(name = finalName)),
-                    "stepCount" to jNum(recipe.steps.size),
-                    "importedFrom" to jStr(bundle.sourceAccountId),
-                ),
-                nowMs,
-            )
+            val record =
+                state.insert(
+                    Collection.RECIPES,
+                    accountId,
+                    jObj(
+                        "name" to jStr(finalName),
+                        "definition" to RecipeCodec.encode(recipe.copy(name = finalName)),
+                        "stepCount" to jNum(recipe.steps.size),
+                        "importedFrom" to jStr(bundle.sourceAccountId),
+                    ),
+                    nowMs,
+                )
             existingRecipeNames.add(finalName)
             importedRecipes.add(record.id)
         }
@@ -286,7 +323,10 @@ object BundleService {
             var finalSlug = slug
             if (slug in existingPresetSlugs) {
                 when (mode) {
-                    ImportConflictMode.SKIP -> { skipped.add("preset:$slug"); continue }
+                    ImportConflictMode.SKIP -> {
+                        skipped.add("preset:$slug")
+                        continue
+                    }
                     ImportConflictMode.RENAME -> {
                         var counter = 2
                         finalSlug = "$slug-imported"
@@ -299,18 +339,20 @@ object BundleService {
                     ImportConflictMode.FAIL -> Unit
                 }
             }
-            val record = state.insert(
-                Collection.PRESETS, accountId,
-                jObj(
-                    "name" to jStr(preset.string("name")!!),
-                    "slug" to jStr(finalSlug),
-                    "family" to jStr(preset.string("family") ?: "background"),
-                    "background" to jStr(preset.string("background") ?: "#0A1128"),
-                    "accent" to jStr(preset.string("accent") ?: "#FFC300"),
-                    "importedFrom" to jStr(bundle.sourceAccountId),
-                ),
-                nowMs,
-            )
+            val record =
+                state.insert(
+                    Collection.PRESETS,
+                    accountId,
+                    jObj(
+                        "name" to jStr(preset.string("name")!!),
+                        "slug" to jStr(finalSlug),
+                        "family" to jStr(preset.string("family") ?: "background"),
+                        "background" to jStr(preset.string("background") ?: "#0A1128"),
+                        "accent" to jStr(preset.string("accent") ?: "#FFC300"),
+                        "importedFrom" to jStr(bundle.sourceAccountId),
+                    ),
+                    nowMs,
+                )
             existingPresetSlugs.add(finalSlug)
             importedPresets.add(record.id)
         }
@@ -319,7 +361,10 @@ object BundleService {
             var finalName = name
             if (name in existingTemplateNames) {
                 when (mode) {
-                    ImportConflictMode.SKIP -> { skipped.add("template:$name"); continue }
+                    ImportConflictMode.SKIP -> {
+                        skipped.add("template:$name")
+                        continue
+                    }
                     ImportConflictMode.RENAME -> {
                         finalName = uniqueName(name, existingTemplateNames)
                         renamed[name] = finalName
@@ -327,16 +372,18 @@ object BundleService {
                     ImportConflictMode.FAIL -> Unit
                 }
             }
-            val record = state.insert(
-                Collection.TEMPLATES, accountId,
-                jObj(
-                    "name" to jStr(finalName),
-                    "durationMs" to jNum(template.long("durationMs") ?: 45_000L),
-                    "sceneNames" to (template.stringList("sceneNames") ?: emptyList()).toJsonArray(),
-                    "importedFrom" to jStr(bundle.sourceAccountId),
-                ),
-                nowMs,
-            )
+            val record =
+                state.insert(
+                    Collection.TEMPLATES,
+                    accountId,
+                    jObj(
+                        "name" to jStr(finalName),
+                        "durationMs" to jNum(template.long("durationMs") ?: 45_000L),
+                        "sceneNames" to (template.stringList("sceneNames") ?: emptyList()).toJsonArray(),
+                        "importedFrom" to jStr(bundle.sourceAccountId),
+                    ),
+                    nowMs,
+                )
             existingTemplateNames.add(finalName)
             importedTemplates.add(record.id)
         }

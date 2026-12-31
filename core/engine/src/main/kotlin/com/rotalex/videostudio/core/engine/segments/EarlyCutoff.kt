@@ -11,10 +11,13 @@ package com.rotalex.videostudio.core.engine.segments
 public enum class CutoffVerdict {
     /** Fresh bytes identical: keep stored object, skip downstream. */
     IDENTICAL_CUTOFF,
+
     /** Fresh bytes differ: store and propagate. */
     CHANGED_PROPAGATE,
+
     /** No stored object existed: store, nothing to cut off. */
     NEW_OBJECT,
+
     /** Fresh encode failed verification: keep stored object, report failure. */
     REJECTED_KEEP_STORED,
 }
@@ -50,12 +53,13 @@ public object EarlyCutoff {
         require(storedBytes >= 0L && freshBytes >= 0L) { "byte sizes must not be negative" }
         require(storedDigestHex.isEmpty() || Sha256.isDigestHex(storedDigestHex)) { "bad stored digest" }
         require(Sha256.isDigestHex(freshDigestHex)) { "bad fresh digest" }
-        val verdict = when {
-            !freshVerified -> CutoffVerdict.REJECTED_KEEP_STORED
-            storedDigestHex.isEmpty() -> CutoffVerdict.NEW_OBJECT
-            storedDigestHex == freshDigestHex && storedBytes == freshBytes -> CutoffVerdict.IDENTICAL_CUTOFF
-            else -> CutoffVerdict.CHANGED_PROPAGATE
-        }
+        val verdict =
+            when {
+                !freshVerified -> CutoffVerdict.REJECTED_KEEP_STORED
+                storedDigestHex.isEmpty() -> CutoffVerdict.NEW_OBJECT
+                storedDigestHex == freshDigestHex && storedBytes == freshBytes -> CutoffVerdict.IDENTICAL_CUTOFF
+                else -> CutoffVerdict.CHANGED_PROPAGATE
+            }
         return CutoffDecision(segmentIndex, verdict, storedDigestHex, freshDigestHex, storedBytes, freshBytes)
     }
 
@@ -86,8 +90,11 @@ public object EarlyCutoff {
     public fun encodeWorkAfterKeyComparison(
         oldKeysByIndex: Map<Int, CasKey>,
         newKeysByIndex: Map<Int, CasKey>,
-    ): Set<Int> = newKeysByIndex.entries.filter { (index, key) -> oldKeysByIndex[index] != key }
-        .map { it.key }.toSortedSet()
+    ): Set<Int> =
+        newKeysByIndex.entries
+            .filter { (index, key) -> oldKeysByIndex[index] != key }
+            .map { it.key }
+            .toSortedSet()
 }
 
 /** Aggregate propagation verdict for one render pass. */

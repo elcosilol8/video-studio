@@ -23,12 +23,18 @@ class AccountService(
     }
 
     data class CreatedAccount(
-        val account: Account, val owner: UserProfile, val membership: Membership,
+        val account: Account,
+        val owner: UserProfile,
+        val membership: Membership,
     )
 
     fun createAccount(
-        ownerEmail: String, ownerName: String, accountName: String,
-        kind: AccountKind, planTier: PlanTier, nowEpochSec: Long,
+        ownerEmail: String,
+        ownerName: String,
+        accountName: String,
+        kind: AccountKind,
+        planTier: PlanTier,
+        nowEpochSec: Long,
         slug: String? = null,
     ): CreatedAccount {
         val report = ValidationReport()
@@ -37,50 +43,65 @@ class AccountService(
         report.check(accountName.isNotBlank(), "accountName", "required")
         report.throwIfInvalid()
         val existingUser = repo.userByEmail(ownerEmail)
-        val owner = existingUser ?: repo.saveUser(
-            UserProfile(
-                id = ids.next(IdKind.USER),
-                email = TextRules.normalizeEmail(ownerEmail),
-                displayName = ownerName.trim(),
-                createdAtEpochSec = nowEpochSec,
-            ),
-        )
-        val allocatedSlug = SlugAllocator.allocate(
-            slug ?: accountName, repo.takenSlugs(),
-        )
-        val account = repo.saveAccount(
-            Account(
-                id = ids.next(IdKind.ACCOUNT),
-                slug = allocatedSlug,
-                displayName = accountName.trim(),
-                kind = kind,
-                status = if (planTier == PlanTier.FREE) {
-                    AccountStatus.ACTIVE
-                } else {
-                    AccountStatus.TRIALING
-                },
-                planTier = planTier,
-                ownerUserId = owner.id,
-                createdAtEpochSec = nowEpochSec,
-                updatedAtEpochSec = nowEpochSec,
-            ),
-        )
-        val membership = repo.saveMembership(
-            Membership(
-                id = ids.next(IdKind.MEMBERSHIP),
-                accountId = account.id, userId = owner.id, role = Role.OWNER,
-                joinedAtEpochSec = nowEpochSec,
-            ),
-        )
+        val owner =
+            existingUser ?: repo.saveUser(
+                UserProfile(
+                    id = ids.next(IdKind.USER),
+                    email = TextRules.normalizeEmail(ownerEmail),
+                    displayName = ownerName.trim(),
+                    createdAtEpochSec = nowEpochSec,
+                ),
+            )
+        val allocatedSlug =
+            SlugAllocator.allocate(
+                slug ?: accountName,
+                repo.takenSlugs(),
+            )
+        val account =
+            repo.saveAccount(
+                Account(
+                    id = ids.next(IdKind.ACCOUNT),
+                    slug = allocatedSlug,
+                    displayName = accountName.trim(),
+                    kind = kind,
+                    status =
+                        if (planTier == PlanTier.FREE) {
+                            AccountStatus.ACTIVE
+                        } else {
+                            AccountStatus.TRIALING
+                        },
+                    planTier = planTier,
+                    ownerUserId = owner.id,
+                    createdAtEpochSec = nowEpochSec,
+                    updatedAtEpochSec = nowEpochSec,
+                ),
+            )
+        val membership =
+            repo.saveMembership(
+                Membership(
+                    id = ids.next(IdKind.MEMBERSHIP),
+                    accountId = account.id,
+                    userId = owner.id,
+                    role = Role.OWNER,
+                    joinedAtEpochSec = nowEpochSec,
+                ),
+            )
         audit.record(
-            account.id, owner.id, category = AuditCategory.ACCOUNT,
-            action = "account.created", resourceId = account.id,
+            account.id,
+            owner.id,
+            category = AuditCategory.ACCOUNT,
+            action = "account.created",
+            resourceId = account.id,
             summary = "Account '${account.displayName}' created on ${account.plan().displayName}",
             atEpochSec = nowEpochSec,
         )
         repo.emit(
             FactoryEvent(
-                "account.created", account.id, account.id, owner.id, nowEpochSec,
+                "account.created",
+                account.id,
+                account.id,
+                owner.id,
+                nowEpochSec,
                 mapOf("slug" to account.slug, "plan" to planTier.name),
             ),
         )
@@ -88,59 +109,85 @@ class AccountService(
     }
 
     fun inviteMember(
-        accountId: String, actorUserId: String, email: String, role: Role,
-        teamIds: Set<String> = emptySet(), message: String = "", nowEpochSec: Long,
+        accountId: String,
+        actorUserId: String,
+        email: String,
+        role: Role,
+        teamIds: Set<String> = emptySet(),
+        message: String = "",
+        nowEpochSec: Long,
     ): Pair<Invitation, String> {
         val account = repo.accountOrThrow(accountId)
         val actor = repo.actorContext(accountId, actorUserId)
-        val (invitation, rawToken) = InvitationPolicy.issue(
-            ids, rng, account, actor,
-            InvitationPolicy.IssueRequest(email, role, teamIds, message),
-            repo.invitationsOf(accountId), repo.membershipsOf(accountId),
-            nowEpochSec,
-        )
+        val (invitation, rawToken) =
+            InvitationPolicy.issue(
+                ids,
+                rng,
+                account,
+                actor,
+                InvitationPolicy.IssueRequest(email, role, teamIds, message),
+                repo.invitationsOf(accountId),
+                repo.membershipsOf(accountId),
+                nowEpochSec,
+            )
         repo.saveInvitation(invitation)
         audit.record(
-            accountId, actorUserId, category = AuditCategory.MEMBERSHIP,
-            action = "member.invited", resourceId = invitation.id,
+            accountId,
+            actorUserId,
+            category = AuditCategory.MEMBERSHIP,
+            action = "member.invited",
+            resourceId = invitation.id,
             summary = "Invited ${TextRules.maskEmail(email)} as $role",
             atEpochSec = nowEpochSec,
         )
         repo.emit(
             FactoryEvent(
-                "member.invited", accountId, invitation.id, actorUserId,
-                nowEpochSec, mapOf("role" to role.name),
+                "member.invited",
+                accountId,
+                invitation.id,
+                actorUserId,
+                nowEpochSec,
+                mapOf("role" to role.name),
             ),
         )
         return invitation to rawToken
     }
 
     fun acceptInvitation(
-        rawToken: String, userEmail: String, displayName: String, nowEpochSec: Long,
+        rawToken: String,
+        userEmail: String,
+        displayName: String,
+        nowEpochSec: Long,
     ): Membership {
-        val invitation = repo.invitationByToken(rawToken)
-            ?: throw FactoryException(
-                FactoryErrorCode.NOT_FOUND, "invitation not found",
+        val invitation =
+            repo.invitationByToken(rawToken)
+                ?: throw FactoryException(
+                    FactoryErrorCode.NOT_FOUND,
+                    "invitation not found",
+                )
+        val user =
+            repo.userByEmail(userEmail) ?: repo.saveUser(
+                UserProfile(
+                    id = ids.next(IdKind.USER),
+                    email = TextRules.normalizeEmail(userEmail),
+                    displayName = displayName.trim(),
+                    createdAtEpochSec = nowEpochSec,
+                    emailVerified = true,
+                ),
             )
-        val user = repo.userByEmail(userEmail) ?: repo.saveUser(
-            UserProfile(
-                id = ids.next(IdKind.USER),
-                email = TextRules.normalizeEmail(userEmail),
-                displayName = displayName.trim(),
-                createdAtEpochSec = nowEpochSec,
-                emailVerified = true,
-            ),
-        )
         val accepted = invitation.accept(user.id, userEmail, nowEpochSec)
         repo.saveInvitation(accepted)
-        val membership = repo.saveMembership(
-            Membership(
-                id = ids.next(IdKind.MEMBERSHIP),
-                accountId = invitation.accountId, userId = user.id,
-                role = invitation.role, joinedAtEpochSec = nowEpochSec,
-                invitedByUserId = invitation.invitedByUserId,
-            ),
-        )
+        val membership =
+            repo.saveMembership(
+                Membership(
+                    id = ids.next(IdKind.MEMBERSHIP),
+                    accountId = invitation.accountId,
+                    userId = user.id,
+                    role = invitation.role,
+                    joinedAtEpochSec = nowEpochSec,
+                    invitedByUserId = invitation.invitedByUserId,
+                ),
+            )
         for (teamId in invitation.teamIds) {
             repo.team(teamId)?.let { team ->
                 if (team.accountId == invitation.accountId) {
@@ -149,14 +196,20 @@ class AccountService(
             }
         }
         audit.record(
-            invitation.accountId, user.id, category = AuditCategory.MEMBERSHIP,
-            action = "member.joined", resourceId = membership.id,
+            invitation.accountId,
+            user.id,
+            category = AuditCategory.MEMBERSHIP,
+            action = "member.joined",
+            resourceId = membership.id,
             summary = "${user.displayName} joined as ${invitation.role}",
             atEpochSec = nowEpochSec,
         )
         repo.emit(
             FactoryEvent(
-                "member.joined", invitation.accountId, membership.id, user.id,
+                "member.joined",
+                invitation.accountId,
+                membership.id,
+                user.id,
                 nowEpochSec,
             ),
         )
@@ -164,19 +217,30 @@ class AccountService(
     }
 
     fun changeRole(
-        accountId: String, actorUserId: String, targetUserId: String,
-        newRole: Role, nowEpochSec: Long,
+        accountId: String,
+        actorUserId: String,
+        targetUserId: String,
+        newRole: Role,
+        nowEpochSec: Long,
     ): Membership {
         val actor = repo.actorContext(accountId, actorUserId)
-        val target = repo.membership(accountId, targetUserId)
-            ?: throw FactoryException(FactoryErrorCode.NOT_FOUND, "member not found")
-        Authorization.canAssignRole(
-            actor, target, newRole, repo.membershipsOf(accountId),
-        ).getOrThrow()
+        val target =
+            repo.membership(accountId, targetUserId)
+                ?: throw FactoryException(FactoryErrorCode.NOT_FOUND, "member not found")
+        Authorization
+            .canAssignRole(
+                actor,
+                target,
+                newRole,
+                repo.membershipsOf(accountId),
+            ).getOrThrow()
         val updated = repo.saveMembership(target.withRole(newRole))
         audit.record(
-            accountId, actorUserId, category = AuditCategory.ROLE,
-            action = "member.role_changed", resourceId = target.id,
+            accountId,
+            actorUserId,
+            category = AuditCategory.ROLE,
+            action = "member.role_changed",
+            resourceId = target.id,
             summary = "Role of $targetUserId: ${target.role} -> $newRole",
             atEpochSec = nowEpochSec,
         )
@@ -184,43 +248,61 @@ class AccountService(
     }
 
     fun removeMember(
-        accountId: String, actorUserId: String, targetUserId: String,
+        accountId: String,
+        actorUserId: String,
+        targetUserId: String,
         nowEpochSec: Long,
     ): Membership {
         val actor = repo.actorContext(accountId, actorUserId)
         Authorization.require(
-            actor, Permission.MEMBER_REMOVE, nowEpochSec = nowEpochSec,
+            actor,
+            Permission.MEMBER_REMOVE,
+            nowEpochSec = nowEpochSec,
         )
-        val target = repo.membership(accountId, targetUserId)
-            ?: throw FactoryException(FactoryErrorCode.NOT_FOUND, "member not found")
-        SeatAccounting.guardLastOwner(repo.membershipsOf(accountId), targetUserId)
+        val target =
+            repo.membership(accountId, targetUserId)
+                ?: throw FactoryException(FactoryErrorCode.NOT_FOUND, "member not found")
+        SeatAccounting
+            .guardLastOwner(repo.membershipsOf(accountId), targetUserId)
             .getOrThrow()
         val removed = repo.saveMembership(target.remove())
         for (team in repo.teamsOfUser(accountId, targetUserId)) {
             repo.saveTeam(team.removeMember(targetUserId))
         }
         audit.record(
-            accountId, actorUserId, category = AuditCategory.MEMBERSHIP,
-            action = "member.removed", resourceId = target.id,
+            accountId,
+            actorUserId,
+            category = AuditCategory.MEMBERSHIP,
+            action = "member.removed",
+            resourceId = target.id,
             summary = "Removed member $targetUserId",
             atEpochSec = nowEpochSec,
         )
         repo.emit(
             FactoryEvent(
-                "member.removed", accountId, target.id, actorUserId, nowEpochSec,
+                "member.removed",
+                accountId,
+                target.id,
+                actorUserId,
+                nowEpochSec,
             ),
         )
         return removed
     }
 
     fun createTeam(
-        accountId: String, actorUserId: String, name: String,
-        description: String = "", memberUserIds: Set<String> = emptySet(),
+        accountId: String,
+        actorUserId: String,
+        name: String,
+        description: String = "",
+        memberUserIds: Set<String> = emptySet(),
         nowEpochSec: Long,
     ): Team {
         val actor = repo.actorContext(accountId, actorUserId)
         Authorization.require(
-            actor, Permission.TEAM_CREATE, nowEpochSec = nowEpochSec,
+            actor,
+            Permission.TEAM_CREATE,
+            nowEpochSec = nowEpochSec,
         )
         val account = repo.accountOrThrow(accountId)
         val engine = quotaEngine(account)
@@ -232,23 +314,37 @@ class AccountService(
                 "team limit reached for ${account.plan().displayName} ($limit)",
             )
         }
-        val activeMemberIds = repo.membershipsOf(accountId)
-            .filter { it.isActive }.map { it.userId }.toSet()
+        val activeMemberIds =
+            repo
+                .membershipsOf(accountId)
+                .filter { it.isActive }
+                .map { it.userId }
+                .toSet()
         val strangers = memberUserIds - activeMemberIds
         require(strangers.isEmpty()) { "team members must belong to the account: $strangers" }
-        val slug = SlugAllocator.allocate(
-            name, repo.teamsOf(accountId, includeArchived = true).map { it.slug }.toSet(),
-        )
-        val team = repo.saveTeam(
-            Team(
-                id = ids.next(IdKind.TEAM), accountId = accountId,
-                name = name.trim(), slug = slug, description = description,
-                memberUserIds = memberUserIds, createdAtEpochSec = nowEpochSec,
-            ),
-        )
+        val slug =
+            SlugAllocator.allocate(
+                name,
+                repo.teamsOf(accountId, includeArchived = true).map { it.slug }.toSet(),
+            )
+        val team =
+            repo.saveTeam(
+                Team(
+                    id = ids.next(IdKind.TEAM),
+                    accountId = accountId,
+                    name = name.trim(),
+                    slug = slug,
+                    description = description,
+                    memberUserIds = memberUserIds,
+                    createdAtEpochSec = nowEpochSec,
+                ),
+            )
         audit.record(
-            accountId, actorUserId, category = AuditCategory.MEMBERSHIP,
-            action = "team.created", resourceId = team.id,
+            accountId,
+            actorUserId,
+            category = AuditCategory.MEMBERSHIP,
+            action = "team.created",
+            resourceId = team.id,
             summary = "Team '${team.name}' created with ${team.size} members",
             atEpochSec = nowEpochSec,
         )
@@ -256,13 +352,18 @@ class AccountService(
     }
 
     fun changePlan(
-        accountId: String, actorUserId: String, newTier: PlanTier,
-        usage: AccountUsageSnapshot, nowEpochSec: Long,
+        accountId: String,
+        actorUserId: String,
+        newTier: PlanTier,
+        usage: AccountUsageSnapshot,
+        nowEpochSec: Long,
     ): Account {
         val account = repo.accountOrThrow(accountId)
         val actor = repo.actorContext(accountId, actorUserId)
         Authorization.require(
-            actor, Permission.BILLING_CHANGE_PLAN, nowEpochSec = nowEpochSec,
+            actor,
+            Permission.BILLING_CHANGE_PLAN,
+            nowEpochSec = nowEpochSec,
         )
         val assessment = PlanCatalog.assessChange(account.planTier, newTier, usage)
         if (!assessment.allowed) {
@@ -271,24 +372,33 @@ class AccountService(
                 "plan change blocked: ${assessment.blockers.joinToString("; ")}",
             )
         }
-        val updated = repo.saveAccount(
-            account.withPlan(newTier, nowEpochSec),
-            expectedRevision = account.revision,
-        )
+        val updated =
+            repo.saveAccount(
+                account.withPlan(newTier, nowEpochSec),
+                expectedRevision = account.revision,
+            )
         refreshQuotaLimits(updated)
         audit.record(
-            accountId, actorUserId, category = AuditCategory.BILLING,
-            action = "plan.changed", resourceId = accountId,
+            accountId,
+            actorUserId,
+            category = AuditCategory.BILLING,
+            action = "plan.changed",
+            resourceId = accountId,
             summary = "Plan ${account.planTier} -> $newTier",
-            metadata = mapOf(
-                "monthlyDelta" to assessment.monthlyDelta.format(),
-                "unlocked" to assessment.unlocked.joinToString(",") { it.name },
-            ),
+            metadata =
+                mapOf(
+                    "monthlyDelta" to assessment.monthlyDelta.format(),
+                    "unlocked" to assessment.unlocked.joinToString(",") { it.name },
+                ),
             atEpochSec = nowEpochSec,
         )
         repo.emit(
             FactoryEvent(
-                "plan.changed", accountId, accountId, actorUserId, nowEpochSec,
+                "plan.changed",
+                accountId,
+                accountId,
+                actorUserId,
+                nowEpochSec,
                 mapOf("from" to account.planTier.name, "to" to newTier.name),
             ),
         )
@@ -304,16 +414,20 @@ class AccountService(
         val roleCounts: Map<Role, Int>,
     )
 
-    fun overview(accountId: String, nowEpochSec: Long): AccountOverview {
+    fun overview(
+        accountId: String,
+        nowEpochSec: Long,
+    ): AccountOverview {
         val account = repo.accountOrThrow(accountId)
         val memberships = repo.membershipsOf(accountId)
         return AccountOverview(
             account = account,
             memberCount = memberships.count { it.isActive },
             teamCount = repo.teamsOf(accountId).size,
-            pendingInvitations = repo.invitationsOf(accountId).count {
-                it.effectiveStatus(nowEpochSec) == InvitationStatus.PENDING
-            },
+            pendingInvitations =
+                repo.invitationsOf(accountId).count {
+                    it.effectiveStatus(nowEpochSec) == InvitationStatus.PENDING
+                },
             quotaStatuses = quotaEngine(account).allStatuses(nowEpochSec),
             roleCounts = SeatAccounting.roleCounts(memberships),
         )

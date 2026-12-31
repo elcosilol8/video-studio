@@ -67,25 +67,32 @@ data class SemVer(
     }
 
     fun bumpMajor(): SemVer = SemVer(major + 1, 0, 0)
+
     fun bumpMinor(): SemVer = SemVer(major, minor + 1, 0)
+
     fun bumpPatch(): SemVer = SemVer(major, minor, patch + 1)
 
     /** True when [other] is in the same compatibility line (same major, or same 0.minor). */
-    fun isCompatibleWith(other: SemVer): Boolean =
-        if (major > 0) major == other.major else major == other.major && minor == other.minor
+    fun isCompatibleWith(other: SemVer): Boolean = if (major > 0) major == other.major else major == other.major && minor == other.minor
 
-    override fun toString(): String = buildString {
-        append(major).append('.').append(minor).append('.').append(patch)
-        if (preRelease.isNotEmpty()) append('-').append(preRelease.joinToString("."))
-        if (build.isNotEmpty()) append('+').append(build)
-    }
+    override fun toString(): String =
+        buildString {
+            append(major)
+                .append('.')
+                .append(minor)
+                .append('.')
+                .append(patch)
+            if (preRelease.isNotEmpty()) append('-').append(preRelease.joinToString("."))
+            if (build.isNotEmpty()) append('+').append(build)
+        }
 
     companion object {
-        private val PATTERN = Regex(
-            """^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)""" +
-                """(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?""" +
-                """(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$""",
-        )
+        private val PATTERN =
+            Regex(
+                """^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)""" +
+                    """(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?""" +
+                    """(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$""",
+            )
 
         fun parse(text: String): SemVer? {
             val m = PATTERN.matchEntire(text.trim()) ?: return null
@@ -98,18 +105,21 @@ data class SemVer(
             )
         }
 
-        fun parseOrThrow(text: String): SemVer =
-            parse(text) ?: throw IllegalArgumentException("not a semantic version: '$text'")
+        fun parseOrThrow(text: String): SemVer = parse(text) ?: throw IllegalArgumentException("not a semantic version: '$text'")
     }
 }
 
 /** A version constraint as written in a Gradle version catalog / range. */
 sealed interface VersionConstraint {
     fun accepts(version: SemVer): Boolean
+
     fun describe(): String
 
-    data class Exact(val version: SemVer) : VersionConstraint {
+    data class Exact(
+        val version: SemVer,
+    ) : VersionConstraint {
         override fun accepts(version: SemVer): Boolean = version == this.version
+
         override fun describe(): String = "=$version"
     }
 
@@ -149,11 +159,12 @@ sealed interface VersionConstraint {
             return strictly?.accepts(version) ?: true
         }
 
-        override fun describe(): String = buildString {
-            prefer?.let { append("prefer ").append(it).append(' ') }
-            strictly?.let { append("strictly ").append(it.describe()).append(' ') }
-            if (rejected.isNotEmpty()) append("reject ").append(rejected.joinToString { it.describe() })
-        }.trim()
+        override fun describe(): String =
+            buildString {
+                prefer?.let { append("prefer ").append(it).append(' ') }
+                strictly?.let { append("strictly ").append(it.describe()).append(' ') }
+                if (rejected.isNotEmpty()) append("reject ").append(rejected.joinToString { it.describe() })
+            }.trim()
     }
 
     companion object {
@@ -229,10 +240,23 @@ data class License(
         val CC0 = License("CC0-1.0", "CC0 1.0 Universal", LicenseFamily.PERMISSIVE, false, false, false, false)
         val UNKNOWN = License("LicenseRef-Unknown", "Unknown", LicenseFamily.UNKNOWN, true, true, false, true)
 
-        private val BY_ID = listOf(
-            MIT, APACHE_2, BSD_2, BSD_3, ISC, ZLIB, MPL_2, LGPL_2_1, LGPL_3,
-            GPL_2, GPL_3, AGPL_3, OFL_1_1, CC0,
-        ).associateBy { it.spdxId.lowercase() }
+        private val BY_ID =
+            listOf(
+                MIT,
+                APACHE_2,
+                BSD_2,
+                BSD_3,
+                ISC,
+                ZLIB,
+                MPL_2,
+                LGPL_2_1,
+                LGPL_3,
+                GPL_2,
+                GPL_3,
+                AGPL_3,
+                OFL_1_1,
+                CC0,
+            ).associateBy { it.spdxId.lowercase() }
 
         fun bySpdx(id: String): License = BY_ID[id.trim().lowercase()] ?: UNKNOWN.copy(spdxId = id.trim())
     }
@@ -241,29 +265,43 @@ data class License(
 /** SPDX expression: `MIT OR Apache-2.0`, `Apache-2.0 AND (MIT OR BSD-3-Clause)`. */
 sealed interface LicenseExpression {
     fun evaluate(choice: (License) -> Boolean): Boolean
+
     fun licenses(): Set<License>
+
     fun render(): String
 
     /** Most permissive reading: true if some OR-branch is fully shippable. */
     fun shippableInClosedApp(): Boolean = evaluate { it.shippableInClosedApp }
 
-    data class Single(val license: License) : LicenseExpression {
+    data class Single(
+        val license: License,
+    ) : LicenseExpression {
         override fun evaluate(choice: (License) -> Boolean): Boolean = choice(license)
+
         override fun licenses(): Set<License> = setOf(license)
+
         override fun render(): String = license.spdxId
     }
 
-    data class And(val left: LicenseExpression, val right: LicenseExpression) : LicenseExpression {
-        override fun evaluate(choice: (License) -> Boolean): Boolean =
-            left.evaluate(choice) && right.evaluate(choice)
+    data class And(
+        val left: LicenseExpression,
+        val right: LicenseExpression,
+    ) : LicenseExpression {
+        override fun evaluate(choice: (License) -> Boolean): Boolean = left.evaluate(choice) && right.evaluate(choice)
+
         override fun licenses(): Set<License> = left.licenses() + right.licenses()
+
         override fun render(): String = "(${left.render()} AND ${right.render()})"
     }
 
-    data class Or(val left: LicenseExpression, val right: LicenseExpression) : LicenseExpression {
-        override fun evaluate(choice: (License) -> Boolean): Boolean =
-            left.evaluate(choice) || right.evaluate(choice)
+    data class Or(
+        val left: LicenseExpression,
+        val right: LicenseExpression,
+    ) : LicenseExpression {
+        override fun evaluate(choice: (License) -> Boolean): Boolean = left.evaluate(choice) || right.evaluate(choice)
+
         override fun licenses(): Set<License> = left.licenses() + right.licenses()
+
         override fun render(): String = "(${left.render()} OR ${right.render()})"
     }
 
@@ -284,7 +322,10 @@ sealed interface LicenseExpression {
                 val c = text[i]
                 when {
                     c.isWhitespace() -> i++
-                    c == '(' || c == ')' -> { out += c.toString(); i++ }
+                    c == '(' || c == ')' -> {
+                        out += c.toString()
+                        i++
+                    }
                     else -> {
                         var j = i
                         while (j < text.length && !text[j].isWhitespace() && text[j] != '(' && text[j] != ')') j++
@@ -296,10 +337,15 @@ sealed interface LicenseExpression {
             return out
         }
 
-        private class Parser(private val tokens: List<String>) {
+        private class Parser(
+            private val tokens: List<String>,
+        ) {
             private var pos = 0
+
             fun atEnd(): Boolean = pos >= tokens.size
+
             private fun peek(): String? = tokens.getOrNull(pos)
+
             private fun next(): String = tokens[pos++]
 
             fun parseOr(): LicenseExpression {
@@ -320,21 +366,23 @@ sealed interface LicenseExpression {
                 return left
             }
 
-            private fun parseAtom(): LicenseExpression = when (val t = next()) {
-                "(" -> {
-                    val inner = parseOr()
-                    require(next() == ")") { "unbalanced parenthesis in license expression" }
-                    inner
-                }
-                else -> {
-                    // WITH exception: keep the base license, note exception is dropped
-                    // only for classification; render() of the base is what we audit.
-                    if (peek().equals("WITH", ignoreCase = true)) {
-                        next(); next()
+            private fun parseAtom(): LicenseExpression =
+                when (val t = next()) {
+                    "(" -> {
+                        val inner = parseOr()
+                        require(next() == ")") { "unbalanced parenthesis in license expression" }
+                        inner
                     }
-                    Single(License.bySpdx(t))
+                    else -> {
+                        // WITH exception: keep the base license, note exception is dropped
+                        // only for classification; render() of the base is what we audit.
+                        if (peek().equals("WITH", ignoreCase = true)) {
+                            next()
+                            next()
+                        }
+                        Single(License.bySpdx(t))
+                    }
                 }
-            }
         }
     }
 }
@@ -343,7 +391,11 @@ sealed interface LicenseExpression {
 // Targets and library descriptors
 // ---------------------------------------------------------------------------
 
-enum class LibTarget(val gradleName: String, val isNative: Boolean, val isJvmFamily: Boolean) {
+enum class LibTarget(
+    val gradleName: String,
+    val isNative: Boolean,
+    val isJvmFamily: Boolean,
+) {
     JVM("jvm", false, true),
     ANDROID("android", false, true),
     IOS_ARM64("iosArm64", true, false),
@@ -364,18 +416,35 @@ enum class LibTarget(val gradleName: String, val isNative: Boolean, val isJvmFam
 }
 
 /** Targets video-studio actually ships; a library missing one needs a fallback. */
-val VIDEO_STUDIO_TARGETS: Set<LibTarget> = setOf(
-    LibTarget.JVM, LibTarget.ANDROID, LibTarget.IOS_ARM64,
-    LibTarget.MACOS_ARM64, LibTarget.LINUX_X64, LibTarget.MINGW_X64,
-    LibTarget.WASM_JS,
-)
+val VIDEO_STUDIO_TARGETS: Set<LibTarget> =
+    setOf(
+        LibTarget.JVM,
+        LibTarget.ANDROID,
+        LibTarget.IOS_ARM64,
+        LibTarget.MACOS_ARM64,
+        LibTarget.LINUX_X64,
+        LibTarget.MINGW_X64,
+        LibTarget.WASM_JS,
+    )
 
 enum class MaintenanceStatus { ACTIVE, SLOW, DORMANT, ARCHIVED, UNKNOWN }
 
 enum class LibraryRole {
-    LOTTIE_RENDERER, JS_ENGINE, WASM_RUNTIME, IMAGE_LOADER, IMAGE_CODEC,
-    FONT_SHAPER, FONT_PARSER, AUDIO_CODEC, AUDIO_PLAYBACK, JSON, NETWORK,
-    SERIALIZATION, IO, CONCURRENCY, GRAPHICS,
+    LOTTIE_RENDERER,
+    JS_ENGINE,
+    WASM_RUNTIME,
+    IMAGE_LOADER,
+    IMAGE_CODEC,
+    FONT_SHAPER,
+    FONT_PARSER,
+    AUDIO_CODEC,
+    AUDIO_PLAYBACK,
+    JSON,
+    NETWORK,
+    SERIALIZATION,
+    IO,
+    CONCURRENCY,
+    GRAPHICS,
 }
 
 /**
@@ -412,6 +481,7 @@ data class LibraryDescriptor(
     val catalogAlias: String get() = id.replace(Regex("[^a-zA-Z0-9]+"), "-").lowercase()
 
     fun missingTargets(required: Set<LibTarget>): Set<LibTarget> = required - targets
+
     fun covers(required: Set<LibTarget>): Boolean = missingTargets(required).isEmpty()
 
     /** Days between last release and investigation; null when dates are malformed. */
@@ -495,8 +565,10 @@ object LibrarySelector {
         weights: SelectionWeights = SelectionWeights(),
         allowMissingTargets: Set<LibTarget> = emptySet(),
         maxSizeKb: Int? = null,
-    ): List<ScoredLibrary> = candidates.map { score(it, requiredTargets, weights, allowMissingTargets, maxSizeKb) }
-        .sortedWith(compareByDescending<ScoredLibrary> { it.acceptable }.thenByDescending { it.score }.thenBy { it.library.id })
+    ): List<ScoredLibrary> =
+        candidates
+            .map { score(it, requiredTargets, weights, allowMissingTargets, maxSizeKb) }
+            .sortedWith(compareByDescending<ScoredLibrary> { it.acceptable }.thenByDescending { it.score }.thenBy { it.library.id })
 
     fun score(
         lib: LibraryDescriptor,
@@ -510,7 +582,11 @@ object LibrarySelector {
         var total = 0.0
         var weightSum = 0.0
 
-        fun add(weight: Double, value01: Double, reason: String) {
+        fun add(
+            weight: Double,
+            value01: Double,
+            reason: String,
+        ) {
             total += weight * value01.coerceIn(0.0, 1.0)
             weightSum += weight
             reasons += reason
@@ -525,19 +601,21 @@ object LibrarySelector {
         }
 
         val days = lib.daysSinceRelease()
-        val maintenanceScore = when (lib.maintenance) {
-            MaintenanceStatus.ACTIVE -> 1.0
-            MaintenanceStatus.SLOW -> 0.6
-            MaintenanceStatus.DORMANT -> 0.25
-            MaintenanceStatus.ARCHIVED -> 0.0
-            MaintenanceStatus.UNKNOWN -> 0.4
-        }
+        val maintenanceScore =
+            when (lib.maintenance) {
+                MaintenanceStatus.ACTIVE -> 1.0
+                MaintenanceStatus.SLOW -> 0.6
+                MaintenanceStatus.DORMANT -> 0.25
+                MaintenanceStatus.ARCHIVED -> 0.0
+                MaintenanceStatus.UNKNOWN -> 0.4
+            }
         if (lib.maintenance == MaintenanceStatus.ARCHIVED) blockers += "project is archived"
         if (days != null && days > 730 && lib.maintenance != MaintenanceStatus.ACTIVE) {
             blockers += "no release in $days days (last ${lib.lastReleaseIso})"
         }
         add(
-            weights.maintenance, maintenanceScore,
+            weights.maintenance,
+            maintenanceScore,
             "maintenance ${lib.maintenance}" + (days?.let { ", last release $it days before investigation" } ?: ""),
         )
 
@@ -546,10 +624,15 @@ object LibrarySelector {
         if (hardMissing.isNotEmpty()) {
             blockers += "missing targets ${hardMissing.joinToString { it.gradleName }}"
         }
-        val coverage = if (requiredTargets.isEmpty()) 1.0
-        else (requiredTargets.size - missing.size).toDouble() / requiredTargets.size
+        val coverage =
+            if (requiredTargets.isEmpty()) {
+                1.0
+            } else {
+                (requiredTargets.size - missing.size).toDouble() / requiredTargets.size
+            }
         add(
-            weights.targetCoverage, coverage,
+            weights.targetCoverage,
+            coverage,
             "targets ${lib.targets.size} declared, covers ${(coverage * 100).toInt()}% of required" +
                 if (missing.isNotEmpty()) " (missing ${missing.joinToString { it.gradleName }})" else "",
         )
@@ -572,7 +655,8 @@ object LibrarySelector {
         )
 
         add(
-            weights.nativeCodePenalty, if (lib.nativeCode) 0.35 else 1.0,
+            weights.nativeCodePenalty,
+            if (lib.nativeCode) 0.35 else 1.0,
             if (lib.nativeCode) "ships native code (per-ABI artifacts, page-size/ABI risk)" else "pure Kotlin/Java, no native code",
         )
 
@@ -609,8 +693,9 @@ object LibrarySelector {
         weights: SelectionWeights = SelectionWeights(),
         allowMissingTargets: Set<LibTarget> = emptySet(),
         maxSizeKb: Int? = null,
-    ): ScoredLibrary? = rank(candidates, requiredTargets, weights, allowMissingTargets, maxSizeKb)
-        .firstOrNull { it.acceptable }
+    ): ScoredLibrary? =
+        rank(candidates, requiredTargets, weights, allowMissingTargets, maxSizeKb)
+            .firstOrNull { it.acceptable }
 }
 
 // ---------------------------------------------------------------------------
@@ -632,69 +717,118 @@ data class AdapterHealth(
 /** Common shape of every adapter: own interface in, library hidden behind it. */
 interface LibraryAdapter {
     val adapterId: String
+
     fun health(): AdapterHealth
+
     fun close()
 }
 
 /** Result type that keeps library exceptions from leaking across the boundary. */
 sealed interface LibResult<out T> {
-    data class Ok<out T>(val value: T) : LibResult<T>
-    data class Err(val error: LibError) : LibResult<Nothing>
+    data class Ok<out T>(
+        val value: T,
+    ) : LibResult<T>
+
+    data class Err(
+        val error: LibError,
+    ) : LibResult<Nothing>
 
     val isOk: Boolean get() = this is Ok
+
     fun valueOrNull(): T? = (this as? Ok)?.value
+
     fun errorOrNull(): LibError? = (this as? Err)?.error
 
-    fun <R> map(f: (T) -> R): LibResult<R> = when (this) {
-        is Ok -> Ok(f(value))
-        is Err -> this
-    }
+    fun <R> map(f: (T) -> R): LibResult<R> =
+        when (this) {
+            is Ok -> Ok(f(value))
+            is Err -> this
+        }
 
-    fun <R> flatMap(f: (T) -> LibResult<R>): LibResult<R> = when (this) {
-        is Ok -> f(value)
-        is Err -> this
-    }
+    fun <R> flatMap(f: (T) -> LibResult<R>): LibResult<R> =
+        when (this) {
+            is Ok -> f(value)
+            is Err -> this
+        }
 
     companion object {
-        fun <T> catching(block: () -> T): LibResult<T> = try {
-            Ok(block())
-        } catch (e: LibException) {
-            Err(e.error)
-        } catch (e: IllegalArgumentException) {
-            Err(LibError.InvalidInput(e.message ?: "invalid input"))
-        } catch (e: Exception) {
-            Err(LibError.LibraryFailure(e::class.simpleName ?: "Exception", e.message ?: ""))
-        }
+        fun <T> catching(block: () -> T): LibResult<T> =
+            try {
+                Ok(block())
+            } catch (e: LibException) {
+                Err(e.error)
+            } catch (e: IllegalArgumentException) {
+                Err(LibError.InvalidInput(e.message ?: "invalid input"))
+            } catch (e: Exception) {
+                Err(LibError.LibraryFailure(e::class.simpleName ?: "Exception", e.message ?: ""))
+            }
     }
 }
 
-fun <T> LibResult<T>.recover(f: (LibError) -> T): T = when (this) {
-    is LibResult.Ok -> value
-    is LibResult.Err -> f(error)
-}
+fun <T> LibResult<T>.recover(f: (LibError) -> T): T =
+    when (this) {
+        is LibResult.Ok -> value
+        is LibResult.Err -> f(error)
+    }
 
 sealed interface LibError {
     val message: String
     val retryable: Boolean get() = false
 
-    data class InvalidInput(override val message: String) : LibError
-    data class Unsupported(override val message: String, val feature: String = "") : LibError
-    data class ParseFailure(override val message: String, val offset: Int = -1) : LibError
-    data class LibraryFailure(val exceptionType: String, override val message: String) : LibError
-    data class Timeout(val budgetMs: Long, override val message: String = "exceeded ${budgetMs}ms budget") : LibError {
+    data class InvalidInput(
+        override val message: String,
+    ) : LibError
+
+    data class Unsupported(
+        override val message: String,
+        val feature: String = "",
+    ) : LibError
+
+    data class ParseFailure(
+        override val message: String,
+        val offset: Int = -1,
+    ) : LibError
+
+    data class LibraryFailure(
+        val exceptionType: String,
+        override val message: String,
+    ) : LibError
+
+    data class Timeout(
+        val budgetMs: Long,
+        override val message: String = "exceeded ${budgetMs}ms budget",
+    ) : LibError {
         override val retryable: Boolean get() = true
     }
-    data class ResourceLimit(val resource: String, val limit: Long, val actual: Long) : LibError {
+
+    data class ResourceLimit(
+        val resource: String,
+        val limit: Long,
+        val actual: Long,
+    ) : LibError {
         override val message: String get() = "$resource limit $limit exceeded by $actual"
     }
-    data class SandboxViolation(override val message: String, val capability: String = "") : LibError
-    data class NotAvailable(override val message: String) : LibError {
+
+    data class SandboxViolation(
+        override val message: String,
+        val capability: String = "",
+    ) : LibError
+
+    data class NotAvailable(
+        override val message: String,
+    ) : LibError {
         override val retryable: Boolean get() = true
     }
-    data class Trap(override val message: String, val kind: String = "") : LibError
+
+    data class Trap(
+        override val message: String,
+        val kind: String = "",
+    ) : LibError
 }
 
-class LibException(val error: LibError) : RuntimeException(error.message)
+class LibException(
+    val error: LibError,
+) : RuntimeException(error.message)
 
 fun libFail(error: LibError): Nothing = throw LibException(error)
 
@@ -704,8 +838,11 @@ fun libFail(error: LibError): Nothing = throw LibException(error)
 
 object Deterministic {
     /** SplitMix64: seeded, platform-independent, no wall clock anywhere. */
-    class Rng(seed: Long) {
+    class Rng(
+        seed: Long,
+    ) {
         private var state: Long = seed
+
         fun nextLong(): Long {
             state += -7046029254386353131L
             var z = state
@@ -720,18 +857,25 @@ object Deterministic {
         }
 
         fun nextDouble(): Double = (nextLong() ushr 11).toDouble() / (1L shl 53).toDouble()
+
         fun nextBoolean(): Boolean = nextLong() < 0
+
         fun <T> shuffle(list: MutableList<T>): MutableList<T> {
             for (i in list.size - 1 downTo 1) {
                 val j = nextInt(i + 1)
-                val tmp = list[i]; list[i] = list[j]; list[j] = tmp
+                val tmp = list[i]
+                list[i] = list[j]
+                list[j] = tmp
             }
             return list
         }
     }
 
     /** FNV-1a 64 over bytes; stable across runs/platforms (cache keys). */
-    fun fnv1a64(bytes: ByteArray, seed: Long = -3750763034362895579L): Long {
+    fun fnv1a64(
+        bytes: ByteArray,
+        seed: Long = -3750763034362895579L,
+    ): Long {
         var hash = seed
         for (b in bytes) {
             hash = hash xor (b.toLong() and 0xFF)
@@ -772,8 +916,11 @@ object Deterministic {
         var i = 0
         while (i + 3 <= bytes.size) {
             val n = ((bytes[i].toInt() and 0xFF) shl 16) or ((bytes[i + 1].toInt() and 0xFF) shl 8) or (bytes[i + 2].toInt() and 0xFF)
-            sb.append(B64[(n ushr 18) and 63]).append(B64[(n ushr 12) and 63])
-                .append(B64[(n ushr 6) and 63]).append(B64[n and 63])
+            sb
+                .append(B64[(n ushr 18) and 63])
+                .append(B64[(n ushr 12) and 63])
+                .append(B64[(n ushr 6) and 63])
+                .append(B64[n and 63])
             i += 3
         }
         when (bytes.size - i) {
@@ -783,7 +930,11 @@ object Deterministic {
             }
             2 -> {
                 val n = ((bytes[i].toInt() and 0xFF) shl 16) or ((bytes[i + 1].toInt() and 0xFF) shl 8)
-                sb.append(B64[(n ushr 18) and 63]).append(B64[(n ushr 12) and 63]).append(B64[(n ushr 6) and 63]).append('=')
+                sb
+                    .append(B64[(n ushr 18) and 63])
+                    .append(B64[(n ushr 12) and 63])
+                    .append(B64[(n ushr 6) and 63])
+                    .append('=')
             }
         }
         return sb.toString()
@@ -794,11 +945,12 @@ object Deterministic {
         if (clean.length % 4 != 0) return null
         val rev = IntArray(128) { -1 }
         for (i in B64.indices) rev[B64[i].code] = i
-        val padding = when {
-            clean.endsWith("==") -> 2
-            clean.endsWith("=") -> 1
-            else -> 0
-        }
+        val padding =
+            when {
+                clean.endsWith("==") -> 2
+                clean.endsWith("=") -> 1
+                else -> 0
+            }
         val out = ByteArray(clean.length / 4 * 3 - padding)
         var o = 0
         var i = 0
@@ -806,7 +958,14 @@ object Deterministic {
             var n = 0
             for (k in 0 until 4) {
                 val c = clean[i + k]
-                val v = if (c == '=') 0 else if (c.code < 128) rev[c.code] else -1
+                val v =
+                    if (c == '=') {
+                        0
+                    } else if (c.code < 128) {
+                        rev[c.code]
+                    } else {
+                        -1
+                    }
                 if (v < 0) return null
                 n = (n shl 6) or v
             }
@@ -819,13 +978,18 @@ object Deterministic {
     }
 
     /** CRC-32 (IEEE) table-driven; used for zip/PNG chunk validation. */
-    private val CRC_TABLE = IntArray(256) { n ->
-        var c = n
-        repeat(8) { c = if (c and 1 != 0) -306674912 xor (c ushr 1) else c ushr 1 }
-        c
-    }
+    private val CRC_TABLE =
+        IntArray(256) { n ->
+            var c = n
+            repeat(8) { c = if (c and 1 != 0) -306674912 xor (c ushr 1) else c ushr 1 }
+            c
+        }
 
-    fun crc32(bytes: ByteArray, offset: Int = 0, length: Int = bytes.size - offset): Int {
+    fun crc32(
+        bytes: ByteArray,
+        offset: Int = 0,
+        length: Int = bytes.size - offset,
+    ): Int {
         var crc = -1
         for (i in offset until offset + length) {
             crc = CRC_TABLE[(crc xor bytes[i].toInt()) and 0xFF] xor (crc ushr 8)
@@ -835,19 +999,82 @@ object Deterministic {
 
     /** Pure-Kotlin SHA-256 (content addressing for caches/SBOM; no JCA dependency). */
     fun sha256(input: ByteArray): ByteArray {
-        val kk = intArrayOf(
-            0x428a2f98, 0x71374491, 0xb5c0fbcf.toInt(), 0xe9b5dba5.toInt(), 0x3956c25b, 0x59f111f1, 0x923f82a4.toInt(), 0xab1c5ed5.toInt(),
-            0xd807aa98.toInt(), 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe.toInt(), 0x9bdc06a7.toInt(), 0xc19bf174.toInt(),
-            0xe49b69c1.toInt(), 0xefbe4786.toInt(), 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-            0x983e5152.toInt(), 0xa831c66d.toInt(), 0xb00327c8.toInt(), 0xbf597fc7.toInt(), 0xc6e00bf3.toInt(), 0xd5a79147.toInt(), 0x06ca6351, 0x14292967,
-            0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e.toInt(), 0x92722c85.toInt(),
-            0xa2bfe8a1.toInt(), 0xa81a664b.toInt(), 0xc24b8b70.toInt(), 0xc76c51a3.toInt(), 0xd192e819.toInt(), 0xd6990624.toInt(), 0xf40e3585.toInt(), 0x106aa070,
-            0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
-            0x748f82ee, 0x78a5636f, 0x84c87814.toInt(), 0x8cc70208.toInt(), 0x90befffa.toInt(), 0xa4506ceb.toInt(), 0xbef9a3f7.toInt(), 0xc67178f2.toInt(),
-        )
+        val kk =
+            intArrayOf(
+                0x428a2f98,
+                0x71374491,
+                0xb5c0fbcf.toInt(),
+                0xe9b5dba5.toInt(),
+                0x3956c25b,
+                0x59f111f1,
+                0x923f82a4.toInt(),
+                0xab1c5ed5.toInt(),
+                0xd807aa98.toInt(),
+                0x12835b01,
+                0x243185be,
+                0x550c7dc3,
+                0x72be5d74,
+                0x80deb1fe.toInt(),
+                0x9bdc06a7.toInt(),
+                0xc19bf174.toInt(),
+                0xe49b69c1.toInt(),
+                0xefbe4786.toInt(),
+                0x0fc19dc6,
+                0x240ca1cc,
+                0x2de92c6f,
+                0x4a7484aa,
+                0x5cb0a9dc,
+                0x76f988da,
+                0x983e5152.toInt(),
+                0xa831c66d.toInt(),
+                0xb00327c8.toInt(),
+                0xbf597fc7.toInt(),
+                0xc6e00bf3.toInt(),
+                0xd5a79147.toInt(),
+                0x06ca6351,
+                0x14292967,
+                0x27b70a85,
+                0x2e1b2138,
+                0x4d2c6dfc,
+                0x53380d13,
+                0x650a7354,
+                0x766a0abb,
+                0x81c2c92e.toInt(),
+                0x92722c85.toInt(),
+                0xa2bfe8a1.toInt(),
+                0xa81a664b.toInt(),
+                0xc24b8b70.toInt(),
+                0xc76c51a3.toInt(),
+                0xd192e819.toInt(),
+                0xd6990624.toInt(),
+                0xf40e3585.toInt(),
+                0x106aa070,
+                0x19a4c116,
+                0x1e376c08,
+                0x2748774c,
+                0x34b0bcb5,
+                0x391c0cb3,
+                0x4ed8aa4a,
+                0x5b9cca4f,
+                0x682e6ff3,
+                0x748f82ee,
+                0x78a5636f,
+                0x84c87814.toInt(),
+                0x8cc70208.toInt(),
+                0x90befffa.toInt(),
+                0xa4506ceb.toInt(),
+                0xbef9a3f7.toInt(),
+                0xc67178f2.toInt(),
+            )
         require(kk.size == 64)
-        var h0 = 0x6a09e667; var h1 = 0xbb67ae85.toInt(); var h2 = 0x3c6ef372; var h3 = 0xa54ff53a.toInt()
-        var h4 = 0x510e527f; var h5 = 0x9b05688c.toInt(); var h6 = 0x1f83d9ab; var h7 = 0x5be0cd19
+        var h0 = 0x6a09e667
+        var h1 = 0xbb67ae85.toInt()
+        var h2 = 0x3c6ef372
+        var h3 = 0xa54ff53a.toInt()
+        var h4 = 0x510e527f
+        var h5 = 0x9b05688c.toInt()
+        var h6 = 0x1f83d9ab
+        var h7 = 0x5be0cd19
         val bitLen = input.size.toLong() * 8
         val paddedSize = ((input.size + 9 + 63) / 64) * 64
         val msg = ByteArray(paddedSize)
@@ -867,8 +1094,14 @@ object Deterministic {
                 val s1 = Integer.rotateRight(w[i - 2], 17) xor Integer.rotateRight(w[i - 2], 19) xor (w[i - 2] ushr 10)
                 w[i] = w[i - 16] + s0 + w[i - 7] + s1
             }
-            var a = h0; var b = h1; var c = h2; var d = h3
-            var e = h4; var f = h5; var g = h6; var h = h7
+            var a = h0
+            var b = h1
+            var c = h2
+            var d = h3
+            var e = h4
+            var f = h5
+            var g = h6
+            var h = h7
             for (i in 0 until 64) {
                 val s1 = Integer.rotateRight(e, 6) xor Integer.rotateRight(e, 11) xor Integer.rotateRight(e, 25)
                 val ch = (e and f) xor (e.inv() and g)
@@ -876,10 +1109,23 @@ object Deterministic {
                 val s0 = Integer.rotateRight(a, 2) xor Integer.rotateRight(a, 13) xor Integer.rotateRight(a, 22)
                 val maj = (a and b) xor (a and c) xor (b and c)
                 val temp2 = s0 + maj
-                h = g; g = f; f = e; e = d + temp1
-                d = c; c = b; b = a; a = temp1 + temp2
+                h = g
+                g = f
+                f = e
+                e = d + temp1
+                d = c
+                c = b
+                b = a
+                a = temp1 + temp2
             }
-            h0 += a; h1 += b; h2 += c; h3 += d; h4 += e; h5 += f; h6 += g; h7 += h
+            h0 += a
+            h1 += b
+            h2 += c
+            h3 += d
+            h4 += e
+            h5 += f
+            h6 += g
+            h7 += h
             chunk += 64
         }
         val out = ByteArray(32)
@@ -894,10 +1140,14 @@ object Deterministic {
     }
 
     fun sha256Hex(bytes: ByteArray): String = hex(sha256(bytes))
+
     fun sha256Hex(text: String): String = sha256Hex(text.encodeToByteArray())
 
     /** Constant-time equality for hashes/signatures. */
-    fun constantTimeEquals(a: ByteArray, b: ByteArray): Boolean {
+    fun constantTimeEquals(
+        a: ByteArray,
+        b: ByteArray,
+    ): Boolean {
         if (a.size != b.size) return false
         var diff = 0
         for (i in a.indices) diff = diff or (a[i].toInt() xor b[i].toInt())
@@ -906,45 +1156,89 @@ object Deterministic {
 }
 
 /** Byte cursor with bounds-checked reads; every parser in this package uses it. */
-class ByteReader(val bytes: ByteArray, var pos: Int = 0) {
+class ByteReader(
+    val bytes: ByteArray,
+    var pos: Int = 0,
+) {
     val remaining: Int get() = bytes.size - pos
     val exhausted: Boolean get() = pos >= bytes.size
 
-    fun require(count: Int, what: String = "bytes") {
+    fun require(
+        count: Int,
+        what: String = "bytes",
+    ) {
         if (count < 0 || remaining < count) {
             libFail(LibError.ParseFailure("unexpected end reading $what at $pos (need $count, have $remaining)", pos))
         }
     }
 
-    fun u8(): Int { require(1, "u8"); return bytes[pos++].toInt() and 0xFF }
-    fun i8(): Int { require(1, "i8"); return bytes[pos++].toInt() }
-    fun peekU8(): Int { require(1, "peek"); return bytes[pos].toInt() and 0xFF }
-    fun bytes(count: Int): ByteArray { require(count); val out = bytes.copyOfRange(pos, pos + count); pos += count; return out }
-    fun skip(count: Int) { require(count, "skip"); pos += count }
+    fun u8(): Int {
+        require(1, "u8")
+        return bytes[pos++].toInt() and 0xFF
+    }
+
+    fun i8(): Int {
+        require(1, "i8")
+        return bytes[pos++].toInt()
+    }
+
+    fun peekU8(): Int {
+        require(1, "peek")
+        return bytes[pos].toInt() and 0xFF
+    }
+
+    fun bytes(count: Int): ByteArray {
+        require(count)
+        val out = bytes.copyOfRange(pos, pos + count)
+        pos += count
+        return out
+    }
+
+    fun skip(count: Int) {
+        require(count, "skip")
+        pos += count
+    }
 
     fun u16le(): Int = u8() or (u8() shl 8)
+
     fun u16be(): Int = (u8() shl 8) or u8()
+
     fun i16le(): Int = u16le().toShort().toInt()
+
     fun i16be(): Int = u16be().toShort().toInt()
+
     fun u24le(): Int = u8() or (u8() shl 8) or (u8() shl 16)
+
     fun u32le(): Long = u8().toLong() or (u8().toLong() shl 8) or (u8().toLong() shl 16) or (u8().toLong() shl 24)
+
     fun u32be(): Long = (u8().toLong() shl 24) or (u8().toLong() shl 16) or (u8().toLong() shl 8) or u8().toLong()
+
     fun i32le(): Int = u32le().toInt()
+
     fun i32be(): Int = u32be().toInt()
+
     fun u64le(): Long {
         var v = 0L
         for (i in 0 until 8) v = v or (u8().toLong() shl (8 * i))
         return v
     }
+
     fun u64be(): Long {
         var v = 0L
         for (i in 0 until 8) v = (v shl 8) or u8().toLong()
         return v
     }
+
     fun f32le(): Float = Float.fromBits(i32le())
+
     fun f64le(): Double = Double.fromBits(u64le())
+
     fun ascii(count: Int): String = bytes(count).decodeToString()
-    fun slice(start: Int, length: Int): ByteReader {
+
+    fun slice(
+        start: Int,
+        length: Int,
+    ): ByteReader {
         if (start < 0 || length < 0 || start + length > bytes.size) {
             libFail(LibError.ParseFailure("slice $start+$length out of ${bytes.size}", start))
         }
@@ -952,7 +1246,9 @@ class ByteReader(val bytes: ByteArray, var pos: Int = 0) {
     }
 }
 
-class ByteWriter(initialCapacity: Int = 256) {
+class ByteWriter(
+    initialCapacity: Int = 256,
+) {
     private var buffer = ByteArray(max(16, initialCapacity))
     var size: Int = 0
         private set
@@ -965,41 +1261,101 @@ class ByteWriter(initialCapacity: Int = 256) {
         }
     }
 
-    fun u8(v: Int): ByteWriter { ensure(1); buffer[size++] = v.toByte(); return this }
-    fun bytes(b: ByteArray): ByteWriter { ensure(b.size); b.copyInto(buffer, size); size += b.size; return this }
+    fun u8(v: Int): ByteWriter {
+        ensure(1)
+        buffer[size++] = v.toByte()
+        return this
+    }
+
+    fun bytes(b: ByteArray): ByteWriter {
+        ensure(b.size)
+        b.copyInto(buffer, size)
+        size += b.size
+        return this
+    }
+
     fun ascii(s: String): ByteWriter = bytes(s.encodeToByteArray())
+
     fun u16le(v: Int): ByteWriter = u8(v).u8(v ushr 8)
+
     fun u16be(v: Int): ByteWriter = u8(v ushr 8).u8(v)
-    fun u32le(v: Long): ByteWriter { for (i in 0 until 4) u8((v ushr (8 * i)).toInt()); return this }
-    fun u32be(v: Long): ByteWriter { for (i in 3 downTo 0) u8((v ushr (8 * i)).toInt()); return this }
-    fun u64le(v: Long): ByteWriter { for (i in 0 until 8) u8((v ushr (8 * i)).toInt()); return this }
-    fun u64be(v: Long): ByteWriter { for (i in 7 downTo 0) u8((v ushr (8 * i)).toInt()); return this }
+
+    fun u32le(v: Long): ByteWriter {
+        for (i in 0 until 4) u8((v ushr (8 * i)).toInt())
+        return this
+    }
+
+    fun u32be(v: Long): ByteWriter {
+        for (i in 3 downTo 0) u8((v ushr (8 * i)).toInt())
+        return this
+    }
+
+    fun u64le(v: Long): ByteWriter {
+        for (i in 0 until 8) u8((v ushr (8 * i)).toInt())
+        return this
+    }
+
+    fun u64be(v: Long): ByteWriter {
+        for (i in 7 downTo 0) u8((v ushr (8 * i)).toInt())
+        return this
+    }
+
     fun f32le(v: Float): ByteWriter = u32le(v.toBits().toLong() and 0xFFFFFFFFL)
+
     fun f64le(v: Double): ByteWriter = u64le(v.toBits())
+
     fun toByteArray(): ByteArray = buffer.copyOf(size)
 }
 
 /** Clamp / lerp helpers with NaN discipline (rendering must never emit NaN). */
 object Numeric {
-    fun clamp(v: Double, lo: Double, hi: Double): Double = when {
-        v.isNaN() -> lo
-        v < lo -> lo
-        v > hi -> hi
-        else -> v
-    }
+    fun clamp(
+        v: Double,
+        lo: Double,
+        hi: Double,
+    ): Double =
+        when {
+            v.isNaN() -> lo
+            v < lo -> lo
+            v > hi -> hi
+            else -> v
+        }
 
     fun clamp01(v: Double): Double = clamp(v, 0.0, 1.0)
-    fun lerp(a: Double, b: Double, t: Double): Double = a + (b - a) * clamp01(t)
-    fun inverseLerp(a: Double, b: Double, v: Double): Double =
-        if (abs(b - a) < 1e-12) 0.0 else clamp01((v - a) / (b - a))
-    fun nearlyEqual(a: Double, b: Double, eps: Double = 1e-9): Boolean = abs(a - b) <= eps
+
+    fun lerp(
+        a: Double,
+        b: Double,
+        t: Double,
+    ): Double = a + (b - a) * clamp01(t)
+
+    fun inverseLerp(
+        a: Double,
+        b: Double,
+        v: Double,
+    ): Double = if (abs(b - a) < 1e-12) 0.0 else clamp01((v - a) / (b - a))
+
+    fun nearlyEqual(
+        a: Double,
+        b: Double,
+        eps: Double = 1e-9,
+    ): Boolean = abs(a - b) <= eps
+
     fun wrap01(v: Double): Double {
         val r = v % 1.0
         return if (r < 0) r + 1.0 else r
     }
-    fun floorDiv(a: Long, b: Long): Long {
+
+    fun floorDiv(
+        a: Long,
+        b: Long,
+    ): Long {
         val q = a / b
         return if ((a xor b) < 0 && q * b != a) q - 1 else q
     }
-    fun floorMod(a: Long, b: Long): Long = a - floorDiv(a, b) * b
+
+    fun floorMod(
+        a: Long,
+        b: Long,
+    ): Long = a - floorDiv(a, b) * b
 }

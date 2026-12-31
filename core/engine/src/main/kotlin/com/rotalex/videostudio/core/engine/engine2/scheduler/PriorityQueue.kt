@@ -19,18 +19,29 @@ class AgingPriorityQueue<T>(
         require(agingStepMillis > 0)
     }
 
-    private data class Entry<T>(val item: T, val enqueuedAt: LogicalTime)
+    private data class Entry<T>(
+        val item: T,
+        val enqueuedAt: LogicalTime,
+    )
 
     private val entries = mutableListOf<Entry<T>>()
 
-    fun offer(item: T, now: LogicalTime) {
+    fun offer(
+        item: T,
+        now: LogicalTime,
+    ) {
         entries += Entry(item, now)
     }
 
     fun size(): Int = entries.size
+
     fun isEmpty(): Boolean = entries.isEmpty()
 
-    fun effectivePriority(item: T, enqueuedAt: LogicalTime, now: LogicalTime): Int {
+    fun effectivePriority(
+        item: T,
+        enqueuedAt: LogicalTime,
+        now: LogicalTime,
+    ): Int {
         val waited = maxOf(0L, now - enqueuedAt)
         val boost = (waited / agingStepMillis).toInt()
         return minOf(maxPriority, basePriorityOf(item) + boost)
@@ -56,18 +67,20 @@ class AgingPriorityQueue<T>(
 
     fun peek(now: LogicalTime): T? {
         if (entries.isEmpty()) return null
-        return entries.maxWithOrNull(
-            compareBy<Entry<T>> { effectivePriority(it.item, it.enqueuedAt, now) }
-                .thenBy { -sequenceOf(it.item) }
-        )?.item
+        return entries
+            .maxWithOrNull(
+                compareBy<Entry<T>> { effectivePriority(it.item, it.enqueuedAt, now) }
+                    .thenBy { -sequenceOf(it.item) },
+            )?.item
     }
 
     /** Snapshot in poll order at [now], without mutating the queue. */
     fun orderedSnapshot(now: LogicalTime): List<T> =
-        entries.sortedWith(
-            compareByDescending<Entry<T>> { effectivePriority(it.item, it.enqueuedAt, now) }
-                .thenBy { sequenceOf(it.item) }
-        ).map { it.item }
+        entries
+            .sortedWith(
+                compareByDescending<Entry<T>> { effectivePriority(it.item, it.enqueuedAt, now) }
+                    .thenBy { sequenceOf(it.item) },
+            ).map { it.item }
 
     fun removeIf(predicate: (T) -> Boolean): Int {
         val before = entries.size
@@ -90,8 +103,12 @@ data class DispatchDecision(
     val effectivePriority: Int,
 )
 
-class DecisionLog(private val capacity: Int = 1000) {
-    init { require(capacity > 0) }
+class DecisionLog(
+    private val capacity: Int = 1000,
+) {
+    init {
+        require(capacity > 0)
+    }
 
     private val decisions = ArrayDeque<DispatchDecision>()
 
@@ -101,16 +118,17 @@ class DecisionLog(private val capacity: Int = 1000) {
     }
 
     fun recent(limit: Int = 50): List<DispatchDecision> = decisions.takeLast(limit)
-    fun forAccount(account: String): List<DispatchDecision> =
-        decisions.filter { it.account == account }
 
-    fun render(limit: Int = 50): String = buildString {
-        appendLine("dispatch decisions retained=${decisions.size}")
-        for (decision in recent(limit)) {
-            appendLine(
-                "  at=${decision.at.millis} task=${decision.taskId} account=${decision.account} " +
-                    "priority=${decision.effectivePriority} reason=${decision.reason}"
-            )
+    fun forAccount(account: String): List<DispatchDecision> = decisions.filter { it.account == account }
+
+    fun render(limit: Int = 50): String =
+        buildString {
+            appendLine("dispatch decisions retained=${decisions.size}")
+            for (decision in recent(limit)) {
+                appendLine(
+                    "  at=${decision.at.millis} task=${decision.taskId} account=${decision.account} " +
+                        "priority=${decision.effectivePriority} reason=${decision.reason}",
+                )
+            }
         }
-    }
 }

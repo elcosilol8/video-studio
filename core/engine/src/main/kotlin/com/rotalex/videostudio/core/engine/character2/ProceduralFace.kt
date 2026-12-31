@@ -13,7 +13,9 @@ import kotlin.math.sqrt
  * chunk order — so randomness comes from hashing (seed, index), never
  * from a shared mutable generator.
  */
-public class SeededRandom(public val seed: Long) {
+public class SeededRandom(
+    public val seed: Long,
+) {
     /** Hash of (seed, index) to a uniform double in [0, 1). */
     public fun unitAt(index: Long): Double {
         var z = seed + index * -7046029254386353131L
@@ -24,8 +26,11 @@ public class SeededRandom(public val seed: Long) {
     }
 
     /** Uniform double in [min, max) for (seed, index). */
-    public fun rangeAt(index: Long, min: Double, max: Double): Double =
-        min + unitAt(index) * (max - min)
+    public fun rangeAt(
+        index: Long,
+        min: Double,
+        max: Double,
+    ): Double = min + unitAt(index) * (max - min)
 
     /** Approximately normal sample (sum of uniforms) for (seed, index). */
     public fun gaussianAt(index: Long): Double {
@@ -35,7 +40,10 @@ public class SeededRandom(public val seed: Long) {
     }
 
     /** Smooth value noise: interpolated hashed lattice points. */
-    public fun noise1D(time: Double, frequency: Double = 1.0): Double {
+    public fun noise1D(
+        time: Double,
+        frequency: Double = 1.0,
+    ): Double {
         val scaled = time * frequency
         val base = kotlin.math.floor(scaled).toLong()
         val fraction = scaled - base
@@ -46,7 +54,11 @@ public class SeededRandom(public val seed: Long) {
     }
 
     /** Fractal noise, [octaves] layers of [noise1D]. */
-    public fun fbm1D(time: Double, octaves: Int = 3, frequency: Double = 1.0): Double {
+    public fun fbm1D(
+        time: Double,
+        octaves: Int = 3,
+        frequency: Double = 1.0,
+    ): Double {
         var sum = 0.0
         var amplitude = 1.0
         var totalAmplitude = 0.0
@@ -77,6 +89,7 @@ public data class BlinkSettings(
             "blink durations must be positive"
         }
     }
+
     public val totalDuration: Double
         get() = closeDurationSeconds + holdDurationSeconds + openDurationSeconds
 }
@@ -86,18 +99,20 @@ public data class BlinkSettings(
  * seed by cumulative intervals, so [closureAt] is a pure function of
  * time (seekable, chunk-safe). Closure 0 = open, 1 = fully closed.
  */
-public class BlinkTrack(private val settings: BlinkSettings = BlinkSettings()) {
+public class BlinkTrack(
+    private val settings: BlinkSettings = BlinkSettings(),
+) {
     private val random = SeededRandom(settings.seed * 31L + 7L)
     private val cachedStarts = ArrayList<Double>()
     private var nextIndex = 0L
     private var nextStart = firstStart()
 
-    private fun firstStart(): Double =
-        settings.meanIntervalSeconds * (0.4 + random.unitAt(0) * 0.8)
+    private fun firstStart(): Double = settings.meanIntervalSeconds * (0.4 + random.unitAt(0) * 0.8)
 
     private fun intervalFor(index: Long): Double {
-        val jitter = (random.unitAt(index * 2 + 1) * 2.0 - 1.0) *
-            settings.intervalJitterSeconds
+        val jitter =
+            (random.unitAt(index * 2 + 1) * 2.0 - 1.0) *
+                settings.intervalJitterSeconds
         return maxOf(0.6, settings.meanIntervalSeconds + jitter)
     }
 
@@ -128,12 +143,14 @@ public class BlinkTrack(private val settings: BlinkSettings = BlinkSettings()) {
     }
 
     /** Forces a blink at [timeSeconds] in a derived track (event blink). */
-    public fun withForcedBlink(timeSeconds: Double): ForcedBlinkTrack =
-        ForcedBlinkTrack(this, listOf(timeSeconds), settings)
+    public fun withForcedBlink(timeSeconds: Double): ForcedBlinkTrack = ForcedBlinkTrack(this, listOf(timeSeconds), settings)
 
     public companion object {
         /** Closure curve for one blink at local time [local]. */
-        public fun blinkCurve(local: Double, settings: BlinkSettings): Double {
+        public fun blinkCurve(
+            local: Double,
+            settings: BlinkSettings,
+        ): Double {
             val close = settings.closeDurationSeconds
             val holdEnd = close + settings.holdDurationSeconds
             val total = settings.totalDuration
@@ -144,9 +161,10 @@ public class BlinkTrack(private val settings: BlinkSettings = BlinkSettings()) {
                 else -> 1.0 - easeInOutQuad((local - holdEnd) / settings.openDurationSeconds)
             }
         }
+
         private fun easeOutQuad(t: Double): Double = 1.0 - (1.0 - t) * (1.0 - t)
-        private fun easeInOutQuad(t: Double): Double =
-            if (t < 0.5) 2.0 * t * t else 1.0 - ((-2.0 * t + 2.0).let { it * it }) / 2.0
+
+        private fun easeInOutQuad(t: Double): Double = if (t < 0.5) 2.0 * t * t else 1.0 - ((-2.0 * t + 2.0).let { it * it }) / 2.0
     }
 }
 
@@ -184,13 +202,17 @@ public class GazeTrack(
     private val random = SeededRandom(settings.seed * 17L + 3L)
 
     /** Gaze direction at [timeSeconds], optionally biased to [focus]. */
-    public fun directionAt(timeSeconds: Double, focus: Point2? = null): Point2 {
+    public fun directionAt(
+        timeSeconds: Double,
+        focus: Point2? = null,
+    ): Point2 {
         val saccade = saccadeDirection(timeSeconds)
-        val jitter = Point2(
-            random.noise1D(timeSeconds, settings.jitterFrequency) * settings.jitterAmount,
-            random.noise1D(timeSeconds + 100.0, settings.jitterFrequency) *
-                settings.jitterAmount,
-        )
+        val jitter =
+            Point2(
+                random.noise1D(timeSeconds, settings.jitterFrequency) * settings.jitterAmount,
+                random.noise1D(timeSeconds + 100.0, settings.jitterFrequency) *
+                    settings.jitterAmount,
+            )
         var result = saccade + jitter
         if (focus != null) {
             result = result.lerp(focus, settings.focusWeight)
@@ -244,7 +266,9 @@ public data class BreathingSettings(
     public val depth: Double = 1.0,
     public val seed: Long = 1L,
 ) {
-    init { require(breathsPerMinute in 4.0..60.0) { "breath rate out of range" } }
+    init {
+        require(breathsPerMinute in 4.0..60.0) { "breath rate out of range" }
+    }
 }
 
 /**
@@ -252,7 +276,9 @@ public data class BreathingSettings(
  * rate/depth noise. Phase is integrated analytically via the noise
  * integral approximation (phase modulation), keeping it seekable.
  */
-public class BreathingTrack(private val settings: BreathingSettings = BreathingSettings()) {
+public class BreathingTrack(
+    private val settings: BreathingSettings = BreathingSettings(),
+) {
     private val random = SeededRandom(settings.seed * 13L + 5L)
 
     /** Chest rise 0..1 (0 = exhaled, 1 = full inhale) at [timeSeconds]. */
@@ -262,18 +288,21 @@ public class BreathingTrack(private val settings: BreathingSettings = BreathingS
         val phase = 2.0 * PI * baseFrequency * timeSeconds + phaseModulation
         // Inhale faster than exhale: warp the sine.
         val sine = sin(phase)
-        val shaped = if (sine > 0) {
-            sin(phase * 0.5).let { it * it }
-        } else {
-            -sin(-phase * 0.35).let { it * it } * 0.4
-        }
+        val shaped =
+            if (sine > 0) {
+                sin(phase * 0.5).let { it * it }
+            } else {
+                -sin(-phase * 0.35).let { it * it } * 0.4
+            }
         val depthNoise = 1.0 + random.noise1D(timeSeconds + 50.0, 0.08) * 0.18
         return ((shaped * 0.5 + 0.5) * settings.depth * depthNoise).coerceIn(0.0, 1.0)
     }
 
     /** Shoulder/head bob offset in design pixels for [amplitude]. */
-    public fun bobOffsetAt(timeSeconds: Double, amplitude: Double = 3.0): Double =
-        -riseAt(timeSeconds) * amplitude
+    public fun bobOffsetAt(
+        timeSeconds: Double,
+        amplitude: Double = 3.0,
+    ): Double = -riseAt(timeSeconds) * amplitude
 
     /** Breath phase name for animation state decisions. */
     public fun isInhaling(timeSeconds: Double): Boolean {
@@ -284,15 +313,20 @@ public class BreathingTrack(private val settings: BreathingSettings = BreathingS
 
 /** Brow/eyelid expression offsets driven by emotion values. */
 public data class BrowState(
-    public val raise: Double = 0.0,     // -1 lowered (angry) .. 1 raised (surprise)
+    public val raise: Double = 0.0, // -1 lowered (angry) .. 1 raised (surprise)
     public val innerAngle: Double = 0.0, // -1 sad slope .. 1 angry slope
     public val eyelidOpenness: Double = 1.0,
 ) {
-    public fun lerp(other: BrowState, t: Double): BrowState = BrowState(
-        raise + (other.raise - raise) * t,
-        innerAngle + (other.innerAngle - innerAngle) * t,
-        eyelidOpenness + (other.eyelidOpenness - eyelidOpenness) * t,
-    )
+    public fun lerp(
+        other: BrowState,
+        t: Double,
+    ): BrowState =
+        BrowState(
+            raise + (other.raise - raise) * t,
+            innerAngle + (other.innerAngle - innerAngle) * t,
+            eyelidOpenness + (other.eyelidOpenness - eyelidOpenness) * t,
+        )
+
     public companion object {
         public val NEUTRAL: BrowState = BrowState()
         public val SURPRISED: BrowState = BrowState(1.0, 0.0, 1.15)
@@ -337,8 +371,9 @@ public class ProceduralFace(
     ): ProceduralFaceState {
         val breath = breathing.riseAt(timeSeconds)
         val headTilt = idleRandom.fbm1D(timeSeconds, 2, 0.12) * 2.2 * energy
-        val headBob = breathing.bobOffsetAt(timeSeconds, 2.5 * energy) +
-            idleRandom.noise1D(timeSeconds + 200.0, 0.3) * 0.8 * energy
+        val headBob =
+            breathing.bobOffsetAt(timeSeconds, 2.5 * energy) +
+                idleRandom.noise1D(timeSeconds + 200.0, 0.3) * 0.8 * energy
         return ProceduralFaceState(
             blinkClosure = blink.closureAt(timeSeconds),
             gazeDirection = gaze.directionAt(timeSeconds, gazeFocus),
@@ -350,23 +385,33 @@ public class ProceduralFace(
     }
 
     /** Eyelid openness combining blink and brow state. */
-    public fun eyelidOpennessAt(timeSeconds: Double, brow: BrowState): Double =
-        ((1.0 - blink.closureAt(timeSeconds)) * brow.eyelidOpenness).coerceIn(0.0, 1.2)
+    public fun eyelidOpennessAt(
+        timeSeconds: Double,
+        brow: BrowState,
+    ): Double = ((1.0 - blink.closureAt(timeSeconds)) * brow.eyelidOpenness).coerceIn(0.0, 1.2)
 
     public fun blinkTrack(): BlinkTrack = blink
+
     public fun gazeTrack(): GazeTrack = gaze
+
     public fun breathingTrack(): BreathingTrack = breathing
 }
 
 /** Distance-based blink suppression: people blink less while speaking fast. */
-public fun blinkIntervalScale(speechRate: Double, excitement: Double): Double {
+public fun blinkIntervalScale(
+    speechRate: Double,
+    excitement: Double,
+): Double {
     val speechFactor = 1.0 + speechRate.coerceIn(0.0, 1.0) * 0.6
     val excitementFactor = 1.0 - excitement.coerceIn(0.0, 1.0) * 0.35
     return speechFactor * excitementFactor
 }
 
 /** Pupil dilation 0..1 from light level and arousal (subtle life cue). */
-public fun pupilDilation(lightLevel: Double, arousal: Double): Double {
+public fun pupilDilation(
+    lightLevel: Double,
+    arousal: Double,
+): Double {
     val base = 0.55 - lightLevel.coerceIn(0.0, 1.0) * 0.3
     return (base + arousal.coerceIn(0.0, 1.0) * 0.25).coerceIn(0.15, 0.95)
 }
@@ -374,7 +419,9 @@ public fun pupilDilation(lightLevel: Double, arousal: Double): Double {
 /** Checks a face state stays in sane ranges (test/diagnostic helper). */
 public fun ProceduralFaceState.isSane(): Boolean =
     blinkClosure in 0.0..1.0 &&
-        abs(gazeDirection.x) <= 1.0 && abs(gazeDirection.y) <= 1.0 &&
+        abs(gazeDirection.x) <= 1.0 &&
+        abs(gazeDirection.y) <= 1.0 &&
         breathRise in 0.0..1.0 &&
-        headTiltDegrees.isFinite() && headBobPixels.isFinite() &&
+        headTiltDegrees.isFinite() &&
+        headBobPixels.isFinite() &&
         sqrt(headBobPixels * headBobPixels) < 100.0

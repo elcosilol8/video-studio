@@ -1,6 +1,5 @@
 package com.rotalex.videostudio.core.engine.i18n
 
-import kotlin.math.ceil
 import kotlin.math.roundToLong
 
 /**
@@ -63,8 +62,7 @@ data class VoiceSegment(
     }
 
     /** Estimated spoken duration at the locale pace, excluding pause. */
-    fun estimatedMs(): Long =
-        VoiceScript.estimateMs(text, LocaleProfiles.resolve(locale), prosody.rate)
+    fun estimatedMs(): Long = VoiceScript.estimateMs(text, LocaleProfiles.resolve(locale), prosody.rate)
 
     /** Estimated duration including the trailing pause. */
     fun estimatedTotalMs(): Long = estimatedMs() + pauseAfterMs
@@ -86,110 +84,303 @@ data class VoiceScriptDocument(
     fun speakers(): List<String> = segments.mapNotNull { it.speaker }.distinct()
 
     /** Segments for one speaker. */
-    fun forSpeaker(speaker: String): List<VoiceSegment> =
-        segments.filter { it.speaker == speaker }
+    fun forSpeaker(speaker: String): List<VoiceSegment> = segments.filter { it.speaker == speaker }
 }
 
 /** Sentence segmentation, chunking, expansion and SSML. */
 object VoiceScript {
+    private val ABBREVIATIONS: Map<String, Set<String>> =
+        mapOf(
+            "en" to
+                setOf(
+                    "mr",
+                    "mrs",
+                    "ms",
+                    "dr",
+                    "prof",
+                    "sr",
+                    "jr",
+                    "st",
+                    "vs",
+                    "etc",
+                    "e.g",
+                    "i.e",
+                    "fig",
+                    "figs",
+                    "no",
+                    "vol",
+                    "pp",
+                    "ed",
+                    "eds",
+                    "al",
+                    "approx",
+                    "dept",
+                    "est",
+                    "inc",
+                    "ltd",
+                    "corp",
+                    "jan",
+                    "feb",
+                    "mar",
+                    "apr",
+                    "jun",
+                    "jul",
+                    "aug",
+                    "sep",
+                    "sept",
+                    "oct",
+                    "nov",
+                    "dec",
+                    "mon",
+                    "tue",
+                    "tues",
+                    "wed",
+                    "thu",
+                    "thur",
+                    "thurs",
+                    "fri",
+                    "sat",
+                    "sun",
+                    "a.m",
+                    "p.m",
+                    "u.s",
+                    "u.k",
+                    "ph.d",
+                    "m.d",
+                    "b.a",
+                    "m.a",
+                ),
+            "es" to
+                setOf(
+                    "sr",
+                    "sra",
+                    "srta",
+                    "dr",
+                    "dra",
+                    "prof",
+                    "lic",
+                    "ing",
+                    "arq",
+                    "gral",
+                    "cnel",
+                    "cap",
+                    "ten",
+                    "sarg",
+                    "pág",
+                    "págs",
+                    "núm",
+                    "nro",
+                    "vol",
+                    "ed",
+                    "eds",
+                    "etc",
+                    "ej",
+                    "p.ej",
+                    "aprox",
+                    "depto",
+                    "av",
+                    "blvd",
+                    "col",
+                    "c.p",
+                    "tel",
+                    "ext",
+                    "ud",
+                    "uds",
+                    "vs",
+                    "a.c",
+                    "d.c",
+                    "ee.uu",
+                ),
+            "pt" to
+                setOf(
+                    "sr",
+                    "sra",
+                    "srta",
+                    "dr",
+                    "dra",
+                    "prof",
+                    "eng",
+                    "arq",
+                    "pág",
+                    "págs",
+                    "núm",
+                    "vol",
+                    "ed",
+                    "etc",
+                    "ex",
+                    "p.ex",
+                    "aprox",
+                    "av",
+                    "tel",
+                    "vs",
+                    "a.c",
+                    "d.c",
+                ),
+            "fr" to
+                setOf(
+                    "m",
+                    "mme",
+                    "mlle",
+                    "dr",
+                    "pr",
+                    "prof",
+                    "p",
+                    "pp",
+                    "vol",
+                    "éd",
+                    "etc",
+                    "ex",
+                    "p.ex",
+                    "env",
+                    "av",
+                    "bd",
+                    "tél",
+                    "vs",
+                    "av.j.-c",
+                    "apr.j.-c",
+                ),
+            "de" to
+                setOf(
+                    "dr",
+                    "prof",
+                    "bzw",
+                    "z.b",
+                    "d.h",
+                    "u.a",
+                    "usw",
+                    "etc",
+                    "ca",
+                    "nr",
+                    "s",
+                    "abb",
+                    "kap",
+                    "abs",
+                    "art",
+                    "vgl",
+                    "geb",
+                    "gest",
+                    "hrsg",
+                    "aufl",
+                    "bd",
+                ),
+            "it" to
+                setOf(
+                    "sig",
+                    "sig.ra",
+                    "dott",
+                    "prof",
+                    "ing",
+                    "arch",
+                    "pag",
+                    "pagg",
+                    "n",
+                    "vol",
+                    "ed",
+                    "ecc",
+                    "es",
+                    "p.es",
+                    "circa",
+                    "avv",
+                    "tel",
+                    "vs",
+                    "a.c",
+                    "d.c",
+                ),
+            "nl" to setOf("dhr", "mevr", "dr", "prof", "ir", "ing", "blz", "nr", "vol", "red", "enz", "bijv", "ca", "vs", "tel"),
+            "ca" to setOf("sr", "sra", "dr", "dra", "prof", "pàg", "núm", "vol", "ed", "etc", "ex", "p.ex", "aprox", "av", "tel", "vs"),
+        )
 
-    private val ABBREVIATIONS: Map<String, Set<String>> = mapOf(
-        "en" to setOf("mr", "mrs", "ms", "dr", "prof", "sr", "jr", "st", "vs", "etc", "e.g", "i.e", "fig", "figs", "no", "vol", "pp", "ed", "eds", "al", "approx", "dept", "est", "inc", "ltd", "corp", "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec", "mon", "tue", "tues", "wed", "thu", "thur", "thurs", "fri", "sat", "sun", "a.m", "p.m", "u.s", "u.k", "ph.d", "m.d", "b.a", "m.a"),
-        "es" to setOf("sr", "sra", "srta", "dr", "dra", "prof", "lic", "ing", "arq", "gral", "cnel", "cap", "ten", "sarg", "pág", "págs", "núm", "nro", "vol", "ed", "eds", "etc", "ej", "p.ej", "aprox", "depto", "av", "blvd", "col", "c.p", "tel", "ext", "ud", "uds", "vs", "a.c", "d.c", "ee.uu"),
-        "pt" to setOf("sr", "sra", "srta", "dr", "dra", "prof", "eng", "arq", "pág", "págs", "núm", "vol", "ed", "etc", "ex", "p.ex", "aprox", "av", "tel", "vs", "a.c", "d.c"),
-        "fr" to setOf("m", "mme", "mlle", "dr", "pr", "prof", "p", "pp", "vol", "éd", "etc", "ex", "p.ex", "env", "av", "bd", "tél", "vs", "av.j.-c", "apr.j.-c"),
-        "de" to setOf("dr", "prof", "bzw", "z.b", "d.h", "u.a", "usw", "etc", "ca", "nr", "s", "abb", "kap", "abs", "art", "vgl", "geb", "gest", "hrsg", "aufl", "bd"),
-        "it" to setOf("sig", "sig.ra", "dott", "prof", "ing", "arch", "pag", "pagg", "n", "vol", "ed", "ecc", "es", "p.es", "circa", "avv", "tel", "vs", "a.c", "d.c"),
-        "nl" to setOf("dhr", "mevr", "dr", "prof", "ir", "ing", "blz", "nr", "vol", "red", "enz", "bijv", "ca", "vs", "tel"),
-        "ca" to setOf("sr", "sra", "dr", "dra", "prof", "pàg", "núm", "vol", "ed", "etc", "ex", "p.ex", "aprox", "av", "tel", "vs"),
-    )
-
-    private val EXPANSIONS: Map<String, Map<String, String>> = mapOf(
-        "en" to mapOf(
-            "Dr." to "Doctor",
-            "Mr." to "Mister",
-            "Mrs." to "Missus",
-            "Ms." to "Miss",
-            "Prof." to "Professor",
-            "Sr." to "Senior",
-            "Jr." to "Junior",
-            "St." to "Saint",
-            "vs." to "versus",
-            "etc." to "et cetera",
-            "e.g." to "for example",
-            "i.e." to "that is",
-            "approx." to "approximately",
-            "dept." to "department",
-            "est." to "established",
-        ),
-        "es" to mapOf(
-            "Dr." to "Doctor",
-            "Dra." to "Doctora",
-            "Sr." to "Señor",
-            "Sra." to "Señora",
-            "Srta." to "Señorita",
-            "Prof." to "Profesor",
-            "Lic." to "Licenciado",
-            "Ing." to "Ingeniero",
-            "Arq." to "Arquitecto",
-            "etc." to "etcétera",
-            "pág." to "página",
-            "núm." to "número",
-            "aprox." to "aproximadamente",
-            "Av." to "Avenida",
-            "Ud." to "Usted",
-            "Uds." to "Ustedes",
-            "vs." to "versus",
-        ),
-        "pt" to mapOf(
-            "Dr." to "Doutor",
-            "Dra." to "Doutora",
-            "Sr." to "Senhor",
-            "Sra." to "Senhora",
-            "Prof." to "Professor",
-            "etc." to "etcétera",
-            "pág." to "página",
-            "aprox." to "aproximadamente",
-            "Av." to "Avenida",
-        ),
-        "fr" to mapOf(
-            "Dr" to "Docteur",
-            "Pr" to "Professeur",
-            "etc." to "et cetera",
-            "p.ex." to "par exemple",
-            "env." to "environ",
-            "av." to "avenue",
-            "bd" to "boulevard",
-        ),
-        "de" to mapOf(
-            "Dr." to "Doktor",
-            "Prof." to "Professor",
-            "bzw." to "beziehungsweise",
-            "z.B." to "zum Beispiel",
-            "d.h." to "das heißt",
-            "u.a." to "unter anderem",
-            "usw." to "und so weiter",
-            "ca." to "circa",
-            "Nr." to "Nummer",
-        ),
-        "it" to mapOf(
-            "Dott." to "Dottore",
-            "Prof." to "Professore",
-            "Ing." to "Ingegnere",
-            "ecc." to "eccetera",
-            "pag." to "pagina",
-            "circa" to "circa",
-            "Avv." to "Avvocato",
-        ),
-    )
+    private val EXPANSIONS: Map<String, Map<String, String>> =
+        mapOf(
+            "en" to
+                mapOf(
+                    "Dr." to "Doctor",
+                    "Mr." to "Mister",
+                    "Mrs." to "Missus",
+                    "Ms." to "Miss",
+                    "Prof." to "Professor",
+                    "Sr." to "Senior",
+                    "Jr." to "Junior",
+                    "St." to "Saint",
+                    "vs." to "versus",
+                    "etc." to "et cetera",
+                    "e.g." to "for example",
+                    "i.e." to "that is",
+                    "approx." to "approximately",
+                    "dept." to "department",
+                    "est." to "established",
+                ),
+            "es" to
+                mapOf(
+                    "Dr." to "Doctor",
+                    "Dra." to "Doctora",
+                    "Sr." to "Señor",
+                    "Sra." to "Señora",
+                    "Srta." to "Señorita",
+                    "Prof." to "Profesor",
+                    "Lic." to "Licenciado",
+                    "Ing." to "Ingeniero",
+                    "Arq." to "Arquitecto",
+                    "etc." to "etcétera",
+                    "pág." to "página",
+                    "núm." to "número",
+                    "aprox." to "aproximadamente",
+                    "Av." to "Avenida",
+                    "Ud." to "Usted",
+                    "Uds." to "Ustedes",
+                    "vs." to "versus",
+                ),
+            "pt" to
+                mapOf(
+                    "Dr." to "Doutor",
+                    "Dra." to "Doutora",
+                    "Sr." to "Senhor",
+                    "Sra." to "Senhora",
+                    "Prof." to "Professor",
+                    "etc." to "etcétera",
+                    "pág." to "página",
+                    "aprox." to "aproximadamente",
+                    "Av." to "Avenida",
+                ),
+            "fr" to
+                mapOf(
+                    "Dr" to "Docteur",
+                    "Pr" to "Professeur",
+                    "etc." to "et cetera",
+                    "p.ex." to "par exemple",
+                    "env." to "environ",
+                    "av." to "avenue",
+                    "bd" to "boulevard",
+                ),
+            "de" to
+                mapOf(
+                    "Dr." to "Doktor",
+                    "Prof." to "Professor",
+                    "bzw." to "beziehungsweise",
+                    "z.B." to "zum Beispiel",
+                    "d.h." to "das heißt",
+                    "u.a." to "unter anderem",
+                    "usw." to "und so weiter",
+                    "ca." to "circa",
+                    "Nr." to "Nummer",
+                ),
+            "it" to
+                mapOf(
+                    "Dott." to "Dottore",
+                    "Prof." to "Professore",
+                    "Ing." to "Ingegnere",
+                    "ecc." to "eccetera",
+                    "pag." to "pagina",
+                    "circa" to "circa",
+                    "Avv." to "Avvocato",
+                ),
+        )
 
     /** Abbreviations that must not end a sentence in [language]. */
-    fun abbreviations(language: String): Set<String> =
-        ABBREVIATIONS[language.lowercase()] ?: ABBREVIATIONS.getValue("en")
+    fun abbreviations(language: String): Set<String> = ABBREVIATIONS[language.lowercase()] ?: ABBREVIATIONS.getValue("en")
 
     /** Spoken expansions of abbreviations in [language]. */
-    fun expansions(language: String): Map<String, String> =
-        EXPANSIONS[language.lowercase()] ?: emptyMap()
+    fun expansions(language: String): Map<String, String> = EXPANSIONS[language.lowercase()] ?: emptyMap()
 
     private val SENTENCE_ENDERS: Set<Char> = setOf('.', '!', '?', '…', '。', '！', '？')
     private val CLOSERS: Set<Char> = setOf('"', '”', '»', ')', ']', '’', '\'')
@@ -199,7 +390,10 @@ object VoiceScript {
      * `pág.`), decimals (`3.5`), initials (`J. R. R.`), ellipses and
      * closing quotes. Newlines are paragraph breaks and always split.
      */
-    fun splitSentences(text: String, locale: LanguageTag): List<String> {
+    fun splitSentences(
+        text: String,
+        locale: LanguageTag,
+    ): List<String> {
         val abbreviations = abbreviations(locale.language)
         val sentences = mutableListOf<String>()
         for (paragraph in text.split(Regex("\\n\\s*\\n|\\n"))) {
@@ -210,7 +404,10 @@ object VoiceScript {
         return sentences
     }
 
-    private fun splitParagraph(text: String, abbreviations: Set<String>): List<String> {
+    private fun splitParagraph(
+        text: String,
+        abbreviations: Set<String>,
+    ): List<String> {
         val sentences = mutableListOf<String>()
         var start = 0
         var i = 0
@@ -226,8 +423,10 @@ object VoiceScript {
                 var after = end
                 while (after < text.length && text[after] in CLOSERS) after++
                 val atBoundary = after >= text.length || text[after].isWhitespace()
-                if (atBoundary && !isAbbreviationPeriod(text, i, abbreviations) &&
-                    !isDecimalPoint(text, i) && !isInitial(text, i)
+                if (atBoundary &&
+                    !isAbbreviationPeriod(text, i, abbreviations) &&
+                    !isDecimalPoint(text, i) &&
+                    !isInitial(text, i)
                 ) {
                     val sentence = text.substring(start, after).trim()
                     if (sentence.isNotEmpty()) sentences += sentence
@@ -261,14 +460,20 @@ object VoiceScript {
         return abbreviations.any { "$it." == withDots || it == token }
     }
 
-    private fun isDecimalPoint(text: String, periodIndex: Int): Boolean {
+    private fun isDecimalPoint(
+        text: String,
+        periodIndex: Int,
+    ): Boolean {
         if (text[periodIndex] != '.') return false
         val before = text.getOrNull(periodIndex - 1)
         val after = text.getOrNull(periodIndex + 1)
         return before?.isDigit() == true && after?.isDigit() == true
     }
 
-    private fun isInitial(text: String, periodIndex: Int): Boolean {
+    private fun isInitial(
+        text: String,
+        periodIndex: Int,
+    ): Boolean {
         if (text[periodIndex] != '.') return false
         val before = text.getOrNull(periodIndex - 1) ?: return false
         if (!before.isUpperCase()) return false
@@ -281,7 +486,10 @@ object VoiceScript {
      * colons and dashes when it exceeds [maxChars]; groups keep their
      * punctuation. Used before hard chunking so TTS pauses land well.
      */
-    fun breathGroups(sentence: String, maxChars: Int): List<String> {
+    fun breathGroups(
+        sentence: String,
+        maxChars: Int,
+    ): List<String> {
         if (TextMetrics.graphemeCount(sentence) <= maxChars) return listOf(sentence)
         val parts = mutableListOf<String>()
         val current = StringBuilder()
@@ -289,8 +497,9 @@ object VoiceScript {
         while (i < sentence.length) {
             val ch = sentence[i]
             current.append(ch)
-            val isBreak = ch in setOf(',', ';', ':', '—', '–') &&
-                (i + 1 >= sentence.length || sentence[i + 1].isWhitespace())
+            val isBreak =
+                ch in setOf(',', ';', ':', '—', '–') &&
+                    (i + 1 >= sentence.length || sentence[i + 1].isWhitespace())
             if (isBreak && TextMetrics.graphemeCount(current.toString()) >= maxChars / 2) {
                 parts += current.toString().trim()
                 current.clear()
@@ -339,7 +548,8 @@ object VoiceScript {
                 !endsSentence(last) == false
             ) {
                 packed[packed.lastIndex] = "$last $piece"
-            } else if (last != null && endsSentence(last) &&
+            } else if (last != null &&
+                endsSentence(last) &&
                 TextMetrics.graphemeCount(last) + 1 + TextMetrics.graphemeCount(piece) <= maxChars &&
                 TextMetrics.graphemeCount(last) < maxChars / 3
             ) {
@@ -359,19 +569,25 @@ object VoiceScript {
         }
     }
 
-    private fun endsSentence(text: String): Boolean =
-        text.trimEnd().lastOrNull() in SENTENCE_ENDERS
+    private fun endsSentence(text: String): Boolean = text.trimEnd().lastOrNull() in SENTENCE_ENDERS
 
     /** Pause after a chunk: longer at paragraph/sentence ends. */
-    fun pauseAfter(chunk: String, isLast: Boolean): Long = when {
-        isLast -> 0
-        chunk.trimEnd().endsWith("...") || chunk.trimEnd().endsWith("…") -> 600
-        endsSentence(chunk) -> 400
-        chunk.trimEnd().lastOrNull() in setOf(',', ';', ':') -> 200
-        else -> 250
-    }
+    fun pauseAfter(
+        chunk: String,
+        isLast: Boolean,
+    ): Long =
+        when {
+            isLast -> 0
+            chunk.trimEnd().endsWith("...") || chunk.trimEnd().endsWith("…") -> 600
+            endsSentence(chunk) -> 400
+            chunk.trimEnd().lastOrNull() in setOf(',', ';', ':') -> 200
+            else -> 250
+        }
 
-    private fun hardSplit(text: String, maxChars: Int): List<String> {
+    private fun hardSplit(
+        text: String,
+        maxChars: Int,
+    ): List<String> {
         val words = text.split(' ').filter { it.isNotEmpty() }
         val chunks = mutableListOf<String>()
         var current = StringBuilder()
@@ -419,8 +635,9 @@ object VoiceScript {
         for (rawLine in script.lines()) {
             val line = rawLine.trim()
             if (line.isEmpty() || line.startsWith("#")) continue
-            val pauseMatch = Regex("""^\[pause[: ]\s*(\d+)\s*(ms|s)?]$""", RegexOption.IGNORE_CASE)
-                .matchEntire(line)
+            val pauseMatch =
+                Regex("""^\[pause[: ]\s*(\d+)\s*(ms|s)?]$""", RegexOption.IGNORE_CASE)
+                    .matchEntire(line)
             if (pauseMatch != null) {
                 val value = pauseMatch.groupValues[1].toLong()
                 val pauseMs = if (pauseMatch.groupValues[2] == "s") value * 1000 else value
@@ -434,28 +651,33 @@ object VoiceScript {
                 }
                 continue
             }
-            val speakerMatch = Regex("""^([A-Za-zÁÉÍÓÚÑáéíóúñ][\wÁÉÍÓÚÑáéíóúñ ]{0,40}):\s+(.*)$""")
-                .matchEntire(line)
+            val speakerMatch =
+                Regex("""^([A-Za-zÁÉÍÓÚÑáéíóúñ][\wÁÉÍÓÚÑáéíóúñ ]{0,40}):\s+(.*)$""")
+                    .matchEntire(line)
             val text: String
             if (speakerMatch != null &&
                 speakerMatch.groupValues[1].uppercase() == speakerMatch.groupValues[1]
             ) {
-                currentSpeaker = speakerMatch.groupValues[1].trim()
-                    .lowercase().replaceFirstChar { it.uppercase() }
+                currentSpeaker =
+                    speakerMatch.groupValues[1]
+                        .trim()
+                        .lowercase()
+                        .replaceFirstChar { it.uppercase() }
                 text = speakerMatch.groupValues[2]
             } else {
                 text = line
             }
             val chunks = segment(text, locale, maxChars, currentSpeaker)
             chunks.forEachIndexed { index, chunk ->
-                val pause = when {
-                    index == chunks.lastIndex && pendingPauseMs != null -> pendingPauseMs!!
-                    // segment() zeroes the last chunk pause (end of
-                    // script); inside a dialogue each line still pauses.
-                    index == chunks.lastIndex && chunk.pauseAfterMs == 0L ->
-                        pauseAfter(chunk.text, isLast = false)
-                    else -> chunk.pauseAfterMs
-                }
+                val pause =
+                    when {
+                        index == chunks.lastIndex && pendingPauseMs != null -> pendingPauseMs!!
+                        // segment() zeroes the last chunk pause (end of
+                        // script); inside a dialogue each line still pauses.
+                        index == chunks.lastIndex && chunk.pauseAfterMs == 0L ->
+                            pauseAfter(chunk.text, isLast = false)
+                        else -> chunk.pauseAfterMs
+                    }
                 segments += chunk.copy(pauseAfterMs = pause)
             }
             pendingPauseMs = null
@@ -469,91 +691,135 @@ object VoiceScript {
      * number the engine reads, URLs become `enlace`. Language tables
      * cover es/en/pt/fr/de/it; others get abbreviation expansion only.
      */
-    fun expandForSpeech(text: String, locale: LanguageTag): String {
+    fun expandForSpeech(
+        text: String,
+        locale: LanguageTag,
+    ): String {
         var result = text
         val language = locale.language
         // URLs and emails first: TTS mangles them character by character.
         result = result.replace(Regex("""https?://\S+|www\.\S+"""), linkWord(language))
-        result = result.replace(
-            Regex("""[\w.+-]+@[\w-]+\.[\w.]+"""),
-            emailWord(language),
-        )
+        result =
+            result.replace(
+                Regex("""[\w.+-]+@[\w-]+\.[\w.]+"""),
+                emailWord(language),
+            )
         // Percent.
-        val percentWord = when (language) {
-            "es" -> "por ciento"
-            "pt" -> "por cento"
-            "fr" -> "pour cent"
-            "de" -> "Prozent"
-            "it" -> "per cento"
-            else -> "percent"
-        }
-        result = result.replace(Regex("""(\d+(?:[.,]\d+)?)\s*%""")) { match ->
-            "${match.groupValues[1]} $percentWord"
-        }
+        val percentWord =
+            when (language) {
+                "es" -> "por ciento"
+                "pt" -> "por cento"
+                "fr" -> "pour cent"
+                "de" -> "Prozent"
+                "it" -> "per cento"
+                else -> "percent"
+            }
+        result =
+            result.replace(Regex("""(\d+(?:[.,]\d+)?)\s*%""")) { match ->
+                "${match.groupValues[1]} $percentWord"
+            }
         // Currency symbols before/after amounts.
-        val currencies = listOf(
-            "$" to when (language) {
-                "es" -> "dólares"; "pt" -> "dólares"; "fr" -> "dollars"
-                "de" -> "Dollar"; "it" -> "dollari"; else -> "dollars"
-            },
-            "€" to when (language) {
-                "es" -> "euros"; "pt" -> "euros"; "fr" -> "euros"
-                "de" -> "Euro"; "it" -> "euro"; else -> "euros"
-            },
-            "£" to when (language) {
-                "es" -> "libras"; "pt" -> "libras"; "fr" -> "livres"
-                "de" -> "Pfund"; "it" -> "sterline"; else -> "pounds"
-            },
-        )
+        val currencies =
+            listOf(
+                "$" to
+                    when (language) {
+                        "es" -> "dólares"
+                        "pt" -> "dólares"
+                        "fr" -> "dollars"
+                        "de" -> "Dollar"
+                        "it" -> "dollari"
+                        else -> "dollars"
+                    },
+                "€" to
+                    when (language) {
+                        "es" -> "euros"
+                        "pt" -> "euros"
+                        "fr" -> "euros"
+                        "de" -> "Euro"
+                        "it" -> "euro"
+                        else -> "euros"
+                    },
+                "£" to
+                    when (language) {
+                        "es" -> "libras"
+                        "pt" -> "libras"
+                        "fr" -> "livres"
+                        "de" -> "Pfund"
+                        "it" -> "sterline"
+                        else -> "pounds"
+                    },
+            )
         for ((symbol, word) in currencies) {
             val escaped = Regex.escape(symbol)
-            result = result.replace(Regex("""$escaped\s*(\d+(?:[.,]\d+)?)""")) { match ->
-                "${match.groupValues[1]} $word"
-            }
-            result = result.replace(Regex("""(\d+(?:[.,]\d+)?)\s*$escaped""")) { match ->
-                "${match.groupValues[1]} $word"
-            }
+            result =
+                result.replace(Regex("""$escaped\s*(\d+(?:[.,]\d+)?)""")) { match ->
+                    "${match.groupValues[1]} $word"
+                }
+            result =
+                result.replace(Regex("""(\d+(?:[.,]\d+)?)\s*$escaped""")) { match ->
+                    "${match.groupValues[1]} $word"
+                }
         }
         // Ordinal markers that engines skip: 1.º / 1.ª
-        result = result.replace(Regex("""(\d+)\.º""")) { match ->
-            when (language) {
-                "es", "pt" -> "${match.groupValues[1]}º"
-                else -> match.value
+        result =
+            result.replace(Regex("""(\d+)\.º""")) { match ->
+                when (language) {
+                    "es", "pt" -> "${match.groupValues[1]}º"
+                    else -> match.value
+                }
             }
-        }
         // Abbreviations, longest first so EE.UU. wins over shorter keys.
         val table = expansions(language)
         for ((abbreviation, expansion) in table.entries.sortedByDescending { it.key.length }) {
-            result = result.replace(
-                Regex("""(?<![\w])${Regex.escape(abbreviation)}(?![\w])"""),
-                expansion,
-            )
+            result =
+                result.replace(
+                    Regex("""(?<![\w])${Regex.escape(abbreviation)}(?![\w])"""),
+                    expansion,
+                )
         }
         // Ampersand and plus between words.
-        val andWord = when (language) {
-            "es" -> "y"; "pt" -> "e"; "fr" -> "et"; "de" -> "und"; "it" -> "e"
-            else -> "and"
-        }
+        val andWord =
+            when (language) {
+                "es" -> "y"
+                "pt" -> "e"
+                "fr" -> "et"
+                "de" -> "und"
+                "it" -> "e"
+                else -> "and"
+            }
         result = result.replace(Regex("""\s&\s"""), " $andWord ")
         result = TextMetrics.collapseWhitespace(result)
         return result
     }
 
-    private fun linkWord(language: String): String = when (language) {
-        "es" -> "enlace"; "pt" -> "link"; "fr" -> "lien"; "de" -> "Link"
-        "it" -> "link"; else -> "link"
-    }
+    private fun linkWord(language: String): String =
+        when (language) {
+            "es" -> "enlace"
+            "pt" -> "link"
+            "fr" -> "lien"
+            "de" -> "Link"
+            "it" -> "link"
+            else -> "link"
+        }
 
-    private fun emailWord(language: String): String = when (language) {
-        "es" -> "correo electrónico"; "pt" -> "e-mail"; "fr" -> "e-mail"
-        "de" -> "E-Mail"; "it" -> "e-mail"; else -> "email"
-    }
+    private fun emailWord(language: String): String =
+        when (language) {
+            "es" -> "correo electrónico"
+            "pt" -> "e-mail"
+            "fr" -> "e-mail"
+            "de" -> "E-Mail"
+            "it" -> "e-mail"
+            else -> "email"
+        }
 
     /**
      * Spells out integers in [text] for engines that read digits poorly.
      * Only standalone integers up to 999,999 in supported languages.
      */
-    fun spellNumbers(text: String, locale: LanguageTag): String {
+    fun spellNumbers(
+        text: String,
+        locale: LanguageTag,
+    ): String {
         if (!NumberWords.supports(locale.language)) return text
         return Regex("""(?<![\w.,])\d{1,6}(?![\w.,])""").replace(text) { match ->
             NumberWords.spell(match.value.toLong(), locale.language) ?: match.value
@@ -565,32 +831,46 @@ object VoiceScript {
      * Word-based languages use words-per-minute; spaceless scripts use
      * characters-per-minute. Punctuation adds small pauses.
      */
-    fun estimateMs(text: String, profile: LocaleProfile, rate: Double = 1.0): Long {
+    fun estimateMs(
+        text: String,
+        profile: LocaleProfile,
+        rate: Double = 1.0,
+    ): Long {
         require(rate > 0) { "rate must be positive" }
         val plain = SubtitleMarkup.strip(text)
-        val baseMs = if (profile.estimatesByChars) {
-            val chars = TextMetrics.graphemeCount(
-                TextMetrics.collapseWhitespace(plain),
-            )
-            chars.toDouble() / profile.charsPerMinute * 60_000
-        } else {
-            val words = TextMetrics.wordCount(plain)
-            words.toDouble() / profile.wordsPerMinute * 60_000
-        }
-        val punctuationMs = plain.count { it in setOf(',', ';', ':') } * 150 +
-            plain.count { it in setOf('.', '!', '?', '…') } * 300
+        val baseMs =
+            if (profile.estimatesByChars) {
+                val chars =
+                    TextMetrics.graphemeCount(
+                        TextMetrics.collapseWhitespace(plain),
+                    )
+                chars.toDouble() / profile.charsPerMinute * 60_000
+            } else {
+                val words = TextMetrics.wordCount(plain)
+                words.toDouble() / profile.wordsPerMinute * 60_000
+            }
+        val punctuationMs =
+            plain.count { it in setOf(',', ';', ':') } * 150 +
+                plain.count { it in setOf('.', '!', '?', '…') } * 300
         return ((baseMs + punctuationMs) / rate).roundToLong()
     }
 
     /** Estimated total for a script text, segmented. */
-    fun estimateScriptMs(text: String, locale: LanguageTag, maxChars: Int = 280): Long =
-        segment(text, locale, maxChars).sumOf { it.estimatedTotalMs() }
+    fun estimateScriptMs(
+        text: String,
+        locale: LanguageTag,
+        maxChars: Int = 280,
+    ): Long = segment(text, locale, maxChars).sumOf { it.estimatedTotalMs() }
 
     /**
      * Words that must be spoken within [availableMs]: the inverse of
      * [estimateMs], for fitting narration into a fixed slot.
      */
-    fun maxWordsForSlot(availableMs: Long, profile: LocaleProfile, rate: Double = 1.0): Int {
+    fun maxWordsForSlot(
+        availableMs: Long,
+        profile: LocaleProfile,
+        rate: Double = 1.0,
+    ): Int {
         if (profile.estimatesByChars) return 0
         return (availableMs * rate * profile.wordsPerMinute / 60_000).toInt()
     }
@@ -598,12 +878,13 @@ object VoiceScript {
     // ---- SSML ---------------------------------------------------------------
 
     /** Escapes text for XML/SSML content. */
-    fun escapeXml(text: String): String = text
-        .replace("&", "&amp;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-        .replace("\"", "&quot;")
-        .replace("'", "&apos;")
+    fun escapeXml(text: String): String =
+        text
+            .replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace("\"", "&quot;")
+            .replace("'", "&apos;")
 
     /**
      * SSML for one segment: prosody, emphasis spans and trailing break.
@@ -630,7 +911,10 @@ object VoiceScript {
         return out.toString()
     }
 
-    private fun appendSegmentSsml(out: StringBuilder, segment: VoiceSegment) {
+    private fun appendSegmentSsml(
+        out: StringBuilder,
+        segment: VoiceSegment,
+    ) {
         val prosody = segment.prosody
         val needsProsody = prosody != Prosody.NORMAL
         if (needsProsody) {
@@ -639,9 +923,11 @@ object VoiceScript {
                 out.append(" rate=\"").append("%.0f%%".format(prosody.rate * 100)).append('"')
             }
             if (prosody.pitchSemitones != 0.0) {
-                out.append(" pitch=\"")
+                out
+                    .append(" pitch=\"")
                     .append(if (prosody.pitchSemitones > 0) "+" else "")
-                    .append("%.1fst".format(prosody.pitchSemitones)).append('"')
+                    .append("%.1fst".format(prosody.pitchSemitones))
+                    .append('"')
             }
             if (prosody.volume != 1.0) {
                 out.append(" volume=\"").append("%.0f".format(prosody.volume * 100)).append('"')
@@ -663,12 +949,16 @@ object VoiceScript {
         for (span in spans) {
             if (span.start < cursor) continue // overlapping span: skip
             out.append(escapeXml(segment.text.substring(cursor, span.start)))
-            val level = when (span.level) {
-                EmphasisSpan.Level.REDUCED -> "reduced"
-                EmphasisSpan.Level.MODERATE -> "moderate"
-                EmphasisSpan.Level.STRONG -> "strong"
-            }
-            out.append("<emphasis level=\"").append(level).append("\">")
+            val level =
+                when (span.level) {
+                    EmphasisSpan.Level.REDUCED -> "reduced"
+                    EmphasisSpan.Level.MODERATE -> "moderate"
+                    EmphasisSpan.Level.STRONG -> "strong"
+                }
+            out
+                .append("<emphasis level=\"")
+                .append(level)
+                .append("\">")
                 .append(escapeXml(segment.text.substring(span.start, span.end)))
                 .append("</emphasis>")
             cursor = span.end
@@ -678,22 +968,27 @@ object VoiceScript {
     }
 
     /** SSML `say-as` for a value: cardinal, ordinal, date, telephone... */
-    fun sayAs(value: String, interpretAs: String, format: String? = null): String {
+    fun sayAs(
+        value: String,
+        interpretAs: String,
+        format: String? = null,
+    ): String {
         val formatAttr = if (format != null) " format=\"${escapeXml(format)}\"" else ""
         return "<say-as interpret-as=\"${escapeXml(interpretAs)}\"$formatAttr>" +
             escapeXml(value) + "</say-as>"
     }
 
     /** Strips SSML/XML tags back to plain text, breaks become spaces. */
-    fun stripSsml(ssml: String): String = ssml
-        .replace(Regex("""<break[^>]*/>"""), " ")
-        .replace(Regex("""<[^>]+>"""), "")
-        .replace("&amp;", "&")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&apos;", "'")
-        .let { TextMetrics.collapseWhitespace(it) }
+    fun stripSsml(ssml: String): String =
+        ssml
+            .replace(Regex("""<break[^>]*/>"""), " ")
+            .replace(Regex("""<[^>]+>"""), "")
+            .replace("&amp;", "&")
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&quot;", "\"")
+            .replace("&apos;", "'")
+            .let { TextMetrics.collapseWhitespace(it) }
 }
 
 /**
@@ -709,7 +1004,10 @@ class PronunciationLexicon(
         entries.mapKeys { it.key.lowercase() }.toMutableMap()
 
     /** Adds or replaces an entry; [phoneme] is IPA or a respelling. */
-    fun put(word: String, phoneme: String) {
+    fun put(
+        word: String,
+        phoneme: String,
+    ) {
         require(word.isNotBlank() && phoneme.isNotBlank()) {
             "lexicon word and phoneme must not be blank"
         }
@@ -730,15 +1028,19 @@ class PronunciationLexicon(
      * original word stays as the element content for engines that
      * ignore the tag.
      */
-    fun applySsml(text: String, alphabet: String = "ipa"): String {
+    fun applySsml(
+        text: String,
+        alphabet: String = "ipa",
+    ): String {
         var result = VoiceScript.escapeXml(text)
         for ((word, phoneme) in entries.entries.sortedByDescending { it.key.length }) {
-            result = result.replace(
-                Regex("""(?i)(?<![\w])(${Regex.escape(word)})(?![\w])"""),
-            ) { match ->
-                "<phoneme alphabet=\"$alphabet\" ph=\"${VoiceScript.escapeXml(phoneme)}\">" +
-                    match.groupValues[1] + "</phoneme>"
-            }
+            result =
+                result.replace(
+                    Regex("""(?i)(?<![\w])(${Regex.escape(word)})(?![\w])"""),
+                ) { match ->
+                    "<phoneme alphabet=\"$alphabet\" ph=\"${VoiceScript.escapeXml(phoneme)}\">" +
+                        match.groupValues[1] + "</phoneme>"
+                }
         }
         return result
     }
@@ -747,10 +1049,11 @@ class PronunciationLexicon(
     fun applyRespelling(text: String): String {
         var result = text
         for ((word, phoneme) in entries.entries.sortedByDescending { it.key.length }) {
-            result = result.replace(
-                Regex("""(?i)(?<![\w])${Regex.escape(word)}(?![\w])"""),
-                phoneme,
-            )
+            result =
+                result.replace(
+                    Regex("""(?i)(?<![\w])${Regex.escape(word)}(?![\w])"""),
+                    phoneme,
+                )
         }
         return result
     }
@@ -759,10 +1062,14 @@ class PronunciationLexicon(
     fun toPlsXml(): String {
         val out = StringBuilder()
         out.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
-        out.append("<lexicon version=\"1.0\" alphabet=\"ipa\" xml:lang=\"")
-            .append(locale).append("\">\n")
+        out
+            .append("<lexicon version=\"1.0\" alphabet=\"ipa\" xml:lang=\"")
+            .append(locale)
+            .append("\">\n")
         for (word in words()) {
-            out.append("  <lexeme><grapheme>").append(VoiceScript.escapeXml(word))
+            out
+                .append("  <lexeme><grapheme>")
+                .append(VoiceScript.escapeXml(word))
                 .append("</grapheme><phoneme>")
                 .append(VoiceScript.escapeXml(entries.getValue(word)))
                 .append("</phoneme></lexeme>\n")
@@ -773,11 +1080,15 @@ class PronunciationLexicon(
 
     companion object {
         /** Parses the PLS subset emitted by [toPlsXml]. */
-        fun fromPlsXml(xml: String, locale: LanguageTag): PronunciationLexicon {
+        fun fromPlsXml(
+            xml: String,
+            locale: LanguageTag,
+        ): PronunciationLexicon {
             val lexicon = PronunciationLexicon(locale)
-            val pattern = Regex(
-                """<lexeme>\s*<grapheme>([^<]+)</grapheme>\s*<phoneme>([^<]+)</phoneme>\s*</lexeme>""",
-            )
+            val pattern =
+                Regex(
+                    """<lexeme>\s*<grapheme>([^<]+)</grapheme>\s*<phoneme>([^<]+)</phoneme>\s*</lexeme>""",
+                )
             for (match in pattern.findAll(xml)) {
                 lexicon.put(
                     match.groupValues[1].trim(),
@@ -797,9 +1108,11 @@ data class VoiceTimelineEntry(
 )
 
 object VoiceTimeline {
-
     /** Lays segments back to back from [startMs] using estimates. */
-    fun layout(document: VoiceScriptDocument, startMs: Long = 0): List<VoiceTimelineEntry> {
+    fun layout(
+        document: VoiceScriptDocument,
+        startMs: Long = 0,
+    ): List<VoiceTimelineEntry> {
         val entries = mutableListOf<VoiceTimelineEntry>()
         var cursor = startMs
         for (segment in document.segments) {
@@ -815,17 +1128,23 @@ object VoiceTimeline {
      * re-broken to the locale's line limits — narration and captions
      * from the same script stay in sync by construction.
      */
-    fun toSubtitleTrack(document: VoiceScriptDocument, startMs: Long = 0): SubtitleTrack {
+    fun toSubtitleTrack(
+        document: VoiceScriptDocument,
+        startMs: Long = 0,
+    ): SubtitleTrack {
         val profile = LocaleProfiles.resolve(document.locale)
-        val cues = layout(document, startMs).map { entry ->
-            SubtitleCue(
-                startMs = entry.startMs,
-                endMs = maxOf(entry.endMs, entry.startMs + profile.subtitleMinCueMs),
-                text = LineBreaker.breakLines(entry.segment.text, profile)
-                    .joinToString("\n"),
-                speaker = entry.segment.speaker,
-            )
-        }
+        val cues =
+            layout(document, startMs).map { entry ->
+                SubtitleCue(
+                    startMs = entry.startMs,
+                    endMs = maxOf(entry.endMs, entry.startMs + profile.subtitleMinCueMs),
+                    text =
+                        LineBreaker
+                            .breakLines(entry.segment.text, profile)
+                            .joinToString("\n"),
+                    speaker = entry.segment.speaker,
+                )
+            }
         return SubtitleTrack(document.locale, cues, document.title)
     }
 
@@ -833,7 +1152,10 @@ object VoiceTimeline {
      * Rate multiplier needed to fit [document] into [slotMs], clamped to
      * a sane narration range; 1.0 when it already fits.
      */
-    fun rateToFit(document: VoiceScriptDocument, slotMs: Long): Double {
+    fun rateToFit(
+        document: VoiceScriptDocument,
+        slotMs: Long,
+    ): Double {
         require(slotMs > 0) { "slotMs must be positive" }
         val estimated = document.estimatedTotalMs()
         if (estimated <= slotMs) return 1.0

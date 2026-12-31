@@ -29,14 +29,19 @@ import kotlin.math.sqrt
 
 const val TAU: Double = 2.0 * PI
 
-fun clamp01(v: Double): Double = when {
-    v.isNaN() -> 0.0
-    v < 0.0 -> 0.0
-    v > 1.0 -> 1.0
-    else -> v
-}
+fun clamp01(v: Double): Double =
+    when {
+        v.isNaN() -> 0.0
+        v < 0.0 -> 0.0
+        v > 1.0 -> 1.0
+        else -> v
+    }
 
-fun clamp(v: Double, lo: Double, hi: Double): Double {
+fun clamp(
+    v: Double,
+    lo: Double,
+    hi: Double,
+): Double {
     require(lo <= hi) { "clamp lo > hi" }
     return when {
         v.isNaN() -> lo
@@ -46,32 +51,60 @@ fun clamp(v: Double, lo: Double, hi: Double): Double {
     }
 }
 
-fun lerp(a: Double, b: Double, t: Double): Double = a + (b - a) * t
+fun lerp(
+    a: Double,
+    b: Double,
+    t: Double,
+): Double = a + (b - a) * t
 
-fun inverseLerp(a: Double, b: Double, v: Double): Double =
-    if (abs(b - a) < 1e-12) 0.0 else (v - a) / (b - a)
+fun inverseLerp(
+    a: Double,
+    b: Double,
+    v: Double,
+): Double = if (abs(b - a) < 1e-12) 0.0 else (v - a) / (b - a)
 
-fun remap(v: Double, inLo: Double, inHi: Double, outLo: Double, outHi: Double): Double =
-    lerp(outLo, outHi, inverseLerp(inLo, inHi, v))
+fun remap(
+    v: Double,
+    inLo: Double,
+    inHi: Double,
+    outLo: Double,
+    outHi: Double,
+): Double = lerp(outLo, outHi, inverseLerp(inLo, inHi, v))
 
-fun smoothstep(edge0: Double, edge1: Double, v: Double): Double {
+fun smoothstep(
+    edge0: Double,
+    edge1: Double,
+    v: Double,
+): Double {
     val t = clamp01(inverseLerp(edge0, edge1, v))
     return t * t * (3.0 - 2.0 * t)
 }
 
-fun smootherstep(edge0: Double, edge1: Double, v: Double): Double {
+fun smootherstep(
+    edge0: Double,
+    edge1: Double,
+    v: Double,
+): Double {
     val t = clamp01(inverseLerp(edge0, edge1, v))
     return t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
 }
 
 /** Local progress of [t] inside window [start, start+duration], clamped. */
-fun windowProgress(t: Double, start: Double, duration: Double): Double {
+fun windowProgress(
+    t: Double,
+    start: Double,
+    duration: Double,
+): Double {
     require(duration > 0.0) { "duration must be positive" }
     return clamp01((t - start) / duration)
 }
 
 /** Envelope: attack then sustain then release, all as fractions of duration. */
-fun envelope(t: Double, attack: Double, release: Double): Double {
+fun envelope(
+    t: Double,
+    attack: Double,
+    release: Double,
+): Double {
     val a = clamp01(attack)
     val r = clamp01(release)
     val x = clamp01(t)
@@ -91,70 +124,125 @@ fun pingPong(v: Double): Double {
 }
 
 /** Quantizes continuous time to a stepped frame rate (idea 8 style rhythm). */
-fun quantizeTime(t: Double, fps: Double): Double {
+fun quantizeTime(
+    t: Double,
+    fps: Double,
+): Double {
     require(fps > 0.0) { "fps must be positive" }
     return floor(t * fps) / fps
 }
 
-fun quantizePhase(phase: Double, steps: Int): Double {
+fun quantizePhase(
+    phase: Double,
+    steps: Int,
+): Double {
     require(steps >= 1) { "steps >= 1" }
     if (phase >= 1.0) return 1.0
     return floor(clamp01(phase) * steps) / steps
 }
 
-data class Vec2(val x: Double, val y: Double) {
+data class Vec2(
+    val x: Double,
+    val y: Double,
+) {
     operator fun plus(o: Vec2): Vec2 = Vec2(x + o.x, y + o.y)
+
     operator fun minus(o: Vec2): Vec2 = Vec2(x - o.x, y - o.y)
+
     operator fun times(s: Double): Vec2 = Vec2(x * s, y * s)
+
     operator fun div(s: Double): Vec2 = Vec2(x / s, y / s)
+
     operator fun unaryMinus(): Vec2 = Vec2(-x, -y)
+
     fun dot(o: Vec2): Double = x * o.x + y * o.y
+
     fun cross(o: Vec2): Double = x * o.y - y * o.x
+
     fun length(): Double = hypot(x, y)
+
     fun lengthSquared(): Double = x * x + y * y
+
     fun distanceTo(o: Vec2): Double = hypot(x - o.x, y - o.y)
+
     fun normalized(): Vec2 {
         val l = length()
         return if (l < 1e-12) ZERO else Vec2(x / l, y / l)
     }
+
     fun perpendicular(): Vec2 = Vec2(-y, x)
+
     fun rotate(radians: Double): Vec2 {
         val c = cos(radians)
         val s = sin(radians)
         return Vec2(x * c - y * s, x * s + y * c)
     }
-    fun rotateAround(center: Vec2, radians: Double): Vec2 =
-        center + (this - center).rotate(radians)
+
+    fun rotateAround(
+        center: Vec2,
+        radians: Double,
+    ): Vec2 = center + (this - center).rotate(radians)
+
     fun angle(): Double = atan2(y, x)
-    fun lerpTo(o: Vec2, t: Double): Vec2 = Vec2(lerp(x, o.x, t), lerp(y, o.y, t))
+
+    fun lerpTo(
+        o: Vec2,
+        t: Double,
+    ): Vec2 = Vec2(lerp(x, o.x, t), lerp(y, o.y, t))
+
     fun clampLength(maxLen: Double): Vec2 {
         val l = length()
         return if (l <= maxLen || l < 1e-12) this else this * (maxLen / l)
     }
+
     companion object {
         val ZERO = Vec2(0.0, 0.0)
         val RIGHT = Vec2(1.0, 0.0)
         val DOWN = Vec2(0.0, 1.0)
-        fun fromPolar(angle: Double, radius: Double): Vec2 =
-            Vec2(cos(angle) * radius, sin(angle) * radius)
+
+        fun fromPolar(
+            angle: Double,
+            radius: Double,
+        ): Vec2 = Vec2(cos(angle) * radius, sin(angle) * radius)
     }
 }
 
-data class Rect2(val left: Double, val top: Double, val width: Double, val height: Double) {
+data class Rect2(
+    val left: Double,
+    val top: Double,
+    val width: Double,
+    val height: Double,
+) {
     val right: Double get() = left + width
     val bottom: Double get() = top + height
     val center: Vec2 get() = Vec2(left + width / 2.0, top + height / 2.0)
-    fun contains(p: Vec2): Boolean =
-        p.x >= left && p.x <= right && p.y >= top && p.y <= bottom
-    fun inset(dx: Double, dy: Double): Rect2 =
-        Rect2(left + dx, top + dy, max(0.0, width - 2 * dx), max(0.0, height - 2 * dy))
-    fun lerpTo(o: Rect2, t: Double): Rect2 = Rect2(
-        lerp(left, o.left, t), lerp(top, o.top, t),
-        lerp(width, o.width, t), lerp(height, o.height, t),
-    )
-    fun corners(): List<Vec2> = listOf(
-        Vec2(left, top), Vec2(right, top), Vec2(right, bottom), Vec2(left, bottom),
-    )
+
+    fun contains(p: Vec2): Boolean = p.x >= left && p.x <= right && p.y >= top && p.y <= bottom
+
+    fun inset(
+        dx: Double,
+        dy: Double,
+    ): Rect2 = Rect2(left + dx, top + dy, max(0.0, width - 2 * dx), max(0.0, height - 2 * dy))
+
+    fun lerpTo(
+        o: Rect2,
+        t: Double,
+    ): Rect2 =
+        Rect2(
+            lerp(left, o.left, t),
+            lerp(top, o.top, t),
+            lerp(width, o.width, t),
+            lerp(height, o.height, t),
+        )
+
+    fun corners(): List<Vec2> =
+        listOf(
+            Vec2(left, top),
+            Vec2(right, top),
+            Vec2(right, bottom),
+            Vec2(left, bottom),
+        )
+
     fun intersection(o: Rect2): Rect2? {
         val l = max(left, o.left)
         val t = max(top, o.top)
@@ -162,6 +250,7 @@ data class Rect2(val left: Double, val top: Double, val width: Double, val heigh
         val b = min(bottom, o.bottom)
         return if (r <= l || b <= t) null else Rect2(l, t, r - l, b - t)
     }
+
     fun union(o: Rect2): Rect2 {
         val l = min(left, o.left)
         val t = min(top, o.top)
@@ -170,53 +259,85 @@ data class Rect2(val left: Double, val top: Double, val width: Double, val heigh
 }
 
 /** sRGB color with components in 0..1. */
-data class Rgba(val r: Double, val g: Double, val b: Double, val a: Double = 1.0) {
+data class Rgba(
+    val r: Double,
+    val g: Double,
+    val b: Double,
+    val a: Double = 1.0,
+) {
     fun withAlpha(alpha: Double): Rgba = copy(a = clamp01(alpha))
+
     fun scaleAlpha(f: Double): Rgba = copy(a = clamp01(a * f))
-    fun lerpTo(o: Rgba, t: Double): Rgba = Rgba(
-        lerp(r, o.r, t), lerp(g, o.g, t), lerp(b, o.b, t), lerp(a, o.a, t),
-    )
+
+    fun lerpTo(
+        o: Rgba,
+        t: Double,
+    ): Rgba =
+        Rgba(
+            lerp(r, o.r, t),
+            lerp(g, o.g, t),
+            lerp(b, o.b, t),
+            lerp(a, o.a, t),
+        )
+
     /** Relative luminance (WCAG, linearized sRGB). */
     fun luminance(): Double {
-        fun lin(c: Double): Double =
-            if (c <= 0.03928) c / 12.92 else ((c + 0.055) / 1.055).pow(2.4)
+        fun lin(c: Double): Double = if (c <= 0.03928) c / 12.92 else ((c + 0.055) / 1.055).pow(2.4)
         return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
     }
+
     fun contrastRatio(o: Rgba): Double {
         val l1 = max(luminance(), o.luminance())
         val l2 = min(luminance(), o.luminance())
         return (l1 + 0.05) / (l2 + 0.05)
     }
+
     fun toArgbInt(): Int {
         fun ch(c: Double): Int = (clamp01(c) * 255.0).roundToInt()
         return (ch(a) shl 24) or (ch(r) shl 16) or (ch(g) shl 8) or ch(b)
     }
-    fun mix(o: Rgba, t: Double): Rgba = lerpTo(o, clamp01(t))
+
+    fun mix(
+        o: Rgba,
+        t: Double,
+    ): Rgba = lerpTo(o, clamp01(t))
+
     fun darken(f: Double): Rgba {
         val k = clamp01(1.0 - f)
         return Rgba(r * k, g * k, b * k, a)
     }
+
     fun lighten(f: Double): Rgba {
         val k = clamp01(f)
         return Rgba(lerp(r, 1.0, k), lerp(g, 1.0, k), lerp(b, 1.0, k), a)
     }
+
     companion object {
         val BLACK = Rgba(0.0, 0.0, 0.0)
         val WHITE = Rgba(1.0, 1.0, 1.0)
         val TRANSPARENT = Rgba(0.0, 0.0, 0.0, 0.0)
-        fun fromArgb(argb: Long): Rgba = Rgba(
-            ((argb shr 16) and 0xFF) / 255.0,
-            ((argb shr 8) and 0xFF) / 255.0,
-            (argb and 0xFF) / 255.0,
-            ((argb shr 24) and 0xFF) / 255.0,
-        )
+
+        fun fromArgb(argb: Long): Rgba =
+            Rgba(
+                ((argb shr 16) and 0xFF) / 255.0,
+                ((argb shr 8) and 0xFF) / 255.0,
+                (argb and 0xFF) / 255.0,
+                ((argb shr 24) and 0xFF) / 255.0,
+            )
+
         fun fromHex(hex: String): Rgba {
             val s = hex.trim().removePrefix("#")
             require(s.length == 6 || s.length == 8) { "hex color must be RRGGBB or AARRGGBB" }
             val v = s.toLong(16)
             return if (s.length == 6) fromArgb(v or 0xFF000000L) else fromArgb(v)
         }
-        fun fromHsv(h: Double, s: Double, v: Double, a: Double = 1.0): Rgba {
+
+        fun fromHsv(
+            h: Double,
+            s: Double,
+            v: Double,
+            a: Double = 1.0,
+        ): Rgba {
             val hue = wrap01(h) * 6.0
             val i = floor(hue).toInt() % 6
             val f = hue - floor(hue)
@@ -239,18 +360,23 @@ fun Rgba.toHsv(): Triple<Double, Double, Double> {
     val mx = max(r, max(g, b))
     val mn = min(r, min(g, b))
     val d = mx - mn
-    val h = when {
-        d < 1e-12 -> 0.0
-        mx == r -> wrap01(((g - b) / d) / 6.0)
-        mx == g -> ((b - r) / d + 2.0) / 6.0
-        else -> ((r - g) / d + 4.0) / 6.0
-    }
+    val h =
+        when {
+            d < 1e-12 -> 0.0
+            mx == r -> wrap01(((g - b) / d) / 6.0)
+            mx == g -> ((b - r) / d + 2.0) / 6.0
+            else -> ((r - g) / d + 4.0) / 6.0
+        }
     val s = if (mx < 1e-12) 0.0 else d / mx
     return Triple(h, s, mx)
 }
 
 /** Interpolates hue along the shortest arc (theme morphs, idea 28). */
-fun lerpHsv(a: Rgba, b: Rgba, t: Double): Rgba {
+fun lerpHsv(
+    a: Rgba,
+    b: Rgba,
+    t: Double,
+): Rgba {
     val (h1, s1, v1) = a.toHsv()
     val (h2, s2, v2) = b.toHsv()
     var dh = h2 - h1
@@ -269,21 +395,37 @@ data class Paint(
     val roundCap: Boolean = true,
 ) {
     fun alpha(f: Double): Paint = copy(color = color.scaleAlpha(f))
+
     fun stroke(width: Double): Paint = copy(strokeWidth = width, filled = false)
 }
 
 /** Renderer-agnostic drawing primitive emitted by every visual engine. */
 sealed interface DrawCommand {
     val paint: Paint
-    data class Line(val from: Vec2, val to: Vec2, override val paint: Paint) : DrawCommand
+
+    data class Line(
+        val from: Vec2,
+        val to: Vec2,
+        override val paint: Paint,
+    ) : DrawCommand
+
     data class Polyline(
         val points: List<Vec2>,
         val closed: Boolean,
         override val paint: Paint,
     ) : DrawCommand
-    data class Polygon(val points: List<Vec2>, override val paint: Paint) : DrawCommand
-    data class Circle(val center: Vec2, val radius: Double, override val paint: Paint) :
-        DrawCommand
+
+    data class Polygon(
+        val points: List<Vec2>,
+        override val paint: Paint,
+    ) : DrawCommand
+
+    data class Circle(
+        val center: Vec2,
+        val radius: Double,
+        override val paint: Paint,
+    ) : DrawCommand
+
     data class Ellipse(
         val center: Vec2,
         val radiusX: Double,
@@ -291,6 +433,7 @@ sealed interface DrawCommand {
         val rotation: Double,
         override val paint: Paint,
     ) : DrawCommand
+
     data class Arc(
         val center: Vec2,
         val radius: Double,
@@ -298,8 +441,13 @@ sealed interface DrawCommand {
         val sweepAngle: Double,
         override val paint: Paint,
     ) : DrawCommand
-    data class RectCmd(val rect: Rect2, val cornerRadius: Double, override val paint: Paint) :
-        DrawCommand
+
+    data class RectCmd(
+        val rect: Rect2,
+        val cornerRadius: Double,
+        override val paint: Paint,
+    ) : DrawCommand
+
     data class Text(
         val text: String,
         val origin: Vec2,
@@ -311,10 +459,14 @@ sealed interface DrawCommand {
         val bold: Boolean,
         override val paint: Paint,
     ) : DrawCommand
+
     /** Clip subsequent commands to [polygon] until [Restore]. */
-    data class Clip(val polygon: List<Vec2>) : DrawCommand {
+    data class Clip(
+        val polygon: List<Vec2>,
+    ) : DrawCommand {
         override val paint: Paint get() = Paint(Rgba.TRANSPARENT)
     }
+
     data object Restore : DrawCommand {
         override val paint: Paint get() = Paint(Rgba.TRANSPARENT)
     }
@@ -328,13 +480,17 @@ data class MotionFrame(
 ) {
     fun bounds(): Rect2? {
         var acc: Rect2? = null
+
         fun grow(p: Vec2) {
             val r = Rect2(p.x, p.y, 0.0, 0.0)
             acc = acc?.union(r) ?: r
         }
         for (c in commands) {
             when (c) {
-                is DrawCommand.Line -> { grow(c.from); grow(c.to) }
+                is DrawCommand.Line -> {
+                    grow(c.from)
+                    grow(c.to)
+                }
                 is DrawCommand.Polyline -> c.points.forEach(::grow)
                 is DrawCommand.Polygon -> c.points.forEach(::grow)
                 is DrawCommand.Circle -> {
@@ -360,30 +516,77 @@ data class MotionFrame(
         }
         return acc
     }
+
     /** Stable content hash: same seek(t) must always produce the same hash. */
     fun contentHash(): Long {
         var h = 1469598103934665603L
+
         fun mix(v: Long) {
             h = h xor v
             h *= 1099511628211L
         }
+
         fun mixD(d: Double) = mix((d * 1e6).roundToInt().toLong())
         mix(commands.size.toLong())
         for (c in commands) {
-            mix(c.javaClass.name.hashCode().toLong())
+            mix(
+                c.javaClass.name
+                    .hashCode()
+                    .toLong(),
+            )
             when (c) {
-                is DrawCommand.Line -> { mixD(c.from.x); mixD(c.from.y); mixD(c.to.x); mixD(c.to.y) }
-                is DrawCommand.Polyline -> c.points.forEach { mixD(it.x); mixD(it.y) }
-                is DrawCommand.Polygon -> c.points.forEach { mixD(it.x); mixD(it.y) }
-                is DrawCommand.Circle -> { mixD(c.center.x); mixD(c.center.y); mixD(c.radius) }
-                is DrawCommand.Ellipse -> { mixD(c.center.x); mixD(c.radiusX); mixD(c.radiusY) }
-                is DrawCommand.Arc -> { mixD(c.center.x); mixD(c.radius); mixD(c.sweepAngle) }
-                is DrawCommand.RectCmd -> { mixD(c.rect.left); mixD(c.rect.top); mixD(c.rect.width) }
-                is DrawCommand.Text -> { mix(c.text.hashCode().toLong()); mixD(c.origin.x) }
-                is DrawCommand.Clip -> c.polygon.forEach { mixD(it.x); mixD(it.y) }
+                is DrawCommand.Line -> {
+                    mixD(c.from.x)
+                    mixD(c.from.y)
+                    mixD(c.to.x)
+                    mixD(c.to.y)
+                }
+                is DrawCommand.Polyline ->
+                    c.points.forEach {
+                        mixD(it.x)
+                        mixD(it.y)
+                    }
+                is DrawCommand.Polygon ->
+                    c.points.forEach {
+                        mixD(it.x)
+                        mixD(it.y)
+                    }
+                is DrawCommand.Circle -> {
+                    mixD(c.center.x)
+                    mixD(c.center.y)
+                    mixD(c.radius)
+                }
+                is DrawCommand.Ellipse -> {
+                    mixD(c.center.x)
+                    mixD(c.radiusX)
+                    mixD(c.radiusY)
+                }
+                is DrawCommand.Arc -> {
+                    mixD(c.center.x)
+                    mixD(c.radius)
+                    mixD(c.sweepAngle)
+                }
+                is DrawCommand.RectCmd -> {
+                    mixD(c.rect.left)
+                    mixD(c.rect.top)
+                    mixD(c.rect.width)
+                }
+                is DrawCommand.Text -> {
+                    mix(c.text.hashCode().toLong())
+                    mixD(c.origin.x)
+                }
+                is DrawCommand.Clip ->
+                    c.polygon.forEach {
+                        mixD(it.x)
+                        mixD(it.y)
+                    }
                 DrawCommand.Restore -> mix(7L)
             }
-            mix(c.paint.color.toArgbInt().toLong())
+            mix(
+                c.paint.color
+                    .toArgbInt()
+                    .toLong(),
+            )
         }
         return h
     }
@@ -391,28 +594,60 @@ data class MotionFrame(
 
 class FrameBuilder {
     private val out = ArrayList<DrawCommand>()
-    fun add(c: DrawCommand): FrameBuilder { out.add(c); return this }
-    fun addAll(cs: Iterable<DrawCommand>): FrameBuilder { out.addAll(cs); return this }
-    fun line(from: Vec2, to: Vec2, paint: Paint): FrameBuilder =
-        add(DrawCommand.Line(from, to, paint))
-    fun polyline(points: List<Vec2>, paint: Paint, closed: Boolean = false): FrameBuilder {
+
+    fun add(c: DrawCommand): FrameBuilder {
+        out.add(c)
+        return this
+    }
+
+    fun addAll(cs: Iterable<DrawCommand>): FrameBuilder {
+        out.addAll(cs)
+        return this
+    }
+
+    fun line(
+        from: Vec2,
+        to: Vec2,
+        paint: Paint,
+    ): FrameBuilder = add(DrawCommand.Line(from, to, paint))
+
+    fun polyline(
+        points: List<Vec2>,
+        paint: Paint,
+        closed: Boolean = false,
+    ): FrameBuilder {
         if (points.size >= 2) add(DrawCommand.Polyline(points, closed, paint))
         return this
     }
-    fun polygon(points: List<Vec2>, paint: Paint): FrameBuilder {
+
+    fun polygon(
+        points: List<Vec2>,
+        paint: Paint,
+    ): FrameBuilder {
         if (points.size >= 3) add(DrawCommand.Polygon(points, paint))
         return this
     }
-    fun circle(center: Vec2, radius: Double, paint: Paint): FrameBuilder {
+
+    fun circle(
+        center: Vec2,
+        radius: Double,
+        paint: Paint,
+    ): FrameBuilder {
         if (radius > 0.0) add(DrawCommand.Circle(center, radius, paint))
         return this
     }
-    fun rect(rect: Rect2, paint: Paint, cornerRadius: Double = 0.0): FrameBuilder {
+
+    fun rect(
+        rect: Rect2,
+        paint: Paint,
+        cornerRadius: Double = 0.0,
+    ): FrameBuilder {
         if (rect.width > 0.0 && rect.height > 0.0) {
             add(DrawCommand.RectCmd(rect, cornerRadius, paint))
         }
         return this
     }
+
     fun text(
         text: String,
         origin: Vec2,
@@ -427,33 +662,71 @@ class FrameBuilder {
         if (text.isNotEmpty() && fontSize > 0.0) {
             add(
                 DrawCommand.Text(
-                    text, origin, fontSize, rotation, scaleX, scaleY,
-                    monospace, bold, paint,
+                    text,
+                    origin,
+                    fontSize,
+                    rotation,
+                    scaleX,
+                    scaleY,
+                    monospace,
+                    bold,
+                    paint,
                 ),
             )
         }
         return this
     }
+
     fun clip(polygon: List<Vec2>): FrameBuilder = add(DrawCommand.Clip(polygon))
+
     fun restore(): FrameBuilder = add(DrawCommand.Restore)
-    fun build(timeSeconds: Double, label: String = ""): MotionFrame =
-        MotionFrame(timeSeconds, out.toList(), label)
+
+    fun build(
+        timeSeconds: Double,
+        label: String = "",
+    ): MotionFrame = MotionFrame(timeSeconds, out.toList(), label)
+
     val size: Int get() = out.size
 }
 
 /** Easing library: pure functions on clamped progress, endpoints exact. */
 enum class Easing {
-    LINEAR, IN_QUAD, OUT_QUAD, IN_OUT_QUAD,
-    IN_CUBIC, OUT_CUBIC, IN_OUT_CUBIC,
-    IN_QUART, OUT_QUART, IN_OUT_QUART,
-    IN_QUINT, OUT_QUINT, IN_OUT_QUINT,
-    IN_SINE, OUT_SINE, IN_OUT_SINE,
-    IN_EXPO, OUT_EXPO, IN_OUT_EXPO,
-    IN_CIRC, OUT_CIRC, IN_OUT_CIRC,
-    IN_BACK, OUT_BACK, IN_OUT_BACK,
-    IN_ELASTIC, OUT_ELASTIC, IN_OUT_ELASTIC,
-    IN_BOUNCE, OUT_BOUNCE, IN_OUT_BOUNCE,
-    OUT_OVERSHOOT_SOFT, SETTLE, ANTICIPATE, SNAP;
+    LINEAR,
+    IN_QUAD,
+    OUT_QUAD,
+    IN_OUT_QUAD,
+    IN_CUBIC,
+    OUT_CUBIC,
+    IN_OUT_CUBIC,
+    IN_QUART,
+    OUT_QUART,
+    IN_OUT_QUART,
+    IN_QUINT,
+    OUT_QUINT,
+    IN_OUT_QUINT,
+    IN_SINE,
+    OUT_SINE,
+    IN_OUT_SINE,
+    IN_EXPO,
+    OUT_EXPO,
+    IN_OUT_EXPO,
+    IN_CIRC,
+    OUT_CIRC,
+    IN_OUT_CIRC,
+    IN_BACK,
+    OUT_BACK,
+    IN_OUT_BACK,
+    IN_ELASTIC,
+    OUT_ELASTIC,
+    IN_OUT_ELASTIC,
+    IN_BOUNCE,
+    OUT_BOUNCE,
+    IN_OUT_BOUNCE,
+    OUT_OVERSHOOT_SOFT,
+    SETTLE,
+    ANTICIPATE,
+    SNAP,
+    ;
 
     fun apply(tRaw: Double): Double {
         val t = clamp01(tRaw)
@@ -480,18 +753,20 @@ enum class Easing {
             IN_OUT_SINE -> -(cos(PI * t) - 1.0) / 2.0
             IN_EXPO -> 2.0.pow(10.0 * t - 10.0)
             OUT_EXPO -> 1.0 - 2.0.pow(-10.0 * t)
-            IN_OUT_EXPO -> if (t < 0.5) {
-                2.0.pow(20.0 * t - 10.0) / 2.0
-            } else {
-                (2.0 - 2.0.pow(-20.0 * t + 10.0)) / 2.0
-            }
+            IN_OUT_EXPO ->
+                if (t < 0.5) {
+                    2.0.pow(20.0 * t - 10.0) / 2.0
+                } else {
+                    (2.0 - 2.0.pow(-20.0 * t + 10.0)) / 2.0
+                }
             IN_CIRC -> 1.0 - sqrt(1.0 - t * t)
             OUT_CIRC -> sqrt(1.0 - (t - 1.0) * (t - 1.0))
-            IN_OUT_CIRC -> if (t < 0.5) {
-                (1.0 - sqrt(1.0 - (2.0 * t).pow(2))) / 2.0
-            } else {
-                (sqrt(1.0 - (-2.0 * t + 2.0).pow(2)) + 1.0) / 2.0
-            }
+            IN_OUT_CIRC ->
+                if (t < 0.5) {
+                    (1.0 - sqrt(1.0 - (2.0 * t).pow(2))) / 2.0
+                } else {
+                    (sqrt(1.0 - (-2.0 * t + 2.0).pow(2)) + 1.0) / 2.0
+                }
             IN_BACK -> {
                 val c1 = 1.70158
                 val c3 = c1 + 1.0
@@ -529,11 +804,12 @@ enum class Easing {
             }
             OUT_BOUNCE -> bounceOut(t)
             IN_BOUNCE -> 1.0 - bounceOut(1.0 - t)
-            IN_OUT_BOUNCE -> if (t < 0.5) {
-                (1.0 - bounceOut(1.0 - 2.0 * t)) / 2.0
-            } else {
-                (1.0 + bounceOut(2.0 * t - 1.0)) / 2.0
-            }
+            IN_OUT_BOUNCE ->
+                if (t < 0.5) {
+                    (1.0 - bounceOut(1.0 - 2.0 * t)) / 2.0
+                } else {
+                    (1.0 + bounceOut(2.0 * t - 1.0)) / 2.0
+                }
             OUT_OVERSHOOT_SOFT -> {
                 val c1 = 1.2
                 val c3 = c1 + 1.0
@@ -595,9 +871,14 @@ data class SpringSpec(
     init {
         require(stiffness > 0.0 && mass > 0.0 && dampingRatio >= 0.0) { "bad spring" }
     }
+
     val omega: Double get() = sqrt(stiffness / mass)
 
-    fun valueAt(t: Double, from: Double, to: Double): Double {
+    fun valueAt(
+        t: Double,
+        from: Double,
+        to: Double,
+    ): Double {
         if (t <= 0.0) return from
         val w = omega
         val z = dampingRatio
@@ -620,7 +901,11 @@ data class SpringSpec(
         }
     }
 
-    fun velocityAt(t: Double, from: Double, to: Double): Double {
+    fun velocityAt(
+        t: Double,
+        from: Double,
+        to: Double,
+    ): Double {
         if (t <= 0.0) return 0.0
         val h = 1e-4
         return (valueAt(t + h, from, to) - valueAt(max(0.0, t - h), from, to)) /
@@ -651,7 +936,9 @@ data class SpringSpec(
 }
 
 /** Deterministic SplitMix64 RNG; same seed -> same stream on every platform. */
-class Rng(seed: Long) {
+class Rng(
+    seed: Long,
+) {
     private var state: Long = seed
     private var spareGaussian: Double? = null
 
@@ -662,16 +949,32 @@ class Rng(seed: Long) {
         z = (z xor (z ushr 27)) * -7723592293110705685L
         return z xor (z ushr 31)
     }
+
     fun nextDouble(): Double = (nextLong() ushr 11).toDouble() / (1L shl 53).toDouble()
+
     fun nextFloat(): Float = nextDouble().toFloat()
-    fun range(lo: Double, hi: Double): Double = lo + nextDouble() * (hi - lo)
-    fun rangeInt(lo: Int, hiExclusive: Int): Int {
+
+    fun range(
+        lo: Double,
+        hi: Double,
+    ): Double = lo + nextDouble() * (hi - lo)
+
+    fun rangeInt(
+        lo: Int,
+        hiExclusive: Int,
+    ): Int {
         require(hiExclusive > lo) { "empty int range" }
         return lo + (nextDouble() * (hiExclusive - lo)).toInt().coerceAtMost(hiExclusive - lo - 1)
     }
+
     fun boolean(probability: Double = 0.5): Boolean = nextDouble() < probability
+
     fun sign(): Double = if (boolean()) 1.0 else -1.0
-    fun gaussian(mean: Double = 0.0, stdDev: Double = 1.0): Double {
+
+    fun gaussian(
+        mean: Double = 0.0,
+        stdDev: Double = 1.0,
+    ): Double {
         spareGaussian?.let {
             spareGaussian = null
             return mean + it * stdDev
@@ -688,30 +991,42 @@ class Rng(seed: Long) {
         spareGaussian = v * mul
         return mean + u * mul * stdDev
     }
+
     fun <T> choice(items: List<T>): T {
         require(items.isNotEmpty()) { "choice of empty" }
         return items[rangeInt(0, items.size)]
     }
+
     fun <T> shuffled(items: List<T>): List<T> {
         val copy = items.toMutableList()
         for (i in copy.size - 1 downTo 1) {
             val j = rangeInt(0, i + 1)
-            val tmp = copy[i]; copy[i] = copy[j]; copy[j] = tmp
+            val tmp = copy[i]
+            copy[i] = copy[j]
+            copy[j] = tmp
         }
         return copy
     }
+
     /** Independent child stream, stable regardless of draws on this stream. */
     fun fork(streamId: Long): Rng = Rng(state xor (streamId * -7046029254386353131L))
-    fun pointInRect(rect: Rect2): Vec2 =
-        Vec2(range(rect.left, rect.right), range(rect.top, rect.bottom))
-    fun pointInDisc(center: Vec2, radius: Double): Vec2 {
+
+    fun pointInRect(rect: Rect2): Vec2 = Vec2(range(rect.left, rect.right), range(rect.top, rect.bottom))
+
+    fun pointInDisc(
+        center: Vec2,
+        radius: Double,
+    ): Vec2 {
         val r = radius * sqrt(nextDouble())
         return center + Vec2.fromPolar(nextDouble() * TAU, r)
     }
 }
 
 /** Stateless seeded hash -> [0,1); order-independent per-index randomness. */
-fun hash01(seed: Long, index: Long): Double {
+fun hash01(
+    seed: Long,
+    index: Long,
+): Double {
     var z = seed + index * -7046029254386353131L
     z = (z xor (z ushr 30)) * -4658895280553007687L
     z = (z xor (z ushr 27)) * -7723592293110705685L
@@ -719,17 +1034,30 @@ fun hash01(seed: Long, index: Long): Double {
     return (z ushr 11).toDouble() / (1L shl 53).toDouble()
 }
 
-fun hash01(seed: Long, a: Long, b: Long): Double =
-    hash01(seed, a * 1000003L xor b)
+fun hash01(
+    seed: Long,
+    a: Long,
+    b: Long,
+): Double = hash01(seed, a * 1000003L xor b)
 
-fun hashSigned(seed: Long, index: Long): Double = hash01(seed, index) * 2.0 - 1.0
+fun hashSigned(
+    seed: Long,
+    index: Long,
+): Double = hash01(seed, index) * 2.0 - 1.0
 
 /** Value noise + fBm + 2D simplex, all seeded and pure (idea 6 substrate). */
-class Noise2D(private val seed: Long) {
-    private fun lattice(ix: Int, iy: Int): Double =
-        hash01(seed, ix.toLong() * 374761393L + iy.toLong() * 668265263L) * 2.0 - 1.0
+class Noise2D(
+    private val seed: Long,
+) {
+    private fun lattice(
+        ix: Int,
+        iy: Int,
+    ): Double = hash01(seed, ix.toLong() * 374761393L + iy.toLong() * 668265263L) * 2.0 - 1.0
 
-    fun value(x: Double, y: Double): Double {
+    fun value(
+        x: Double,
+        y: Double,
+    ): Double {
         val ix = floor(x).toInt()
         val iy = floor(y).toInt()
         val fx = x - ix
@@ -743,7 +1071,13 @@ class Noise2D(private val seed: Long) {
         return lerp(lerp(a, b, ux), lerp(c, d, ux), uy)
     }
 
-    fun fbm(x: Double, y: Double, octaves: Int = 4, lacunarity: Double = 2.0, gain: Double = 0.5): Double {
+    fun fbm(
+        x: Double,
+        y: Double,
+        octaves: Int = 4,
+        lacunarity: Double = 2.0,
+        gain: Double = 0.5,
+    ): Double {
         require(octaves in 1..10) { "octaves 1..10" }
         var amp = 1.0
         var freq = 1.0
@@ -758,23 +1092,40 @@ class Noise2D(private val seed: Long) {
         return sum / norm
     }
 
-    fun ridged(x: Double, y: Double, octaves: Int = 4): Double =
-        1.0 - abs(fbm(x, y, octaves))
+    fun ridged(
+        x: Double,
+        y: Double,
+        octaves: Int = 4,
+    ): Double = 1.0 - abs(fbm(x, y, octaves))
 
     /** Curl of the fBm potential: divergence-free flow direction. */
-    fun curl(x: Double, y: Double, eps: Double = 0.01): Vec2 {
+    fun curl(
+        x: Double,
+        y: Double,
+        eps: Double = 0.01,
+    ): Vec2 {
         val dx = (fbm(x + eps, y, 3) - fbm(x - eps, y, 3)) / (2.0 * eps)
         val dy = (fbm(x, y + eps, 3) - fbm(x, y - eps, 3)) / (2.0 * eps)
         return Vec2(dy, -dx)
     }
 
-    fun simplex(xIn: Double, yIn: Double): Double {
+    fun simplex(
+        xIn: Double,
+        yIn: Double,
+    ): Double {
         val f2 = 0.5 * (sqrt(3.0) - 1.0)
         val g2 = (3.0 - sqrt(3.0)) / 6.0
-        val grads = arrayOf(
-            1.0 to 1.0, -1.0 to 1.0, 1.0 to -1.0, -1.0 to -1.0,
-            1.0 to 0.0, -1.0 to 0.0, 0.0 to 1.0, 0.0 to -1.0,
-        )
+        val grads =
+            arrayOf(
+                1.0 to 1.0,
+                -1.0 to 1.0,
+                1.0 to -1.0,
+                -1.0 to -1.0,
+                1.0 to 0.0,
+                -1.0 to 0.0,
+                0.0 to 1.0,
+                0.0 to -1.0,
+            )
         val s = (xIn + yIn) * f2
         val i = floor(xIn + s).toInt()
         val j = floor(yIn + s).toInt()
@@ -787,19 +1138,30 @@ class Noise2D(private val seed: Long) {
         val y1 = y0 - j1 + g2
         val x2 = x0 - 1.0 + 2.0 * g2
         val y2 = y0 - 1.0 + 2.0 * g2
-        fun corner(ii: Int, jj: Int, x: Double, y: Double): Double {
+
+        fun corner(
+            ii: Int,
+            jj: Int,
+            x: Double,
+            y: Double,
+        ): Double {
             var tt = 0.5 - x * x - y * y
             if (tt < 0.0) return 0.0
             val g = grads[(hash01(seed, ii.toLong(), jj.toLong()) * 8).toInt() % 8]
             tt *= tt
             return tt * tt * (g.first * x + g.second * y)
         }
-        val n = corner(i, j, x0, y0) + corner(i + i1, j + j1, x1, y1) +
-            corner(i + 1, j + 1, x2, y2)
+        val n =
+            corner(i, j, x0, y0) + corner(i + i1, j + j1, x1, y1) +
+                corner(i + 1, j + 1, x2, y2)
         return 70.0 * n // ~[-1,1]
     }
 
-    fun simplexFbm(x: Double, y: Double, octaves: Int = 4): Double {
+    fun simplexFbm(
+        x: Double,
+        y: Double,
+        octaves: Int = 4,
+    ): Double {
         var amp = 1.0
         var freq = 1.0
         var sum = 0.0
@@ -814,14 +1176,25 @@ class Noise2D(private val seed: Long) {
     }
 }
 
-fun noise1D(seed: Long, x: Double): Double = Noise2D(seed).value(x, 0.0)
+fun noise1D(
+    seed: Long,
+    x: Double,
+): Double = Noise2D(seed).value(x, 0.0)
 
 /** Smooth organic wiggle around zero, amplitude 1 (hand-drawn boil etc.). */
-fun wiggle(seed: Long, t: Double, frequency: Double = 1.0): Double =
-    Noise2D(seed).fbm(t * frequency, seed.toDouble() * 0.001, 3)
+fun wiggle(
+    seed: Long,
+    t: Double,
+    frequency: Double = 1.0,
+): Double = Noise2D(seed).fbm(t * frequency, seed.toDouble() * 0.001, 3)
 
 /** Cubic Bezier segment with arc-length parameterization. */
-data class CubicBezier(val p0: Vec2, val p1: Vec2, val p2: Vec2, val p3: Vec2) {
+data class CubicBezier(
+    val p0: Vec2,
+    val p1: Vec2,
+    val p2: Vec2,
+    val p3: Vec2,
+) {
     fun point(t: Double): Vec2 {
         val u = 1.0 - t
         val a = u * u * u
@@ -833,13 +1206,17 @@ data class CubicBezier(val p0: Vec2, val p1: Vec2, val p2: Vec2, val p3: Vec2) {
             a * p0.y + b * p1.y + c * p2.y + d * p3.y,
         )
     }
+
     fun derivative(t: Double): Vec2 {
         val u = 1.0 - t
         return (p1 - p0) * (3.0 * u * u) + (p2 - p1) * (6.0 * u * t) +
             (p3 - p2) * (3.0 * t * t)
     }
+
     fun tangent(t: Double): Vec2 = derivative(t).normalized()
+
     fun normal(t: Double): Vec2 = tangent(t).perpendicular()
+
     fun length(samples: Int = 64): Double {
         var sum = 0.0
         var prev = point(0.0)
@@ -850,8 +1227,12 @@ data class CubicBezier(val p0: Vec2, val p1: Vec2, val p2: Vec2, val p3: Vec2) {
         }
         return sum
     }
+
     /** Parameter t at arc distance [dist] from p0 (bisection on samples). */
-    fun tAtDistance(dist: Double, samples: Int = 128): Double {
+    fun tAtDistance(
+        dist: Double,
+        samples: Int = 128,
+    ): Double {
         val table = arcTable(samples)
         val total = table.last()
         if (dist <= 0.0) return 0.0
@@ -867,6 +1248,7 @@ data class CubicBezier(val p0: Vec2, val p1: Vec2, val p2: Vec2, val p3: Vec2) {
         val frac = if (segLen < 1e-12) 0.0 else (dist - table[i - 1]) / segLen
         return (i - 1 + frac) / samples
     }
+
     fun arcTable(samples: Int = 128): DoubleArray {
         val table = DoubleArray(samples + 1)
         var prev = point(0.0)
@@ -877,6 +1259,7 @@ data class CubicBezier(val p0: Vec2, val p1: Vec2, val p2: Vec2, val p3: Vec2) {
         }
         return table
     }
+
     fun split(t: Double): Pair<CubicBezier, CubicBezier> {
         val a = p0.lerpTo(p1, t)
         val b = p1.lerpTo(p2, t)
@@ -886,10 +1269,12 @@ data class CubicBezier(val p0: Vec2, val p1: Vec2, val p2: Vec2, val p3: Vec2) {
         val f = d.lerpTo(e, t)
         return CubicBezier(p0, a, d, f) to CubicBezier(f, e, c, p3)
     }
+
     fun sample(count: Int): List<Vec2> {
         require(count >= 2) { "count >= 2" }
         return (0 until count).map { point(it.toDouble() / (count - 1)) }
     }
+
     fun sampleByArcLength(count: Int): List<Vec2> {
         require(count >= 2) { "count >= 2" }
         val total = length(128)
@@ -897,10 +1282,19 @@ data class CubicBezier(val p0: Vec2, val p1: Vec2, val p2: Vec2, val p3: Vec2) {
             point(tAtDistance(total * it / (count - 1)))
         }
     }
+
     companion object {
-        fun line(a: Vec2, b: Vec2): CubicBezier =
-            CubicBezier(a, a.lerpTo(b, 1.0 / 3.0), a.lerpTo(b, 2.0 / 3.0), b)
-        fun arc(center: Vec2, radius: Double, start: Double, sweep: Double): CubicBezier {
+        fun line(
+            a: Vec2,
+            b: Vec2,
+        ): CubicBezier = CubicBezier(a, a.lerpTo(b, 1.0 / 3.0), a.lerpTo(b, 2.0 / 3.0), b)
+
+        fun arc(
+            center: Vec2,
+            radius: Double,
+            start: Double,
+            sweep: Double,
+        ): CubicBezier {
             val k = 4.0 / 3.0 * kotlin.math.tan(sweep / 4.0)
             val p0 = center + Vec2.fromPolar(start, radius)
             val p3 = center + Vec2.fromPolar(start + sweep, radius)
@@ -912,15 +1306,20 @@ data class CubicBezier(val p0: Vec2, val p1: Vec2, val p2: Vec2, val p3: Vec2) {
 }
 
 /** Catmull-Rom spline through points, converted to cubic segments. */
-fun catmullRom(points: List<Vec2>, tension: Double = 0.5, closed: Boolean = false):
-    List<CubicBezier> {
+fun catmullRom(
+    points: List<Vec2>,
+    tension: Double = 0.5,
+    closed: Boolean = false,
+): List<CubicBezier> {
     if (points.size < 2) return emptyList()
-    fun at(i: Int): Vec2 = when {
-        closed -> points[((i % points.size) + points.size) % points.size]
-        i < 0 -> points.first()
-        i >= points.size -> points.last()
-        else -> points[i]
-    }
+
+    fun at(i: Int): Vec2 =
+        when {
+            closed -> points[((i % points.size) + points.size) % points.size]
+            i < 0 -> points.first()
+            i >= points.size -> points.last()
+            else -> points[i]
+        }
     val segments = if (closed) points.size else points.size - 1
     return (0 until segments).map { i ->
         val p0 = at(i - 1)
@@ -938,7 +1337,10 @@ fun catmullRom(points: List<Vec2>, tension: Double = 0.5, closed: Boolean = fals
 
 /** Polyline arc-length utilities used by draw-on, text-on-path, morphs. */
 object PathMath {
-    fun length(points: List<Vec2>, closed: Boolean = false): Double {
+    fun length(
+        points: List<Vec2>,
+        closed: Boolean = false,
+    ): Double {
         if (points.size < 2) return 0.0
         var sum = 0.0
         for (i in 1 until points.size) sum += points[i - 1].distanceTo(points[i])
@@ -946,7 +1348,10 @@ object PathMath {
         return sum
     }
 
-    fun cumulative(points: List<Vec2>, closed: Boolean = false): DoubleArray {
+    fun cumulative(
+        points: List<Vec2>,
+        closed: Boolean = false,
+    ): DoubleArray {
         val n = if (closed && points.isNotEmpty()) points.size + 1 else points.size
         val table = DoubleArray(max(0, n))
         for (i in 1 until n) {
@@ -956,7 +1361,11 @@ object PathMath {
         return table
     }
 
-    fun pointAt(points: List<Vec2>, dist: Double, closed: Boolean = false): Vec2 {
+    fun pointAt(
+        points: List<Vec2>,
+        dist: Double,
+        closed: Boolean = false,
+    ): Vec2 {
         if (points.isEmpty()) return Vec2.ZERO
         if (points.size == 1) return points[0]
         val table = cumulative(points, closed)
@@ -977,7 +1386,11 @@ object PathMath {
         return a.lerpTo(b, frac)
     }
 
-    fun tangentAt(points: List<Vec2>, dist: Double, closed: Boolean = false): Vec2 {
+    fun tangentAt(
+        points: List<Vec2>,
+        dist: Double,
+        closed: Boolean = false,
+    ): Vec2 {
         val e = 0.01
         val a = pointAt(points, dist - e, closed)
         val b = pointAt(points, dist + e, closed)
@@ -985,7 +1398,11 @@ object PathMath {
     }
 
     /** Evenly spaced resample to exactly [count] points. */
-    fun resample(points: List<Vec2>, count: Int, closed: Boolean = false): List<Vec2> {
+    fun resample(
+        points: List<Vec2>,
+        count: Int,
+        closed: Boolean = false,
+    ): List<Vec2> {
         require(count >= 2) { "count >= 2" }
         if (points.size < 2) return List(count) { points.firstOrNull() ?: Vec2.ZERO }
         val total = length(points, closed)
@@ -996,7 +1413,11 @@ object PathMath {
     }
 
     /** Prefix of the polyline covering [fraction] of its length (draw-on). */
-    fun prefix(points: List<Vec2>, fraction: Double, closed: Boolean = false): List<Vec2> {
+    fun prefix(
+        points: List<Vec2>,
+        fraction: Double,
+        closed: Boolean = false,
+    ): List<Vec2> {
         if (points.size < 2) return points
         val total = length(points, closed)
         val target = total * clamp01(fraction)
@@ -1021,8 +1442,12 @@ object PathMath {
     }
 
     /** Sub-polyline between length fractions (dash windows, trails). */
-    fun slice(points: List<Vec2>, fromFrac: Double, toFrac: Double, closed: Boolean = false):
-        List<Vec2> {
+    fun slice(
+        points: List<Vec2>,
+        fromFrac: Double,
+        toFrac: Double,
+        closed: Boolean = false,
+    ): List<Vec2> {
         val total = length(points, closed)
         val from = total * clamp01(fromFrac)
         val to = total * clamp01(toFrac)
@@ -1065,7 +1490,10 @@ object PathMath {
         return Vec2(cx / (6.0 * area), cy / (6.0 * area))
     }
 
-    fun pointInPolygon(p: Vec2, polygon: List<Vec2>): Boolean {
+    fun pointInPolygon(
+        p: Vec2,
+        polygon: List<Vec2>,
+    ): Boolean {
         var inside = false
         var j = polygon.size - 1
         for (i in polygon.indices) {
@@ -1081,9 +1509,16 @@ object PathMath {
     }
 
     /** Sutherland-Hodgman clip of a polygon against a rect. */
-    fun clipToRect(polygon: List<Vec2>, rect: Rect2): List<Vec2> {
+    fun clipToRect(
+        polygon: List<Vec2>,
+        rect: Rect2,
+    ): List<Vec2> {
         var poly = polygon
-        fun clipEdge(inside: (Vec2) -> Boolean, intersect: (Vec2, Vec2) -> Vec2): List<Vec2> {
+
+        fun clipEdge(
+            inside: (Vec2) -> Boolean,
+            intersect: (Vec2, Vec2) -> Vec2,
+        ): List<Vec2> {
             if (poly.isEmpty()) return poly
             val out = ArrayList<Vec2>()
             var prev = poly.last()
@@ -1101,19 +1536,28 @@ object PathMath {
             }
             return out
         }
-        fun lerpAt(a: Vec2, b: Vec2, t: Double): Vec2 = a.lerpTo(b, t)
-        poly = clipEdge({ it.x >= rect.left }) { a, b ->
-            lerpAt(a, b, (rect.left - a.x) / (b.x - a.x))
-        }
-        poly = clipEdge({ it.x <= rect.right }) { a, b ->
-            lerpAt(a, b, (rect.right - a.x) / (b.x - a.x))
-        }
-        poly = clipEdge({ it.y >= rect.top }) { a, b ->
-            lerpAt(a, b, (rect.top - a.y) / (b.y - a.y))
-        }
-        poly = clipEdge({ it.y <= rect.bottom }) { a, b ->
-            lerpAt(a, b, (rect.bottom - a.y) / (b.y - a.y))
-        }
+
+        fun lerpAt(
+            a: Vec2,
+            b: Vec2,
+            t: Double,
+        ): Vec2 = a.lerpTo(b, t)
+        poly =
+            clipEdge({ it.x >= rect.left }) { a, b ->
+                lerpAt(a, b, (rect.left - a.x) / (b.x - a.x))
+            }
+        poly =
+            clipEdge({ it.x <= rect.right }) { a, b ->
+                lerpAt(a, b, (rect.right - a.x) / (b.x - a.x))
+            }
+        poly =
+            clipEdge({ it.y >= rect.top }) { a, b ->
+                lerpAt(a, b, (rect.top - a.y) / (b.y - a.y))
+            }
+        poly =
+            clipEdge({ it.y <= rect.bottom }) { a, b ->
+                lerpAt(a, b, (rect.bottom - a.y) / (b.y - a.y))
+            }
         return poly
     }
 
@@ -1124,27 +1568,42 @@ object PathMath {
         var r = l
         var b = t
         for (p in points) {
-            l = min(l, p.x); t = min(t, p.y); r = max(r, p.x); b = max(b, p.y)
+            l = min(l, p.x)
+            t = min(t, p.y)
+            r = max(r, p.x)
+            b = max(b, p.y)
         }
         return Rect2(l, t, r - l, b - t)
     }
 
     /** Douglas-Peucker simplification. */
-    fun simplify(points: List<Vec2>, epsilon: Double): List<Vec2> {
+    fun simplify(
+        points: List<Vec2>,
+        epsilon: Double,
+    ): List<Vec2> {
         if (points.size <= 2) return points
-        fun perpDist(p: Vec2, a: Vec2, b: Vec2): Double {
+
+        fun perpDist(
+            p: Vec2,
+            a: Vec2,
+            b: Vec2,
+        ): Double {
             val ab = b - a
             val len = ab.length()
             if (len < 1e-12) return p.distanceTo(a)
             return abs(ab.cross(p - a)) / len
         }
+
         fun recurse(pts: List<Vec2>): List<Vec2> {
             if (pts.size <= 2) return pts
             var maxD = 0.0
             var idx = 0
             for (i in 1 until pts.size - 1) {
                 val d = perpDist(pts[i], pts.first(), pts.last())
-                if (d > maxD) { maxD = d; idx = i }
+                if (d > maxD) {
+                    maxD = d
+                    idx = i
+                }
             }
             if (maxD <= epsilon) return listOf(pts.first(), pts.last())
             val left = recurse(pts.subList(0, idx + 1))
@@ -1155,7 +1614,11 @@ object PathMath {
     }
 
     /** Chaikin corner cutting; [iterations] rounds of smoothing. */
-    fun chaikin(points: List<Vec2>, iterations: Int, closed: Boolean = false): List<Vec2> {
+    fun chaikin(
+        points: List<Vec2>,
+        iterations: Int,
+        closed: Boolean = false,
+    ): List<Vec2> {
         var pts = points
         repeat(iterations) {
             if (pts.size < 3) return pts
@@ -1174,16 +1637,25 @@ object PathMath {
         return pts
     }
 
-    fun regularPolygon(center: Vec2, radius: Double, sides: Int, rotation: Double = 0.0):
-        List<Vec2> {
+    fun regularPolygon(
+        center: Vec2,
+        radius: Double,
+        sides: Int,
+        rotation: Double = 0.0,
+    ): List<Vec2> {
         require(sides >= 3) { "sides >= 3" }
         return (0 until sides).map {
             center + Vec2.fromPolar(rotation + it * TAU / sides, radius)
         }
     }
 
-    fun star(center: Vec2, outerR: Double, innerR: Double, points: Int, rotation: Double = 0.0):
-        List<Vec2> {
+    fun star(
+        center: Vec2,
+        outerR: Double,
+        innerR: Double,
+        points: Int,
+        rotation: Double = 0.0,
+    ): List<Vec2> {
         require(points >= 3) { "points >= 3" }
         return (0 until points * 2).map { i ->
             val r = if (i % 2 == 0) outerR else innerR
@@ -1191,15 +1663,20 @@ object PathMath {
         }
     }
 
-    fun roundedRect(rect: Rect2, radius: Double, cornerSamples: Int = 6): List<Vec2> {
+    fun roundedRect(
+        rect: Rect2,
+        radius: Double,
+        cornerSamples: Int = 6,
+    ): List<Vec2> {
         val r = min(radius, min(rect.width, rect.height) / 2.0)
         if (r <= 0.0) return rect.corners()
-        val centers = listOf(
-            Vec2(rect.right - r, rect.top + r) to -PI / 2.0,
-            Vec2(rect.right - r, rect.bottom - r) to 0.0,
-            Vec2(rect.left + r, rect.bottom - r) to PI / 2.0,
-            Vec2(rect.left + r, rect.top + r) to PI,
-        )
+        val centers =
+            listOf(
+                Vec2(rect.right - r, rect.top + r) to -PI / 2.0,
+                Vec2(rect.right - r, rect.bottom - r) to 0.0,
+                Vec2(rect.left + r, rect.bottom - r) to PI / 2.0,
+                Vec2(rect.left + r, rect.top + r) to PI,
+            )
         val out = ArrayList<Vec2>()
         for ((c, start) in centers) {
             for (i in 0..cornerSamples) {
@@ -1210,10 +1687,15 @@ object PathMath {
         return out
     }
 
-    fun circlePoints(center: Vec2, radius: Double, count: Int, start: Double = 0.0):
-        List<Vec2> = (0 until count).map {
-        center + Vec2.fromPolar(start + it * TAU / count, radius)
-    }
+    fun circlePoints(
+        center: Vec2,
+        radius: Double,
+        count: Int,
+        start: Double = 0.0,
+    ): List<Vec2> =
+        (0 until count).map {
+            center + Vec2.fromPolar(start + it * TAU / count, radius)
+        }
 }
 
 enum class StaggerOrder { FROM_START, FROM_END, FROM_CENTER, FROM_EDGES, RANDOM_SEEDED }
@@ -1226,25 +1708,26 @@ fun staggerDelays(
     seed: Long = 0L,
 ): List<Double> {
     if (count <= 0) return emptyList()
-    val ranks: List<Double> = when (order) {
-        StaggerOrder.FROM_START -> (0 until count).map { it.toDouble() }
-        StaggerOrder.FROM_END -> (0 until count).map { (count - 1 - it).toDouble() }
-        StaggerOrder.FROM_CENTER -> {
-            val mid = (count - 1) / 2.0
-            (0 until count).map { abs(it - mid) }
+    val ranks: List<Double> =
+        when (order) {
+            StaggerOrder.FROM_START -> (0 until count).map { it.toDouble() }
+            StaggerOrder.FROM_END -> (0 until count).map { (count - 1 - it).toDouble() }
+            StaggerOrder.FROM_CENTER -> {
+                val mid = (count - 1) / 2.0
+                (0 until count).map { abs(it - mid) }
+            }
+            StaggerOrder.FROM_EDGES -> {
+                val mid = (count - 1) / 2.0
+                (0 until count).map { mid - abs(it - mid) }
+            }
+            StaggerOrder.RANDOM_SEEDED -> {
+                val rng = Rng(seed)
+                val perm = rng.shuffled((0 until count).toList())
+                val rank = DoubleArray(count)
+                perm.forEachIndexed { r, idx -> rank[idx] = r.toDouble() }
+                rank.toList()
+            }
         }
-        StaggerOrder.FROM_EDGES -> {
-            val mid = (count - 1) / 2.0
-            (0 until count).map { mid - abs(it - mid) }
-        }
-        StaggerOrder.RANDOM_SEEDED -> {
-            val rng = Rng(seed)
-            val perm = rng.shuffled((0 until count).toList())
-            val rank = DoubleArray(count)
-            perm.forEachIndexed { r, idx -> rank[idx] = r.toDouble() }
-            rank.toList()
-        }
-    }
     return ranks.map { it * step }
 }
 
@@ -1258,6 +1741,7 @@ class KeyframeTrack(
         require(times.isNotEmpty() && times.size == values.size) { "keyframe sizes" }
         require((1 until times.size).all { times[it] > times[it - 1] }) { "times increasing" }
     }
+
     val duration: Double get() = times.last() - times.first()
 
     fun valueAt(t: Double): Double {
@@ -1276,8 +1760,10 @@ class KeyframeTrack(
     }
 
     companion object {
-        fun of(vararg keys: Pair<Double, Double>, easing: Easing = Easing.IN_OUT_CUBIC):
-            KeyframeTrack {
+        fun of(
+            vararg keys: Pair<Double, Double>,
+            easing: Easing = Easing.IN_OUT_CUBIC,
+        ): KeyframeTrack {
             val sorted = keys.sortedBy { it.first }
             return KeyframeTrack(
                 sorted.map { it.first }.toDoubleArray(),
@@ -1293,8 +1779,12 @@ class Vec2Track(
     private val y: KeyframeTrack,
 ) {
     fun valueAt(t: Double): Vec2 = Vec2(x.valueAt(t), y.valueAt(t))
+
     companion object {
-        fun of(vararg keys: Pair<Double, Vec2>, easing: Easing = Easing.IN_OUT_CUBIC): Vec2Track {
+        fun of(
+            vararg keys: Pair<Double, Vec2>,
+            easing: Easing = Easing.IN_OUT_CUBIC,
+        ): Vec2Track {
             val sorted = keys.sortedBy { it.first }
             return Vec2Track(
                 KeyframeTrack.of(*sorted.map { it.first to it.second.x }.toTypedArray(), easing = easing),
@@ -1305,19 +1795,37 @@ class Vec2Track(
 }
 
 /** Beat grid: musical time helpers shared by kinetic type and audio lab. */
-data class BeatGrid(val bpm: Double, val beatsPerBar: Int = 4, val offsetSeconds: Double = 0.0) {
-    init { require(bpm > 0.0 && beatsPerBar >= 1) { "bad beat grid" } }
+data class BeatGrid(
+    val bpm: Double,
+    val beatsPerBar: Int = 4,
+    val offsetSeconds: Double = 0.0,
+) {
+    init {
+        require(bpm > 0.0 && beatsPerBar >= 1) { "bad beat grid" }
+    }
+
     val secondsPerBeat: Double get() = 60.0 / bpm
+
     fun beatAt(t: Double): Double = (t - offsetSeconds) / secondsPerBeat
+
     fun timeOfBeat(beat: Double): Double = offsetSeconds + beat * secondsPerBeat
+
     fun phaseInBeat(t: Double): Double = wrap01(beatAt(t))
+
     fun phaseInBar(t: Double): Double = wrap01(beatAt(t) / beatsPerBar)
+
     fun nearestBeatTime(t: Double): Double = timeOfBeat(kotlin.math.round(beatAt(t)))
+
     /** 1 on the beat decaying to 0: pulse envelope for accents. */
-    fun pulse(t: Double, decay: Double = 6.0): Double =
-        exp(-decay * phaseInBeat(t))
-    fun isOnBeat(t: Double, toleranceSeconds: Double = 0.03): Boolean =
-        abs(t - nearestBeatTime(t)) <= toleranceSeconds
+    fun pulse(
+        t: Double,
+        decay: Double = 6.0,
+    ): Double = exp(-decay * phaseInBeat(t))
+
+    fun isOnBeat(
+        t: Double,
+        toleranceSeconds: Double = 0.03,
+    ): Boolean = abs(t - nearestBeatTime(t)) <= toleranceSeconds
 }
 
 /** Maps absolute time to cue-local phase with loop/hold/quantize policies. */
@@ -1327,7 +1835,10 @@ data class SeekClock(
     val quantizeFps: Double = 0.0,
     val holdAtEnd: Boolean = true,
 ) {
-    init { require(durationSeconds > 0.0) { "duration > 0" } }
+    init {
+        require(durationSeconds > 0.0) { "duration > 0" }
+    }
+
     fun phaseAt(t: Double): Double {
         var tt = if (quantizeFps > 0.0) quantizeTime(t, quantizeFps) else t
         if (loop) {
@@ -1337,16 +1848,25 @@ data class SeekClock(
         val p = tt / durationSeconds
         return if (holdAtEnd) clamp01(p) else p
     }
+
     fun timeAtPhase(phase: Double): Double = phase * durationSeconds
-    fun frameIndexAt(t: Double, fps: Double): Long = floor(t * fps).toLong()
+
+    fun frameIndexAt(
+        t: Double,
+        fps: Double,
+    ): Long = floor(t * fps).toLong()
 }
 
 /** Deterministic palette ramps (multi-stop gradient as data, not a Brush). */
-class ColorRamp(private val stops: List<Pair<Double, Rgba>>) {
+class ColorRamp(
+    private val stops: List<Pair<Double, Rgba>>,
+) {
     init {
         require(stops.isNotEmpty()) { "ramp needs stops" }
     }
+
     private val sorted = stops.sortedBy { it.first }
+
     fun colorAt(t: Double): Rgba {
         val x = clamp01(t)
         if (x <= sorted.first().first) return sorted.first().second
@@ -1360,37 +1880,49 @@ class ColorRamp(private val stops: List<Pair<Double, Rgba>>) {
         }
         return sorted.last().second
     }
+
     fun sample(count: Int): List<Rgba> {
         require(count >= 1) { "count >= 1" }
         if (count == 1) return listOf(colorAt(0.5))
         return (0 until count).map { colorAt(it.toDouble() / (count - 1)) }
     }
+
     companion object {
-        fun two(a: Rgba, b: Rgba): ColorRamp = ColorRamp(listOf(0.0 to a, 1.0 to b))
-        fun heat(): ColorRamp = ColorRamp(
-            listOf(
-                0.0 to Rgba.fromHex("#0A1128"),
-                0.35 to Rgba.fromHex("#4361EE"),
-                0.65 to Rgba.fromHex("#4CC9F0"),
-                0.85 to Rgba.fromHex("#FFC300"),
-                1.0 to Rgba.fromHex("#FF5714"),
-            ),
-        )
+        fun two(
+            a: Rgba,
+            b: Rgba,
+        ): ColorRamp = ColorRamp(listOf(0.0 to a, 1.0 to b))
+
+        fun heat(): ColorRamp =
+            ColorRamp(
+                listOf(
+                    0.0 to Rgba.fromHex("#0A1128"),
+                    0.35 to Rgba.fromHex("#4361EE"),
+                    0.65 to Rgba.fromHex("#4CC9F0"),
+                    0.85 to Rgba.fromHex("#FFC300"),
+                    1.0 to Rgba.fromHex("#FF5714"),
+                ),
+            )
     }
 }
 
 /** Nice-number axis ticks (1/2/5 x 10^k), shared by data-viz engines. */
-fun niceTicks(minV: Double, maxV: Double, targetCount: Int = 5): List<Double> {
+fun niceTicks(
+    minV: Double,
+    maxV: Double,
+    targetCount: Int = 5,
+): List<Double> {
     if (!minV.isFinite() || !maxV.isFinite() || maxV <= minV) return listOf(minV)
     val rawStep = (maxV - minV) / max(1, targetCount)
     val mag = 10.0.pow(floor(kotlin.math.log10(rawStep)))
     val norm = rawStep / mag
-    val step = when {
-        norm < 1.5 -> 1.0
-        norm < 3.5 -> 2.0
-        norm < 7.5 -> 5.0
-        else -> 10.0
-    } * mag
+    val step =
+        when {
+            norm < 1.5 -> 1.0
+            norm < 3.5 -> 2.0
+            norm < 7.5 -> 5.0
+            else -> 10.0
+        } * mag
     val start = ceil(minV / step) * step
     val out = ArrayList<Double>()
     var v = start
@@ -1403,15 +1935,23 @@ fun niceTicks(minV: Double, maxV: Double, targetCount: Int = 5): List<Double> {
     return out
 }
 
-fun formatCompact(value: Double, decimals: Int = 1): String {
+fun formatCompact(
+    value: Double,
+    decimals: Int = 1,
+): String {
     val absV = abs(value)
-    fun fmt(v: Double, suffix: String): String {
+
+    fun fmt(
+        v: Double,
+        suffix: String,
+    ): String {
         val scaled = (v * 10.0.pow(decimals)).roundToInt() / 10.0.pow(decimals)
-        val text = if (decimals == 0 || scaled == floor(scaled)) {
-            scaled.toLong().toString()
-        } else {
-            scaled.toString()
-        }
+        val text =
+            if (decimals == 0 || scaled == floor(scaled)) {
+                scaled.toLong().toString()
+            } else {
+                scaled.toString()
+            }
         return text + suffix
     }
     return when {

@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class JsAdapterTest {
-
     private fun eval(
         source: String,
         bindings: JsBindingRegistry = JsStandardBindings.registry(seed = 42, timeSeconds = 1.5, frame = 45),
@@ -18,7 +17,10 @@ class JsAdapterTest {
         return (result as LibResult.Ok).value.value
     }
 
-    private fun evalError(source: String, budget: JsBudget = JsBudget.SETUP): LibError {
+    private fun evalError(
+        source: String,
+        budget: JsBudget = JsBudget.SETUP,
+    ): LibError {
         val engine = FakeJsEngine(JsStandardBindings.registry(42, 0.0, 0))
         val result = engine.evaluate(JsEvalRequest(source, budget = budget))
         assertTrue(result is LibResult.Err, "expected error for: $source, got ${result.valueOrNull()}")
@@ -26,7 +28,9 @@ class JsAdapterTest {
     }
 
     private fun num(source: String): Double = (eval(source) as JsValue.Num).value
+
     private fun str(source: String): String = (eval(source) as JsValue.Str).value
+
     private fun bool(source: String): Boolean = (eval(source) as JsValue.Bool).value
 
     @Test
@@ -197,10 +201,11 @@ class JsAdapterTest {
 
     @Test
     fun `fuel budget stops infinite loops`() {
-        val error = evalError(
-            "let i = 0; while (true) { i++; }",
-            budget = JsBudget(fuel = 10_000, timeoutMs = 100),
-        )
+        val error =
+            evalError(
+                "let i = 0; while (true) { i++; }",
+                budget = JsBudget(fuel = 10_000, timeoutMs = 100),
+            )
         assertTrue(error is LibError.Timeout)
     }
 
@@ -214,9 +219,10 @@ class JsAdapterTest {
     @Test
     fun `console log is captured`() {
         val engine = FakeJsEngine(JsBindingRegistry())
-        val result = engine.evaluate(
-            JsEvalRequest("console.log('hello', 42); 'done'"),
-        ) as LibResult.Ok
+        val result =
+            engine.evaluate(
+                JsEvalRequest("console.log('hello', 42); 'done'"),
+            ) as LibResult.Ok
         assertEquals(listOf("hello 42"), result.value.consoleLines)
         assertEquals(JsValue.Str("done"), result.value.value)
         assertTrue(result.value.fuelUsed > 0)
@@ -236,12 +242,13 @@ class JsAdapterTest {
 
     @Test
     fun `module graph resolution order cycles and missing`() {
-        val modules = mapOf(
-            "main.js" to JsModule("main.js", "import { a } from './a.js'; import './b.js';"),
-            "a.js" to JsModule("a.js", "import { c } from './c.js'; export const a = c;"),
-            "b.js" to JsModule("b.js", "export const b = 2;"),
-            "c.js" to JsModule("c.js", "export const c = 3;"),
-        )
+        val modules =
+            mapOf(
+                "main.js" to JsModule("main.js", "import { a } from './a.js'; import './b.js';"),
+                "a.js" to JsModule("a.js", "import { c } from './c.js'; export const a = c;"),
+                "b.js" to JsModule("b.js", "export const b = 2;"),
+                "c.js" to JsModule("c.js", "export const c = 3;"),
+            )
         val resolution = JsModuleGraph.resolve("main.js", modules)
         assertTrue(resolution.ok)
         val order = resolution.order.map { it.name }
@@ -249,10 +256,11 @@ class JsAdapterTest {
         assertTrue(order.indexOf("a.js") < order.indexOf("main.js"))
         assertEquals("main.js", order.last())
 
-        val cyclic = mapOf(
-            "x.js" to JsModule("x.js", "import './y.js';"),
-            "y.js" to JsModule("y.js", "import './x.js';"),
-        )
+        val cyclic =
+            mapOf(
+                "x.js" to JsModule("x.js", "import './y.js';"),
+                "y.js" to JsModule("y.js", "import './x.js';"),
+            )
         val cycleResolution = JsModuleGraph.resolve("x.js", cyclic)
         assertFalse(cycleResolution.ok)
         assertTrue(cycleResolution.cycles.isNotEmpty())
@@ -266,14 +274,15 @@ class JsAdapterTest {
 
     @Test
     fun `value marshalling to and from json`() {
-        val value = JsValue.Obj(
-            mapOf(
-                "n" to JsValue.Num(1.5),
-                "s" to JsValue.Str("x"),
-                "arr" to JsValue.Arr(listOf(JsValue.Bool(true), JsValue.Null)),
-                "undef" to JsValue.Undefined,
-            ),
-        )
+        val value =
+            JsValue.Obj(
+                mapOf(
+                    "n" to JsValue.Num(1.5),
+                    "s" to JsValue.Str("x"),
+                    "arr" to JsValue.Arr(listOf(JsValue.Bool(true), JsValue.Null)),
+                    "undef" to JsValue.Undefined,
+                ),
+            )
         val json = value.toJson().render()
         assertEquals("""{"n":1.5,"s":"x","arr":[true,null],"undef":null}""", json)
         val back = JsValue.fromJson(JsonParser.parseOrThrow(json))
@@ -287,9 +296,10 @@ class JsAdapterTest {
 
     @Test
     fun `source auditor blanks strings and comments`() {
-        val audit = JsSourceAuditor.audit(
-            "const s = 'eval(x)'; /* fetch(y) */ const t = 1;",
-        )
+        val audit =
+            JsSourceAuditor.audit(
+                "const s = 'eval(x)'; /* fetch(y) */ const t = 1;",
+            )
         assertTrue(audit.ok, audit.violations.toString())
         val bad = JsSourceAuditor.audit("while (true) { break; }")
         assertTrue(bad.warnings.isNotEmpty())

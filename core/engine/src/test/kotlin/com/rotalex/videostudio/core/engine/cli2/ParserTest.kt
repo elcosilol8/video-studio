@@ -10,12 +10,19 @@ import org.junit.jupiter.api.Test
 class ParserTest {
     private val root = FactoryCommands.root()
 
-    private fun success(argv: List<String>, options: ParserOptions = ParserOptions()): ParsedCommand {
+    private fun success(
+        argv: List<String>,
+        options: ParserOptions = ParserOptions(),
+    ): ParsedCommand {
         val result = CliParser.parse(root, argv, options)
         assertTrue(result is ParseResult.Success, "expected success, got $result")
         return (result as ParseResult.Success).parsed
     }
-    private fun failure(argv: List<String>, options: ParserOptions = ParserOptions()): ParseResult.Failure {
+
+    private fun failure(
+        argv: List<String>,
+        options: ParserOptions = ParserOptions(),
+    ): ParseResult.Failure {
         val result = CliParser.parse(root, argv, options)
         assertTrue(result is ParseResult.Failure, "expected failure, got $result")
         return result as ParseResult.Failure
@@ -29,21 +36,49 @@ class ParserTest {
     @Test fun catalogCoversFactorySurfaces() {
         val leaves = root.leafPaths().map { it.joinToString(" ") }
         for (expected in listOf(
-            "vs account create", "vs account member invite", "vs project list",
-            "vs video create", "vs preset list", "vs render enqueue",
-            "vs queue stats", "vs schedule add", "vs publish now",
-            "vs analytics summary", "vs cache clear", "vs config set",
-            "vs auth status", "vs doctor", "vs completion generate",
-            "vs batch run", "vs mcp tools", "vs tui", "vs version")) {
+            "vs account create",
+            "vs account member invite",
+            "vs project list",
+            "vs video create",
+            "vs preset list",
+            "vs render enqueue",
+            "vs queue stats",
+            "vs schedule add",
+            "vs publish now",
+            "vs analytics summary",
+            "vs cache clear",
+            "vs config set",
+            "vs auth status",
+            "vs doctor",
+            "vs completion generate",
+            "vs batch run",
+            "vs mcp tools",
+            "vs tui",
+            "vs version",
+        )) {
             assertTrue(expected in leaves, "missing $expected in $leaves")
         }
         assertTrue(leaves.size >= 55, "catalog too small: ${leaves.size}")
     }
 
     @Test fun parsesSubcommandOptionsAndPositionals() {
-        val parsed = success(listOf("video", "create", "dia-7",
-            "--project", "reels", "--preset=story-arc", "--duration", "1m30s",
-            "--tag", "reel", "--tag", "dia"))
+        val parsed =
+            success(
+                listOf(
+                    "video",
+                    "create",
+                    "dia-7",
+                    "--project",
+                    "reels",
+                    "--preset=story-arc",
+                    "--duration",
+                    "1m30s",
+                    "--tag",
+                    "reel",
+                    "--tag",
+                    "dia",
+                ),
+            )
         assertEquals(listOf("vs", "video", "create"), parsed.path)
         assertEquals("dia-7", parsed.arg("slug"))
         assertEquals("reels", parsed.string("project"))
@@ -56,12 +91,29 @@ class ParserTest {
     }
 
     @Test fun globalOptionsWorkBeforeAndAfterSubcommand() {
-        val before = success(listOf("--format", "json", "project", "list",
-            "-a", "hazlo"))
+        val before =
+            success(
+                listOf(
+                    "--format",
+                    "json",
+                    "project",
+                    "list",
+                    "-a",
+                    "hazlo",
+                ),
+            )
         assertEquals(OutputFormat.JSON, before.format())
         assertEquals("hazlo", before.string("account"))
-        val after = success(listOf("project", "list", "-a", "hazlo",
-            "--format=json"))
+        val after =
+            success(
+                listOf(
+                    "project",
+                    "list",
+                    "-a",
+                    "hazlo",
+                    "--format=json",
+                ),
+            )
         assertEquals(OutputFormat.JSON, after.format())
     }
 
@@ -84,8 +136,17 @@ class ParserTest {
     @Test fun negationOfNegatableFlags() {
         val on = success(listOf("project", "list", "-a", "h", "--archived"))
         assertTrue(on.flag("archived"))
-        val off = success(listOf("project", "list", "-a", "h",
-            "--archived", "--no-archived"))
+        val off =
+            success(
+                listOf(
+                    "project",
+                    "list",
+                    "-a",
+                    "h",
+                    "--archived",
+                    "--no-archived",
+                ),
+            )
         assertFalse(off.flag("archived"))
     }
 
@@ -116,42 +177,88 @@ class ParserTest {
     }
 
     @Test fun invalidValuesAreRejectedWithShape() {
-        val badDuration = failure(listOf("video", "create", "dia-1",
-            "--project", "reels", "--duration", "soon"))
+        val badDuration =
+            failure(
+                listOf(
+                    "video",
+                    "create",
+                    "dia-1",
+                    "--project",
+                    "reels",
+                    "--duration",
+                    "soon",
+                ),
+            )
         assertEquals("invalid-value", badDuration.error.code)
         assertTrue(badDuration.error.message.contains("duration"))
-        val badChoice = failure(listOf("account", "create", "x",
-            "--plan", "mega"))
+        val badChoice =
+            failure(
+                listOf(
+                    "account",
+                    "create",
+                    "x",
+                    "--plan",
+                    "mega",
+                ),
+            )
         assertEquals("invalid-value", badChoice.error.code)
         assertTrue(badChoice.error.hint!!.contains("creator"))
         val badRange = failure(listOf("project", "list", "--limit", "5000"))
         assertEquals("invalid-value", badRange.error.code)
         assertTrue(badRange.error.message.contains("1000"))
-        val badSlug = failure(listOf("project", "create", "Not A Slug",
-            "-a", "h"))
+        val badSlug =
+            failure(
+                listOf(
+                    "project",
+                    "create",
+                    "Not A Slug",
+                    "-a",
+                    "h",
+                ),
+            )
         assertEquals("invalid-value", badSlug.error.code)
     }
 
     @Test fun conflictingOptionsRejected() {
-        val fail = failure(listOf("project", "list", "--cursor", "abc",
-            "--offset", "5"))
+        val fail =
+            failure(
+                listOf(
+                    "project",
+                    "list",
+                    "--cursor",
+                    "abc",
+                    "--offset",
+                    "5",
+                ),
+            )
         assertEquals("conflicting-options", fail.error.code)
         val verboseQuiet = failure(listOf("project", "list", "-v", "-q"))
         assertEquals("conflicting-options", verboseQuiet.error.code)
     }
 
     @Test fun envAndConfigFallbackWithProvenance() {
-        val parsed = success(listOf("project", "list"),
-            ParserOptions(env = mapOf("VS_ACCOUNT" to "from-env"),
-                config = mapOf("output.format" to "json",
-                    "account" to "from-config")))
+        val parsed =
+            success(
+                listOf("project", "list"),
+                ParserOptions(
+                    env = mapOf("VS_ACCOUNT" to "from-env"),
+                    config =
+                        mapOf(
+                            "output.format" to "json",
+                            "account" to "from-config",
+                        ),
+                ),
+            )
         assertEquals("from-env", parsed.string("account"))
         assertEquals(ValueSource.ENV, parsed.sourceOf("account"))
         assertEquals(OutputFormat.JSON, parsed.format())
         assertEquals(ValueSource.CONFIG, parsed.sourceOf("format"))
         // CLI beats both.
-        val cli = success(listOf("project", "list", "-a", "from-cli"),
-            ParserOptions(env = mapOf("VS_ACCOUNT" to "from-env")))
+        val cli =
+            success(
+                listOf("project", "list", "-a", "from-cli"),
+                ParserOptions(env = mapOf("VS_ACCOUNT" to "from-env")),
+            )
         assertEquals("from-cli", cli.string("account"))
         assertEquals(ValueSource.CLI, cli.sourceOf("account"))
     }
@@ -159,8 +266,10 @@ class ParserTest {
     @Test fun helpAndVersionInterception() {
         assertTrue(CliParser.parse(root, listOf("--help")) is ParseResult.Help)
         assertTrue(CliParser.parse(root, listOf("project")) is ParseResult.Help)
-        assertTrue(CliParser.parse(root, listOf("project", "list", "--help"))
-            is ParseResult.Help)
+        assertTrue(
+            CliParser.parse(root, listOf("project", "list", "--help"))
+                is ParseResult.Help,
+        )
         assertTrue(CliParser.parse(root, listOf("--version")) is ParseResult.Version)
         val groupHelp = CliParser.parse(root, listOf("render")) as ParseResult.Help
         assertEquals(listOf("vs", "render"), groupHelp.path)
@@ -169,8 +278,11 @@ class ParserTest {
     @Test fun abbreviationsOnlyWhenEnabled() {
         val off = failure(listOf("project", "list", "--acc", "h"))
         assertEquals("unknown-option", off.error.code)
-        val on = success(listOf("project", "list", "--acc", "h"),
-            ParserOptions(allowAbbreviations = true))
+        val on =
+            success(
+                listOf("project", "list", "--acc", "h"),
+                ParserOptions(allowAbbreviations = true),
+            )
         assertEquals("h", on.string("account"))
     }
 
@@ -181,18 +293,29 @@ class ParserTest {
     }
 
     @Test fun commaListsExpandForMultipleOptions() {
-        val parsed = success(listOf("video", "create", "d1", "--project", "r",
-            "--tag", "a,b,c"))
+        val parsed =
+            success(
+                listOf(
+                    "video",
+                    "create",
+                    "d1",
+                    "--project",
+                    "r",
+                    "--tag",
+                    "a,b,c",
+                ),
+            )
         assertEquals(listOf("a", "b", "c"), parsed.strings("tag"))
     }
 
     @Test fun negativeNumbersAreValuesNotOptions() {
-        val spec = command("tool") {
-            sub("shift") {
-                opt("by", ValueType.INT, "amount")
-                arg("name")
+        val spec =
+            command("tool") {
+                sub("shift") {
+                    opt("by", ValueType.INT, "amount")
+                    arg("name")
+                }
             }
-        }
         val result = CliParser.parse(spec, listOf("shift", "--by", "-5", "x"))
         assertTrue(result is ParseResult.Success, "$result")
         assertEquals(-5, (result as ParseResult.Success).parsed.int("by"))
@@ -253,7 +376,8 @@ class ParserTest {
     }
 
     @Test fun seededRngIsDeterministic() {
-        val a = SeededRng(7); val b = SeededRng(7)
+        val a = SeededRng(7)
+        val b = SeededRng(7)
         assertEquals((1..5).map { a.id("prj") }, (1..5).map { b.id("prj") })
         val shuffled = SeededRng(3).shuffled((1..20).toList())
         assertEquals((1..20).toSet(), shuffled.toSet())
@@ -266,8 +390,13 @@ class ParserTest {
         assertEquals("abcd…", TextUtil.truncate("abcdefgh", 5))
         val wrapped = TextUtil.wrap("one two three four five", 9)
         assertTrue(wrapped.all { it.length <= 9 })
-        assertEquals(listOf("project"), TextUtil.suggest("projet",
-            listOf("project", "preset", "publish")))
+        assertEquals(
+            listOf("project"),
+            TextUtil.suggest(
+                "projet",
+                listOf("project", "preset", "publish"),
+            ),
+        )
         assertNotNull(TextUtil.fuzzyScore("prjlst", "project list"))
         assertNull(TextUtil.fuzzyScore("zzz", "project list"))
         assertEquals("dia-7-hola", TextUtil.slugify("Día 7: ¡Hola!"))

@@ -10,7 +10,10 @@ package com.rotalex.videostudio.core.engine.mcp2
  * a slow client drops low-priority progress events rather than blocking the
  * factory, but never silently drops approval or completion events.
  */
-enum class NotificationKind(val method: String, val droppable: Boolean) {
+enum class NotificationKind(
+    val method: String,
+    val droppable: Boolean,
+) {
     PROGRESS("notifications/progress", droppable = true),
     RESOURCE_UPDATED("notifications/resources/updated", droppable = false),
     TOOLS_CHANGED("notifications/tools/list_changed", droppable = false),
@@ -42,20 +45,27 @@ data class FactoryNotification(
             message: String?,
             atMs: Long,
         ): FactoryNotification {
-            val params = linkedMapOf<String, JsonValue>(
-                "progressToken" to progressToken,
-                "progress" to jNum(progress),
-            )
+            val params =
+                linkedMapOf<String, JsonValue>(
+                    "progressToken" to progressToken,
+                    "progress" to jNum(progress),
+                )
             total?.let { params["total"] = jNum(it) }
             message?.let { params["message"] = jStr(it) }
             return FactoryNotification(NotificationKind.PROGRESS, JsonObject(params), atMs, accountId)
         }
 
-        fun resourceUpdated(accountId: String, uri: String, atMs: Long): FactoryNotification =
+        fun resourceUpdated(
+            accountId: String,
+            uri: String,
+            atMs: Long,
+        ): FactoryNotification =
             FactoryNotification(
                 NotificationKind.RESOURCE_UPDATED,
                 jObj("uri" to jStr(uri)),
-                atMs, accountId, resourceUri = uri,
+                atMs,
+                accountId,
+                resourceUri = uri,
             )
 
         fun approvalDecided(
@@ -64,15 +74,17 @@ data class FactoryNotification(
             status: ApprovalStatus,
             toolName: String,
             atMs: Long,
-        ): FactoryNotification = FactoryNotification(
-            NotificationKind.APPROVAL_DECIDED,
-            jObj(
-                "approvalId" to jStr(approvalId),
-                "status" to jStr(status.label),
-                "toolName" to jStr(toolName),
-            ),
-            atMs, accountId,
-        )
+        ): FactoryNotification =
+            FactoryNotification(
+                NotificationKind.APPROVAL_DECIDED,
+                jObj(
+                    "approvalId" to jStr(approvalId),
+                    "status" to jStr(status.label),
+                    "toolName" to jStr(toolName),
+                ),
+                atMs,
+                accountId,
+            )
 
         fun renderFinished(
             accountId: String,
@@ -80,30 +92,36 @@ data class FactoryNotification(
             videoId: String,
             status: String,
             atMs: Long,
-        ): FactoryNotification = FactoryNotification(
-            NotificationKind.RENDER_FINISHED,
-            jObj(
-                "renderId" to jStr(renderId),
-                "videoId" to jStr(videoId),
-                "status" to jStr(status),
-            ),
-            atMs, accountId,
-            resourceUri = "videostudio://videos/$videoId",
-        )
+        ): FactoryNotification =
+            FactoryNotification(
+                NotificationKind.RENDER_FINISHED,
+                jObj(
+                    "renderId" to jStr(renderId),
+                    "videoId" to jStr(videoId),
+                    "status" to jStr(status),
+                ),
+                atMs,
+                accountId,
+                resourceUri = "videostudio://videos/$videoId",
+            )
 
         fun publicationStatus(
             accountId: String,
             publicationId: String,
             status: String,
             atMs: Long,
-        ): FactoryNotification = FactoryNotification(
-            NotificationKind.PUBLICATION_STATUS,
-            jObj("publicationId" to jStr(publicationId), "status" to jStr(status)),
-            atMs, accountId,
-        )
+        ): FactoryNotification =
+            FactoryNotification(
+                NotificationKind.PUBLICATION_STATUS,
+                jObj("publicationId" to jStr(publicationId), "status" to jStr(status)),
+                atMs,
+                accountId,
+            )
 
-        fun toolsChanged(accountId: String, atMs: Long): FactoryNotification =
-            FactoryNotification(NotificationKind.TOOLS_CHANGED, JsonObject.EMPTY, atMs, accountId)
+        fun toolsChanged(
+            accountId: String,
+            atMs: Long,
+        ): FactoryNotification = FactoryNotification(NotificationKind.TOOLS_CHANGED, JsonObject.EMPTY, atMs, accountId)
     }
 }
 
@@ -112,8 +130,12 @@ data class FactoryNotification(
  * are shed first; if the queue is full of non-droppable events, the oldest
  * is dropped and counted, so loss is always observable.
  */
-class NotificationQueue(private val capacity: Int = 256) {
-    init { require(capacity in 16..4096) { "capacity must be 16..4096" } }
+class NotificationQueue(
+    private val capacity: Int = 256,
+) {
+    init {
+        require(capacity in 16..4096) { "capacity must be 16..4096" }
+    }
 
     private val queue = ArrayDeque<FactoryNotification>()
     var droppedDroppable: Long = 0
@@ -164,18 +186,21 @@ class NotificationQueue(private val capacity: Int = 256) {
 class NotificationHub {
     private val queues = HashMap<String, NotificationQueue>()
 
-    fun queueFor(sessionId: String): NotificationQueue =
-        queues.getOrPut(sessionId) { NotificationQueue() }
+    fun queueFor(sessionId: String): NotificationQueue = queues.getOrPut(sessionId) { NotificationQueue() }
 
-    fun publish(notification: FactoryNotification, sessions: List<McpSession>): Int {
+    fun publish(
+        notification: FactoryNotification,
+        sessions: List<McpSession>,
+    ): Int {
         var delivered = 0
         for (session in sessions) {
             if (session.state == SessionState.CLOSED) continue
             if (session.grant.accountId != notification.accountId) continue
             val uri = notification.resourceUri
             if (uri != null && notification.kind == NotificationKind.RESOURCE_UPDATED) {
-                val subscribed = session.isSubscribed(uri) ||
-                    session.subscriptions().any { sub -> uri.startsWith(sub) }
+                val subscribed =
+                    session.isSubscribed(uri) ||
+                        session.subscriptions().any { sub -> uri.startsWith(sub) }
                 if (!subscribed) continue
             }
             if (queueFor(session.id).offer(notification)) delivered++
@@ -183,8 +208,10 @@ class NotificationHub {
         return delivered
     }
 
-    fun drain(sessionId: String, max: Int = Int.MAX_VALUE): List<JsonObject> =
-        queueFor(sessionId).drain(max).map { it.toJsonRpc() }
+    fun drain(
+        sessionId: String,
+        max: Int = Int.MAX_VALUE,
+    ): List<JsonObject> = queueFor(sessionId).drain(max).map { it.toJsonRpc() }
 
     fun forget(sessionId: String) {
         queues.remove(sessionId)
@@ -222,7 +249,11 @@ class ProgressReporter(
     }
 
     /** Returns a notification to send, or null when this update is throttled. */
-    fun update(progress: Double, message: String?, nowMs: Long): FactoryNotification? {
+    fun update(
+        progress: Double,
+        message: String?,
+        nowMs: Long,
+    ): FactoryNotification? {
         val clamped = progress.coerceIn(0.0, total)
         if (clamped < lastProgress) return null // never go backwards
         val isFinal = clamped >= total
@@ -235,10 +266,16 @@ class ProgressReporter(
         lastEmittedMs = nowMs
         emittedCount++
         return FactoryNotification.progress(
-            accountId, progressToken, clamped, total, message, nowMs,
+            accountId,
+            progressToken,
+            clamped,
+            total,
+            message,
+            nowMs,
         )
     }
 
     fun fraction(): Double = if (lastProgress < 0) 0.0 else lastProgress / total
+
     fun isComplete(): Boolean = lastProgress >= total
 }

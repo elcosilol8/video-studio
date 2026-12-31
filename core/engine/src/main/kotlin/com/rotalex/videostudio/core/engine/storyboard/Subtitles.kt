@@ -52,13 +52,14 @@ data class CaptionStyle(
 
     companion object {
         /** Vertical short-form burned captions: short lines, fast. */
-        val VERTICAL = CaptionStyle(
-            maxCharsPerLine = 28,
-            maxLines = 2,
-            maxCharsPerSecond = 22.0,
-            minCueSeconds = 0.6,
-            maxCueSeconds = 4.0,
-        )
+        val VERTICAL =
+            CaptionStyle(
+                maxCharsPerLine = 28,
+                maxLines = 2,
+                maxCharsPerSecond = 22.0,
+                minCueSeconds = 0.6,
+                maxCueSeconds = 4.0,
+            )
 
         /** Broadcast-style subtitles. */
         val BROADCAST = CaptionStyle()
@@ -66,7 +67,6 @@ data class CaptionStyle(
 }
 
 object SubtitleEngine {
-
     /**
      * Builds cues from a shot list: dialogue shots become cues timed to
      * the shot window, split when the text exceeds style limits.
@@ -81,37 +81,41 @@ object SubtitleEngine {
         for (shot in shotList.shots) {
             if (shot.dialogueText.isBlank()) continue
             val start = starts[shot.id] ?: 0.0
-            val chunks = NarrationTiming.captionChunks(
-                shot.dialogueText,
-                maxWords = 7,
-                maxChars = style.maxCharsPerLine * style.maxLines,
-            )
+            val chunks =
+                NarrationTiming.captionChunks(
+                    shot.dialogueText,
+                    maxWords = 7,
+                    maxChars = style.maxCharsPerLine * style.maxLines,
+                )
             if (chunks.isEmpty()) continue
             // Distribute the shot window by chunk syllable weight.
-            val weights = chunks.map { chunk ->
-                max(
-                    1,
-                    TextMetrics.words(chunk).sumOf {
-                        NarrationTiming.countSyllables(it, profile.language)
-                    },
-                ).toDouble()
-            }
+            val weights =
+                chunks.map { chunk ->
+                    max(
+                        1,
+                        TextMetrics.words(chunk).sumOf {
+                            NarrationTiming.countSyllables(it, profile.language)
+                        },
+                    ).toDouble()
+                }
             val totalWeight = weights.sum()
             var cursor = start
             for ((i, chunk) in chunks.withIndex()) {
                 val span = shot.durationSeconds * weights[i] / totalWeight
-                val end = if (i == chunks.lastIndex) {
-                    start + shot.durationSeconds
-                } else {
-                    cursor + span
-                }
+                val end =
+                    if (i == chunks.lastIndex) {
+                        start + shot.durationSeconds
+                    } else {
+                        cursor + span
+                    }
                 cues.add(
                     SubtitleCue(
                         index = cues.size + 1,
                         startSeconds = StoryboardMath.seconds3(cursor),
-                        endSeconds = StoryboardMath.seconds3(
-                            max(cursor + 0.1, end - style.gapSeconds),
-                        ),
+                        endSeconds =
+                            StoryboardMath.seconds3(
+                                max(cursor + 0.1, end - style.gapSeconds),
+                            ),
                         lines = wrap(chunk, style),
                         speaker = shot.characters.firstOrNull(),
                     ),
@@ -132,20 +136,22 @@ object SubtitleEngine {
         style: CaptionStyle = CaptionStyle.VERTICAL,
         profile: VoiceProfile = VoiceProfile.ES_DEFAULT,
     ): List<SubtitleCue> {
-        val chunks = NarrationTiming.captionChunks(
-            text,
-            maxWords = 7,
-            maxChars = style.maxCharsPerLine * style.maxLines,
-        )
+        val chunks =
+            NarrationTiming.captionChunks(
+                text,
+                maxWords = 7,
+                maxChars = style.maxCharsPerLine * style.maxLines,
+            )
         val cues = mutableListOf<SubtitleCue>()
         var cursor = startSeconds
         for (chunk in chunks) {
             val estimate = NarrationTiming.estimate(chunk, profile)
-            val span = StoryboardMath.clamp(
-                estimate.totalSeconds,
-                style.minCueSeconds,
-                style.maxCueSeconds,
-            )
+            val span =
+                StoryboardMath.clamp(
+                    estimate.totalSeconds,
+                    style.minCueSeconds,
+                    style.maxCueSeconds,
+                )
             cues.add(
                 SubtitleCue(
                     index = cues.size + 1,
@@ -176,21 +182,25 @@ object SubtitleEngine {
         for ((i, timing) in timings.withIndex()) {
             val chunkStart = (i / wordsPerChunk) * wordsPerChunk
             val chunkEnd = minOf(timings.size, chunkStart + wordsPerChunk)
-            val display = (chunkStart until chunkEnd).joinToString(" ") { j ->
-                if (j == i) timings[j].word.uppercase() else timings[j].word
-            }
+            val display =
+                (chunkStart until chunkEnd).joinToString(" ") { j ->
+                    if (j == i) timings[j].word.uppercase() else timings[j].word
+                }
             cues.add(
                 SubtitleCue(
                     index = cues.size + 1,
-                    startSeconds = StoryboardMath.seconds3(
-                        startSeconds + timing.startSeconds,
-                    ),
-                    endSeconds = StoryboardMath.seconds3(
-                        startSeconds + max(
-                            timing.endSeconds,
-                            timing.startSeconds + 0.08,
+                    startSeconds =
+                        StoryboardMath.seconds3(
+                            startSeconds + timing.startSeconds,
                         ),
-                    ),
+                    endSeconds =
+                        StoryboardMath.seconds3(
+                            startSeconds +
+                                max(
+                                    timing.endSeconds,
+                                    timing.startSeconds + 0.08,
+                                ),
+                        ),
                     lines = listOf(display),
                 ),
             )
@@ -199,7 +209,10 @@ object SubtitleEngine {
     }
 
     /** Wraps text into at most [CaptionStyle.maxLines] balanced lines. */
-    fun wrap(text: String, style: CaptionStyle): List<String> {
+    fun wrap(
+        text: String,
+        style: CaptionStyle,
+    ): List<String> {
         val flat = text.replace(Regex("\\s+"), " ").trim()
         if (flat.length <= style.maxCharsPerLine) return listOf(flat)
         val words = flat.split(" ")
@@ -227,11 +240,15 @@ object SubtitleEngine {
     }
 
     /** SRT rendering: `HH:MM:SS,mmm`. */
-    fun toSrt(cues: List<SubtitleCue>, includeSpeaker: Boolean = false): String {
+    fun toSrt(
+        cues: List<SubtitleCue>,
+        includeSpeaker: Boolean = false,
+    ): String {
         val sb = StringBuilder()
         for (cue in cues) {
             sb.append(cue.index).append('\n')
-            sb.append(srtTime(cue.startSeconds))
+            sb
+                .append(srtTime(cue.startSeconds))
                 .append(" --> ")
                 .append(srtTime(cue.endSeconds))
                 .append('\n')
@@ -249,12 +266,16 @@ object SubtitleEngine {
         sb.append("WEBVTT\n\n")
         for (cue in cues) {
             sb.append(cue.index).append('\n')
-            sb.append(vttTime(cue.startSeconds))
+            sb
+                .append(vttTime(cue.startSeconds))
                 .append(" --> ")
                 .append(vttTime(cue.endSeconds))
                 .append('\n')
             if (cue.speaker != null) {
-                sb.append("<v ").append(cue.speaker).append('>')
+                sb
+                    .append("<v ")
+                    .append(cue.speaker)
+                    .append('>')
                     .append(cue.text.replace("\n", " "))
                     .append("</v>\n\n")
             } else {
@@ -268,7 +289,10 @@ object SubtitleEngine {
 
     fun vttTime(seconds: Double): String = formatCueTime(seconds, '.')
 
-    private fun formatCueTime(seconds: Double, separator: Char): String {
+    private fun formatCueTime(
+        seconds: Double,
+        separator: Char,
+    ): String {
         val totalMs = kotlin.math.round(max(0.0, seconds) * 1000).toLong()
         val ms = (totalMs % 1000).toInt()
         val s = ((totalMs / 1000) % 60).toInt()
@@ -283,12 +307,18 @@ object SubtitleEngine {
     /** Parses an SRT file back into cues (round-trip / import). */
     fun parseSrt(text: String): List<SubtitleCue> {
         val cues = mutableListOf<SubtitleCue>()
-        val blocks = text.replace("\r\n", "\n").trim()
-            .split(Regex("\n\\s*\n"))
+        val blocks =
+            text
+                .replace("\r\n", "\n")
+                .trim()
+                .split(Regex("\n\\s*\n"))
         for (block in blocks) {
             if (block.isBlank()) continue
-            val lines = block.lines().map { it.trim() }
-                .filter { it.isNotEmpty() }
+            val lines =
+                block
+                    .lines()
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
             if (lines.size < 2) continue
             val timeLineIndex = lines.indexOfFirst { it.contains("-->") }
             if (timeLineIndex < 0) continue
@@ -336,7 +366,8 @@ object SubtitleEngine {
             if (cue.charsPerSecond > style.maxCharsPerSecond) {
                 findings.add(
                     Finding(
-                        "caption-too-fast", Severity.WARNING,
+                        "caption-too-fast",
+                        Severity.WARNING,
                         "Cue ${cue.index} reads at " +
                             "${StoryboardMath.roundTo(cue.charsPerSecond, 1)} " +
                             "chars/s (limit ${style.maxCharsPerSecond}): " +
@@ -348,7 +379,8 @@ object SubtitleEngine {
             if (cue.lines.size > style.maxLines) {
                 findings.add(
                     Finding(
-                        "caption-too-many-lines", Severity.WARNING,
+                        "caption-too-many-lines",
+                        Severity.WARNING,
                         "Cue ${cue.index} has ${cue.lines.size} lines " +
                             "(limit ${style.maxLines})",
                         0,
@@ -359,7 +391,8 @@ object SubtitleEngine {
                 if (line.length > style.maxCharsPerLine) {
                     findings.add(
                         Finding(
-                            "caption-line-too-long", Severity.INFO,
+                            "caption-line-too-long",
+                            Severity.INFO,
                             "Cue ${cue.index} line is ${line.length} chars " +
                                 "(limit ${style.maxCharsPerLine})",
                             0,
@@ -371,7 +404,8 @@ object SubtitleEngine {
             if (cue.durationSeconds < style.minCueSeconds) {
                 findings.add(
                     Finding(
-                        "caption-too-short", Severity.INFO,
+                        "caption-too-short",
+                        Severity.INFO,
                         "Cue ${cue.index} shows for " +
                             "${StoryboardMath.roundTo(cue.durationSeconds, 2)}s",
                         0,
@@ -382,7 +416,8 @@ object SubtitleEngine {
             if (prev != null && cue.startSeconds < prev.endSeconds) {
                 findings.add(
                     Finding(
-                        "caption-overlap", Severity.ERROR,
+                        "caption-overlap",
+                        Severity.ERROR,
                         "Cue ${cue.index} starts before cue ${prev.index} " +
                             "ends",
                         0,
@@ -395,28 +430,37 @@ object SubtitleEngine {
     }
 
     /** Shifts every cue by [offsetSeconds] (clamped at zero). */
-    fun shift(cues: List<SubtitleCue>, offsetSeconds: Double): List<SubtitleCue> =
+    fun shift(
+        cues: List<SubtitleCue>,
+        offsetSeconds: Double,
+    ): List<SubtitleCue> =
         cues.map { cue ->
             val start = max(0.0, cue.startSeconds + offsetSeconds)
             cue.copy(
                 startSeconds = StoryboardMath.seconds3(start),
-                endSeconds = StoryboardMath.seconds3(
-                    start + cue.durationSeconds,
-                ),
+                endSeconds =
+                    StoryboardMath.seconds3(
+                        start + cue.durationSeconds,
+                    ),
             )
         }
 
     /** Scales cue timing by [factor] (speed change compensation). */
-    fun scale(cues: List<SubtitleCue>, factor: Double): List<SubtitleCue> {
+    fun scale(
+        cues: List<SubtitleCue>,
+        factor: Double,
+    ): List<SubtitleCue> {
         require(factor > 0) { "factor must be > 0" }
         return cues.map { cue ->
             cue.copy(
-                startSeconds = StoryboardMath.seconds3(
-                    cue.startSeconds * factor,
-                ),
-                endSeconds = StoryboardMath.seconds3(
-                    cue.endSeconds * factor,
-                ),
+                startSeconds =
+                    StoryboardMath.seconds3(
+                        cue.startSeconds * factor,
+                    ),
+                endSeconds =
+                    StoryboardMath.seconds3(
+                        cue.endSeconds * factor,
+                    ),
             )
         }
     }

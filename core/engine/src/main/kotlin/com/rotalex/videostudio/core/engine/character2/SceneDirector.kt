@@ -23,6 +23,7 @@ public class SceneCharacter(
         require(id.isNotBlank()) { "character id must not be blank" }
         require(designHeight > 0.0) { "design height must be positive" }
     }
+
     /** Width estimate from a typical 0.42 width/height ratio. */
     public val designWidth: Double get() = designHeight * 0.42
 }
@@ -35,7 +36,10 @@ public data class CharacterPlacement(
     public val facing: Facing = Facing.FRONT,
     public val depth: Double = 0.0,
 ) {
-    init { require(scale > 0.0) { "placement scale must be positive" } }
+    init {
+        require(scale > 0.0) { "placement scale must be positive" }
+    }
+
     /** Draw order key: deeper (larger depth) draws first. */
     public val drawOrder: Double get() = -depth
 }
@@ -51,10 +55,13 @@ public data class DialogueTurn(
     public val emotion: EmotionState = EmotionState.NEUTRAL,
     public val situation: Situation = Situation.TALKING,
 ) {
-    init { require(endSeconds >= startSeconds) { "turn end before start" } }
+    init {
+        require(endSeconds >= startSeconds) { "turn end before start" }
+    }
+
     public val duration: Double get() = endSeconds - startSeconds
-    public fun contains(timeSeconds: Double): Boolean =
-        timeSeconds >= startSeconds && timeSeconds < endSeconds
+
+    public fun contains(timeSeconds: Double): Boolean = timeSeconds >= startSeconds && timeSeconds < endSeconds
 }
 
 /** Stage definition: floor line, safe area, camera framing. */
@@ -68,11 +75,14 @@ public data class Stage(
         require(width > 0 && height > 0) { "stage size must be positive" }
         require(floorY in 0.0..height) { "floor must be on stage" }
     }
+
     public val safeRect: Rect2
         get() = Rect2(safeMargin, safeMargin, width - safeMargin * 2, height - safeMargin * 2)
+
     public companion object {
         /** Vertical 1080x1920 stage, floor at 82% height. */
         public val VERTICAL: Stage = Stage(1080.0, 1920.0, 1574.0)
+
         /** Horizontal 1920x1080 stage, floor at 86% height. */
         public val HORIZONTAL: Stage = Stage(1920.0, 1080.0, 929.0)
     }
@@ -126,8 +136,8 @@ public class SceneDirector(
         }
     }
 
-    public fun character(id: String): SceneCharacter =
-        charactersById[id] ?: throw IllegalArgumentException("unknown character '$id'")
+    public fun character(id: String): SceneCharacter = charactersById[id] ?: throw IllegalArgumentException("unknown character '$id'")
+
     public fun characters(): List<SceneCharacter> = charactersById.values.toList()
 
     public fun setDialogue(turns: List<DialogueTurn>) {
@@ -139,7 +149,10 @@ public class SceneDirector(
         dialogue = turns.sortedBy { it.startSeconds }
     }
 
-    public fun setLipSync(characterId: String, timeline: LipSyncTimeline) {
+    public fun setLipSync(
+        characterId: String,
+        timeline: LipSyncTimeline,
+    ) {
         require(characterId in charactersById) { "unknown character '$characterId'" }
         lipSyncByCharacter[characterId] = timeline
     }
@@ -151,8 +164,7 @@ public class SceneDirector(
         placements[placement.characterId] = placement
     }
 
-    public fun placement(characterId: String): CharacterPlacement? =
-        placements[characterId]
+    public fun placement(characterId: String): CharacterPlacement? = placements[characterId]
 
     /**
      * Auto-blocking: spreads characters evenly across the safe width on
@@ -174,13 +186,14 @@ public class SceneDirector(
             val centerX = cursorX + width / 2.0
             // Slight depth stagger so silhouettes separate.
             val depth = if (index % 2 == 0) 0.0 else 24.0
-            placements[id] = CharacterPlacement(
-                characterId = id,
-                position = Point2(centerX, stage.floorY - depth * 0.35),
-                scale = groupScale * (1.0 - depth / 900.0),
-                facing = facingForPosition(centerX),
-                depth = depth,
-            )
+            placements[id] =
+                CharacterPlacement(
+                    characterId = id,
+                    position = Point2(centerX, stage.floorY - depth * 0.35),
+                    scale = groupScale * (1.0 - depth / 900.0),
+                    facing = facingForPosition(centerX),
+                    depth = depth,
+                )
             cursorX += width + spacing
         }
     }
@@ -212,12 +225,14 @@ public class SceneDirector(
                     if (overlap.width <= 1.0) continue
                     val push = overlap.width / 2.0 + 1.0
                     val direction = if (a.position.x <= b.position.x) -1.0 else 1.0
-                    placements[ids[i]] = a.copy(
-                        position = Point2(a.position.x + direction * push, a.position.y),
-                    )
-                    placements[ids[j]] = b.copy(
-                        position = Point2(b.position.x - direction * push, b.position.y),
-                    )
+                    placements[ids[i]] =
+                        a.copy(
+                            position = Point2(a.position.x + direction * push, a.position.y),
+                        )
+                    placements[ids[j]] =
+                        b.copy(
+                            position = Point2(b.position.x - direction * push, b.position.y),
+                        )
                     moved = true
                 }
             }
@@ -231,14 +246,16 @@ public class SceneDirector(
         for ((id, placement) in placements) {
             val character = character(id)
             val halfWidth = character.designWidth * placement.scale / 2.0
-            val clampedX = placement.position.x.coerceIn(
-                stage.safeMargin + halfWidth,
-                stage.width - stage.safeMargin - halfWidth,
-            )
-            if (clampedX != placement.position.x) {
-                placements[id] = placement.copy(
-                    position = Point2(clampedX, placement.position.y),
+            val clampedX =
+                placement.position.x.coerceIn(
+                    stage.safeMargin + halfWidth,
+                    stage.width - stage.safeMargin - halfWidth,
                 )
+            if (clampedX != placement.position.x) {
+                placements[id] =
+                    placement.copy(
+                        position = Point2(clampedX, placement.position.y),
+                    )
             }
         }
     }
@@ -249,8 +266,9 @@ public class SceneDirector(
         val pairs = ArrayList<Pair<String, String>>()
         for (i in ids.indices) {
             for (j in i + 1 until ids.size) {
-                val overlap = boundsOf(placements.getValue(ids[i]))
-                    .intersection(boundsOf(placements.getValue(ids[j])))
+                val overlap =
+                    boundsOf(placements.getValue(ids[i]))
+                        .intersection(boundsOf(placements.getValue(ids[j])))
                 if (overlap != null && overlap.width > 4.0) {
                     pairs.add(ids[i] to ids[j])
                 }
@@ -267,17 +285,16 @@ public class SceneDirector(
         return Rect2(
             placement.position.x - width / 2.0,
             placement.position.y - height,
-            width, height,
+            width,
+            height,
         )
     }
 
     /** Speaker at [timeSeconds], or null during pauses. */
-    public fun speakerAt(timeSeconds: Double): DialogueTurn? =
-        dialogue.firstOrNull { it.contains(timeSeconds) }
+    public fun speakerAt(timeSeconds: Double): DialogueTurn? = dialogue.firstOrNull { it.contains(timeSeconds) }
 
     /** Next turn after [timeSeconds] (for anticipation looks). */
-    public fun nextTurn(timeSeconds: Double): DialogueTurn? =
-        dialogue.firstOrNull { it.startSeconds > timeSeconds }
+    public fun nextTurn(timeSeconds: Double): DialogueTurn? = dialogue.firstOrNull { it.startSeconds > timeSeconds }
 
     /**
      * Evaluates the whole scene at [timeSeconds]. Behaviour machines
@@ -290,47 +307,60 @@ public class SceneDirector(
         val upcoming = nextTurn(timeSeconds)
         val states = ArrayList<CharacterFrameState>()
         for (character in charactersById.values) {
-            val placement = placements[character.id] ?: CharacterPlacement(
-                character.id, Point2(stage.width / 2.0, stage.floorY),
-            )
+            val placement =
+                placements[character.id] ?: CharacterPlacement(
+                    character.id,
+                    Point2(stage.width / 2.0, stage.floorY),
+                )
             val speaking = character.id == speakerId
             val situation = situationFor(character, speaking, turn, upcoming, timeSeconds)
-            val targetEmotion = when {
-                speaking && turn != null -> turn.emotion
-                else -> character.emotion
-            }
-            val emotion = emotionDrifts.getValue(character.id)
-                .update(targetEmotion, timeSeconds)
-            val gazeTargetId = when {
-                speaking -> listenerToLookAt(character.id, timeSeconds)
-                speakerId != null -> speakerId
-                upcoming != null &&
-                    upcoming.startSeconds - timeSeconds < 0.45 -> upcoming.characterId
-                else -> null
-            }
-            val gazeFocus = gazeTargetId?.let { targetId ->
-                gazeDirectionToward(placement, placements[targetId])
-            }
-            val behaviorStep = character.behavior.step(
-                BehaviorContext(
-                    situation = situation,
-                    emotion = emotion,
-                    timeInStateSeconds = 0.0,
+            val targetEmotion =
+                when {
+                    speaking && turn != null -> turn.emotion
+                    else -> character.emotion
+                }
+            val emotion =
+                emotionDrifts
+                    .getValue(character.id)
+                    .update(targetEmotion, timeSeconds)
+            val gazeTargetId =
+                when {
+                    speaking -> listenerToLookAt(character.id, timeSeconds)
+                    speakerId != null -> speakerId
+                    upcoming != null &&
+                        upcoming.startSeconds - timeSeconds < 0.45 -> upcoming.characterId
+                    else -> null
+                }
+            val gazeFocus =
+                gazeTargetId?.let { targetId ->
+                    gazeDirectionToward(placement, placements[targetId])
+                }
+            val behaviorStep =
+                character.behavior.step(
+                    BehaviorContext(
+                        situation = situation,
+                        emotion = emotion,
+                        timeInStateSeconds = 0.0,
+                        timeSeconds = timeSeconds,
+                        speaking = speaking,
+                        partnerSpeaking = speakerId != null && !speaking,
+                        gazeFocus = gazeFocus,
+                    ),
+                )
+            val faceState =
+                character.face.stateAt(
                     timeSeconds = timeSeconds,
-                    speaking = speaking,
-                    partnerSpeaking = speakerId != null && !speaking,
+                    brow = browFor(situation, emotion),
                     gazeFocus = gazeFocus,
-                ),
-            )
-            val faceState = character.face.stateAt(
-                timeSeconds = timeSeconds,
-                brow = browFor(situation, emotion),
-                gazeFocus = gazeFocus,
-                energy = behaviorStep.state.energy,
-            )
-            val mouth = lipSyncByCharacter[character.id]?.mouthAt(timeSeconds)
-                ?: if (speaking) MouthShape(0.45, 0.1, 0.6, 0.4, 0.0, 0.0)
-                else MouthShape.REST
+                    energy = behaviorStep.state.energy,
+                )
+            val mouth =
+                lipSyncByCharacter[character.id]?.mouthAt(timeSeconds)
+                    ?: if (speaking) {
+                        MouthShape(0.45, 0.1, 0.6, 0.4, 0.0, 0.0)
+                    } else {
+                        MouthShape.REST
+                    }
             states.add(
                 CharacterFrameState(
                     characterId = character.id,
@@ -361,15 +391,20 @@ public class SceneDirector(
         if (speaking && turn != null) return turn.situation
         // Reaction beat right after someone else's turn ends.
         val lastTurn = dialogue.lastOrNull { it.endSeconds <= timeSeconds }
-        if (lastTurn != null && lastTurn.characterId != character.id &&
+        if (lastTurn != null &&
+            lastTurn.characterId != character.id &&
             timeSeconds - lastTurn.endSeconds < 0.7 &&
             abs(lastTurn.emotion.arousal) > 0.55
         ) {
-            return if (lastTurn.emotion.valence > 0.4) Situation.LAUGHING
-            else Situation.REACTING
+            return if (lastTurn.emotion.valence > 0.4) {
+                Situation.LAUGHING
+            } else {
+                Situation.REACTING
+            }
         }
         if (turn != null) return Situation.LISTENING
-        if (upcoming != null && upcoming.characterId == character.id &&
+        if (upcoming != null &&
+            upcoming.characterId == character.id &&
             upcoming.startSeconds - timeSeconds < 0.6
         ) {
             return Situation.THINKING
@@ -377,19 +412,25 @@ public class SceneDirector(
         return character.situation
     }
 
-    private fun listenerToLookAt(speakerId: String, timeSeconds: Double): String? {
+    private fun listenerToLookAt(
+        speakerId: String,
+        timeSeconds: Double,
+    ): String? {
         val listeners = charactersById.keys.filter { it != speakerId }
         if (listeners.isEmpty()) return null
         // Speaker shifts gaze between listeners every few seconds.
         val slot = (timeSeconds / 2.6).toLong()
         val random = SeededRandom(seed * 41L + speakerId.hashCode())
-        val index = (random.unitAt(slot) * listeners.size).toInt()
-            .coerceIn(0, listeners.size - 1)
+        val index =
+            (random.unitAt(slot) * listeners.size)
+                .toInt()
+                .coerceIn(0, listeners.size - 1)
         return listeners[index]
     }
 
     private fun gazeDirectionToward(
-        from: CharacterPlacement, to: CharacterPlacement?,
+        from: CharacterPlacement,
+        to: CharacterPlacement?,
     ): Point2? {
         if (to == null) return null
         val dx = to.position.x - from.position.x
@@ -416,8 +457,9 @@ public class SceneDirector(
         val headroom = group.height * headroomFraction
         val neededWidth = group.width * 1.06
         val neededHeight = group.height + headroom
-        val scale = min(stage.width / neededWidth, stage.height / neededHeight)
-            .coerceAtMost(1.6)
+        val scale =
+            min(stage.width / neededWidth, stage.height / neededHeight)
+                .coerceAtMost(1.6)
         val offsetX = stage.width / 2.0 - group.center.x * scale
         val offsetY = stage.floorY - group.bottom * scale
         return scale to Point2(offsetX, offsetY)
@@ -426,7 +468,8 @@ public class SceneDirector(
 
 /** Validates a dialogue script: overlaps, gaps, unknown speakers. */
 public fun validateDialogue(
-    turns: List<DialogueTurn>, characterIds: Set<String>,
+    turns: List<DialogueTurn>,
+    characterIds: Set<String>,
 ): List<String> {
     val problems = ArrayList<String>()
     val sorted = turns.sortedBy { it.startSeconds }

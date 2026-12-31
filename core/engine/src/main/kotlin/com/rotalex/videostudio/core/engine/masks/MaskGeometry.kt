@@ -9,30 +9,48 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** 2D point in canvas coordinates (pixels, y down). */
-data class Point2(val x: Double, val y: Double) {
+data class Point2(
+    val x: Double,
+    val y: Double,
+) {
     /** Vector sum. */
     operator fun plus(other: Point2): Point2 = Point2(x + other.x, y + other.y)
+
     /** Vector difference. */
     operator fun minus(other: Point2): Point2 = Point2(x - other.x, y - other.y)
+
     /** Scalar scale. */
     operator fun times(scale: Double): Point2 = Point2(x * scale, y * scale)
+
     /** Euclidean length. */
     val length: Double get() = sqrt(x * x + y * y)
+
     /** Distance to [other]. */
     fun distanceTo(other: Point2): Double = (this - other).length
+
     /** Dot product. */
     fun dot(other: Point2): Double = x * other.x + y * other.y
+
     /** Z of the cross product (signed area scale). */
     fun cross(other: Point2): Double = x * other.y - y * other.x
+
     /** Unit vector, or zero vector when length is zero. */
     fun normalized(): Point2 {
         val len = length
         return if (len == 0.0) Point2(0.0, 0.0) else Point2(x / len, y / len)
     }
+
     /** Linear interpolation toward [other]. */
-    fun lerp(other: Point2, t: Double): Point2 = Point2(x + (other.x - x) * t, y + (other.y - y) * t)
+    fun lerp(
+        other: Point2,
+        t: Double,
+    ): Point2 = Point2(x + (other.x - x) * t, y + (other.y - y) * t)
+
     /** Rotation around [center] by [degrees] (clockwise in y-down space). */
-    fun rotatedAround(center: Point2, degrees: Double): Point2 {
+    fun rotatedAround(
+        center: Point2,
+        degrees: Double,
+    ): Point2 {
         val rad = Math.toRadians(degrees)
         val dx = x - center.x
         val dy = y - center.y
@@ -49,20 +67,31 @@ data class Point2(val x: Double, val y: Double) {
 }
 
 /** Axis-aligned rectangle. */
-data class Rect2(val left: Double, val top: Double, val right: Double, val bottom: Double) {
+data class Rect2(
+    val left: Double,
+    val top: Double,
+    val right: Double,
+    val bottom: Double,
+) {
     init {
         require(right >= left && bottom >= top) { "inverted rectangle" }
     }
+
     /** Width. */
     val width: Double get() = right - left
+
     /** Height. */
     val height: Double get() = bottom - top
+
     /** Area. */
     val area: Double get() = width * height
+
     /** Center point. */
     val center: Point2 get() = Point2((left + right) / 2, (top + bottom) / 2)
+
     /** True when [point] is inside (inclusive). */
     fun contains(point: Point2): Boolean = point.x in left..right && point.y in top..bottom
+
     /** Intersection, or null when disjoint. */
     fun intersect(other: Rect2): Rect2? {
         val l = max(left, other.left)
@@ -71,9 +100,10 @@ data class Rect2(val left: Double, val top: Double, val right: Double, val botto
         val b = min(bottom, other.bottom)
         return if (r >= l && b >= t) Rect2(l, t, r, b) else null
     }
+
     /** Smallest rectangle covering both. */
-    fun union(other: Rect2): Rect2 =
-        Rect2(min(left, other.left), min(top, other.top), max(right, other.right), max(bottom, other.bottom))
+    fun union(other: Rect2): Rect2 = Rect2(min(left, other.left), min(top, other.top), max(right, other.right), max(bottom, other.bottom))
+
     /** This rectangle grown by [pad] on all sides. */
     fun inflated(pad: Double): Rect2 = Rect2(left - pad, top - pad, right + pad, bottom + pad)
 }
@@ -87,36 +117,52 @@ data class Rect2(val left: Double, val top: Double, val right: Double, val botto
 sealed interface MaskShape {
     /** Signed distance from [point] to the shape edge, in pixels. */
     fun signedDistance(point: Point2): Double
+
     /** Conservative bounding box. */
     fun bounds(): Rect2
+
     /** Hard-edged coverage: 1 inside, 0 outside. */
     fun coverage(point: Point2): Double = if (signedDistance(point) <= 0.0) 1.0 else 0.0
 }
 
 /** Circle mask. */
-data class CircleMask(val center: Point2, val radius: Double) : MaskShape {
-    init { require(radius >= 0.0) { "radius must be >= 0" } }
+data class CircleMask(
+    val center: Point2,
+    val radius: Double,
+) : MaskShape {
+    init {
+        require(radius >= 0.0) { "radius must be >= 0" }
+    }
+
     override fun signedDistance(point: Point2): Double = point.distanceTo(center) - radius
-    override fun bounds(): Rect2 =
-        Rect2(center.x - radius, center.y - radius, center.x + radius, center.y + radius)
+
+    override fun bounds(): Rect2 = Rect2(center.x - radius, center.y - radius, center.x + radius, center.y + radius)
 }
 
 /** Ellipse mask (approximate SDF, exact on the axes). */
-data class EllipseMask(val center: Point2, val radiusX: Double, val radiusY: Double) : MaskShape {
-    init { require(radiusX > 0 && radiusY > 0) { "radii must be positive" } }
+data class EllipseMask(
+    val center: Point2,
+    val radiusX: Double,
+    val radiusY: Double,
+) : MaskShape {
+    init {
+        require(radiusX > 0 && radiusY > 0) { "radii must be positive" }
+    }
+
     override fun signedDistance(point: Point2): Double {
         val px = abs(point.x - center.x)
         val py = abs(point.y - center.y)
         // Standard ellipse SDF approximation (iq).
         val k0 = sqrt((px / radiusX) * (px / radiusX) + (py / radiusY) * (py / radiusY))
-        val k1 = sqrt(
-            (px / (radiusX * radiusX)) * (px / (radiusX * radiusX)) +
-                (py / (radiusY * radiusY)) * (py / (radiusY * radiusY))
-        )
+        val k1 =
+            sqrt(
+                (px / (radiusX * radiusX)) * (px / (radiusX * radiusX)) +
+                    (py / (radiusY * radiusY)) * (py / (radiusY * radiusY)),
+            )
         return if (k1 == 0.0) -min(radiusX, radiusY) else k0 * (k0 - 1.0) / k1
     }
-    override fun bounds(): Rect2 =
-        Rect2(center.x - radiusX, center.y - radiusY, center.x + radiusX, center.y + radiusY)
+
+    override fun bounds(): Rect2 = Rect2(center.x - radiusX, center.y - radiusY, center.x + radiusX, center.y + radiusY)
 }
 
 /** Rounded-rectangle mask, optionally rotated. */
@@ -125,7 +171,10 @@ data class RoundedRectMask(
     val cornerRadius: Double,
     val rotationDeg: Double = 0.0,
 ) : MaskShape {
-    init { require(cornerRadius >= 0.0) { "cornerRadius must be >= 0" } }
+    init {
+        require(cornerRadius >= 0.0) { "cornerRadius must be >= 0" }
+    }
+
     override fun signedDistance(point: Point2): Double {
         val local = if (rotationDeg == 0.0) point else point.rotatedAround(rect.center, -rotationDeg)
         val halfW = rect.width / 2
@@ -137,22 +186,32 @@ data class RoundedRectMask(
         val inside = min(max(qx, qy), 0.0)
         return outside + inside - r
     }
+
     override fun bounds(): Rect2 {
         if (rotationDeg == 0.0) return rect
-        val corners = listOf(
-            Point2(rect.left, rect.top), Point2(rect.right, rect.top),
-            Point2(rect.right, rect.bottom), Point2(rect.left, rect.bottom),
-        ).map { it.rotatedAround(rect.center, rotationDeg) }
+        val corners =
+            listOf(
+                Point2(rect.left, rect.top),
+                Point2(rect.right, rect.top),
+                Point2(rect.right, rect.bottom),
+                Point2(rect.left, rect.bottom),
+            ).map { it.rotatedAround(rect.center, rotationDeg) }
         return Rect2(
-            corners.minOf { it.x }, corners.minOf { it.y },
-            corners.maxOf { it.x }, corners.maxOf { it.y },
+            corners.minOf { it.x },
+            corners.minOf { it.y },
+            corners.maxOf { it.x },
+            corners.maxOf { it.y },
         )
     }
 }
 
 /** Polygon mask (simple polygon, either winding). Exact SDF. */
-class PolygonMask(val vertices: List<Point2>) : MaskShape {
-    init { require(vertices.size >= 3) { "polygon needs at least 3 vertices" } }
+class PolygonMask(
+    val vertices: List<Point2>,
+) : MaskShape {
+    init {
+        require(vertices.size >= 3) { "polygon needs at least 3 vertices" }
+    }
 
     override fun signedDistance(point: Point2): Double {
         var minDistSq = Double.POSITIVE_INFINITY
@@ -173,10 +232,13 @@ class PolygonMask(val vertices: List<Point2>) : MaskShape {
         return if (inside) -dist else dist
     }
 
-    override fun bounds(): Rect2 = Rect2(
-        vertices.minOf { it.x }, vertices.minOf { it.y },
-        vertices.maxOf { it.x }, vertices.maxOf { it.y },
-    )
+    override fun bounds(): Rect2 =
+        Rect2(
+            vertices.minOf { it.x },
+            vertices.minOf { it.y },
+            vertices.maxOf { it.x },
+            vertices.maxOf { it.y },
+        )
 
     /** Signed area; sign reveals winding (positive = clockwise in y-down). */
     fun signedArea(): Double {
@@ -212,7 +274,11 @@ class PolygonMask(val vertices: List<Point2>) : MaskShape {
 
     companion object {
         /** Squared distance from [p] to segment [a]-[b]. */
-        fun distanceToSegmentSq(p: Point2, a: Point2, b: Point2): Double {
+        fun distanceToSegmentSq(
+            p: Point2,
+            a: Point2,
+            b: Point2,
+        ): Double {
             val ab = b - a
             val lengthSq = ab.dot(ab)
             val t = if (lengthSq == 0.0) 0.0 else ((p - a).dot(ab) / lengthSq).coerceIn(0.0, 1.0)
@@ -239,6 +305,7 @@ data class MaskLayer(
         require(opacity in 0.0..1.0) { "opacity must be in 0..1" }
         require(featherPx >= 0.0) { "feather must be >= 0" }
     }
+
     /** Feathered coverage of this layer alone at [point], 0..1. */
     fun coverage(point: Point2): Double {
         val distance = shape.signedDistance(point) - expansionPx
@@ -255,31 +322,41 @@ data class MaskLayer(
  */
 object MaskStack {
     /** Combined coverage of [layers] at [point]. Empty stack = 0. */
-    fun coverage(layers: List<MaskLayer>, point: Point2): Double {
+    fun coverage(
+        layers: List<MaskLayer>,
+        point: Point2,
+    ): Double {
         var result = 0.0
         var started = false
         for (layer in layers) {
             val value = layer.coverage(point)
-            result = if (!started) {
-                started = true
-                // A leading SUBTRACT/INTERSECT starts from full coverage.
-                when (layer.combine) {
-                    MaskCombine.ADD, MaskCombine.XOR -> value
-                    MaskCombine.SUBTRACT -> 1.0 - value
-                    MaskCombine.INTERSECT -> value
+            result =
+                if (!started) {
+                    started = true
+                    // A leading SUBTRACT/INTERSECT starts from full coverage.
+                    when (layer.combine) {
+                        MaskCombine.ADD, MaskCombine.XOR -> value
+                        MaskCombine.SUBTRACT -> 1.0 - value
+                        MaskCombine.INTERSECT -> value
+                    }
+                } else {
+                    when (layer.combine) {
+                        MaskCombine.ADD -> max(result, value)
+                        MaskCombine.SUBTRACT -> result * (1.0 - value)
+                        MaskCombine.INTERSECT -> min(result, value)
+                        MaskCombine.XOR -> result + value - 2.0 * result * value
+                    }
                 }
-            } else when (layer.combine) {
-                MaskCombine.ADD -> max(result, value)
-                MaskCombine.SUBTRACT -> result * (1.0 - value)
-                MaskCombine.INTERSECT -> min(result, value)
-                MaskCombine.XOR -> result + value - 2.0 * result * value
-            }
         }
         return result.coerceIn(0.0, 1.0)
     }
 
     /** Rasterises the stack into a row-major FloatArray matte. */
-    fun rasterize(layers: List<MaskLayer>, width: Int, height: Int): FloatArray {
+    fun rasterize(
+        layers: List<MaskLayer>,
+        width: Int,
+        height: Int,
+    ): FloatArray {
         require(width > 0 && height > 0) { "dimensions must be positive" }
         val out = FloatArray(width * height)
         for (y in 0 until height) {
@@ -291,6 +368,8 @@ object MaskStack {
     }
 
     /** Angle of [point] around [center] in degrees, -180..180. */
-    fun angleDeg(center: Point2, point: Point2): Double =
-        Math.toDegrees(atan2(point.y - center.y, point.x - center.x))
+    fun angleDeg(
+        center: Point2,
+        point: Point2,
+    ): Double = Math.toDegrees(atan2(point.y - center.y, point.x - center.x))
 }

@@ -11,10 +11,17 @@ import kotlin.math.min
  * 2.5D compositing target: 3D layers rasterise here, then the buffer is
  * handed to the 2D compositor as one layer image.
  */
-public class FrameBuffer(public val width: Int, public val height: Int) {
-    init { require(width > 0 && height > 0) { "framebuffer size must be positive" } }
+public class FrameBuffer(
+    public val width: Int,
+    public val height: Int,
+) {
+    init {
+        require(width > 0 && height > 0) { "framebuffer size must be positive" }
+    }
+
     /** Packed 0xAARRGGBB pixels, row-major, origin top-left. */
     public val pixels: IntArray = IntArray(width * height)
+
     /** NDC depth per pixel; +infinity = untouched. Smaller is closer. */
     public val depth: FloatArray = FloatArray(width * height) { Float.POSITIVE_INFINITY }
 
@@ -22,20 +29,45 @@ public class FrameBuffer(public val width: Int, public val height: Int) {
         pixels.fill(colorArgb)
         depth.fill(Float.POSITIVE_INFINITY)
     }
-    public fun index(x: Int, y: Int): Int = y * width + x
-    public fun inBounds(x: Int, y: Int): Boolean = x in 0 until width && y in 0 until height
-    public fun pixelAt(x: Int, y: Int): Int = pixels[index(x, y)]
-    public fun depthAt(x: Int, y: Int): Float = depth[index(x, y)]
+
+    public fun index(
+        x: Int,
+        y: Int,
+    ): Int = y * width + x
+
+    public fun inBounds(
+        x: Int,
+        y: Int,
+    ): Boolean = x in 0 until width && y in 0 until height
+
+    public fun pixelAt(
+        x: Int,
+        y: Int,
+    ): Int = pixels[index(x, y)]
+
+    public fun depthAt(
+        x: Int,
+        y: Int,
+    ): Float = depth[index(x, y)]
 
     /** Source-over blends [argb] at (x, y) without depth testing. */
-    public fun blendPixel(x: Int, y: Int, argb: Int) {
+    public fun blendPixel(
+        x: Int,
+        y: Int,
+        argb: Int,
+    ) {
         if (!inBounds(x, y)) return
         val idx = index(x, y)
         pixels[idx] = sourceOver(pixels[idx], argb)
     }
 
     /** Depth-tested write; returns true when the fragment won. */
-    public fun writeDepthTested(x: Int, y: Int, argb: Int, fragmentDepth: Float): Boolean {
+    public fun writeDepthTested(
+        x: Int,
+        y: Int,
+        argb: Int,
+        fragmentDepth: Float,
+    ): Boolean {
         if (!inBounds(x, y)) return false
         val idx = index(x, y)
         if (fragmentDepth >= depth[idx]) return false
@@ -49,7 +81,10 @@ public class FrameBuffer(public val width: Int, public val height: Int) {
 
     /** Tight bounds of non-transparent pixels, or null when empty. */
     public fun contentBounds(): IntArray? {
-        var minX = width; var minY = height; var maxX = -1; var maxY = -1
+        var minX = width
+        var minY = height
+        var maxX = -1
+        var maxY = -1
         for (y in 0 until height) {
             for (x in 0 until width) {
                 if ((pixels[index(x, y)] ushr 24) != 0) {
@@ -65,7 +100,10 @@ public class FrameBuffer(public val width: Int, public val height: Int) {
 }
 
 /** Source-over alpha compositing of packed ARGB values. */
-public fun sourceOver(destination: Int, source: Int): Int {
+public fun sourceOver(
+    destination: Int,
+    source: Int,
+): Int {
     val sourceAlpha = (source ushr 24) and 0xFF
     if (sourceAlpha == 0) return destination
     if (sourceAlpha == 255) return source
@@ -74,6 +112,7 @@ public fun sourceOver(destination: Int, source: Int): Int {
     val da = destAlpha / 255.0
     val outAlpha = sa + da * (1.0 - sa)
     if (outAlpha <= 0.0) return 0
+
     fun channel(shift: Int): Int {
         val s = (source shr shift) and 0xFF
         val d = (destination shr shift) and 0xFF
@@ -84,18 +123,22 @@ public fun sourceOver(destination: Int, source: Int): Int {
 }
 
 /** Packs float colour + alpha (0..1) into ARGB. */
-public fun packArgb(color: Color3, alpha: Double): Int {
+public fun packArgb(
+    color: Color3,
+    alpha: Double,
+): Int {
     fun channel(v: Double): Int = (v.coerceIn(0.0, 1.0) * 255.0 + 0.5).toInt()
     return (channel(alpha) shl 24) or (channel(color.r) shl 16) or
         (channel(color.g) shl 8) or channel(color.b)
 }
 
 /** Unpacks ARGB into colour + alpha. */
-public fun unpackArgb(argb: Int): Pair<Color3, Double> = Color3(
-    ((argb shr 16) and 0xFF) / 255.0,
-    ((argb shr 8) and 0xFF) / 255.0,
-    (argb and 0xFF) / 255.0,
-) to ((argb ushr 24) and 0xFF) / 255.0
+public fun unpackArgb(argb: Int): Pair<Color3, Double> =
+    Color3(
+        ((argb shr 16) and 0xFF) / 255.0,
+        ((argb shr 8) and 0xFF) / 255.0,
+        (argb and 0xFF) / 255.0,
+    ) to ((argb ushr 24) and 0xFF) / 255.0
 
 /** Texture wrap modes for UV sampling. */
 public enum class TextureWrap { CLAMP, REPEAT, MIRROR }
@@ -118,28 +161,37 @@ public class Texture2D(
         require(width > 0 && height > 0) { "texture size must be positive" }
         require(pixels.size == width * height) { "pixel count must match size" }
     }
+
     private var mipLevels: List<Texture2D>? = null
 
-    public fun texel(x: Int, y: Int): Int = pixels[y * width + x]
+    public fun texel(
+        x: Int,
+        y: Int,
+    ): Int = pixels[y * width + x]
 
-    private fun wrapCoordinate(value: Int, size: Int): Int = when (wrap) {
-        TextureWrap.CLAMP -> value.coerceIn(0, size - 1)
-        TextureWrap.REPEAT -> ((value % size) + size) % size
-        TextureWrap.MIRROR -> {
-            val period = size * 2
-            val wrapped = ((value % period) + period) % period
-            if (wrapped < size) wrapped else period - 1 - wrapped
+    private fun wrapCoordinate(
+        value: Int,
+        size: Int,
+    ): Int =
+        when (wrap) {
+            TextureWrap.CLAMP -> value.coerceIn(0, size - 1)
+            TextureWrap.REPEAT -> ((value % size) + size) % size
+            TextureWrap.MIRROR -> {
+                val period = size * 2
+                val wrapped = ((value % period) + period) % period
+                if (wrapped < size) wrapped else period - 1 - wrapped
+            }
         }
-    }
 
-    private fun wrapUv(u: Double): Double = when (wrap) {
-        TextureWrap.CLAMP -> u.coerceIn(0.0, 1.0)
-        TextureWrap.REPEAT -> u - floor(u)
-        TextureWrap.MIRROR -> {
-            val period = u - 2.0 * floor(u / 2.0)
-            if (period <= 1.0) period else 2.0 - period
+    private fun wrapUv(u: Double): Double =
+        when (wrap) {
+            TextureWrap.CLAMP -> u.coerceIn(0.0, 1.0)
+            TextureWrap.REPEAT -> u - floor(u)
+            TextureWrap.MIRROR -> {
+                val period = u - 2.0 * floor(u / 2.0)
+                if (period <= 1.0) period else 2.0 - period
+            }
         }
-    }
 
     /** Samples at [uv] (v=0 is the bottom row, glTF convention). */
     public fun sample(uv: Vec2): Pair<Color3, Double> {
@@ -154,8 +206,10 @@ public class Texture2D(
             TextureFilter.BILINEAR -> {
                 val fx = u * width - 0.5
                 val fy = (1.0 - v) * height - 0.5
-                val x0 = floor(fx).toInt(); val y0 = floor(fy).toInt()
-                val tx = fx - x0; val ty = fy - y0
+                val x0 = floor(fx).toInt()
+                val y0 = floor(fy).toInt()
+                val tx = fx - x0
+                val ty = fy - y0
                 val c00 = unpackArgb(texel(wrapCoordinate(x0, width), wrapCoordinate(y0, height)))
                 val c10 = unpackArgb(texel(wrapCoordinate(x0 + 1, width), wrapCoordinate(y0, height)))
                 val c01 = unpackArgb(texel(wrapCoordinate(x0, width), wrapCoordinate(y0 + 1, height)))
@@ -181,16 +235,22 @@ public class Texture2D(
             val nextPixels = IntArray(nextWidth * nextHeight)
             for (y in 0 until nextHeight) {
                 for (x in 0 until nextWidth) {
-                    var r = 0; var g = 0; var b = 0; var a = 0; var count = 0
-                    for (dy in 0..1) for (dx in 0..1) {
-                        val sx = min(current.width - 1, x * 2 + dx)
-                        val sy = min(current.height - 1, y * 2 + dy)
-                        val pixel = current.texel(sx, sy)
-                        a += (pixel ushr 24) and 0xFF
-                        r += (pixel shr 16) and 0xFF
-                        g += (pixel shr 8) and 0xFF
-                        b += pixel and 0xFF
-                        count++
+                    var r = 0
+                    var g = 0
+                    var b = 0
+                    var a = 0
+                    var count = 0
+                    for (dy in 0..1) {
+                        for (dx in 0..1) {
+                            val sx = min(current.width - 1, x * 2 + dx)
+                            val sy = min(current.height - 1, y * 2 + dy)
+                            val pixel = current.texel(sx, sy)
+                            a += (pixel ushr 24) and 0xFF
+                            r += (pixel shr 16) and 0xFF
+                            g += (pixel shr 8) and 0xFF
+                            b += pixel and 0xFF
+                            count++
+                        }
                     }
                     nextPixels[y * nextWidth + x] =
                         ((a / count) shl 24) or ((r / count) shl 16) or
@@ -205,7 +265,10 @@ public class Texture2D(
     }
 
     /** Samples with a mip level chosen from the UV footprint [lod]. */
-    public fun sampleLod(uv: Vec2, lod: Double): Pair<Color3, Double> {
+    public fun sampleLod(
+        uv: Vec2,
+        lod: Double,
+    ): Pair<Color3, Double> {
         val levels = mips()
         val level = lod.toInt().coerceIn(0, levels.size - 1)
         return levels[level].sample(uv)
@@ -214,16 +277,21 @@ public class Texture2D(
     public companion object {
         /** Solid colour texture (1x1). */
         public fun solid(argb: Int): Texture2D = Texture2D(1, 1, intArrayOf(argb))
+
         /** Checkerboard for UV debugging. */
         public fun checkerboard(
-            size: Int = 64, cells: Int = 8,
-            colorA: Int = 0xFFFFFFFF.toInt(), colorB: Int = 0xFF000000.toInt(),
+            size: Int = 64,
+            cells: Int = 8,
+            colorA: Int = 0xFFFFFFFF.toInt(),
+            colorB: Int = 0xFF000000.toInt(),
         ): Texture2D {
             val pixels = IntArray(size * size)
             val cellSize = size / cells
-            for (y in 0 until size) for (x in 0 until size) {
-                val cell = (x / cellSize + y / cellSize) % 2
-                pixels[y * size + x] = if (cell == 0) colorA else colorB
+            for (y in 0 until size) {
+                for (x in 0 until size) {
+                    val cell = (x / cellSize + y / cellSize) % 2
+                    pixels[y * size + x] = if (cell == 0) colorA else colorB
+                }
             }
             return Texture2D(size, size, pixels, TextureWrap.REPEAT, TextureFilter.NEAREST)
         }
@@ -257,8 +325,9 @@ public data class RasterOptions(
  * by pixel-centre sampling — deterministic for identical inputs, which is
  * what chunked rendering needs at layer boundaries.
  */
-public class Rasterizer(private val options: RasterOptions = RasterOptions()) {
-
+public class Rasterizer(
+    private val options: RasterOptions = RasterOptions(),
+) {
     /**
      * Draws one triangle. [shade] receives interpolated world position,
      * normal, uv and vertex colour and returns packed ARGB; returning an
@@ -266,7 +335,9 @@ public class Rasterizer(private val options: RasterOptions = RasterOptions()) {
      */
     public fun drawTriangle(
         target: FrameBuffer,
-        a: ScreenVertex, b: ScreenVertex, c: ScreenVertex,
+        a: ScreenVertex,
+        b: ScreenVertex,
+        c: ScreenVertex,
         shade: (Vec3, Vec3, Vec2, Vec4) -> Int,
     ) {
         val area = edgeFunction(a, b, c.screenX, c.screenY)
@@ -312,14 +383,22 @@ public class Rasterizer(private val options: RasterOptions = RasterOptions()) {
     }
 
     private fun edgeFunction(
-        a: ScreenVertex, b: ScreenVertex, px: Double, py: Double,
-    ): Double = (px - a.screenX) * (b.screenY - a.screenY) -
-        (py - a.screenY) * (b.screenX - a.screenX)
+        a: ScreenVertex,
+        b: ScreenVertex,
+        px: Double,
+        py: Double,
+    ): Double =
+        (px - a.screenX) * (b.screenY - a.screenY) -
+            (py - a.screenY) * (b.screenX - a.screenX)
 
     /** Bresenham line, alpha-blended, no depth test. */
     public fun drawLine(
         target: FrameBuffer,
-        x0: Double, y0: Double, x1: Double, y1: Double, argb: Int,
+        x0: Double,
+        y0: Double,
+        x1: Double,
+        y1: Double,
+        argb: Int,
     ) {
         var ix = floor(x0).toInt()
         var iy = floor(y0).toInt()
@@ -335,16 +414,28 @@ public class Rasterizer(private val options: RasterOptions = RasterOptions()) {
             target.blendPixel(ix, iy, argb)
             if (ix == endX && iy == endY) break
             val doubled = 2 * error
-            if (doubled >= dy) { error += dy; ix += stepX }
-            if (doubled <= dx) { error += dx; iy += stepY }
+            if (doubled >= dy) {
+                error += dy
+                ix += stepX
+            }
+            if (doubled <= dx) {
+                error += dx
+                iy += stepY
+            }
         }
     }
 
     /** Filled axis-aligned rectangle (for solid layers / debug overlays). */
     public fun fillRect(
-        target: FrameBuffer, x: Int, y: Int, width: Int, height: Int, argb: Int,
+        target: FrameBuffer,
+        x: Int,
+        y: Int,
+        width: Int,
+        height: Int,
+        argb: Int,
     ) {
-        val startX = max(0, x); val startY = max(0, y)
+        val startX = max(0, x)
+        val startY = max(0, y)
         val endX = min(target.width, x + width)
         val endY = min(target.height, y + height)
         for (py in startY until endY) {
@@ -361,12 +452,18 @@ public class Rasterizer(private val options: RasterOptions = RasterOptions()) {
  * perspective division; other planes are handled by screen bounds.
  */
 public fun clipPolygonNearPlane(
-    polygon: List<Vertex3>, near: Double,
+    polygon: List<Vertex3>,
+    near: Double,
 ): List<Vertex3> {
     if (polygon.isEmpty()) return emptyList()
     val output = ArrayList<Vertex3>()
+
     fun inside(vertex: Vertex3): Boolean = vertex.position.z <= -near
-    fun intersect(a: Vertex3, b: Vertex3): Vertex3 {
+
+    fun intersect(
+        a: Vertex3,
+        b: Vertex3,
+    ): Vertex3 {
         val t = (-near - a.position.z) / (b.position.z - a.position.z)
         return a.lerp(b, t)
     }

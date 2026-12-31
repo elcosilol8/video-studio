@@ -7,7 +7,10 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class AccessibilityTrendTest {
-    private fun strobeFrames(count: Int, periodFrames: Int): List<FrameSummary> =
+    private fun strobeFrames(
+        count: Int,
+        periodFrames: Int,
+    ): List<FrameSummary> =
         (0 until count).map { i ->
             val bright = (i / periodFrames) % 2 == 0
             FrameSummary(
@@ -33,9 +36,10 @@ class AccessibilityTrendTest {
 
     @Test
     fun gentleContentPassesFlashCheck() {
-        val frames = (0 until 90).map { i ->
-            FrameSummary(i, i * 33L, 100.0 + i * 0.5, 0, 255, i.toLong(), i.toLong())
-        }
+        val frames =
+            (0 until 90).map { i ->
+                FrameSummary(i, i * 33L, 100.0 + i * 0.5, 0, 255, i.toLong(), i.toLong())
+            }
         assertEquals(QaVerdict.PASS, FlashQa.flashCheck(frames).verdict)
     }
 
@@ -54,9 +58,10 @@ class AccessibilityTrendTest {
     fun motionLoadWarnsOnSustainedChaos() {
         val calm = SyntheticFrames.movingBoxSequence(64, 64, 20)
         assertEquals(QaVerdict.PASS, MotionLoadQa.motionLoadCheck(calm).verdict)
-        val chaotic = (0 until 120).map { i ->
-            SyntheticFrames.noise(64, 64, seed = i.toLong())
-        }
+        val chaotic =
+            (0 until 120).map { i ->
+                SyntheticFrames.noise(64, 64, seed = i.toLong())
+            }
         val load = MotionLoadQa.analyse(chaotic)
         assertTrue(load.sustainedHighMotionMs > 3000, "load $load")
         assertEquals(QaVerdict.WARN, MotionLoadQa.motionLoadCheck(chaotic).verdict)
@@ -84,8 +89,9 @@ class AccessibilityTrendTest {
 
     @Test
     fun theilSenIgnoresOutlier() {
-        val points = (0..10).map { it.toDouble() to it.toDouble() } +
-            listOf(5.0 to 1000.0)
+        val points =
+            (0..10).map { it.toDouble() to it.toDouble() } +
+                listOf(5.0 to 1000.0)
         val robust = TrendAnalysis.theilSenSlope(points)
         assertTrue(kotlin.math.abs(robust - 1.0) < 0.3, "robust slope $robust")
     }
@@ -93,9 +99,10 @@ class AccessibilityTrendTest {
     @Test
     fun creepCheckCatchesSlowRegression() {
         val weekMs = 7L * 24 * 3600 * 1000
-        val creeping = (0 until 12).map { week ->
-            TimePoint(week * weekMs, 10.0 * Math.pow(1.05, week.toDouble()))
-        }
+        val creeping =
+            (0 until 12).map { week ->
+                TimePoint(week * weekMs, 10.0 * Math.pow(1.05, week.toDouble()))
+            }
         assertEquals(
             QaVerdict.FAIL,
             TrendAnalysis.creepCheck("creep", "frame time creep", creeping).verdict,
@@ -114,9 +121,10 @@ class AccessibilityTrendTest {
     @Test
     fun changepointFound() {
         val rng = Xoshiro256StarStar(6L)
-        val values = DoubleArray(100) { i ->
-            (if (i < 60) 10.0 else 16.0) + rng.nextDouble() - 0.5
-        }
+        val values =
+            DoubleArray(100) { i ->
+                (if (i < 60) 10.0 else 16.0) + rng.nextDouble() - 0.5
+            }
         val changepoint = TrendAnalysis.changepoint(values)
         assertNotNull(changepoint)
         assertTrue(
@@ -133,8 +141,11 @@ class AccessibilityTrendTest {
         val store = BaselineStore()
         store.record(
             BaselineStore.Baseline(
-                "frame-time", DoubleArray(20) { 10.0 + it * 0.01 },
-                recordedAtEpochMs = 1000, commitSha = "abc123", machineClass = "ci-linux",
+                "frame-time",
+                DoubleArray(20) { 10.0 + it * 0.01 },
+                recordedAtEpochMs = 1000,
+                commitSha = "abc123",
+                machineClass = "ci-linux",
             ),
         )
         val parsed = BaselineStore.parse(store.serialize())
@@ -160,10 +171,11 @@ class AccessibilityTrendTest {
         assertTrue(!exporter.offer("overflow"))
         assertEquals(1L, exporter.droppedCount())
         val received = mutableListOf<String>()
-        val exported = exporter.drain(nowEpochMs = 0) { batch ->
-            received += batch
-            true
-        }
+        val exported =
+            exporter.drain(nowEpochMs = 0) { batch ->
+                received += batch
+                true
+            }
         assertEquals(5, exported)
         assertEquals(5, received.size)
         assertEquals(0, exporter.queued)
@@ -171,9 +183,13 @@ class AccessibilityTrendTest {
 
     @Test
     fun batchExporterRetriesWithBackoffThenDrops() {
-        val exporter = BatchExporter<String>(
-            maxQueueSize = 10, maxBatchSize = 10, flushIntervalMs = 1000, maxRetries = 2,
-        )
+        val exporter =
+            BatchExporter<String>(
+                maxQueueSize = 10,
+                maxBatchSize = 10,
+                flushIntervalMs = 1000,
+                maxRetries = 2,
+            )
         exporter.offer("a")
         var attempts = 0
         val failing: (List<String>) -> Boolean = {

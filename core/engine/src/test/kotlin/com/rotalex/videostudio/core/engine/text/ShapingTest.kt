@@ -6,15 +6,16 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class ShapingTest {
-
     private val metrics = TableMetrics
 
     @Test
     fun `plain shaping is one glyph per code point`() {
         val run = Shaper.shape("hola", metrics, options = ShapingOptions.PLAIN)
         assertEquals(4, run.glyphs.size)
-        assertEquals(listOf('h', 'o', 'l', 'a').map { it.code },
-            run.glyphs.map { it.codePoint })
+        assertEquals(
+            listOf('h', 'o', 'l', 'a').map { it.code },
+            run.glyphs.map { it.codePoint },
+        )
         assertFalse(run.rtl)
     }
 
@@ -37,19 +38,24 @@ class ShapingTest {
 
     @Test
     fun `ligatures can be disabled`() {
-        val run = Shaper.shape(
-            "office", metrics,
-            options = ShapingOptions(latinLigatures = false),
-        )
+        val run =
+            Shaper.shape(
+                "office",
+                metrics,
+                options = ShapingOptions(latinLigatures = false),
+            )
         assertEquals(6, run.glyphs.size)
     }
 
     @Test
     fun `kerning tightens AV pair`() {
         val kerned = Shaper.shape("AV", metrics)
-        val plain = Shaper.shape(
-            "AV", metrics, options = ShapingOptions(kerning = false),
-        )
+        val plain =
+            Shaper.shape(
+                "AV",
+                metrics,
+                options = ShapingOptions(kerning = false),
+            )
         assertTrue(kerned.advanceEm < plain.advanceEm)
         assertEquals(-0.07, metrics.kernEm('A'.code, 'V'.code), 1e-9)
         assertEquals(0.0, metrics.kernEm('A'.code, 'B'.code), 1e-9)
@@ -175,10 +181,12 @@ class ShapingTest {
     fun `zwj dropped by default kept on request`() {
         val dropped = Shaper.shape("a\u200Db", metrics)
         assertEquals(2, dropped.glyphs.size)
-        val kept = Shaper.shape(
-            "a\u200Db", metrics,
-            options = ShapingOptions(keepZwj = true),
-        )
+        val kept =
+            Shaper.shape(
+                "a\u200Db",
+                metrics,
+                options = ShapingOptions(keepZwj = true),
+            )
         assertEquals(3, kept.glyphs.size)
     }
 }

@@ -50,55 +50,69 @@ data class DryRunPlan(
         return score.coerceAtMost(100)
     }
 
-    fun riskLabel(): String = when {
-        riskScore() < 15 -> "low"
-        riskScore() < 35 -> "moderate"
-        riskScore() < 60 -> "high"
-        else -> "critical"
-    }
+    fun riskLabel(): String =
+        when {
+            riskScore() < 15 -> "low"
+            riskScore() < 35 -> "moderate"
+            riskScore() < 60 -> "high"
+            else -> "critical"
+        }
 
-    fun summary(): String = buildString {
-        append(toolName).append(" plan (").append(riskLabel()).append(" risk, ")
-        append(estimatedCostUnits).append(" cost units): ")
-        if (effects.isEmpty()) append("no state changes")
-        else append(effects.joinToString("; ") { it.summary })
-        if (warnings.isNotEmpty()) append(" Warnings: ").append(warnings.joinToString("; "))
-    }
+    fun summary(): String =
+        buildString {
+            append(toolName).append(" plan (").append(riskLabel()).append(" risk, ")
+            append(estimatedCostUnits).append(" cost units): ")
+            if (effects.isEmpty()) {
+                append("no state changes")
+            } else {
+                append(effects.joinToString("; ") { it.summary })
+            }
+            if (warnings.isNotEmpty()) append(" Warnings: ").append(warnings.joinToString("; "))
+        }
 
-    fun toJson(): JsonObject = jObj(
-        "planToken" to jStr(token),
-        "toolName" to jStr(toolName),
-        "arguments" to (Redactor.redactJson(arguments) as JsonObject),
-        "effects" to JsonArray(effects.map { it.toJson() }),
-        "stateDiff" to JsonArray(stateDiff.take(200).map {
-            jObj(
-                "pointer" to jStr(it.pointer),
-                "kind" to jStr(it.kind.name.lowercase()),
-                "before" to (it.before ?: JsonNull),
-                "after" to (it.after ?: JsonNull),
-            )
-        }),
-        "stateDiffTruncated" to jBool(stateDiff.size > 200),
-        "estimatedCostUnits" to jNum(estimatedCostUnits),
-        "riskTier" to jStr(riskTier.label),
-        "riskScore" to jNum(riskScore()),
-        "riskLabel" to jStr(riskLabel()),
-        "warnings" to warnings.toJsonArray(),
-        "preconditions" to JsonArray(preconditions.map { it.toJson() }),
-        "preconditionsOk" to jBool(preconditionsOk),
-        "createdAtMs" to jNum(createdAtMs),
-        "expiresAtMs" to jNum(expiresAtMs),
-        "previewResult" to previewResult,
-        "summary" to jStr(summary()),
-    )
+    fun toJson(): JsonObject =
+        jObj(
+            "planToken" to jStr(token),
+            "toolName" to jStr(toolName),
+            "arguments" to (Redactor.redactJson(arguments) as JsonObject),
+            "effects" to JsonArray(effects.map { it.toJson() }),
+            "stateDiff" to
+                JsonArray(
+                    stateDiff.take(200).map {
+                        jObj(
+                            "pointer" to jStr(it.pointer),
+                            "kind" to jStr(it.kind.name.lowercase()),
+                            "before" to (it.before ?: JsonNull),
+                            "after" to (it.after ?: JsonNull),
+                        )
+                    },
+                ),
+            "stateDiffTruncated" to jBool(stateDiff.size > 200),
+            "estimatedCostUnits" to jNum(estimatedCostUnits),
+            "riskTier" to jStr(riskTier.label),
+            "riskScore" to jNum(riskScore()),
+            "riskLabel" to jStr(riskLabel()),
+            "warnings" to warnings.toJsonArray(),
+            "preconditions" to JsonArray(preconditions.map { it.toJson() }),
+            "preconditionsOk" to jBool(preconditionsOk),
+            "createdAtMs" to jNum(createdAtMs),
+            "expiresAtMs" to jNum(expiresAtMs),
+            "previewResult" to previewResult,
+            "summary" to jStr(summary()),
+        )
 }
 
-data class PreconditionResult(val name: String, val satisfied: Boolean, val detail: String) {
-    fun toJson(): JsonObject = jObj(
-        "name" to jStr(name),
-        "satisfied" to jBool(satisfied),
-        "detail" to jStr(detail),
-    )
+data class PreconditionResult(
+    val name: String,
+    val satisfied: Boolean,
+    val detail: String,
+) {
+    fun toJson(): JsonObject =
+        jObj(
+            "name" to jStr(name),
+            "satisfied" to jBool(satisfied),
+            "detail" to jStr(detail),
+        )
 }
 
 /** Stores plans and validates tokens at apply time. */
@@ -133,18 +147,21 @@ class PlanStore(
         currentStateFingerprint: String,
         nowMs: Long,
     ): Outcome<DryRunPlan> {
-        val plan = plans[token] ?: return Outcome.err(
-            McpFailure(
-                ErrorKind.DRY_RUN_REQUIRED, "unknown_plan_token",
-                "plan token '$token' is unknown; run a dry-run first",
-                hint = "Call the tool with dryRun=true and apply with the returned planToken.",
-            ),
-        )
+        val plan =
+            plans[token] ?: return Outcome.err(
+                McpFailure(
+                    ErrorKind.DRY_RUN_REQUIRED,
+                    "unknown_plan_token",
+                    "plan token '$token' is unknown; run a dry-run first",
+                    hint = "Call the tool with dryRun=true and apply with the returned planToken.",
+                ),
+            )
         if (nowMs >= plan.expiresAtMs) {
             plans.remove(token)
             return Outcome.err(
                 McpFailure(
-                    ErrorKind.DRY_RUN_REQUIRED, "plan_token_expired",
+                    ErrorKind.DRY_RUN_REQUIRED,
+                    "plan_token_expired",
                     "plan token expired; state may have changed since planning",
                     hint = "Re-run the dry-run to get a fresh plan.",
                 ),
@@ -153,7 +170,8 @@ class PlanStore(
         if (plan.toolName != toolName || plan.argumentsFingerprint != Sha256.fingerprint(arguments)) {
             return Outcome.err(
                 McpFailure(
-                    ErrorKind.DRY_RUN_REQUIRED, "plan_token_mismatch",
+                    ErrorKind.DRY_RUN_REQUIRED,
+                    "plan_token_mismatch",
                     "plan token was issued for a different call",
                     details = jObj("plannedTool" to jStr(plan.toolName)),
                     hint = "Apply exactly the planned arguments, or plan the new call.",
@@ -163,7 +181,8 @@ class PlanStore(
         if (plan.stateFingerprintBefore != currentStateFingerprint) {
             return Outcome.err(
                 McpFailure(
-                    ErrorKind.CONFLICT, "plan_state_stale",
+                    ErrorKind.CONFLICT,
+                    "plan_state_stale",
                     "factory state changed since this plan was made; the plan no longer describes reality",
                     hint = "Re-run the dry-run against current state and review the new diff.",
                 ),
@@ -180,6 +199,7 @@ class PlanStore(
     }
 
     val size: Int get() = plans.size
+
     fun ttlMs(): Long = ttlMs
 }
 
@@ -187,8 +207,9 @@ class PlanStore(
  * Builds plans by running a handler against a snapshot. [execute] is the same
  * handler invocation used at apply time, parameterized by state.
  */
-class DryRunPlanner(private val planStore: PlanStore) {
-
+class DryRunPlanner(
+    private val planStore: PlanStore,
+) {
     fun plan(
         descriptor: OperationDescriptor,
         arguments: JsonObject,
@@ -205,11 +226,12 @@ class DryRunPlanner(private val planStore: PlanStore) {
         val beforeJson = state.toJson(accountId)
         val beforeFingerprint = Sha256.fingerprint(beforeJson)
         val snapshot = state.snapshot()
-        val result = try {
-            execute(snapshot)
-        } catch (e: McpFailure) {
-            return Outcome.err(e)
-        }
+        val result =
+            try {
+                execute(snapshot)
+            } catch (e: McpFailure) {
+                return Outcome.err(e)
+            }
         val afterJson = snapshot.toJson(accountId)
         val diff = JsonDiff.diff(beforeJson, afterJson)
         val warnings = ArrayList<String>()
@@ -217,30 +239,33 @@ class DryRunPlanner(private val planStore: PlanStore) {
             warnings.add("This publishes outside the factory; the audience will see it.")
         }
         if (result.effects.any { !it.reversible }) {
-            warnings.add("Some effects are irreversible: " +
-                result.effects.filter { !it.reversible }.joinToString(", ") { it.summary })
+            warnings.add(
+                "Some effects are irreversible: " +
+                    result.effects.filter { !it.reversible }.joinToString(", ") { it.summary },
+            )
         }
         val estimated = descriptor.costModel.estimate(arguments)
         if (estimated > 10_000) warnings.add("High estimated cost: $estimated units.")
         if (diff.isEmpty() && descriptor.riskTier != RiskTier.READ) {
             warnings.add("Plan produces no state change; the call may be a no-op.")
         }
-        val plan = DryRunPlan(
-            token = planStore.nextToken(),
-            toolName = descriptor.name,
-            arguments = arguments,
-            argumentsFingerprint = Sha256.fingerprint(arguments),
-            stateFingerprintBefore = beforeFingerprint,
-            effects = result.effects,
-            stateDiff = diff,
-            estimatedCostUnits = estimated,
-            riskTier = descriptor.riskTier,
-            warnings = warnings,
-            preconditions = result.preconditions,
-            createdAtMs = nowMs,
-            expiresAtMs = nowMs + planStore.ttlMs(),
-            previewResult = result.payload,
-        )
+        val plan =
+            DryRunPlan(
+                token = planStore.nextToken(),
+                toolName = descriptor.name,
+                arguments = arguments,
+                argumentsFingerprint = Sha256.fingerprint(arguments),
+                stateFingerprintBefore = beforeFingerprint,
+                effects = result.effects,
+                stateDiff = diff,
+                estimatedCostUnits = estimated,
+                riskTier = descriptor.riskTier,
+                warnings = warnings,
+                preconditions = result.preconditions,
+                createdAtMs = nowMs,
+                expiresAtMs = nowMs + planStore.ttlMs(),
+                previewResult = result.payload,
+            )
         planStore.store(plan)
         return Outcome.ok(plan)
     }
@@ -269,5 +294,9 @@ data class CallContext(
 )
 
 fun interface OperationHandler {
-    fun handle(context: CallContext, state: FactoryState, args: JsonObject): HandlerResult
+    fun handle(
+        context: CallContext,
+        state: FactoryState,
+        args: JsonObject,
+    ): HandlerResult
 }

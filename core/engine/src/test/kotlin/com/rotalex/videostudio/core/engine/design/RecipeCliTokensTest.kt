@@ -9,7 +9,8 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 public class RecipeCliTokensTest {
-    private val cleanRecipe = """
+    private val cleanRecipe =
+        """
         video: hazlo-d01
         account: hazlo-ahora
         canvas: 1080x1920
@@ -28,9 +29,10 @@ public class RecipeCliTokensTest {
           background: solid
           containers: card radius=24 title=title
         end
-    """.trimIndent()
+        """.trimIndent()
 
-    private val productMd = """
+    private val productMd =
+        """
         # PRODUCT hazlo-ahora
         account: hazlo-ahora
 
@@ -39,9 +41,10 @@ public class RecipeCliTokensTest {
 
         ## Job
         Una micro-acción hoy
-    """.trimIndent()
+        """.trimIndent()
 
-    private val designMd = """
+    private val designMd =
+        """
         # DESIGN hazlo-ahora
 
         ## Palette
@@ -58,16 +61,16 @@ public class RecipeCliTokensTest {
         - gradient-text
         - nested-cards
         - kicker
-    """.trimIndent()
+        """.trimIndent()
 
-    private fun command(files: Map<String, String>): DesignCheckCommand =
-        DesignCheckCommand(MapDesignCliIo(files))
+    private fun command(files: Map<String, String>): DesignCheckCommand = DesignCheckCommand(MapDesignCliIo(files))
 
-    private fun baseFiles(recipe: String = cleanRecipe): Map<String, String> = mapOf(
-        "recipe.txt" to recipe,
-        "PRODUCT.md" to productMd,
-        "DESIGN.md" to designMd,
-    )
+    private fun baseFiles(recipe: String = cleanRecipe): Map<String, String> =
+        mapOf(
+            "recipe.txt" to recipe,
+            "PRODUCT.md" to productMd,
+            "DESIGN.md" to designMd,
+        )
 
     // Recipe parser --------------------------------------------------------
 
@@ -84,7 +87,12 @@ public class RecipeCliTokensTest {
         assertEquals("Hacé esto hoy", scene.hookText)
         assertEquals(2, scene.texts.size)
         assertEquals(52, scene.captions!!.sizePx)
-        assertEquals(EasingKind.EXPONENTIAL_OUT, scene.motion.easings.single().kind)
+        assertEquals(
+            EasingKind.EXPONENTIAL_OUT,
+            scene.motion.easings
+                .single()
+                .kind,
+        )
         assertTrue(scene.motion.hasReducedMotionVariant)
         assertEquals(1, scene.containers.maxCardDepth())
     }
@@ -106,7 +114,14 @@ public class RecipeCliTokensTest {
         val reportAfter = Fixtures.check(reparsed.design!!, measurements = null)
         assertEquals(reportBefore.exitCode, reportAfter.exitCode)
         assertEquals(reportBefore.score!!.score, reportAfter.score!!.score)
-        assertEquals(design.scenes.single().texts.size, reparsed.design.scenes.single().texts.size)
+        assertEquals(
+            design.scenes
+                .single()
+                .texts.size,
+            reparsed.design.scenes
+                .single()
+                .texts.size,
+        )
     }
 
     @Test
@@ -135,10 +150,11 @@ public class RecipeCliTokensTest {
 
     @Test
     public fun `waivers parse with scope and reason`() {
-        val recipe = cleanRecipe.replace(
-            "scene: s1",
-            "waiver: D-02 scene=s1 element=accent-2 reason=data series color\n\nscene: s1",
-        )
+        val recipe =
+            cleanRecipe.replace(
+                "scene: s1",
+                "waiver: D-02 scene=s1 element=accent-2 reason=data series color\n\nscene: s1",
+            )
         val design = parseRecipe(recipe).design!!
         val waiver = design.waivers.single()
         assertEquals("D-02", waiver.ruleId)
@@ -148,7 +164,8 @@ public class RecipeCliTokensTest {
 
     @Test
     public fun `defects declared in recipe text are caught by rules`() {
-        val recipe = """
+        val recipe =
+            """
             video: slop-01
             account: hazlo-ahora
             palette: background #111111, ink #FFFFFF, accent #7C3AED, accent-2 #2563EB accent
@@ -162,13 +179,14 @@ public class RecipeCliTokensTest {
               background: gradient gradient=#7C3AED..#2563EB
               containers: card > card
             end
-        """.trimIndent()
+            """.trimIndent()
         val design = parseRecipe(recipe).design!!
         val report = Fixtures.check(design, measurements = null)
         assertEquals(1, report.exitCode)
-        val failing = report.ruleResults
-            .filter { it.status == FindingStatus.FAIL }
-            .map { it.rule.code }
+        val failing =
+            report.ruleResults
+                .filter { it.status == FindingStatus.FAIL }
+                .map { it.rule.code }
         assertTrue("D-01" in failing, failing.toString())
         assertTrue("D-03" in failing, failing.toString())
         assertTrue("D-04" in failing, failing.toString())
@@ -178,10 +196,11 @@ public class RecipeCliTokensTest {
 
     @Test
     public fun `measurement grid background parses as declared`() {
-        val recipe = cleanRecipe.replace(
-            "background: solid",
-            "background: grid-measurement cell=48 measurement",
-        )
+        val recipe =
+            cleanRecipe.replace(
+                "background: solid",
+                "background: grid-measurement cell=48 measurement",
+            )
         val design = parseRecipe(recipe).design!!
         val background = design.scenes.single().background
         assertEquals(BackgroundKind.GRID_MEASUREMENT, background.kind)
@@ -193,9 +212,10 @@ public class RecipeCliTokensTest {
 
     @Test
     public fun `cli check clean recipe exits 0`() {
-        val result = command(baseFiles()).run(
-            listOf("check", "--recipe", "recipe.txt", "--product", "PRODUCT.md", "--design", "DESIGN.md"),
-        )
+        val result =
+            command(baseFiles()).run(
+                listOf("check", "--recipe", "recipe.txt", "--product", "PRODUCT.md", "--design", "DESIGN.md"),
+            )
         assertEquals(0, result.exitCode, result.stdout + result.stderr)
         assertTrue(result.stdout.contains("verdict: OK"))
     }
@@ -203,9 +223,10 @@ public class RecipeCliTokensTest {
     @Test
     public fun `cli check findings exit 1 and json parses`() {
         val broken = cleanRecipe.replace("idea: Empezar cuesta menos que seguir postergando", "")
-        val result = command(baseFiles(broken)).run(
-            listOf("check", "--recipe", "recipe.txt", "--design", "DESIGN.md", "--json"),
-        )
+        val result =
+            command(baseFiles(broken)).run(
+                listOf("check", "--recipe", "recipe.txt", "--design", "DESIGN.md", "--json"),
+            )
         assertEquals(1, result.exitCode)
         val json = parseJson(result.stdout) as JsonValue.Obj
         assertEquals(1.0, (json["exitCode"] as JsonValue.Num).value)
@@ -225,9 +246,10 @@ public class RecipeCliTokensTest {
         assertTrue(unknown.stderr.contains("unknown flag"))
         val noRecipe = command(baseFiles()).run(listOf("check"))
         assertEquals(2, noRecipe.exitCode)
-        val badVerb = command(baseFiles()).run(
-            listOf("adjust", "--recipe", "recipe.txt", "--verb", "sparkle"),
-        )
+        val badVerb =
+            command(baseFiles()).run(
+                listOf("adjust", "--recipe", "recipe.txt", "--verb", "sparkle"),
+            )
         assertEquals(2, badVerb.exitCode)
     }
 
@@ -242,18 +264,20 @@ public class RecipeCliTokensTest {
     @Test
     public fun `cli gate flag reports decision and exit code`() {
         val broken = cleanRecipe.replace("beat: El contador pasa de cero a tres minutos", "")
-        val result = command(baseFiles(broken)).run(
-            listOf("check", "--recipe", "recipe.txt", "--gate"),
-        )
+        val result =
+            command(baseFiles(broken)).run(
+                listOf("check", "--recipe", "recipe.txt", "--gate"),
+            )
         assertEquals(1, result.exitCode)
         assertTrue(result.stdout.contains("gate: fail"))
     }
 
     @Test
     public fun `cli without context files declares defaults`() {
-        val result = command(mapOf("recipe.txt" to cleanRecipe)).run(
-            listOf("check", "--recipe", "recipe.txt"),
-        )
+        val result =
+            command(mapOf("recipe.txt" to cleanRecipe)).run(
+                listOf("check", "--recipe", "recipe.txt"),
+            )
         assertTrue(result.stdout.contains("PRODUCT.md missing"))
         assertTrue(result.stdout.contains("DESIGN.md missing"))
     }
@@ -271,13 +295,15 @@ public class RecipeCliTokensTest {
 
     @Test
     public fun `cli adjust prints changes and adjusted recipe`() {
-        val sloppy = cleanRecipe.replace(
-            "motion: easing=exponential-out target=title declared",
-            "motion: easing=bounce target=title",
-        )
-        val result = command(baseFiles(sloppy)).run(
-            listOf("adjust", "--recipe", "recipe.txt", "--verb", "animate", "--design", "DESIGN.md"),
-        )
+        val sloppy =
+            cleanRecipe.replace(
+                "motion: easing=exponential-out target=title declared",
+                "motion: easing=bounce target=title",
+            )
+        val result =
+            command(baseFiles(sloppy)).run(
+                listOf("adjust", "--recipe", "recipe.txt", "--verb", "animate", "--design", "DESIGN.md"),
+            )
         assertEquals(0, result.exitCode, result.stderr)
         assertTrue(result.stdout.contains("animate:"))
         assertTrue(result.stdout.contains("exponential ease-out"))
@@ -287,9 +313,10 @@ public class RecipeCliTokensTest {
 
     @Test
     public fun `cli adjust json carries recipe and score after`() {
-        val result = command(baseFiles()).run(
-            listOf("adjust", "--recipe", "recipe.txt", "--verb", "bolder", "--json"),
-        )
+        val result =
+            command(baseFiles()).run(
+                listOf("adjust", "--recipe", "recipe.txt", "--verb", "bolder", "--json"),
+            )
         assertEquals(0, result.exitCode)
         val json = parseJson(result.stdout) as JsonValue.Obj
         assertNotNull(json["recipe"])
@@ -303,13 +330,15 @@ public class RecipeCliTokensTest {
         assertEquals(0, json.exitCode)
         val parsed = parseJson(json.stdout) as JsonValue.Obj
         assertEquals("hazlo-d01", (parsed["sourceVideo"] as JsonValue.Str).value)
-        val css = command(baseFiles()).run(
-            listOf("tokens", "--recipe", "recipe.txt", "--format", "css"),
-        )
+        val css =
+            command(baseFiles()).run(
+                listOf("tokens", "--recipe", "recipe.txt", "--format", "css"),
+            )
         assertTrue(css.stdout.contains("--color-accent: #FFC300;"))
-        val kotlin = command(baseFiles()).run(
-            listOf("tokens", "--recipe", "recipe.txt", "--format", "kotlin"),
-        )
+        val kotlin =
+            command(baseFiles()).run(
+                listOf("tokens", "--recipe", "recipe.txt", "--format", "kotlin"),
+            )
         assertTrue(kotlin.stdout.contains("COLOR_ACCENT"))
         assertTrue(kotlin.stdout.contains("#FFC300"))
     }

@@ -8,7 +8,15 @@ package com.rotalex.videostudio.core.engine.androidapp
  * without Compose.
  */
 public enum class EditorPanel {
-    NONE, TIMELINE, PRESETS, TEXT, AUDIO, STICKERS, EFFECTS, EXPORT, LAYERS,
+    NONE,
+    TIMELINE,
+    PRESETS,
+    TEXT,
+    AUDIO,
+    STICKERS,
+    EFFECTS,
+    EXPORT,
+    LAYERS,
 }
 
 public enum class ToolMode { SELECT, TRIM, SPLIT, DRAW, TEXT_EDIT }
@@ -21,7 +29,10 @@ public data class TimelineSelection(
     public val count: Int get() = clipIds.size
     public val isMulti: Boolean get() = clipIds.size > 1
 
-    public fun select(clipId: String, additive: Boolean): TimelineSelection =
+    public fun select(
+        clipId: String,
+        additive: Boolean,
+    ): TimelineSelection =
         if (additive) {
             if (clipId in clipIds) {
                 val remaining = clipIds - clipId
@@ -54,7 +65,9 @@ public data class UndoEntry(
     public val forwardPatch: String,
 )
 
-public class UndoStack(private val capacity: Int = 100) {
+public class UndoStack(
+    private val capacity: Int = 100,
+) {
     private val undoEntries = ArrayDeque<UndoEntry>()
     private val redoEntries = ArrayDeque<UndoEntry>()
 
@@ -100,11 +113,14 @@ public data class PreviewState(
     public val quality: PreviewQuality = PreviewQuality.AUTO,
 ) {
     public val progress: Progress
-        get() = if (durationMs <= 0) Progress.ZERO
-        else Progress(positionMs.toDouble() / durationMs)
+        get() =
+            if (durationMs <= 0) {
+                Progress.ZERO
+            } else {
+                Progress(positionMs.toDouble() / durationMs)
+            }
 
-    public fun seekTo(positionMs: Long): PreviewState =
-        copy(positionMs = positionMs.coerceIn(0, maxOf(durationMs, 0)))
+    public fun seekTo(positionMs: Long): PreviewState = copy(positionMs = positionMs.coerceIn(0, maxOf(durationMs, 0)))
 
     public fun advance(deltaMs: Long): PreviewState {
         if (playback != PlaybackState.PLAYING) return this
@@ -117,14 +133,16 @@ public data class PreviewState(
         }
     }
 
-    public fun togglePlay(): PreviewState = copy(
-        playback = when (playback) {
-            PlaybackState.PLAYING -> PlaybackState.PAUSED
-            PlaybackState.ENDED -> PlaybackState.PLAYING
-            else -> PlaybackState.PLAYING
-        },
-        positionMs = if (playback == PlaybackState.ENDED) 0 else positionMs,
-    )
+    public fun togglePlay(): PreviewState =
+        copy(
+            playback =
+                when (playback) {
+                    PlaybackState.PLAYING -> PlaybackState.PAUSED
+                    PlaybackState.ENDED -> PlaybackState.PLAYING
+                    else -> PlaybackState.PLAYING
+                },
+            positionMs = if (playback == PlaybackState.ENDED) 0 else positionMs,
+        )
 }
 
 public enum class PreviewQuality { AUTO, LOW, MEDIUM, HIGH, FULL }
@@ -175,26 +193,71 @@ public sealed interface EditorIntent {
         public val durationMs: Long,
         public val atMs: EpochMs,
     ) : EditorIntent
-    public data class PlayheadMoved(public val positionMs: Long) : EditorIntent
-    public data class SelectClip(public val clipId: String, public val additive: Boolean = false) : EditorIntent
+
+    public data class PlayheadMoved(
+        public val positionMs: Long,
+    ) : EditorIntent
+
+    public data class SelectClip(
+        public val clipId: String,
+        public val additive: Boolean = false,
+    ) : EditorIntent
+
     public data object ClearSelection : EditorIntent
-    public data class OpenPanel(public val panel: EditorPanel) : EditorIntent
-    public data class SetTool(public val tool: ToolMode) : EditorIntent
-    public data class SetZoom(public val pxPerSecond: Float) : EditorIntent
-    public data class SetSnap(public val enabled: Boolean) : EditorIntent
+
+    public data class OpenPanel(
+        public val panel: EditorPanel,
+    ) : EditorIntent
+
+    public data class SetTool(
+        public val tool: ToolMode,
+    ) : EditorIntent
+
+    public data class SetZoom(
+        public val pxPerSecond: Float,
+    ) : EditorIntent
+
+    public data class SetSnap(
+        public val enabled: Boolean,
+    ) : EditorIntent
+
     public data object TogglePlay : EditorIntent
-    public data class PreviewTick(public val deltaMs: Long) : EditorIntent
-    public data class SetSpeed(public val speed: Float) : EditorIntent
+
+    public data class PreviewTick(
+        public val deltaMs: Long,
+    ) : EditorIntent
+
+    public data class SetSpeed(
+        public val speed: Float,
+    ) : EditorIntent
+
     public data object SaveStarted : EditorIntent
-    public data class SaveSucceeded(public val savedVersion: Long) : EditorIntent
-    public data class SaveFailed(public val error: AppError) : EditorIntent
-    public data class ClipsChanged(public val existingClipIds: Set<String>) : EditorIntent
+
+    public data class SaveSucceeded(
+        public val savedVersion: Long,
+    ) : EditorIntent
+
+    public data class SaveFailed(
+        public val error: AppError,
+    ) : EditorIntent
+
+    public data class ClipsChanged(
+        public val existingClipIds: Set<String>,
+    ) : EditorIntent
 }
 
 public sealed interface EditorEffect {
-    public data class ScheduleAutosave(public val atMs: EpochMs) : EditorEffect
-    public data class PersistSession(public val state: EditorSessionState) : EditorEffect
-    public data class ShowError(public val error: AppError) : EditorEffect
+    public data class ScheduleAutosave(
+        public val atMs: EpochMs,
+    ) : EditorEffect
+
+    public data class PersistSession(
+        public val state: EditorSessionState,
+    ) : EditorEffect
+
+    public data class ShowError(
+        public val error: AppError,
+    ) : EditorEffect
 }
 
 /**
@@ -206,108 +269,123 @@ public class EditorReducer(
     private val autosaveEnabled: Boolean = true,
     private val autosaveDebounceMs: Long = AUTOSAVE_DEBOUNCE_MS,
 ) : Reducer<EditorSessionState, EditorIntent, EditorEffect> {
-
     override fun reduce(
         state: EditorSessionState,
         intent: EditorIntent,
-    ): Reduction<EditorSessionState, EditorEffect> = when (intent) {
-        is EditorIntent.DocumentChanged -> {
-            val next = state.copy(
-                documentVersion = intent.newVersion,
-                durationMs = intent.durationMs,
-                lastEditAtMs = intent.atMs,
-                preview = state.preview.copy(durationMs = intent.durationMs),
-            )
-            val effects = if (autosaveEnabled && !next.saveInFlight) {
-                listOf(EditorEffect.ScheduleAutosave(intent.atMs + autosaveDebounceMs))
-            } else {
-                emptyList()
+    ): Reduction<EditorSessionState, EditorEffect> =
+        when (intent) {
+            is EditorIntent.DocumentChanged -> {
+                val next =
+                    state.copy(
+                        documentVersion = intent.newVersion,
+                        durationMs = intent.durationMs,
+                        lastEditAtMs = intent.atMs,
+                        preview = state.preview.copy(durationMs = intent.durationMs),
+                    )
+                val effects =
+                    if (autosaveEnabled && !next.saveInFlight) {
+                        listOf(EditorEffect.ScheduleAutosave(intent.atMs + autosaveDebounceMs))
+                    } else {
+                        emptyList()
+                    }
+                Reduction(next, effects)
             }
-            Reduction(next, effects)
-        }
 
-        is EditorIntent.PlayheadMoved -> Reduction(
-            state.copy(
-                playheadMs = intent.positionMs.coerceIn(0, maxOf(state.durationMs, 0)),
-                preview = state.preview.seekTo(intent.positionMs),
-            ),
-        )
-
-        is EditorIntent.SelectClip -> Reduction(
-            state.copy(selection = state.selection.select(intent.clipId, intent.additive)),
-        )
-
-        EditorIntent.ClearSelection -> Reduction(
-            state.copy(selection = state.selection.clear()),
-        )
-
-        is EditorIntent.OpenPanel -> Reduction(
-            state.copy(
-                panel = if (state.panel == intent.panel && intent.panel != EditorPanel.TIMELINE) {
-                    EditorPanel.TIMELINE
-                } else {
-                    intent.panel
-                },
-            ),
-        )
-
-        is EditorIntent.SetTool -> Reduction(state.copy(tool = intent.tool))
-
-        is EditorIntent.SetZoom -> Reduction(
-            state.copy(zoomPxPerSecond = intent.pxPerSecond.coerceIn(MIN_ZOOM, MAX_ZOOM)),
-        )
-
-        is EditorIntent.SetSnap -> Reduction(state.copy(snapEnabled = intent.enabled))
-
-        EditorIntent.TogglePlay -> {
-            val preview = state.preview.togglePlay()
-            Reduction(state.copy(preview = preview, playheadMs = preview.positionMs))
-        }
-
-        is EditorIntent.PreviewTick -> {
-            val preview = state.preview.advance(intent.deltaMs)
-            Reduction(state.copy(preview = preview, playheadMs = preview.positionMs))
-        }
-
-        is EditorIntent.SetSpeed -> Reduction(
-            state.copy(
-                preview = state.preview.copy(
-                    speed = intent.speed.coerceIn(0.25f, 2.0f),
-                ),
-            ),
-        )
-
-        EditorIntent.SaveStarted -> Reduction(
-            state.copy(saveInFlight = true, lastSaveError = null),
-        )
-
-        is EditorIntent.SaveSucceeded -> {
-            val next = state.copy(
-                saveInFlight = false,
-                savedVersion = maxOf(state.savedVersion, intent.savedVersion),
-            )
-            // Edits during the save mean another autosave is due.
-            val effects = if (autosaveEnabled && next.isDirty && next.lastEditAtMs != null) {
-                listOf(
-                    EditorEffect.ScheduleAutosave(
-                        next.lastEditAtMs + autosaveDebounceMs,
+            is EditorIntent.PlayheadMoved ->
+                Reduction(
+                    state.copy(
+                        playheadMs = intent.positionMs.coerceIn(0, maxOf(state.durationMs, 0)),
+                        preview = state.preview.seekTo(intent.positionMs),
                     ),
                 )
-            } else {
-                emptyList()
+
+            is EditorIntent.SelectClip ->
+                Reduction(
+                    state.copy(selection = state.selection.select(intent.clipId, intent.additive)),
+                )
+
+            EditorIntent.ClearSelection ->
+                Reduction(
+                    state.copy(selection = state.selection.clear()),
+                )
+
+            is EditorIntent.OpenPanel ->
+                Reduction(
+                    state.copy(
+                        panel =
+                            if (state.panel == intent.panel && intent.panel != EditorPanel.TIMELINE) {
+                                EditorPanel.TIMELINE
+                            } else {
+                                intent.panel
+                            },
+                    ),
+                )
+
+            is EditorIntent.SetTool -> Reduction(state.copy(tool = intent.tool))
+
+            is EditorIntent.SetZoom ->
+                Reduction(
+                    state.copy(zoomPxPerSecond = intent.pxPerSecond.coerceIn(MIN_ZOOM, MAX_ZOOM)),
+                )
+
+            is EditorIntent.SetSnap -> Reduction(state.copy(snapEnabled = intent.enabled))
+
+            EditorIntent.TogglePlay -> {
+                val preview = state.preview.togglePlay()
+                Reduction(state.copy(preview = preview, playheadMs = preview.positionMs))
             }
-            Reduction(next, effects)
+
+            is EditorIntent.PreviewTick -> {
+                val preview = state.preview.advance(intent.deltaMs)
+                Reduction(state.copy(preview = preview, playheadMs = preview.positionMs))
+            }
+
+            is EditorIntent.SetSpeed ->
+                Reduction(
+                    state.copy(
+                        preview =
+                            state.preview.copy(
+                                speed = intent.speed.coerceIn(0.25f, 2.0f),
+                            ),
+                    ),
+                )
+
+            EditorIntent.SaveStarted ->
+                Reduction(
+                    state.copy(saveInFlight = true, lastSaveError = null),
+                )
+
+            is EditorIntent.SaveSucceeded -> {
+                val next =
+                    state.copy(
+                        saveInFlight = false,
+                        savedVersion = maxOf(state.savedVersion, intent.savedVersion),
+                    )
+                // Edits during the save mean another autosave is due.
+                val effects =
+                    if (autosaveEnabled && next.isDirty && next.lastEditAtMs != null) {
+                        listOf(
+                            EditorEffect.ScheduleAutosave(
+                                next.lastEditAtMs + autosaveDebounceMs,
+                            ),
+                        )
+                    } else {
+                        emptyList()
+                    }
+                Reduction(next, effects)
+            }
+
+            is EditorIntent.SaveFailed ->
+                Reduction(
+                    state.copy(saveInFlight = false, lastSaveError = intent.error),
+                    listOf(EditorEffect.ShowError(intent.error)),
+                )
+
+            is EditorIntent.ClipsChanged ->
+                Reduction(
+                    state.copy(selection = state.selection.retainExisting(intent.existingClipIds)),
+                )
         }
-
-        is EditorIntent.SaveFailed -> Reduction(
-            state.copy(saveInFlight = false, lastSaveError = intent.error),
-            listOf(EditorEffect.ShowError(intent.error)),
-        )
-
-        is EditorIntent.ClipsChanged -> Reduction(
-            state.copy(selection = state.selection.retainExisting(intent.existingClipIds)),
-        )
-    }
 
     public companion object {
         public const val AUTOSAVE_DEBOUNCE_MS: Long = 2_000
@@ -317,7 +395,10 @@ public class EditorReducer(
 }
 
 /** Snap points for the playhead/clip edges: markers, clip boundaries, beats. */
-public data class SnapPoint(public val atMs: Long, public val kind: SnapKind)
+public data class SnapPoint(
+    public val atMs: Long,
+    public val kind: SnapKind,
+)
 
 public enum class SnapKind { CLIP_START, CLIP_END, MARKER, BEAT, PLAYHEAD, ZERO }
 
@@ -328,8 +409,9 @@ public fun snapPosition(
     enabled: Boolean,
 ): Long {
     if (!enabled || snapPoints.isEmpty()) return positionMs
-    val nearest = snapPoints.minByOrNull { kotlin.math.abs(it.atMs - positionMs) }
-        ?: return positionMs
+    val nearest =
+        snapPoints.minByOrNull { kotlin.math.abs(it.atMs - positionMs) }
+            ?: return positionMs
     return if (kotlin.math.abs(nearest.atMs - positionMs) <= thresholdMs) {
         nearest.atMs
     } else {
@@ -339,7 +421,10 @@ public fun snapPosition(
 
 /** Frame-accurate timecode formatting for the editor ruler. */
 public object Timecode {
-    public fun format(positionMs: Long, fps: Int = 30): String {
+    public fun format(
+        positionMs: Long,
+        fps: Int = 30,
+    ): String {
         require(fps > 0) { "fps must be positive" }
         val totalSeconds = positionMs / 1_000
         val frames = (positionMs % 1_000) * fps / 1_000
@@ -368,11 +453,12 @@ public object Timecode {
         if (parts.size > 3) return null
         val numbers = parts.map { it.toLongOrNull() ?: return null }
         if (numbers.any { it < 0 }) return null
-        val seconds = when (numbers.size) {
-            1 -> numbers[0]
-            2 -> numbers[0] * 60 + numbers[1]
-            else -> numbers[0] * 3600 + numbers[1] * 60 + numbers[2]
-        }
+        val seconds =
+            when (numbers.size) {
+                1 -> numbers[0]
+                2 -> numbers[0] * 60 + numbers[1]
+                else -> numbers[0] * 3600 + numbers[1] * 60 + numbers[2]
+            }
         return seconds * 1_000
     }
 }
@@ -387,17 +473,18 @@ public data class Shortcut(
     public val panel: EditorPanel? = null,
 )
 
-public val EDITOR_SHORTCUTS: List<Shortcut> = listOf(
-    Shortcut("Space", "Play / pause"),
-    Shortcut("Ctrl+Z", "Undo"),
-    Shortcut("Ctrl+Shift+Z", "Redo"),
-    Shortcut("Ctrl+S", "Save"),
-    Shortcut("S", "Split at playhead"),
-    Shortcut("Delete", "Delete selection"),
-    Shortcut("← / →", "Move playhead 1 frame"),
-    Shortcut("Shift+← / →", "Move playhead 1 second"),
-    Shortcut("Home / End", "Go to start / end"),
-    Shortcut("Ctrl++ / Ctrl+-", "Zoom timeline"),
-    Shortcut("M", "Add marker"),
-    Shortcut("Ctrl+E", "Export", EditorPanel.EXPORT),
-)
+public val EDITOR_SHORTCUTS: List<Shortcut> =
+    listOf(
+        Shortcut("Space", "Play / pause"),
+        Shortcut("Ctrl+Z", "Undo"),
+        Shortcut("Ctrl+Shift+Z", "Redo"),
+        Shortcut("Ctrl+S", "Save"),
+        Shortcut("S", "Split at playhead"),
+        Shortcut("Delete", "Delete selection"),
+        Shortcut("← / →", "Move playhead 1 frame"),
+        Shortcut("Shift+← / →", "Move playhead 1 second"),
+        Shortcut("Home / End", "Go to start / end"),
+        Shortcut("Ctrl++ / Ctrl+-", "Zoom timeline"),
+        Shortcut("M", "Add marker"),
+        Shortcut("Ctrl+E", "Export", EditorPanel.EXPORT),
+    )

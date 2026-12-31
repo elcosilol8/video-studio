@@ -10,7 +10,6 @@ import org.junit.jupiter.api.Test
 import kotlin.math.abs
 
 class MetricsTest {
-
     private fun snapshot(
         postId: String = "post-1",
         at: Long = 1000,
@@ -50,9 +49,12 @@ class MetricsTest {
 
     @Test
     fun `series math deltas buckets and averages`() {
-        val points = listOf(
-            SeriesPoint(0, 100.0), SeriesPoint(10, 150.0), SeriesPoint(20, 210.0),
-        )
+        val points =
+            listOf(
+                SeriesPoint(0, 100.0),
+                SeriesPoint(10, 150.0),
+                SeriesPoint(20, 210.0),
+            )
         assertEquals(listOf(100.0, 50.0, 60.0), SeriesMath.deltas(points).map { it.value })
         val buckets = SeriesMath.bucketSum(points, EpochWindow(0, 30), 10)
         assertEquals(listOf(100.0, 150.0, 210.0), buckets.map { it.value })
@@ -61,9 +63,10 @@ class MetricsTest {
         val ewma = SeriesMath.ewma(points, 0.5)
         assertEquals(100.0, ewma[0].value)
         assertEquals(125.0, ewma[1].value)
-        val interpolated = SeriesMath.interpolateZeros(
-            listOf(SeriesPoint(0, 10.0), SeriesPoint(1, 0.0), SeriesPoint(2, 20.0)),
-        )
+        val interpolated =
+            SeriesMath.interpolateZeros(
+                listOf(SeriesPoint(0, 10.0), SeriesPoint(1, 0.0), SeriesPoint(2, 20.0)),
+            )
         assertEquals(15.0, interpolated[1].value)
     }
 
@@ -88,10 +91,11 @@ class MetricsTest {
         assertTrue(significant < 0.001, "p=$significant")
         // Identical proportions.
         assertEquals(1.0, Stats.twoProportionPValue(10, 100, 10, 100), 1e-9)
-        val welch = Stats.welchPValue(
-            listOf(1.0, 1.1, 0.9, 1.0, 1.05),
-            listOf(2.0, 2.1, 1.9, 2.0, 2.05),
-        )
+        val welch =
+            Stats.welchPValue(
+                listOf(1.0, 1.1, 0.9, 1.0, 1.05),
+                listOf(2.0, 2.1, 1.9, 2.0, 2.05),
+            )
         assertTrue(welch < 0.001, "welch p=$welch")
         val (low, high) = Stats.wilsonInterval(50, 100)
         assertTrue(low < 0.5 && high > 0.5)
@@ -102,11 +106,12 @@ class MetricsTest {
 
     @Test
     fun `aggregation uses latest snapshot per post`() {
-        val snapshots = listOf(
-            snapshot(postId = "p1", at = 1000, views = 100.0, likes = 10.0),
-            snapshot(postId = "p1", at = 2000, views = 300.0, likes = 30.0),
-            snapshot(postId = "p2", at = 2000, views = 200.0, likes = 5.0),
-        )
+        val snapshots =
+            listOf(
+                snapshot(postId = "p1", at = 1000, views = 100.0, likes = 10.0),
+                snapshot(postId = "p1", at = 2000, views = 300.0, likes = 30.0),
+                snapshot(postId = "p2", at = 2000, views = 200.0, likes = 5.0),
+            )
         val aggregate = MetricAggregator.aggregateLatestPerPost(snapshots, "acc")
         assertEquals(500.0, aggregate.views)
         assertEquals(35.0, aggregate.value("likes"))
@@ -129,25 +134,29 @@ class MetricsTest {
 
     @Test
     fun `retention curve analysis`() {
-        val curve = RetentionCurve(
-            videoId = "v1",
-            durationSeconds = 40.0,
-            points = listOf(
-                RetentionPoint(0.0, 1.0),
-                RetentionPoint(3.0, 0.8),
-                RetentionPoint(20.0, 0.6),
-                RetentionPoint(40.0, 0.45),
-            ),
-        )
+        val curve =
+            RetentionCurve(
+                videoId = "v1",
+                durationSeconds = 40.0,
+                points =
+                    listOf(
+                        RetentionPoint(0.0, 1.0),
+                        RetentionPoint(3.0, 0.8),
+                        RetentionPoint(20.0, 0.6),
+                        RetentionPoint(40.0, 0.45),
+                    ),
+            )
         assertEquals(0.8, curve.hookRetention, 1e-9)
         assertEquals(0.6, curve.midpointRetention, 1e-9)
         assertEquals(0.45, curve.completionShare, 1e-9)
         assertTrue(curve.areaUnderCurve() in 0.6..0.7)
         assertEquals(RetentionDiagnosis.STRONG_HOOK_STRONG_BODY, RetentionAnalyzer.diagnose(curve))
-        val weakHook = RetentionCurve(
-            "v2", 40.0,
-            listOf(RetentionPoint(0.0, 1.0), RetentionPoint(3.0, 0.4), RetentionPoint(40.0, 0.2)),
-        )
+        val weakHook =
+            RetentionCurve(
+                "v2",
+                40.0,
+                listOf(RetentionPoint(0.0, 1.0), RetentionPoint(3.0, 0.4), RetentionPoint(40.0, 0.2)),
+            )
         assertEquals(RetentionDiagnosis.WEAK_HOOK, RetentionAnalyzer.diagnose(weakHook))
         assertTrue(RetentionAnalyzer.advice(RetentionDiagnosis.WEAK_HOOK).contains("3s"))
         val (start, _, lost) = curve.steepestDrop()
@@ -158,23 +167,27 @@ class MetricsTest {
 
     @Test
     fun `retention from viewer counts`() {
-        val curve = RetentionCurve.fromViewerCounts(
-            "v", 30.0, listOf(1000, 800, 600, 500),
-        )
+        val curve =
+            RetentionCurve.fromViewerCounts(
+                "v",
+                30.0,
+                listOf(1000, 800, 600, 500),
+            )
         assertEquals(1.0, curve.shareAt(0.0), 1e-9)
         assertEquals(0.5, curve.completionShare, 1e-9)
     }
 
     @Test
     fun `funnel analysis finds the weakest step`() {
-        val funnel = FunnelAnalyzer.analyze(
-            listOf(
-                FunnelStep("views", 10000),
-                FunnelStep("engaged", 1000),
-                FunnelStep("profile", 500),
-                FunnelStep("follows", 25),
-            ),
-        )
+        val funnel =
+            FunnelAnalyzer.analyze(
+                listOf(
+                    FunnelStep("views", 10000),
+                    FunnelStep("engaged", 1000),
+                    FunnelStep("profile", 500),
+                    FunnelStep("follows", 25),
+                ),
+            )
         assertEquals(0.1, funnel.stepConversions[0], 1e-9)
         assertEquals(0.0025, funnel.overallConversion, 1e-9)
         assertEquals(2, funnel.weakestStepIndex)
@@ -182,9 +195,10 @@ class MetricsTest {
 
     @Test
     fun `anomaly detection flags spikes not noise`() {
-        val points = (0 until 20).map { index ->
-            SeriesPoint(index * 86400L, if (index == 15) 5000.0 else 100.0 + index % 3)
-        }
+        val points =
+            (0 until 20).map { index ->
+                SeriesPoint(index * 86400L, if (index == 15) 5000.0 else 100.0 + index % 3)
+            }
         val anomalies = AnomalyDetector.detect(points)
         assertEquals(1, anomalies.size)
         assertEquals(AnomalyKind.SPIKE, anomalies.first().kind)
@@ -207,11 +221,12 @@ class MetricsTest {
     @Test
     fun `velocity interpolation and trajectory`() {
         val published = 1_000_000L
-        val snapshots = listOf(
-            snapshot(at = published + 3600, views = 100.0),
-            snapshot(at = published + 86400, views = 900.0),
-            snapshot(at = published + 7 * 86400, views = 1000.0),
-        )
+        val snapshots =
+            listOf(
+                snapshot(at = published + 3600, views = 100.0),
+                snapshot(at = published + 86400, views = 900.0),
+                snapshot(at = published + 7 * 86400, views = 1000.0),
+            )
         val firstDay = VelocityAnalyzer.viewsWithinHours(snapshots, published, 24.0)
         assertEquals(900.0, firstDay)
         val share = VelocityAnalyzer.firstDayShare(snapshots, published)
@@ -222,15 +237,18 @@ class MetricsTest {
 
     @Test
     fun `cohort summary`() {
-        val cohorts = mapOf(
-            "2026-W50" to listOf(
-                MetricAggregate("a", mapOf("views" to 100.0), 1),
-                MetricAggregate("b", mapOf("views" to 300.0), 1),
-            ),
-            "2026-W51" to listOf(
-                MetricAggregate("c", mapOf("views" to 500.0), 1),
-            ),
-        )
+        val cohorts =
+            mapOf(
+                "2026-W50" to
+                    listOf(
+                        MetricAggregate("a", mapOf("views" to 100.0), 1),
+                        MetricAggregate("b", mapOf("views" to 300.0), 1),
+                    ),
+                "2026-W51" to
+                    listOf(
+                        MetricAggregate("c", mapOf("views" to 500.0), 1),
+                    ),
+            )
         val rows = CohortAnalyzer.summarize(cohorts)
         assertEquals(200.0, rows[0].medianViews)
         assertTrue(CohortAnalyzer.isImproving(rows))

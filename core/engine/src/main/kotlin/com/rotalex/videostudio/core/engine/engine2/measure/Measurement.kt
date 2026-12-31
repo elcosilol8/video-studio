@@ -32,11 +32,17 @@ data class EnvFingerprint(
     val engineVersion: String,
     val storageKind: String,
 ) {
-    fun canonical(): String = CanonicalWriter()
-        .field("cpu", cpuModel).field("cores", cores).field("ram", totalRamBytes)
-        .field("os", osName).field("os_v", osVersion).field("jvm", jvmVersion)
-        .field("engine", engineVersion).field("storage", storageKind)
-        .build()
+    fun canonical(): String =
+        CanonicalWriter()
+            .field("cpu", cpuModel)
+            .field("cores", cores)
+            .field("ram", totalRamBytes)
+            .field("os", osName)
+            .field("os_v", osVersion)
+            .field("jvm", jvmVersion)
+            .field("engine", engineVersion)
+            .field("storage", storageKind)
+            .build()
 
     fun digest(): String = Hashing.sha256Hex(canonical())
 
@@ -74,8 +80,13 @@ data class Sample(
 }
 
 enum class InvalidReason {
-    SWAP_ACTIVITY, TOO_FEW_SAMPLES, EXCESSIVE_VARIANCE, GC_DOMINATED,
-    MAJOR_FAULTS, NON_POSITIVE, ENVIRONMENT_CHANGED,
+    SWAP_ACTIVITY,
+    TOO_FEW_SAMPLES,
+    EXCESSIVE_VARIANCE,
+    GC_DOMINATED,
+    MAJOR_FAULTS,
+    NON_POSITIVE,
+    ENVIRONMENT_CHANGED,
 }
 
 data class MeasurementPolicy(
@@ -148,7 +159,7 @@ data class Measurement(
                 MeasurementInvalid(
                     "measurement '$name' invalid: ${reasons.joinToString(",")}",
                     mapOf("name" to name, "reasons" to reasons.joinToString(",")),
-                )
+                ),
             )
         }
         val durations = measured.map { it.durationMillis }
@@ -164,7 +175,7 @@ data class Measurement(
                 madMillis = Stats.mad(durations),
                 coefficientOfVariation = Stats.coefficientOfVariation(durations),
                 trimmedMeanMillis = Stats.trimmedMean(durations, 0.1),
-            )
+            ),
         )
     }
 
@@ -186,20 +197,21 @@ data class Measurement(
         )
     }
 
-    fun render(): String = buildString {
-        appendLine("measurement $name samples=${measured.size} warmup=$warmupCount valid=$isValid")
-        val reasons = invalidReasons()
-        if (reasons.isNotEmpty()) appendLine("  invalid: ${reasons.joinToString(",")}")
-        diagnosticSummary()?.let { s ->
-            appendLine(
-                "  median=${"%.3f".format(s.medianMillis)}ms p95=${"%.3f".format(s.p95Millis)}ms " +
-                    "min=${"%.3f".format(s.minMillis)}ms max=${"%.3f".format(s.maxMillis)}ms " +
-                    "cv=${"%.3f".format(s.coefficientOfVariation)}"
-            )
+    fun render(): String =
+        buildString {
+            appendLine("measurement $name samples=${measured.size} warmup=$warmupCount valid=$isValid")
+            val reasons = invalidReasons()
+            if (reasons.isNotEmpty()) appendLine("  invalid: ${reasons.joinToString(",")}")
+            diagnosticSummary()?.let { s ->
+                appendLine(
+                    "  median=${"%.3f".format(s.medianMillis)}ms p95=${"%.3f".format(s.p95Millis)}ms " +
+                        "min=${"%.3f".format(s.minMillis)}ms max=${"%.3f".format(s.maxMillis)}ms " +
+                        "cv=${"%.3f".format(s.coefficientOfVariation)}",
+                )
+            }
+            val swap = measured.sumOf { it.swapInPages + it.swapOutPages }
+            appendLine("  swapPages=$swap gcMillis=${measured.sumOf { it.gcMillis }} env=${fingerprint.digest().substring(0, 8)}")
         }
-        val swap = measured.sumOf { it.swapInPages + it.swapOutPages }
-        appendLine("  swapPages=$swap gcMillis=${measured.sumOf { it.gcMillis }} env=${fingerprint.digest().substring(0, 8)}")
-    }
 }
 
 /** Builder that keeps warmup and measured samples separate by construction. */
@@ -211,6 +223,7 @@ class MeasurementBuilder(
     private val samples = mutableListOf<Sample>()
 
     fun warmup(sample: Sample): MeasurementBuilder = apply { samples += sample.copy(warmup = true) }
+
     fun sample(sample: Sample): MeasurementBuilder = apply { samples += sample.copy(warmup = false) }
 
     fun sampleMillis(
@@ -222,11 +235,16 @@ class MeasurementBuilder(
         gcMillis: Long = 0,
         warmup: Boolean = false,
     ): MeasurementBuilder {
-        val sample = Sample(
-            durationNanos = (durationMillis * 1_000_000).toLong().coerceAtLeast(1),
-            swapInPages = swapInPages, swapOutPages = swapOutPages,
-            majorFaults = majorFaults, gcMillis = gcMillis, at = at, warmup = warmup,
-        )
+        val sample =
+            Sample(
+                durationNanos = (durationMillis * 1_000_000).toLong().coerceAtLeast(1),
+                swapInPages = swapInPages,
+                swapOutPages = swapOutPages,
+                majorFaults = majorFaults,
+                gcMillis = gcMillis,
+                at = at,
+                warmup = warmup,
+            )
         samples += sample
         return this
     }

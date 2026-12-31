@@ -12,37 +12,50 @@ import kotlin.math.abs
 
 /** How bad a finding is. Ordering is significant: [ordinal] is the rank. */
 public enum class Severity {
-    INFO, LOW, MEDIUM, HIGH, CRITICAL;
+    INFO,
+    LOW,
+    MEDIUM,
+    HIGH,
+    CRITICAL,
+    ;
 
     public fun atLeast(other: Severity): Boolean = ordinal >= other.ordinal
 
     public companion object {
-        public fun maxOf(a: Severity, b: Severity): Severity = if (a.ordinal >= b.ordinal) a else b
-        public fun parse(raw: String): Severity? =
-            entries.firstOrNull { it.name.equals(raw.trim(), ignoreCase = true) }
+        public fun maxOf(
+            a: Severity,
+            b: Severity,
+        ): Severity = if (a.ordinal >= b.ordinal) a else b
+
+        public fun parse(raw: String): Severity? = entries.firstOrNull { it.name.equals(raw.trim(), ignoreCase = true) }
     }
 }
 
 /** Outcome of one check or of a whole suite. */
 public enum class QaVerdict {
-    PASS, WARN, FAIL, SKIPPED, ERROR;
+    PASS,
+    WARN,
+    FAIL,
+    SKIPPED,
+    ERROR,
+    ;
 
     /** Worst-of combination; ERROR outranks FAIL because it hides information. */
-    public fun combine(other: QaVerdict): QaVerdict = when {
-        this == ERROR || other == ERROR -> ERROR
-        this == FAIL || other == FAIL -> FAIL
-        this == WARN || other == WARN -> WARN
-        this == SKIPPED && other == SKIPPED -> SKIPPED
-        this == SKIPPED -> other
-        other == SKIPPED -> this
-        else -> PASS
-    }
+    public fun combine(other: QaVerdict): QaVerdict =
+        when {
+            this == ERROR || other == ERROR -> ERROR
+            this == FAIL || other == FAIL -> FAIL
+            this == WARN || other == WARN -> WARN
+            this == SKIPPED && other == SKIPPED -> SKIPPED
+            this == SKIPPED -> other
+            other == SKIPPED -> this
+            else -> PASS
+        }
 
     public val isBlocking: Boolean get() = this == FAIL || this == ERROR
 
     public companion object {
-        public fun worstOf(verdicts: Iterable<QaVerdict>): QaVerdict =
-            verdicts.fold(PASS) { acc, v -> acc.combine(v) }
+        public fun worstOf(verdicts: Iterable<QaVerdict>): QaVerdict = verdicts.fold(PASS) { acc, v -> acc.combine(v) }
     }
 }
 
@@ -88,8 +101,11 @@ public data class CheckResult(
     public val failedMeasurements: List<Measurement> get() = measurements.filter { !it.withinBudget }
 
     public companion object {
-        public fun pass(id: String, title: String, measurements: List<Measurement> = emptyList()): CheckResult =
-            CheckResult(id, title, QaVerdict.PASS, Severity.INFO, "", measurements)
+        public fun pass(
+            id: String,
+            title: String,
+            measurements: List<Measurement> = emptyList(),
+        ): CheckResult = CheckResult(id, title, QaVerdict.PASS, Severity.INFO, "", measurements)
 
         public fun fail(
             id: String,
@@ -100,15 +116,28 @@ public data class CheckResult(
             evidence: Map<String, String> = emptyMap(),
         ): CheckResult = CheckResult(id, title, QaVerdict.FAIL, severity, message, measurements, evidence)
 
-        public fun warn(id: String, title: String, message: String): CheckResult =
-            CheckResult(id, title, QaVerdict.WARN, Severity.LOW, message)
+        public fun warn(
+            id: String,
+            title: String,
+            message: String,
+        ): CheckResult = CheckResult(id, title, QaVerdict.WARN, Severity.LOW, message)
 
-        public fun skipped(id: String, title: String, reason: String): CheckResult =
-            CheckResult(id, title, QaVerdict.SKIPPED, Severity.INFO, reason)
+        public fun skipped(
+            id: String,
+            title: String,
+            reason: String,
+        ): CheckResult = CheckResult(id, title, QaVerdict.SKIPPED, Severity.INFO, reason)
 
-        public fun error(id: String, title: String, cause: Throwable): CheckResult =
+        public fun error(
+            id: String,
+            title: String,
+            cause: Throwable,
+        ): CheckResult =
             CheckResult(
-                id, title, QaVerdict.ERROR, Severity.CRITICAL,
+                id,
+                title,
+                QaVerdict.ERROR,
+                Severity.CRITICAL,
                 "${cause::class.simpleName}: ${cause.message ?: "no message"}",
             )
     }
@@ -130,18 +159,20 @@ public data class QaReport(
 
     /** Failures at or above [minSeverity], worst first, then by id for stable output. */
     public fun blockingFailures(minSeverity: Severity = Severity.LOW): List<CheckResult> =
-        results.filter { it.verdict.isBlocking && it.severity.atLeast(minSeverity) }
+        results
+            .filter { it.verdict.isBlocking && it.severity.atLeast(minSeverity) }
             .sortedWith(compareByDescending<CheckResult> { it.severity.ordinal }.thenBy { it.id })
 
     public fun byId(id: String): CheckResult? = results.firstOrNull { it.id == id }
 
     /** CI exit code convention: 0 pass, 1 failures, 2 harness error, 3 warnings-only if strict. */
-    public fun exitCode(warningsAsFailures: Boolean = false): Int = when {
-        errorCount > 0 -> 2
-        failCount > 0 -> 1
-        warningsAsFailures && warnCount > 0 -> 3
-        else -> 0
-    }
+    public fun exitCode(warningsAsFailures: Boolean = false): Int =
+        when {
+            errorCount > 0 -> 2
+            failCount > 0 -> 1
+            warningsAsFailures && warnCount > 0 -> 3
+            else -> 0
+        }
 
     public fun summaryLine(): String =
         "$suiteName: ${verdict.name} pass=$passCount warn=$warnCount fail=$failCount " +
@@ -149,7 +180,12 @@ public data class QaReport(
 }
 
 /** A rectangular region in pixel coordinates, half-open: [x, x+width). */
-public data class PixelRect(val x: Int, val y: Int, val width: Int, val height: Int) {
+public data class PixelRect(
+    val x: Int,
+    val y: Int,
+    val width: Int,
+    val height: Int,
+) {
     init {
         require(width >= 0 && height >= 0) { "rect size must not be negative" }
     }
@@ -159,7 +195,10 @@ public data class PixelRect(val x: Int, val y: Int, val width: Int, val height: 
     public val area: Long get() = width.toLong() * height.toLong()
     public val isEmpty: Boolean get() = width == 0 || height == 0
 
-    public fun contains(px: Int, py: Int): Boolean = px in x until right && py in y until bottom
+    public fun contains(
+        px: Int,
+        py: Int,
+    ): Boolean = px in x until right && py in y until bottom
 
     public fun intersect(other: PixelRect): PixelRect {
         val nx = maxOf(x, other.x)
@@ -184,7 +223,10 @@ public data class PixelRect(val x: Int, val y: Int, val width: Int, val height: 
     public fun overlaps(other: PixelRect): Boolean = !intersect(other).isEmpty
 
     public companion object {
-        public fun fullFrame(width: Int, height: Int): PixelRect = PixelRect(0, 0, width, height)
+        public fun fullFrame(
+            width: Int,
+            height: Int,
+        ): PixelRect = PixelRect(0, 0, width, height)
 
         /** Parses `x,y,w,h`; returns null instead of throwing on bad input. */
         public fun parse(raw: String): PixelRect? {
@@ -196,21 +238,26 @@ public data class PixelRect(val x: Int, val y: Int, val width: Int, val height: 
 }
 
 /** Inclusive numeric range used for budgets such as "LUFS between -15.5 and -13.5". */
-public data class DoubleRange(val min: Double, val max: Double) {
+public data class DoubleRange(
+    val min: Double,
+    val max: Double,
+) {
     init {
         require(min <= max) { "range min $min > max $max" }
     }
 
     public operator fun contains(value: Double): Boolean = value in min..max
+
     public val span: Double get() = max - min
     public val midpoint: Double get() = (min + max) / 2.0
 
     /** Signed distance outside the range; 0.0 when inside. */
-    public fun violation(value: Double): Double = when {
-        value < min -> value - min
-        value > max -> value - max
-        else -> 0.0
-    }
+    public fun violation(value: Double): Double =
+        when {
+            value < min -> value - min
+            value > max -> value - max
+            else -> 0.0
+        }
 
     public fun clamp(value: Double): Double = value.coerceIn(min, max)
 
@@ -228,21 +275,35 @@ public data class DoubleRange(val min: Double, val max: Double) {
 public object QaMath {
     public fun clamp01(value: Double): Double = value.coerceIn(0.0, 1.0)
 
-    public fun lerp(a: Double, b: Double, t: Double): Double = a + (b - a) * t
+    public fun lerp(
+        a: Double,
+        b: Double,
+        t: Double,
+    ): Double = a + (b - a) * t
 
     /** Relative difference with a floor so near-zero values do not explode. */
-    public fun relativeDifference(a: Double, b: Double, floor: Double = 1e-9): Double {
+    public fun relativeDifference(
+        a: Double,
+        b: Double,
+        floor: Double = 1e-9,
+    ): Double {
         val denom = maxOf(abs(a), abs(b), floor)
         return abs(a - b) / denom
     }
 
-    public fun nearlyEqual(a: Double, b: Double, absTol: Double, relTol: Double = 0.0): Boolean =
-        abs(a - b) <= absTol + relTol * maxOf(abs(a), abs(b))
+    public fun nearlyEqual(
+        a: Double,
+        b: Double,
+        absTol: Double,
+        relTol: Double = 0.0,
+    ): Boolean = abs(a - b) <= absTol + relTol * maxOf(abs(a), abs(b))
 
-    public fun mean(values: DoubleArray): Double =
-        if (values.isEmpty()) 0.0 else values.sum() / values.size
+    public fun mean(values: DoubleArray): Double = if (values.isEmpty()) 0.0 else values.sum() / values.size
 
-    public fun variance(values: DoubleArray, population: Boolean = true): Double {
+    public fun variance(
+        values: DoubleArray,
+        population: Boolean = true,
+    ): Double {
         if (values.isEmpty()) return 0.0
         val m = mean(values)
         var acc = 0.0
@@ -251,11 +312,16 @@ public object QaMath {
         return acc / denom
     }
 
-    public fun stdDev(values: DoubleArray, population: Boolean = true): Double =
-        kotlin.math.sqrt(variance(values, population))
+    public fun stdDev(
+        values: DoubleArray,
+        population: Boolean = true,
+    ): Double = kotlin.math.sqrt(variance(values, population))
 
     /** Linear-interpolated percentile; [p] in 0..100. Input is not mutated. */
-    public fun percentile(values: DoubleArray, p: Double): Double {
+    public fun percentile(
+        values: DoubleArray,
+        p: Double,
+    ): Double {
         require(p in 0.0..100.0) { "percentile out of range: $p" }
         if (values.isEmpty()) return 0.0
         val sorted = values.copyOf().also { it.sort() }
@@ -276,7 +342,10 @@ public object QaMath {
     }
 
     /** Formats with a fixed number of decimals, locale-independent (always '.'). */
-    public fun formatFixed(value: Double, decimals: Int): String {
+    public fun formatFixed(
+        value: Double,
+        decimals: Int,
+    ): String {
         require(decimals in 0..12) { "decimals out of range" }
         if (value.isInfinite()) return if (value > 0) "inf" else "-inf"
         if (value.isNaN()) return "nan"
@@ -315,12 +384,13 @@ public object JsonEscape {
                 '\t' -> sb.append("\\t")
                 '\b' -> sb.append("\\b")
                 '\u000C' -> sb.append("\\f")
-                else -> if (c.code < 0x20) {
-                    sb.append("\\u")
-                    sb.append(c.code.toString(16).padStart(4, '0'))
-                } else {
-                    sb.append(c)
-                }
+                else ->
+                    if (c.code < 0x20) {
+                        sb.append("\\u")
+                        sb.append(c.code.toString(16).padStart(4, '0'))
+                    } else {
+                        sb.append(c)
+                    }
             }
         }
         return sb.toString()
@@ -337,27 +407,57 @@ public object JsonEscape {
             val c = raw[i]
             if (c == '\\' && i + 1 < raw.length) {
                 when (val n = raw[i + 1]) {
-                    'n' -> { sb.append('\n'); i += 2 }
-                    'r' -> { sb.append('\r'); i += 2 }
-                    't' -> { sb.append('\t'); i += 2 }
-                    'b' -> { sb.append('\b'); i += 2 }
-                    'f' -> { sb.append('\u000C'); i += 2 }
-                    '"' -> { sb.append('"'); i += 2 }
-                    '\\' -> { sb.append('\\'); i += 2 }
-                    '/' -> { sb.append('/'); i += 2 }
+                    'n' -> {
+                        sb.append('\n')
+                        i += 2
+                    }
+                    'r' -> {
+                        sb.append('\r')
+                        i += 2
+                    }
+                    't' -> {
+                        sb.append('\t')
+                        i += 2
+                    }
+                    'b' -> {
+                        sb.append('\b')
+                        i += 2
+                    }
+                    'f' -> {
+                        sb.append('\u000C')
+                        i += 2
+                    }
+                    '"' -> {
+                        sb.append('"')
+                        i += 2
+                    }
+                    '\\' -> {
+                        sb.append('\\')
+                        i += 2
+                    }
+                    '/' -> {
+                        sb.append('/')
+                        i += 2
+                    }
                     'u' -> {
                         val hex = raw.substring(i + 2, minOf(i + 6, raw.length))
                         val code = hex.toIntOrNull(16)
                         if (code != null && hex.length == 4) {
-                            sb.append(code.toChar()); i += 6
+                            sb.append(code.toChar())
+                            i += 6
                         } else {
-                            sb.append(c); i += 1
+                            sb.append(c)
+                            i += 1
                         }
                     }
-                    else -> { sb.append(n); i += 2 }
+                    else -> {
+                        sb.append(n)
+                        i += 2
+                    }
                 }
             } else {
-                sb.append(c); i += 1
+                sb.append(c)
+                i += 1
             }
         }
         return sb.toString()

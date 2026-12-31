@@ -1,23 +1,27 @@
 package com.rotalex.videostudio.core.engine.engine2.scheduler
 
+import com.rotalex.videostudio.core.engine.engine2.cas.CasStats
 import com.rotalex.videostudio.core.engine.engine2.core.JsonParser
 import com.rotalex.videostudio.core.engine.engine2.core.LogicalTime
 import com.rotalex.videostudio.core.engine.engine2.diag.ReportJson
-import com.rotalex.videostudio.core.engine.engine2.cas.CasStats
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class PriorityQueueTest {
-
-    private data class Item(val name: String, val priority: Int, val sequence: Long)
-
-    private fun queue(): AgingPriorityQueue<Item> = AgingPriorityQueue(
-        basePriorityOf = { it.priority },
-        sequenceOf = { it.sequence },
-        agingStepMillis = 1000,
-        maxPriority = 10,
+    private data class Item(
+        val name: String,
+        val priority: Int,
+        val sequence: Long,
     )
+
+    private fun queue(): AgingPriorityQueue<Item> =
+        AgingPriorityQueue(
+            basePriorityOf = { it.priority },
+            sequenceOf = { it.sequence },
+            agingStepMillis = 1000,
+            maxPriority = 10,
+        )
 
     @Test
     fun highestPriorityFirstFifoTieBreak() {
@@ -66,13 +70,16 @@ class PriorityQueueTest {
 
     @Test
     fun reportJsonRoundTrip() {
-        val stats = CasStats(
-            entries = 10, totalBytes = 12345,
-            byAccount = mapOf("cuenta-a" to 12345L),
-            byDensityBucket = mapOf("d1_1" to 12345L),
-            byKind = mapOf("frames" to 12345L),
-            pinnedEntries = 2, referencedEntries = 3,
-        )
+        val stats =
+            CasStats(
+                entries = 10,
+                totalBytes = 12345,
+                byAccount = mapOf("cuenta-a" to 12345L),
+                byDensityBucket = mapOf("d1_1" to 12345L),
+                byKind = mapOf("frames" to 12345L),
+                pinnedEntries = 2,
+                referencedEntries = 3,
+            )
         val json = ReportJson.casStats(stats)
         val parsed = JsonParser.parse(json.render())
         assertEquals(json, parsed)

@@ -1,6 +1,5 @@
 package com.rotalex.videostudio.core.engine.platform
 
-
 /**
  * Number 101 — application updates: semantic versions, signed manifests,
  * staged rollout, channel policy and rollback eligibility.
@@ -22,7 +21,11 @@ public data class SemVer(
 ) : Comparable<SemVer> {
     init {
         platformRequire(major >= 0 && minor >= 0 && patch >= 0, "semver.negative", "version parts must not be negative")
-        platformRequire(prerelease.all { it.isLetterOrDigit() || it == '-' || it == '.' }, "semver.prerelease", "bad prerelease '$prerelease'")
+        platformRequire(
+            prerelease.all { it.isLetterOrDigit() || it == '-' || it == '.' },
+            "semver.prerelease",
+            "bad prerelease '$prerelease'",
+        )
         platformRequire(build.all { it.isLetterOrDigit() || it == '-' || it == '.' }, "semver.build", "bad build metadata '$build'")
     }
 
@@ -42,12 +45,13 @@ public data class SemVer(
             val b = theirs[i]
             val aNumber = a.toLongOrNull()
             val bNumber = b.toLongOrNull()
-            val comparison = when {
-                aNumber != null && bNumber != null -> aNumber.compareTo(bNumber)
-                aNumber != null -> -1
-                bNumber != null -> 1
-                else -> a.compareTo(b)
-            }
+            val comparison =
+                when {
+                    aNumber != null && bNumber != null -> aNumber.compareTo(bNumber)
+                    aNumber != null -> -1
+                    bNumber != null -> 1
+                    else -> a.compareTo(b)
+                }
             if (comparison != 0) return comparison
         }
         return mine.size.compareTo(theirs.size)
@@ -60,8 +64,11 @@ public data class SemVer(
     }
 
     public fun bumpMajor(): SemVer = SemVer(major + 1, 0, 0)
+
     public fun bumpMinor(): SemVer = SemVer(major, minor + 1, 0)
+
     public fun bumpPatch(): SemVer = SemVer(major, minor, patch + 1)
+
     public fun release(): SemVer = SemVer(major, minor, patch)
 
     /** True when [other] is in the same major line (compatible upgrade). */
@@ -77,16 +84,21 @@ public data class SemVer(
             val prerelease = if (preParts.size == 2) preParts[1] else ""
             val numbers = preParts[0].split('.')
             platformRequire(numbers.size == 3, "semver.format", "expected major.minor.patch in '$text'")
-            val parsed = numbers.map { part ->
-                platformRequire(part.isNotEmpty() && part.all { it.isDigit() }, "semver.format", "non-numeric version part '$part'")
-                platformRequire(part.length == 1 || !part.startsWith("0"), "semver.leading_zero", "leading zero in '$part'")
-                part.toIntOrNull() ?: throw PlatformException("semver.format", "version part '$part' too large")
-            }
+            val parsed =
+                numbers.map { part ->
+                    platformRequire(part.isNotEmpty() && part.all { it.isDigit() }, "semver.format", "non-numeric version part '$part'")
+                    platformRequire(part.length == 1 || !part.startsWith("0"), "semver.leading_zero", "leading zero in '$part'")
+                    part.toIntOrNull() ?: throw PlatformException("semver.format", "version part '$part' too large")
+                }
             return SemVer(parsed[0], parsed[1], parsed[2], prerelease, build)
         }
 
         public fun parseOrNull(text: String): SemVer? =
-            try { parse(text) } catch (failure: PlatformException) { null }
+            try {
+                parse(text)
+            } catch (failure: PlatformException) {
+                null
+            }
     }
 }
 
@@ -172,37 +184,47 @@ public data class UpdateManifest(
         platformRequire(artifacts.isNotEmpty(), "update.artifacts", "manifest needs at least one artifact")
     }
 
-    public fun canonicalBytes(): ByteArray = canonicalFields(
-        version.toString(),
-        channel.name,
-        releasedAtMs.toString(),
-        rolloutPercent.toString(),
-        minSupportedVersion.toString(),
-        schemaVersion.toString(),
-        requiresRestart.toString(),
-        mandatory.toString(),
-        artifacts.sortedWith(compareBy({ it.platform }, { it.architecture }))
-            .joinToString(";") { "${it.platform}/${it.architecture}:${it.sha256Hex}:${it.sizeBytes}" },
-        releaseNotes,
-    )
+    public fun canonicalBytes(): ByteArray =
+        canonicalFields(
+            version.toString(),
+            channel.name,
+            releasedAtMs.toString(),
+            rolloutPercent.toString(),
+            minSupportedVersion.toString(),
+            schemaVersion.toString(),
+            requiresRestart.toString(),
+            mandatory.toString(),
+            artifacts
+                .sortedWith(compareBy({ it.platform }, { it.architecture }))
+                .joinToString(";") { "${it.platform}/${it.architecture}:${it.sha256Hex}:${it.sizeBytes}" },
+            releaseNotes,
+        )
 
-    public fun sign(signingKey: ByteArray): UpdateManifest =
-        copy(signatureHex = hmacSha256(signingKey, canonicalBytes()).toHex())
+    public fun sign(signingKey: ByteArray): UpdateManifest = copy(signatureHex = hmacSha256(signingKey, canonicalBytes()).toHex())
 
     public fun signatureValid(signingKey: ByteArray): Boolean =
         signatureHex.isNotEmpty() &&
             constantTimeEquals(hmacSha256(signingKey, canonicalBytes()).toHex(), signatureHex.lowercase())
 
-    public fun artifactFor(platform: String, architecture: String): UpdateArtifact? =
+    public fun artifactFor(
+        platform: String,
+        architecture: String,
+    ): UpdateArtifact? =
         artifacts.firstOrNull { it.platform == platform && it.architecture == architecture }
             ?: artifacts.firstOrNull { it.platform == platform && it.architecture == "universal" }
 }
 
 /** Why an install is or is not offered an update. */
 public enum class UpdateDecisionKind {
-    UPDATE_AVAILABLE, MANDATORY_UPDATE, UP_TO_DATE, NOT_IN_ROLLOUT,
-    WRONG_CHANNEL, PRERELEASE_NOT_ALLOWED, SIGNATURE_INVALID,
-    NO_ARTIFACT_FOR_PLATFORM, DOWNGRADE_REFUSED,
+    UPDATE_AVAILABLE,
+    MANDATORY_UPDATE,
+    UP_TO_DATE,
+    NOT_IN_ROLLOUT,
+    WRONG_CHANNEL,
+    PRERELEASE_NOT_ALLOWED,
+    SIGNATURE_INVALID,
+    NO_ARTIFACT_FOR_PLATFORM,
+    DOWNGRADE_REFUSED,
 }
 
 /** Update decision with the artifact to download when applicable. */
@@ -240,8 +262,11 @@ public fun decideUpdate(
     preferences: UpdatePreferences,
     signingKey: ByteArray,
 ): UpdateDecision {
-    fun decision(kind: UpdateDecisionKind, reason: String, artifact: UpdateArtifact? = null) =
-        UpdateDecision(kind, currentVersion, manifest.version, artifact, reason)
+    fun decision(
+        kind: UpdateDecisionKind,
+        reason: String,
+        artifact: UpdateArtifact? = null,
+    ) = UpdateDecision(kind, currentVersion, manifest.version, artifact, reason)
     if (!manifest.signatureValid(signingKey)) {
         return decision(UpdateDecisionKind.SIGNATURE_INVALID, "manifest signature does not verify")
     }
@@ -252,20 +277,22 @@ public fun decideUpdate(
             decision(UpdateDecisionKind.UP_TO_DATE, "already on ${manifest.version}")
         }
     }
-    val channelRank = mapOf(
-        UpdateChannel.NIGHTLY to 0,
-        UpdateChannel.BETA to 1,
-        UpdateChannel.STABLE to 2,
-        UpdateChannel.LTS to 3,
-    )
+    val channelRank =
+        mapOf(
+            UpdateChannel.NIGHTLY to 0,
+            UpdateChannel.BETA to 1,
+            UpdateChannel.STABLE to 2,
+            UpdateChannel.LTS to 3,
+        )
     if (channelRank.getValue(manifest.channel) < channelRank.getValue(preferences.channel)) {
         return decision(UpdateDecisionKind.WRONG_CHANNEL, "manifest is ${manifest.channel}, install follows ${preferences.channel}")
     }
     if (manifest.version.isPrerelease && !preferences.allowPrerelease) {
         return decision(UpdateDecisionKind.PRERELEASE_NOT_ALLOWED, "${manifest.version} is a prerelease")
     }
-    val artifact = manifest.artifactFor(platform, architecture)
-        ?: return decision(UpdateDecisionKind.NO_ARTIFACT_FOR_PLATFORM, "no artifact for $platform/$architecture")
+    val artifact =
+        manifest.artifactFor(platform, architecture)
+            ?: return decision(UpdateDecisionKind.NO_ARTIFACT_FOR_PLATFORM, "no artifact for $platform/$architecture")
     val bucket = bucketOf(installId, "update-${manifest.version}")
     val threshold = (manifest.rolloutPercent * 100).toInt()
     val inRollout = bucket < threshold
@@ -281,7 +308,10 @@ public fun decideUpdate(
 }
 
 /** Whether downloading now respects connection/metering preferences. */
-public fun shouldAutoDownload(decision: UpdateDecision, preferences: UpdatePreferences): Boolean {
+public fun shouldAutoDownload(
+    decision: UpdateDecision,
+    preferences: UpdatePreferences,
+): Boolean {
     if (!decision.shouldUpdate) return false
     if (decision.kind == UpdateDecisionKind.MANDATORY_UPDATE) return true
     if (!preferences.autoDownload) return false
@@ -344,6 +374,7 @@ public fun parseReleaseNotes(text: String): List<ReleaseNoteSection> {
     val sections = ArrayList<Pair<String, MutableList<String>>>()
     var currentHeading = "General"
     var currentItems = ArrayList<String>()
+
     fun flush() {
         if (currentItems.isNotEmpty()) sections.add(currentHeading to currentItems)
         currentItems = ArrayList()
@@ -375,7 +406,13 @@ public data class RolloutSchedule(
     init {
         platformRequire(steps.isNotEmpty(), "rollout.empty", "schedule needs at least one step")
         platformRequire(steps.all { it.first >= 0 && it.second in 0.0..100.0 }, "rollout.step", "bad rollout step")
-        platformRequire(steps.zipWithNext().all { (a, b) -> b.first > a.first && b.second >= a.second }, "rollout.order", "rollout must increase over time")
+        platformRequire(
+            steps.zipWithNext().all { (a, b) ->
+                b.first > a.first && b.second >= a.second
+            },
+            "rollout.order",
+            "rollout must increase over time",
+        )
     }
 
     /** Percent in effect [daysSinceRelease] days after release. */
@@ -402,50 +439,51 @@ public data class UpdateChannelPolicy(
 
 /** Shipped channel policies. */
 public object UpdateChannels {
-    public val policies: List<UpdateChannelPolicy> = listOf(
-        UpdateChannelPolicy(
-            channel = UpdateChannel.NIGHTLY,
-            cadenceDays = 1,
-            prereleaseAllowed = true,
-            autoInstallByDefault = true,
-            supportMonths = 1,
-            description = "daily builds for development; may break",
-        ),
-        UpdateChannelPolicy(
-            channel = UpdateChannel.BETA,
-            cadenceDays = 14,
-            prereleaseAllowed = true,
-            autoInstallByDefault = false,
-            supportMonths = 3,
-            description = "feature-complete previews for testers",
-        ),
-        UpdateChannelPolicy(
-            channel = UpdateChannel.STABLE,
-            cadenceDays = 30,
-            prereleaseAllowed = false,
-            autoInstallByDefault = false,
-            supportMonths = 12,
-            description = "monthly stable releases for everyone",
-        ),
-        UpdateChannelPolicy(
-            channel = UpdateChannel.LTS,
-            cadenceDays = 90,
-            prereleaseAllowed = false,
-            autoInstallByDefault = false,
-            supportMonths = 24,
-            description = "quarterly long-term support releases",
-        ),
-    )
+    public val policies: List<UpdateChannelPolicy> =
+        listOf(
+            UpdateChannelPolicy(
+                channel = UpdateChannel.NIGHTLY,
+                cadenceDays = 1,
+                prereleaseAllowed = true,
+                autoInstallByDefault = true,
+                supportMonths = 1,
+                description = "daily builds for development; may break",
+            ),
+            UpdateChannelPolicy(
+                channel = UpdateChannel.BETA,
+                cadenceDays = 14,
+                prereleaseAllowed = true,
+                autoInstallByDefault = false,
+                supportMonths = 3,
+                description = "feature-complete previews for testers",
+            ),
+            UpdateChannelPolicy(
+                channel = UpdateChannel.STABLE,
+                cadenceDays = 30,
+                prereleaseAllowed = false,
+                autoInstallByDefault = false,
+                supportMonths = 12,
+                description = "monthly stable releases for everyone",
+            ),
+            UpdateChannelPolicy(
+                channel = UpdateChannel.LTS,
+                cadenceDays = 90,
+                prereleaseAllowed = false,
+                autoInstallByDefault = false,
+                supportMonths = 24,
+                description = "quarterly long-term support releases",
+            ),
+        )
 
-    public fun policyFor(channel: UpdateChannel): UpdateChannelPolicy =
-        policies.first { it.channel == channel }
+    public fun policyFor(channel: UpdateChannel): UpdateChannelPolicy = policies.first { it.channel == channel }
 
     /** Named rollout schedules shipped with the factory. */
-    public val schedules: Map<String, RolloutSchedule> = mapOf(
-        "cautious" to RolloutSchedule(listOf(0 to 1.0, 2 to 5.0, 5 to 25.0, 9 to 50.0, 14 to 100.0)),
-        "standard" to RolloutSchedule(listOf(0 to 5.0, 1 to 25.0, 3 to 50.0, 7 to 100.0)),
-        "fast" to RolloutSchedule(listOf(0 to 25.0, 1 to 100.0)),
-        "immediate" to RolloutSchedule(listOf(0 to 100.0)),
-        "security-fix" to RolloutSchedule(listOf(0 to 50.0, 1 to 100.0)),
-    )
+    public val schedules: Map<String, RolloutSchedule> =
+        mapOf(
+            "cautious" to RolloutSchedule(listOf(0 to 1.0, 2 to 5.0, 5 to 25.0, 9 to 50.0, 14 to 100.0)),
+            "standard" to RolloutSchedule(listOf(0 to 5.0, 1 to 25.0, 3 to 50.0, 7 to 100.0)),
+            "fast" to RolloutSchedule(listOf(0 to 25.0, 1 to 100.0)),
+            "immediate" to RolloutSchedule(listOf(0 to 100.0)),
+            "security-fix" to RolloutSchedule(listOf(0 to 50.0, 1 to 100.0)),
+        )
 }

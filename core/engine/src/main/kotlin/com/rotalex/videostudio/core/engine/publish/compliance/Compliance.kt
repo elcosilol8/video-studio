@@ -33,38 +33,54 @@ object DisclosurePolicy {
      * commercial relationships; AI content may use the platform label where
      * one exists, with caption wording as the fallback.
      */
-    fun requirement(kind: DisclosureKind, platform: Platform): DisclosureRequirement {
+    fun requirement(
+        kind: DisclosureKind,
+        platform: Platform,
+    ): DisclosureRequirement {
         val profile = PlatformProfiles.of(platform)
         return when (kind) {
-            DisclosureKind.SPONSORED -> DisclosureRequirement(
-                kind,
-                captionWordingRequired = true,
-                platformLabelAvailable = profile.supportsPaidPartnershipLabel,
-                templateKey = "disclosure.sponsored",
-            )
-            DisclosureKind.GIFTED -> DisclosureRequirement(
-                kind, true, profile.supportsPaidPartnershipLabel, "disclosure.gifted",
-            )
-            DisclosureKind.AFFILIATE -> DisclosureRequirement(
-                kind, true, false, "disclosure.affiliate",
-            )
-            DisclosureKind.AI_GENERATED -> DisclosureRequirement(
-                kind,
-                captionWordingRequired = !profile.supportsAiContentLabel,
-                platformLabelAvailable = profile.supportsAiContentLabel,
-                templateKey = "disclosure.ai",
-            )
-            DisclosureKind.AI_ASSISTED -> DisclosureRequirement(
-                kind,
-                captionWordingRequired = !profile.supportsAiContentLabel,
-                platformLabelAvailable = profile.supportsAiContentLabel,
-                templateKey = "disclosure.aiAssisted",
-            )
+            DisclosureKind.SPONSORED ->
+                DisclosureRequirement(
+                    kind,
+                    captionWordingRequired = true,
+                    platformLabelAvailable = profile.supportsPaidPartnershipLabel,
+                    templateKey = "disclosure.sponsored",
+                )
+            DisclosureKind.GIFTED ->
+                DisclosureRequirement(
+                    kind,
+                    true,
+                    profile.supportsPaidPartnershipLabel,
+                    "disclosure.gifted",
+                )
+            DisclosureKind.AFFILIATE ->
+                DisclosureRequirement(
+                    kind,
+                    true,
+                    false,
+                    "disclosure.affiliate",
+                )
+            DisclosureKind.AI_GENERATED ->
+                DisclosureRequirement(
+                    kind,
+                    captionWordingRequired = !profile.supportsAiContentLabel,
+                    platformLabelAvailable = profile.supportsAiContentLabel,
+                    templateKey = "disclosure.ai",
+                )
+            DisclosureKind.AI_ASSISTED ->
+                DisclosureRequirement(
+                    kind,
+                    captionWordingRequired = !profile.supportsAiContentLabel,
+                    platformLabelAvailable = profile.supportsAiContentLabel,
+                    templateKey = "disclosure.aiAssisted",
+                )
         }
     }
 
-    fun wording(kind: DisclosureKind, language: String): String =
-        CaptionTemplates.render(requirement(kind, Platform.INSTAGRAM_REELS).templateKey, language)
+    fun wording(
+        kind: DisclosureKind,
+        language: String,
+    ): String = CaptionTemplates.render(requirement(kind, Platform.INSTAGRAM_REELS).templateKey, language)
 
     /** Appends required disclosure wording to a caption when missing. */
     fun ensureWording(
@@ -108,22 +124,31 @@ data class AssetCredit(
     val modified: Boolean = false,
 ) {
     val requiresAttribution: Boolean
-        get() = licence in setOf(
-            LicenceKind.CC_BY, LicenceKind.CC_BY_SA, LicenceKind.CC_BY_NC,
-            LicenceKind.CC_BY_ND, LicenceKind.CC_BY_NC_SA,
-        )
+        get() =
+            licence in
+                setOf(
+                    LicenceKind.CC_BY,
+                    LicenceKind.CC_BY_SA,
+                    LicenceKind.CC_BY_NC,
+                    LicenceKind.CC_BY_ND,
+                    LicenceKind.CC_BY_NC_SA,
+                )
 
     val forbidsCommercialUse: Boolean
-        get() = licence in setOf(
-            LicenceKind.CC_BY_NC, LicenceKind.CC_BY_NC_SA,
-        )
+        get() =
+            licence in
+                setOf(
+                    LicenceKind.CC_BY_NC,
+                    LicenceKind.CC_BY_NC_SA,
+                )
 
     val forbidsDerivatives: Boolean get() = licence == LicenceKind.CC_BY_ND
 
     fun attributionLine(language: String): String {
         val templateKey = if (kind == "music") "credit.music" else "credit.footage"
         return CaptionTemplates.render(
-            templateKey, language,
+            templateKey,
+            language,
             mapOf(
                 "title" to title,
                 "artist" to creator,
@@ -155,38 +180,53 @@ object CreditChecker {
         val issues = mutableListOf<CreditIssue>()
         for (credit in credits) {
             when {
-                credit.licence == LicenceKind.UNKNOWN -> issues += CreditIssue(
-                    credit.assetId, "credit.licence.unknown",
-                    "licence of '${credit.title}' is unknown; do not publish",
-                    blocker = true,
-                )
-                monetised && credit.forbidsCommercialUse -> issues += CreditIssue(
-                    credit.assetId, "credit.licence.noncommercial",
-                    "'${credit.title}' forbids commercial use but the post is monetised",
-                    blocker = true,
-                )
-                credit.modified && credit.forbidsDerivatives -> issues += CreditIssue(
-                    credit.assetId, "credit.licence.no_derivatives",
-                    "'${credit.title}' forbids derivatives but the asset was modified",
-                    blocker = true,
-                )
+                credit.licence == LicenceKind.UNKNOWN ->
+                    issues +=
+                        CreditIssue(
+                            credit.assetId,
+                            "credit.licence.unknown",
+                            "licence of '${credit.title}' is unknown; do not publish",
+                            blocker = true,
+                        )
+                monetised && credit.forbidsCommercialUse ->
+                    issues +=
+                        CreditIssue(
+                            credit.assetId,
+                            "credit.licence.noncommercial",
+                            "'${credit.title}' forbids commercial use but the post is monetised",
+                            blocker = true,
+                        )
+                credit.modified && credit.forbidsDerivatives ->
+                    issues +=
+                        CreditIssue(
+                            credit.assetId,
+                            "credit.licence.no_derivatives",
+                            "'${credit.title}' forbids derivatives but the asset was modified",
+                            blocker = true,
+                        )
             }
             if (credit.requiresAttribution &&
                 !creditsText.contains(credit.creator, ignoreCase = true)
             ) {
-                issues += CreditIssue(
-                    credit.assetId, "credit.attribution.missing",
-                    "attribution for '${credit.title}' (${credit.creator}) is missing",
-                    blocker = true,
-                )
+                issues +=
+                    CreditIssue(
+                        credit.assetId,
+                        "credit.attribution.missing",
+                        "attribution for '${credit.title}' (${credit.creator}) is missing",
+                        blocker = true,
+                    )
             }
         }
         return issues
     }
 
     /** Builds the credits block appended to descriptions. */
-    fun creditsBlock(credits: List<AssetCredit>, language: String): String =
-        credits.filter { it.requiresAttribution }
+    fun creditsBlock(
+        credits: List<AssetCredit>,
+        language: String,
+    ): String =
+        credits
+            .filter { it.requiresAttribution }
             .sortedWith(compareBy<AssetCredit> { it.kind }.thenBy { it.title })
             .joinToString("\n") { it.attributionLine(language) }
 }
@@ -199,8 +239,12 @@ data class SubtitleCue(
 ) {
     val durationSeconds: Double get() = endSeconds - startSeconds
     val charactersPerSecond: Double
-        get() = if (durationSeconds <= 0) Double.POSITIVE_INFINITY
-        else graphemeCount(text) / durationSeconds
+        get() =
+            if (durationSeconds <= 0) {
+                Double.POSITIVE_INFINITY
+            } else {
+                graphemeCount(text) / durationSeconds
+            }
 }
 
 data class SubtitleTrack(
@@ -219,12 +263,16 @@ data class SubtitleIssue(
 
 object SubtitleCodec {
     /** Parses SRT or WebVTT content; malformed cues are skipped, not fatal. */
-    fun parse(content: String, language: String): SubtitleTrack {
-        val format = if (content.trimStart().startsWith("WEBVTT")) {
-            SubtitleFormat.VTT
-        } else {
-            SubtitleFormat.SRT
-        }
+    fun parse(
+        content: String,
+        language: String,
+    ): SubtitleTrack {
+        val format =
+            if (content.trimStart().startsWith("WEBVTT")) {
+                SubtitleFormat.VTT
+            } else {
+                SubtitleFormat.SRT
+            }
         val cues = mutableListOf<SubtitleCue>()
         val blocks = content.replace("\r\n", "\n").split(Regex("\n\\s*\n"))
         for (block in blocks) {
@@ -236,10 +284,12 @@ object SubtitleCodec {
             if (timing.size != 2) continue
             val start = parseTimestamp(timing[0].trim()) ?: continue
             val end = parseTimestamp(timing[1].trim().split(' ').first()) ?: continue
-            val text = lines.drop(timingIndex + 1)
-                .joinToString(" ")
-                .replace(Regex("<[^>]+>"), "")
-                .trim()
+            val text =
+                lines
+                    .drop(timingIndex + 1)
+                    .joinToString(" ")
+                    .replace(Regex("<[^>]+>"), "")
+                    .trim()
             if (text.isEmpty()) continue
             cues += SubtitleCue(start, end, text)
         }
@@ -265,7 +315,10 @@ object SubtitleCodec {
         }
     }
 
-    fun formatTimestamp(seconds: Double, format: SubtitleFormat): String {
+    fun formatTimestamp(
+        seconds: Double,
+        format: SubtitleFormat,
+    ): String {
         val totalMillis = (seconds * 1000).toLong()
         val hours = totalMillis / 3_600_000
         val minutes = (totalMillis % 3_600_000) / 60_000
@@ -278,7 +331,10 @@ object SubtitleCodec {
             millis.toString().padStart(3, '0')
     }
 
-    fun render(track: SubtitleTrack, format: SubtitleFormat = track.format): String {
+    fun render(
+        track: SubtitleTrack,
+        format: SubtitleFormat = track.format,
+    ): String {
         val builder = StringBuilder()
         if (format == SubtitleFormat.VTT) builder.appendLine("WEBVTT").appendLine()
         for ((index, cue) in track.cues.withIndex()) {
@@ -293,8 +349,10 @@ object SubtitleCodec {
         return builder.toString().trimEnd() + "\n"
     }
 
-    fun convert(track: SubtitleTrack, to: SubtitleFormat): SubtitleTrack =
-        track.copy(format = to)
+    fun convert(
+        track: SubtitleTrack,
+        to: SubtitleFormat,
+    ): SubtitleTrack = track.copy(format = to)
 }
 
 object SubtitleValidator {
@@ -307,7 +365,10 @@ object SubtitleValidator {
      * Readability gate: cues must not overlap, must stay on screen long
      * enough to read, and must not demand superhuman reading speed.
      */
-    fun validate(track: SubtitleTrack, videoDurationSeconds: Double): List<SubtitleIssue> {
+    fun validate(
+        track: SubtitleTrack,
+        videoDurationSeconds: Double,
+    ): List<SubtitleIssue> {
         val issues = mutableListOf<SubtitleIssue>()
         val cues = track.cues.sortedBy { it.startSeconds }
         for ((index, cue) in cues.withIndex()) {
@@ -315,35 +376,45 @@ object SubtitleValidator {
                 issues += SubtitleIssue(index, "subtitle.timing.inverted", "cue ends before it starts")
             }
             if (cue.durationSeconds < MIN_CUE_SECONDS) {
-                issues += SubtitleIssue(
-                    index, "subtitle.timing.short",
-                    "cue shows for ${cue.durationSeconds}s (minimum $MIN_CUE_SECONDS)",
-                )
+                issues +=
+                    SubtitleIssue(
+                        index,
+                        "subtitle.timing.short",
+                        "cue shows for ${cue.durationSeconds}s (minimum $MIN_CUE_SECONDS)",
+                    )
             }
             if (cue.durationSeconds > MAX_CUE_SECONDS) {
-                issues += SubtitleIssue(
-                    index, "subtitle.timing.long",
-                    "cue shows for ${cue.durationSeconds}s (maximum $MAX_CUE_SECONDS)",
-                )
+                issues +=
+                    SubtitleIssue(
+                        index,
+                        "subtitle.timing.long",
+                        "cue shows for ${cue.durationSeconds}s (maximum $MAX_CUE_SECONDS)",
+                    )
             }
             if (cue.charactersPerSecond > MAX_CHARACTERS_PER_SECOND) {
-                issues += SubtitleIssue(
-                    index, "subtitle.reading_speed",
-                    "cue needs ${cue.charactersPerSecond} chars/s (maximum $MAX_CHARACTERS_PER_SECOND)",
-                )
+                issues +=
+                    SubtitleIssue(
+                        index,
+                        "subtitle.reading_speed",
+                        "cue needs ${cue.charactersPerSecond} chars/s (maximum $MAX_CHARACTERS_PER_SECOND)",
+                    )
             }
             if (cue.endSeconds > videoDurationSeconds + 0.5) {
-                issues += SubtitleIssue(
-                    index, "subtitle.beyond_video",
-                    "cue ends after the video (${cue.endSeconds}s > ${videoDurationSeconds}s)",
-                )
+                issues +=
+                    SubtitleIssue(
+                        index,
+                        "subtitle.beyond_video",
+                        "cue ends after the video (${cue.endSeconds}s > ${videoDurationSeconds}s)",
+                    )
             }
             val longestLine = cue.text.lines().maxOfOrNull { graphemeCount(it) } ?: 0
             if (longestLine > MAX_LINE_GRAPHEMES) {
-                issues += SubtitleIssue(
-                    index, "subtitle.line.long",
-                    "line has $longestLine graphemes (maximum $MAX_LINE_GRAPHEMES)",
-                )
+                issues +=
+                    SubtitleIssue(
+                        index,
+                        "subtitle.line.long",
+                        "line has $longestLine graphemes (maximum $MAX_LINE_GRAPHEMES)",
+                    )
             }
             if (index > 0 && cue.startSeconds < cues[index - 1].endSeconds) {
                 issues += SubtitleIssue(index, "subtitle.overlap", "cue overlaps the previous cue")
@@ -356,7 +427,10 @@ object SubtitleValidator {
     }
 
     /** Coverage: share of the video timeline covered by some cue. */
-    fun coverage(track: SubtitleTrack, videoDurationSeconds: Double): Double {
+    fun coverage(
+        track: SubtitleTrack,
+        videoDurationSeconds: Double,
+    ): Double {
         if (videoDurationSeconds <= 0) return 0.0
         val covered = track.cues.sumOf { maxOf(it.durationSeconds, 0.0) }
         return (covered / videoDurationSeconds).coerceIn(0.0, 1.0)
@@ -383,23 +457,28 @@ object AltTextBuilder {
         parts += subject.trim().trimEnd('.') + "."
         if (action.isNotBlank()) parts += action.trim().trimEnd('.') + "."
         if (onScreenText.isNotBlank()) {
-            parts += when (language) {
-                "en" -> "On-screen text: \"$onScreenText\"."
-                "pt" -> "Texto na tela: \"$onScreenText\"."
-                else -> "Texto en pantalla: \"$onScreenText\"."
-            }
+            parts +=
+                when (language) {
+                    "en" -> "On-screen text: \"$onScreenText\"."
+                    "pt" -> "Texto na tela: \"$onScreenText\"."
+                    else -> "Texto en pantalla: \"$onScreenText\"."
+                }
         }
         if (durationSeconds > 0) {
             val seconds = durationSeconds.toInt()
-            parts += when (language) {
-                "en" -> "Duration: $seconds seconds."
-                "pt" -> "Duração: $seconds segundos."
-                else -> "Duración: $seconds segundos."
-            }
+            parts +=
+                when (language) {
+                    "en" -> "Duration: $seconds seconds."
+                    "pt" -> "Duração: $seconds segundos."
+                    else -> "Duración: $seconds segundos."
+                }
         }
         val joined = parts.joinToString(" ")
-        return if (graphemeCount(joined) <= MAX_GRAPHEMES) joined
-        else joined.take(MAX_GRAPHEMES).trimEnd() + "…"
+        return if (graphemeCount(joined) <= MAX_GRAPHEMES) {
+            joined
+        } else {
+            joined.take(MAX_GRAPHEMES).trimEnd() + "…"
+        }
     }
 
     fun validate(altText: String): List<String> {
@@ -438,17 +517,25 @@ object BrandSafety {
      * Screens text against an account's own blocklist plus a small set of
      * universal red flags. Returns matched terms; the caller decides policy.
      */
-    fun screen(text: String, blocklist: List<String>): List<String> {
+    fun screen(
+        text: String,
+        blocklist: List<String>,
+    ): List<String> {
         val lower = text.lowercase()
         return blocklist.filter { term ->
             term.isNotBlank() && lower.contains(term.lowercase())
         }
     }
 
-    private val universalRedFlags = listOf(
-        "guaranteed income", "ingresos garantizados", "get rich quick",
-        "hacete rico", "miracle cure", "cura milagrosa",
-    )
+    private val universalRedFlags =
+        listOf(
+            "guaranteed income",
+            "ingresos garantizados",
+            "get rich quick",
+            "hacete rico",
+            "miracle cure",
+            "cura milagrosa",
+        )
 
     fun universalFlags(text: String): List<String> = screen(text, universalRedFlags)
 }

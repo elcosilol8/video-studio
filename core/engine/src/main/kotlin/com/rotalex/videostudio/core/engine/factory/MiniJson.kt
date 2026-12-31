@@ -6,31 +6,56 @@ package com.rotalex.videostudio.core.engine.factory
  * serialization) sit behind the manifest format defined in ImportExport.
  */
 sealed interface JsonValue {
-    data class Obj(val fields: Map<String, JsonValue>) : JsonValue {
+    data class Obj(
+        val fields: Map<String, JsonValue>,
+    ) : JsonValue {
         operator fun get(key: String): JsonValue? = fields[key]
+
         fun string(key: String): String? = (fields[key] as? Str)?.value
+
         fun long(key: String): Long? = (fields[key] as? Num)?.value?.toLong()
+
         fun bool(key: String): Boolean? = (fields[key] as? Bool)?.value
-        fun array(key: String): List<JsonValue> =
-            (fields[key] as? Arr)?.items ?: emptyList()
+
+        fun array(key: String): List<JsonValue> = (fields[key] as? Arr)?.items ?: emptyList()
+
         fun obj(key: String): Obj? = fields[key] as? Obj
     }
-    data class Arr(val items: List<JsonValue>) : JsonValue
-    data class Str(val value: String) : JsonValue
-    data class Num(val value: Double) : JsonValue
-    data class Bool(val value: Boolean) : JsonValue
+
+    data class Arr(
+        val items: List<JsonValue>,
+    ) : JsonValue
+
+    data class Str(
+        val value: String,
+    ) : JsonValue
+
+    data class Num(
+        val value: Double,
+    ) : JsonValue
+
+    data class Bool(
+        val value: Boolean,
+    ) : JsonValue
+
     data object Null : JsonValue
 }
 
 object JsonWriter {
-    fun write(value: JsonValue, indent: Int? = null): String {
+    fun write(
+        value: JsonValue,
+        indent: Int? = null,
+    ): String {
         val builder = StringBuilder()
         writeInto(builder, value, indent, 0)
         return builder.toString()
     }
 
     private fun writeInto(
-        builder: StringBuilder, value: JsonValue, indent: Int?, depth: Int,
+        builder: StringBuilder,
+        value: JsonValue,
+        indent: Int?,
+        depth: Int,
     ) {
         when (value) {
             is JsonValue.Obj -> {
@@ -72,22 +97,29 @@ object JsonWriter {
         }
     }
 
-    private fun newline(builder: StringBuilder, indent: Int?, depth: Int) {
+    private fun newline(
+        builder: StringBuilder,
+        indent: Int?,
+        depth: Int,
+    ) {
         if (indent != null) {
             builder.append('\n').append(" ".repeat(indent * depth))
         }
     }
 
-    fun formatNumber(value: Double): String = when {
-        value.isNaN() || value.isInfinite() ->
-            throw IllegalArgumentException("non-finite numbers are not JSON")
-        value == value.toLong().toDouble() -> value.toLong().toString()
-        else -> value.toString()
-    }
+    fun formatNumber(value: Double): String =
+        when {
+            value.isNaN() || value.isInfinite() ->
+                throw IllegalArgumentException("non-finite numbers are not JSON")
+            value == value.toLong().toDouble() -> value.toLong().toString()
+            else -> value.toString()
+        }
 }
 
-class JsonParseException(message: String, val position: Int) :
-    IllegalArgumentException("$message at position $position")
+class JsonParseException(
+    message: String,
+    val position: Int,
+) : IllegalArgumentException("$message at position $position")
 
 object JsonParser {
     fun parse(text: String): JsonValue {
@@ -100,7 +132,9 @@ object JsonParser {
         return value
     }
 
-    private class Parser(private val text: String) {
+    private class Parser(
+        private val text: String,
+    ) {
         var position: Int = 0
             private set
 
@@ -138,7 +172,10 @@ object JsonParser {
             }
         }
 
-        private fun parseLiteral(literal: String, value: JsonValue): JsonValue {
+        private fun parseLiteral(
+            literal: String,
+            value: JsonValue,
+        ): JsonValue {
             if (!text.startsWith(literal, position)) {
                 throw JsonParseException("invalid literal", position)
             }
@@ -222,15 +259,18 @@ object JsonParser {
                                     throw JsonParseException("bad unicode escape", position)
                                 }
                                 val hex = text.substring(position, position + 4)
-                                val code = hex.toIntOrNull(16)
-                                    ?: throw JsonParseException(
-                                        "bad unicode escape", position,
-                                    )
+                                val code =
+                                    hex.toIntOrNull(16)
+                                        ?: throw JsonParseException(
+                                            "bad unicode escape",
+                                            position,
+                                        )
                                 builder.append(code.toChar())
                                 position += 4
                             }
                             else -> throw JsonParseException(
-                                "invalid escape '\\$escaped'", position,
+                                "invalid escape '\\$escaped'",
+                                position,
                             )
                         }
                     }
@@ -255,20 +295,25 @@ object JsonParser {
                 while (!atEnd() && text[position].isDigit()) position += 1
             }
             val raw = text.substring(start, position)
-            val value = raw.toDoubleOrNull()
-                ?: throw JsonParseException("invalid number '$raw'", start)
+            val value =
+                raw.toDoubleOrNull()
+                    ?: throw JsonParseException("invalid number '$raw'", start)
             return JsonValue.Num(value)
         }
     }
 }
 
 /** Builders to keep manifest construction readable. */
-fun jsonObj(vararg fields: Pair<String, JsonValue>): JsonValue.Obj =
-    JsonValue.Obj(fields.toMap())
+fun jsonObj(vararg fields: Pair<String, JsonValue>): JsonValue.Obj = JsonValue.Obj(fields.toMap())
+
 fun jsonArr(items: List<JsonValue>): JsonValue.Arr = JsonValue.Arr(items)
+
 fun jsonStr(value: String): JsonValue = JsonValue.Str(value)
+
 fun jsonNum(value: Long): JsonValue = JsonValue.Num(value.toDouble())
+
 fun jsonNum(value: Int): JsonValue = JsonValue.Num(value.toDouble())
+
 fun jsonBool(value: Boolean): JsonValue = JsonValue.Bool(value)
-fun jsonStrArr(values: Collection<String>): JsonValue.Arr =
-    JsonValue.Arr(values.map { JsonValue.Str(it) })
+
+fun jsonStrArr(values: Collection<String>): JsonValue.Arr = JsonValue.Arr(values.map { JsonValue.Str(it) })

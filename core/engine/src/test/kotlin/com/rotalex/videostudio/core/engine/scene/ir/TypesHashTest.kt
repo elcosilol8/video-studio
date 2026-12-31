@@ -5,7 +5,6 @@ import org.junit.jupiter.api.Test
 import kotlin.math.abs
 
 class TypesHashTest {
-
     // ---- Tiempo / ids ----
 
     @Test fun `fps racional convierte sin deriva`() {
@@ -82,11 +81,12 @@ class TypesHashTest {
         )
         assertNull(lerpValue(Value.Text("a"), Value.Text("b"), 0.5))
         assertNull(lerpValue(Value.Scalar(1.0), Value.Text("b"), 0.5))
-        val pose = lerpValue(
-            Value.Pose(listOf("codo"), doubleArrayOf(0.0)),
-            Value.Pose(listOf("codo"), doubleArrayOf(1.0)),
-            0.25,
-        ) as Value.Pose
+        val pose =
+            lerpValue(
+                Value.Pose(listOf("codo"), doubleArrayOf(0.0)),
+                Value.Pose(listOf("codo"), doubleArrayOf(1.0)),
+                0.25,
+            ) as Value.Pose
         assertEquals(0.25, pose.angle("codo")!!, 1e-12)
     }
 
@@ -103,17 +103,25 @@ class TypesHashTest {
 
     // ---- Hash ----
 
-    private fun graphWith(paramValue: Double, nodePrefix: String = ""): Graph = Graph(
-        listOf(
-            IrNode(NodeId(nodePrefix + "a"), "solid",
-                params = mapOf("color" to Value.Color.BLACK)),
-            IrNode(
-                NodeId(nodePrefix + "b"), "blur",
-                inputs = mapOf(PortName.IN to Connection(NodeId(nodePrefix + "a"))),
-                params = mapOf("radius" to Value.Scalar(paramValue)),
+    private fun graphWith(
+        paramValue: Double,
+        nodePrefix: String = "",
+    ): Graph =
+        Graph(
+            listOf(
+                IrNode(
+                    NodeId(nodePrefix + "a"),
+                    "solid",
+                    params = mapOf("color" to Value.Color.BLACK),
+                ),
+                IrNode(
+                    NodeId(nodePrefix + "b"),
+                    "blur",
+                    inputs = mapOf(PortName.IN to Connection(NodeId(nodePrefix + "a"))),
+                    params = mapOf("radius" to Value.Scalar(paramValue)),
+                ),
             ),
-        ),
-    )
+        )
 
     @Test fun `hash estable e independiente de ids`() {
         val h1 = CanonicalHash.nodeHashes(graphWith(5.0))
@@ -131,21 +139,25 @@ class TypesHashTest {
     }
 
     @Test fun `hash sensible a keyframes y easing`() {
-        fun g(easing: Easing) = Graph(
-            listOf(
-                IrNode(
-                    NodeId("a"), "card",
-                    properties = mapOf(
-                        "opacity" to Property.valueKeys(
-                            listOf(
-                                Keyframe(Frame(0), Value.Scalar(0.0) as Value, easing),
-                                Keyframe(Frame(10), Value.Scalar(1.0) as Value),
+        fun g(easing: Easing) =
+            Graph(
+                listOf(
+                    IrNode(
+                        NodeId("a"),
+                        "card",
+                        properties =
+                            mapOf(
+                                "opacity" to
+                                    Property.valueKeys(
+                                        listOf(
+                                            Keyframe(Frame(0), Value.Scalar(0.0) as Value, easing),
+                                            Keyframe(Frame(10), Value.Scalar(1.0) as Value),
+                                        ),
+                                    ),
                             ),
-                        ),
                     ),
                 ),
-            ),
-        )
+            )
         assertNotEquals(
             CanonicalHash.nodeHash(g(Easing.Linear), NodeId("a")),
             CanonicalHash.nodeHash(g(Easing.EASE_IN), NodeId("a")),
@@ -171,23 +183,31 @@ class TypesHashTest {
     }
 
     @Test fun `dependencia temporal transitiva`() {
-        val registry = NodeKindRegistry(
-            listOf(
-                NodeKind("solid"),
-                NodeKind("blur", inputs = listOf(PortDef(PortName.IN, PortType.IMAGE))),
-                NodeKind("card", timeDependent = true),
-            ),
-        )
-        val g = Graph(
-            listOf(
-                IrNode(NodeId("a"), "solid"),
-                IrNode(NodeId("b"), "blur",
-                    inputs = mapOf(PortName.IN to Connection(NodeId("a")))),
-                IrNode(NodeId("c"), "card"),
-                IrNode(NodeId("d"), "blur",
-                    inputs = mapOf(PortName.IN to Connection(NodeId("c")))),
-            ),
-        )
+        val registry =
+            NodeKindRegistry(
+                listOf(
+                    NodeKind("solid"),
+                    NodeKind("blur", inputs = listOf(PortDef(PortName.IN, PortType.IMAGE))),
+                    NodeKind("card", timeDependent = true),
+                ),
+            )
+        val g =
+            Graph(
+                listOf(
+                    IrNode(NodeId("a"), "solid"),
+                    IrNode(
+                        NodeId("b"),
+                        "blur",
+                        inputs = mapOf(PortName.IN to Connection(NodeId("a"))),
+                    ),
+                    IrNode(NodeId("c"), "card"),
+                    IrNode(
+                        NodeId("d"),
+                        "blur",
+                        inputs = mapOf(PortName.IN to Connection(NodeId("c"))),
+                    ),
+                ),
+            )
         val dep = CanonicalHash.timeDependence(g, registry)
         assertEquals(false, dep[NodeId("a")])
         assertEquals(false, dep[NodeId("b")])

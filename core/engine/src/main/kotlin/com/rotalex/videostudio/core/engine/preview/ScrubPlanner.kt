@@ -126,7 +126,14 @@ public object Easings {
     /** expoInOut easing. */
     public fun expoInOut(x: Double): Double {
         val t = x.coerceIn(0.0, 1.0)
-        return when { t == 0.0 -> 0.0; t == 1.0 -> 1.0; t < 0.5 -> 2.0.pow(20.0 * t - 10.0) / 2.0; else -> (2.0 - 2.0.pow(-20.0 * t + 10.0)) / 2.0 }
+        return when {
+            t == 0.0 -> 0.0
+            t == 1.0 -> 1.0
+            t < 0.5 -> 2.0.pow(20.0 * t - 10.0) / 2.0
+            else ->
+                (2.0 - 2.0.pow(-20.0 * t + 10.0)) /
+                    2.0
+        }
     }
 
     /** circIn easing. */
@@ -162,7 +169,18 @@ public object Easings {
     /** backInOut easing. */
     public fun backInOut(x: Double): Double {
         val t = x.coerceIn(0.0, 1.0)
-        return if (t < 0.5) ((2.0 * t).pow(2) * (3.59491 * 2.0 * t - 2.59491)) / 2.0 else ((2.0 * t - 2.0).pow(2) * (3.59491 * (t * 2.0 - 2.0) + 2.59491) + 2.0) / 2.0
+        return if (t <
+            0.5
+        ) {
+            ((2.0 * t).pow(2) * (3.59491 * 2.0 * t - 2.59491)) / 2.0
+        } else {
+            (
+                (2.0 * t - 2.0).pow(2) *
+                    (3.59491 * (t * 2.0 - 2.0) + 2.59491) +
+                    2.0
+            ) /
+                2.0
+        }
     }
 
     /** elasticOut easing. */
@@ -206,44 +224,80 @@ public object Easings {
     public fun bounceIn(x: Double): Double = 1.0 - bounceOut(1.0 - x.coerceIn(0.0, 1.0))
 
     /** All curve names, for UI pickers and tests. */
-    public val names: List<String> = listOf(
-"linear", "quadIn", "quadOut", "quadInOut", "cubicIn", "cubicOut", "cubicInOut", "quartIn", "quartOut", "quartInOut", "quintIn", "quintOut", "quintInOut", "sineIn", "sineOut", "sineInOut", "expoIn", "expoOut", "expoInOut", "circIn", "circOut", "circInOut", "backIn", "backOut", "backInOut", "elasticOut", "elasticIn", "smoothStep", "smootherStep", "bounceOut", "bounceIn")
+    public val names: List<String> =
+        listOf(
+            "linear",
+            "quadIn",
+            "quadOut",
+            "quadInOut",
+            "cubicIn",
+            "cubicOut",
+            "cubicInOut",
+            "quartIn",
+            "quartOut",
+            "quartInOut",
+            "quintIn",
+            "quintOut",
+            "quintInOut",
+            "sineIn",
+            "sineOut",
+            "sineInOut",
+            "expoIn",
+            "expoOut",
+            "expoInOut",
+            "circIn",
+            "circOut",
+            "circInOut",
+            "backIn",
+            "backOut",
+            "backInOut",
+            "elasticOut",
+            "elasticIn",
+            "smoothStep",
+            "smootherStep",
+            "bounceOut",
+            "bounceIn",
+        )
 
     /** Evaluates a curve by [name]; null when unknown. */
-    public fun byName(name: String, x: Double): Double? = when (name) {
-        "linear" -> linear(x)
-        "quadIn" -> quadIn(x)
-        "quadOut" -> quadOut(x)
-        "quadInOut" -> quadInOut(x)
-        "cubicIn" -> cubicIn(x)
-        "cubicOut" -> cubicOut(x)
-        "cubicInOut" -> cubicInOut(x)
-        "quartIn" -> quartIn(x)
-        "quartOut" -> quartOut(x)
-        "quartInOut" -> quartInOut(x)
-        "quintIn" -> quintIn(x)
-        "quintOut" -> quintOut(x)
-        "quintInOut" -> quintInOut(x)
-        "sineIn" -> sineIn(x)
-        "sineOut" -> sineOut(x)
-        "sineInOut" -> sineInOut(x)
-        "expoIn" -> expoIn(x)
-        "expoOut" -> expoOut(x)
-        "expoInOut" -> expoInOut(x)
-        "circIn" -> circIn(x)
-        "circOut" -> circOut(x)
-        "circInOut" -> circInOut(x)
-        "backIn" -> backIn(x)
-        "backOut" -> backOut(x)
-        "backInOut" -> backInOut(x)
-        "elasticOut" -> elasticOut(x)
-        "elasticIn" -> elasticIn(x)
-        "smoothStep" -> smoothStep(x)
-        "smootherStep" -> smootherStep(x)
-        "bounceOut" -> bounceOut(x)
-        "bounceIn" -> bounceIn(x)
-        else -> null
-    }
+    public fun byName(
+        name: String,
+        x: Double,
+    ): Double? =
+        when (name) {
+            "linear" -> linear(x)
+            "quadIn" -> quadIn(x)
+            "quadOut" -> quadOut(x)
+            "quadInOut" -> quadInOut(x)
+            "cubicIn" -> cubicIn(x)
+            "cubicOut" -> cubicOut(x)
+            "cubicInOut" -> cubicInOut(x)
+            "quartIn" -> quartIn(x)
+            "quartOut" -> quartOut(x)
+            "quartInOut" -> quartInOut(x)
+            "quintIn" -> quintIn(x)
+            "quintOut" -> quintOut(x)
+            "quintInOut" -> quintInOut(x)
+            "sineIn" -> sineIn(x)
+            "sineOut" -> sineOut(x)
+            "sineInOut" -> sineInOut(x)
+            "expoIn" -> expoIn(x)
+            "expoOut" -> expoOut(x)
+            "expoInOut" -> expoInOut(x)
+            "circIn" -> circIn(x)
+            "circOut" -> circOut(x)
+            "circInOut" -> circInOut(x)
+            "backIn" -> backIn(x)
+            "backOut" -> backOut(x)
+            "backInOut" -> backInOut(x)
+            "elasticOut" -> elasticOut(x)
+            "elasticIn" -> elasticIn(x)
+            "smoothStep" -> smoothStep(x)
+            "smootherStep" -> smootherStep(x)
+            "bounceOut" -> bounceOut(x)
+            "bounceIn" -> bounceIn(x)
+            else -> null
+        }
 }
 
 /**
@@ -252,7 +306,9 @@ public object Easings {
  * in the direction of travel. Velocity is an EWMA over instantaneous
  * samples; a direction reversal resets it to avoid predicting backwards.
  */
-public class ScrubVelocityTracker(private val alpha: Double = 0.4) {
+public class ScrubVelocityTracker(
+    private val alpha: Double = 0.4,
+) {
     init {
         require(alpha > 0.0 && alpha <= 1.0) { "alpha must be in (0, 1]" }
     }
@@ -267,25 +323,30 @@ public class ScrubVelocityTracker(private val alpha: Double = 0.4) {
 
     /** Direction of travel: -1, 0 or +1. */
     public val direction: Int
-        get() = when {
-            velocity > 0.5 -> 1
-            velocity < -0.5 -> -1
-            else -> 0
-        }
+        get() =
+            when {
+                velocity > 0.5 -> 1
+                velocity < -0.5 -> -1
+                else -> 0
+            }
 
     /** True when scrubbing faster than [thresholdFps]. */
     public fun isFast(thresholdFps: Double = 120.0): Boolean = abs(velocity) > thresholdFps
 
     /** Records the playhead at [frame] at time [nowNanos]. */
-    public fun onPosition(frame: Long, nowNanos: Long) {
+    public fun onPosition(
+        frame: Long,
+        nowNanos: Long,
+    ) {
         if (lastFrame >= 0L && nowNanos > lastNanos) {
             val dt = (nowNanos - lastNanos) / 1_000_000_000.0
             val instant = (frame - lastFrame) / dt
-            velocity = if (samples == 0 || (instant > 0) != (velocity > 0)) {
-                instant
-            } else {
-                velocity + alpha * (instant - velocity)
-            }
+            velocity =
+                if (samples == 0 || (instant > 0) != (velocity > 0)) {
+                    instant
+                } else {
+                    velocity + alpha * (instant - velocity)
+                }
             samples++
         }
         lastFrame = frame
@@ -296,7 +357,11 @@ public class ScrubVelocityTracker(private val alpha: Double = 0.4) {
      * Predicted frame after [horizonNanos], clamped to [0, lastFrame].
      * With no samples this is simply [currentFrame].
      */
-    public fun predict(currentFrame: Long, horizonNanos: Long, lastFrame: Long): Long {
+    public fun predict(
+        currentFrame: Long,
+        horizonNanos: Long,
+        lastFrame: Long,
+    ): Long {
         if (samples == 0) return clampFrame(currentFrame, lastFrame)
         val delta = velocity * (horizonNanos / 1_000_000_000.0)
         return clampFrame(currentFrame + delta.roundToLong(), lastFrame)
@@ -316,7 +381,9 @@ public class ScrubVelocityTracker(private val alpha: Double = 0.4) {
  * from the previous keyframe. The planner uses this to prefer prefetch
  * targets that share a GOP with the current position.
  */
-public class GopLayout(public val gopSize: Long) {
+public class GopLayout(
+    public val gopSize: Long,
+) {
     init {
         require(gopSize > 0L) { "gopSize must be positive" }
     }
@@ -337,10 +404,16 @@ public class GopLayout(public val gopSize: Long) {
     public fun nextKeyframe(frame: Long): Long = keyframeFor(frame) + gopSize
 
     /** True when both frames share a GOP. */
-    public fun sameGop(a: Long, b: Long): Boolean = gopIndex(a) == gopIndex(b)
+    public fun sameGop(
+        a: Long,
+        b: Long,
+    ): Boolean = gopIndex(a) == gopIndex(b)
 
     /** Keyframes inside [fromFrame, toFrame], ascending. */
-    public fun keyframesIn(fromFrame: Long, toFrame: Long): List<Long> {
+    public fun keyframesIn(
+        fromFrame: Long,
+        toFrame: Long,
+    ): List<Long> {
         if (toFrame < fromFrame) return emptyList()
         val out = ArrayList<Long>()
         var k = if (isKeyframe(fromFrame)) fromFrame else nextKeyframe(fromFrame)
@@ -436,8 +509,11 @@ public class ScrubPlanner(
                     val gopBonus = if (gop.sameGop(currentFrame, frame)) 0 else 2
                     out.add(
                         PlannedWork(
-                            key, PreviewQuality.PROXY, PreviewIntent.PREFETCH,
-                            40 + added + gopBonus, "prefetch ahead",
+                            key,
+                            PreviewQuality.PROXY,
+                            PreviewIntent.PREFETCH,
+                            40 + added + gopBonus,
+                            "prefetch ahead",
                         ),
                     )
                     added++
@@ -464,7 +540,10 @@ public class ScrubPlanner(
      * Quality to render first for [intent] given the budget: stills and
      * settles go full when affordable, scrubs go proxy when fast.
      */
-    public fun firstQuality(intent: PreviewIntent, fast: Boolean): PreviewQuality =
+    public fun firstQuality(
+        intent: PreviewIntent,
+        fast: Boolean,
+    ): PreviewQuality =
         when (intent) {
             PreviewIntent.STILL -> PreviewQuality.FULL
             PreviewIntent.SETTLE -> costModel.affordableQuality(frameBudgetNanos)
@@ -484,7 +563,10 @@ public class ScrubPlanner(
  * insertion order. Stale generations can be purged in one pass.
  */
 public class PreviewWorkQueue {
-    private class Item(val request: PreviewRequest, val sequence: Long)
+    private class Item(
+        val request: PreviewRequest,
+        val sequence: Long,
+    )
 
     private val heap = ArrayList<Item>()
     private var sequence: Long = 0L
@@ -542,10 +624,12 @@ public class PreviewWorkQueue {
     }
 
     /** Queued requests in the order they would be polled (snapshot). */
-    public fun drainOrder(): List<PreviewRequest> =
-        heap.sortedWith { a, b -> compare(a, b) }.map { it.request }
+    public fun drainOrder(): List<PreviewRequest> = heap.sortedWith { a, b -> compare(a, b) }.map { it.request }
 
-    private fun compare(a: Item, b: Item): Int {
+    private fun compare(
+        a: Item,
+        b: Item,
+    ): Int {
         if (a.request.priority != b.request.priority) {
             return a.request.priority.compareTo(b.request.priority)
         }
@@ -579,7 +663,10 @@ public class PreviewWorkQueue {
         }
     }
 
-    private fun swap(a: Int, b: Int) {
+    private fun swap(
+        a: Int,
+        b: Int,
+    ) {
         val tmp = heap[a]
         heap[a] = heap[b]
         heap[b] = tmp
@@ -587,13 +674,22 @@ public class PreviewWorkQueue {
 }
 
 /** Interpolates between two frame indices with an easing curve. */
-public fun easedFrame(from: Long, to: Long, t: Double, easing: (Double) -> Double): Long {
+public fun easedFrame(
+    from: Long,
+    to: Long,
+    t: Double,
+    easing: (Double) -> Double,
+): Long {
     val e = easing(t.coerceIn(0.0, 1.0))
     return from + ((to - from) * e).roundToLong()
 }
 
 /** Smallest frame distance covering [frames] around [center], capped. */
-public fun windowRadius(frames: Collection<Long>, center: Long, cap: Long): Long {
+public fun windowRadius(
+    frames: Collection<Long>,
+    center: Long,
+    cap: Long,
+): Long {
     var radius = 0L
     for (frame in frames) {
         radius = max(radius, min(cap, abs(frame - center)))

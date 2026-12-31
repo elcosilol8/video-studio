@@ -8,21 +8,24 @@ import org.junit.jupiter.api.Test
 
 public class WaiversScoreGateTest {
     private fun twoAccentDesign(waivers: List<Waiver>): VideoDesign {
-        val palette = Palette(
-            Fixtures.palette().colors + PaletteColor(
-                "accent-2",
-                RgbColor.parse("#4CC9F0"),
-                ColorRole.ACCENT,
-            ),
-        )
+        val palette =
+            Palette(
+                Fixtures.palette().colors +
+                    PaletteColor(
+                        "accent-2",
+                        RgbColor.parse("#4CC9F0"),
+                        ColorRole.ACCENT,
+                    ),
+            )
         return Fixtures.design(palette = palette, waivers = waivers)
     }
 
     @Test
     public fun `reasoned waiver covers the finding and records the reason`() {
-        val design = twoAccentDesign(
-            listOf(Waiver("D-02", WaiverScope.Video, "second accent is the data series color")),
-        )
+        val design =
+            twoAccentDesign(
+                listOf(Waiver("D-02", WaiverScope.Video, "second accent is the data series color")),
+            )
         val report = Fixtures.check(design, measurements = null)
         val result = report.resultFor(RuleId.D02)!!
         assertEquals(FindingStatus.WAIVED, result.status)
@@ -49,42 +52,49 @@ public class WaiversScoreGateTest {
 
     @Test
     public fun `stale waiver fails in ci policy`() {
-        val design = Fixtures.design(
-            waivers = listOf(Waiver("D-02", WaiverScope.Video, "was needed last month")),
-        )
+        val design =
+            Fixtures.design(
+                waivers = listOf(Waiver("D-02", WaiverScope.Video, "was needed last month")),
+            )
         val report = Fixtures.check(design, measurements = null)
         assertEquals(1, report.exitCode)
         assertEquals(1, report.waiverOutcome!!.staleWaivers.size)
         assertTrue(
-            report.resultFor(RuleId.D02)!!.findings
+            report
+                .resultFor(RuleId.D02)!!
+                .findings
                 .any { it.detail.contains("stale waiver") && it.status == FindingStatus.FAIL },
         )
     }
 
     @Test
     public fun `stale waiver only warns under warn policy`() {
-        val design = Fixtures.design(
-            waivers = listOf(Waiver("D-02", WaiverScope.Video, "was needed last month")),
-        )
-        val report = Fixtures.check(
-            design,
-            measurements = null,
-            config = CheckerConfig(staleWaiverPolicy = StaleWaiverPolicy.WARN),
-        )
+        val design =
+            Fixtures.design(
+                waivers = listOf(Waiver("D-02", WaiverScope.Video, "was needed last month")),
+            )
+        val report =
+            Fixtures.check(
+                design,
+                measurements = null,
+                config = CheckerConfig(staleWaiverPolicy = StaleWaiverPolicy.WARN),
+            )
         assertEquals(0, report.exitCode)
         assertTrue(report.warnings.any { it.detail.contains("stale waiver") })
     }
 
     @Test
     public fun `stale waiver ignored under ignore policy`() {
-        val design = Fixtures.design(
-            waivers = listOf(Waiver("D-02", WaiverScope.Video, "was needed last month")),
-        )
-        val report = Fixtures.check(
-            design,
-            measurements = null,
-            config = CheckerConfig(staleWaiverPolicy = StaleWaiverPolicy.IGNORE),
-        )
+        val design =
+            Fixtures.design(
+                waivers = listOf(Waiver("D-02", WaiverScope.Video, "was needed last month")),
+            )
+        val report =
+            Fixtures.check(
+                design,
+                measurements = null,
+                config = CheckerConfig(staleWaiverPolicy = StaleWaiverPolicy.IGNORE),
+            )
         assertEquals(0, report.exitCode)
         assertTrue(report.activeFindings.isEmpty())
         assertEquals(1, report.waiverOutcome!!.staleWaivers.size)
@@ -92,18 +102,21 @@ public class WaiversScoreGateTest {
 
     @Test
     public fun `scene scoped waiver does not cover other scenes`() {
-        val palette = Palette(
-            Fixtures.palette().colors + PaletteColor(
-                "accent-2",
-                RgbColor.parse("#4CC9F0"),
-                ColorRole.ACCENT,
-            ),
-        )
-        val design = Fixtures.design(
-            scenes = listOf(Fixtures.scene(id = "s1"), Fixtures.scene(id = "s2")),
-            palette = palette,
-            waivers = listOf(Waiver("D-02", WaiverScope.SceneScope("s1"), "only scene one needs it")),
-        )
+        val palette =
+            Palette(
+                Fixtures.palette().colors +
+                    PaletteColor(
+                        "accent-2",
+                        RgbColor.parse("#4CC9F0"),
+                        ColorRole.ACCENT,
+                    ),
+            )
+        val design =
+            Fixtures.design(
+                scenes = listOf(Fixtures.scene(id = "s1"), Fixtures.scene(id = "s2")),
+                palette = palette,
+                waivers = listOf(Waiver("D-02", WaiverScope.SceneScope("s1"), "only scene one needs it")),
+            )
         val report = Fixtures.check(design, measurements = null)
         val findings = report.resultFor(RuleId.D02)!!.findings
         assertTrue(findings.any { it.sceneId == "s1" && it.status == FindingStatus.WAIVED })
@@ -112,25 +125,29 @@ public class WaiversScoreGateTest {
 
     @Test
     public fun `element scoped waiver covers one element only`() {
-        val monoA = TextElement(
-            id = "label-a",
-            role = TextRole.LABEL,
-            text = "A",
-            fontFamily = "JetBrains Mono",
-            sizePx = 26,
-            color = Fixtures.supportInk,
-        )
+        val monoA =
+            TextElement(
+                id = "label-a",
+                role = TextRole.LABEL,
+                text = "A",
+                fontFamily = "JetBrains Mono",
+                sizePx = 26,
+                color = Fixtures.supportInk,
+            )
         val monoB = monoA.copy(id = "label-b", text = "B")
-        val design = Fixtures.design(
-            scenes = listOf(
-                Fixtures.scene(
-                    texts = listOf(monoA, monoB, Fixtures.displayText(), Fixtures.supportText()),
-                ),
-            ),
-            waivers = listOf(
-                Waiver("D-07", WaiverScope.ElementScope("s1", "label-a"), "terminal readout is the joke"),
-            ),
-        )
+        val design =
+            Fixtures.design(
+                scenes =
+                    listOf(
+                        Fixtures.scene(
+                            texts = listOf(monoA, monoB, Fixtures.displayText(), Fixtures.supportText()),
+                        ),
+                    ),
+                waivers =
+                    listOf(
+                        Waiver("D-07", WaiverScope.ElementScope("s1", "label-a"), "terminal readout is the joke"),
+                    ),
+            )
         val report = Fixtures.check(design, measurements = null)
         val findings = report.resultFor(RuleId.D07)!!.findings
         assertTrue(findings.any { it.elementId == "label-a" && it.status == FindingStatus.WAIVED })
@@ -139,9 +156,10 @@ public class WaiversScoreGateTest {
 
     @Test
     public fun `unknown rule waiver fails`() {
-        val design = Fixtures.design(
-            waivers = listOf(Waiver("D-99", WaiverScope.Video, "trust me")),
-        )
+        val design =
+            Fixtures.design(
+                waivers = listOf(Waiver("D-99", WaiverScope.Video, "trust me")),
+            )
         val report = Fixtures.check(design, measurements = null)
         assertEquals(1, report.exitCode)
         assertTrue(report.activeFindings.any { it.detail.contains("unknown rule 'D-99'") })
@@ -156,16 +174,20 @@ public class WaiversScoreGateTest {
 
     @Test
     public fun `waiver cannot waive waiver meta findings`() {
-        val design = Fixtures.design(
-            waivers = listOf(
-                Waiver("D-02", WaiverScope.Video, reason = ""),
-                Waiver("D-02", WaiverScope.Video, reason = "waiving the reasonless waiver"),
-            ),
-        )
+        val design =
+            Fixtures.design(
+                waivers =
+                    listOf(
+                        Waiver("D-02", WaiverScope.Video, reason = ""),
+                        Waiver("D-02", WaiverScope.Video, reason = "waiving the reasonless waiver"),
+                    ),
+            )
         val report = Fixtures.check(design, measurements = null)
         assertEquals(1, report.exitCode)
         assertTrue(
-            report.resultFor(RuleId.D02)!!.findings
+            report
+                .resultFor(RuleId.D02)!!
+                .findings
                 .any { it.status == FindingStatus.FAIL && !it.waivable },
         )
     }
@@ -174,13 +196,14 @@ public class WaiversScoreGateTest {
 
     @Test
     public fun `score penalties follow severity weights`() {
-        val findings = listOf(
-            Finding(RuleId.D01, FindingStatus.FAIL, Severity.P0, "x"),
-            Finding(RuleId.D03, FindingStatus.FAIL, Severity.P1, "x"),
-            Finding(RuleId.D02, FindingStatus.WARN, Severity.P2, "x"),
-            Finding(RuleId.D05, FindingStatus.WARN, Severity.P3, "x"),
-            Finding(RuleId.D07, FindingStatus.WAIVED, Severity.P2, "x", waiverReason = "ok"),
-        )
+        val findings =
+            listOf(
+                Finding(RuleId.D01, FindingStatus.FAIL, Severity.P0, "x"),
+                Finding(RuleId.D03, FindingStatus.FAIL, Severity.P1, "x"),
+                Finding(RuleId.D02, FindingStatus.WARN, Severity.P2, "x"),
+                Finding(RuleId.D05, FindingStatus.WARN, Severity.P3, "x"),
+                Finding(RuleId.D07, FindingStatus.WAIVED, Severity.P2, "x", waiverReason = "ok"),
+            )
         val score = computeScore(findings, rulesChecked = 14, rulesSkipped = 0)
         assertEquals(100 - 40 - 15 - 5 - 1, score.score)
         assertEquals(1, score.p0)
@@ -212,23 +235,25 @@ public class WaiversScoreGateTest {
     @Test
     public fun `score delta requires same scoring version`() {
         val before = computeScore(emptyList(), 14, 0)
-        val after = computeScore(
-            listOf(Finding(RuleId.D02, FindingStatus.WARN, Severity.P2, "x")),
-            14,
-            0,
-        )
+        val after =
+            computeScore(
+                listOf(Finding(RuleId.D02, FindingStatus.WARN, Severity.P2, "x")),
+                14,
+                0,
+            )
         assertEquals(-5, scoreDelta(before, after))
         assertNull(scoreDelta(before, after.copy(scoringVersion = 99)))
     }
 
     @Test
     public fun `findings by scene ranks worst scene first`() {
-        val findings = listOf(
-            Finding(RuleId.D01, FindingStatus.FAIL, Severity.P0, "x", sceneId = "s2"),
-            Finding(RuleId.D03, FindingStatus.FAIL, Severity.P1, "x", sceneId = "s2"),
-            Finding(RuleId.D02, FindingStatus.WARN, Severity.P2, "x", sceneId = "s1"),
-            Finding(RuleId.D07, FindingStatus.WAIVED, Severity.P2, "x", sceneId = "s1"),
-        )
+        val findings =
+            listOf(
+                Finding(RuleId.D01, FindingStatus.FAIL, Severity.P0, "x", sceneId = "s2"),
+                Finding(RuleId.D03, FindingStatus.FAIL, Severity.P1, "x", sceneId = "s2"),
+                Finding(RuleId.D02, FindingStatus.WARN, Severity.P2, "x", sceneId = "s1"),
+                Finding(RuleId.D07, FindingStatus.WAIVED, Severity.P2, "x", sceneId = "s1"),
+            )
         val byScene = findingsByScene(findings)
         assertEquals(listOf("s2", "s1"), byScene.keys.toList())
         assertEquals(2, byScene["s2"])
@@ -295,9 +320,10 @@ public class WaiversScoreGateTest {
 
     @Test
     public fun `duplicate scene ids are structural problems`() {
-        val design = Fixtures.design(
-            scenes = listOf(Fixtures.scene(id = "s1"), Fixtures.scene(id = "s1")),
-        )
+        val design =
+            Fixtures.design(
+                scenes = listOf(Fixtures.scene(id = "s1"), Fixtures.scene(id = "s1")),
+            )
         val report = Fixtures.check(design, measurements = null)
         assertEquals(2, report.exitCode)
         assertTrue(report.problems.any { it.contains("duplicate scene ids") })
@@ -305,21 +331,23 @@ public class WaiversScoreGateTest {
 
     @Test
     public fun `required measurements missing exits 2`() {
-        val report = Fixtures.check(
-            measurements = null,
-            config = CheckerConfig(requireMeasurements = true),
-        )
+        val report =
+            Fixtures.check(
+                measurements = null,
+                config = CheckerConfig(requireMeasurements = true),
+            )
         assertEquals(2, report.exitCode)
         assertTrue(report.problems.any { it.contains("measurements are required") })
     }
 
     @Test
     public fun `strict warnings turn advisories into exit 1`() {
-        val report = Fixtures.check(
-            twoAccentDesign(emptyList()),
-            measurements = null,
-            config = CheckerConfig(strictWarnings = true),
-        )
+        val report =
+            Fixtures.check(
+                twoAccentDesign(emptyList()),
+                measurements = null,
+                config = CheckerConfig(strictWarnings = true),
+            )
         assertEquals(1, report.exitCode)
         assertTrue(report.failures.isEmpty())
     }

@@ -7,7 +7,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class DiagTest {
-
     @Test
     fun tracerTreeAndSummary() {
         val tracer = Tracer()
@@ -39,15 +38,21 @@ class DiagTest {
 
     @Test
     fun alertFiresAfterDurationAndResolves() {
-        val engine = AlertEngine(
-            listOf(
-                AlertRule(
-                    "queue", "queued", Comparison.ABOVE, 100.0,
-                    forMillis = 1000, cooldownMillis = 5000,
-                    severity = AlertSeverity.WARN, message = "queue high",
-                )
+        val engine =
+            AlertEngine(
+                listOf(
+                    AlertRule(
+                        "queue",
+                        "queued",
+                        Comparison.ABOVE,
+                        100.0,
+                        forMillis = 1000,
+                        cooldownMillis = 5000,
+                        severity = AlertSeverity.WARN,
+                        message = "queue high",
+                    ),
+                ),
             )
-        )
         assertTrue(engine.evaluate("queued", 150.0, LogicalTime(0)).isEmpty())
         assertEquals(AlertState.PENDING, engine.stateOf("queue"))
         assertTrue(engine.evaluate("queued", 150.0, LogicalTime(500)).isEmpty())

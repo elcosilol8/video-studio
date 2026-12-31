@@ -13,17 +13,19 @@ data class SubtitleCue(
     val endMs: Long,
     val text: String,
     val speaker: String? = null,
-    val settings: String = ""
+    val settings: String = "",
 ) {
     val durationMs: Long get() = endMs - startMs
     val lines: List<String> get() = text.split('\n')
 
     /** Visible characters, markup stripped. */
     val visibleText: String
-        get() = text.replace(Regex("<[^>]+>"), "")
-            .replace(Regex("\\{[^}]+\\}"), "")
-            .replace("\n", " ")
-            .trim()
+        get() =
+            text
+                .replace(Regex("<[^>]+>"), "")
+                .replace(Regex("\\{[^}]+\\}"), "")
+                .replace("\n", " ")
+                .trim()
 
     val charCount: Int get() = visibleText.length
 
@@ -39,30 +41,31 @@ data class SubtitleCue(
         return words * 60_000.0 / durationMs
     }
 
-    fun shifted(deltaMs: Long): SubtitleCue = copy(
-        startMs = maxOf(0L, startMs + deltaMs),
-        endMs = maxOf(0L, endMs + deltaMs)
-    )
+    fun shifted(deltaMs: Long): SubtitleCue =
+        copy(
+            startMs = maxOf(0L, startMs + deltaMs),
+            endMs = maxOf(0L, endMs + deltaMs),
+        )
 
-    fun scaled(factor: Double): SubtitleCue = copy(
-        startMs = (startMs * factor).toLong(),
-        endMs = (endMs * factor).toLong()
-    )
+    fun scaled(factor: Double): SubtitleCue =
+        copy(
+            startMs = (startMs * factor).toLong(),
+            endMs = (endMs * factor).toLong(),
+        )
 }
 
 data class SubtitleTrack(
     val language: String,
     val cues: List<SubtitleCue>,
     val format: String = "vtt",
-    val title: String = ""
+    val title: String = "",
 ) {
     val durationMs: Long get() = cues.maxOfOrNull { it.endMs } ?: 0L
     val cueCount: Int get() = cues.size
 
     fun cueAt(ms: Long): SubtitleCue? = cues.firstOrNull { ms in it.startMs until it.endMs }
 
-    fun cuesInRange(range: TimeRangeMs): List<SubtitleCue> =
-        cues.filter { it.endMs > range.startMs && it.startMs < range.endMs }
+    fun cuesInRange(range: TimeRangeMs): List<SubtitleCue> = cues.filter { it.endMs > range.startMs && it.startMs < range.endMs }
 
     /** Coverage ratio: spoken/captioned time over total duration. */
     fun coverageRatio(totalDurationMs: Long): Double {
@@ -79,27 +82,37 @@ data class SubtitleTrack(
         return covered.toDouble() / totalDurationMs
     }
 
-    fun shifted(deltaMs: Long): SubtitleTrack =
-        copy(cues = cues.map { it.shifted(deltaMs) })
+    fun shifted(deltaMs: Long): SubtitleTrack = copy(cues = cues.map { it.shifted(deltaMs) })
 
     /**
      * Linear drift correction: maps [fromMs] -> [toMs] anchor points,
      * the standard fix for subtitles synced to a different frame rate.
      */
-    fun driftCorrected(anchor1FromMs: Long, anchor1ToMs: Long, anchor2FromMs: Long, anchor2ToMs: Long): SubtitleTrack {
+    fun driftCorrected(
+        anchor1FromMs: Long,
+        anchor1ToMs: Long,
+        anchor2FromMs: Long,
+        anchor2ToMs: Long,
+    ): SubtitleTrack {
         require(anchor2FromMs != anchor1FromMs) { "anchors must differ" }
         val slope = (anchor2ToMs - anchor1ToMs).toDouble() / (anchor2FromMs - anchor1FromMs)
         val intercept = anchor1ToMs - slope * anchor1FromMs
-        return copy(cues = cues.map { cue ->
-            cue.copy(
-                startMs = maxOf(0L, (slope * cue.startMs + intercept).toLong()),
-                endMs = maxOf(0L, (slope * cue.endMs + intercept).toLong())
-            )
-        })
+        return copy(
+            cues =
+                cues.map { cue ->
+                    cue.copy(
+                        startMs = maxOf(0L, (slope * cue.startMs + intercept).toLong()),
+                        endMs = maxOf(0L, (slope * cue.endMs + intercept).toLong()),
+                    )
+                },
+        )
     }
 
     /** Frame-rate conversion factor, e.g. 23.976 -> 25 fps subtitles. */
-    fun frameRateConverted(fromFps: Double, toFps: Double): SubtitleTrack {
+    fun frameRateConverted(
+        fromFps: Double,
+        toFps: Double,
+    ): SubtitleTrack {
         require(fromFps > 0 && toFps > 0) { "fps must be positive" }
         return copy(cues = cues.map { it.scaled(fromFps / toFps) })
     }
@@ -109,7 +122,7 @@ data class SubtitleTrack(
         maxLineLength: Int = 42,
         maxLines: Int = 2,
         minCueDurationMs: Long = 800,
-        maxCueDurationMs: Long = 7000
+        maxCueDurationMs: Long = 7000,
     ): ValidationReport {
         val issues = IssueCollector()
         if (cues.isEmpty()) {
@@ -124,34 +137,39 @@ data class SubtitleTrack(
             }
             if (cue.durationMs in 1 until minCueDurationMs) {
                 issues.warning(
-                    "subtitle.short", field,
-                    "cue shorter than ${minCueDurationMs}ms (${cue.durationMs}ms)"
+                    "subtitle.short",
+                    field,
+                    "cue shorter than ${minCueDurationMs}ms (${cue.durationMs}ms)",
                 )
             }
             if (cue.durationMs > maxCueDurationMs) {
                 issues.warning(
-                    "subtitle.long", field,
-                    "cue longer than ${maxCueDurationMs}ms (${cue.durationMs}ms)"
+                    "subtitle.long",
+                    field,
+                    "cue longer than ${maxCueDurationMs}ms (${cue.durationMs}ms)",
                 )
             }
             if (cue.charsPerSecond() > maxCharsPerSecond) {
                 issues.warning(
-                    "subtitle.reading-speed", field,
-                    "${"%.1f".format(cue.charsPerSecond())} chars/s exceeds $maxCharsPerSecond"
+                    "subtitle.reading-speed",
+                    field,
+                    "${"%.1f".format(cue.charsPerSecond())} chars/s exceeds $maxCharsPerSecond",
                 )
             }
             if (cue.lines.size > maxLines) {
                 issues.warning(
-                    "subtitle.lines", field,
-                    "${cue.lines.size} lines exceeds $maxLines"
+                    "subtitle.lines",
+                    field,
+                    "${cue.lines.size} lines exceeds $maxLines",
                 )
             }
             for (line in cue.lines) {
                 val visible = line.replace(Regex("<[^>]+>"), "")
                 if (visible.length > maxLineLength) {
                     issues.warning(
-                        "subtitle.line-length", field,
-                        "line of ${visible.length} chars exceeds $maxLineLength"
+                        "subtitle.line-length",
+                        field,
+                        "line of ${visible.length} chars exceeds $maxLineLength",
                     )
                 }
             }
@@ -161,8 +179,9 @@ data class SubtitleTrack(
             val next = sorted.getOrNull(position + 1)
             if (next != null && next.startMs < cue.endMs) {
                 issues.warning(
-                    "subtitle.overlap", field,
-                    "overlaps next cue by ${cue.endMs - next.startMs}ms"
+                    "subtitle.overlap",
+                    field,
+                    "overlaps next cue by ${cue.endMs - next.startMs}ms",
                 )
             }
         }
@@ -170,19 +189,24 @@ data class SubtitleTrack(
     }
 
     /** Merges cues separated by less than [gapMs] when combined text fits. */
-    fun mergeShortGaps(gapMs: Long = 120, maxChars: Int = 84): SubtitleTrack {
+    fun mergeShortGaps(
+        gapMs: Long = 120,
+        maxChars: Int = 84,
+    ): SubtitleTrack {
         val sorted = cues.sortedBy { it.startMs }
         val merged = ArrayList<SubtitleCue>()
         for (cue in sorted) {
             val last = merged.lastOrNull()
-            if (last != null && cue.startMs - last.endMs <= gapMs &&
+            if (last != null &&
+                cue.startMs - last.endMs <= gapMs &&
                 last.charCount + cue.charCount <= maxChars &&
                 last.speaker == cue.speaker
             ) {
-                merged[merged.size - 1] = last.copy(
-                    endMs = cue.endMs,
-                    text = last.text + "\n" + cue.text
-                )
+                merged[merged.size - 1] =
+                    last.copy(
+                        endMs = cue.endMs,
+                        text = last.text + "\n" + cue.text,
+                    )
             } else {
                 merged.add(cue)
             }
@@ -194,9 +218,11 @@ data class SubtitleTrack(
         val sb = StringBuilder()
         for ((position, cue) in cues.sortedBy { it.startMs }.withIndex()) {
             sb.append(position + 1).append('\n')
-            sb.append(formatSrtTime(cue.startMs))
+            sb
+                .append(formatSrtTime(cue.startMs))
                 .append(" --> ")
-                .append(formatSrtTime(cue.endMs)).append('\n')
+                .append(formatSrtTime(cue.endMs))
+                .append('\n')
             sb.append(cue.text).append("\n\n")
         }
         return sb.toString()
@@ -208,14 +234,19 @@ data class SubtitleTrack(
         if (title.isNotEmpty()) sb.append(" - ").append(title)
         sb.append("\n\n")
         for (cue in cues.sortedBy { it.startMs }) {
-            sb.append(formatVttTime(cue.startMs))
+            sb
+                .append(formatVttTime(cue.startMs))
                 .append(" --> ")
                 .append(formatVttTime(cue.endMs))
             if (cue.settings.isNotEmpty()) sb.append(' ').append(cue.settings)
             sb.append('\n')
             if (cue.speaker != null) {
-                sb.append("<v ").append(cue.speaker).append('>')
-                    .append(cue.text).append("</v>")
+                sb
+                    .append("<v ")
+                    .append(cue.speaker)
+                    .append('>')
+                    .append(cue.text)
+                    .append("</v>")
             } else {
                 sb.append(cue.text)
             }
@@ -231,8 +262,12 @@ data class SubtitleTrack(
             val seconds = (ms / 1000) % 60
             val millis = ms % 1000
             return String.format(
-                java.util.Locale.US, "%02d:%02d:%02d,%03d",
-                hours, minutes, seconds, millis
+                java.util.Locale.US,
+                "%02d:%02d:%02d,%03d",
+                hours,
+                minutes,
+                seconds,
+                millis,
             )
         }
 
@@ -257,13 +292,16 @@ data class SubtitleTrack(
 }
 
 object SubtitleParser {
+    private val TIMING_LINE =
+        Regex(
+            """^\s*(\d{1,2}:\d{2}:\d{2}[,.]\d{1,3}|\d{1,2}:\d{2}[,.]\d{1,3})\s+-->\s+""" +
+                """(\d{1,2}:\d{2}:\d{2}[,.]\d{1,3}|\d{1,2}:\d{2}[,.]\d{1,3})(.*)$""",
+        )
 
-    private val TIMING_LINE = Regex(
-        """^\s*(\d{1,2}:\d{2}:\d{2}[,.]\d{1,3}|\d{1,2}:\d{2}[,.]\d{1,3})\s+-->\s+""" +
-            """(\d{1,2}:\d{2}:\d{2}[,.]\d{1,3}|\d{1,2}:\d{2}[,.]\d{1,3})(.*)$"""
-    )
-
-    fun parseSrt(text: String, language: String = "und"): AssetResult<SubtitleTrack> {
+    fun parseSrt(
+        text: String,
+        language: String = "und",
+    ): AssetResult<SubtitleTrack> {
         val blocks = splitBlocks(text)
         val cues = ArrayList<SubtitleCue>()
         for (block in blocks) {
@@ -272,11 +310,12 @@ object SubtitleParser {
             var cursor = 0
             if (lines[0].trim().toIntOrNull() != null) cursor = 1
             if (cursor >= lines.size) continue
-            val match = TIMING_LINE.matchEntire(lines[cursor].trim())
-                ?: return AssetResult.err(
-                    AssetErrorCode.PARSE_ERROR,
-                    "invalid SRT timing line: '${lines[cursor]}'"
-                )
+            val match =
+                TIMING_LINE.matchEntire(lines[cursor].trim())
+                    ?: return AssetResult.err(
+                        AssetErrorCode.PARSE_ERROR,
+                        "invalid SRT timing line: '${lines[cursor]}'",
+                    )
             val start = SubtitleTrack.parseTimestamp(match.groupValues[1])
             val end = SubtitleTrack.parseTimestamp(match.groupValues[2])
             if (start == null || end == null) {
@@ -291,22 +330,30 @@ object SubtitleParser {
         return AssetResult.ok(SubtitleTrack(language, cues, format = "srt"))
     }
 
-    fun parseVtt(text: String, language: String = "und"): AssetResult<SubtitleTrack> {
+    fun parseVtt(
+        text: String,
+        language: String = "und",
+    ): AssetResult<SubtitleTrack> {
         val normalized = text.trimStart('\uFEFF')
         if (!normalized.startsWith("WEBVTT")) {
             return AssetResult.err(AssetErrorCode.PARSE_ERROR, "missing WEBVTT header")
         }
-        val body = normalized.substringAfter("\n\n", "")
-            .ifEmpty { normalized.substringAfter("\r\n\r\n", "") }
+        val body =
+            normalized
+                .substringAfter("\n\n", "")
+                .ifEmpty { normalized.substringAfter("\r\n\r\n", "") }
         val blocks = splitBlocks(body)
         val cues = ArrayList<SubtitleCue>()
         for (block in blocks) {
             val lines = block.lines().filter { it.isNotEmpty() }
             if (lines.isEmpty()) continue
             val first = lines[0].trim()
-            if (first.startsWith("NOTE") || first.startsWith("STYLE") ||
+            if (first.startsWith("NOTE") ||
+                first.startsWith("STYLE") ||
                 first.startsWith("REGION")
-            ) continue
+            ) {
+                continue
+            }
             var cursor = 0
             if (!TIMING_LINE.matches(first)) cursor = 1 // cue identifier line
             if (cursor >= lines.size) continue
@@ -316,17 +363,22 @@ object SubtitleParser {
             val settings = match.groupValues[3].trim()
             var cueText = lines.drop(cursor + 1).joinToString("\n").trim()
             var speaker: String? = null
-            val voiceMatch = Regex("""^<v\s+([^>]+)>(.*)</v>$""", RegexOption.DOT_MATCHES_ALL)
-                .matchEntire(cueText)
+            val voiceMatch =
+                Regex("""^<v\s+([^>]+)>(.*)</v>$""", RegexOption.DOT_MATCHES_ALL)
+                    .matchEntire(cueText)
             if (voiceMatch != null) {
                 speaker = voiceMatch.groupValues[1].trim()
                 cueText = voiceMatch.groupValues[2].trim()
             }
             cues.add(
                 SubtitleCue(
-                    cues.size + 1, start, end, cueText,
-                    speaker = speaker, settings = settings
-                )
+                    cues.size + 1,
+                    start,
+                    end,
+                    cueText,
+                    speaker = speaker,
+                    settings = settings,
+                ),
             )
         }
         if (cues.isEmpty()) {
@@ -336,7 +388,10 @@ object SubtitleParser {
     }
 
     /** Detects the format from content and parses accordingly. */
-    fun parse(text: String, language: String = "und"): AssetResult<SubtitleTrack> {
+    fun parse(
+        text: String,
+        language: String = "und",
+    ): AssetResult<SubtitleTrack> {
         val trimmed = text.trimStart('\uFEFF', ' ', '\n', '\r')
         return if (trimmed.startsWith("WEBVTT")) {
             parseVtt(text, language)
@@ -346,7 +401,9 @@ object SubtitleParser {
     }
 
     private fun splitBlocks(text: String): List<String> =
-        text.replace("\r\n", "\n").replace('\r', '\n')
+        text
+            .replace("\r\n", "\n")
+            .replace('\r', '\n')
             .split(Regex("\n\\s*\n"))
             .map { it.trim() }
             .filter { it.isNotEmpty() }

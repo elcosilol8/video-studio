@@ -5,7 +5,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class ConfigDiffTest {
-
     @Test
     fun identicalConfigsNoChanges() {
         val config = EngineConfig.default("2.0.0", cpuCores = 4, ramBytes = 8L * 1024 * 1024 * 1024)

@@ -52,29 +52,37 @@ public data class BloodmotionPin(
     }
 
     /** JSON form stored beside the workspace configuration. */
-    public fun toJson(): JsonValue.Obj = jsonObjOf(
-        "version" to JsonValue.Str(version),
-        "sha256" to JsonValue.Str(sha256.lowercase()),
-        "platform" to JsonValue.Str(platform),
-    )
+    public fun toJson(): JsonValue.Obj =
+        jsonObjOf(
+            "version" to JsonValue.Str(version),
+            "sha256" to JsonValue.Str(sha256.lowercase()),
+            "platform" to JsonValue.Str(platform),
+        )
 
     public companion object {
         /** Parses a pin from JSON; throws [IllegalArgumentException] when malformed. */
         public fun fromJson(value: JsonValue): BloodmotionPin {
-            val obj = value as? JsonValue.Obj
-                ?: throw IllegalArgumentException("pin must be a JSON object")
-            val version = obj["version"]?.asStringOrNull()
-                ?: throw IllegalArgumentException("pin.version must be a string")
-            val sha256 = obj["sha256"]?.asStringOrNull()
-                ?: throw IllegalArgumentException("pin.sha256 must be a string")
-            val platform = obj["platform"]?.asStringOrNull()
-                ?: throw IllegalArgumentException("pin.platform must be a string")
+            val obj =
+                value as? JsonValue.Obj
+                    ?: throw IllegalArgumentException("pin must be a JSON object")
+            val version =
+                obj["version"]?.asStringOrNull()
+                    ?: throw IllegalArgumentException("pin.version must be a string")
+            val sha256 =
+                obj["sha256"]?.asStringOrNull()
+                    ?: throw IllegalArgumentException("pin.sha256 must be a string")
+            val platform =
+                obj["platform"]?.asStringOrNull()
+                    ?: throw IllegalArgumentException("pin.platform must be a string")
             return BloodmotionPin(version, sha256, platform)
         }
 
         /** Builds a pin by hashing the binary bytes at install time. */
-        public fun ofBinary(version: String, platform: String, binaryBytes: ByteArray): BloodmotionPin =
-            BloodmotionPin(version, Sha256.hex(binaryBytes), platform)
+        public fun ofBinary(
+            version: String,
+            platform: String,
+            binaryBytes: ByteArray,
+        ): BloodmotionPin = BloodmotionPin(version, Sha256.hex(binaryBytes), platform)
     }
 }
 
@@ -105,8 +113,11 @@ public data class HtmlRenderRequest(
     public val workers: Int = 1,
 ) {
     init {
-        require(outputFileName.isNotBlank() && !outputFileName.contains("/") &&
-            !outputFileName.contains("\\") && !outputFileName.contains("..")
+        require(
+            outputFileName.isNotBlank() &&
+                !outputFileName.contains("/") &&
+                !outputFileName.contains("\\") &&
+                !outputFileName.contains(".."),
         ) { "outputFileName must be a plain file name: '$outputFileName'" }
         require(outputFileName.endsWith(".mp4")) { "output must be .mp4: '$outputFileName'" }
         require(crf in 0..51) { "crf out of range: $crf" }
@@ -121,10 +132,18 @@ public data class HtmlRenderRequest(
 
     public companion object {
         /** x264-style presets accepted by the backend. */
-        public val PRESETS: Set<String> = setOf(
-            "ultrafast", "superfast", "veryfast", "faster", "fast",
-            "medium", "slow", "slower", "veryslow",
-        )
+        public val PRESETS: Set<String> =
+            setOf(
+                "ultrafast",
+                "superfast",
+                "veryfast",
+                "faster",
+                "fast",
+                "medium",
+                "slow",
+                "slower",
+                "veryslow",
+            )
     }
 }
 
@@ -152,32 +171,39 @@ public data class InvocationPlan(
     public val timeoutSeconds: Long,
 ) {
     /** Shell-quoted rendering for logs (never for execution; argv is authoritative). */
-    public fun describeCommand(): String = argv.joinToString(" ") { arg ->
-        if (arg.all { it.isLetterOrDigit() || it in "-_./=:" }) arg
-        else "'" + arg.replace("'", "'\\''") + "'"
-    }
+    public fun describeCommand(): String =
+        argv.joinToString(" ") { arg ->
+            if (arg.all { it.isLetterOrDigit() || it in "-_./=:" }) {
+                arg
+            } else {
+                "'" + arg.replace("'", "'\\''") + "'"
+            }
+        }
 
     /** JSON form for job records and the MCP `render_plan` tool. */
-    public fun toJson(): JsonValue.Obj = jsonObjOf(
-        "argv" to JsonValue.Arr(argv.map { JsonValue.Str(it) }),
-        "environment" to JsonValue.Obj(
-            LinkedHashMap(environment.mapValues { JsonValue.Str(it.value) }),
-        ),
-        "inputHtmlPath" to JsonValue.Str(inputHtmlPath),
-        "outputPath" to JsonValue.Str(outputPath),
-        "files" to JsonValue.Arr(
-            files.map { file ->
-                jsonObjOf(
-                    "relativePath" to JsonValue.Str(file.relativePath),
-                    "contentSha256" to JsonValue.Str(file.contentSha256),
-                    "byteSize" to JsonValue.Num.of(file.byteSize),
-                )
-            },
-        ),
-        "cacheKey" to JsonValue.Str(cacheKey),
-        "expectedFrames" to JsonValue.Num.of(expectedFrames),
-        "timeoutSeconds" to JsonValue.Num.of(timeoutSeconds),
-    )
+    public fun toJson(): JsonValue.Obj =
+        jsonObjOf(
+            "argv" to JsonValue.Arr(argv.map { JsonValue.Str(it) }),
+            "environment" to
+                JsonValue.Obj(
+                    LinkedHashMap(environment.mapValues { JsonValue.Str(it.value) }),
+                ),
+            "inputHtmlPath" to JsonValue.Str(inputHtmlPath),
+            "outputPath" to JsonValue.Str(outputPath),
+            "files" to
+                JsonValue.Arr(
+                    files.map { file ->
+                        jsonObjOf(
+                            "relativePath" to JsonValue.Str(file.relativePath),
+                            "contentSha256" to JsonValue.Str(file.contentSha256),
+                            "byteSize" to JsonValue.Num.of(file.byteSize),
+                        )
+                    },
+                ),
+            "cacheKey" to JsonValue.Str(cacheKey),
+            "expectedFrames" to JsonValue.Num.of(expectedFrames),
+            "timeoutSeconds" to JsonValue.Num.of(timeoutSeconds),
+        )
 }
 
 /** Builds invocation plans and cache keys for the HTML backend. */
@@ -193,20 +219,32 @@ public object BloodmotionPlanner {
      * generator version, binary pin, encode parameters. Identical keys must
      * produce identical videos; that is the backend's core promise.
      */
-    public fun cacheKey(request: HtmlRenderRequest, pin: BloodmotionPin): String {
+    public fun cacheKey(
+        request: HtmlRenderRequest,
+        pin: BloodmotionPin,
+    ): String {
         val scene = request.scene
-        val material = buildString {
-            append("htmlbackend-cache-v1|")
-            append("generator=").append(HtmlGenerator.GENERATOR_VERSION).append('|')
-            append("scene=").append(HtmlGenerator.sceneHash(scene)).append('|')
-            append("binary=").append(pin.version).append(':').append(pin.sha256.lowercase()).append('|')
-            append("size=").append(scene.width).append('x').append(scene.height).append('|')
-            append("fps=").append(HtmlGenerator.num(scene.fps)).append('|')
-            append("duration=").append(HtmlGenerator.num(scene.durationSeconds)).append('|')
-            append("crf=").append(request.crf).append('|')
-            append("preset=").append(request.preset).append('|')
-            append("audio=").append(request.audioFileName ?: "-")
-        }
+        val material =
+            buildString {
+                append("htmlbackend-cache-v1|")
+                append("generator=").append(HtmlGenerator.GENERATOR_VERSION).append('|')
+                append("scene=").append(HtmlGenerator.sceneHash(scene)).append('|')
+                append("binary=")
+                    .append(pin.version)
+                    .append(':')
+                    .append(pin.sha256.lowercase())
+                    .append('|')
+                append("size=")
+                    .append(scene.width)
+                    .append('x')
+                    .append(scene.height)
+                    .append('|')
+                append("fps=").append(HtmlGenerator.num(scene.fps)).append('|')
+                append("duration=").append(HtmlGenerator.num(scene.durationSeconds)).append('|')
+                append("crf=").append(request.crf).append('|')
+                append("preset=").append(request.preset).append('|')
+                append("audio=").append(request.audioFileName ?: "-")
+            }
         return Sha256.hex(material)
     }
 
@@ -220,48 +258,51 @@ public object BloodmotionPlanner {
         val generated = HtmlGenerator.generate(request.scene)
         val inputHtmlPath = "$INPUT_DIR/composition.html"
         val outputPath = "$OUTPUT_DIR/${request.outputFileName}"
-        val argv = buildList {
-            add(binaryPath)
-            add("render")
-            add("--input")
-            add(inputHtmlPath)
-            add("--output")
-            add(outputPath)
-            add("--width")
-            add(request.scene.width.toString())
-            add("--height")
-            add(request.scene.height.toString())
-            add("--fps")
-            add(HtmlGenerator.num(request.scene.fps))
-            add("--duration")
-            add(HtmlGenerator.num(request.scene.durationSeconds))
-            add("--crf")
-            add(request.crf.toString())
-            add("--preset")
-            add(request.preset)
-            add("--workers")
-            add(request.workers.toString())
-            if (request.audioFileName != null) {
-                add("--audio")
-                add("$INPUT_DIR/${request.audioFileName}")
+        val argv =
+            buildList {
+                add(binaryPath)
+                add("render")
+                add("--input")
+                add(inputHtmlPath)
+                add("--output")
+                add(outputPath)
+                add("--width")
+                add(request.scene.width.toString())
+                add("--height")
+                add(request.scene.height.toString())
+                add("--fps")
+                add(HtmlGenerator.num(request.scene.fps))
+                add("--duration")
+                add(HtmlGenerator.num(request.scene.durationSeconds))
+                add("--crf")
+                add(request.crf.toString())
+                add("--preset")
+                add(request.preset)
+                add("--workers")
+                add(request.workers.toString())
+                if (request.audioFileName != null) {
+                    add("--audio")
+                    add("$INPUT_DIR/${request.audioFileName}")
+                }
+                add("--json-summary")
             }
-            add("--json-summary")
-        }
-        val environment = linkedMapOf(
-            "BLOODMOTION_TELEMETRY" to "off",
-            "BLOODMOTION_DETERMINISTIC" to "1",
-            "TZ" to "UTC",
-            "LANG" to "C.UTF-8",
-        )
+        val environment =
+            linkedMapOf(
+                "BLOODMOTION_TELEMETRY" to "off",
+                "BLOODMOTION_DETERMINISTIC" to "1",
+                "TZ" to "UTC",
+                "LANG" to "C.UTF-8",
+            )
         val timeout = estimateTimeoutSeconds(request)
         return InvocationPlan(
             argv = argv,
             environment = environment,
             inputHtmlPath = inputHtmlPath,
             outputPath = outputPath,
-            files = listOf(
-                PlannedFile(inputHtmlPath, generated.sha256, generated.byteSize),
-            ),
+            files =
+                listOf(
+                    PlannedFile(inputHtmlPath, generated.sha256, generated.byteSize),
+                ),
             cacheKey = cacheKey(request, pin),
             expectedFrames = request.scene.totalFrames,
             timeoutSeconds = timeout,
@@ -274,8 +315,9 @@ public object BloodmotionPlanner {
      * not a scheduling promise.
      */
     public fun estimateTimeoutSeconds(request: HtmlRenderRequest): Long {
-        val megapixelFrames = request.scene.totalFrames.toDouble() *
-            request.scene.width * request.scene.height / 1_000_000.0
+        val megapixelFrames =
+            request.scene.totalFrames.toDouble() *
+                request.scene.width * request.scene.height / 1_000_000.0
         val seconds = 20.0 + megapixelFrames * 0.5 / request.workers
         return seconds.toLong().coerceIn(30, 3600)
     }
@@ -295,27 +337,34 @@ public data class BloodmotionSummary(
     public val error: String?,
 ) {
     /** JSON form for job records. */
-    public fun toJson(): JsonValue.Obj = jsonObjOf(
-        "ok" to JsonValue.Bool(ok),
-        "framesRendered" to JsonValue.Num.of(framesRendered),
-        "width" to JsonValue.Num.of(width),
-        "height" to JsonValue.Num.of(height),
-        "fps" to JsonValue.Num(fps),
-        "durationSeconds" to JsonValue.Num(durationSeconds),
-        "outputBytes" to JsonValue.Num.of(outputBytes),
-        "cacheHit" to JsonValue.Bool(cacheHit),
-        "warnings" to JsonValue.Arr(warnings.map { JsonValue.Str(it) }),
-        "error" to com.rotalex.videostudio.core.engine.mcp.jsonStrOrNull(error),
-    )
+    public fun toJson(): JsonValue.Obj =
+        jsonObjOf(
+            "ok" to JsonValue.Bool(ok),
+            "framesRendered" to JsonValue.Num.of(framesRendered),
+            "width" to JsonValue.Num.of(width),
+            "height" to JsonValue.Num.of(height),
+            "fps" to JsonValue.Num(fps),
+            "durationSeconds" to JsonValue.Num(durationSeconds),
+            "outputBytes" to JsonValue.Num.of(outputBytes),
+            "cacheHit" to JsonValue.Bool(cacheHit),
+            "warnings" to JsonValue.Arr(warnings.map { JsonValue.Str(it) }),
+            "error" to
+                com.rotalex.videostudio.core.engine.mcp
+                    .jsonStrOrNull(error),
+        )
 }
 
 /** Outcome of parsing CLI output. */
 public sealed interface SummaryParseResult {
     /** Summary found and structurally valid. */
-    public data class Parsed(public val summary: BloodmotionSummary) : SummaryParseResult
+    public data class Parsed(
+        public val summary: BloodmotionSummary,
+    ) : SummaryParseResult
 
     /** No usable summary; [reason] explains what was missing. */
-    public data class Failed(public val reason: String) : SummaryParseResult
+    public data class Failed(
+        public val reason: String,
+    ) : SummaryParseResult
 }
 
 /**
@@ -326,18 +375,22 @@ public sealed interface SummaryParseResult {
 public object BloodmotionOutputParser {
     /** Parses [stdout] into a summary. */
     public fun parse(stdout: String): SummaryParseResult {
-        val candidate = stdout.lineSequence()
-            .map { it.trim() }
-            .filter { it.startsWith("{") && it.endsWith("}") }
-            .lastOrNull()
-            ?: return SummaryParseResult.Failed("no JSON summary line in CLI output")
-        val parsed = try {
-            parseJson(candidate)
-        } catch (e: Exception) {
-            return SummaryParseResult.Failed("summary line is not valid JSON: ${e.message}")
-        }
-        val obj = parsed as? JsonValue.Obj
-            ?: return SummaryParseResult.Failed("summary is not a JSON object")
+        val candidate =
+            stdout
+                .lineSequence()
+                .map { it.trim() }
+                .filter { it.startsWith("{") && it.endsWith("}") }
+                .lastOrNull()
+                ?: return SummaryParseResult.Failed("no JSON summary line in CLI output")
+        val parsed =
+            try {
+                parseJson(candidate)
+            } catch (e: Exception) {
+                return SummaryParseResult.Failed("summary line is not valid JSON: ${e.message}")
+            }
+        val obj =
+            parsed as? JsonValue.Obj
+                ?: return SummaryParseResult.Failed("summary is not a JSON object")
         return try {
             SummaryParseResult.Parsed(readSummary(obj))
         } catch (e: IllegalArgumentException) {
@@ -346,21 +399,26 @@ public object BloodmotionOutputParser {
     }
 
     private fun readSummary(obj: JsonValue.Obj): BloodmotionSummary {
-        fun required(name: String): JsonValue =
-            obj[name] ?: throw IllegalArgumentException("summary missing '$name'")
+        fun required(name: String): JsonValue = obj[name] ?: throw IllegalArgumentException("summary missing '$name'")
+
         fun longField(name: String): Long =
             (required(name) as? JsonValue.Num)?.asLongOrNull()
                 ?: throw IllegalArgumentException("summary '$name' must be an integer")
+
         fun intField(name: String): Int =
             (required(name) as? JsonValue.Num)?.asIntOrNull()
                 ?: throw IllegalArgumentException("summary '$name' must be an integer")
+
         fun doubleField(name: String): Double =
             (required(name) as? JsonValue.Num)?.value
                 ?: throw IllegalArgumentException("summary '$name' must be a number")
-        val ok = required("ok").asBooleanOrNull()
-            ?: throw IllegalArgumentException("summary 'ok' must be a boolean")
-        val warnings = (obj["warnings"] as? JsonValue.Arr)?.items
-            ?.mapNotNull { it.asStringOrNull() } ?: emptyList()
+        val ok =
+            required("ok").asBooleanOrNull()
+                ?: throw IllegalArgumentException("summary 'ok' must be a boolean")
+        val warnings =
+            (obj["warnings"] as? JsonValue.Arr)
+                ?.items
+                ?.mapNotNull { it.asStringOrNull() } ?: emptyList()
         return BloodmotionSummary(
             ok = ok,
             framesRendered = longField("framesRendered"),
@@ -377,7 +435,8 @@ public object BloodmotionOutputParser {
 
     /** Extracts the last `error:`-style line for failure reports. */
     public fun lastErrorLine(output: String): String? =
-        output.lineSequence()
+        output
+            .lineSequence()
             .map { it.trim() }
             .lastOrNull { it.startsWith("error", ignoreCase = true) }
 }
@@ -401,82 +460,85 @@ public object BloodmotionChecker {
         plan: InvocationPlan,
         summary: BloodmotionSummary?,
         exitCode: Int,
-    ): List<BackendCheck> = buildList {
-        add(
-            BackendCheck(
-                "exit-code",
-                exitCode == 0,
-                "exit code $exitCode",
-            ),
-        )
-        if (summary == null) {
-            add(BackendCheck("summary-present", false, "no parseable JSON summary"))
-            return@buildList
+    ): List<BackendCheck> =
+        buildList {
+            add(
+                BackendCheck(
+                    "exit-code",
+                    exitCode == 0,
+                    "exit code $exitCode",
+                ),
+            )
+            if (summary == null) {
+                add(BackendCheck("summary-present", false, "no parseable JSON summary"))
+                return@buildList
+            }
+            add(BackendCheck("summary-present", true, "summary parsed"))
+            add(
+                BackendCheck(
+                    "summary-ok",
+                    summary.ok,
+                    summary.error ?: "ok=${summary.ok}",
+                ),
+            )
+            add(
+                BackendCheck(
+                    "frames",
+                    summary.framesRendered == plan.expectedFrames,
+                    "rendered ${summary.framesRendered}, expected ${plan.expectedFrames}",
+                ),
+            )
+            add(
+                BackendCheck(
+                    "size",
+                    summary.width == request.scene.width && summary.height == request.scene.height,
+                    "rendered ${summary.width}x${summary.height}, " +
+                        "expected ${request.scene.width}x${request.scene.height}",
+                ),
+            )
+            add(
+                BackendCheck(
+                    "fps",
+                    Math.abs(summary.fps - request.scene.fps) < 0.001,
+                    "rendered fps ${summary.fps}, expected ${request.scene.fps}",
+                ),
+            )
+            add(
+                BackendCheck(
+                    "duration",
+                    Math.abs(summary.durationSeconds - request.scene.durationSeconds) <=
+                        1.0 / request.scene.fps + 0.001,
+                    "rendered ${summary.durationSeconds}s, expected ${request.scene.durationSeconds}s",
+                ),
+            )
+            add(
+                BackendCheck(
+                    "output-nonempty",
+                    summary.outputBytes > 0,
+                    "output ${summary.outputBytes} bytes",
+                ),
+            )
         }
-        add(BackendCheck("summary-present", true, "summary parsed"))
-        add(
-            BackendCheck(
-                "summary-ok",
-                summary.ok,
-                summary.error ?: "ok=${summary.ok}",
-            ),
-        )
-        add(
-            BackendCheck(
-                "frames",
-                summary.framesRendered == plan.expectedFrames,
-                "rendered ${summary.framesRendered}, expected ${plan.expectedFrames}",
-            ),
-        )
-        add(
-            BackendCheck(
-                "size",
-                summary.width == request.scene.width && summary.height == request.scene.height,
-                "rendered ${summary.width}x${summary.height}, " +
-                    "expected ${request.scene.width}x${request.scene.height}",
-            ),
-        )
-        add(
-            BackendCheck(
-                "fps",
-                Math.abs(summary.fps - request.scene.fps) < 0.001,
-                "rendered fps ${summary.fps}, expected ${request.scene.fps}",
-            ),
-        )
-        add(
-            BackendCheck(
-                "duration",
-                Math.abs(summary.durationSeconds - request.scene.durationSeconds) <=
-                    1.0 / request.scene.fps + 0.001,
-                "rendered ${summary.durationSeconds}s, expected ${request.scene.durationSeconds}s",
-            ),
-        )
-        add(
-            BackendCheck(
-                "output-nonempty",
-                summary.outputBytes > 0,
-                "output ${summary.outputBytes} bytes",
-            ),
-        )
-    }
 
     /** True when every check passed. */
     public fun allPassed(checks: List<BackendCheck>): Boolean = checks.all { it.passed }
 
     /** Compact JSON report of a check run. */
-    public fun reportJson(checks: List<BackendCheck>): String = JsonWriter.write(
-        jsonObjOf(
-            "passed" to JsonValue.Bool(allPassed(checks)),
-            "checks" to JsonValue.Arr(
-                checks.map { check ->
-                    jsonObjOf(
-                        "name" to JsonValue.Str(check.name),
-                        "passed" to JsonValue.Bool(check.passed),
-                        "detail" to JsonValue.Str(check.detail),
-                    )
-                },
+    public fun reportJson(checks: List<BackendCheck>): String =
+        JsonWriter.write(
+            jsonObjOf(
+                "passed" to JsonValue.Bool(allPassed(checks)),
+                "checks" to
+                    JsonValue.Arr(
+                        checks.map { check ->
+                            jsonObjOf(
+                                "name" to JsonValue.Str(check.name),
+                                "passed" to JsonValue.Bool(check.passed),
+                                "detail" to JsonValue.Str(check.detail),
+                            )
+                        },
+                    ),
             ),
-        ),
-        pretty = true,
-    )
+            pretty = true,
+        )
 }

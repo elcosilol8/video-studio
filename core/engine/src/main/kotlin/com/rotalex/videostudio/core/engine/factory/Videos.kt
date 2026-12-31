@@ -1,33 +1,58 @@
 package com.rotalex.videostudio.core.engine.factory
 
 enum class VideoStatus {
-    DRAFT, RENDERING, READY, IN_REVIEW, APPROVED, SCHEDULED, PUBLISHED,
-    FAILED, ARCHIVED, TRASHED;
+    DRAFT,
+    RENDERING,
+    READY,
+    IN_REVIEW,
+    APPROVED,
+    SCHEDULED,
+    PUBLISHED,
+    FAILED,
+    ARCHIVED,
+    TRASHED,
+    ;
 
     fun isPublishable(): Boolean = this == APPROVED || this == READY
+
     fun isTerminal(): Boolean = this == TRASHED
 
     companion object {
-        private val transitions: Map<VideoStatus, Set<VideoStatus>> = mapOf(
-            DRAFT to setOf(RENDERING, ARCHIVED, TRASHED),
-            RENDERING to setOf(READY, FAILED, DRAFT),
-            READY to setOf(IN_REVIEW, APPROVED, SCHEDULED, RENDERING, ARCHIVED, TRASHED),
-            IN_REVIEW to setOf(APPROVED, DRAFT, READY),
-            APPROVED to setOf(SCHEDULED, PUBLISHED, READY, ARCHIVED),
-            SCHEDULED to setOf(PUBLISHED, APPROVED, ARCHIVED),
-            PUBLISHED to setOf(ARCHIVED, READY),
-            FAILED to setOf(DRAFT, RENDERING, TRASHED),
-            ARCHIVED to setOf(DRAFT, READY, TRASHED),
-            TRASHED to setOf(DRAFT, ARCHIVED),
-        )
-        fun canTransition(from: VideoStatus, to: VideoStatus): Boolean =
-            from == to || transitions[from]?.contains(to) == true
+        private val transitions: Map<VideoStatus, Set<VideoStatus>> =
+            mapOf(
+                DRAFT to setOf(RENDERING, ARCHIVED, TRASHED),
+                RENDERING to setOf(READY, FAILED, DRAFT),
+                READY to setOf(IN_REVIEW, APPROVED, SCHEDULED, RENDERING, ARCHIVED, TRASHED),
+                IN_REVIEW to setOf(APPROVED, DRAFT, READY),
+                APPROVED to setOf(SCHEDULED, PUBLISHED, READY, ARCHIVED),
+                SCHEDULED to setOf(PUBLISHED, APPROVED, ARCHIVED),
+                PUBLISHED to setOf(ARCHIVED, READY),
+                FAILED to setOf(DRAFT, RENDERING, TRASHED),
+                ARCHIVED to setOf(DRAFT, READY, TRASHED),
+                TRASHED to setOf(DRAFT, ARCHIVED),
+            )
+
+        fun canTransition(
+            from: VideoStatus,
+            to: VideoStatus,
+        ): Boolean = from == to || transitions[from]?.contains(to) == true
     }
 }
 
 enum class VideoKind {
-    REEL, SHORT, STORY, LONG_FORM, AD, TUTORIAL, EXPLAINER, MEME,
-    PODCAST_CLIP, PRODUCT, TESTIMONIAL, ANNOUNCEMENT, OTHER,
+    REEL,
+    SHORT,
+    STORY,
+    LONG_FORM,
+    AD,
+    TUTORIAL,
+    EXPLAINER,
+    MEME,
+    PODCAST_CLIP,
+    PRODUCT,
+    TESTIMONIAL,
+    ANNOUNCEMENT,
+    OTHER,
 }
 
 data class VideoSpec(
@@ -47,13 +72,17 @@ data class VideoSpec(
         require(durationMs in 500..3_600_000) { "duration out of range" }
         require(language.matches(Regex("^[a-z]{2}(-[A-Z]{2})?$"))) { "invalid language" }
     }
+
     fun frameCount(): Long = durationMs * fps / 1000
+
     fun durationSec(): Double = durationMs / 1000.0
+
     fun megapixels(): Double = widthPx.toDouble() * heightPx / 1_000_000.0
+
     /** Rough uncompressed frame size, for render memory budgeting. */
     fun rawFrameBytes(): Long = widthPx.toLong() * heightPx * 4
-    fun describe(): String =
-        "${widthPx}x$heightPx @${fps}fps · ${TextRules.humanDuration(durationMs / 1000)} · ${aspectRatio.label}"
+
+    fun describe(): String = "${widthPx}x$heightPx @${fps}fps · ${TextRules.humanDuration(durationMs / 1000)} · ${aspectRatio.label}"
 }
 
 data class CatalogVideo(
@@ -98,7 +127,11 @@ data class CatalogVideo(
             "counts must not be negative"
         }
     }
-    fun transitionTo(target: VideoStatus, nowEpochSec: Long): CatalogVideo {
+
+    fun transitionTo(
+        target: VideoStatus,
+        nowEpochSec: Long,
+    ): CatalogVideo {
         if (!VideoStatus.canTransition(status, target)) {
             throw FactoryException(
                 FactoryErrorCode.STATE_TRANSITION,
@@ -106,7 +139,8 @@ data class CatalogVideo(
             )
         }
         return copy(
-            status = target, updatedAtEpochSec = nowEpochSec,
+            status = target,
+            updatedAtEpochSec = nowEpochSec,
             publishedAtEpochSec =
                 if (target == VideoStatus.PUBLISHED) nowEpochSec else publishedAtEpochSec,
             trashedAtEpochSec = if (target == VideoStatus.TRASHED) nowEpochSec else null,
@@ -115,26 +149,45 @@ data class CatalogVideo(
             revision = revision.next(),
         )
     }
-    fun schedule(atEpochSec: Long, nowEpochSec: Long): CatalogVideo {
+
+    fun schedule(
+        atEpochSec: Long,
+        nowEpochSec: Long,
+    ): CatalogVideo {
         require(atEpochSec > nowEpochSec) { "schedule time must be in the future" }
         return transitionTo(VideoStatus.SCHEDULED, nowEpochSec)
             .copy(scheduledAtEpochSec = atEpochSec)
     }
-    fun retitle(newTitle: String, nowEpochSec: Long): CatalogVideo {
+
+    fun retitle(
+        newTitle: String,
+        nowEpochSec: Long,
+    ): CatalogVideo {
         require(newTitle.isNotBlank() && newTitle.length <= 200) { "invalid title" }
         return copy(
-            title = newTitle.trim(), slug = TextRules.slugify(newTitle),
-            updatedAtEpochSec = nowEpochSec, revision = revision.next(),
+            title = newTitle.trim(),
+            slug = TextRules.slugify(newTitle),
+            updatedAtEpochSec = nowEpochSec,
+            revision = revision.next(),
         )
     }
-    fun withCaption(caption: String, hashtags: List<String>, nowEpochSec: Long): CatalogVideo =
+
+    fun withCaption(
+        caption: String,
+        hashtags: List<String>,
+        nowEpochSec: Long,
+    ): CatalogVideo =
         copy(
-            caption = caption, hashtags = hashtags,
-            updatedAtEpochSec = nowEpochSec, revision = revision.next(),
+            caption = caption,
+            hashtags = hashtags,
+            updatedAtEpochSec = nowEpochSec,
+            revision = revision.next(),
         )
+
     fun fullCaption(): String =
         (caption.trim() + if (hashtags.isEmpty()) "" else "\n" + hashtags.joinToString(" "))
             .trim()
+
     fun captionProblems(): List<String> {
         val problems = mutableListOf<String>()
         if (caption.isBlank()) problems += "caption is empty"
@@ -143,11 +196,15 @@ data class CatalogVideo(
         if (hashtags.distinct().size != hashtags.size) problems += "duplicate hashtags"
         return problems
     }
-    fun isStaleDraft(nowEpochSec: Long, thresholdDays: Long = 30): Boolean =
+
+    fun isStaleDraft(
+        nowEpochSec: Long,
+        thresholdDays: Long = 30,
+    ): Boolean =
         status == VideoStatus.DRAFT &&
             nowEpochSec - updatedAtEpochSec > thresholdDays * 86_400L
-    fun summaryLine(): String =
-        "$title · $status · ${spec.describe()} · v$versionCount"
+
+    fun summaryLine(): String = "$title · $status · ${spec.describe()} · v$versionCount"
 }
 
 /** Rendition presets for target platforms; data, not code paths. */
@@ -164,10 +221,14 @@ data class RenditionPreset(
     val safeZoneTopPercent: Int,
     val safeZoneBottomPercent: Int,
 ) {
-    fun estimatedBytes(durationSec: Double): Long =
-        ((videoBitrateKbps + audioBitrateKbps) * 1000.0 / 8 * durationSec).toLong()
-    fun spec(durationMs: Long): VideoSpec = VideoSpec(
-        aspectRatio = aspectRatio, widthPx = widthPx, heightPx = heightPx,
-        fps = fps, durationMs = durationMs,
-    )
+    fun estimatedBytes(durationSec: Double): Long = ((videoBitrateKbps + audioBitrateKbps) * 1000.0 / 8 * durationSec).toLong()
+
+    fun spec(durationMs: Long): VideoSpec =
+        VideoSpec(
+            aspectRatio = aspectRatio,
+            widthPx = widthPx,
+            heightPx = heightPx,
+            fps = fps,
+            durationMs = durationMs,
+        )
 }

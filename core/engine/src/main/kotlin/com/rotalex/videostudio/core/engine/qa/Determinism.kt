@@ -15,7 +15,9 @@ package com.rotalex.videostudio.core.engine.qa
  */
 
 /** SplitMix64: tiny, fast, fully specified; ideal for seeding other RNGs. */
-public class SplitMix64(seed: Long) {
+public class SplitMix64(
+    seed: Long,
+) {
     private var state: Long = seed
 
     public fun nextLong(): Long {
@@ -49,7 +51,10 @@ public class SplitMix64(seed: Long) {
         private const val MIX_B: Long = -7723592293110705685L // 0x94D049BB133111EB
 
         /** One-shot hash of a seed + stream index (per-preset/per-frame streams). */
-        public fun streamSeed(masterSeed: Long, streamIndex: Long): Long {
+        public fun streamSeed(
+            masterSeed: Long,
+            streamIndex: Long,
+        ): Long {
             val rng = SplitMix64(masterSeed xor (streamIndex * GOLDEN_GAMMA))
             return rng.nextLong()
         }
@@ -60,7 +65,9 @@ public class SplitMix64(seed: Long) {
  * xoshiro256** seeded from SplitMix64. Period 2^256-1, passes BigCrush;
  * used where a scene needs many random draws per frame.
  */
-public class Xoshiro256StarStar(seed: Long) {
+public class Xoshiro256StarStar(
+    seed: Long,
+) {
     private val s = LongArray(4)
 
     init {
@@ -101,7 +108,9 @@ public class Xoshiro256StarStar(seed: Long) {
         val out = input.toMutableList()
         for (i in out.size - 1 downTo 1) {
             val j = nextInt(i + 1)
-            val tmp = out[i]; out[i] = out[j]; out[j] = tmp
+            val tmp = out[i]
+            out[i] = out[j]
+            out[j] = tmp
         }
         return out
     }
@@ -123,7 +132,10 @@ public class Xoshiro256StarStar(seed: Long) {
         return weights.size - 1
     }
 
-    private fun rotl(x: Long, k: Int): Long = (x shl k) or (x ushr (64 - k))
+    private fun rotl(
+        x: Long,
+        k: Int,
+    ): Long = (x shl k) or (x ushr (64 - k))
 }
 
 /** Content hashing: fast non-crypto for caches, SHA-256 for identity. */
@@ -188,7 +200,10 @@ public object ContentHash {
     }
 
     public fun sha256Hex(bytes: ByteArray): String {
-        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+        val digest =
+            java.security.MessageDigest
+                .getInstance("SHA-256")
+                .digest(bytes)
         return digest.joinToString("") { "%02x".format(it) }
     }
 
@@ -207,37 +222,42 @@ public object ContentHash {
  * unambiguous. This is the input to golden/cache identity hashes.
  */
 public object Canonical {
-    public fun of(value: Any?): String = when (value) {
-        null -> "null"
-        is Boolean -> if (value) "true" else "false"
-        is Int -> "i$value"
-        is Long -> "l$value"
-        is Double -> "d" + value.toRawBits().toString(16)
-        is Float -> "f" + value.toRawBits().toString(16)
-        is String -> "s${value.length}:${value}"
-        is Enum<*> -> "e${value::class.simpleName}.${value.name}"
-        is List<*> -> value.joinToString(",", "list[", "]") { of(it) }
-        is Set<*> -> value.map { of(it) }.sorted().joinToString(",", "set[", "]")
-        is Map<*, *> -> value.entries
-            .map { of(it.key) to of(it.value) }
-            .sortedBy { it.first }
-            .joinToString(",", "map{", "}") { "${it.first}=${it.second}" }
-        is IntArray -> value.joinToString(",", "ints[", "]")
-        is LongArray -> value.joinToString(",", "longs[", "]")
-        is DoubleArray -> value.joinToString(",", "doubles[", "]") { it.toRawBits().toString(16) }
-        is ByteArray -> "bytes[" + value.joinToString("") { "%02x".format(it) } + "]"
-        else -> "obj${value::class.qualifiedName}:${value}"
-    }
+    public fun of(value: Any?): String =
+        when (value) {
+            null -> "null"
+            is Boolean -> if (value) "true" else "false"
+            is Int -> "i$value"
+            is Long -> "l$value"
+            is Double -> "d" + value.toRawBits().toString(16)
+            is Float -> "f" + value.toRawBits().toString(16)
+            is String -> "s${value.length}:$value"
+            is Enum<*> -> "e${value::class.simpleName}.${value.name}"
+            is List<*> -> value.joinToString(",", "list[", "]") { of(it) }
+            is Set<*> -> value.map { of(it) }.sorted().joinToString(",", "set[", "]")
+            is Map<*, *> ->
+                value.entries
+                    .map { of(it.key) to of(it.value) }
+                    .sortedBy { it.first }
+                    .joinToString(",", "map{", "}") { "${it.first}=${it.second}" }
+            is IntArray -> value.joinToString(",", "ints[", "]")
+            is LongArray -> value.joinToString(",", "longs[", "]")
+            is DoubleArray -> value.joinToString(",", "doubles[", "]") { it.toRawBits().toString(16) }
+            is ByteArray -> "bytes[" + value.joinToString("") { "%02x".format(it) } + "]"
+            else -> "obj${value::class.qualifiedName}:$value"
+        }
 
     public fun hashOf(value: Any?): Long = ContentHash.fnv1a64(of(value))
+
     public fun shaOf(value: Any?): String = ContentHash.sha256Hex(of(value))
 
     /**
      * Quantised double canonicalisation for values that pass through float
      * pipelines: rounds to [decimals] so 0.30000000000000004 == 0.3.
      */
-    public fun ofQuantised(value: Double, decimals: Int): String =
-        "q" + QaMath.formatFixed(value, decimals)
+    public fun ofQuantised(
+        value: Double,
+        decimals: Int,
+    ): String = "q" + QaMath.formatFixed(value, decimals)
 }
 
 /** Outcome of running the same computation several times. */
@@ -256,23 +276,34 @@ public object DeterminismChecks {
      * divergence is a FAIL: wall-clock reads, unseeded RNG, hash-map order
      * and thread races all surface here.
      */
-    public fun <T> repeatRun(runs: Int = 5, block: (runIndex: Int) -> T): RepeatRunResult {
+    public fun <T> repeatRun(
+        runs: Int = 5,
+        block: (runIndex: Int) -> T,
+    ): RepeatRunResult {
         require(runs >= 2) { "need at least 2 runs to compare" }
         val hashes = (0 until runs).map { Canonical.hashOf(block(it)) }
         val distinct = hashes.toSet().size
         return RepeatRunResult(
-            runs, distinct, hashes,
+            runs,
+            distinct,
+            hashes,
             if (distinct == 1) QaVerdict.PASS else QaVerdict.FAIL,
         )
     }
 
-    public fun <T> repeatRunCheck(id: String, title: String, runs: Int = 5, block: (Int) -> T): CheckResult {
+    public fun <T> repeatRunCheck(
+        id: String,
+        title: String,
+        runs: Int = 5,
+        block: (Int) -> T,
+    ): CheckResult {
         val result = repeatRun(runs, block)
         return if (result.deterministic) {
             CheckResult.pass(id, title, listOf(Measurement("distinctHashes", 1.0)))
         } else {
             CheckResult.fail(
-                id, title,
+                id,
+                title,
                 "non-deterministic: ${result.distinctHashes} distinct hashes over ${result.runs} runs",
                 Severity.CRITICAL,
                 listOf(Measurement("distinctHashes", result.distinctHashes.toDouble(), "", "== 1", false)),
@@ -303,12 +334,14 @@ public object DeterminismChecks {
         if (Canonical.hashOf(evaluate(first)) != inOrder[first]) mismatches += first
         return if (mismatches.isEmpty()) {
             CheckResult.pass(
-                "seek-purity", "seek(t) purity",
+                "seek-purity",
+                "seek(t) purity",
                 listOf(Measurement("timesChecked", timesMs.size.toDouble())),
             )
         } else {
             CheckResult.fail(
-                "seek-purity", "seek(t) purity",
+                "seek-purity",
+                "seek(t) purity",
                 "order-dependent results at times ${mismatches.distinct()}",
                 Severity.CRITICAL,
                 evidence = mapOf("mismatchTimesMs" to mismatches.distinct().joinToString(",")),
@@ -341,18 +374,21 @@ public object DeterminismChecks {
         val firstDiff = whole.indices.firstOrNull { whole[it] != chunked[it] }
         return if (firstDiff == null) {
             CheckResult.pass(
-                "chunk-invariance", "chunk-boundary invariance",
+                "chunk-invariance",
+                "chunk-boundary invariance",
                 listOf(Measurement("framesChecked", totalFrames.toDouble())),
             )
         } else {
             CheckResult.fail(
-                "chunk-invariance", "chunk-boundary invariance",
+                "chunk-invariance",
+                "chunk-boundary invariance",
                 "frame $firstDiff differs when rendered in chunks of $chunkSize",
                 Severity.CRITICAL,
-                evidence = mapOf(
-                    "wholeHash" to ContentHash.hex64(whole[firstDiff]),
-                    "chunkedHash" to ContentHash.hex64(chunked[firstDiff]),
-                ),
+                evidence =
+                    mapOf(
+                        "wholeHash" to ContentHash.hex64(whole[firstDiff]),
+                        "chunkedHash" to ContentHash.hex64(chunked[firstDiff]),
+                    ),
             )
         }
     }
@@ -361,8 +397,15 @@ public object DeterminismChecks {
      * Float reproducibility audit: flags values that are NaN, infinite, or
      * denormal — all three behave differently across JIT tiers and CPUs.
      */
-    public fun floatAudit(id: String, title: String, values: DoubleArray): CheckResult {
-        var nan = 0; var inf = 0; var denormal = 0; var negativeZero = 0
+    public fun floatAudit(
+        id: String,
+        title: String,
+        values: DoubleArray,
+    ): CheckResult {
+        var nan = 0
+        var inf = 0
+        var denormal = 0
+        var negativeZero = 0
         for (v in values) {
             when {
                 v.isNaN() -> nan++
@@ -372,21 +415,31 @@ public object DeterminismChecks {
             }
         }
         val bad = nan + inf + denormal
-        val measurements = listOf(
-            Measurement("nanCount", nan.toDouble(), "", "== 0", nan == 0),
-            Measurement("infCount", inf.toDouble(), "", "== 0", inf == 0),
-            Measurement("denormalCount", denormal.toDouble(), "", "== 0", denormal == 0),
-            Measurement("negativeZeroCount", negativeZero.toDouble()),
-        )
+        val measurements =
+            listOf(
+                Measurement("nanCount", nan.toDouble(), "", "== 0", nan == 0),
+                Measurement("infCount", inf.toDouble(), "", "== 0", inf == 0),
+                Measurement("denormalCount", denormal.toDouble(), "", "== 0", denormal == 0),
+                Measurement("negativeZeroCount", negativeZero.toDouble()),
+            )
         return when {
-            bad > 0 -> CheckResult.fail(
-                id, title, "non-portable floats: nan=$nan inf=$inf denormal=$denormal",
-                Severity.HIGH, measurements,
-            )
-            negativeZero > 0 -> CheckResult(
-                id, title, QaVerdict.WARN, Severity.LOW,
-                "$negativeZero negative-zero values (hash-visible, render-invisible)", measurements,
-            )
+            bad > 0 ->
+                CheckResult.fail(
+                    id,
+                    title,
+                    "non-portable floats: nan=$nan inf=$inf denormal=$denormal",
+                    Severity.HIGH,
+                    measurements,
+                )
+            negativeZero > 0 ->
+                CheckResult(
+                    id,
+                    title,
+                    QaVerdict.WARN,
+                    Severity.LOW,
+                    "$negativeZero negative-zero values (hash-visible, render-invisible)",
+                    measurements,
+                )
             else -> CheckResult.pass(id, title, measurements)
         }
     }
@@ -414,7 +467,8 @@ public object DeterminismChecks {
             CheckResult.pass("reduction-order", "reduction order independence")
         } else {
             CheckResult.fail(
-                "reduction-order", "reduction order independence",
+                "reduction-order",
+                "reduction order independence",
                 "reduction varies by up to $worstDelta with input order; " +
                     "use a fixed tree reduction or Kahan summation",
                 Severity.HIGH,
@@ -460,7 +514,9 @@ public object DeterminismChecks {
  * A seeded, replayable source of "random" test data with named sub-streams,
  * so adding a draw in one place does not reshuffle every other fixture.
  */
-public class SeedBank(private val masterSeed: Long) {
+public class SeedBank(
+    private val masterSeed: Long,
+) {
     private val streams = mutableMapOf<String, Xoshiro256StarStar>()
 
     public fun stream(name: String): Xoshiro256StarStar =
@@ -471,6 +527,5 @@ public class SeedBank(private val masterSeed: Long) {
     public fun streamNames(): Set<String> = streams.keys.toSet()
 
     /** Derives a child bank (e.g. per-suite) without consuming parent draws. */
-    public fun child(name: String): SeedBank =
-        SeedBank(SplitMix64.streamSeed(masterSeed, ContentHash.fnv1a64("child:$name")))
+    public fun child(name: String): SeedBank = SeedBank(SplitMix64.streamSeed(masterSeed, ContentHash.fnv1a64("child:$name")))
 }

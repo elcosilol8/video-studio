@@ -94,13 +94,14 @@ public fun runMeasuredRules(
     design: VideoDesign,
     measurements: FrameMeasurements,
     thresholds: DesignThresholds = DesignThresholds.DEFAULT,
-): Map<RuleId, List<Finding>> = linkedMapOf(
-    RuleId.D10 to checkContrast(measurements, thresholds),
-    RuleId.D11 to checkCaptions(design, measurements, thresholds),
-    RuleId.D12 to checkFrameZero(design, measurements, thresholds),
-    RuleId.D13 to checkFrozenAndFlicker(measurements, thresholds),
-    RuleId.D14 to checkBackgroundGridMeasured(design, measurements, thresholds),
-)
+): Map<RuleId, List<Finding>> =
+    linkedMapOf(
+        RuleId.D10 to checkContrast(measurements, thresholds),
+        RuleId.D11 to checkCaptions(design, measurements, thresholds),
+        RuleId.D12 to checkFrameZero(design, measurements, thresholds),
+        RuleId.D13 to checkFrozenAndFlicker(measurements, thresholds),
+        RuleId.D14 to checkBackgroundGridMeasured(design, measurements, thresholds),
+    )
 
 /**
  * D-10: sampled text contrast must reach 4.5:1, or 3:1 for large display
@@ -124,24 +125,27 @@ public fun checkContrast(
     }
     val findings = mutableListOf<Finding>()
     for (region in worstByElement.values) {
-        val required = if (region.isLargeText(thresholds)) {
-            thresholds.contrastLarge
-        } else {
-            thresholds.contrastNormal
-        }
+        val required =
+            if (region.isLargeText(thresholds)) {
+                thresholds.contrastLarge
+            } else {
+                thresholds.contrastNormal
+            }
         val ratio = region.contrast()
         if (ratio < required) {
-            findings += Finding(
-                rule = RuleId.D10,
-                status = FindingStatus.FAIL,
-                severity = Severity.P0,
-                sceneId = region.sceneId,
-                elementId = region.elementId,
-                detail = "text ${region.foreground.toHex()} on ${region.background.toHex()} measures " +
-                    "${formatRatio(ratio)} at ${region.sizePx}px; darken or lighten one side until it passes",
-                measured = formatRatio(ratio),
-                threshold = ">= ${formatRatio(required)}",
-            )
+            findings +=
+                Finding(
+                    rule = RuleId.D10,
+                    status = FindingStatus.FAIL,
+                    severity = Severity.P0,
+                    sceneId = region.sceneId,
+                    elementId = region.elementId,
+                    detail =
+                        "text ${region.foreground.toHex()} on ${region.background.toHex()} measures " +
+                            "${formatRatio(ratio)} at ${region.sizePx}px; darken or lighten one side until it passes",
+                    measured = formatRatio(ratio),
+                    threshold = ">= ${formatRatio(required)}",
+                )
         }
     }
     return findings
@@ -167,66 +171,73 @@ public fun checkCaptions(
     for (scene in design.scenes) {
         val captions = scene.captions ?: continue
         if (captions.sizePx < thresholds.captionMinPx) {
-            findings += Finding(
-                rule = RuleId.D11,
-                status = FindingStatus.FAIL,
-                severity = Severity.P0,
-                sceneId = scene.id,
-                detail = "declared caption size ${captions.sizePx}px is below the readable floor",
-                measured = "${captions.sizePx}px",
-                threshold = ">= ${thresholds.captionMinPx}px",
-            )
+            findings +=
+                Finding(
+                    rule = RuleId.D11,
+                    status = FindingStatus.FAIL,
+                    severity = Severity.P0,
+                    sceneId = scene.id,
+                    detail = "declared caption size ${captions.sizePx}px is below the readable floor",
+                    measured = "${captions.sizePx}px",
+                    threshold = ">= ${thresholds.captionMinPx}px",
+                )
         }
         if (!captions.band.isInside(safe)) {
-            findings += Finding(
-                rule = RuleId.D11,
-                status = FindingStatus.FAIL,
-                severity = Severity.P0,
-                sceneId = scene.id,
-                detail = "caption band y=${captions.band.y}..${captions.band.bottom} leaves the safe zone " +
-                    "y=${safe.y}..${safe.bottom}; platform chrome will cover it",
-                measured = "band ${captions.band.y}..${captions.band.bottom}",
-                threshold = "inside ${safe.y}..${safe.bottom}",
-            )
+            findings +=
+                Finding(
+                    rule = RuleId.D11,
+                    status = FindingStatus.FAIL,
+                    severity = Severity.P0,
+                    sceneId = scene.id,
+                    detail =
+                        "caption band y=${captions.band.y}..${captions.band.bottom} leaves the safe zone " +
+                            "y=${safe.y}..${safe.bottom}; platform chrome will cover it",
+                    measured = "band ${captions.band.y}..${captions.band.bottom}",
+                    threshold = "inside ${safe.y}..${safe.bottom}",
+                )
         }
         if (captions.maxLines > 2) {
-            findings += Finding(
-                rule = RuleId.D11,
-                status = FindingStatus.WARN,
-                severity = Severity.P2,
-                sceneId = scene.id,
-                detail = "captions may run ${captions.maxLines} lines; two lines is the readable budget",
-                measured = "${captions.maxLines} lines",
-                threshold = "<= 2 lines",
-            )
+            findings +=
+                Finding(
+                    rule = RuleId.D11,
+                    status = FindingStatus.WARN,
+                    severity = Severity.P2,
+                    sceneId = scene.id,
+                    detail = "captions may run ${captions.maxLines} lines; two lines is the readable budget",
+                    measured = "${captions.maxLines} lines",
+                    threshold = "<= 2 lines",
+                )
         }
     }
     val measuredScenes = mutableSetOf<String>()
     for (snapshot in measurements.snapshots.sortedBy { it.timeMs }) {
         val size = snapshot.captionSizePx
         if (size != null && size < thresholds.captionMinPx && measuredScenes.add("size:${snapshot.sceneId}")) {
-            findings += Finding(
-                rule = RuleId.D11,
-                status = FindingStatus.FAIL,
-                severity = Severity.P0,
-                sceneId = snapshot.sceneId,
-                detail = "measured caption size ${size}px at ${snapshot.timeMs}ms is below the readable floor",
-                measured = "${size}px",
-                threshold = ">= ${thresholds.captionMinPx}px",
-            )
+            findings +=
+                Finding(
+                    rule = RuleId.D11,
+                    status = FindingStatus.FAIL,
+                    severity = Severity.P0,
+                    sceneId = snapshot.sceneId,
+                    detail = "measured caption size ${size}px at ${snapshot.timeMs}ms is below the readable floor",
+                    measured = "${size}px",
+                    threshold = ">= ${thresholds.captionMinPx}px",
+                )
         }
         val band = snapshot.captionBand
         if (band != null && !band.isInside(safe) && measuredScenes.add("band:${snapshot.sceneId}")) {
-            findings += Finding(
-                rule = RuleId.D11,
-                status = FindingStatus.FAIL,
-                severity = Severity.P0,
-                sceneId = snapshot.sceneId,
-                detail = "measured caption band y=${band.y}..${band.bottom} at ${snapshot.timeMs}ms " +
-                    "leaves the safe zone y=${safe.y}..${safe.bottom}",
-                measured = "band ${band.y}..${band.bottom}",
-                threshold = "inside ${safe.y}..${safe.bottom}",
-            )
+            findings +=
+                Finding(
+                    rule = RuleId.D11,
+                    status = FindingStatus.FAIL,
+                    severity = Severity.P0,
+                    sceneId = snapshot.sceneId,
+                    detail =
+                        "measured caption band y=${band.y}..${band.bottom} at ${snapshot.timeMs}ms " +
+                            "leaves the safe zone y=${safe.y}..${safe.bottom}",
+                    measured = "band ${band.y}..${band.bottom}",
+                    threshold = "inside ${safe.y}..${safe.bottom}",
+                )
         }
     }
     return findings
@@ -245,65 +256,72 @@ public fun checkFrameZero(
 ): List<Finding> {
     val findings = mutableListOf<Finding>()
     val firstScene = design.scenes.firstOrNull()
-    if (firstScene != null && firstScene.hookText.isNullOrBlank() &&
+    if (firstScene != null &&
+        firstScene.hookText.isNullOrBlank() &&
         firstScene.textsByRole(TextRole.DISPLAY).isEmpty()
     ) {
-        findings += Finding(
-            rule = RuleId.D12,
-            status = FindingStatus.FAIL,
-            severity = Severity.P0,
-            sceneId = firstScene.id,
-            detail = "first scene declares no hook text and no display phrase; frame 0 has nothing to read",
-            measured = "no hook declared",
-            threshold = "hook declared for frame 0",
-        )
+        findings +=
+            Finding(
+                rule = RuleId.D12,
+                status = FindingStatus.FAIL,
+                severity = Severity.P0,
+                sceneId = firstScene.id,
+                detail = "first scene declares no hook text and no display phrase; frame 0 has nothing to read",
+                measured = "no hook declared",
+                threshold = "hook declared for frame 0",
+            )
     }
     val first = measurements.firstFrame() ?: return findings
     if (first.timeMs > 0) {
-        findings += Finding(
-            rule = RuleId.D12,
-            status = FindingStatus.WARN,
-            severity = Severity.P2,
-            sceneId = first.sceneId,
-            detail = "earliest snapshot is at ${first.timeMs}ms, so frame 0 itself was not measured",
-            measured = "first snapshot ${first.timeMs}ms",
-            threshold = "snapshot at 0ms",
-        )
+        findings +=
+            Finding(
+                rule = RuleId.D12,
+                status = FindingStatus.WARN,
+                severity = Severity.P2,
+                sceneId = first.sceneId,
+                detail = "earliest snapshot is at ${first.timeMs}ms, so frame 0 itself was not measured",
+                measured = "first snapshot ${first.timeMs}ms",
+                threshold = "snapshot at 0ms",
+            )
     }
     if (!first.hookVisible) {
-        findings += Finding(
-            rule = RuleId.D12,
-            status = FindingStatus.FAIL,
-            severity = Severity.P0,
-            sceneId = first.sceneId,
-            detail = "hook is not visible in frame 0; the first frame must already carry the promise",
-            measured = "hook invisible at ${first.timeMs}ms",
-            threshold = "hook visible at 0ms",
-        )
+        findings +=
+            Finding(
+                rule = RuleId.D12,
+                status = FindingStatus.FAIL,
+                severity = Severity.P0,
+                sceneId = first.sceneId,
+                detail = "hook is not visible in frame 0; the first frame must already carry the promise",
+                measured = "hook invisible at ${first.timeMs}ms",
+                threshold = "hook visible at 0ms",
+            )
     }
     if (first.hookAlpha < thresholds.frame0MinHookAlpha) {
-        findings += Finding(
-            rule = RuleId.D12,
-            status = FindingStatus.FAIL,
-            severity = Severity.P0,
-            sceneId = first.sceneId,
-            detail = "hook opacity in frame 0 is ${formatDecimal(first.hookAlpha)}; " +
-                "a fade-in from empty wastes the frame that decides the swipe",
-            measured = "alpha ${formatDecimal(first.hookAlpha)}",
-            threshold = ">= ${formatDecimal(thresholds.frame0MinHookAlpha)}",
-        )
+        findings +=
+            Finding(
+                rule = RuleId.D12,
+                status = FindingStatus.FAIL,
+                severity = Severity.P0,
+                sceneId = first.sceneId,
+                detail =
+                    "hook opacity in frame 0 is ${formatDecimal(first.hookAlpha)}; " +
+                        "a fade-in from empty wastes the frame that decides the swipe",
+                measured = "alpha ${formatDecimal(first.hookAlpha)}",
+                threshold = ">= ${formatDecimal(thresholds.frame0MinHookAlpha)}",
+            )
     }
     val hookContrast = first.hookContrast
     if (hookContrast != null && hookContrast < thresholds.contrastLarge) {
-        findings += Finding(
-            rule = RuleId.D12,
-            status = FindingStatus.FAIL,
-            severity = Severity.P0,
-            sceneId = first.sceneId,
-            detail = "hook contrast in frame 0 measures ${formatRatio(hookContrast)}",
-            measured = formatRatio(hookContrast),
-            threshold = ">= ${formatRatio(thresholds.contrastLarge)}",
-        )
+        findings +=
+            Finding(
+                rule = RuleId.D12,
+                status = FindingStatus.FAIL,
+                severity = Severity.P0,
+                sceneId = first.sceneId,
+                detail = "hook contrast in frame 0 measures ${formatRatio(hookContrast)}",
+                measured = formatRatio(hookContrast),
+                threshold = ">= ${formatRatio(thresholds.contrastLarge)}",
+            )
     }
     return findings
 }
@@ -332,15 +350,17 @@ public fun findFrozenRuns(
     val runs = mutableListOf<FrozenRun>()
     var runStart = 0
     for (index in 1..sorted.size) {
-        val continues = index < sorted.size &&
-            abs(sorted[index].meanLuma - sorted[runStart].meanLuma) <= thresholds.frozenLumaEpsilon
+        val continues =
+            index < sorted.size &&
+                abs(sorted[index].meanLuma - sorted[runStart].meanLuma) <= thresholds.frozenLumaEpsilon
         if (!continues) {
             if (index - runStart >= 2) {
-                runs += FrozenRun(
-                    startMs = sorted[runStart].timeMs,
-                    endMs = sorted[index - 1].timeMs,
-                    meanLuma = sorted[runStart].meanLuma,
-                )
+                runs +=
+                    FrozenRun(
+                        startMs = sorted[runStart].timeMs,
+                        endMs = sorted[index - 1].timeMs,
+                        meanLuma = sorted[runStart].meanLuma,
+                    )
             }
             runStart = index
         }
@@ -378,11 +398,12 @@ public fun findFlickerEvents(
         val jumpOut = abs(next.meanLuma - current.meanLuma)
         val neighborsAgree = abs(next.meanLuma - previous.meanLuma) <= thresholds.flickerLumaDelta / 2.0
         if (jumpIn >= thresholds.flickerLumaDelta && jumpOut >= thresholds.flickerLumaDelta && neighborsAgree) {
-            events += FlickerEvent(
-                timeMs = current.timeMs,
-                baselineLuma = (previous.meanLuma + next.meanLuma) / 2.0,
-                spikeLuma = current.meanLuma,
-            )
+            events +=
+                FlickerEvent(
+                    timeMs = current.timeMs,
+                    baselineLuma = (previous.meanLuma + next.meanLuma) / 2.0,
+                    spikeLuma = current.meanLuma,
+                )
         }
     }
     return events
@@ -401,28 +422,32 @@ public fun checkFrozenAndFlicker(
     val findings = mutableListOf<Finding>()
     for (run in findFrozenRuns(series, thresholds)) {
         if (run.durationMs > thresholds.frozenMaxMs) {
-            findings += Finding(
-                rule = RuleId.D13,
-                status = FindingStatus.FAIL,
-                severity = Severity.P1,
-                detail = "frame is frozen from ${run.startMs}ms to ${run.endMs}ms " +
-                    "(${run.durationMs}ms at luma ${formatDecimal(run.meanLuma)}); " +
-                    "something must move, cut, or be declared as a held beat",
-                measured = "frozen ${run.durationMs}ms",
-                threshold = "<= ${thresholds.frozenMaxMs}ms",
-            )
+            findings +=
+                Finding(
+                    rule = RuleId.D13,
+                    status = FindingStatus.FAIL,
+                    severity = Severity.P1,
+                    detail =
+                        "frame is frozen from ${run.startMs}ms to ${run.endMs}ms " +
+                            "(${run.durationMs}ms at luma ${formatDecimal(run.meanLuma)}); " +
+                            "something must move, cut, or be declared as a held beat",
+                    measured = "frozen ${run.durationMs}ms",
+                    threshold = "<= ${thresholds.frozenMaxMs}ms",
+                )
         }
     }
     for (event in findFlickerEvents(series, thresholds)) {
-        findings += Finding(
-            rule = RuleId.D13,
-            status = FindingStatus.FAIL,
-            severity = Severity.P1,
-            detail = "single-frame flicker at ${event.timeMs}ms: luma jumps " +
-                "${formatDecimal(event.baselineLuma)} -> ${formatDecimal(event.spikeLuma)} -> back",
-            measured = "luma delta ${formatDecimal(event.delta)}",
-            threshold = "< ${formatDecimal(thresholds.flickerLumaDelta)} single-frame",
-        )
+        findings +=
+            Finding(
+                rule = RuleId.D13,
+                status = FindingStatus.FAIL,
+                severity = Severity.P1,
+                detail =
+                    "single-frame flicker at ${event.timeMs}ms: luma jumps " +
+                        "${formatDecimal(event.baselineLuma)} -> ${formatDecimal(event.spikeLuma)} -> back",
+                measured = "luma delta ${formatDecimal(event.delta)}",
+                threshold = "< ${formatDecimal(thresholds.flickerLumaDelta)} single-frame",
+            )
     }
     return findings
 }
@@ -449,21 +474,24 @@ public fun checkBackgroundGridMeasured(
     for ((sceneId, snapshot) in worstByScene) {
         if (snapshot.backgroundGridScore < thresholds.gridScoreAdvisory) continue
         val scene = design.sceneById(sceneId)
-        val declaredMeasurement = scene?.background?.let {
-            it.kind == BackgroundKind.GRID_MEASUREMENT && it.gridDeclaredAsMeasurement
-        } ?: false
+        val declaredMeasurement =
+            scene?.background?.let {
+                it.kind == BackgroundKind.GRID_MEASUREMENT && it.gridDeclaredAsMeasurement
+            } ?: false
         if (!declaredMeasurement) {
-            findings += Finding(
-                rule = RuleId.D14,
-                status = FindingStatus.WARN,
-                severity = Severity.P2,
-                sceneId = sceneId,
-                detail = "snapshots show a background grid (score " +
-                    "${formatDecimal(snapshot.backgroundGridScore)} at ${snapshot.timeMs}ms) that the scene " +
-                    "did not declare as a measurement grid",
-                measured = "grid score ${formatDecimal(snapshot.backgroundGridScore)}",
-                threshold = "< ${formatDecimal(thresholds.gridScoreAdvisory)} or declared measurement",
-            )
+            findings +=
+                Finding(
+                    rule = RuleId.D14,
+                    status = FindingStatus.WARN,
+                    severity = Severity.P2,
+                    sceneId = sceneId,
+                    detail =
+                        "snapshots show a background grid (score " +
+                            "${formatDecimal(snapshot.backgroundGridScore)} at ${snapshot.timeMs}ms) that the scene " +
+                            "did not declare as a measurement grid",
+                    measured = "grid score ${formatDecimal(snapshot.backgroundGridScore)}",
+                    threshold = "< ${formatDecimal(thresholds.gridScoreAdvisory)} or declared measurement",
+                )
         }
     }
     return findings

@@ -29,8 +29,10 @@ public data class RetryPolicy(
 public enum class ErrorClass {
     /** Network blip, worker restart, CAS 5xx: retry. */
     TRANSIENT,
+
     /** Bad input, wrong key, validation failure: never retry as-is. */
     PERMANENT,
+
     /** Lease lost / fencing: retry only via a fresh lease. */
     LEASE_LOST,
 }
@@ -41,7 +43,11 @@ public object IdempotentRetry {
      * Delay before attempt [attempt] (1-based retry number), with
      * deterministic jitter seeded by [idempotencyKey].
      */
-    public fun delayMillis(policy: RetryPolicy, attempt: Int, idempotencyKey: String): Long {
+    public fun delayMillis(
+        policy: RetryPolicy,
+        attempt: Int,
+        idempotencyKey: String,
+    ): Long {
         require(attempt >= 1) { "attempt is 1-based" }
         require(idempotencyKey.isNotBlank()) { "idempotencyKey required" }
         val exponential = policy.baseDelayMillis * Math.pow(policy.multiplier, (attempt - 1).toDouble())
@@ -52,11 +58,17 @@ public object IdempotentRetry {
     }
 
     /** True when another attempt is allowed after [attemptsSpent]. */
-    public fun shouldRetry(policy: RetryPolicy, attemptsSpent: Int, errorClass: ErrorClass): Boolean =
-        errorClass == ErrorClass.TRANSIENT && attemptsSpent < policy.maxAttempts
+    public fun shouldRetry(
+        policy: RetryPolicy,
+        attemptsSpent: Int,
+        errorClass: ErrorClass,
+    ): Boolean = errorClass == ErrorClass.TRANSIENT && attemptsSpent < policy.maxAttempts
 
     /** Idempotency key for one operation on one segment object. */
-    public fun idempotencyKey(operation: String, segmentKeyText: String): String {
+    public fun idempotencyKey(
+        operation: String,
+        segmentKeyText: String,
+    ): String {
         require(operation.isNotBlank() && segmentKeyText.isNotBlank()) { "operation and segment key required" }
         return operation + ":" + segmentKeyText
     }
@@ -66,7 +78,10 @@ public object IdempotentRetry {
      * FNV-1a based: stable across processes and Kotlin versions, unlike
      * hashCode-based schemes that invite accidental dependence.
      */
-    public fun deterministicUnit(seed: String, salt: Int): Double {
+    public fun deterministicUnit(
+        seed: String,
+        salt: Int,
+    ): Double {
         var hash = -3750763034362895579L // FNV-1a 64 offset basis
         val prime = 1099511628211L
         for (byte in seed.encodeToByteArray()) {
@@ -80,8 +95,10 @@ public object IdempotentRetry {
     }
 
     /** Total worst-case retry delay across all attempts, for budget checks. */
-    public fun totalDelayBudgetMillis(policy: RetryPolicy, idempotencyKey: String): Long =
-        (1 until policy.maxAttempts).sumOf { delayMillis(policy, it, idempotencyKey) }
+    public fun totalDelayBudgetMillis(
+        policy: RetryPolicy,
+        idempotencyKey: String,
+    ): Long = (1 until policy.maxAttempts).sumOf { delayMillis(policy, it, idempotencyKey) }
 }
 
 /** Record of one completed idempotent operation. */
@@ -99,15 +116,26 @@ public data class LedgerEntry(
  */
 public class DedupLedger {
     private val entries = mutableMapOf<String, LedgerEntry>()
+
     /** Outcome of recording a completion. */
     public sealed interface RecordResult {
         /** First completion recorded. */
-        public data class Recorded(public val entry: LedgerEntry) : RecordResult
+        public data class Recorded(
+            public val entry: LedgerEntry,
+        ) : RecordResult
+
         /** Duplicate with identical result: idempotent no-op. */
-        public data class DuplicateIdentical(public val entry: LedgerEntry) : RecordResult
+        public data class DuplicateIdentical(
+            public val entry: LedgerEntry,
+        ) : RecordResult
+
         /** Duplicate with different result: conflict, original kept. */
-        public data class Conflict(public val existing: LedgerEntry, public val presentedDigestHex: String) : RecordResult
+        public data class Conflict(
+            public val existing: LedgerEntry,
+            public val presentedDigestHex: String,
+        ) : RecordResult
     }
+
     /** Records a completion under its idempotency key. */
     public fun record(entry: LedgerEntry): RecordResult {
         val existing = entries[entry.idempotencyKey]
@@ -121,10 +149,13 @@ public class DedupLedger {
             RecordResult.Conflict(existing, entry.resultDigestHex)
         }
     }
+
     /** True when the operation already completed. */
     public fun contains(idempotencyKey: String): Boolean = entries.containsKey(idempotencyKey)
+
     /** Recorded entry, null when absent. */
     public fun entry(idempotencyKey: String): LedgerEntry? = entries[idempotencyKey]
+
     /** Number of recorded operations. */
     public fun size(): Int = entries.size
 }

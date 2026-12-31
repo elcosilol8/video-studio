@@ -1,6 +1,5 @@
 package com.rotalex.videostudio.core.engine.platform
 
-
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -32,11 +31,12 @@ public data class RectF(
     public val centerY: Double get() = y + height / 2
     public val area: Double get() = width * height
 
-    public fun contains(pointX: Double, pointY: Double): Boolean =
-        pointX in x..right && pointY in y..bottom
+    public fun contains(
+        pointX: Double,
+        pointY: Double,
+    ): Boolean = pointX in x..right && pointY in y..bottom
 
-    public fun overlaps(other: RectF): Boolean =
-        x < other.right && other.x < right && y < other.bottom && other.y < bottom
+    public fun overlaps(other: RectF): Boolean = x < other.right && other.x < right && y < other.bottom && other.y < bottom
 
     public fun overlapArea(other: RectF): Double {
         val overlapWidth = min(right, other.right) - max(x, other.x)
@@ -52,10 +52,15 @@ public data class RectF(
         return if (width > 0 && height > 0) RectF(left, top, width, height) else null
     }
 
-    public fun inset(horizontal: Double, vertical: Double): RectF =
-        RectF(x + horizontal, y + vertical, max(0.0, width - 2 * horizontal), max(0.0, height - 2 * vertical))
+    public fun inset(
+        horizontal: Double,
+        vertical: Double,
+    ): RectF = RectF(x + horizontal, y + vertical, max(0.0, width - 2 * horizontal), max(0.0, height - 2 * vertical))
 
-    public fun translated(dx: Double, dy: Double): RectF = RectF(x + dx, y + dy, width, height)
+    public fun translated(
+        dx: Double,
+        dy: Double,
+    ): RectF = RectF(x + dx, y + dy, width, height)
 
     /** Scales around the center by [factor]. */
     public fun scaled(factor: Double): RectF {
@@ -66,12 +71,13 @@ public data class RectF(
     }
 
     /** Clamps the rect inside the unit frame, preserving size when possible. */
-    public fun clampedToFrame(): RectF = RectF(
-        x.coerceIn(0.0, max(0.0, 1.0 - width)),
-        y.coerceIn(0.0, max(0.0, 1.0 - height)),
-        min(width, 1.0),
-        min(height, 1.0),
-    )
+    public fun clampedToFrame(): RectF =
+        RectF(
+            x.coerceIn(0.0, max(0.0, 1.0 - width)),
+            y.coerceIn(0.0, max(0.0, 1.0 - height)),
+            min(width, 1.0),
+            min(height, 1.0),
+        )
 }
 
 /** Named scene region with its purpose and stacking order. */
@@ -93,6 +99,7 @@ public data class SceneLayout(
     public fun region(id: String): SceneRegion =
         regions.firstOrNull { it.id == id }
             ?: throw PlatformException("layout.region", "layout '${this.id}' has no region '$id'")
+
     public fun textRegions(): List<SceneRegion> = regions.filter { it.allowsText }
 }
 
@@ -136,8 +143,10 @@ public fun checkComposition(
             problems.add("element '${element.id}' placed in unknown region '${element.regionId}'")
             continue
         }
-        if (element.rect.x < region.rect.x - 0.001 || element.rect.y < region.rect.y - 0.001 ||
-            element.rect.right > region.rect.right + 0.001 || element.rect.bottom > region.rect.bottom + 0.001
+        if (element.rect.x < region.rect.x - 0.001 ||
+            element.rect.y < region.rect.y - 0.001 ||
+            element.rect.right > region.rect.right + 0.001 ||
+            element.rect.bottom > region.rect.bottom + 0.001
         ) {
             problems.add("element '${element.id}' escapes region '${region.id}'")
         }
@@ -203,7 +212,11 @@ public fun balanceScore(elements: List<PlacedElement>): Int {
         if (element.rect.centerX < 0.5) leftWeight += weight else rightWeight += weight
         if (element.rect.centerY < 0.5) topWeight += weight else bottomWeight += weight
     }
-    fun balance(a: Double, b: Double): Double {
+
+    fun balance(
+        a: Double,
+        b: Double,
+    ): Double {
         val total = a + b
         return if (total <= 0.0) 1.0 else 1.0 - abs(a - b) / total
     }
@@ -213,7 +226,10 @@ public fun balanceScore(elements: List<PlacedElement>): Int {
 }
 
 /** Fits [contentAspect] (w/h) inside [region], letterboxed and centered. */
-public fun fitInside(region: RectF, contentAspect: Double): RectF {
+public fun fitInside(
+    region: RectF,
+    contentAspect: Double,
+): RectF {
     platformRequire(contentAspect > 0, "fit.aspect", "aspect must be positive")
     val regionAspect = if (region.height == 0.0) 0.0 else region.width / region.height
     return if (contentAspect > regionAspect) {
@@ -226,7 +242,10 @@ public fun fitInside(region: RectF, contentAspect: Double): RectF {
 }
 
 /** Fills [region] with [contentAspect], cropping overflow (center crop). */
-public fun fillRegion(region: RectF, contentAspect: Double): RectF {
+public fun fillRegion(
+    region: RectF,
+    contentAspect: Double,
+): RectF {
     platformRequire(contentAspect > 0, "fit.aspect", "aspect must be positive")
     val regionAspect = if (region.height == 0.0) 0.0 else region.width / region.height
     return if (contentAspect > regionAspect) {
@@ -239,7 +258,11 @@ public fun fillRegion(region: RectF, contentAspect: Double): RectF {
 }
 
 /** Stacks [count] rows inside [region] with [gapFraction] between them. */
-public fun stackRows(region: RectF, count: Int, gapFraction: Double): List<RectF> {
+public fun stackRows(
+    region: RectF,
+    count: Int,
+    gapFraction: Double,
+): List<RectF> {
     platformRequire(count > 0, "stack.count", "count must be positive")
     platformRequire(gapFraction >= 0, "stack.gap", "gap must not be negative")
     val totalGap = gapFraction * (count - 1)
@@ -251,7 +274,11 @@ public fun stackRows(region: RectF, count: Int, gapFraction: Double): List<RectF
 }
 
 /** Splits [region] into [count] columns with [gapFraction] between them. */
-public fun splitColumns(region: RectF, count: Int, gapFraction: Double): List<RectF> {
+public fun splitColumns(
+    region: RectF,
+    count: Int,
+    gapFraction: Double,
+): List<RectF> {
     platformRequire(count > 0, "stack.count", "count must be positive")
     platformRequire(gapFraction >= 0, "stack.gap", "gap must not be negative")
     val totalGap = gapFraction * (count - 1)
@@ -264,207 +291,215 @@ public fun splitColumns(region: RectF, count: Int, gapFraction: Double): List<Re
 
 /** Scene layout templates for vertical video. */
 public object SceneLayouts {
-    public val all: List<SceneLayout> = listOf(
-        SceneLayout(
-            id = "presenter-left",
-            label = "Presenter left",
-            regions = listOf(
-                SceneRegion(
-                    id = "title",
-                    rect = RectF(0.06, 0.1, 0.88, 0.12),
-                    zOrder = 3,
-                    purpose = "hook title",
-                    allowsText = true,
-                ),
-                SceneRegion(
-                    id = "character",
-                    rect = RectF(0.02, 0.24, 0.42, 0.52),
-                    zOrder = 2,
-                    purpose = "presenter character",
-                    allowsText = false,
-                ),
-                SceneRegion(
-                    id = "content",
-                    rect = RectF(0.46, 0.24, 0.48, 0.52),
-                    zOrder = 1,
-                    purpose = "main content/card",
-                    allowsText = true,
-                ),
-                SceneRegion(
-                    id = "captions",
-                    rect = RectF(0.06, 0.68, 0.8, 0.1),
-                    zOrder = 4,
-                    purpose = "karaoke captions",
-                    allowsText = true,
-                ),
+    public val all: List<SceneLayout> =
+        listOf(
+            SceneLayout(
+                id = "presenter-left",
+                label = "Presenter left",
+                regions =
+                    listOf(
+                        SceneRegion(
+                            id = "title",
+                            rect = RectF(0.06, 0.1, 0.88, 0.12),
+                            zOrder = 3,
+                            purpose = "hook title",
+                            allowsText = true,
+                        ),
+                        SceneRegion(
+                            id = "character",
+                            rect = RectF(0.02, 0.24, 0.42, 0.52),
+                            zOrder = 2,
+                            purpose = "presenter character",
+                            allowsText = false,
+                        ),
+                        SceneRegion(
+                            id = "content",
+                            rect = RectF(0.46, 0.24, 0.48, 0.52),
+                            zOrder = 1,
+                            purpose = "main content/card",
+                            allowsText = true,
+                        ),
+                        SceneRegion(
+                            id = "captions",
+                            rect = RectF(0.06, 0.68, 0.8, 0.1),
+                            zOrder = 4,
+                            purpose = "karaoke captions",
+                            allowsText = true,
+                        ),
+                    ),
+                description = "character left, content right, captions bottom",
             ),
-            description = "character left, content right, captions bottom",
-        ),
-        SceneLayout(
-            id = "presenter-center",
-            label = "Presenter center",
-            regions = listOf(
-                SceneRegion(
-                    id = "title",
-                    rect = RectF(0.06, 0.1, 0.88, 0.12),
-                    zOrder = 3,
-                    purpose = "hook title",
-                    allowsText = true,
-                ),
-                SceneRegion(
-                    id = "character",
-                    rect = RectF(0.2, 0.24, 0.6, 0.52),
-                    zOrder = 2,
-                    purpose = "presenter character",
-                    allowsText = false,
-                ),
-                SceneRegion(
-                    id = "captions",
-                    rect = RectF(0.06, 0.68, 0.8, 0.1),
-                    zOrder = 4,
-                    purpose = "karaoke captions",
-                    allowsText = true,
-                ),
+            SceneLayout(
+                id = "presenter-center",
+                label = "Presenter center",
+                regions =
+                    listOf(
+                        SceneRegion(
+                            id = "title",
+                            rect = RectF(0.06, 0.1, 0.88, 0.12),
+                            zOrder = 3,
+                            purpose = "hook title",
+                            allowsText = true,
+                        ),
+                        SceneRegion(
+                            id = "character",
+                            rect = RectF(0.2, 0.24, 0.6, 0.52),
+                            zOrder = 2,
+                            purpose = "presenter character",
+                            allowsText = false,
+                        ),
+                        SceneRegion(
+                            id = "captions",
+                            rect = RectF(0.06, 0.68, 0.8, 0.1),
+                            zOrder = 4,
+                            purpose = "karaoke captions",
+                            allowsText = true,
+                        ),
+                    ),
+                description = "character centered, title top, captions bottom",
             ),
-            description = "character centered, title top, captions bottom",
-        ),
-        SceneLayout(
-            id = "content-full",
-            label = "Content full",
-            regions = listOf(
-                SceneRegion(
-                    id = "title",
-                    rect = RectF(0.06, 0.1, 0.88, 0.1),
-                    zOrder = 3,
-                    purpose = "hook title",
-                    allowsText = true,
-                ),
-                SceneRegion(
-                    id = "content",
-                    rect = RectF(0.04, 0.22, 0.92, 0.54),
-                    zOrder = 1,
-                    purpose = "full-bleed content",
-                    allowsText = true,
-                ),
-                SceneRegion(
-                    id = "character",
-                    rect = RectF(0.62, 0.52, 0.34, 0.26),
-                    zOrder = 2,
-                    purpose = "corner character",
-                    allowsText = false,
-                ),
-                SceneRegion(
-                    id = "captions",
-                    rect = RectF(0.06, 0.68, 0.8, 0.1),
-                    zOrder = 4,
-                    purpose = "karaoke captions",
-                    allowsText = true,
-                ),
+            SceneLayout(
+                id = "content-full",
+                label = "Content full",
+                regions =
+                    listOf(
+                        SceneRegion(
+                            id = "title",
+                            rect = RectF(0.06, 0.1, 0.88, 0.1),
+                            zOrder = 3,
+                            purpose = "hook title",
+                            allowsText = true,
+                        ),
+                        SceneRegion(
+                            id = "content",
+                            rect = RectF(0.04, 0.22, 0.92, 0.54),
+                            zOrder = 1,
+                            purpose = "full-bleed content",
+                            allowsText = true,
+                        ),
+                        SceneRegion(
+                            id = "character",
+                            rect = RectF(0.62, 0.52, 0.34, 0.26),
+                            zOrder = 2,
+                            purpose = "corner character",
+                            allowsText = false,
+                        ),
+                        SceneRegion(
+                            id = "captions",
+                            rect = RectF(0.06, 0.68, 0.8, 0.1),
+                            zOrder = 4,
+                            purpose = "karaoke captions",
+                            allowsText = true,
+                        ),
+                    ),
+                description = "content dominates, character corner",
             ),
-            description = "content dominates, character corner",
-        ),
-        SceneLayout(
-            id = "split-compare",
-            label = "Split compare",
-            regions = listOf(
-                SceneRegion(
-                    id = "title",
-                    rect = RectF(0.06, 0.1, 0.88, 0.12),
-                    zOrder = 3,
-                    purpose = "comparison title",
-                    allowsText = true,
-                ),
-                SceneRegion(
-                    id = "left",
-                    rect = RectF(0.04, 0.26, 0.44, 0.44),
-                    zOrder = 1,
-                    purpose = "option A",
-                    allowsText = true,
-                ),
-                SceneRegion(
-                    id = "right",
-                    rect = RectF(0.52, 0.26, 0.44, 0.44),
-                    zOrder = 1,
-                    purpose = "option B",
-                    allowsText = true,
-                ),
-                SceneRegion(
-                    id = "captions",
-                    rect = RectF(0.06, 0.72, 0.8, 0.1),
-                    zOrder = 4,
-                    purpose = "karaoke captions",
-                    allowsText = true,
-                ),
+            SceneLayout(
+                id = "split-compare",
+                label = "Split compare",
+                regions =
+                    listOf(
+                        SceneRegion(
+                            id = "title",
+                            rect = RectF(0.06, 0.1, 0.88, 0.12),
+                            zOrder = 3,
+                            purpose = "comparison title",
+                            allowsText = true,
+                        ),
+                        SceneRegion(
+                            id = "left",
+                            rect = RectF(0.04, 0.26, 0.44, 0.44),
+                            zOrder = 1,
+                            purpose = "option A",
+                            allowsText = true,
+                        ),
+                        SceneRegion(
+                            id = "right",
+                            rect = RectF(0.52, 0.26, 0.44, 0.44),
+                            zOrder = 1,
+                            purpose = "option B",
+                            allowsText = true,
+                        ),
+                        SceneRegion(
+                            id = "captions",
+                            rect = RectF(0.06, 0.72, 0.8, 0.1),
+                            zOrder = 4,
+                            purpose = "karaoke captions",
+                            allowsText = true,
+                        ),
+                    ),
+                description = "before/after or A/B comparison",
             ),
-            description = "before/after or A/B comparison",
-        ),
-        SceneLayout(
-            id = "list-stack",
-            label = "List stack",
-            regions = listOf(
-                SceneRegion(
-                    id = "title",
-                    rect = RectF(0.06, 0.1, 0.88, 0.12),
-                    zOrder = 3,
-                    purpose = "list title",
-                    allowsText = true,
-                ),
-                SceneRegion(
-                    id = "list",
-                    rect = RectF(0.08, 0.26, 0.62, 0.48),
-                    zOrder = 1,
-                    purpose = "stacked items",
-                    allowsText = true,
-                ),
-                SceneRegion(
-                    id = "character",
-                    rect = RectF(0.7, 0.4, 0.28, 0.36),
-                    zOrder = 2,
-                    purpose = "side character",
-                    allowsText = false,
-                ),
-                SceneRegion(
-                    id = "captions",
-                    rect = RectF(0.06, 0.76, 0.8, 0.08),
-                    zOrder = 4,
-                    purpose = "karaoke captions",
-                    allowsText = true,
-                ),
+            SceneLayout(
+                id = "list-stack",
+                label = "List stack",
+                regions =
+                    listOf(
+                        SceneRegion(
+                            id = "title",
+                            rect = RectF(0.06, 0.1, 0.88, 0.12),
+                            zOrder = 3,
+                            purpose = "list title",
+                            allowsText = true,
+                        ),
+                        SceneRegion(
+                            id = "list",
+                            rect = RectF(0.08, 0.26, 0.62, 0.48),
+                            zOrder = 1,
+                            purpose = "stacked items",
+                            allowsText = true,
+                        ),
+                        SceneRegion(
+                            id = "character",
+                            rect = RectF(0.7, 0.4, 0.28, 0.36),
+                            zOrder = 2,
+                            purpose = "side character",
+                            allowsText = false,
+                        ),
+                        SceneRegion(
+                            id = "captions",
+                            rect = RectF(0.06, 0.76, 0.8, 0.08),
+                            zOrder = 4,
+                            purpose = "karaoke captions",
+                            allowsText = true,
+                        ),
+                    ),
+                description = "numbered list with character side",
             ),
-            description = "numbered list with character side",
-        ),
-        SceneLayout(
-            id = "quote-focus",
-            label = "Quote focus",
-            regions = listOf(
-                SceneRegion(
-                    id = "quote",
-                    rect = RectF(0.08, 0.28, 0.84, 0.34),
-                    zOrder = 2,
-                    purpose = "the quote",
-                    allowsText = true,
-                ),
-                SceneRegion(
-                    id = "attribution",
-                    rect = RectF(0.08, 0.64, 0.84, 0.06),
-                    zOrder = 2,
-                    purpose = "who said it",
-                    allowsText = true,
-                ),
-                SceneRegion(
-                    id = "character",
-                    rect = RectF(0.36, 0.72, 0.28, 0.2),
-                    zOrder = 1,
-                    purpose = "small character",
-                    allowsText = false,
-                ),
+            SceneLayout(
+                id = "quote-focus",
+                label = "Quote focus",
+                regions =
+                    listOf(
+                        SceneRegion(
+                            id = "quote",
+                            rect = RectF(0.08, 0.28, 0.84, 0.34),
+                            zOrder = 2,
+                            purpose = "the quote",
+                            allowsText = true,
+                        ),
+                        SceneRegion(
+                            id = "attribution",
+                            rect = RectF(0.08, 0.64, 0.84, 0.06),
+                            zOrder = 2,
+                            purpose = "who said it",
+                            allowsText = true,
+                        ),
+                        SceneRegion(
+                            id = "character",
+                            rect = RectF(0.36, 0.72, 0.28, 0.2),
+                            zOrder = 1,
+                            purpose = "small character",
+                            allowsText = false,
+                        ),
+                    ),
+                description = "big quote, small character",
             ),
-            description = "big quote, small character",
-        ),
-    )
+        )
 
     private val byId: Map<String, SceneLayout> = all.associateBy { it.id }
+
     public fun find(id: String): SceneLayout? = byId[id]
-    public fun require(id: String): SceneLayout =
-        byId[id] ?: throw PlatformException("layout.unknown", "unknown layout '$id'")
+
+    public fun require(id: String): SceneLayout = byId[id] ?: throw PlatformException("layout.unknown", "unknown layout '$id'")
 }

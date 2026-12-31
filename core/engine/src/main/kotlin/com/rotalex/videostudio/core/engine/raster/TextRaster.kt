@@ -17,77 +17,78 @@ object BitmapFont {
     /** Advance per character in font units, including tracking. */
     const val ADVANCE: Int = 6
 
-    private val GLYPHS: Map<Char, List<String>> = mapOf(
-        ' ' to listOf(".....", ".....", ".....", ".....", ".....", ".....", "....."),
-        '!' to listOf("..#..", "..#..", "..#..", "..#..", "..#..", ".....", "..#.."),
-        '"' to listOf(".#.#.", ".#.#.", ".#.#.", ".....", ".....", ".....", "....."),
-        '#' to listOf(".#.#.", ".#.#.", "#####", ".#.#.", "#####", ".#.#.", ".#.#."),
-        '$' to listOf("..#..", ".####", "#.#..", ".###.", "..#.#", "####.", "..#.."),
-        '%' to listOf("##..#", "##.#.", "....#", "...#.", "..#..", ".#.##", "#..##"),
-        '&' to listOf(".#...", "#.#..", "#.#..", ".#...", "#.#.#", "#..#.", ".##.#"),
-        '\'' to listOf("..#..", "..#..", ".#...", ".....", ".....", ".....", "....."),
-        '(' to listOf("...#.", "..#..", ".#...", ".#...", ".#...", "..#..", "...#."),
-        ')' to listOf(".#...", "..#..", "...#.", "...#.", "...#.", "..#..", ".#..."),
-        '*' to listOf(".....", "#.#.#", ".###.", "#####", ".###.", "#.#.#", "....."),
-        '+' to listOf(".....", "..#..", "..#..", "#####", "..#..", "..#..", "....."),
-        ',' to listOf(".....", ".....", ".....", ".....", ".##..", ".##..", ".#..."),
-        '-' to listOf(".....", ".....", ".....", "#####", ".....", ".....", "....."),
-        '.' to listOf(".....", ".....", ".....", ".....", ".....", ".##..", ".##.."),
-        '/' to listOf("....#", "....#", "...#.", "..#..", ".#...", "#....", "#...."),
-        '0' to listOf(".###.", "#..##", "#.#.#", "##..#", "#...#", "#...#", ".###."),
-        '1' to listOf("..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###."),
-        '2' to listOf(".###.", "#...#", "....#", "...#.", "..#..", ".#...", "#####"),
-        '3' to listOf("#####", "...#.", "..#..", "...#.", "....#", "#...#", ".###."),
-        '4' to listOf("...#.", "..##.", ".#.#.", "#..#.", "#####", "...#.", "...#."),
-        '5' to listOf("#####", "#....", "####.", "....#", "....#", "#...#", ".###."),
-        '6' to listOf(".###.", "#....", "#....", "####.", "#...#", "#...#", ".###."),
-        '7' to listOf("#####", "....#", "...#.", "..#..", "..#..", "..#..", "..#.."),
-        '8' to listOf(".###.", "#...#", "#...#", ".###.", "#...#", "#...#", ".###."),
-        '9' to listOf(".###.", "#...#", "#...#", ".####", "....#", "....#", ".###."),
-        ':' to listOf(".....", ".##..", ".##..", ".....", ".##..", ".##..", "....."),
-        ';' to listOf(".....", ".##..", ".##..", ".....", ".##..", ".##..", ".#..."),
-        '<' to listOf("...#.", "..#..", ".#...", "#....", ".#...", "..#..", "...#."),
-        '=' to listOf(".....", ".....", "#####", ".....", "#####", ".....", "....."),
-        '>' to listOf(".#...", "..#..", "...#.", "....#", "..#..", "..#..", ".#..."),
-        '?' to listOf(".###.", "#...#", "....#", "...#.", "..#..", ".....", "..#.."),
-        '@' to listOf(".###.", "#...#", "#.###", "#.#.#", "#.###", "#....", ".###."),
-        'A' to listOf(".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"),
-        'B' to listOf("####.", "#...#", "#...#", "####.", "#...#", "#...#", "####."),
-        'C' to listOf(".####", "#....", "#....", "#....", "#....", "#....", ".####"),
-        'D' to listOf("###..", "#..#.", "#...#", "#...#", "#...#", "#..#.", "###.."),
-        'E' to listOf("#####", "#....", "#....", "####.", "#....", "#....", "#####"),
-        'F' to listOf("#####", "#....", "#....", "####.", "#....", "#....", "#...."),
-        'G' to listOf(".####", "#....", "#....", "#.###", "#...#", "#...#", ".###."),
-        'H' to listOf("#...#", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"),
-        'I' to listOf(".###.", "..#..", "..#..", "..#..", "..#..", "..#..", ".###."),
-        'J' to listOf("..###", "...#.", "...#.", "...#.", "...#.", "#..#.", ".##.."),
-        'K' to listOf("#...#", "#..#.", "#.#..", "##...", "#.#..", "#..#.", "#...#"),
-        'L' to listOf("#....", "#....", "#....", "#....", "#....", "#....", "#####"),
-        'M' to listOf("#...#", "##.##", "#.#.#", "#.#.#", "#...#", "#...#", "#...#"),
-        'N' to listOf("#...#", "##..#", "#.#.#", "#..##", "#...#", "#...#", "#...#"),
-        'O' to listOf(".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."),
-        'P' to listOf("####.", "#...#", "#...#", "####.", "#....", "#....", "#...."),
-        'Q' to listOf(".###.", "#...#", "#...#", "#...#", "#.#.#", "#..#.", ".##.#"),
-        'R' to listOf("####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#"),
-        'S' to listOf(".####", "#....", "#....", ".###.", "....#", "....#", "####."),
-        'T' to listOf("#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."),
-        'U' to listOf("#...#", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."),
-        'V' to listOf("#...#", "#...#", "#...#", "#...#", "#...#", ".#.#.", "..#.."),
-        'W' to listOf("#...#", "#...#", "#...#", "#.#.#", "#.#.#", "##.##", "#...#"),
-        'X' to listOf("#...#", ".#.#.", "..#..", "..#..", "..#..", ".#.#.", "#...#"),
-        'Y' to listOf("#...#", "#...#", ".#.#.", "..#..", "..#..", "..#..", "..#.."),
-        'Z' to listOf("#####", "....#", "...#.", "..#..", ".#...", "#....", "#####"),
-        '[' to listOf(".###.", ".#...", ".#...", ".#...", ".#...", ".#...", ".###."),
-        '\\' to listOf("#....", "#....", ".#...", "..#..", "...#.", "....#", "....#"),
-        ']' to listOf(".###.", "...#.", "...#.", "...#.", "...#.", "...#.", ".###."),
-        '^' to listOf("..#..", ".#.#.", ".....", ".....", ".....", ".....", "....."),
-        '_' to listOf(".....", ".....", ".....", ".....", ".....", ".....", "#####"),
-        '`' to listOf("..#..", "..#..", "...#.", ".....", ".....", ".....", "....."),
-        '{' to listOf("...##", "..#..", "..#..", ".#...", "..#..", "..#..", "...##"),
-        '|' to listOf("..#..", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."),
-        '}' to listOf("##...", "..#..", "..#..", "...#.", "..#..", "..#..", "##..."),
-        '~' to listOf(".....", ".....", ".##.#", "#.##.", ".....", ".....", "....."),
-    )
+    private val GLYPHS: Map<Char, List<String>> =
+        mapOf(
+            ' ' to listOf(".....", ".....", ".....", ".....", ".....", ".....", "....."),
+            '!' to listOf("..#..", "..#..", "..#..", "..#..", "..#..", ".....", "..#.."),
+            '"' to listOf(".#.#.", ".#.#.", ".#.#.", ".....", ".....", ".....", "....."),
+            '#' to listOf(".#.#.", ".#.#.", "#####", ".#.#.", "#####", ".#.#.", ".#.#."),
+            '$' to listOf("..#..", ".####", "#.#..", ".###.", "..#.#", "####.", "..#.."),
+            '%' to listOf("##..#", "##.#.", "....#", "...#.", "..#..", ".#.##", "#..##"),
+            '&' to listOf(".#...", "#.#..", "#.#..", ".#...", "#.#.#", "#..#.", ".##.#"),
+            '\'' to listOf("..#..", "..#..", ".#...", ".....", ".....", ".....", "....."),
+            '(' to listOf("...#.", "..#..", ".#...", ".#...", ".#...", "..#..", "...#."),
+            ')' to listOf(".#...", "..#..", "...#.", "...#.", "...#.", "..#..", ".#..."),
+            '*' to listOf(".....", "#.#.#", ".###.", "#####", ".###.", "#.#.#", "....."),
+            '+' to listOf(".....", "..#..", "..#..", "#####", "..#..", "..#..", "....."),
+            ',' to listOf(".....", ".....", ".....", ".....", ".##..", ".##..", ".#..."),
+            '-' to listOf(".....", ".....", ".....", "#####", ".....", ".....", "....."),
+            '.' to listOf(".....", ".....", ".....", ".....", ".....", ".##..", ".##.."),
+            '/' to listOf("....#", "....#", "...#.", "..#..", ".#...", "#....", "#...."),
+            '0' to listOf(".###.", "#..##", "#.#.#", "##..#", "#...#", "#...#", ".###."),
+            '1' to listOf("..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###."),
+            '2' to listOf(".###.", "#...#", "....#", "...#.", "..#..", ".#...", "#####"),
+            '3' to listOf("#####", "...#.", "..#..", "...#.", "....#", "#...#", ".###."),
+            '4' to listOf("...#.", "..##.", ".#.#.", "#..#.", "#####", "...#.", "...#."),
+            '5' to listOf("#####", "#....", "####.", "....#", "....#", "#...#", ".###."),
+            '6' to listOf(".###.", "#....", "#....", "####.", "#...#", "#...#", ".###."),
+            '7' to listOf("#####", "....#", "...#.", "..#..", "..#..", "..#..", "..#.."),
+            '8' to listOf(".###.", "#...#", "#...#", ".###.", "#...#", "#...#", ".###."),
+            '9' to listOf(".###.", "#...#", "#...#", ".####", "....#", "....#", ".###."),
+            ':' to listOf(".....", ".##..", ".##..", ".....", ".##..", ".##..", "....."),
+            ';' to listOf(".....", ".##..", ".##..", ".....", ".##..", ".##..", ".#..."),
+            '<' to listOf("...#.", "..#..", ".#...", "#....", ".#...", "..#..", "...#."),
+            '=' to listOf(".....", ".....", "#####", ".....", "#####", ".....", "....."),
+            '>' to listOf(".#...", "..#..", "...#.", "....#", "..#..", "..#..", ".#..."),
+            '?' to listOf(".###.", "#...#", "....#", "...#.", "..#..", ".....", "..#.."),
+            '@' to listOf(".###.", "#...#", "#.###", "#.#.#", "#.###", "#....", ".###."),
+            'A' to listOf(".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"),
+            'B' to listOf("####.", "#...#", "#...#", "####.", "#...#", "#...#", "####."),
+            'C' to listOf(".####", "#....", "#....", "#....", "#....", "#....", ".####"),
+            'D' to listOf("###..", "#..#.", "#...#", "#...#", "#...#", "#..#.", "###.."),
+            'E' to listOf("#####", "#....", "#....", "####.", "#....", "#....", "#####"),
+            'F' to listOf("#####", "#....", "#....", "####.", "#....", "#....", "#...."),
+            'G' to listOf(".####", "#....", "#....", "#.###", "#...#", "#...#", ".###."),
+            'H' to listOf("#...#", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"),
+            'I' to listOf(".###.", "..#..", "..#..", "..#..", "..#..", "..#..", ".###."),
+            'J' to listOf("..###", "...#.", "...#.", "...#.", "...#.", "#..#.", ".##.."),
+            'K' to listOf("#...#", "#..#.", "#.#..", "##...", "#.#..", "#..#.", "#...#"),
+            'L' to listOf("#....", "#....", "#....", "#....", "#....", "#....", "#####"),
+            'M' to listOf("#...#", "##.##", "#.#.#", "#.#.#", "#...#", "#...#", "#...#"),
+            'N' to listOf("#...#", "##..#", "#.#.#", "#..##", "#...#", "#...#", "#...#"),
+            'O' to listOf(".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."),
+            'P' to listOf("####.", "#...#", "#...#", "####.", "#....", "#....", "#...."),
+            'Q' to listOf(".###.", "#...#", "#...#", "#...#", "#.#.#", "#..#.", ".##.#"),
+            'R' to listOf("####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#"),
+            'S' to listOf(".####", "#....", "#....", ".###.", "....#", "....#", "####."),
+            'T' to listOf("#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."),
+            'U' to listOf("#...#", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."),
+            'V' to listOf("#...#", "#...#", "#...#", "#...#", "#...#", ".#.#.", "..#.."),
+            'W' to listOf("#...#", "#...#", "#...#", "#.#.#", "#.#.#", "##.##", "#...#"),
+            'X' to listOf("#...#", ".#.#.", "..#..", "..#..", "..#..", ".#.#.", "#...#"),
+            'Y' to listOf("#...#", "#...#", ".#.#.", "..#..", "..#..", "..#..", "..#.."),
+            'Z' to listOf("#####", "....#", "...#.", "..#..", ".#...", "#....", "#####"),
+            '[' to listOf(".###.", ".#...", ".#...", ".#...", ".#...", ".#...", ".###."),
+            '\\' to listOf("#....", "#....", ".#...", "..#..", "...#.", "....#", "....#"),
+            ']' to listOf(".###.", "...#.", "...#.", "...#.", "...#.", "...#.", ".###."),
+            '^' to listOf("..#..", ".#.#.", ".....", ".....", ".....", ".....", "....."),
+            '_' to listOf(".....", ".....", ".....", ".....", ".....", ".....", "#####"),
+            '`' to listOf("..#..", "..#..", "...#.", ".....", ".....", ".....", "....."),
+            '{' to listOf("...##", "..#..", "..#..", ".#...", "..#..", "..#..", "...##"),
+            '|' to listOf("..#..", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."),
+            '}' to listOf("##...", "..#..", "..#..", "...#.", "..#..", "..#..", "##..."),
+            '~' to listOf(".....", ".....", ".##.#", "#.##.", ".....", ".....", "....."),
+        )
 
     /** Base glyph rows for [char] (uppercase fallback, '?' for unknown). */
     fun glyphRows(char: Char): List<String> {
@@ -101,28 +102,30 @@ object BitmapFont {
     /** Characters with dedicated glyphs, sorted. */
     fun supportedChars(): List<Char> = GLYPHS.keys.sorted()
 
-    private fun baseChar(char: Char): Char = when (char) {
-        'á', 'Á' -> 'A'
-        'é', 'É' -> 'E'
-        'í', 'Í' -> 'I'
-        'ó', 'Ó' -> 'O'
-        'ú', 'Ú', 'ü', 'Ü' -> 'U'
-        'ñ', 'Ñ' -> 'N'
-        '¡' -> '!'
-        '¿' -> '?'
-        '—', '–' -> '-'
-        '“', '”' -> '"'
-        '‘', '’' -> '\''
-        '…' -> '.'
-        else -> char.uppercaseChar()
-    }
+    private fun baseChar(char: Char): Char =
+        when (char) {
+            'á', 'Á' -> 'A'
+            'é', 'É' -> 'E'
+            'í', 'Í' -> 'I'
+            'ó', 'Ó' -> 'O'
+            'ú', 'Ú', 'ü', 'Ü' -> 'U'
+            'ñ', 'Ñ' -> 'N'
+            '¡' -> '!'
+            '¿' -> '?'
+            '—', '–' -> '-'
+            '“', '”' -> '"'
+            '‘', '’' -> '\''
+            '…' -> '.'
+            else -> char.uppercaseChar()
+        }
 
     /** Accent mark kind for [char], or null. */
-    fun accentOf(char: Char): Accent? = when (char) {
-        'á', 'Á', 'é', 'É', 'í', 'Í', 'ó', 'Ó', 'ú', 'Ú' -> Accent.Acute
-        'ñ', 'Ñ', 'ü', 'Ü' -> Accent.TildeOrDiaeresis
-        else -> null
-    }
+    fun accentOf(char: Char): Accent? =
+        when (char) {
+            'á', 'Á', 'é', 'É', 'í', 'Í', 'ó', 'Ó', 'ú', 'Ú' -> Accent.Acute
+            'ñ', 'Ñ', 'ü', 'Ü' -> Accent.TildeOrDiaeresis
+            else -> null
+        }
 
     /** Accent marks drawn above a glyph. */
     enum class Accent { Acute, TildeOrDiaeresis }
@@ -131,15 +134,18 @@ object BitmapFont {
     fun scaleFor(fontSize: Double): Double = fontSize / CELL_HEIGHT
 
     /** Advance width of one character at [style]. */
-    fun charAdvance(style: TextStyle): Double =
-        ADVANCE * scaleFor(style.fontSize) + style.letterSpacing
+    fun charAdvance(style: TextStyle): Double = ADVANCE * scaleFor(style.fontSize) + style.letterSpacing
 
     /** Width of a single line (no wrapping) at [style]. */
-    fun measureLine(text: String, style: TextStyle): Double {
+    fun measureLine(
+        text: String,
+        style: TextStyle,
+    ): Double {
         if (text.isEmpty()) return 0.0
         val scale = scaleFor(style.fontSize)
-        val glyphsWidth = text.length * ADVANCE * scale +
-            (text.length - 1) * style.letterSpacing
+        val glyphsWidth =
+            text.length * ADVANCE * scale +
+                (text.length - 1) * style.letterSpacing
         // Last character needs no trailing tracking cell.
         return glyphsWidth - scale
     }
@@ -149,7 +155,11 @@ object BitmapFont {
      * baseline at [origin].y and left edge at [origin].x. Bold weights dilate
      * runs horizontally; italic shears x by height.
      */
-    fun glyphRects(text: String, origin: Vec2, style: TextStyle): List<Rect> {
+    fun glyphRects(
+        text: String,
+        origin: Vec2,
+        style: TextStyle,
+    ): List<Rect> {
         val scale = scaleFor(style.fontSize)
         val rects = mutableListOf<Rect>()
         var cursorX = origin.x
@@ -163,12 +173,13 @@ object BitmapFont {
             val smallCap = char.isLowerCase()
             val heightScale = if (smallCap) 0.72 else 1.0
             val glyphTop = top + style.fontSize * (1.0 - heightScale)
-            val boldExtra = when (style.weight) {
-                FontWeight.Light, FontWeight.Regular -> 0.0
-                FontWeight.Medium -> scale * 0.35
-                FontWeight.Bold -> scale * 0.7
-                FontWeight.Black -> scale * 1.1
-            }
+            val boldExtra =
+                when (style.weight) {
+                    FontWeight.Light, FontWeight.Regular -> 0.0
+                    FontWeight.Medium -> scale * 0.35
+                    FontWeight.Bold -> scale * 0.7
+                    FontWeight.Black -> scale * 1.1
+                }
             for (row in rows.indices) {
                 val line = rows[row]
                 var col = 0
@@ -176,11 +187,12 @@ object BitmapFont {
                     if (line[col] == '#') {
                         var end = col
                         while (end + 1 < line.length && line[end + 1] == '#') end++
-                        val shear = if (style.italic) {
-                            (CELL_HEIGHT - row) * scale * 0.18
-                        } else {
-                            0.0
-                        }
+                        val shear =
+                            if (style.italic) {
+                                (CELL_HEIGHT - row) * scale * 0.18
+                            } else {
+                                0.0
+                            }
                         val x0 = cursorX + col * scale + shear
                         val x1 = cursorX + (end + 1) * scale + boldExtra + shear
                         val y0 = glyphTop + row * scale * heightScale
@@ -193,23 +205,30 @@ object BitmapFont {
                 }
             }
             when (accentOf(char)) {
-                Accent.Acute -> rects.add(
-                    Rect(
-                        cursorX + 2.4 * scale, top - 1.1 * scale,
-                        cursorX + 3.6 * scale, top - 0.55 * scale,
-                    ),
-                )
+                Accent.Acute ->
+                    rects.add(
+                        Rect(
+                            cursorX + 2.4 * scale,
+                            top - 1.1 * scale,
+                            cursorX + 3.6 * scale,
+                            top - 0.55 * scale,
+                        ),
+                    )
                 Accent.TildeOrDiaeresis -> {
                     rects.add(
                         Rect(
-                            cursorX + 0.8 * scale, top - 1.0 * scale,
-                            cursorX + 1.9 * scale, top - 0.5 * scale,
+                            cursorX + 0.8 * scale,
+                            top - 1.0 * scale,
+                            cursorX + 1.9 * scale,
+                            top - 0.5 * scale,
                         ),
                     )
                     rects.add(
                         Rect(
-                            cursorX + 3.1 * scale, top - 1.0 * scale,
-                            cursorX + 4.2 * scale, top - 0.5 * scale,
+                            cursorX + 3.1 * scale,
+                            top - 1.0 * scale,
+                            cursorX + 4.2 * scale,
+                            top - 0.5 * scale,
                         ),
                     )
                 }
@@ -222,7 +241,10 @@ object BitmapFont {
 }
 
 /** One laid-out line: text plus its measured width. */
-data class TextLine(val text: String, val width: Double)
+data class TextLine(
+    val text: String,
+    val width: Double,
+)
 
 /** Result of laying out text: lines, block width/height, truncation flag. */
 data class TextLayoutResult(
@@ -268,19 +290,27 @@ object TextLayout {
         }
         val lines = kept.map { TextLine(it, BitmapFont.measureLine(it, style)) }
         val width = lines.maxOfOrNull { it.width } ?: 0.0
-        val height = if (lines.isEmpty()) 0.0 else {
-            style.fontSize + (lines.size - 1) * style.lineHeightPx()
-        }
+        val height =
+            if (lines.isEmpty()) {
+                0.0
+            } else {
+                style.fontSize + (lines.size - 1) * style.lineHeightPx()
+            }
         return TextLayoutResult(lines, width, height, truncated)
     }
 
     /** Wraps one paragraph to [maxWidth], breaking over-long words by character. */
-    fun wrapLine(text: String, style: TextStyle, maxWidth: Double): List<String> {
+    fun wrapLine(
+        text: String,
+        style: TextStyle,
+        maxWidth: Double,
+    ): List<String> {
         require(maxWidth > 0.0) { "maxWidth must be positive" }
         if (text.isEmpty()) return listOf("")
         val words = text.split(" ")
         val lines = mutableListOf<String>()
         var current = StringBuilder()
+
         fun flush() {
             if (current.isNotEmpty()) {
                 lines.add(current.toString())
@@ -316,7 +346,11 @@ object TextLayout {
     }
 
     /** Truncates [text] with a trailing ellipsis to fit [maxWidth] (or just appends one). */
-    fun ellipsize(text: String, style: TextStyle, maxWidth: Double?): String {
+    fun ellipsize(
+        text: String,
+        style: TextStyle,
+        maxWidth: Double?,
+    ): String {
         val ellipsis = "…"
         if (maxWidth == null) return text.trimEnd() + ellipsis
         var result = text.trimEnd()
@@ -329,7 +363,11 @@ object TextLayout {
     }
 
     /** X offset of a line of [lineWidth] inside a box of [boxWidth] per alignment. */
-    fun alignOffset(align: TextAlign, lineWidth: Double, boxWidth: Double): Double =
+    fun alignOffset(
+        align: TextAlign,
+        lineWidth: Double,
+        boxWidth: Double,
+    ): Double =
         when (align) {
             TextAlign.Left, TextAlign.Justify -> 0.0
             TextAlign.Center -> maxOf(0.0, (boxWidth - lineWidth) / 2.0)
@@ -337,16 +375,25 @@ object TextLayout {
         }
 
     /** Baseline y for line [index] when the first baseline is [firstBaseline]. */
-    fun baselineFor(index: Int, firstBaseline: Double, style: TextStyle): Double =
-        firstBaseline + index * style.lineHeightPx()
+    fun baselineFor(
+        index: Int,
+        firstBaseline: Double,
+        style: TextStyle,
+    ): Double = firstBaseline + index * style.lineHeightPx()
 
     /** Number of lines [text] needs at [maxWidth]. */
-    fun lineCount(text: String, style: TextStyle, maxWidth: Double? = null): Int =
-        layout(text, style, maxWidth).lines.size
+    fun lineCount(
+        text: String,
+        style: TextStyle,
+        maxWidth: Double? = null,
+    ): Int = layout(text, style, maxWidth).lines.size
 
     /** True when [text] fits one line of [maxWidth]. */
-    fun fitsOneLine(text: String, style: TextStyle, maxWidth: Double): Boolean =
-        !text.contains('\n') && BitmapFont.measureLine(text, style) <= maxWidth
+    fun fitsOneLine(
+        text: String,
+        style: TextStyle,
+        maxWidth: Double,
+    ): Boolean = !text.contains('\n') && BitmapFont.measureLine(text, style) <= maxWidth
 
     /**
      * Largest font size (searching down from [style]) at which [text] fits
@@ -372,4 +419,3 @@ object TextLayout {
         return low
     }
 }
-

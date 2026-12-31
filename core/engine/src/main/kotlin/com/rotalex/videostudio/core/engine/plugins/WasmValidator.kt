@@ -18,6 +18,7 @@ public class WasmValidator {
     /** Validates [module]; empty result means valid. */
     public fun validate(module: WasmModule): List<WasmValidationError> {
         val errors = ArrayList<WasmValidationError>()
+
         fun moduleError(message: String) {
             errors.add(WasmValidationError(-1, -1, message))
         }
@@ -46,11 +47,12 @@ public class WasmValidator {
             if (!exportNames.add(export.name)) {
                 moduleError("duplicate export ${export.name}")
             }
-            val inRange = when (export.kind) {
-                WasmExportKind.FUNCTION -> export.index in 0 until module.functionCount
-                WasmExportKind.MEMORY -> export.index == 0 && module.hasMemory
-                WasmExportKind.GLOBAL -> export.index in 0 until globalCount(module)
-            }
+            val inRange =
+                when (export.kind) {
+                    WasmExportKind.FUNCTION -> export.index in 0 until module.functionCount
+                    WasmExportKind.MEMORY -> export.index == 0 && module.hasMemory
+                    WasmExportKind.GLOBAL -> export.index in 0 until globalCount(module)
+                }
             if (!inRange) moduleError("export ${export.name} index out of range")
         }
         module.startFunction?.let { start ->
@@ -90,10 +92,12 @@ public class WasmValidator {
     /** True when [module] validates cleanly. */
     public fun isValid(module: WasmModule): Boolean = validate(module).isEmpty()
 
-    private fun globalCount(module: WasmModule): Int =
-        module.imports.count { it.kind is WasmImportKind.Global } + module.globals.size
+    private fun globalCount(module: WasmModule): Int = module.imports.count { it.kind is WasmImportKind.Global } + module.globals.size
 
-    private fun globalType(module: WasmModule, index: Int): Pair<WasmValueType, Boolean>? {
+    private fun globalType(
+        module: WasmModule,
+        index: Int,
+    ): Pair<WasmValueType, Boolean>? {
         val imported = module.imports.filter { it.kind is WasmImportKind.Global }
         if (index < imported.size) {
             val kind = imported[index].kind as WasmImportKind.Global
@@ -110,19 +114,21 @@ public class WasmValidator {
     ): String? {
         if (expr.size != 1) return "constant expression must have exactly one instruction"
         val instr = expr[0]
-        val produced = when (instr.op) {
-            WasmOp.I32_CONST -> WasmValueType.I32
-            WasmOp.I64_CONST -> WasmValueType.I64
-            WasmOp.F32_CONST -> WasmValueType.F32
-            WasmOp.F64_CONST -> WasmValueType.F64
-            WasmOp.GLOBAL_GET -> {
-                val (type, mutable) = globalType(module, instr.a.toInt())
-                    ?: return "global.get index out of range"
-                if (mutable) return "global.get of mutable global in constant expression"
-                type
+        val produced =
+            when (instr.op) {
+                WasmOp.I32_CONST -> WasmValueType.I32
+                WasmOp.I64_CONST -> WasmValueType.I64
+                WasmOp.F32_CONST -> WasmValueType.F32
+                WasmOp.F64_CONST -> WasmValueType.F64
+                WasmOp.GLOBAL_GET -> {
+                    val (type, mutable) =
+                        globalType(module, instr.a.toInt())
+                            ?: return "global.get index out of range"
+                    if (mutable) return "global.get of mutable global in constant expression"
+                    type
+                }
+                else -> return "not a constant instruction: ${instr.op}"
             }
-            else -> return "not a constant instruction: ${instr.op}"
-        }
         return if (produced == expected) null else "produces $produced, expected $expected"
     }
 
@@ -152,7 +158,10 @@ public class WasmValidator {
         val frames = ArrayList<CtrlFrame>()
         frames.add(CtrlFrame(WasmOp.BLOCK, emptyList(), type.results, 0))
 
-        fun error(instrIndex: Int, message: String) {
+        fun error(
+            instrIndex: Int,
+            message: String,
+        ) {
             errors.add(WasmValidationError(functionIndex, instrIndex, message))
         }
 
@@ -170,7 +179,10 @@ public class WasmValidator {
             return stack.removeAt(stack.size - 1)
         }
 
-        fun popExpect(instrIndex: Int, expected: WasmValueType) {
+        fun popExpect(
+            instrIndex: Int,
+            expected: WasmValueType,
+        ) {
             val actual = pop(instrIndex)
             if (actual != null && actual != expected) {
                 error(instrIndex, "type mismatch: expected $expected, got $actual")
@@ -181,7 +193,10 @@ public class WasmValidator {
             for (t in types) push(t)
         }
 
-        fun popAll(instrIndex: Int, types: List<WasmValueType>) {
+        fun popAll(
+            instrIndex: Int,
+            types: List<WasmValueType>,
+        ) {
             for (t in types.asReversed()) popExpect(instrIndex, t)
         }
 
@@ -191,7 +206,10 @@ public class WasmValidator {
             frame.unreachable = true
         }
 
-        fun labelFrame(instrIndex: Int, depth: Long): CtrlFrame? {
+        fun labelFrame(
+            instrIndex: Int,
+            depth: Long,
+        ): CtrlFrame? {
             if (depth < 0 || depth >= frames.size) {
                 error(instrIndex, "branch depth $depth out of range")
                 return null
@@ -202,8 +220,8 @@ public class WasmValidator {
         fun blockSignature(
             instrIndex: Int,
             blockType: Long,
-        ): Pair<List<WasmValueType>, List<WasmValueType>> {
-            return when {
+        ): Pair<List<WasmValueType>, List<WasmValueType>> =
+            when {
                 blockType == -64L -> emptyList<WasmValueType>() to emptyList<WasmValueType>()
                 blockType < 0 -> {
                     val valueType = WasmValueType.fromByte((blockType and 0x7F).toInt())
@@ -224,7 +242,6 @@ public class WasmValidator {
                     }
                 }
             }
-        }
 
         for ((index, instr) in body.instructions.withIndex()) {
             when (instr.op) {
@@ -424,24 +441,29 @@ public class WasmValidator {
         }
     }
 
-    private fun isMemoryOp(op: WasmOp): Boolean =
-        op.name.contains("_LOAD") || op.name.contains("_STORE")
+    private fun isMemoryOp(op: WasmOp): Boolean = op.name.contains("_LOAD") || op.name.contains("_STORE")
 
     /** Operand signature of numeric/memory/const instructions, grouped. */
-    private fun numericSignature(
-        op: WasmOp,
-    ): Pair<List<WasmValueType>, List<WasmValueType>>? =
+    private fun numericSignature(op: WasmOp): Pair<List<WasmValueType>, List<WasmValueType>>? =
         when (op) {
             WasmOp.I32_LOAD, WasmOp.I32_LOAD8_S, WasmOp.I32_LOAD8_U, WasmOp.I32_LOAD16_S,
             WasmOp.I32_LOAD16_U, WasmOp.I32_EQZ, WasmOp.I32_CLZ, WasmOp.I32_CTZ,
-            WasmOp.I32_POPCNT, WasmOp.I32_EXTEND8_S, WasmOp.I32_EXTEND16_S -> listOf(WasmValueType.I32) to listOf(WasmValueType.I32)
+            WasmOp.I32_POPCNT, WasmOp.I32_EXTEND8_S, WasmOp.I32_EXTEND16_S,
+            -> listOf(WasmValueType.I32) to listOf(WasmValueType.I32)
             WasmOp.I64_LOAD, WasmOp.I64_LOAD8_S, WasmOp.I64_LOAD8_U, WasmOp.I64_LOAD16_S,
             WasmOp.I64_LOAD16_U, WasmOp.I64_LOAD32_S, WasmOp.I64_LOAD32_U, WasmOp.I64_EXTEND_I32_S,
-            WasmOp.I64_EXTEND_I32_U -> listOf(WasmValueType.I32) to listOf(WasmValueType.I64)
-            WasmOp.F32_LOAD, WasmOp.F32_CONVERT_I32_S, WasmOp.F32_CONVERT_I32_U, WasmOp.F32_REINTERPRET_I32 -> listOf(WasmValueType.I32) to listOf(WasmValueType.F32)
+            WasmOp.I64_EXTEND_I32_U,
+            -> listOf(WasmValueType.I32) to listOf(WasmValueType.I64)
+            WasmOp.F32_LOAD, WasmOp.F32_CONVERT_I32_S, WasmOp.F32_CONVERT_I32_U, WasmOp.F32_REINTERPRET_I32 ->
+                listOf(WasmValueType.I32) to
+                    listOf(WasmValueType.F32)
             WasmOp.F64_LOAD, WasmOp.F64_CONVERT_I32_S, WasmOp.F64_CONVERT_I32_U -> listOf(WasmValueType.I32) to listOf(WasmValueType.F64)
-            WasmOp.I32_STORE, WasmOp.I32_STORE8, WasmOp.I32_STORE16 -> listOf(WasmValueType.I32, WasmValueType.I32) to emptyList<WasmValueType>()
-            WasmOp.I64_STORE, WasmOp.I64_STORE8, WasmOp.I64_STORE16, WasmOp.I64_STORE32 -> listOf(WasmValueType.I32, WasmValueType.I64) to emptyList<WasmValueType>()
+            WasmOp.I32_STORE, WasmOp.I32_STORE8, WasmOp.I32_STORE16 ->
+                listOf(WasmValueType.I32, WasmValueType.I32) to
+                    emptyList<WasmValueType>()
+            WasmOp.I64_STORE, WasmOp.I64_STORE8, WasmOp.I64_STORE16, WasmOp.I64_STORE32 ->
+                listOf(WasmValueType.I32, WasmValueType.I64) to
+                    emptyList<WasmValueType>()
             WasmOp.F32_STORE -> listOf(WasmValueType.I32, WasmValueType.F32) to emptyList<WasmValueType>()
             WasmOp.F64_STORE -> listOf(WasmValueType.I32, WasmValueType.F64) to emptyList<WasmValueType>()
             WasmOp.I32_CONST -> emptyList<WasmValueType>() to listOf(WasmValueType.I32)
@@ -454,36 +476,52 @@ public class WasmValidator {
             WasmOp.I32_MUL, WasmOp.I32_DIV_S, WasmOp.I32_DIV_U, WasmOp.I32_REM_S,
             WasmOp.I32_REM_U, WasmOp.I32_AND, WasmOp.I32_OR, WasmOp.I32_XOR,
             WasmOp.I32_SHL, WasmOp.I32_SHR_S, WasmOp.I32_SHR_U, WasmOp.I32_ROTL,
-            WasmOp.I32_ROTR -> listOf(WasmValueType.I32, WasmValueType.I32) to listOf(WasmValueType.I32)
+            WasmOp.I32_ROTR,
+            -> listOf(WasmValueType.I32, WasmValueType.I32) to listOf(WasmValueType.I32)
             WasmOp.I64_EQZ, WasmOp.I32_WRAP_I64 -> listOf(WasmValueType.I64) to listOf(WasmValueType.I32)
             WasmOp.I64_EQ, WasmOp.I64_NE, WasmOp.I64_LT_S, WasmOp.I64_LT_U,
             WasmOp.I64_GT_S, WasmOp.I64_GT_U, WasmOp.I64_LE_S, WasmOp.I64_LE_U,
-            WasmOp.I64_GE_S, WasmOp.I64_GE_U -> listOf(WasmValueType.I64, WasmValueType.I64) to listOf(WasmValueType.I32)
+            WasmOp.I64_GE_S, WasmOp.I64_GE_U,
+            -> listOf(WasmValueType.I64, WasmValueType.I64) to listOf(WasmValueType.I32)
             WasmOp.F32_EQ, WasmOp.F32_NE, WasmOp.F32_LT, WasmOp.F32_GT,
-            WasmOp.F32_LE, WasmOp.F32_GE -> listOf(WasmValueType.F32, WasmValueType.F32) to listOf(WasmValueType.I32)
+            WasmOp.F32_LE, WasmOp.F32_GE,
+            -> listOf(WasmValueType.F32, WasmValueType.F32) to listOf(WasmValueType.I32)
             WasmOp.F64_EQ, WasmOp.F64_NE, WasmOp.F64_LT, WasmOp.F64_GT,
-            WasmOp.F64_LE, WasmOp.F64_GE -> listOf(WasmValueType.F64, WasmValueType.F64) to listOf(WasmValueType.I32)
+            WasmOp.F64_LE, WasmOp.F64_GE,
+            -> listOf(WasmValueType.F64, WasmValueType.F64) to listOf(WasmValueType.I32)
             WasmOp.I64_CLZ, WasmOp.I64_CTZ, WasmOp.I64_POPCNT, WasmOp.I64_EXTEND8_S,
-            WasmOp.I64_EXTEND16_S, WasmOp.I64_EXTEND32_S -> listOf(WasmValueType.I64) to listOf(WasmValueType.I64)
+            WasmOp.I64_EXTEND16_S, WasmOp.I64_EXTEND32_S,
+            -> listOf(WasmValueType.I64) to listOf(WasmValueType.I64)
             WasmOp.I64_ADD, WasmOp.I64_SUB, WasmOp.I64_MUL, WasmOp.I64_DIV_S,
             WasmOp.I64_DIV_U, WasmOp.I64_REM_S, WasmOp.I64_REM_U, WasmOp.I64_AND,
             WasmOp.I64_OR, WasmOp.I64_XOR, WasmOp.I64_SHL, WasmOp.I64_SHR_S,
-            WasmOp.I64_SHR_U, WasmOp.I64_ROTL, WasmOp.I64_ROTR -> listOf(WasmValueType.I64, WasmValueType.I64) to listOf(WasmValueType.I64)
+            WasmOp.I64_SHR_U, WasmOp.I64_ROTL, WasmOp.I64_ROTR,
+            -> listOf(WasmValueType.I64, WasmValueType.I64) to listOf(WasmValueType.I64)
             WasmOp.F32_ABS, WasmOp.F32_NEG, WasmOp.F32_CEIL, WasmOp.F32_FLOOR,
-            WasmOp.F32_TRUNC, WasmOp.F32_NEAREST, WasmOp.F32_SQRT -> listOf(WasmValueType.F32) to listOf(WasmValueType.F32)
+            WasmOp.F32_TRUNC, WasmOp.F32_NEAREST, WasmOp.F32_SQRT,
+            -> listOf(WasmValueType.F32) to listOf(WasmValueType.F32)
             WasmOp.F32_ADD, WasmOp.F32_SUB, WasmOp.F32_MUL, WasmOp.F32_DIV,
-            WasmOp.F32_MIN, WasmOp.F32_MAX, WasmOp.F32_COPYSIGN -> listOf(WasmValueType.F32, WasmValueType.F32) to listOf(WasmValueType.F32)
+            WasmOp.F32_MIN, WasmOp.F32_MAX, WasmOp.F32_COPYSIGN,
+            -> listOf(WasmValueType.F32, WasmValueType.F32) to listOf(WasmValueType.F32)
             WasmOp.F64_ABS, WasmOp.F64_NEG, WasmOp.F64_CEIL, WasmOp.F64_FLOOR,
-            WasmOp.F64_TRUNC, WasmOp.F64_NEAREST, WasmOp.F64_SQRT -> listOf(WasmValueType.F64) to listOf(WasmValueType.F64)
+            WasmOp.F64_TRUNC, WasmOp.F64_NEAREST, WasmOp.F64_SQRT,
+            -> listOf(WasmValueType.F64) to listOf(WasmValueType.F64)
             WasmOp.F64_ADD, WasmOp.F64_SUB, WasmOp.F64_MUL, WasmOp.F64_DIV,
-            WasmOp.F64_MIN, WasmOp.F64_MAX, WasmOp.F64_COPYSIGN -> listOf(WasmValueType.F64, WasmValueType.F64) to listOf(WasmValueType.F64)
-            WasmOp.I32_TRUNC_F32_S, WasmOp.I32_TRUNC_F32_U, WasmOp.I32_REINTERPRET_F32 -> listOf(WasmValueType.F32) to listOf(WasmValueType.I32)
+            WasmOp.F64_MIN, WasmOp.F64_MAX, WasmOp.F64_COPYSIGN,
+            -> listOf(WasmValueType.F64, WasmValueType.F64) to listOf(WasmValueType.F64)
+            WasmOp.I32_TRUNC_F32_S, WasmOp.I32_TRUNC_F32_U, WasmOp.I32_REINTERPRET_F32 ->
+                listOf(WasmValueType.F32) to
+                    listOf(WasmValueType.I32)
             WasmOp.I32_TRUNC_F64_S, WasmOp.I32_TRUNC_F64_U -> listOf(WasmValueType.F64) to listOf(WasmValueType.I32)
             WasmOp.I64_TRUNC_F32_S, WasmOp.I64_TRUNC_F32_U -> listOf(WasmValueType.F32) to listOf(WasmValueType.I64)
-            WasmOp.I64_TRUNC_F64_S, WasmOp.I64_TRUNC_F64_U, WasmOp.I64_REINTERPRET_F64 -> listOf(WasmValueType.F64) to listOf(WasmValueType.I64)
+            WasmOp.I64_TRUNC_F64_S, WasmOp.I64_TRUNC_F64_U, WasmOp.I64_REINTERPRET_F64 ->
+                listOf(WasmValueType.F64) to
+                    listOf(WasmValueType.I64)
             WasmOp.F32_CONVERT_I64_S, WasmOp.F32_CONVERT_I64_U -> listOf(WasmValueType.I64) to listOf(WasmValueType.F32)
             WasmOp.F32_DEMOTE_F64 -> listOf(WasmValueType.F64) to listOf(WasmValueType.F32)
-            WasmOp.F64_CONVERT_I64_S, WasmOp.F64_CONVERT_I64_U, WasmOp.F64_REINTERPRET_I64 -> listOf(WasmValueType.I64) to listOf(WasmValueType.F64)
+            WasmOp.F64_CONVERT_I64_S, WasmOp.F64_CONVERT_I64_U, WasmOp.F64_REINTERPRET_I64 ->
+                listOf(WasmValueType.I64) to
+                    listOf(WasmValueType.F64)
             WasmOp.F64_PROMOTE_F32 -> listOf(WasmValueType.F32) to listOf(WasmValueType.F64)
             else -> null
         }

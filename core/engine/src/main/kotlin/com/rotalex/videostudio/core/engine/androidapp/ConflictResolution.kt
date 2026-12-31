@@ -10,17 +10,22 @@ package com.rotalex.videostudio.core.engine.androidapp
  */
 
 /** Vector clock over device ids. Immutable; merge is element-wise max. */
-public data class VectorClock(public val entries: Map<String, Long> = emptyMap()) {
-    init { require(entries.values.all { it >= 0 }) { "negative clock entry" } }
+public data class VectorClock(
+    public val entries: Map<String, Long> = emptyMap(),
+) {
+    init {
+        require(entries.values.all { it >= 0 }) { "negative clock entry" }
+    }
 
-    public fun tick(device: DeviceId): VectorClock =
-        copy(entries = entries + (device.value to (entries[device.value] ?: 0) + 1))
+    public fun tick(device: DeviceId): VectorClock = copy(entries = entries + (device.value to (entries[device.value] ?: 0) + 1))
 
     public fun merge(other: VectorClock): VectorClock {
         val keys = entries.keys + other.entries.keys
-        return VectorClock(keys.associateWith { key ->
-            maxOf(entries[key] ?: 0, other.entries[key] ?: 0)
-        })
+        return VectorClock(
+            keys.associateWith { key ->
+                maxOf(entries[key] ?: 0, other.entries[key] ?: 0)
+            },
+        )
     }
 
     public enum class Relation { EQUAL, BEFORE, AFTER, CONCURRENT }
@@ -42,17 +47,14 @@ public data class VectorClock(public val entries: Map<String, Long> = emptyMap()
         }
     }
 
-    public fun happensBefore(other: VectorClock): Boolean =
-        relationTo(other) == Relation.BEFORE
+    public fun happensBefore(other: VectorClock): Boolean = relationTo(other) == Relation.BEFORE
 
-    public fun isConcurrentWith(other: VectorClock): Boolean =
-        relationTo(other) == Relation.CONCURRENT
+    public fun isConcurrentWith(other: VectorClock): Boolean = relationTo(other) == Relation.CONCURRENT
 
     public val totalTicks: Long get() = entries.values.sum()
 
     /** Compact wire form: `deviceA:3,deviceB:1` sorted by device. */
-    public fun encode(): String =
-        entries.entries.sortedBy { it.key }.joinToString(",") { "${it.key}:${it.value}" }
+    public fun encode(): String = entries.entries.sortedBy { it.key }.joinToString(",") { "${it.key}:${it.value}" }
 
     public companion object {
         public fun decode(text: String): VectorClock? {
@@ -82,17 +84,20 @@ public data class FieldValue<T>(
  * wall time, then device id as a deterministic tie-breaker so every device
  * converges on the same winner without coordination.
  */
-public fun <T> resolveField(local: FieldValue<T>, remote: FieldValue<T>): FieldValue<T> {
-    return when (local.clock.relationTo(remote.clock)) {
+public fun <T> resolveField(
+    local: FieldValue<T>,
+    remote: FieldValue<T>,
+): FieldValue<T> =
+    when (local.clock.relationTo(remote.clock)) {
         VectorClock.Relation.AFTER -> local
         VectorClock.Relation.BEFORE -> remote
-        VectorClock.Relation.EQUAL, VectorClock.Relation.CONCURRENT -> when {
-            local.updatedAtMs != remote.updatedAtMs ->
-                if (local.updatedAtMs > remote.updatedAtMs) local else remote
-            else -> if (local.device.value >= remote.device.value) local else remote
-        }
+        VectorClock.Relation.EQUAL, VectorClock.Relation.CONCURRENT ->
+            when {
+                local.updatedAtMs != remote.updatedAtMs ->
+                    if (local.updatedAtMs > remote.updatedAtMs) local else remote
+                else -> if (local.device.value >= remote.device.value) local else remote
+            }
     }
-}
 
 /** Flat project metadata that syncs field-by-field. */
 public data class ProjectMetadata(
@@ -162,28 +167,42 @@ public fun mergeMetadata(
         // Tag divergence is expected and safe; not contested.
     }
 
-    val merged = ProjectMetadata(
-        projectId = base.projectId,
-        title = mergeField("title", base.title, local.title, remote.title),
-        description = mergeField(
-            "description", base.description, local.description, remote.description,
-        ),
-        favorite = mergeField("favorite", base.favorite, local.favorite, remote.favorite),
-        archived = mergeField("archived", base.archived, local.archived, remote.archived),
-        tags = mergedTags,
-        coverVideoId = mergeField(
-            "coverVideoId", base.coverVideoId, local.coverVideoId, remote.coverVideoId,
-        ),
-        deleted = mergeField("deleted", base.deleted, local.deleted, remote.deleted),
-        version = maxOf(local.version, remote.version),
-    )
+    val merged =
+        ProjectMetadata(
+            projectId = base.projectId,
+            title = mergeField("title", base.title, local.title, remote.title),
+            description =
+                mergeField(
+                    "description",
+                    base.description,
+                    local.description,
+                    remote.description,
+                ),
+            favorite = mergeField("favorite", base.favorite, local.favorite, remote.favorite),
+            archived = mergeField("archived", base.archived, local.archived, remote.archived),
+            tags = mergedTags,
+            coverVideoId =
+                mergeField(
+                    "coverVideoId",
+                    base.coverVideoId,
+                    local.coverVideoId,
+                    remote.coverVideoId,
+                ),
+            deleted = mergeField("deleted", base.deleted, local.deleted, remote.deleted),
+            version = maxOf(local.version, remote.version),
+        )
 
     // Deletion racing an edit always needs a human: resurrecting silently
     // or deleting silently are both data-loss shaped surprises.
-    val deleteVsEdit = (local.deleted.value != base.deleted.value &&
-        remote.title.value != base.title.value) ||
-        (remote.deleted.value != base.deleted.value &&
-            local.title.value != base.title.value)
+    val deleteVsEdit =
+        (
+            local.deleted.value != base.deleted.value &&
+                remote.title.value != base.title.value
+        ) ||
+            (
+                remote.deleted.value != base.deleted.value &&
+                    local.title.value != base.title.value
+            )
     if (deleteVsEdit && "deleted" !in contested) contested += "deleted"
 
     val needsChoice = contested.any { it == "title" || it == "deleted" }
@@ -228,16 +247,17 @@ public fun resolveConflictChoice(
     case: ConflictCase,
     choice: ConflictChoice,
     mergedPayload: String?,
-): AppResult<String?> = when (choice) {
-    ConflictChoice.KEEP_MINE -> ok(case.localPayload)
-    ConflictChoice.KEEP_THEIRS -> ok(null)
-    ConflictChoice.MERGED ->
-        if (mergedPayload.isNullOrBlank()) {
-            err(AppError.Validation("mergedPayload", "merged payload required"))
-        } else {
-            ok(mergedPayload)
-        }
-}
+): AppResult<String?> =
+    when (choice) {
+        ConflictChoice.KEEP_MINE -> ok(case.localPayload)
+        ConflictChoice.KEEP_THEIRS -> ok(null)
+        ConflictChoice.MERGED ->
+            if (mergedPayload.isNullOrBlank()) {
+                err(AppError.Validation("mergedPayload", "merged payload required"))
+            } else {
+                ok(mergedPayload)
+            }
+    }
 
 /**
  * Tombstone retention: deleted entities stay as tombstones long enough for
@@ -268,9 +288,10 @@ public class TombstoneStore(
 
     /** Removes tombstones past retention; returns how many were purged. */
     public fun purge(nowMs: EpochMs): Int {
-        val expired = tombstones.values
-            .filter { nowMs - it.deletedAtMs > retentionMs }
-            .map { it.entityId }
+        val expired =
+            tombstones.values
+                .filter { nowMs - it.deletedAtMs > retentionMs }
+                .map { it.entityId }
         expired.forEach { tombstones.remove(it) }
         return expired.size
     }
@@ -284,10 +305,12 @@ public class TombstoneStore(
  * Lamport timestamp for ordering local events (activity feed, undo stack)
  * where a full vector clock is overkill.
  */
-public data class LamportClock(public val value: Long = 0) {
+public data class LamportClock(
+    public val value: Long = 0,
+) {
     public fun tick(): LamportClock = LamportClock(value + 1)
-    public fun observe(other: LamportClock): LamportClock =
-        LamportClock(maxOf(value, other.value) + 1)
+
+    public fun observe(other: LamportClock): LamportClock = LamportClock(maxOf(value, other.value) + 1)
 }
 
 /** Orders two stamped events deterministically: lamport, then device id. */

@@ -22,38 +22,64 @@ object SceneCodec {
     fun encode(scene: Scene): String {
         val sb = StringBuilder()
         sb.append("videostudio-scene v").append(VERSION).append('\n')
-        sb.append("scene id=").append(escape(scene.id))
-            .append(" name=").append(escape(scene.name))
-            .append(" width=").append(scene.width)
-            .append(" height=").append(scene.height)
-            .append(" fps=").append(scene.fps)
-            .append(" duration=").append(scene.durationFrames)
-            .append(" background=").append(scene.background.toHexString())
+        sb
+            .append("scene id=")
+            .append(escape(scene.id))
+            .append(" name=")
+            .append(escape(scene.name))
+            .append(" width=")
+            .append(scene.width)
+            .append(" height=")
+            .append(scene.height)
+            .append(" fps=")
+            .append(scene.fps)
+            .append(" duration=")
+            .append(scene.durationFrames)
+            .append(" background=")
+            .append(scene.background.toHexString())
             .append('\n')
         for (marker in scene.markers) {
-            sb.append("marker frame=").append(marker.frame)
-                .append(" label=").append(escape(marker.label))
-                .append(" color=").append(marker.color.toHexString())
+            sb
+                .append("marker frame=")
+                .append(marker.frame)
+                .append(" label=")
+                .append(escape(marker.label))
+                .append(" color=")
+                .append(marker.color.toHexString())
                 .append('\n')
         }
         for (layer in scene.layers) encodeLayer(sb, layer, 0)
         return sb.toString()
     }
 
-    private fun encodeLayer(sb: StringBuilder, layer: Layer, depth: Int) {
+    private fun encodeLayer(
+        sb: StringBuilder,
+        layer: Layer,
+        depth: Int,
+    ) {
         val indent = "  ".repeat(depth)
         val t = layer.transform
-        sb.append(indent).append("layer id=").append(escape(layer.id.value))
-            .append(" kind=").append(layer.kind.name)
-            .append(" name=").append(escape(layer.name))
-            .append(" transform=").append(
+        sb
+            .append(indent)
+            .append("layer id=")
+            .append(escape(layer.id.value))
+            .append(" kind=")
+            .append(layer.kind.name)
+            .append(" name=")
+            .append(escape(layer.name))
+            .append(" transform=")
+            .append(
                 listOf(t.a, t.b, t.c, t.d, t.e, t.f).joinToString(","),
-            )
-            .append(" opacity=").append(layer.opacity)
-            .append(" blend=").append(layer.blendMode.name)
-            .append(" visible=").append(layer.visible)
-            .append(" locked=").append(layer.locked)
-            .append(" timing=").append(
+            ).append(" opacity=")
+            .append(layer.opacity)
+            .append(" blend=")
+            .append(layer.blendMode.name)
+            .append(" visible=")
+            .append(layer.visible)
+            .append(" locked=")
+            .append(layer.locked)
+            .append(" timing=")
+            .append(
                 "${layer.timing.startFrame},${layer.timing.endFrame}," +
                     "${layer.timing.inPoint},${layer.timing.stretch}",
             )
@@ -62,65 +88,94 @@ object SceneCodec {
         }
         sb.append('\n')
         for ((key, value) in layer.props.toSortedMap()) {
-            sb.append(indent).append("  prop ").append(key).append(' ')
-                .append(encodeValue(value)).append('\n')
+            sb
+                .append(indent)
+                .append("  prop ")
+                .append(key)
+                .append(' ')
+                .append(encodeValue(value))
+                .append('\n')
         }
         for (effect in layer.effects) {
-            sb.append(indent).append("  effect id=").append(escape(effect.id))
-                .append(" kind=").append(effect.kind.name)
-                .append(" enabled=").append(effect.enabled)
+            sb
+                .append(indent)
+                .append("  effect id=")
+                .append(escape(effect.id))
+                .append(" kind=")
+                .append(effect.kind.name)
+                .append(" enabled=")
+                .append(effect.enabled)
             if (effect.params.isNotEmpty()) {
                 sb.append(" params=").append(
-                    effect.params.toSortedMap().entries
+                    effect.params
+                        .toSortedMap()
+                        .entries
                         .joinToString(",") { "${it.key}:${it.value}" },
                 )
             }
             sb.append('\n')
         }
         for (mask in layer.masks) {
-            sb.append(indent).append("  mask mode=").append(mask.mode.name)
-                .append(" feather=").append(mask.feather)
-                .append(" inverted=").append(mask.inverted)
-                .append(" opacity=").append(mask.opacity)
-                .append(" path=").append(encodePath(mask.path))
+            sb
+                .append(indent)
+                .append("  mask mode=")
+                .append(mask.mode.name)
+                .append(" feather=")
+                .append(mask.feather)
+                .append(" inverted=")
+                .append(mask.inverted)
+                .append(" opacity=")
+                .append(mask.opacity)
+                .append(" path=")
+                .append(encodePath(mask.path))
                 .append('\n')
         }
         layer.matte?.let { matte ->
-            sb.append(indent).append("  matte source=").append(escape(matte.sourceLayerId.value))
-                .append(" type=").append(matte.type.name).append('\n')
+            sb
+                .append(indent)
+                .append("  matte source=")
+                .append(escape(matte.sourceLayerId.value))
+                .append(" type=")
+                .append(matte.type.name)
+                .append('\n')
         }
         for (child in layer.children) encodeLayer(sb, child, depth + 1)
     }
 
-    private fun encodeValue(value: LayerValue): String = when (value) {
-        is LayerValue.Num -> "num:${value.value}"
-        is LayerValue.Str -> "str:${escape(value.value)}"
-        is LayerValue.Bool -> "bool:${value.value}"
-        is LayerValue.Col -> "color:${value.value.toHexString()}"
-        is LayerValue.Vec -> "vec:${value.value.x},${value.value.y}"
-        is LayerValue.RectVal -> "rect:${value.value.left},${value.value.top}," +
-            "${value.value.right},${value.value.bottom}"
-        is LayerValue.NumList -> "numList:${value.value.joinToString(",")}"
-        is LayerValue.ColList -> "colorList:" +
-            value.value.joinToString(",") { it.toHexString() }
-        is LayerValue.StrList -> "strList:" +
-            value.value.joinToString(",") { escape(it) }
-    }
-
-    private fun encodePath(path: Path): String = path.commands.joinToString(";") { cmd ->
-        when (cmd) {
-            is PathCommand.MoveTo -> "M${cmd.point.x},${cmd.point.y}"
-            is PathCommand.LineTo -> "L${cmd.point.x},${cmd.point.y}"
-            is PathCommand.QuadTo ->
-                "Q${cmd.control.x},${cmd.control.y},${cmd.end.x},${cmd.end.y}"
-            is PathCommand.CubicTo ->
-                "C${cmd.control1.x},${cmd.control1.y},${cmd.control2.x},${cmd.control2.y}," +
-                    "${cmd.end.x},${cmd.end.y}"
-            is PathCommand.ArcTo ->
-                "A${cmd.center.x},${cmd.center.y},${cmd.radius},${cmd.startAngle},${cmd.sweepAngle}"
-            PathCommand.Close -> "Z"
+    private fun encodeValue(value: LayerValue): String =
+        when (value) {
+            is LayerValue.Num -> "num:${value.value}"
+            is LayerValue.Str -> "str:${escape(value.value)}"
+            is LayerValue.Bool -> "bool:${value.value}"
+            is LayerValue.Col -> "color:${value.value.toHexString()}"
+            is LayerValue.Vec -> "vec:${value.value.x},${value.value.y}"
+            is LayerValue.RectVal ->
+                "rect:${value.value.left},${value.value.top}," +
+                    "${value.value.right},${value.value.bottom}"
+            is LayerValue.NumList -> "numList:${value.value.joinToString(",")}"
+            is LayerValue.ColList ->
+                "colorList:" +
+                    value.value.joinToString(",") { it.toHexString() }
+            is LayerValue.StrList ->
+                "strList:" +
+                    value.value.joinToString(",") { escape(it) }
         }
-    }
+
+    private fun encodePath(path: Path): String =
+        path.commands.joinToString(";") { cmd ->
+            when (cmd) {
+                is PathCommand.MoveTo -> "M${cmd.point.x},${cmd.point.y}"
+                is PathCommand.LineTo -> "L${cmd.point.x},${cmd.point.y}"
+                is PathCommand.QuadTo ->
+                    "Q${cmd.control.x},${cmd.control.y},${cmd.end.x},${cmd.end.y}"
+                is PathCommand.CubicTo ->
+                    "C${cmd.control1.x},${cmd.control1.y},${cmd.control2.x},${cmd.control2.y}," +
+                        "${cmd.end.x},${cmd.end.y}"
+                is PathCommand.ArcTo ->
+                    "A${cmd.center.x},${cmd.center.y},${cmd.radius},${cmd.startAngle},${cmd.sweepAngle}"
+                PathCommand.Close -> "Z"
+            }
+        }
 
     /** Decodes canonical text; throws IllegalArgumentException on malformed input. */
     fun decode(text: String): Scene {
@@ -145,8 +200,9 @@ object SceneCodec {
                         SceneMarker(
                             frame = fields.getValue("frame").toInt(),
                             label = unescape(fields["label"] ?: ""),
-                            color = fields["color"]?.let { ArgbColor.parseHex(it) }
-                                ?: ArgbColor.GOLD,
+                            color =
+                                fields["color"]?.let { ArgbColor.parseHex(it) }
+                                    ?: ArgbColor.GOLD,
                         ),
                     )
                 }
@@ -156,25 +212,36 @@ object SceneCodec {
                     while (stack.isNotEmpty() && stack.last().first >= depth) {
                         stack.removeLast()
                     }
-                    if (stack.isEmpty()) roots.add(mutable)
-                    else stack.last().second.children.add(mutable)
+                    if (stack.isEmpty()) {
+                        roots.add(mutable)
+                    } else {
+                        stack
+                            .last()
+                            .second.children
+                            .add(mutable)
+                    }
                     stack.add(depth to mutable)
                 }
                 "prop" -> {
-                    val owner = stack.lastOrNull()?.second
-                        ?: throw IllegalArgumentException("prop outside layer: $line")
+                    val owner =
+                        stack.lastOrNull()?.second
+                            ?: throw IllegalArgumentException("prop outside layer: $line")
                     require(parts.size >= 3) { "malformed prop line: $line" }
                     owner.props[parts[1]] = decodeValue(parts.drop(2).joinToString(" "))
                 }
                 "effect" -> {
-                    val owner = stack.lastOrNull()?.second
-                        ?: throw IllegalArgumentException("effect outside layer: $line")
+                    val owner =
+                        stack.lastOrNull()?.second
+                            ?: throw IllegalArgumentException("effect outside layer: $line")
                     val fields = parseFields(parts.drop(1))
-                    val params = fields["params"]?.split(",")?.filter { it.isNotEmpty() }
-                        ?.associate {
-                            val kv = it.split(":")
-                            kv[0] to kv[1].toDouble()
-                        } ?: emptyMap()
+                    val params =
+                        fields["params"]
+                            ?.split(",")
+                            ?.filter { it.isNotEmpty() }
+                            ?.associate {
+                                val kv = it.split(":")
+                                kv[0] to kv[1].toDouble()
+                            } ?: emptyMap()
                     owner.effects.add(
                         EffectInstance(
                             id = unescape(fields.getValue("id")),
@@ -185,8 +252,9 @@ object SceneCodec {
                     )
                 }
                 "mask" -> {
-                    val owner = stack.lastOrNull()?.second
-                        ?: throw IllegalArgumentException("mask outside layer: $line")
+                    val owner =
+                        stack.lastOrNull()?.second
+                            ?: throw IllegalArgumentException("mask outside layer: $line")
                     val fields = parseFields(parts.drop(1))
                     owner.masks.add(
                         MaskSpec(
@@ -199,13 +267,15 @@ object SceneCodec {
                     )
                 }
                 "matte" -> {
-                    val owner = stack.lastOrNull()?.second
-                        ?: throw IllegalArgumentException("matte outside layer: $line")
+                    val owner =
+                        stack.lastOrNull()?.second
+                            ?: throw IllegalArgumentException("matte outside layer: $line")
                     val fields = parseFields(parts.drop(1))
-                    owner.matte = MatteSpec(
-                        LayerId(unescape(fields.getValue("source"))),
-                        MatteType.valueOf(fields["type"] ?: "Alpha"),
-                    )
+                    owner.matte =
+                        MatteSpec(
+                            LayerId(unescape(fields.getValue("source"))),
+                            MatteType.valueOf(fields["type"] ?: "Alpha"),
+                        )
                 }
                 else -> throw IllegalArgumentException("unknown record: ${parts[0]}")
             }
@@ -218,14 +288,17 @@ object SceneCodec {
             height = fields.getValue("height").toInt(),
             fps = fields["fps"]?.toInt() ?: 30,
             durationFrames = fields["duration"]?.toInt() ?: 150,
-            background = fields["background"]?.let { ArgbColor.parseHex(it) }
-                ?: ArgbColor.TRANSPARENT,
+            background =
+                fields["background"]?.let { ArgbColor.parseHex(it) }
+                    ?: ArgbColor.TRANSPARENT,
             layers = roots.map { it.build() },
             markers = markers,
         )
     }
 
-    private class MutableLayer(private val fields: Map<String, String>) {
+    private class MutableLayer(
+        private val fields: Map<String, String>,
+    ) {
         val props = mutableMapOf<String, LayerValue>()
         val effects = mutableListOf<EffectInstance>()
         val masks = mutableListOf<MaskSpec>()
@@ -235,8 +308,9 @@ object SceneCodec {
         fun build(): Layer {
             val t = (fields["transform"] ?: "1,0,0,1,0,0").split(",").map { it.toDouble() }
             require(t.size == 6) { "transform needs 6 components" }
-            val timingParts = (fields["timing"] ?: "0,${Int.MAX_VALUE},0,1.0")
-                .split(",")
+            val timingParts =
+                (fields["timing"] ?: "0,${Int.MAX_VALUE},0,1.0")
+                    .split(",")
             return Layer(
                 id = LayerId(unescape(fields.getValue("id"))),
                 kind = LayerKind.valueOf(fields.getValue("kind")),
@@ -246,28 +320,34 @@ object SceneCodec {
                 blendMode = BlendMode.valueOf(fields["blend"] ?: "Normal"),
                 visible = fields["visible"]?.toBoolean() ?: true,
                 locked = fields["locked"]?.toBoolean() ?: false,
-                timing = LayerTiming(
-                    startFrame = timingParts[0].toInt(),
-                    endFrame = timingParts[1].toInt(),
-                    inPoint = timingParts.getOrNull(2)?.toInt() ?: 0,
-                    stretch = timingParts.getOrNull(3)?.toDouble() ?: 1.0,
-                ),
+                timing =
+                    LayerTiming(
+                        startFrame = timingParts[0].toInt(),
+                        endFrame = timingParts[1].toInt(),
+                        inPoint = timingParts.getOrNull(2)?.toInt() ?: 0,
+                        stretch = timingParts.getOrNull(3)?.toDouble() ?: 1.0,
+                    ),
                 props = props.toMap(),
                 children = children.map { it.build() },
                 effects = effects.toList(),
                 masks = masks.toList(),
                 matte = matte,
-                tags = fields["tags"]?.split(",")?.filter { it.isNotEmpty() }
-                    ?.map { unescape(it) }?.toSet() ?: emptySet(),
+                tags =
+                    fields["tags"]
+                        ?.split(",")
+                        ?.filter { it.isNotEmpty() }
+                        ?.map { unescape(it) }
+                        ?.toSet() ?: emptySet(),
             )
         }
     }
 
     private fun parseFields(parts: List<String>): Map<String, String> =
-        parts.mapNotNull { part ->
-            val index = part.indexOf('=')
-            if (index < 0) null else part.substring(0, index) to part.substring(index + 1)
-        }.toMap()
+        parts
+            .mapNotNull { part ->
+                val index = part.indexOf('=')
+                if (index < 0) null else part.substring(0, index) to part.substring(index + 1)
+            }.toMap()
 
     private fun decodeValue(text: String): LayerValue {
         val type = text.substringBefore(":")
@@ -285,15 +365,18 @@ object SceneCodec {
                 val p = raw.split(",").map { it.toDouble() }
                 LayerValue.RectVal(Rect(p[0], p[1], p[2], p[3]))
             }
-            "numList" -> LayerValue.NumList(
-                if (raw.isEmpty()) emptyList() else raw.split(",").map { it.toDouble() },
-            )
-            "colorList" -> LayerValue.ColList(
-                if (raw.isEmpty()) emptyList() else raw.split(",").map { ArgbColor.parseHex(it) },
-            )
-            "strList" -> LayerValue.StrList(
-                if (raw.isEmpty()) emptyList() else raw.split(",").map { unescape(it) },
-            )
+            "numList" ->
+                LayerValue.NumList(
+                    if (raw.isEmpty()) emptyList() else raw.split(",").map { it.toDouble() },
+                )
+            "colorList" ->
+                LayerValue.ColList(
+                    if (raw.isEmpty()) emptyList() else raw.split(",").map { ArgbColor.parseHex(it) },
+                )
+            "strList" ->
+                LayerValue.StrList(
+                    if (raw.isEmpty()) emptyList() else raw.split(",").map { unescape(it) },
+                )
             else -> throw IllegalArgumentException("unknown prop type: $type")
         }
     }
@@ -304,27 +387,39 @@ object SceneCodec {
         for (part in text.split(";")) {
             if (part.isEmpty()) continue
             val verb = part[0]
-            val numbers = part.substring(1).split(",")
-                .filter { it.isNotEmpty() }.map { it.toDouble() }
+            val numbers =
+                part
+                    .substring(1)
+                    .split(",")
+                    .filter { it.isNotEmpty() }
+                    .map { it.toDouble() }
             when (verb) {
                 'M' -> commands.add(PathCommand.MoveTo(Vec2(numbers[0], numbers[1])))
                 'L' -> commands.add(PathCommand.LineTo(Vec2(numbers[0], numbers[1])))
-                'Q' -> commands.add(
-                    PathCommand.QuadTo(
-                        Vec2(numbers[0], numbers[1]), Vec2(numbers[2], numbers[3]),
-                    ),
-                )
-                'C' -> commands.add(
-                    PathCommand.CubicTo(
-                        Vec2(numbers[0], numbers[1]), Vec2(numbers[2], numbers[3]),
-                        Vec2(numbers[4], numbers[5]),
-                    ),
-                )
-                'A' -> commands.add(
-                    PathCommand.ArcTo(
-                        Vec2(numbers[0], numbers[1]), numbers[2], numbers[3], numbers[4],
-                    ),
-                )
+                'Q' ->
+                    commands.add(
+                        PathCommand.QuadTo(
+                            Vec2(numbers[0], numbers[1]),
+                            Vec2(numbers[2], numbers[3]),
+                        ),
+                    )
+                'C' ->
+                    commands.add(
+                        PathCommand.CubicTo(
+                            Vec2(numbers[0], numbers[1]),
+                            Vec2(numbers[2], numbers[3]),
+                            Vec2(numbers[4], numbers[5]),
+                        ),
+                    )
+                'A' ->
+                    commands.add(
+                        PathCommand.ArcTo(
+                            Vec2(numbers[0], numbers[1]),
+                            numbers[2],
+                            numbers[3],
+                            numbers[4],
+                        ),
+                    )
                 'Z' -> commands.add(PathCommand.Close)
                 else -> throw IllegalArgumentException("unknown path verb: $verb")
             }
@@ -339,7 +434,12 @@ object SceneCodec {
             when (ch) {
                 '%', ' ', '=', ',', ';', ':', '\n', '\r', '\t' -> {
                     sb.append('%')
-                    sb.append(ch.code.toString(16).uppercase().padStart(2, '0'))
+                    sb.append(
+                        ch.code
+                            .toString(16)
+                            .uppercase()
+                            .padStart(2, '0'),
+                    )
                 }
                 else -> sb.append(ch)
             }

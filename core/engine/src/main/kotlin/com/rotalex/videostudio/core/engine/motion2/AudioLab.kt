@@ -25,8 +25,10 @@ import kotlin.math.tanh
 
 const val DEFAULT_SAMPLE_RATE: Int = 44100
 
-fun secondsToSamples(seconds: Double, sampleRate: Int = DEFAULT_SAMPLE_RATE): Int =
-    max(0, (seconds * sampleRate).roundToInt())
+fun secondsToSamples(
+    seconds: Double,
+    sampleRate: Int = DEFAULT_SAMPLE_RATE,
+): Int = max(0, (seconds * sampleRate).roundToInt())
 
 /** ADSR envelope value at time t (seconds since note on, gate = note length). */
 data class Adsr(
@@ -35,7 +37,10 @@ data class Adsr(
     val sustain: Double = 0.65,
     val release: Double = 0.18,
 ) {
-    fun valueAt(t: Double, gateSeconds: Double): Double {
+    fun valueAt(
+        t: Double,
+        gateSeconds: Double,
+    ): Double {
         if (t < 0.0) return 0.0
         return when {
             t < attack -> if (attack <= 0.0) 1.0 else t / attack
@@ -51,12 +56,17 @@ data class Adsr(
             else -> 0.0
         }
     }
+
     fun totalSeconds(gateSeconds: Double): Double = gateSeconds + release
 }
 
 enum class Waveform { SINE, TRIANGLE, SAW, SQUARE, PULSE }
 
-fun oscillatorSample(wave: Waveform, phase: Double, pulseWidth: Double = 0.5): Double {
+fun oscillatorSample(
+    wave: Waveform,
+    phase: Double,
+    pulseWidth: Double = 0.5,
+): Double {
     val p = wrap01(phase)
     return when (wave) {
         Waveform.SINE -> sin(p * TAU)
@@ -68,13 +78,19 @@ fun oscillatorSample(wave: Waveform, phase: Double, pulseWidth: Double = 0.5): D
 }
 
 /** PolyBLEP anti-aliased saw/square for cleaner synth tones. */
-fun polyBlepSaw(phase: Double, phaseInc: Double): Double {
+fun polyBlepSaw(
+    phase: Double,
+    phaseInc: Double,
+): Double {
     var value = 2.0 * wrap01(phase) - 1.0
     value -= polyBlep(wrap01(phase), phaseInc)
     return value
 }
 
-fun polyBlepSquare(phase: Double, phaseInc: Double): Double {
+fun polyBlepSquare(
+    phase: Double,
+    phaseInc: Double,
+): Double {
     val p = wrap01(phase)
     var value = if (p < 0.5) 1.0 else -1.0
     value += polyBlep(p, phaseInc)
@@ -82,7 +98,10 @@ fun polyBlepSquare(phase: Double, phaseInc: Double): Double {
     return value
 }
 
-private fun polyBlep(t: Double, dt: Double): Double {
+private fun polyBlep(
+    t: Double,
+    dt: Double,
+): Double {
     if (dt <= 0.0) return 0.0
     return when {
         t < dt -> {
@@ -112,16 +131,20 @@ class Biquad(
 
     fun process(input: Double): Double {
         val out = b0 * input + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
-        x2 = x1; x1 = input
-        y2 = y1; y1 = out
+        x2 = x1
+        x1 = input
+        y2 = y1
+        y1 = out
         return out
     }
 
-    fun processAll(samples: DoubleArray): DoubleArray =
-        DoubleArray(samples.size) { process(samples[it]) }
+    fun processAll(samples: DoubleArray): DoubleArray = DoubleArray(samples.size) { process(samples[it]) }
 
     fun reset() {
-        x1 = 0.0; x2 = 0.0; y1 = 0.0; y2 = 0.0
+        x1 = 0.0
+        x2 = 0.0
+        y1 = 0.0
+        y2 = 0.0
     }
 
     companion object {
@@ -136,37 +159,73 @@ class Biquad(
             val alpha = sin(w) / (2.0 * max(0.05, q))
             val cosW = cos(w)
             val a = 10.0.pow(gainDb / 40.0)
-            val coeffsList = when (type) {
-                0 -> listOf( // lowpass
-                    (1.0 - cosW) / 2.0, 1.0 - cosW, (1.0 - cosW) / 2.0,
-                    1.0 + alpha, -2.0 * cosW, 1.0 - alpha,
-                )
-                1 -> listOf( // highpass
-                    (1.0 + cosW) / 2.0, -(1.0 + cosW), (1.0 + cosW) / 2.0,
-                    1.0 + alpha, -2.0 * cosW, 1.0 - alpha,
-                )
-                2 -> listOf( // bandpass (constant 0 dB peak)
-                    alpha, 0.0, -alpha,
-                    1.0 + alpha, -2.0 * cosW, 1.0 - alpha,
-                )
-                else -> listOf( // peaking
-                    1.0 + alpha * a, -2.0 * cosW, 1.0 - alpha * a,
-                    1.0 + alpha / a, -2.0 * cosW, 1.0 - alpha / a,
-                )
-            }
+            val coeffsList =
+                when (type) {
+                    0 ->
+                        listOf( // lowpass
+                            (1.0 - cosW) / 2.0,
+                            1.0 - cosW,
+                            (1.0 - cosW) / 2.0,
+                            1.0 + alpha,
+                            -2.0 * cosW,
+                            1.0 - alpha,
+                        )
+                    1 ->
+                        listOf( // highpass
+                            (1.0 + cosW) / 2.0,
+                            -(1.0 + cosW),
+                            (1.0 + cosW) / 2.0,
+                            1.0 + alpha,
+                            -2.0 * cosW,
+                            1.0 - alpha,
+                        )
+                    2 ->
+                        listOf( // bandpass (constant 0 dB peak)
+                            alpha,
+                            0.0,
+                            -alpha,
+                            1.0 + alpha,
+                            -2.0 * cosW,
+                            1.0 - alpha,
+                        )
+                    else ->
+                        listOf( // peaking
+                            1.0 + alpha * a,
+                            -2.0 * cosW,
+                            1.0 - alpha * a,
+                            1.0 + alpha / a,
+                            -2.0 * cosW,
+                            1.0 - alpha / a,
+                        )
+                }
             val a0 = coeffsList[3]
             return Biquad(
-                coeffsList[0] / a0, coeffsList[1] / a0, coeffsList[2] / a0,
-                coeffsList[4] / a0, coeffsList[5] / a0,
+                coeffsList[0] / a0,
+                coeffsList[1] / a0,
+                coeffsList[2] / a0,
+                coeffsList[4] / a0,
+                coeffsList[5] / a0,
             )
         }
 
-        fun lowpass(frequency: Double, q: Double = 0.707, sampleRate: Int = DEFAULT_SAMPLE_RATE):
-            Biquad = coeffs(0, frequency, q, sampleRate)
-        fun highpass(frequency: Double, q: Double = 0.707, sampleRate: Int = DEFAULT_SAMPLE_RATE):
-            Biquad = coeffs(1, frequency, q, sampleRate)
-        fun bandpass(frequency: Double, q: Double = 1.0, sampleRate: Int = DEFAULT_SAMPLE_RATE):
-            Biquad = coeffs(2, frequency, q, sampleRate)
+        fun lowpass(
+            frequency: Double,
+            q: Double = 0.707,
+            sampleRate: Int = DEFAULT_SAMPLE_RATE,
+        ): Biquad = coeffs(0, frequency, q, sampleRate)
+
+        fun highpass(
+            frequency: Double,
+            q: Double = 0.707,
+            sampleRate: Int = DEFAULT_SAMPLE_RATE,
+        ): Biquad = coeffs(1, frequency, q, sampleRate)
+
+        fun bandpass(
+            frequency: Double,
+            q: Double = 1.0,
+            sampleRate: Int = DEFAULT_SAMPLE_RATE,
+        ): Biquad = coeffs(2, frequency, q, sampleRate)
+
         fun peaking(
             frequency: Double,
             q: Double = 1.0,
@@ -175,21 +234,31 @@ class Biquad(
         ): Biquad = coeffs(3, frequency, q, sampleRate, gainDb)
 
         /** Narrow resonator for formant synthesis (high Q bandpass, gain-compensated). */
-        fun resonator(frequency: Double, bandwidth: Double, sampleRate: Int = DEFAULT_SAMPLE_RATE):
-            Biquad {
+        fun resonator(
+            frequency: Double,
+            bandwidth: Double,
+            sampleRate: Int = DEFAULT_SAMPLE_RATE,
+        ): Biquad {
             val q = frequency / max(20.0, bandwidth)
             val filter = coeffs(2, frequency, q, sampleRate)
             // Compensate peak gain so formants sum predictably.
             val gain = bandwidth / max(1.0, frequency) * 2.4
             return Biquad(
-                filter.b0 * gain, filter.b1 * gain, filter.b2 * gain,
-                filter.a1, filter.a2,
+                filter.b0 * gain,
+                filter.b1 * gain,
+                filter.b2 * gain,
+                filter.a1,
+                filter.a2,
             )
         }
     }
 }
 
-fun onePoleLowpass(samples: DoubleArray, cutoffHz: Double, sampleRate: Int): DoubleArray {
+fun onePoleLowpass(
+    samples: DoubleArray,
+    cutoffHz: Double,
+    sampleRate: Int,
+): DoubleArray {
     val alpha = 1.0 - exp(-TAU * cutoffHz / sampleRate)
     val out = DoubleArray(samples.size)
     var state = 0.0
@@ -200,7 +269,10 @@ fun onePoleLowpass(samples: DoubleArray, cutoffHz: Double, sampleRate: Int): Dou
     return out
 }
 
-fun dcBlock(samples: DoubleArray, coefficient: Double = 0.995): DoubleArray {
+fun dcBlock(
+    samples: DoubleArray,
+    coefficient: Double = 0.995,
+): DoubleArray {
     val out = DoubleArray(samples.size)
     var prevIn = 0.0
     var prevOut = 0.0
@@ -213,24 +285,38 @@ fun dcBlock(samples: DoubleArray, coefficient: Double = 0.995): DoubleArray {
     return out
 }
 
-fun softClip(samples: DoubleArray, drive: Double = 1.4): DoubleArray =
-    DoubleArray(samples.size) { tanh(samples[it] * drive) / tanh(drive) }
+fun softClip(
+    samples: DoubleArray,
+    drive: Double = 1.4,
+): DoubleArray = DoubleArray(samples.size) { tanh(samples[it] * drive) / tanh(drive) }
 
-fun normalize(samples: DoubleArray, targetPeak: Double = 0.92): DoubleArray {
+fun normalize(
+    samples: DoubleArray,
+    targetPeak: Double = 0.92,
+): DoubleArray {
     val peak = peakAmplitude(samples)
     if (peak < 1e-12) return samples.copyOf()
     val gain = targetPeak / peak
     return DoubleArray(samples.size) { samples[it] * gain }
 }
 
-fun mixInto(target: DoubleArray, source: DoubleArray, offsetSamples: Int, gain: Double = 1.0) {
+fun mixInto(
+    target: DoubleArray,
+    source: DoubleArray,
+    offsetSamples: Int,
+    gain: Double = 1.0,
+) {
     for (i in source.indices) {
         val pos = offsetSamples + i
         if (pos in target.indices) target[pos] += source[i] * gain
     }
 }
 
-fun fadeInOut(samples: DoubleArray, fadeSeconds: Double, sampleRate: Int): DoubleArray {
+fun fadeInOut(
+    samples: DoubleArray,
+    fadeSeconds: Double,
+    sampleRate: Int,
+): DoubleArray {
     val fade = secondsToSamples(fadeSeconds, sampleRate)
     if (fade <= 0) return samples.copyOf()
     return DoubleArray(samples.size) { i ->
@@ -242,13 +328,16 @@ fun fadeInOut(samples: DoubleArray, fadeSeconds: Double, sampleRate: Int): Doubl
 
 /** MIDI note to frequency; A4 = 69 = 440 Hz. */
 fun midiToFreq(midi: Double): Double = 440.0 * 2.0.pow((midi - 69.0) / 12.0)
+
 fun freqToMidi(freq: Double): Double = 69.0 + 12.0 * (kotlin.math.ln(freq / 440.0) / kotlin.math.ln(2.0))
 
 val NOTE_NAMES = listOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
 
 fun noteName(midi: Int): String = NOTE_NAMES[((midi % 12) + 12) % 12] + (midi / 12 - 1)
 
-enum class ScaleType(val intervals: IntArray) {
+enum class ScaleType(
+    val intervals: IntArray,
+) {
     MAJOR(intArrayOf(0, 2, 4, 5, 7, 9, 11)),
     MINOR(intArrayOf(0, 2, 3, 5, 7, 8, 10)),
     DORIAN(intArrayOf(0, 2, 3, 5, 7, 9, 10)),
@@ -260,7 +349,11 @@ enum class ScaleType(val intervals: IntArray) {
     CHROMATIC(intArrayOf(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)),
 }
 
-fun scaleNote(rootMidi: Int, scale: ScaleType, degree: Int): Int {
+fun scaleNote(
+    rootMidi: Int,
+    scale: ScaleType,
+    degree: Int,
+): Int {
     val size = scale.intervals.size
     val octave = floor(degree.toDouble() / size).toInt()
     val index = ((degree % size) + size) % size
@@ -268,8 +361,12 @@ fun scaleNote(rootMidi: Int, scale: ScaleType, degree: Int): Int {
 }
 
 /** Chord as scale degrees (triad/seventh) over a root. */
-fun chordNotes(rootMidi: Int, scale: ScaleType, degree: Int, seventh: Boolean = false):
-    List<Int> {
+fun chordNotes(
+    rootMidi: Int,
+    scale: ScaleType,
+    degree: Int,
+    seventh: Boolean = false,
+): List<Int> {
     val base = listOf(0, 2, 4) + if (seventh) listOf(6) else emptyList()
     return base.map { scaleNote(rootMidi, scale, degree + it) }
 }
@@ -280,29 +377,42 @@ fun chordNotes(rootMidi: Int, scale: ScaleType, degree: Int, seventh: Boolean = 
  * covers Spanish vowels and common consonants; text is mapped grapheme by
  * grapheme with simple rules (a teaching-grade G2P, declared as such).
  */
-data class FormantSet(val f1: Double, val f2: Double, val f3: Double, val bandwidth: Double = 90.0)
+data class FormantSet(
+    val f1: Double,
+    val f2: Double,
+    val f3: Double,
+    val bandwidth: Double = 90.0,
+)
 
 object Phonemes {
-    val VOWELS: Map<Char, FormantSet> = mapOf(
-        'a' to FormantSet(730.0, 1090.0, 2440.0),
-        'e' to FormantSet(530.0, 1840.0, 2480.0),
-        'i' to FormantSet(270.0, 2290.0, 3010.0),
-        'o' to FormantSet(570.0, 840.0, 2410.0),
-        'u' to FormantSet(300.0, 870.0, 2240.0),
-    )
+    val VOWELS: Map<Char, FormantSet> =
+        mapOf(
+            'a' to FormantSet(730.0, 1090.0, 2440.0),
+            'e' to FormantSet(530.0, 1840.0, 2480.0),
+            'i' to FormantSet(270.0, 2290.0, 3010.0),
+            'o' to FormantSet(570.0, 840.0, 2410.0),
+            'u' to FormantSet(300.0, 870.0, 2240.0),
+        )
+
     // Nasals/liquids: lower, narrower formants.
-    val SONORANTS: Map<Char, FormantSet> = mapOf(
-        'm' to FormantSet(250.0, 1000.0, 2200.0, 70.0),
-        'n' to FormantSet(250.0, 1400.0, 2400.0, 70.0),
-        'l' to FormantSet(360.0, 1300.0, 2600.0, 80.0),
-        'r' to FormantSet(420.0, 1250.0, 2400.0, 90.0),
-        'y' to FormantSet(280.0, 2100.0, 2900.0, 80.0),
-        'w' to FormantSet(300.0, 700.0, 2200.0, 80.0),
-    )
-    val FRICATIVE_CENTER: Map<Char, Double> = mapOf(
-        's' to 6200.0, 'f' to 5200.0, 'j' to 1800.0, 'x' to 1800.0,
-        'z' to 5600.0, 'v' to 4200.0,
-    )
+    val SONORANTS: Map<Char, FormantSet> =
+        mapOf(
+            'm' to FormantSet(250.0, 1000.0, 2200.0, 70.0),
+            'n' to FormantSet(250.0, 1400.0, 2400.0, 70.0),
+            'l' to FormantSet(360.0, 1300.0, 2600.0, 80.0),
+            'r' to FormantSet(420.0, 1250.0, 2400.0, 90.0),
+            'y' to FormantSet(280.0, 2100.0, 2900.0, 80.0),
+            'w' to FormantSet(300.0, 700.0, 2200.0, 80.0),
+        )
+    val FRICATIVE_CENTER: Map<Char, Double> =
+        mapOf(
+            's' to 6200.0,
+            'f' to 5200.0,
+            'j' to 1800.0,
+            'x' to 1800.0,
+            'z' to 5600.0,
+            'v' to 4200.0,
+        )
     val PLOSIVES = setOf('p', 't', 'k', 'b', 'd', 'g')
     val VOICED_PLOSIVES = setOf('b', 'd', 'g')
 }
@@ -326,7 +436,9 @@ data class VoiceParams(
     }
 }
 
-class FormantVoice(private val params: VoiceParams = VoiceParams()) {
+class FormantVoice(
+    private val params: VoiceParams = VoiceParams(),
+) {
     data class Segment(
         val phoneme: Char,
         val startSeconds: Double,
@@ -345,21 +457,23 @@ class FormantVoice(private val params: VoiceParams = VoiceParams()) {
         words.forEachIndexed { wi, word ->
             for (ch in word) {
                 val progress = charIndex.toDouble() / totalChars
-                var pitch = params.basePitchHz *
-                    (1.0 + params.pitchRange * (0.5 - progress))
+                var pitch =
+                    params.basePitchHz *
+                        (1.0 + params.pitchRange * (0.5 - progress))
                 if (question && progress > 0.78) {
                     pitch *= 1.0 + (progress - 0.78) * 1.5
                 }
                 // Stress: first vowel of each word gets pitch + length bump.
                 val isVowel = ch in Phonemes.VOWELS
-                val duration = when {
-                    isVowel -> 0.115
-                    ch in Phonemes.SONORANTS -> 0.075
-                    ch in Phonemes.FRICATIVE_CENTER -> 0.095
-                    ch in Phonemes.PLOSIVES -> 0.070
-                    ch in ".,;:!?¡¿" -> 0.16
-                    else -> 0.055
-                } / params.speed
+                val duration =
+                    when {
+                        isVowel -> 0.115
+                        ch in Phonemes.SONORANTS -> 0.075
+                        ch in Phonemes.FRICATIVE_CENTER -> 0.095
+                        ch in Phonemes.PLOSIVES -> 0.070
+                        ch in ".,;:!?¡¿" -> 0.16
+                        else -> 0.055
+                    } / params.speed
                 if (ch.isLetter() || ch in ".,;:!?") {
                     segments.add(Segment(ch, cursor, duration, pitch))
                     cursor += duration
@@ -371,10 +485,12 @@ class FormantVoice(private val params: VoiceParams = VoiceParams()) {
         return segments
     }
 
-    fun totalDuration(text: String): Double =
-        plan(text).maxOfOrNull { it.startSeconds + it.durationSeconds } ?: 0.0
+    fun totalDuration(text: String): Double = plan(text).maxOfOrNull { it.startSeconds + it.durationSeconds } ?: 0.0
 
-    fun synthesize(text: String, seed: Long = 5L): DoubleArray {
+    fun synthesize(
+        text: String,
+        seed: Long = 5L,
+    ): DoubleArray {
         val segments = plan(text)
         val total = (segments.maxOfOrNull { it.startSeconds + it.durationSeconds } ?: 0.0) + 0.08
         val out = DoubleArray(secondsToSamples(total, params.sampleRate))
@@ -401,6 +517,7 @@ class FormantVoice(private val params: VoiceParams = VoiceParams()) {
         val count = secondsToSamples(segment.durationSeconds, sr)
         val ch = segment.phoneme
         val fade = max(1, secondsToSamples(0.012, sr))
+
         fun envelope(i: Int): Double {
             val attack = clamp01(i.toDouble() / fade)
             val release = clamp01((count - i).toDouble() / fade)
@@ -409,18 +526,20 @@ class FormantVoice(private val params: VoiceParams = VoiceParams()) {
         when {
             ch in Phonemes.VOWELS || ch in Phonemes.SONORANTS -> {
                 val base = Phonemes.VOWELS[ch] ?: Phonemes.SONORANTS.getValue(ch)
-                val formants = FormantSet(
-                    base.f1 * params.formantShift,
-                    base.f2 * params.formantShift,
-                    base.f3 * params.formantShift,
-                    base.bandwidth,
-                )
+                val formants =
+                    FormantSet(
+                        base.f1 * params.formantShift,
+                        base.f2 * params.formantShift,
+                        base.f3 * params.formantShift,
+                        base.bandwidth,
+                    )
                 onFormants(formants)
-                val resonators = listOf(
-                    Biquad.resonator(formants.f1, formants.bandwidth, sr),
-                    Biquad.resonator(formants.f2, formants.bandwidth * 1.3, sr),
-                    Biquad.resonator(formants.f3, formants.bandwidth * 1.7, sr),
-                )
+                val resonators =
+                    listOf(
+                        Biquad.resonator(formants.f1, formants.bandwidth, sr),
+                        Biquad.resonator(formants.f2, formants.bandwidth * 1.3, sr),
+                        Biquad.resonator(formants.f3, formants.bandwidth * 1.7, sr),
+                    )
                 val gains = doubleArrayOf(1.0, 0.55, 0.28)
                 var phase = 0.0
                 for (i in 0 until count) {
@@ -430,12 +549,13 @@ class FormantVoice(private val params: VoiceParams = VoiceParams()) {
                     val vibrato = 1.0 + 0.006 * sin(TAU * 5.2 * (segment.startSeconds + t))
                     val f0 = segment.pitchHz * vibrato
                     phase += f0 / sr
-                    val excitation = if (params.whisper) {
-                        (rng.nextDouble() * 2.0 - 1.0) * 0.8
-                    } else {
-                        glottalPulse(wrap01(phase)) +
-                            (rng.nextDouble() * 2.0 - 1.0) * params.breathiness * 0.35
-                    }
+                    val excitation =
+                        if (params.whisper) {
+                            (rng.nextDouble() * 2.0 - 1.0) * 0.8
+                        } else {
+                            glottalPulse(wrap01(phase)) +
+                                (rng.nextDouble() * 2.0 - 1.0) * params.breathiness * 0.35
+                        }
                     var sample = 0.0
                     for (r in resonators.indices) {
                         sample += resonators[r].process(excitation) * gains[r]
@@ -457,14 +577,16 @@ class FormantVoice(private val params: VoiceParams = VoiceParams()) {
             ch in Phonemes.PLOSIVES -> {
                 // Closure silence then burst; voiced plosives add a voicing bar.
                 val burstAt = (count * 0.62).toInt()
-                val filter = Biquad.bandpass(
-                    when (ch) {
-                        'p', 'b' -> 900.0
-                        't', 'd' -> 3200.0
-                        else -> 2100.0
-                    },
-                    1.1, sr,
-                )
+                val filter =
+                    Biquad.bandpass(
+                        when (ch) {
+                            'p', 'b' -> 900.0
+                            't', 'd' -> 3200.0
+                            else -> 2100.0
+                        },
+                        1.1,
+                        sr,
+                    )
                 var phase = 0.0
                 for (i in 0 until count) {
                     val pos = start + i
@@ -486,8 +608,8 @@ class FormantVoice(private val params: VoiceParams = VoiceParams()) {
     }
 
     /** Rosenberg-style glottal pulse, one period in phase 0..1. */
-    fun glottalPulse(phase: Double): Double {
-        return when {
+    fun glottalPulse(phase: Double): Double =
+        when {
             phase < 0.42 -> {
                 val x = phase / 0.42
                 sin(PI * x) * 0.9
@@ -498,7 +620,6 @@ class FormantVoice(private val params: VoiceParams = VoiceParams()) {
             }
             else -> -0.04 * sin((phase - 0.62) / 0.38 * PI)
         }
-    }
 
     /** Singing vowel: sustained formants with vibrato + pitch glide. */
     fun singVowel(
@@ -512,17 +633,19 @@ class FormantVoice(private val params: VoiceParams = VoiceParams()) {
         val count = secondsToSamples(durationSeconds, sr)
         val out = DoubleArray(count)
         val base = Phonemes.VOWELS[vowel.lowercaseChar()] ?: Phonemes.VOWELS.getValue('a')
-        val formants = FormantSet(
-            base.f1 * params.formantShift,
-            base.f2 * params.formantShift,
-            base.f3 * params.formantShift,
-            base.bandwidth,
-        )
-        val resonators = listOf(
-            Biquad.resonator(formants.f1, formants.bandwidth, sr),
-            Biquad.resonator(formants.f2, formants.bandwidth * 1.3, sr),
-            Biquad.resonator(formants.f3, formants.bandwidth * 1.7, sr),
-        )
+        val formants =
+            FormantSet(
+                base.f1 * params.formantShift,
+                base.f2 * params.formantShift,
+                base.f3 * params.formantShift,
+                base.bandwidth,
+            )
+        val resonators =
+            listOf(
+                Biquad.resonator(formants.f1, formants.bandwidth, sr),
+                Biquad.resonator(formants.f2, formants.bandwidth * 1.3, sr),
+                Biquad.resonator(formants.f3, formants.bandwidth * 1.7, sr),
+            )
         val gains = doubleArrayOf(1.0, 0.55, 0.28)
         val adsr = Adsr(0.06, 0.15, 0.85, 0.22)
         val rng = Rng(seed)
@@ -534,8 +657,9 @@ class FormantVoice(private val params: VoiceParams = VoiceParams()) {
             val vibratoDepth = clamp01((t - 0.25) / 0.4) * 0.008
             val f0 = glide * (1.0 + vibratoDepth * sin(TAU * 5.4 * t))
             phase += f0 / sr
-            val excitation = glottalPulse(wrap01(phase)) +
-                (rng.nextDouble() * 2.0 - 1.0) * params.breathiness * 0.2
+            val excitation =
+                glottalPulse(wrap01(phase)) +
+                    (rng.nextDouble() * 2.0 - 1.0) * params.breathiness * 0.2
             var sample = 0.0
             for (r in resonators.indices) {
                 sample += resonators[r].process(excitation) * gains[r]
@@ -573,9 +697,10 @@ fun vocoder(
     seed: Long = 3L,
 ): DoubleArray {
     val out = DoubleArray(modulator.size)
-    val edges = (0..bands).map { b ->
-        160.0 * Math.pow(5200.0 / 160.0, b.toDouble() / bands)
-    }
+    val edges =
+        (0..bands).map { b ->
+            160.0 * Math.pow(5200.0 / 160.0, b.toDouble() / bands)
+        }
     val rng = Rng(seed)
     var phase = 0.0
     // Precompute modulator envelopes per band with one-pole followers.
@@ -592,13 +717,15 @@ fun vocoder(
             envelopes[band][i] = env
         }
     }
-    val carrierFilters = (0 until bands).map { band ->
-        Biquad.bandpass(sqrt(edges[band] * edges[band + 1]), 1.6, sampleRate)
-    }
+    val carrierFilters =
+        (0 until bands).map { band ->
+            Biquad.bandpass(sqrt(edges[band] * edges[band + 1]), 1.6, sampleRate)
+        }
     for (i in modulator.indices) {
         phase += carrierFreqHz / sampleRate
-        val carrier = polyBlepSaw(phase, carrierFreqHz / sampleRate) * 0.8 +
-            (rng.nextDouble() * 2.0 - 1.0) * 0.12
+        val carrier =
+            polyBlepSaw(phase, carrierFreqHz / sampleRate) * 0.8 +
+                (rng.nextDouble() * 2.0 - 1.0) * 0.12
         var sample = 0.0
         for (band in 0 until bands) {
             sample += carrierFilters[band].process(carrier) * envelopes[band][i] * 2.6
@@ -624,10 +751,11 @@ object Instruments {
         val count = secondsToSamples(durationSeconds, sampleRate)
         val period = max(2, (sampleRate / frequencyHz).roundToInt())
         val rng = Rng(seed)
-        val delay = DoubleArray(period) { i ->
-            (rng.nextDouble() * 2.0 - 1.0) * 0.8 +
-                0.45 * sin(TAU * i / period)
-        }
+        val delay =
+            DoubleArray(period) { i ->
+                (rng.nextDouble() * 2.0 - 1.0) * 0.8 +
+                    0.45 * sin(TAU * i / period)
+            }
         // Brightness: pre-filter the excitation burst.
         if (brightness < 0.99) {
             var prev = 0.0
@@ -713,10 +841,17 @@ object Instruments {
         durationSeconds: Double = 2.4,
         sampleRate: Int = DEFAULT_SAMPLE_RATE,
     ): DoubleArray {
-        val partials = listOf(
-            0.5 to 0.55, 1.0 to 1.0, 1.19 to 0.62, 1.56 to 0.48,
-            2.01 to 0.40, 2.66 to 0.28, 3.36 to 0.18, 4.07 to 0.11,
-        )
+        val partials =
+            listOf(
+                0.5 to 0.55,
+                1.0 to 1.0,
+                1.19 to 0.62,
+                1.56 to 0.48,
+                2.01 to 0.40,
+                2.66 to 0.28,
+                3.36 to 0.18,
+                4.07 to 0.11,
+            )
         val count = secondsToSamples(durationSeconds, sampleRate)
         val out = DoubleArray(count)
         for (i in 0 until count) {
@@ -869,14 +1004,18 @@ object Drums {
         val noise = DoubleArray(count) { rng.nextDouble() * 2.0 - 1.0 }
         val high = Biquad.highpass(7800.0, 0.707, sampleRate).processAll(noise)
         val decayRate = if (open) 8.0 else 52.0
-        val out = DoubleArray(count) { i ->
-            val t = i.toDouble() / sampleRate
-            high[i] * exp(-t * decayRate) * clamp01(t / 0.0015)
-        }
+        val out =
+            DoubleArray(count) { i ->
+                val t = i.toDouble() / sampleRate
+                high[i] * exp(-t * decayRate) * clamp01(t / 0.0015)
+            }
         return normalize(out, 0.72)
     }
 
-    fun clap(sampleRate: Int = DEFAULT_SAMPLE_RATE, seed: Long = 47L): DoubleArray {
+    fun clap(
+        sampleRate: Int = DEFAULT_SAMPLE_RATE,
+        seed: Long = 47L,
+    ): DoubleArray {
         val duration = 0.38
         val count = secondsToSamples(duration, sampleRate)
         val rng = Rng(seed)
@@ -913,17 +1052,21 @@ object Drums {
         return normalize(out, 0.9)
     }
 
-    fun shaker(sampleRate: Int = DEFAULT_SAMPLE_RATE, seed: Long = 53L): DoubleArray {
+    fun shaker(
+        sampleRate: Int = DEFAULT_SAMPLE_RATE,
+        seed: Long = 53L,
+    ): DoubleArray {
         val duration = 0.24
         val count = secondsToSamples(duration, sampleRate)
         val rng = Rng(seed)
         val noise = DoubleArray(count) { rng.nextDouble() * 2.0 - 1.0 }
         val band = Biquad.bandpass(6200.0, 1.1, sampleRate).processAll(noise)
-        val out = DoubleArray(count) { i ->
-            val t = i.toDouble() / sampleRate
-            val env = sin(PI * clamp01(t / duration)).pow(1.6)
-            band[i] * env
-        }
+        val out =
+            DoubleArray(count) { i ->
+                val t = i.toDouble() / sampleRate
+                val env = sin(PI * clamp01(t / duration)).pow(1.6)
+                band[i] * env
+            }
         return normalize(out, 0.66)
     }
 }
@@ -940,22 +1083,39 @@ data class DrumPattern(
     val swing: Double = 0.0,
 ) {
     companion object {
-        val FOUR_ON_FLOOR = DrumPattern(
-            bpm = 124.0, kick = setOf(0, 4, 8, 12), snare = setOf(4, 12),
-            hat = setOf(2, 6, 10, 14), openHat = setOf(14),
-        )
-        val BOOM_BAP = DrumPattern(
-            bpm = 88.0, kick = setOf(0, 7, 10), snare = setOf(4, 12),
-            hat = (0 until 16 step 2).toSet(), openHat = emptySet(), swing = 0.16,
-        )
-        val REGGAETON = DrumPattern(
-            bpm = 94.0, kick = setOf(0, 8), snare = setOf(3, 6, 11, 14),
-            hat = (0 until 16 step 2).toSet(), openHat = emptySet(),
-        )
-        val HALF_TIME = DrumPattern(
-            bpm = 140.0, kick = setOf(0, 10), snare = setOf(8),
-            hat = setOf(0, 3, 6, 8, 11, 14), openHat = setOf(14),
-        )
+        val FOUR_ON_FLOOR =
+            DrumPattern(
+                bpm = 124.0,
+                kick = setOf(0, 4, 8, 12),
+                snare = setOf(4, 12),
+                hat = setOf(2, 6, 10, 14),
+                openHat = setOf(14),
+            )
+        val BOOM_BAP =
+            DrumPattern(
+                bpm = 88.0,
+                kick = setOf(0, 7, 10),
+                snare = setOf(4, 12),
+                hat = (0 until 16 step 2).toSet(),
+                openHat = emptySet(),
+                swing = 0.16,
+            )
+        val REGGAETON =
+            DrumPattern(
+                bpm = 94.0,
+                kick = setOf(0, 8),
+                snare = setOf(3, 6, 11, 14),
+                hat = (0 until 16 step 2).toSet(),
+                openHat = emptySet(),
+            )
+        val HALF_TIME =
+            DrumPattern(
+                bpm = 140.0,
+                kick = setOf(0, 10),
+                snare = setOf(8),
+                hat = setOf(0, 3, 6, 8, 11, 14),
+                openHat = setOf(14),
+            )
     }
 }
 
@@ -1035,8 +1195,10 @@ fun renderGenerativeMusic(config: GenerativeConfig = GenerativeConfig()): Double
         for (beat in listOf(0.0, 2.5)) {
             val bass = Instruments.fmBass(midiToFreq(bassNote.toDouble()), 0.85, sr)
             mixInto(
-                out, bass,
-                secondsToSamples(barStart + beat * 60.0 / config.bpm, sr), 0.72,
+                out,
+                bass,
+                secondsToSamples(barStart + beat * 60.0 / config.bpm, sr),
+                0.72,
             )
         }
         // Arpeggio 8ths with seeded pattern, plucked.
@@ -1047,16 +1209,21 @@ fun renderGenerativeMusic(config: GenerativeConfig = GenerativeConfig()): Double
             val freq = midiToFreq(arpNotes[noteIndex].toDouble() + 12.0)
             val pluck = Instruments.karplusStrong(freq, 0.65, sampleRate = sr, seed = config.seed + bar * 97L + step)
             mixInto(
-                out, pluck,
-                secondsToSamples(barStart + step * secondsPerBar / 8.0, sr), 0.42,
+                out,
+                pluck,
+                secondsToSamples(barStart + step * secondsPerBar / 8.0, sr),
+                0.42,
             )
         }
     }
     // Light drums underneath.
-    val drums = renderDrumPattern(
-        DrumPattern(bpm = config.bpm, swing = 0.08), bars = config.bars,
-        sampleRate = sr, seed = config.seed,
-    )
+    val drums =
+        renderDrumPattern(
+            DrumPattern(bpm = config.bpm, swing = 0.08),
+            bars = config.bars,
+            sampleRate = sr,
+            seed = config.seed,
+        )
     mixInto(out, drums, 0, 0.34)
     return normalize(softClip(out, 1.18), 0.92)
 }
@@ -1161,8 +1328,9 @@ object Foley {
         for (i in 0 until count) {
             val t = i.toDouble() / sampleRate
             val f = clamp01(t / durationSeconds)
-            val rpm = lerp(rpmStart, rpmEnd, Easing.IN_OUT_CUBIC.apply(f)) +
-                sin(TAU * 7.0 * t) * 26.0
+            val rpm =
+                lerp(rpmStart, rpmEnd, Easing.IN_OUT_CUBIC.apply(f)) +
+                    sin(TAU * 7.0 * t) * 26.0
             val firingHz = rpm / 60.0 * 2.0 // 4-cylinder 4-stroke
             phase += firingHz / sampleRate
             val pulse = polyBlepSaw(phase, firingHz / sampleRate)
@@ -1298,10 +1466,11 @@ fun generatedImpulse(
     val channels = if (stereo) 2 else 1
     return Array(channels) { ch ->
         val rng = Rng(seed + ch * 1009L)
-        val raw = DoubleArray(count) { i ->
-            val t = i.toDouble() / sampleRate
-            (rng.nextDouble() * 2.0 - 1.0) * exp(-t * decay)
-        }
+        val raw =
+            DoubleArray(count) { i ->
+                val t = i.toDouble() / sampleRate
+                (rng.nextDouble() * 2.0 - 1.0) * exp(-t * decay)
+            }
         // Early reflections: a few discrete taps.
         val taps = listOf(0.011 to 0.5, 0.019 to 0.38, 0.031 to 0.30, 0.047 to 0.22)
         for ((delay, gain) in taps) {
@@ -1314,7 +1483,10 @@ fun generatedImpulse(
 }
 
 /** Direct convolution (declared O(n*m); use short impulses or FFT path). */
-fun convolve(signal: DoubleArray, impulse: DoubleArray): DoubleArray {
+fun convolve(
+    signal: DoubleArray,
+    impulse: DoubleArray,
+): DoubleArray {
     if (signal.isEmpty() || impulse.isEmpty()) return DoubleArray(0)
     val out = DoubleArray(signal.size + impulse.size - 1)
     for (i in signal.indices) {
@@ -1328,13 +1500,18 @@ fun convolve(signal: DoubleArray, impulse: DoubleArray): DoubleArray {
 }
 
 /** FFT overlap-add convolution for long impulses. */
-fun convolveFft(signal: DoubleArray, impulse: DoubleArray, blockSize: Int = 4096): DoubleArray {
+fun convolveFft(
+    signal: DoubleArray,
+    impulse: DoubleArray,
+    blockSize: Int = 4096,
+): DoubleArray {
     if (signal.isEmpty() || impulse.isEmpty()) return DoubleArray(0)
     val out = DoubleArray(signal.size + impulse.size - 1)
     val fftSize = Fft.nextPowerOfTwo(blockSize + impulse.size)
-    val impulseSpectrum = Fft.forward(
-        DoubleArray(fftSize) { if (it < impulse.size) impulse[it] else 0.0 },
-    )
+    val impulseSpectrum =
+        Fft.forward(
+            DoubleArray(fftSize) { if (it < impulse.size) impulse[it] else 0.0 },
+        )
     var offset = 0
     while (offset < signal.size) {
         val block = DoubleArray(fftSize)
@@ -1370,11 +1547,18 @@ fun reverb(
 }
 
 /** Schroeder algorithmic reverb (comb + allpass network), cheaper than conv. */
-class SchroederReverb(private val sampleRate: Int = DEFAULT_SAMPLE_RATE) {
-    private class Comb(private val delaySamples: Int, private val feedback: Double, private val damp: Double) {
+class SchroederReverb(
+    private val sampleRate: Int = DEFAULT_SAMPLE_RATE,
+) {
+    private class Comb(
+        private val delaySamples: Int,
+        private val feedback: Double,
+        private val damp: Double,
+    ) {
         private val buffer = DoubleArray(delaySamples)
         private var index = 0
         private var filterState = 0.0
+
         fun process(input: Double): Double {
             val out = buffer[index]
             filterState = out * (1.0 - damp) + filterState * damp
@@ -1383,9 +1567,14 @@ class SchroederReverb(private val sampleRate: Int = DEFAULT_SAMPLE_RATE) {
             return out
         }
     }
-    private class Allpass(private val delaySamples: Int, private val feedback: Double) {
+
+    private class Allpass(
+        private val delaySamples: Int,
+        private val feedback: Double,
+    ) {
         private val buffer = DoubleArray(delaySamples)
         private var index = 0
+
         fun process(input: Double): Double {
             val buffered = buffer[index]
             val out = -input + buffered
@@ -1395,18 +1584,24 @@ class SchroederReverb(private val sampleRate: Int = DEFAULT_SAMPLE_RATE) {
         }
     }
 
-    fun process(signal: DoubleArray, wet: Double = 0.3, roomSize: Double = 0.72): DoubleArray {
+    fun process(
+        signal: DoubleArray,
+        wet: Double = 0.3,
+        roomSize: Double = 0.72,
+    ): DoubleArray {
         val scale = sampleRate / 44100.0
         val combDelays = intArrayOf(1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617)
-        val combs = combDelays.map {
-            Comb(max(1, (it * scale).toInt()), 0.70 + roomSize * 0.24, 0.28)
-        }
-        val allpasses = listOf(
-            Allpass(max(1, (556 * scale).toInt()), 0.5),
-            Allpass(max(1, (441 * scale).toInt()), 0.5),
-            Allpass(max(1, (341 * scale).toInt()), 0.5),
-            Allpass(max(1, (225 * scale).toInt()), 0.5),
-        )
+        val combs =
+            combDelays.map {
+                Comb(max(1, (it * scale).toInt()), 0.70 + roomSize * 0.24, 0.28)
+            }
+        val allpasses =
+            listOf(
+                Allpass(max(1, (556 * scale).toInt()), 0.5),
+                Allpass(max(1, (441 * scale).toInt()), 0.5),
+                Allpass(max(1, (341 * scale).toInt()), 0.5),
+                Allpass(max(1, (225 * scale).toInt()), 0.5),
+            )
         val tail = secondsToSamples(1.4, sampleRate)
         val out = DoubleArray(signal.size + tail)
         for (i in out.indices) {
@@ -1522,11 +1717,12 @@ fun sonify(
         val pos = clamp(t / perValue, 0.0, values.size - 1.0)
         val index = min(values.size - 2, floor(pos).toInt())
         val frac = if (values.size == 1) 0.0 else pos - index
-        val value = if (values.size == 1) {
-            values[0]
-        } else {
-            lerp(values[index], values[index + 1], Easing.IN_OUT_CUBIC.apply(frac))
-        }
+        val value =
+            if (values.size == 1) {
+                values[0]
+            } else {
+                lerp(values[index], values[index + 1], Easing.IN_OUT_CUBIC.apply(frac))
+            }
         val f = (value - lo) / span
         val freq = exp(lerp(kotlin.math.ln(minHz), kotlin.math.ln(maxHz), f))
         phase += freq / sampleRate
@@ -1537,31 +1733,64 @@ fun sonify(
 }
 
 /** DTMF tone pair for a keypad character. */
-fun dtmfTone(key: Char, durationSeconds: Double = 0.22, sampleRate: Int = DEFAULT_SAMPLE_RATE):
-    DoubleArray {
-    val rows = mapOf(
-        '1' to 697.0, '2' to 697.0, '3' to 697.0, 'A' to 697.0,
-        '4' to 770.0, '5' to 770.0, '6' to 770.0, 'B' to 770.0,
-        '7' to 852.0, '8' to 852.0, '9' to 852.0, 'C' to 852.0,
-        '*' to 941.0, '0' to 941.0, '#' to 941.0, 'D' to 941.0,
-    )
-    val cols = mapOf(
-        '1' to 1209.0, '4' to 1209.0, '7' to 1209.0, '*' to 1209.0,
-        '2' to 1336.0, '5' to 1336.0, '8' to 1336.0, '0' to 1336.0,
-        '3' to 1477.0, '6' to 1477.0, '9' to 1477.0, '#' to 1477.0,
-        'A' to 1633.0, 'B' to 1633.0, 'C' to 1633.0, 'D' to 1633.0,
-    )
+fun dtmfTone(
+    key: Char,
+    durationSeconds: Double = 0.22,
+    sampleRate: Int = DEFAULT_SAMPLE_RATE,
+): DoubleArray {
+    val rows =
+        mapOf(
+            '1' to 697.0,
+            '2' to 697.0,
+            '3' to 697.0,
+            'A' to 697.0,
+            '4' to 770.0,
+            '5' to 770.0,
+            '6' to 770.0,
+            'B' to 770.0,
+            '7' to 852.0,
+            '8' to 852.0,
+            '9' to 852.0,
+            'C' to 852.0,
+            '*' to 941.0,
+            '0' to 941.0,
+            '#' to 941.0,
+            'D' to 941.0,
+        )
+    val cols =
+        mapOf(
+            '1' to 1209.0,
+            '4' to 1209.0,
+            '7' to 1209.0,
+            '*' to 1209.0,
+            '2' to 1336.0,
+            '5' to 1336.0,
+            '8' to 1336.0,
+            '0' to 1336.0,
+            '3' to 1477.0,
+            '6' to 1477.0,
+            '9' to 1477.0,
+            '#' to 1477.0,
+            'A' to 1633.0,
+            'B' to 1633.0,
+            'C' to 1633.0,
+            'D' to 1633.0,
+        )
     val row = rows[key.uppercaseChar()] ?: throw IllegalArgumentException("bad DTMF key $key")
     val col = cols[key.uppercaseChar()] ?: throw IllegalArgumentException("bad DTMF key $key")
     val count = secondsToSamples(durationSeconds, sampleRate)
-    val out = DoubleArray(count) { i ->
-        val t = i.toDouble() / sampleRate
-        (sin(TAU * row * t) + sin(TAU * col * t)) * 0.42
-    }
+    val out =
+        DoubleArray(count) { i ->
+            val t = i.toDouble() / sampleRate
+            (sin(TAU * row * t) + sin(TAU * col * t)) * 0.42
+        }
     return fadeInOut(out, 0.008, sampleRate)
 }
 
-fun dtmfSequence(keys: String, sampleRate: Int = DEFAULT_SAMPLE_RATE): DoubleArray {
+fun dtmfSequence(
+    keys: String,
+    sampleRate: Int = DEFAULT_SAMPLE_RATE,
+): DoubleArray {
     val toneSeconds = 0.20
     val gapSeconds = 0.09
     val total = keys.length * (toneSeconds + gapSeconds)
@@ -1574,17 +1803,49 @@ fun dtmfSequence(keys: String, sampleRate: Int = DEFAULT_SAMPLE_RATE): DoubleArr
     return out
 }
 
-val MORSE_TABLE: Map<Char, String> = mapOf(
-    'A' to ".-", 'B' to "-...", 'C' to "-.-.", 'D' to "-..", 'E' to ".",
-    'F' to "..-.", 'G' to "--.", 'H' to "....", 'I' to "..", 'J' to ".---",
-    'K' to "-.-", 'L' to ".-..", 'M' to "--", 'N' to "-.", 'O' to "---",
-    'P' to ".--.", 'Q' to "--.-", 'R' to ".-.", 'S' to "...", 'T' to "-",
-    'U' to "..-", 'V' to "...-", 'W' to ".--", 'X' to "-..-", 'Y' to "-.--",
-    'Z' to "--..", '0' to "-----", '1' to ".----", '2' to "..---",
-    '3' to "...--", '4' to "....-", '5' to ".....", '6' to "-....",
-    '7' to "--...", '8' to "---..", '9' to "----.", '.' to ".-.-.-",
-    ',' to "--..--", '?' to "..--..", '!' to "-.-.--",
-)
+val MORSE_TABLE: Map<Char, String> =
+    mapOf(
+        'A' to ".-",
+        'B' to "-...",
+        'C' to "-.-.",
+        'D' to "-..",
+        'E' to ".",
+        'F' to "..-.",
+        'G' to "--.",
+        'H' to "....",
+        'I' to "..",
+        'J' to ".---",
+        'K' to "-.-",
+        'L' to ".-..",
+        'M' to "--",
+        'N' to "-.",
+        'O' to "---",
+        'P' to ".--.",
+        'Q' to "--.-",
+        'R' to ".-.",
+        'S' to "...",
+        'T' to "-",
+        'U' to "..-",
+        'V' to "...-",
+        'W' to ".--",
+        'X' to "-..-",
+        'Y' to "-.--",
+        'Z' to "--..",
+        '0' to "-----",
+        '1' to ".----",
+        '2' to "..---",
+        '3' to "...--",
+        '4' to "....-",
+        '5' to ".....",
+        '6' to "-....",
+        '7' to "--...",
+        '8' to "---..",
+        '9' to "----.",
+        '.' to ".-.-.-",
+        ',' to "--..--",
+        '?' to "..--..",
+        '!' to "-.-.--",
+    )
 
 fun morseEncode(text: String): String =
     text.uppercase().split(' ').joinToString(" / ") { word ->
@@ -1654,7 +1915,10 @@ object Watermark {
     }
 
     /** Returns (detected payload bits, mean correlation confidence 0..1). */
-    fun detect(signal: DoubleArray, seed: Long = 777L): Pair<Long, Double> {
+    fun detect(
+        signal: DoubleArray,
+        seed: Long = 777L,
+    ): Pair<Long, Double> {
         val chipLength = 512
         val chips = signal.size / chipLength
         if (chips == 0) return 0L to 0.0
@@ -1691,16 +1955,28 @@ object Wav {
         val channelCount = channels.size
         val dataSize = frames * channelCount * 2
         val out = ByteArray(44 + dataSize)
-        fun putString(offset: Int, s: String) {
+
+        fun putString(
+            offset: Int,
+            s: String,
+        ) {
             for (i in s.indices) out[offset + i] = s[i].code.toByte()
         }
-        fun putInt(offset: Int, value: Int) {
+
+        fun putInt(
+            offset: Int,
+            value: Int,
+        ) {
             out[offset] = (value and 0xFF).toByte()
             out[offset + 1] = ((value shr 8) and 0xFF).toByte()
             out[offset + 2] = ((value shr 16) and 0xFF).toByte()
             out[offset + 3] = ((value shr 24) and 0xFF).toByte()
         }
-        fun putShort(offset: Int, value: Int) {
+
+        fun putShort(
+            offset: Int,
+            value: Int,
+        ) {
             out[offset] = (value and 0xFF).toByte()
             out[offset + 1] = ((value shr 8) and 0xFF).toByte()
         }
@@ -1730,19 +2006,26 @@ object Wav {
         return out
     }
 
-    data class Decoded(val channels: Array<DoubleArray>, val sampleRate: Int)
+    data class Decoded(
+        val channels: Array<DoubleArray>,
+        val sampleRate: Int,
+    )
 
     fun read(bytes: ByteArray): Decoded {
         require(bytes.size >= 44) { "wav too small" }
-        fun getString(offset: Int, length: Int): String =
-            String(bytes, offset, length, Charsets.US_ASCII)
+
+        fun getString(
+            offset: Int,
+            length: Int,
+        ): String = String(bytes, offset, length, Charsets.US_ASCII)
+
         fun getInt(offset: Int): Int =
             (bytes[offset].toInt() and 0xFF) or
                 ((bytes[offset + 1].toInt() and 0xFF) shl 8) or
                 ((bytes[offset + 2].toInt() and 0xFF) shl 16) or
                 ((bytes[offset + 3].toInt() and 0xFF) shl 24)
-        fun getShort(offset: Int): Int =
-            (bytes[offset].toInt() and 0xFF) or ((bytes[offset + 1].toInt() and 0xFF) shl 8)
+
+        fun getShort(offset: Int): Int = (bytes[offset].toInt() and 0xFF) or ((bytes[offset + 1].toInt() and 0xFF) shl 8)
         require(getString(0, 4) == "RIFF" && getString(8, 4) == "WAVE") { "not a WAV" }
         val channelCount = getShort(22)
         val sampleRate = getInt(24)
@@ -1768,8 +2051,9 @@ object Wav {
         var pos = dataStart
         for (frame in 0 until frames) {
             for (ch in 0 until channelCount) {
-                val value = (bytes[pos].toInt() and 0xFF) or
-                    (bytes[pos + 1].toInt() shl 8)
+                val value =
+                    (bytes[pos].toInt() and 0xFF) or
+                        (bytes[pos + 1].toInt() shl 8)
                 channels[ch][frame] = value / 32768.0
                 pos += 2
             }

@@ -9,10 +9,17 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class MeasureEdgeTest {
-
-    private fun fingerprint(): EnvFingerprint = EnvFingerprint(
-        "cpu-a", 8, 16L * 1024 * 1024 * 1024, "Linux", "6.8", "21", "2.0.0", "nvme",
-    )
+    private fun fingerprint(): EnvFingerprint =
+        EnvFingerprint(
+            "cpu-a",
+            8,
+            16L * 1024 * 1024 * 1024,
+            "Linux",
+            "6.8",
+            "21",
+            "2.0.0",
+            "nvme",
+        )
 
     @Test
     fun unitsFormattingAndParsing() {
@@ -40,10 +47,11 @@ class MeasureEdgeTest {
         val measurement = builder.build()
         val baseline = Baseline.from(measurement).valueOrNull()!!
         assertTrue(baseline.checkCandidate(measurement).isEmpty())
-        val foreignBuilder = MeasurementBuilder(
-            "render",
-            fingerprint().copy(cpuModel = "cpu-b"),
-        )
+        val foreignBuilder =
+            MeasurementBuilder(
+                "render",
+                fingerprint().copy(cpuModel = "cpu-b"),
+            )
         repeat(9) { foreignBuilder.sampleMillis(90.0, LogicalTime(it * 1000L)) }
         val problems = baseline.checkCandidate(foreignBuilder.build())
         assertTrue(problems.any { it.contains("environment changed") })
@@ -52,7 +60,10 @@ class MeasureEdgeTest {
     @Test
     fun inconclusiveWhenEvidenceWeak() {
         // Material median shift but overlapping distributions.
-        fun measurement(name: String, durations: List<Double>): Measurement {
+        fun measurement(
+            name: String,
+            durations: List<Double>,
+        ): Measurement {
             val builder = MeasurementBuilder(name, fingerprint(), MeasurementPolicy.RELAXED)
             durations.forEachIndexed { i, d -> builder.sampleMillis(d, LogicalTime(i * 1000L)) }
             return builder.build()
@@ -76,13 +87,14 @@ class MeasureEdgeTest {
 
     @Test
     fun budgetReportAggregation() {
-        val report = PerfBudgets.report(
-            listOf(
-                PerfBudgets.checkValue(PerfBudget("a", BudgetKind.FRAME_MILLIS, 33.0), 20.0, ""),
-                PerfBudgets.checkValue(PerfBudget("b", BudgetKind.FRAME_MILLIS, 33.0), 30.0, ""),
-                PerfBudgets.checkValue(PerfBudget("c", BudgetKind.FRAME_MILLIS, 33.0), 50.0, ""),
+        val report =
+            PerfBudgets.report(
+                listOf(
+                    PerfBudgets.checkValue(PerfBudget("a", BudgetKind.FRAME_MILLIS, 33.0), 20.0, ""),
+                    PerfBudgets.checkValue(PerfBudget("b", BudgetKind.FRAME_MILLIS, 33.0), 30.0, ""),
+                    PerfBudgets.checkValue(PerfBudget("c", BudgetKind.FRAME_MILLIS, 33.0), 50.0, ""),
+                ),
             )
-        )
         assertFalse(report.allPass)
         assertEquals(1, report.failures.size)
         assertTrue(report.render().contains("FAIL"))

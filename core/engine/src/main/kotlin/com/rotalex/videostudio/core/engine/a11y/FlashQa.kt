@@ -6,30 +6,44 @@ import kotlin.math.min
 import kotlin.math.pow
 
 /** sRGB colour with components in 0..1. */
-data class Rgb(val r: Double, val g: Double, val b: Double) {
+data class Rgb(
+    val r: Double,
+    val g: Double,
+    val b: Double,
+) {
     init {
         require(r in 0.0..1.0 && g in 0.0..1.0 && b in 0.0..1.0) { "components must be in 0..1" }
     }
+
     /** WCAG relative luminance (linearised sRGB). */
     val luminance: Double get() {
         fun lin(c: Double): Double = if (c <= 0.03928) c / 12.92 else ((c + 0.055) / 1.055).pow(2.4)
         return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
     }
+
     /** Saturated-red measure used by the WCAG red-flash rule. */
     val redRatio: Double get() {
         val sum = r + g + b
         return if (sum == 0.0) 0.0 else r / sum
     }
+
     /** True when this colour counts as saturated red (R/(R+G+B) >= 0.8). */
     val isSaturatedRed: Boolean get() = redRatio >= 0.8
 
     companion object {
         /** Builds from 0..255 integer components. */
-        fun of255(r: Int, g: Int, b: Int): Rgb = Rgb(r / 255.0, g / 255.0, b / 255.0)
+        fun of255(
+            r: Int,
+            g: Int,
+            b: Int,
+        ): Rgb = Rgb(r / 255.0, g / 255.0, b / 255.0)
+
         /** Builds from a 0xRRGGBB integer. */
         fun ofHex(hex: Int): Rgb = of255((hex shr 16) and 0xFF, (hex shr 8) and 0xFF, hex and 0xFF)
+
         /** Black. */
         val BLACK: Rgb = Rgb(0.0, 0.0, 0.0)
+
         /** White. */
         val WHITE: Rgb = Rgb(1.0, 1.0, 1.0)
     }
@@ -70,7 +84,12 @@ data class FlashReport(
 }
 
 /** Contrast verdict for text over a background (WCAG 1.4.3 / 1.4.6). */
-data class ContrastReport(val ratio: Double, val passesAA: Boolean, val passesAAA: Boolean, val largeText: Boolean)
+data class ContrastReport(
+    val ratio: Double,
+    val passesAA: Boolean,
+    val passesAAA: Boolean,
+    val largeText: Boolean,
+)
 
 /**
  * Photosensitivity and contrast QA implementing the WCAG definitions:
@@ -81,13 +100,15 @@ data class ContrastReport(val ratio: Double, val passesAA: Boolean, val passesAA
  * not a substitute for a certified analyser on final pixels.
  */
 object FlashQa {
-
     /** Minimum luminance change that counts toward a flash. */
     const val MIN_LUMINANCE_DELTA: Double = 0.10
+
     /** Darker-image luminance ceiling for a general flash. */
     const val MAX_DARKER_LUMINANCE: Double = 0.80
+
     /** Flashes allowed in any one-second window. */
     const val MAX_FLASHES_PER_SECOND: Int = 3
+
     /** Area ratio above which flashes are evaluated (WCAG reference area). */
     const val MIN_AREA_RATIO: Double = 0.25
 
@@ -110,9 +131,10 @@ object FlashQa {
                 worstStart = flash.startMs
             }
         }
-        val redInWindow = evaluated.filter { it.redFlash }.let { reds ->
-            reds.maxOfOrNull { flash -> reds.count { it.startMs in flash.startMs until flash.startMs + 1_000L } } ?: 0
-        }
+        val redInWindow =
+            evaluated.filter { it.redFlash }.let { reds ->
+                reds.maxOfOrNull { flash -> reds.count { it.startMs in flash.startMs until flash.startMs + 1_000L } } ?: 0
+            }
         return FlashReport(
             flashes = flashes,
             maxFlashesInOneSecond = worst,
@@ -139,20 +161,22 @@ object FlashQa {
         for (frame in frames.drop(1)) {
             val delta = frame.meanColor.luminance - anchor.meanColor.luminance
             if (abs(delta) >= MIN_LUMINANCE_DELTA) {
-                out += Transition(
-                    timeMs = frame.timeMs,
-                    fromLuminance = anchor.meanColor.luminance,
-                    toLuminance = frame.meanColor.luminance,
-                    redInvolved = anchor.meanColor.isSaturatedRed || frame.meanColor.isSaturatedRed,
-                    areaRatio = max(anchor.flashingAreaRatio, frame.flashingAreaRatio),
-                )
+                out +=
+                    Transition(
+                        timeMs = frame.timeMs,
+                        fromLuminance = anchor.meanColor.luminance,
+                        toLuminance = frame.meanColor.luminance,
+                        redInvolved = anchor.meanColor.isSaturatedRed || frame.meanColor.isSaturatedRed,
+                        areaRatio = max(anchor.flashingAreaRatio, frame.flashingAreaRatio),
+                    )
                 anchor = frame
             } else if ((delta > 0 && frame.meanColor.luminance > anchor.meanColor.luminance) ||
                 (delta < 0 && frame.meanColor.luminance < anchor.meanColor.luminance)
             ) {
                 // Track the extreme so slow ramps still register once.
                 if (abs(frame.meanColor.luminance - anchor.meanColor.luminance) >=
-                    abs(delta) && sign(frame.meanColor.luminance - anchor.meanColor.luminance) == sign(delta)
+                    abs(delta) &&
+                    sign(frame.meanColor.luminance - anchor.meanColor.luminance) == sign(delta)
                 ) {
                     // keep anchor: transition measured from the turning point
                 }
@@ -161,30 +185,40 @@ object FlashQa {
         return out
     }
 
-    private fun sign(value: Double): Int = when {
-        value > 0 -> 1
-        value < 0 -> -1
-        else -> 0
-    }
+    private fun sign(value: Double): Int =
+        when {
+            value > 0 -> 1
+            value < 0 -> -1
+            else -> 0
+        }
 
-    private fun pairTransitions(transitions: List<Transition>, frames: List<FrameSample>): List<FlashEvent> {
+    private fun pairTransitions(
+        transitions: List<Transition>,
+        frames: List<FrameSample>,
+    ): List<FlashEvent> {
         val flashes = mutableListOf<FlashEvent>()
         var i = 0
         while (i + 1 < transitions.size) {
             val first = transitions[i]
             val second = transitions[i + 1]
             val opposing = sign(first.delta) != 0 && sign(first.delta) == -sign(second.delta)
-            val qualifies = opposing &&
-                (first.darker < MAX_DARKER_LUMINANCE || second.darker < MAX_DARKER_LUMINANCE ||
-                    first.redInvolved || second.redInvolved)
+            val qualifies =
+                opposing &&
+                    (
+                        first.darker < MAX_DARKER_LUMINANCE ||
+                            second.darker < MAX_DARKER_LUMINANCE ||
+                            first.redInvolved ||
+                            second.redInvolved
+                    )
             if (qualifies) {
-                flashes += FlashEvent(
-                    startMs = first.timeMs,
-                    endMs = second.timeMs,
-                    peakLuminanceDelta = max(abs(first.delta), abs(second.delta)),
-                    redFlash = first.redInvolved || second.redInvolved,
-                    areaRatio = max(first.areaRatio, second.areaRatio),
-                )
+                flashes +=
+                    FlashEvent(
+                        startMs = first.timeMs,
+                        endMs = second.timeMs,
+                        peakLuminanceDelta = max(abs(first.delta), abs(second.delta)),
+                        redFlash = first.redInvolved || second.redInvolved,
+                        areaRatio = max(first.areaRatio, second.areaRatio),
+                    )
                 i += 2
             } else {
                 i += 1
@@ -194,14 +228,21 @@ object FlashQa {
     }
 
     /** WCAG contrast ratio between two colours, 1..21. */
-    fun contrastRatio(foreground: Rgb, background: Rgb): Double {
+    fun contrastRatio(
+        foreground: Rgb,
+        background: Rgb,
+    ): Double {
         val lighter = max(foreground.luminance, background.luminance)
         val darker = min(foreground.luminance, background.luminance)
         return (lighter + 0.05) / (darker + 0.05)
     }
 
     /** Contrast verdict; large text (>= 18pt, or 14pt bold) has lower bars. */
-    fun contrast(foreground: Rgb, background: Rgb, largeText: Boolean = false): ContrastReport {
+    fun contrast(
+        foreground: Rgb,
+        background: Rgb,
+        largeText: Boolean = false,
+    ): ContrastReport {
         val ratio = contrastRatio(foreground, background)
         val aaBar = if (largeText) 3.0 else 4.5
         val aaaBar = if (largeText) 4.5 else 7.0
@@ -213,13 +254,22 @@ object FlashQa {
      * black or white (whichever direction reaches [targetRatio] first).
      * Returns null when neither extreme can reach the target.
      */
-    fun repairContrast(foreground: Rgb, background: Rgb, targetRatio: Double = 4.5): Rgb? {
+    fun repairContrast(
+        foreground: Rgb,
+        background: Rgb,
+        targetRatio: Double = 4.5,
+    ): Rgb? {
         if (contrastRatio(foreground, background) >= targetRatio) return foreground
-        fun blend(to: Rgb, t: Double): Rgb = Rgb(
-            foreground.r + (to.r - foreground.r) * t,
-            foreground.g + (to.g - foreground.g) * t,
-            foreground.b + (to.b - foreground.b) * t,
-        )
+
+        fun blend(
+            to: Rgb,
+            t: Double,
+        ): Rgb =
+            Rgb(
+                foreground.r + (to.r - foreground.r) * t,
+                foreground.g + (to.g - foreground.g) * t,
+                foreground.b + (to.b - foreground.b) * t,
+            )
         var best: Rgb? = null
         var bestT = Double.POSITIVE_INFINITY
         for (extreme in listOf(Rgb.BLACK, Rgb.WHITE)) {
@@ -243,8 +293,11 @@ object FlashQa {
      * sequence must slow down (factor > 1) to satisfy three-per-second.
      */
     fun slowdownFactor(report: FlashReport): Double =
-        if (report.maxFlashesInOneSecond <= MAX_FLASHES_PER_SECOND) 1.0
-        else report.maxFlashesInOneSecond.toDouble() / MAX_FLASHES_PER_SECOND
+        if (report.maxFlashesInOneSecond <= MAX_FLASHES_PER_SECOND) {
+            1.0
+        } else {
+            report.maxFlashesInOneSecond.toDouble() / MAX_FLASHES_PER_SECOND
+        }
 
     /** Luminance series of [frames], for plotting or downstream analysis. */
     fun luminanceSeries(frames: List<FrameSample>): List<Pair<Long, Double>> =

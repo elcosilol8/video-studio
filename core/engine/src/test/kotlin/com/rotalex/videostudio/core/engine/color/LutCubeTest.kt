@@ -7,8 +7,11 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 
 class LutCubeTest {
-
-    private fun assertVecEquals(expected: Vec3, actual: Vec3, eps: Double = 1e-6) {
+    private fun assertVecEquals(
+        expected: Vec3,
+        actual: Vec3,
+        eps: Double = 1e-6,
+    ) {
         assertEquals(expected.x, actual.x, eps, "x")
         assertEquals(expected.y, actual.y, eps, "y")
         assertEquals(expected.z, actual.z, eps, "z")
@@ -19,8 +22,10 @@ class LutCubeTest {
         val lut = Lut3d.identity(17)
         assertTrue(lut.isIdentity())
         for (color in listOf(
-            Vec3(0.0, 0.0, 0.0), Vec3(1.0, 1.0, 1.0),
-            Vec3(0.25, 0.5, 0.75), Vec3(0.1, 0.9, 0.3),
+            Vec3(0.0, 0.0, 0.0),
+            Vec3(1.0, 1.0, 1.0),
+            Vec3(0.25, 0.5, 0.75),
+            Vec3(0.1, 0.9, 0.3),
         )) {
             assertVecEquals(color, lut.apply(color), 1e-9)
             assertVecEquals(
@@ -44,9 +49,10 @@ class LutCubeTest {
 
     @Test
     fun `tetrahedral exact on diagonal and lattice`() {
-        val lut = Lut3d.bake(9) { rgb ->
-            Vec3(rgb.x * rgb.x, rgb.y, 1.0 - rgb.z)
-        }
+        val lut =
+            Lut3d.bake(9) { rgb ->
+                Vec3(rgb.x * rgb.x, rgb.y, 1.0 - rgb.z)
+            }
         // Lattice point: exact.
         assertVecEquals(
             Vec3(0.25, 0.5, 0.5),
@@ -72,11 +78,12 @@ class LutCubeTest {
 
     @Test
     fun `domain mapping`() {
-        val lut = Lut3d.identity(
-            17,
-            domainMin = Vec3.ZERO,
-            domainMax = Vec3(4.0, 4.0, 4.0),
-        )
+        val lut =
+            Lut3d.identity(
+                17,
+                domainMin = Vec3.ZERO,
+                domainMax = Vec3(4.0, 4.0, 4.0),
+            )
         assertVecEquals(Vec3(2.0, 1.0, 0.5), lut.apply(Vec3(2.0, 1.0, 0.5)), 1e-9)
         // Out-of-domain clamps.
         assertVecEquals(Vec3(4.0, 4.0, 4.0), lut.apply(Vec3(9.0, 9.0, 9.0)), 1e-9)
@@ -107,9 +114,10 @@ class LutCubeTest {
 
     @Test
     fun `cube text round trip`() {
-        val lut = Lut3d.bake(9, title = "Test LUT") { rgb ->
-            Vec3(rgb.x * 0.9, rgb.y, rgb.z * 1.1)
-        }
+        val lut =
+            Lut3d.bake(9, title = "Test LUT") { rgb ->
+                Vec3(rgb.x * 0.9, rgb.y, rgb.z * 1.1)
+            }
         val text = lut.toCubeText()
         assertTrue(text.contains("LUT_3D_SIZE 9"))
         assertTrue(text.contains("TITLE \"Test LUT\""))
@@ -121,7 +129,8 @@ class LutCubeTest {
 
     @Test
     fun `cube parser handles comments and domain`() {
-        val cube = """
+        val cube =
+            """
             # comment line
             TITLE "mini"
             LUT_3D_SIZE 2
@@ -135,7 +144,7 @@ class LutCubeTest {
             1 0 1
             0 1 1
             1 1 1
-        """.trimIndent()
+            """.trimIndent()
         val parsed = CubeParser.parse(cube)
         assertEquals("mini", parsed.title)
         assertVecEquals(
@@ -147,7 +156,8 @@ class LutCubeTest {
 
     @Test
     fun `cube parser with 1d shaper`() {
-        val cube = """
+        val cube =
+            """
             LUT_1D_SIZE 2
             LUT_3D_SIZE 2
             0 0 0
@@ -160,7 +170,7 @@ class LutCubeTest {
             1 0 1
             0 1 1
             1 1 1
-        """.trimIndent()
+            """.trimIndent()
         val parsed = CubeParser.parse(cube)
         assertEquals(2, parsed.lut1d?.size)
         assertEquals(2, parsed.lut3d?.size)
@@ -189,13 +199,14 @@ class LutCubeTest {
 
     @Test
     fun `lut1d curve`() {
-        val gamma = Lut1d.bake(256) { rgb ->
-            Vec3(
-                Math.pow(rgb.x, 1.0 / 2.2),
-                Math.pow(rgb.y, 1.0 / 2.2),
-                Math.pow(rgb.z, 1.0 / 2.2),
-            )
-        }
+        val gamma =
+            Lut1d.bake(256) { rgb ->
+                Vec3(
+                    Math.pow(rgb.x, 1.0 / 2.2),
+                    Math.pow(rgb.y, 1.0 / 2.2),
+                    Math.pow(rgb.z, 1.0 / 2.2),
+                )
+            }
         assertEquals(
             Math.pow(0.5, 1.0 / 2.2),
             gamma.applyChannel(0.5, 0),

@@ -38,8 +38,10 @@ public data class WorkerAssignment(
 public enum class PartitionStrategy {
     /** Contiguous blocks: best CAS locality, worst balance under skew. */
     CONTIGUOUS_BLOCKS,
+
     /** Round-robin by segment: spreads scene-cost skew evenly. */
     ROUND_ROBIN,
+
     /** Longest-processing-time first: best makespan balance. */
     LONGEST_FIRST,
 }
@@ -62,7 +64,11 @@ public object SegmentPartition {
         val costs = plan.segments.associate { it.index to costMillisFor(it.index).coerceAtLeast(1L) }
         val assigned = workers.associate { it.workerId to mutableListOf<Int>() }
         val loadMillis = workers.associate { it.workerId to 0L }.toMutableMap()
-        fun assign(worker: WorkerCapacity, segmentIndex: Int) {
+
+        fun assign(
+            worker: WorkerCapacity,
+            segmentIndex: Int,
+        ) {
             assigned.getValue(worker.workerId).add(segmentIndex)
             loadMillis[worker.workerId] = loadMillis.getValue(worker.workerId) +
                 (costs.getValue(segmentIndex) / worker.relativeSpeed).toLong()
@@ -98,8 +104,7 @@ public object SegmentPartition {
     }
 
     /** Makespan (slowest worker) of a partition, estimated millis. */
-    public fun makespanMillis(assignments: List<WorkerAssignment>): Long =
-        assignments.maxOfOrNull { it.estimatedCostMillis } ?: 0L
+    public fun makespanMillis(assignments: List<WorkerAssignment>): Long = assignments.maxOfOrNull { it.estimatedCostMillis } ?: 0L
 
     /** Load imbalance: makespan / mean load, 1.0 is perfect. */
     public fun imbalance(assignments: List<WorkerAssignment>): Double {
@@ -119,8 +124,9 @@ public object SegmentPartition {
     ): List<SegmentTask> {
         val ordered = plan.segments.sortedByDescending { costMillisFor(it.index) }
         return ordered.mapIndexed { rank, segment ->
-            val key = keysByIndex[segment.index]
-                ?: throw IllegalArgumentException("missing key for segment ${segment.index}")
+            val key =
+                keysByIndex[segment.index]
+                    ?: throw IllegalArgumentException("missing key for segment ${segment.index}")
             SegmentTask(
                 taskId = "segment-" + segment.index,
                 segmentIndex = segment.index,
@@ -136,9 +142,14 @@ public object SegmentPartition {
      * Steal candidate: when a worker idles, which queued segment should it
      * take from the most loaded assignment? Returns the segment index.
      */
-    public fun stealCandidate(assignments: List<WorkerAssignment>, idleWorkerId: String): Int? {
-        val donor = assignments.filter { it.workerId != idleWorkerId && it.segmentCount > 1 }
-            .maxByOrNull { it.estimatedCostMillis } ?: return null
+    public fun stealCandidate(
+        assignments: List<WorkerAssignment>,
+        idleWorkerId: String,
+    ): Int? {
+        val donor =
+            assignments
+                .filter { it.workerId != idleWorkerId && it.segmentCount > 1 }
+                .maxByOrNull { it.estimatedCostMillis } ?: return null
         return donor.segmentIndexes.lastOrNull()
     }
 }

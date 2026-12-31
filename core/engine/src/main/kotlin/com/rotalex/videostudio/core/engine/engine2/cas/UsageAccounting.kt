@@ -23,19 +23,28 @@ data class AccountUsage(
 }
 
 object UsageAccounting {
-
     fun perAccount(metas: List<CasEntryMeta>): List<AccountUsage> =
-        metas.groupBy { it.key.components.account.value }
-            .entries.sortedBy { it.key }
+        metas
+            .groupBy { it.key.components.account.value }
+            .entries
+            .sortedBy { it.key }
             .map { (account, entries) ->
                 AccountUsage(
                     account = account,
                     storageBytes = entries.sumOf { it.sizeBytes },
                     entries = entries.size,
-                    bytesByDensity = entries.groupBy { it.key.components.density.bucket() }
-                        .mapValues { (_, v) -> v.sumOf { it.sizeBytes } }.toSortedMap(),
-                    bytesByKind = entries.groupBy { it.key.components.kind.code }
-                        .mapValues { (_, v) -> v.sumOf { it.sizeBytes } }.toSortedMap(),
+                    bytesByDensity =
+                        entries
+                            .groupBy {
+                                it.key.components.density
+                                    .bucket()
+                            }.mapValues { (_, v) -> v.sumOf { it.sizeBytes } }
+                            .toSortedMap(),
+                    bytesByKind =
+                        entries
+                            .groupBy { it.key.components.kind.code }
+                            .mapValues { (_, v) -> v.sumOf { it.sizeBytes } }
+                            .toSortedMap(),
                     framesStored = entries.sumOf { it.key.components.frameCount },
                 )
             }
@@ -54,16 +63,22 @@ object UsageAccounting {
     }
 
     /** Oldest entries per account: candidates for operator review. */
-    fun oldestPerAccount(metas: List<CasEntryMeta>, now: LogicalTime, limit: Int): Map<String, List<CasEntryMeta>> =
-        metas.groupBy { it.key.components.account.value }
+    fun oldestPerAccount(
+        metas: List<CasEntryMeta>,
+        now: LogicalTime,
+        limit: Int,
+    ): Map<String, List<CasEntryMeta>> =
+        metas
+            .groupBy { it.key.components.account.value }
             .mapValues { (_, entries) ->
                 entries.sortedWith(compareBy({ it.lastAccessAt.millis }, { it.key.digest })).take(limit)
-            }
-            .toSortedMap()
+            }.toSortedMap()
 
     /** Dedup savings: bytes that would exist without content addressing. */
-    fun dedupSavings(metas: List<CasEntryMeta>, totalPutBytes: Long): Long =
-        maxOf(0L, totalPutBytes - metas.sumOf { it.sizeBytes })
+    fun dedupSavings(
+        metas: List<CasEntryMeta>,
+        totalPutBytes: Long,
+    ): Long = maxOf(0L, totalPutBytes - metas.sumOf { it.sizeBytes })
 }
 
 /**
@@ -86,8 +101,11 @@ class ActivityLedger {
         events += activity
     }
 
-    fun window(account: AccountId, from: LogicalTime, to: LogicalTime): List<RenderActivity> =
-        events.filter { it.account == account && it.at >= from && it.at < to }
+    fun window(
+        account: AccountId,
+        from: LogicalTime,
+        to: LogicalTime,
+    ): List<RenderActivity> = events.filter { it.account == account && it.at >= from && it.at < to }
 
     data class Summary(
         val renders: Int,
@@ -98,7 +116,11 @@ class ActivityLedger {
         val outputBytes: Long,
     )
 
-    fun summarize(account: AccountId, from: LogicalTime, to: LogicalTime): Summary {
+    fun summarize(
+        account: AccountId,
+        from: LogicalTime,
+        to: LogicalTime,
+    ): Summary {
         val window = window(account, from, to)
         val rendered = window.sumOf { it.framesRendered }
         val reused = window.sumOf { it.framesReused }

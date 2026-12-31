@@ -15,7 +15,12 @@ import kotlin.math.roundToInt
  */
 
 /** An sRGB colour with alpha. Channels 0..255. */
-data class Rgba(val red: Int, val green: Int, val blue: Int, val alpha: Int = 255) {
+data class Rgba(
+    val red: Int,
+    val green: Int,
+    val blue: Int,
+    val alpha: Int = 255,
+) {
     init {
         require(red in 0..255 && green in 0..255 && blue in 0..255) {
             "colour channels out of range: $red,$green,$blue"
@@ -24,18 +29,18 @@ data class Rgba(val red: Int, val green: Int, val blue: Int, val alpha: Int = 25
     }
 
     /** `#RRGGBB` (alpha dropped) or `#RRGGBBAA` when translucent. */
-    fun toHex(): String = if (alpha == 255) {
-        "#%02X%02X%02X".format(red, green, blue)
-    } else {
-        "#%02X%02X%02X%02X".format(red, green, blue, alpha)
-    }
+    fun toHex(): String =
+        if (alpha == 255) {
+            "#%02X%02X%02X".format(red, green, blue)
+        } else {
+            "#%02X%02X%02X%02X".format(red, green, blue, alpha)
+        }
 
     /** CSS `rgba(r, g, b, a)` with alpha 0..1. */
     fun toCss(): String = "rgba($red, $green, $blue, ${"%.3f".format(alpha / 255.0)})"
 
     /** ASS colour `&HAABBGGRR` (alpha inverted: 00 = opaque). */
-    fun toAss(): String =
-        "&H%02X%02X%02X%02X".format(255 - alpha, blue, green, red)
+    fun toAss(): String = "&H%02X%02X%02X%02X".format(255 - alpha, blue, green, red)
 
     /** WCAG relative luminance, 0.0 (black) .. 1.0 (white). */
     val luminance: Double
@@ -57,7 +62,11 @@ data class Rgba(val red: Int, val green: Int, val blue: Int, val alpha: Int = 25
     /** This colour composited over [background] (alpha blending). */
     fun over(background: Rgba): Rgba {
         val a = alpha / 255.0
-        fun blend(fg: Int, bg: Int): Int = (fg * a + bg * (1 - a)).roundToInt()
+
+        fun blend(
+            fg: Int,
+            bg: Int,
+        ): Int = (fg * a + bg * (1 - a)).roundToInt()
         return Rgba(
             blend(red, background.red),
             blend(green, background.green),
@@ -73,9 +82,16 @@ data class Rgba(val red: Int, val green: Int, val blue: Int, val alpha: Int = 25
     }
 
     /** Linear interpolation toward [other]; [t] 0 = this, 1 = other. */
-    fun mix(other: Rgba, t: Double): Rgba {
+    fun mix(
+        other: Rgba,
+        t: Double,
+    ): Rgba {
         require(t in 0.0..1.0) { "mix factor out of range: $t" }
-        fun channel(a: Int, b: Int): Int = (a + (b - a) * t).roundToInt()
+
+        fun channel(
+            a: Int,
+            b: Int,
+        ): Int = (a + (b - a) * t).roundToInt()
         return Rgba(
             channel(red, other.red),
             channel(green, other.green),
@@ -89,7 +105,10 @@ data class Rgba(val red: Int, val green: Int, val blue: Int, val alpha: Int = 25
      * [minRatio] contrast against [background]. Returns the closest
      * colour that passes; used to rescue brand colours on video.
      */
-    fun ensureContrast(background: Rgba, minRatio: Double = 4.5): Rgba {
+    fun ensureContrast(
+        background: Rgba,
+        minRatio: Double = 4.5,
+    ): Rgba {
         if (contrastAgainst(background) >= minRatio) return this
         val towardBlack = background.luminance > 0.18
         val target = if (towardBlack) BLACK else WHITE
@@ -117,20 +136,32 @@ data class Rgba(val red: Int, val green: Int, val blue: Int, val alpha: Int = 25
         val WHITE = Rgba(255, 255, 255)
         val TRANSPARENT = Rgba(0, 0, 0, 0)
 
-        private val NAMED: Map<String, Rgba> = mapOf(
-            "black" to BLACK, "white" to WHITE,
-            "red" to Rgba(255, 0, 0), "green" to Rgba(0, 128, 0),
-            "lime" to Rgba(0, 255, 0), "blue" to Rgba(0, 0, 255),
-            "yellow" to Rgba(255, 255, 0), "cyan" to Rgba(0, 255, 255),
-            "magenta" to Rgba(255, 0, 255), "gray" to Rgba(128, 128, 128),
-            "grey" to Rgba(128, 128, 128), "orange" to Rgba(255, 165, 0),
-            "purple" to Rgba(128, 0, 128), "pink" to Rgba(255, 192, 203),
-            "brown" to Rgba(165, 42, 42), "gold" to Rgba(255, 215, 0),
-            "silver" to Rgba(192, 192, 192), "navy" to Rgba(0, 0, 128),
-            "teal" to Rgba(0, 128, 128), "maroon" to Rgba(128, 0, 0),
-            "olive" to Rgba(128, 128, 0), "aqua" to Rgba(0, 255, 255),
-            "fuchsia" to Rgba(255, 0, 255),
-        )
+        private val NAMED: Map<String, Rgba> =
+            mapOf(
+                "black" to BLACK,
+                "white" to WHITE,
+                "red" to Rgba(255, 0, 0),
+                "green" to Rgba(0, 128, 0),
+                "lime" to Rgba(0, 255, 0),
+                "blue" to Rgba(0, 0, 255),
+                "yellow" to Rgba(255, 255, 0),
+                "cyan" to Rgba(0, 255, 255),
+                "magenta" to Rgba(255, 0, 255),
+                "gray" to Rgba(128, 128, 128),
+                "grey" to Rgba(128, 128, 128),
+                "orange" to Rgba(255, 165, 0),
+                "purple" to Rgba(128, 0, 128),
+                "pink" to Rgba(255, 192, 203),
+                "brown" to Rgba(165, 42, 42),
+                "gold" to Rgba(255, 215, 0),
+                "silver" to Rgba(192, 192, 192),
+                "navy" to Rgba(0, 0, 128),
+                "teal" to Rgba(0, 128, 128),
+                "maroon" to Rgba(128, 0, 0),
+                "olive" to Rgba(128, 128, 0),
+                "aqua" to Rgba(0, 255, 255),
+                "fuchsia" to Rgba(255, 0, 255),
+            )
 
         /**
          * Parses `#RGB`, `#RRGGBB`, `#RRGGBBAA`, `rgb()/rgba()` and the
@@ -143,22 +174,25 @@ data class Rgba(val red: Int, val green: Int, val blue: Int, val alpha: Int = 25
                 val hex = text.drop(1)
                 if (hex.any { it !in '0'..'9' && it !in 'a'..'f' }) return null
                 return when (hex.length) {
-                    3 -> Rgba(
-                        hex[0].digitToInt(16) * 17,
-                        hex[1].digitToInt(16) * 17,
-                        hex[2].digitToInt(16) * 17,
-                    )
-                    6 -> Rgba(
-                        hex.substring(0, 2).toInt(16),
-                        hex.substring(2, 4).toInt(16),
-                        hex.substring(4, 6).toInt(16),
-                    )
-                    8 -> Rgba(
-                        hex.substring(0, 2).toInt(16),
-                        hex.substring(2, 4).toInt(16),
-                        hex.substring(4, 6).toInt(16),
-                        hex.substring(6, 8).toInt(16),
-                    )
+                    3 ->
+                        Rgba(
+                            hex[0].digitToInt(16) * 17,
+                            hex[1].digitToInt(16) * 17,
+                            hex[2].digitToInt(16) * 17,
+                        )
+                    6 ->
+                        Rgba(
+                            hex.substring(0, 2).toInt(16),
+                            hex.substring(2, 4).toInt(16),
+                            hex.substring(4, 6).toInt(16),
+                        )
+                    8 ->
+                        Rgba(
+                            hex.substring(0, 2).toInt(16),
+                            hex.substring(2, 4).toInt(16),
+                            hex.substring(4, 6).toInt(16),
+                            hex.substring(6, 8).toInt(16),
+                        )
                     else -> null
                 }
             }
@@ -166,12 +200,13 @@ data class Rgba(val red: Int, val green: Int, val blue: Int, val alpha: Int = 25
             val parts = rgbMatch.groupValues[1].split(',').map { it.trim() }
             if (parts.size !in 3..4) return null
             val channels = parts.take(3).map { it.toIntOrNull() ?: return null }
-            val alpha = if (parts.size == 4) {
-                val a = parts[3].toDoubleOrNull() ?: return null
-                (a * 255).roundToInt()
-            } else {
-                255
-            }
+            val alpha =
+                if (parts.size == 4) {
+                    val a = parts[3].toDoubleOrNull() ?: return null
+                    (a * 255).roundToInt()
+                } else {
+                    255
+                }
             if (channels.any { it !in 0..255 } || alpha !in 0..255) return null
             return Rgba(channels[0], channels[1], channels[2], alpha)
         }
@@ -190,34 +225,44 @@ data class Rgba(val red: Int, val green: Int, val blue: Int, val alpha: Int = 25
 }
 
 /** Nine-point caption alignment (ASS numpad layout). */
-enum class CaptionAlignment(val assCode: Int) {
-    BOTTOM_LEFT(1), BOTTOM_CENTER(2), BOTTOM_RIGHT(3),
-    MIDDLE_LEFT(4), MIDDLE_CENTER(5), MIDDLE_RIGHT(6),
-    TOP_LEFT(7), TOP_CENTER(8), TOP_RIGHT(9);
+enum class CaptionAlignment(
+    val assCode: Int,
+) {
+    BOTTOM_LEFT(1),
+    BOTTOM_CENTER(2),
+    BOTTOM_RIGHT(3),
+    MIDDLE_LEFT(4),
+    MIDDLE_CENTER(5),
+    MIDDLE_RIGHT(6),
+    TOP_LEFT(7),
+    TOP_CENTER(8),
+    TOP_RIGHT(9),
+    ;
 
     /** Horizontal component for CSS `text-align`. */
     val cssTextAlign: String
-        get() = when (this) {
-            BOTTOM_LEFT, MIDDLE_LEFT, TOP_LEFT -> "left"
-            BOTTOM_RIGHT, MIDDLE_RIGHT, TOP_RIGHT -> "right"
-            else -> "center"
-        }
+        get() =
+            when (this) {
+                BOTTOM_LEFT, MIDDLE_LEFT, TOP_LEFT -> "left"
+                BOTTOM_RIGHT, MIDDLE_RIGHT, TOP_RIGHT -> "right"
+                else -> "center"
+            }
 
     /** Mirrored alignment for RTL layout (left/right swap). */
-    fun mirrored(): CaptionAlignment = when (this) {
-        BOTTOM_LEFT -> BOTTOM_RIGHT
-        BOTTOM_RIGHT -> BOTTOM_LEFT
-        MIDDLE_LEFT -> MIDDLE_RIGHT
-        MIDDLE_RIGHT -> MIDDLE_LEFT
-        TOP_LEFT -> TOP_RIGHT
-        TOP_RIGHT -> TOP_LEFT
-        else -> this
-    }
+    fun mirrored(): CaptionAlignment =
+        when (this) {
+            BOTTOM_LEFT -> BOTTOM_RIGHT
+            BOTTOM_RIGHT -> BOTTOM_LEFT
+            MIDDLE_LEFT -> MIDDLE_RIGHT
+            MIDDLE_RIGHT -> MIDDLE_LEFT
+            TOP_LEFT -> TOP_RIGHT
+            TOP_RIGHT -> TOP_LEFT
+            else -> this
+        }
 
     companion object {
         /** From ASS numpad code 1..9. */
-        fun fromAssCode(code: Int): CaptionAlignment =
-            entries.firstOrNull { it.assCode == code } ?: BOTTOM_CENTER
+        fun fromAssCode(code: Int): CaptionAlignment = entries.firstOrNull { it.assCode == code } ?: BOTTOM_CENTER
     }
 }
 
@@ -269,12 +314,10 @@ data class CaptionStyle(
     }
 
     /** Effective background the text sits on (composited over video). */
-    fun effectiveBackground(assumedVideo: Rgba = Rgba(128, 128, 128)): Rgba =
-        backgroundColor.over(assumedVideo)
+    fun effectiveBackground(assumedVideo: Rgba = Rgba(128, 128, 128)): Rgba = backgroundColor.over(assumedVideo)
 
     /** Contrast of text against its effective background. */
-    fun contrastRatio(assumedVideo: Rgba = Rgba(128, 128, 128)): Double =
-        textColor.contrastAgainst(effectiveBackground(assumedVideo))
+    fun contrastRatio(assumedVideo: Rgba = Rgba(128, 128, 128)): Double = textColor.contrastAgainst(effectiveBackground(assumedVideo))
 
     /** Copy with text colour adjusted to pass AA on its background. */
     fun ensureReadable(assumedVideo: Rgba = Rgba(128, 128, 128)): CaptionStyle =
@@ -289,27 +332,30 @@ data class CaptionStyle(
         }
 
     /** WebVTT `::cue` CSS block for this style. */
-    fun toVttCss(selector: String = "::cue"): String = buildString {
-        append(selector).append(" {\n")
-        append("  font-family: ").append(fontFamily).append(";\n")
-        append("  font-size: ").append("%.1f".format(fontSizePx)).append("px;\n")
-        if (bold) append("  font-weight: bold;\n")
-        if (italic) append("  font-style: italic;\n")
-        append("  color: ").append(textColor.toCss()).append(";\n")
-        append("  background-color: ").append(backgroundColor.toCss()).append(";\n")
-        append("  text-align: ").append(alignment.cssTextAlign).append(";\n")
-        append("  line-height: ").append(lineHeight).append(";\n")
-        if (letterSpacingPx != 0.0) {
-            append("  letter-spacing: ")
-                .append("%.1f".format(letterSpacingPx)).append("px;\n")
+    fun toVttCss(selector: String = "::cue"): String =
+        buildString {
+            append(selector).append(" {\n")
+            append("  font-family: ").append(fontFamily).append(";\n")
+            append("  font-size: ").append("%.1f".format(fontSizePx)).append("px;\n")
+            if (bold) append("  font-weight: bold;\n")
+            if (italic) append("  font-style: italic;\n")
+            append("  color: ").append(textColor.toCss()).append(";\n")
+            append("  background-color: ").append(backgroundColor.toCss()).append(";\n")
+            append("  text-align: ").append(alignment.cssTextAlign).append(";\n")
+            append("  line-height: ").append(lineHeight).append(";\n")
+            if (letterSpacingPx != 0.0) {
+                append("  letter-spacing: ")
+                    .append("%.1f".format(letterSpacingPx))
+                    .append("px;\n")
+            }
+            if (shadowOffsetPx > 0) {
+                append("  text-shadow: ")
+                    .append("%.1fpx %.1fpx ".format(shadowOffsetPx, shadowOffsetPx))
+                    .append(shadowColor.toCss())
+                    .append(";\n")
+            }
+            append("}")
         }
-        if (shadowOffsetPx > 0) {
-            append("  text-shadow: ")
-                .append("%.1fpx %.1fpx ".format(shadowOffsetPx, shadowOffsetPx))
-                .append(shadowColor.toCss()).append(";\n")
-        }
-        append("}")
-    }
 
     /** ASS `[V4+ Styles]` line for this style at [playResY] height. */
     fun toAssStyleLine(playResY: Int = 1080): String {
@@ -326,7 +372,8 @@ data class CaptionStyle(
             if (italic) "-1" else "0",
             "0", // underline
             "0", // strikeout
-            "100", "100", // scale x/y
+            "100",
+            "100", // scale x/y
             "%.1f".format(letterSpacingPx),
             "0", // angle
             "1", // border style: outline + shadow
@@ -345,60 +392,68 @@ data class CaptionStyle(
         val BROADCAST = CaptionStyle(name = "Broadcast")
 
         /** Streaming look: larger, bold, no box, strong outline. */
-        val STREAMING = CaptionStyle(
-            name = "Streaming",
-            fontSizePx = 54.0,
-            bold = true,
-            backgroundColor = Rgba.TRANSPARENT,
-            outlineWidthPx = 3.0,
-        )
+        val STREAMING =
+            CaptionStyle(
+                name = "Streaming",
+                fontSizePx = 54.0,
+                bold = true,
+                backgroundColor = Rgba.TRANSPARENT,
+                outlineWidthPx = 3.0,
+            )
 
         /** High contrast accessibility style: yellow on solid black. */
-        val HIGH_CONTRAST = CaptionStyle(
-            name = "HighContrast",
-            fontSizePx = 52.0,
-            bold = true,
-            textColor = Rgba(255, 255, 0),
-            backgroundColor = Rgba.BLACK,
-            outlineWidthPx = 0.0,
-            shadowOffsetPx = 0.0,
-        )
+        val HIGH_CONTRAST =
+            CaptionStyle(
+                name = "HighContrast",
+                fontSizePx = 52.0,
+                bold = true,
+                textColor = Rgba(255, 255, 0),
+                backgroundColor = Rgba.BLACK,
+                outlineWidthPx = 0.0,
+                shadowOffsetPx = 0.0,
+            )
 
         /** Karaoke style with a highlight colour for sung words. */
-        val KARAOKE = CaptionStyle(
-            name = "Karaoke",
-            fontSizePx = 56.0,
-            bold = true,
-            backgroundColor = Rgba.TRANSPARENT,
-            outlineWidthPx = 3.0,
-            highlightColor = Rgba(255, 195, 0),
-        )
+        val KARAOKE =
+            CaptionStyle(
+                name = "Karaoke",
+                fontSizePx = 56.0,
+                bold = true,
+                backgroundColor = Rgba.TRANSPARENT,
+                outlineWidthPx = 3.0,
+                highlightColor = Rgba(255, 195, 0),
+            )
 
         /** Minimal lower-third style for forced narrative. */
-        val FORCED = CaptionStyle(
-            name = "Forced",
-            fontSizePx = 42.0,
-            italic = true,
-            backgroundColor = Rgba(0, 0, 0, 120),
-            alignment = CaptionAlignment.TOP_CENTER,
-        )
+        val FORCED =
+            CaptionStyle(
+                name = "Forced",
+                fontSizePx = 42.0,
+                italic = true,
+                backgroundColor = Rgba(0, 0, 0, 120),
+                alignment = CaptionAlignment.TOP_CENTER,
+            )
 
         /** All built-in presets. */
         val presets: List<CaptionStyle> =
             listOf(BROADCAST, STREAMING, HIGH_CONTRAST, KARAOKE, FORCED)
 
         /** Preset by name, case-insensitive. */
-        fun preset(name: String): CaptionStyle? =
-            presets.firstOrNull { it.name.equals(name, ignoreCase = true) }
+        fun preset(name: String): CaptionStyle? = presets.firstOrNull { it.name.equals(name, ignoreCase = true) }
     }
 }
 
 /** A rectangle in render pixels. */
-data class PixelRect(val x: Int, val y: Int, val width: Int, val height: Int) {
+data class PixelRect(
+    val x: Int,
+    val y: Int,
+    val width: Int,
+    val height: Int,
+) {
     val right: Int get() = x + width
     val bottom: Int get() = y + height
-    fun contains(other: PixelRect): Boolean =
-        other.x >= x && other.y >= y && other.right <= right && other.bottom <= bottom
+
+    fun contains(other: PixelRect): Boolean = other.x >= x && other.y >= y && other.right <= right && other.bottom <= bottom
 }
 
 /**
@@ -407,7 +462,6 @@ data class PixelRect(val x: Int, val y: Int, val width: Int, val height: Int) {
  * captions must live above that.
  */
 object CaptionLayout {
-
     /**
      * Safe rectangle for captions on a [widthPx]x[heightPx] canvas.
      * [platformUiBottomFraction] reserves space for platform chrome.
@@ -434,15 +488,18 @@ object CaptionLayout {
     fun verticalSafeArea(): PixelRect = safeArea(1080, 1920)
 
     /** Safe area for 1920x1080 horizontal video (less UI reserve). */
-    fun horizontalSafeArea(): PixelRect =
-        safeArea(1920, 1080, platformUiBottomFraction = 0.08)
+    fun horizontalSafeArea(): PixelRect = safeArea(1920, 1080, platformUiBottomFraction = 0.08)
 
     /**
      * Estimated pixel width of [text] in [style] at [heightPx], using a
      * 0.52em average glyph advance (0.58 bold), wide glyphs double.
      * Estimation only — final layout belongs to the renderer.
      */
-    fun estimateTextWidthPx(text: String, style: CaptionStyle, heightPx: Int): Double {
+    fun estimateTextWidthPx(
+        text: String,
+        style: CaptionStyle,
+        heightPx: Int,
+    ): Double {
         val fontSize = style.fontSizeForHeight(heightPx)
         val advance = if (style.bold) 0.58 else 0.52
         val units = TextMetrics.displayWidth(text)
@@ -456,13 +513,17 @@ object CaptionLayout {
         style: CaptionStyle,
         heightPx: Int,
         safeWidthPx: Int,
-    ): Boolean = cue.lines.all {
-        estimateTextWidthPx(SubtitleMarkup.strip(it), style, heightPx) <= safeWidthPx
-    }
+    ): Boolean =
+        cue.lines.all {
+            estimateTextWidthPx(SubtitleMarkup.strip(it), style, heightPx) <= safeWidthPx
+        }
 
     /** Height a cue occupies: lines x font size x line height. */
-    fun cueHeightPx(cue: SubtitleCue, style: CaptionStyle, heightPx: Int): Double =
-        cue.lines.size * style.fontSizeForHeight(heightPx) * style.lineHeight
+    fun cueHeightPx(
+        cue: SubtitleCue,
+        style: CaptionStyle,
+        heightPx: Int,
+    ): Double = cue.lines.size * style.fontSizeForHeight(heightPx) * style.lineHeight
 }
 
 /** One karaoke word with its highlight window. */
@@ -475,7 +536,6 @@ data class KaraokeWord(
 
 /** Karaoke timing generation from cue text and duration. */
 object Karaoke {
-
     /**
      * Distributes [cue]'s duration over its words proportionally to word
      * length (longer words take longer to sing/say), with a small floor
@@ -483,13 +543,15 @@ object Karaoke {
      */
     fun wordTimings(cue: SubtitleCue): List<KaraokeWord> {
         val perLine = cue.lines.map { SubtitleMarkup.strip(it) }
-        val wordsWithLine = perLine.flatMapIndexed { lineIndex, line ->
-            line.split(' ').filter { it.isNotEmpty() }.map { it to lineIndex }
-        }
+        val wordsWithLine =
+            perLine.flatMapIndexed { lineIndex, line ->
+                line.split(' ').filter { it.isNotEmpty() }.map { it to lineIndex }
+            }
         if (wordsWithLine.isEmpty()) return emptyList()
-        val weights = wordsWithLine.map { (word, _) ->
-            TextMetrics.graphemeCount(word).coerceAtLeast(2).toDouble()
-        }
+        val weights =
+            wordsWithLine.map { (word, _) ->
+                TextMetrics.graphemeCount(word).coerceAtLeast(2).toDouble()
+            }
         val totalWeight = weights.sum()
         val result = mutableListOf<KaraokeWord>()
         var cursor = cue.startMs.toDouble()
@@ -497,11 +559,12 @@ object Karaoke {
             val share = weights[index] / totalWeight * cue.durationMs
             val start = cursor
             cursor += share
-            val end = if (index == wordsWithLine.lastIndex) {
-                cue.endMs
-            } else {
-                cursor.roundToInt().toLong()
-            }
+            val end =
+                if (index == wordsWithLine.lastIndex) {
+                    cue.endMs
+                } else {
+                    cursor.roundToInt().toLong()
+                }
             result += KaraokeWord(word, start.roundToInt().toLong(), end, lineIndex)
         }
         return result
@@ -520,7 +583,11 @@ object Karaoke {
                 out.append(' ')
             }
             val centis = ((word.endMs - word.startMs) / 10).coerceAtLeast(1)
-            out.append("{\\k").append(centis).append('}').append(word.word)
+            out
+                .append("{\\k")
+                .append(centis)
+                .append('}')
+                .append(word.word)
         }
         return out.toString()
     }
@@ -533,6 +600,8 @@ object Karaoke {
     }
 
     /** Word being highlighted at [timeMs], or null between cues. */
-    fun wordAt(cue: SubtitleCue, timeMs: Long): KaraokeWord? =
-        wordTimings(cue).firstOrNull { timeMs in it.startMs until it.endMs }
+    fun wordAt(
+        cue: SubtitleCue,
+        timeMs: Long,
+    ): KaraokeWord? = wordTimings(cue).firstOrNull { timeMs in it.startMs until it.endMs }
 }

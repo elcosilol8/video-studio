@@ -27,8 +27,7 @@ data class FourierTerm(
     val amplitude: Double,
     val phase: Double,
 ) {
-    fun vectorAt(u: Double): Vec2 =
-        Vec2.fromPolar(TAU * frequency * u + phase, amplitude)
+    fun vectorAt(u: Double): Vec2 = Vec2.fromPolar(TAU * frequency * u + phase, amplitude)
 }
 
 class FourierDrawing(
@@ -39,7 +38,10 @@ class FourierDrawing(
     val termCount: Int get() = terms.size
 
     /** Epicycle chain centers at parameter u in [0,1): joints + final tip. */
-    fun chainAt(u: Double, maxTerms: Int = terms.size): List<Vec2> {
+    fun chainAt(
+        u: Double,
+        maxTerms: Int = terms.size,
+    ): List<Vec2> {
         val joints = ArrayList<Vec2>()
         var pos = center
         joints.add(pos)
@@ -51,11 +53,16 @@ class FourierDrawing(
         return joints
     }
 
-    fun tipAt(u: Double, maxTerms: Int = terms.size): Vec2 = chainAt(u, maxTerms).last()
+    fun tipAt(
+        u: Double,
+        maxTerms: Int = terms.size,
+    ): Vec2 = chainAt(u, maxTerms).last()
 
     /** Reconstructed outline sampled over one full period. */
-    fun outline(samples: Int = 360, maxTerms: Int = terms.size): List<Vec2> =
-        (0 until samples).map { tipAt(it.toDouble() / samples, maxTerms) }
+    fun outline(
+        samples: Int = 360,
+        maxTerms: Int = terms.size,
+    ): List<Vec2> = (0 until samples).map { tipAt(it.toDouble() / samples, maxTerms) }
 
     /**
      * Frame: faint full outline, epicycle circles + arms, bright traced
@@ -72,11 +79,13 @@ class FourierDrawing(
         val count = min(revealTerms, terms.size)
         b.polyline(
             outline(300, count),
-            Paint(color.scaleAlpha(0.16), 1.4, false), closed = true,
+            Paint(color.scaleAlpha(0.16), 1.4, false),
+            closed = true,
         )
-        val traced = (0..160).map { i ->
-            tipAt(u * i / 160.0, count)
-        }
+        val traced =
+            (0..160).map { i ->
+                tipAt(u * i / 160.0, count)
+            }
         if (u > 0.0) {
             b.polyline(traced, Paint(color, 2.8, false))
         }
@@ -86,7 +95,8 @@ class FourierDrawing(
                 val radius = terms[i].amplitude * scale
                 if (radius < 1.2) continue
                 b.circle(
-                    chain[i], radius,
+                    chain[i],
+                    radius,
                     Paint(Rgba(1.0, 1.0, 1.0, 0.20), strokeWidth = 1.0, filled = false),
                 )
                 b.line(chain[i], chain[i + 1], Paint(Rgba.WHITE.scaleAlpha(0.65), 1.3, false))
@@ -139,7 +149,11 @@ class FourierDrawing(
         }
 
         /** Built-in outlines: heart, star, letter-ish blob, infinity. */
-        fun heartOutline(center: Vec2, size: Double, samples: Int = 220): List<Vec2> =
+        fun heartOutline(
+            center: Vec2,
+            size: Double,
+            samples: Int = 220,
+        ): List<Vec2> =
             (0 until samples).map { i ->
                 val t = i.toDouble() / samples * TAU
                 val x = 16.0 * sin(t).pow(3)
@@ -147,20 +161,29 @@ class FourierDrawing(
                 center + Vec2(x * size / 17.0, -y * size / 17.0)
             }
 
-        fun infinityOutline(center: Vec2, size: Double, samples: Int = 220): List<Vec2> =
+        fun infinityOutline(
+            center: Vec2,
+            size: Double,
+            samples: Int = 220,
+        ): List<Vec2> =
             (0 until samples).map { i ->
                 val t = i.toDouble() / samples * TAU
                 val denom = 1.0 + sin(t) * sin(t)
-                center + Vec2(
-                    size * cos(t) / denom,
-                    size * sin(t) * cos(t) / denom,
-                )
+                center +
+                    Vec2(
+                        size * cos(t) / denom,
+                        size * sin(t) * cos(t) / denom,
+                    )
             }
     }
 }
 
 /** RMS reconstruction error of a Fourier drawing vs source outline. */
-fun fourierError(drawing: FourierDrawing, source: List<Vec2>, samples: Int = 180): Double {
+fun fourierError(
+    drawing: FourierDrawing,
+    source: List<Vec2>,
+    samples: Int = 180,
+): Double {
     val outline = drawing.outline(samples)
     val sourceResampled = PathMath.resample(source, samples, closed = true)
     // Align by centroid; phase alignment is inherent to the DFT input order.
@@ -181,19 +204,33 @@ fun fourierError(drawing: FourierDrawing, source: List<Vec2>, samples: Int = 180
 sealed interface Sdf {
     fun distance(p: Vec2): Double
 
-    data class Circle(val center: Vec2, val radius: Double) : Sdf {
+    data class Circle(
+        val center: Vec2,
+        val radius: Double,
+    ) : Sdf {
         override fun distance(p: Vec2): Double = p.distanceTo(center) - radius
     }
-    data class Box(val center: Vec2, val halfSize: Vec2, val cornerRadius: Double = 0.0) : Sdf {
+
+    data class Box(
+        val center: Vec2,
+        val halfSize: Vec2,
+        val cornerRadius: Double = 0.0,
+    ) : Sdf {
         override fun distance(p: Vec2): Double {
-            val d = Vec2(abs(p.x - center.x), abs(p.y - center.y)) -
-                (halfSize - Vec2(cornerRadius, cornerRadius))
+            val d =
+                Vec2(abs(p.x - center.x), abs(p.y - center.y)) -
+                    (halfSize - Vec2(cornerRadius, cornerRadius))
             val outside = Vec2(max(d.x, 0.0), max(d.y, 0.0)).length()
             val inside = min(max(d.x, d.y), 0.0)
             return outside + inside - cornerRadius
         }
     }
-    data class Segment(val a: Vec2, val b: Vec2, val radius: Double) : Sdf {
+
+    data class Segment(
+        val a: Vec2,
+        val b: Vec2,
+        val radius: Double,
+    ) : Sdf {
         override fun distance(p: Vec2): Double {
             val pa = p - a
             val ba = b - a
@@ -201,21 +238,42 @@ sealed interface Sdf {
             return (pa - ba * h).length() - radius
         }
     }
-    data class Ring(val center: Vec2, val radius: Double, val thickness: Double) : Sdf {
-        override fun distance(p: Vec2): Double =
-            abs(p.distanceTo(center) - radius) - thickness / 2.0
+
+    data class Ring(
+        val center: Vec2,
+        val radius: Double,
+        val thickness: Double,
+    ) : Sdf {
+        override fun distance(p: Vec2): Double = abs(p.distanceTo(center) - radius) - thickness / 2.0
     }
-    data class Union(val a: Sdf, val b: Sdf) : Sdf {
+
+    data class Union(
+        val a: Sdf,
+        val b: Sdf,
+    ) : Sdf {
         override fun distance(p: Vec2): Double = min(a.distance(p), b.distance(p))
     }
-    data class Intersection(val a: Sdf, val b: Sdf) : Sdf {
+
+    data class Intersection(
+        val a: Sdf,
+        val b: Sdf,
+    ) : Sdf {
         override fun distance(p: Vec2): Double = max(a.distance(p), b.distance(p))
     }
-    data class Subtract(val a: Sdf, val b: Sdf) : Sdf {
+
+    data class Subtract(
+        val a: Sdf,
+        val b: Sdf,
+    ) : Sdf {
         override fun distance(p: Vec2): Double = max(a.distance(p), -b.distance(p))
     }
+
     /** Polynomial smooth-min (Inigo Quilez): metaball-style blending. */
-    data class SmoothUnion(val a: Sdf, val b: Sdf, val k: Double) : Sdf {
+    data class SmoothUnion(
+        val a: Sdf,
+        val b: Sdf,
+        val k: Double,
+    ) : Sdf {
         override fun distance(p: Vec2): Double {
             val da = a.distance(p)
             val db = b.distance(p)
@@ -223,19 +281,32 @@ sealed interface Sdf {
             return lerp(db, da, h) - k * h * (1.0 - h)
         }
     }
-    data class Translate(val inner: Sdf, val offset: Vec2) : Sdf {
+
+    data class Translate(
+        val inner: Sdf,
+        val offset: Vec2,
+    ) : Sdf {
         override fun distance(p: Vec2): Double = inner.distance(p - offset)
     }
-    data class Rotate(val inner: Sdf, val center: Vec2, val angle: Double) : Sdf {
-        override fun distance(p: Vec2): Double =
-            inner.distance(center + (p - center).rotate(-angle))
+
+    data class Rotate(
+        val inner: Sdf,
+        val center: Vec2,
+        val angle: Double,
+    ) : Sdf {
+        override fun distance(p: Vec2): Double = inner.distance(center + (p - center).rotate(-angle))
     }
-    data class Repeat(val inner: Sdf, val period: Vec2) : Sdf {
+
+    data class Repeat(
+        val inner: Sdf,
+        val period: Vec2,
+    ) : Sdf {
         override fun distance(p: Vec2): Double {
-            val q = Vec2(
-                ((p.x % period.x) + period.x) % period.x - period.x / 2.0,
-                ((p.y % period.y) + period.y) % period.y - period.y / 2.0,
-            )
+            val q =
+                Vec2(
+                    ((p.x % period.x) + period.x) % period.x - period.x / 2.0,
+                    ((p.y % period.y) + period.y) % period.y - period.y / 2.0,
+                )
             return inner.distance(q)
         }
     }
@@ -251,16 +322,17 @@ object MarchingSquares {
         iso: Double = 0.0,
     ): List<Pair<Vec2, Vec2>> {
         require(cols >= 1 && rows >= 1) { "grid >= 1" }
-        val values = Array(rows + 1) { r ->
-            DoubleArray(cols + 1) { c ->
-                field(
-                    Vec2(
-                        box.left + box.width * c / cols,
-                        box.top + box.height * r / rows,
-                    ),
-                )
+        val values =
+            Array(rows + 1) { r ->
+                DoubleArray(cols + 1) { c ->
+                    field(
+                        Vec2(
+                            box.left + box.width * c / cols,
+                            box.top + box.height * r / rows,
+                        ),
+                    )
+                }
             }
-        }
         return contourSegmentsFromGrid(values, box, iso)
     }
 
@@ -273,11 +345,22 @@ object MarchingSquares {
         val cols = if (rows >= 0) values[0].size - 1 else 0
         if (rows < 1 || cols < 1) return emptyList()
         val segments = ArrayList<Pair<Vec2, Vec2>>()
-        fun point(c: Int, r: Int): Vec2 = Vec2(
-            box.left + box.width * c / cols,
-            box.top + box.height * r / rows,
-        )
-        fun interp(p1: Vec2, v1: Double, p2: Vec2, v2: Double): Vec2 {
+
+        fun point(
+            c: Int,
+            r: Int,
+        ): Vec2 =
+            Vec2(
+                box.left + box.width * c / cols,
+                box.top + box.height * r / rows,
+            )
+
+        fun interp(
+            p1: Vec2,
+            v1: Double,
+            p2: Vec2,
+            v2: Double,
+        ): Vec2 {
             val f = if (abs(v2 - v1) < 1e-12) 0.5 else (iso - v1) / (v2 - v1)
             return p1.lerpTo(p2, clamp01(f))
         }
@@ -372,7 +455,11 @@ class SdfSceneEngine(
     private val gridRows: Int = 96,
 ) {
     /** Animated gooey blobs (smooth-union) orbiting a center. */
-    fun blobsAt(t: Double, count: Int = 5, seed: Long = 7L): Sdf {
+    fun blobsAt(
+        t: Double,
+        count: Int = 5,
+        seed: Long = 7L,
+    ): Sdf {
         var sdf: Sdf? = null
         for (i in 0 until count) {
             val angle = t * (0.35 + i * 0.07) + i * TAU / count
@@ -414,10 +501,11 @@ class SdfSceneEngine(
         val cellH = box.height / gridRows
         for (r in 0 until gridRows) {
             for (c in 0 until gridCols) {
-                val center = Vec2(
-                    box.left + (c + 0.5) * cellW,
-                    box.top + (r + 0.5) * cellH,
-                )
+                val center =
+                    Vec2(
+                        box.left + (c + 0.5) * cellW,
+                        box.top + (r + 0.5) * cellH,
+                    )
                 if (sdf.distance(center) < 0.0) {
                     b.rect(
                         Rect2(box.left + c * cellW, box.top + r * cellH, cellW + 0.6, cellH + 0.6),
@@ -426,17 +514,27 @@ class SdfSceneEngine(
                 }
             }
         }
-        val segments = MarchingSquares.contourSegments(
-            { p -> sdf.distance(p) }, box, gridCols, gridRows, iso = 0.0,
-        )
+        val segments =
+            MarchingSquares.contourSegments(
+                { p -> sdf.distance(p) },
+                box,
+                gridCols,
+                gridRows,
+                iso = 0.0,
+            )
         for ((a, bb) in segments) {
             b.line(a, bb, Paint(contourColor, strokeWidth = 2.4, filled = false))
         }
         // Inner iso-lines for depth.
         for (iso in listOf(-16.0, -32.0)) {
-            val inner = MarchingSquares.contourSegments(
-                { p -> sdf.distance(p) }, box, gridCols / 2, gridRows / 2, iso = iso,
-            )
+            val inner =
+                MarchingSquares.contourSegments(
+                    { p -> sdf.distance(p) },
+                    box,
+                    gridCols / 2,
+                    gridRows / 2,
+                    iso = iso,
+                )
             for ((a, bb) in inner) {
                 b.line(a, bb, Paint(Rgba.WHITE.scaleAlpha(0.18), strokeWidth = 1.2, filled = false))
             }
@@ -461,7 +559,12 @@ data class SuperformulaParams(
         if (sum < 1e-12) return 0.0
         return sum.pow(-1.0 / n1)
     }
-    fun points(center: Vec2, size: Double, samples: Int = 360): List<Vec2> =
+
+    fun points(
+        center: Vec2,
+        size: Double,
+        samples: Int = 360,
+    ): List<Vec2> =
         (0 until samples).map { i ->
             val theta = i.toDouble() / samples * TAU
             center + Vec2.fromPolar(theta, radiusAt(theta) * size)
@@ -469,7 +572,12 @@ data class SuperformulaParams(
 }
 
 object ParametricCurves {
-    fun rose(center: Vec2, size: Double, petals: Double, samples: Int = 420): List<Vec2> =
+    fun rose(
+        center: Vec2,
+        size: Double,
+        petals: Double,
+        samples: Int = 420,
+    ): List<Vec2> =
         (0 until samples).map { i ->
             val theta = i.toDouble() / samples * TAU * 2.0
             center + Vec2.fromPolar(theta, size * cos(petals * theta))
@@ -481,16 +589,22 @@ object ParametricCurves {
         smallR: Double,
         pen: Double,
         samples: Int = 720,
-    ): List<Vec2> = (0 until samples).map { i ->
-        val t = i.toDouble() / samples * TAU * 6.0
-        val ratio = (bigR - smallR) / smallR
-        center + Vec2(
-            (bigR - smallR) * cos(t) + pen * cos(ratio * t),
-            (bigR - smallR) * sin(t) - pen * sin(ratio * t),
-        )
-    }
+    ): List<Vec2> =
+        (0 until samples).map { i ->
+            val t = i.toDouble() / samples * TAU * 6.0
+            val ratio = (bigR - smallR) / smallR
+            center +
+                Vec2(
+                    (bigR - smallR) * cos(t) + pen * cos(ratio * t),
+                    (bigR - smallR) * sin(t) - pen * sin(ratio * t),
+                )
+        }
 
-    fun butterfly(center: Vec2, size: Double, samples: Int = 720): List<Vec2> =
+    fun butterfly(
+        center: Vec2,
+        size: Double,
+        samples: Int = 720,
+    ): List<Vec2> =
         (0 until samples).map { i ->
             val t = i.toDouble() / samples * TAU * 6.0
             val r = exp(cos(t)) - 2.0 * cos(4.0 * t) + sin(t / 12.0).pow(5)
@@ -503,27 +617,38 @@ object ParametricCurves {
         turns: Double = 5.0,
         samples: Int = 480,
         logarithmic: Boolean = false,
-    ): List<Vec2> = (0 until samples).map { i ->
-        val f = i.toDouble() / (samples - 1)
-        val angle = f * turns * TAU
-        val radius = if (logarithmic) {
-            maxRadius * exp((f - 1.0) * 2.6)
-        } else {
-            maxRadius * f
+    ): List<Vec2> =
+        (0 until samples).map { i ->
+            val f = i.toDouble() / (samples - 1)
+            val angle = f * turns * TAU
+            val radius =
+                if (logarithmic) {
+                    maxRadius * exp((f - 1.0) * 2.6)
+                } else {
+                    maxRadius * f
+                }
+            center + Vec2.fromPolar(angle, radius)
         }
-        center + Vec2.fromPolar(angle, radius)
-    }
 
-    fun astroid(center: Vec2, size: Double, samples: Int = 240): List<Vec2> =
+    fun astroid(
+        center: Vec2,
+        size: Double,
+        samples: Int = 240,
+    ): List<Vec2> =
         (0 until samples).map { i ->
             val t = i.toDouble() / samples * TAU
-            center + Vec2(
-                size * cos(t).pow(3),
-                size * sin(t).pow(3),
-            )
+            center +
+                Vec2(
+                    size * cos(t).pow(3),
+                    size * sin(t).pow(3),
+                )
         }
 
-    fun cardioid(center: Vec2, size: Double, samples: Int = 240): List<Vec2> =
+    fun cardioid(
+        center: Vec2,
+        size: Double,
+        samples: Int = 240,
+    ): List<Vec2> =
         (0 until samples).map { i ->
             val t = i.toDouble() / samples * TAU
             val r = size * (1.0 - cos(t))
@@ -546,7 +671,8 @@ object ParametricCurves {
                 val from = PathMath.pointAt(visible, PathMath.length(visible) * i / segments)
                 val to = PathMath.pointAt(visible, PathMath.length(visible) * (i + 1) / segments)
                 b.line(
-                    from, to,
+                    from,
+                    to,
                     Paint(ramp.colorAt(i.toDouble() / segments), width, filled = false),
                 )
             }
@@ -558,10 +684,17 @@ object ParametricCurves {
 
 /** Voronoi cells by half-plane clipping (exact, small site counts). */
 object Voronoi {
-    data class Cell(val site: Vec2, val polygon: List<Vec2>, val index: Int)
+    data class Cell(
+        val site: Vec2,
+        val polygon: List<Vec2>,
+        val index: Int,
+    )
 
-    fun cells(sites: List<Vec2>, box: Rect2): List<Cell> {
-        return sites.mapIndexed { i, site ->
+    fun cells(
+        sites: List<Vec2>,
+        box: Rect2,
+    ): List<Cell> =
+        sites.mapIndexed { i, site ->
             var polygon = box.corners()
             for (j in sites.indices) {
                 if (i == j) continue
@@ -573,9 +706,12 @@ object Voronoi {
             }
             Cell(site, polygon, i)
         }
-    }
 
-    private fun clipHalfPlane(polygon: List<Vec2>, mid: Vec2, dir: Vec2): List<Vec2> {
+    private fun clipHalfPlane(
+        polygon: List<Vec2>,
+        mid: Vec2,
+        dir: Vec2,
+    ): List<Vec2> {
         if (polygon.isEmpty()) return polygon
         val out = ArrayList<Vec2>()
         var prev = polygon.last()
@@ -597,13 +733,21 @@ object Voronoi {
     }
 
     /** Lloyd relaxation step: move sites to cell centroids (stippling). */
-    fun relax(sites: List<Vec2>, box: Rect2, iterations: Int): List<Vec2> {
+    fun relax(
+        sites: List<Vec2>,
+        box: Rect2,
+        iterations: Int,
+    ): List<Vec2> {
         var current = sites
         repeat(iterations) {
-            current = cells(current, box).map { cell ->
-                if (cell.polygon.isEmpty()) cell.site
-                else PathMath.polygonCentroid(cell.polygon)
-            }
+            current =
+                cells(current, box).map { cell ->
+                    if (cell.polygon.isEmpty()) {
+                        cell.site
+                    } else {
+                        PathMath.polygonCentroid(cell.polygon)
+                    }
+                }
         }
         return current
     }
@@ -627,7 +771,12 @@ object Voronoi {
     }
 
     /** Animated sites drifting on seeded Lissajous paths. */
-    fun animatedSites(box: Rect2, count: Int, t: Double, seed: Long = 13L): List<Vec2> {
+    fun animatedSites(
+        box: Rect2,
+        count: Int,
+        t: Double,
+        seed: Long = 13L,
+    ): List<Vec2> {
         val rng = Rng(seed)
         return List(count) { i ->
             val baseX = 0.12 + rng.nextDouble() * 0.76
@@ -649,7 +798,10 @@ class LSystem(
     private val rules: Map<Char, String>,
     private val angleDegrees: Double = 25.0,
 ) {
-    fun expand(iterations: Int, maxLength: Int = 120000): String {
+    fun expand(
+        iterations: Int,
+        maxLength: Int = 120000,
+    ): String {
         var current = axiom
         repeat(iterations) {
             val sb = StringBuilder()
@@ -683,7 +835,12 @@ class LSystem(
         lengthScale: Double = 0.82,
     ): TurtleResult {
         val segments = ArrayList<Pair<Vec2, Vec2>>()
-        data class State(val pos: Vec2, val angle: Double, val depth: Int)
+
+        data class State(
+            val pos: Vec2,
+            val angle: Double,
+            val depth: Int,
+        )
         val stack = ArrayList<State>()
         var pos = start
         var angle = startAngle
@@ -734,14 +891,17 @@ class LSystem(
         val expanded = expand(iterations)
         val raw = turtle(expanded, Vec2.ZERO, 10.0)
         val bounds = raw.bounds ?: return MotionFrame(t, emptyList(), "l-system")
-        val scale = min(
-            box.width / max(1.0, bounds.width),
-            box.height / max(1.0, bounds.height),
-        ) * 0.94
-        fun map(p: Vec2): Vec2 = Vec2(
-            box.center.x + (p.x - bounds.center.x) * scale,
-            box.center.y + (p.y - bounds.center.y) * scale,
-        )
+        val scale =
+            min(
+                box.width / max(1.0, bounds.width),
+                box.height / max(1.0, bounds.height),
+            ) * 0.94
+
+        fun map(p: Vec2): Vec2 =
+            Vec2(
+                box.center.x + (p.x - bounds.center.x) * scale,
+                box.center.y + (p.y - bounds.center.y) * scale,
+            )
         val b = FrameBuilder()
         val visibleCount = (raw.segments.size * clamp01(phase)).toInt()
         raw.segments.take(visibleCount).forEachIndexed { i, (a, bb) ->
@@ -754,36 +914,42 @@ class LSystem(
     }
 
     companion object {
-        val PLANT = LSystem(
-            axiom = "X",
-            rules = mapOf('X' to "F+[[X]-X]-F[-FX]+X", 'F' to "FF"),
-            angleDegrees = 25.0,
-        )
-        val TREE = LSystem(
-            axiom = "F",
-            rules = mapOf('F' to "FF+[+F-F-F]-[-F+F+F]"),
-            angleDegrees = 22.5,
-        )
-        val KOCH = LSystem(
-            axiom = "F",
-            rules = mapOf('F' to "F+F-F-F+F"),
-            angleDegrees = 90.0,
-        )
-        val SIERPINSKI = LSystem(
-            axiom = "F-G-G",
-            rules = mapOf('F' to "F-G+F+G-F", 'G' to "GG"),
-            angleDegrees = 120.0,
-        )
-        val DRAGON = LSystem(
-            axiom = "FX",
-            rules = mapOf('X' to "X+YF+", 'Y' to "-FX-Y"),
-            angleDegrees = 90.0,
-        )
-        val FERN = LSystem(
-            axiom = "F",
-            rules = mapOf('F' to "F[+F]F[-F]F"),
-            angleDegrees = 25.7,
-        )
+        val PLANT =
+            LSystem(
+                axiom = "X",
+                rules = mapOf('X' to "F+[[X]-X]-F[-FX]+X", 'F' to "FF"),
+                angleDegrees = 25.0,
+            )
+        val TREE =
+            LSystem(
+                axiom = "F",
+                rules = mapOf('F' to "FF+[+F-F-F]-[-F+F+F]"),
+                angleDegrees = 22.5,
+            )
+        val KOCH =
+            LSystem(
+                axiom = "F",
+                rules = mapOf('F' to "F+F-F-F+F"),
+                angleDegrees = 90.0,
+            )
+        val SIERPINSKI =
+            LSystem(
+                axiom = "F-G-G",
+                rules = mapOf('F' to "F-G+F+G-F", 'G' to "GG"),
+                angleDegrees = 120.0,
+            )
+        val DRAGON =
+            LSystem(
+                axiom = "FX",
+                rules = mapOf('X' to "X+YF+", 'Y' to "-FX-Y"),
+                angleDegrees = 90.0,
+            )
+        val FERN =
+            LSystem(
+                axiom = "F",
+                rules = mapOf('F' to "F[+F]F[-F]F"),
+                angleDegrees = 25.7,
+            )
     }
 }
 
@@ -792,16 +958,28 @@ class LSystem(
  * points / contours / halftone out. The backend supplies pixels; this
  * package never decodes image files.
  */
-class GrayscaleGrid(val width: Int, val height: Int, private val values: DoubleArray) {
+class GrayscaleGrid(
+    val width: Int,
+    val height: Int,
+    private val values: DoubleArray,
+) {
     init {
         require(values.size == width * height) { "grid size mismatch" }
     }
-    operator fun get(x: Int, y: Int): Double {
+
+    operator fun get(
+        x: Int,
+        y: Int,
+    ): Double {
         val cx = x.coerceIn(0, width - 1)
         val cy = y.coerceIn(0, height - 1)
         return values[cy * width + cx]
     }
-    fun sampleBilinear(u: Double, v: Double): Double {
+
+    fun sampleBilinear(
+        u: Double,
+        v: Double,
+    ): Double {
         val x = clamp01(u) * (width - 1)
         val y = clamp01(v) * (height - 1)
         val x0 = floor(x).toInt()
@@ -812,8 +990,12 @@ class GrayscaleGrid(val width: Int, val height: Int, private val values: DoubleA
         val bottom = lerp(get(x0, y0 + 1), get(x0 + 1, y0 + 1), fx)
         return lerp(top, bottom, fy)
     }
+
     /** Darkness 0..1 (ink amount) at normalized coords. */
-    fun darknessAt(u: Double, v: Double): Double = 1.0 - clamp01(sampleBilinear(u, v))
+    fun darknessAt(
+        u: Double,
+        v: Double,
+    ): Double = 1.0 - clamp01(sampleBilinear(u, v))
 
     fun downsample(factor: Int): GrayscaleGrid {
         require(factor >= 1) { "factor >= 1" }
@@ -837,17 +1019,25 @@ class GrayscaleGrid(val width: Int, val height: Int, private val values: DoubleA
     }
 
     companion object {
-        fun fromFunction(width: Int, height: Int, f: (Double, Double) -> Double): GrayscaleGrid {
-            val values = DoubleArray(width * height) { i ->
-                val x = i % width
-                val y = i / width
-                clamp01(f(x.toDouble() / max(1, width - 1), y.toDouble() / max(1, height - 1)))
-            }
+        fun fromFunction(
+            width: Int,
+            height: Int,
+            f: (Double, Double) -> Double,
+        ): GrayscaleGrid {
+            val values =
+                DoubleArray(width * height) { i ->
+                    val x = i % width
+                    val y = i / width
+                    clamp01(f(x.toDouble() / max(1, width - 1), y.toDouble() / max(1, height - 1)))
+                }
             return GrayscaleGrid(width, height, values)
         }
 
         /** Synthetic test image: radial gradient + shapes (no assets needed). */
-        fun demoPortrait(width: Int = 96, height: Int = 128): GrayscaleGrid =
+        fun demoPortrait(
+            width: Int = 96,
+            height: Int = 128,
+        ): GrayscaleGrid =
             fromFunction(width, height) { u, v ->
                 val dx = u - 0.5
                 val dy = v - 0.42
@@ -912,10 +1102,11 @@ object Stippling {
             val steps = 7
             for (iy in 0 until steps) {
                 for (ix in 0 until steps) {
-                    val p = Vec2(
-                        bounds.left + bounds.width * (ix + 0.5) / steps,
-                        bounds.top + bounds.height * (iy + 0.5) / steps,
-                    )
+                    val p =
+                        Vec2(
+                            bounds.left + bounds.width * (ix + 0.5) / steps,
+                            bounds.top + bounds.height * (iy + 0.5) / steps,
+                        )
                     if (!PathMath.pointInPolygon(p, cell.polygon)) continue
                     val u = (p.x - box.left) / box.width
                     val v = (p.y - box.top) / box.height
@@ -942,13 +1133,16 @@ object Stippling {
         val b = FrameBuilder()
         val visible = (points.size * clamp01(phase)).toInt()
         // Deterministic reveal order: darkest first.
-        val ordered = points.sortedByDescending { p ->
-            grid.darknessAt((p.x - box.left) / box.width, (p.y - box.top) / box.height)
-        }
+        val ordered =
+            points.sortedByDescending { p ->
+                grid.darknessAt((p.x - box.left) / box.width, (p.y - box.top) / box.height)
+            }
         ordered.take(visible).forEach { p ->
-            val darkness = grid.darknessAt(
-                (p.x - box.left) / box.width, (p.y - box.top) / box.height,
-            )
+            val darkness =
+                grid.darknessAt(
+                    (p.x - box.left) / box.width,
+                    (p.y - box.top) / box.height,
+                )
             b.circle(p, 0.9 + darkness * 2.0, Paint(color.scaleAlpha(0.35 + darkness * 0.65)))
         }
         return b.build(t, "stipple")
@@ -962,9 +1156,10 @@ object ImageContours {
         box: Rect2,
         thresholds: List<Double> = listOf(0.25, 0.45, 0.65, 0.85),
     ): List<List<Vec2>> {
-        val values = Array(grid.height) { y ->
-            DoubleArray(grid.width) { x -> grid[x, y] }
-        }
+        val values =
+            Array(grid.height) { y ->
+                DoubleArray(grid.width) { x -> grid[x, y] }
+            }
         val out = ArrayList<List<Vec2>>()
         for (threshold in thresholds) {
             val segments = MarchingSquares.contourSegmentsFromGrid(values, box, threshold)
@@ -1010,10 +1205,11 @@ object ImageContours {
             while (u <= diag / 2.0) {
                 val p = box.center + Vec2(u, v).rotate(angle)
                 if (box.contains(p)) {
-                    val darkness = grid.darknessAt(
-                        (p.x - box.left) / box.width,
-                        (p.y - box.top) / box.height,
-                    )
+                    val darkness =
+                        grid.darknessAt(
+                            (p.x - box.left) / box.width,
+                            (p.y - box.top) / box.height,
+                        )
                     val reveal = clamp01(phase * 1.25 - darkness * 0.25)
                     val radius = spacing * 0.52 * darkness * reveal
                     if (radius > 0.35) {
@@ -1041,15 +1237,19 @@ object Vectorizer {
         box: Rect2,
     ): List<Vec2> {
         require(mask.size == width * height) { "mask size" }
-        fun at(x: Int, y: Int): Boolean =
-            x in 0 until width && y in 0 until height && mask[y * width + x]
+
+        fun at(
+            x: Int,
+            y: Int,
+        ): Boolean = x in 0 until width && y in 0 until height && mask[y * width + x]
         // Find first foreground pixel scanning top-left.
         var startX = -1
         var startY = -1
         outer@ for (y in 0 until height) {
             for (x in 0 until width) {
                 if (at(x, y)) {
-                    startX = x; startY = y
+                    startX = x
+                    startY = y
                     break@outer
                 }
             }
@@ -1057,9 +1257,17 @@ object Vectorizer {
         if (startX < 0) return emptyList()
         // Moore-Neighbor tracing with Jacob stopping criterion (simplified:
         // stop when back at start with same entry direction, or step cap).
-        val dirs = listOf(
-            1 to 0, 1 to 1, 0 to 1, -1 to 1, -1 to 0, -1 to -1, 0 to -1, 1 to -1,
-        )
+        val dirs =
+            listOf(
+                1 to 0,
+                1 to 1,
+                0 to 1,
+                -1 to 1,
+                -1 to 0,
+                -1 to -1,
+                0 to -1,
+                1 to -1,
+            )
         val boundary = ArrayList<Vec2>()
         var x = startX
         var y = startY
@@ -1079,7 +1287,8 @@ object Vectorizer {
                 val nx = x + dirs[nextDir].first
                 val ny = y + dirs[nextDir].second
                 if (at(nx, ny)) {
-                    x = nx; y = ny
+                    x = nx
+                    y = ny
                     dirIndex = (nextDir + 4) % 8
                     found = true
                     break
@@ -1097,9 +1306,10 @@ object Vectorizer {
         threshold: Double = 0.5,
         simplifyEpsilon: Double = 2.2,
     ): List<Vec2> {
-        val mask = BooleanArray(grid.width * grid.height) { i ->
-            grid[i % grid.width, i / grid.width] < threshold
-        }
+        val mask =
+            BooleanArray(grid.width * grid.height) { i ->
+                grid[i % grid.width, i / grid.width] < threshold
+            }
         val boundary = traceBoundary(mask, grid.width, grid.height, box)
         if (boundary.size < 4) return boundary
         val simplified = PathMath.simplify(boundary + boundary.first(), simplifyEpsilon)
@@ -1108,7 +1318,11 @@ object Vectorizer {
 }
 
 /** Golden spiral + Fibonacci squares overlay (composition guide drawing). */
-fun goldenSpiralFrame(box: Rect2, t: Double, phase: Double): MotionFrame {
+fun goldenSpiralFrame(
+    box: Rect2,
+    t: Double,
+    phase: Double,
+): MotionFrame {
     val b = FrameBuilder()
     val phi = (1.0 + sqrt(5.0)) / 2.0
     var rect = box
@@ -1116,19 +1330,21 @@ fun goldenSpiralFrame(box: Rect2, t: Double, phase: Double): MotionFrame {
     var direction = 0
     repeat(7) {
         val side = min(rect.width, rect.height)
-        val square = when (direction % 4) {
-            0 -> Rect2(rect.left, rect.top, side, side)
-            1 -> Rect2(rect.right - side, rect.top, side, side)
-            2 -> Rect2(rect.right - side, rect.bottom - side, side, side)
-            else -> Rect2(rect.left, rect.bottom - side, side, side)
-        }
+        val square =
+            when (direction % 4) {
+                0 -> Rect2(rect.left, rect.top, side, side)
+                1 -> Rect2(rect.right - side, rect.top, side, side)
+                2 -> Rect2(rect.right - side, rect.bottom - side, side, side)
+                else -> Rect2(rect.left, rect.bottom - side, side, side)
+            }
         squares.add(square)
-        rect = when (direction % 4) {
-            0 -> Rect2(rect.left + side, rect.top, rect.width - side, rect.height)
-            1 -> Rect2(rect.left, rect.top + side, rect.width, rect.height - side)
-            2 -> Rect2(rect.left, rect.top, rect.width - side, rect.height)
-            else -> Rect2(rect.left, rect.top, rect.width, rect.height - side)
-        }
+        rect =
+            when (direction % 4) {
+                0 -> Rect2(rect.left + side, rect.top, rect.width - side, rect.height)
+                1 -> Rect2(rect.left, rect.top + side, rect.width, rect.height - side)
+                2 -> Rect2(rect.left, rect.top, rect.width - side, rect.height)
+                else -> Rect2(rect.left, rect.top, rect.width, rect.height - side)
+            }
         direction++
     }
     squares.forEachIndexed { i, square ->
@@ -1136,16 +1352,18 @@ fun goldenSpiralFrame(box: Rect2, t: Double, phase: Double): MotionFrame {
         if (local <= 0.0) return@forEachIndexed
         b.polyline(
             square.corners(),
-            Paint(Rgba(1.0, 1.0, 1.0, 0.28 * local), 1.2, false), closed = true,
+            Paint(Rgba(1.0, 1.0, 1.0, 0.28 * local), 1.2, false),
+            closed = true,
         )
     }
     // Logarithmic spiral through the squares.
     val center = box.center + Vec2(box.width * 0.08, -box.height * 0.05)
-    val spiralPoints = (0..300).map { i ->
-        val theta = i / 300.0 * PI * 4.6
-        val radius = 4.0 * phi.pow(theta / (PI / 2.0)) * 0.62
-        center + Vec2.fromPolar(theta + 2.4, radius)
-    }
+    val spiralPoints =
+        (0..300).map { i ->
+            val theta = i / 300.0 * PI * 4.6
+            val radius = 4.0 * phi.pow(theta / (PI / 2.0)) * 0.62
+            center + Vec2.fromPolar(theta + 2.4, radius)
+        }
     val visible = PathMath.prefix(spiralPoints, clamp01(phase))
     b.polyline(visible, Paint(Rgba.fromHex("#FFC300"), 2.6, false))
     if (visible.isNotEmpty()) b.circle(visible.last(), 4.0, Paint(Rgba.WHITE))
@@ -1161,12 +1379,13 @@ fun superformulaMorphFrame(
 ): MotionFrame {
     val b = FrameBuilder()
     val m = 3.0 + (sin(t * 0.31) * 0.5 + 0.5) * 7.0
-    val params = SuperformulaParams(
-        m = m,
-        n1 = 0.45 + 0.4 * (0.5 + 0.5 * sin(t * 0.47 + 1.0)),
-        n2 = 0.8 + 0.9 * (0.5 + 0.5 * cos(t * 0.39)),
-        n3 = 0.8 + 0.9 * (0.5 + 0.5 * sin(t * 0.53 + 2.0)),
-    )
+    val params =
+        SuperformulaParams(
+            m = m,
+            n1 = 0.45 + 0.4 * (0.5 + 0.5 * sin(t * 0.47 + 1.0)),
+            n2 = 0.8 + 0.9 * (0.5 + 0.5 * cos(t * 0.39)),
+            n3 = 0.8 + 0.9 * (0.5 + 0.5 * sin(t * 0.53 + 2.0)),
+        )
     val points = params.points(center, size, 360)
     val ramp = ColorRamp.heat()
     val segments = 72

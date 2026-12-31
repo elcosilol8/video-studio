@@ -19,8 +19,7 @@ public data class RenderArtifact(
     val renderTimeMsSamples: DoubleArray = DoubleArray(0),
     val encodeTimeSecondsSamples: DoubleArray = DoubleArray(0),
 ) {
-    override fun equals(other: Any?): Boolean =
-        other is RenderArtifact && id == other.id && media == other.media
+    override fun equals(other: Any?): Boolean = other is RenderArtifact && id == other.id && media == other.media
 
     override fun hashCode(): Int = 31 * id.hashCode() + media.hashCode()
 }
@@ -39,9 +38,12 @@ public data class QaProfile(
     public companion object {
         public val REEL: QaProfile = QaProfile("reel", MediaSpec.REEL_1080x1920)
         public val REEL_LOOP: QaProfile = REEL.copy(name = "reel-loop", requireLoopSeam = true)
-        public val SHORTS: QaProfile = QaProfile(
-            "shorts", MediaSpec.SHORTS_1080x1920, safeZone = SafeZoneSpec.SHORTS,
-        )
+        public val SHORTS: QaProfile =
+            QaProfile(
+                "shorts",
+                MediaSpec.SHORTS_1080x1920,
+                safeZone = SafeZoneSpec.SHORTS,
+            )
     }
 }
 
@@ -51,22 +53,27 @@ public object RenderGate {
      * are SKIPPED with the reason — a gate that silently passes because
      * nobody wired the audio is worse than no gate.
      */
-    public fun suiteFor(artifact: RenderArtifact, profile: QaProfile): QaSuite {
+    public fun suiteFor(
+        artifact: RenderArtifact,
+        profile: QaProfile,
+    ): QaSuite {
         val suite = QaSuite("render-gate:${artifact.id}:${profile.name}")
         suite.check("media-spec", "media spec", tags = setOf("media", "fast")) {
             MediaQa.validate(artifact.media, profile.mediaSpec)
         }
         suite.check("frame0", "frame 0 complete", tags = setOf("visual", "fast")) {
-            val first = artifact.frames.firstOrNull()
-                ?: return@check CheckResult.skipped("frame0", "frame 0 complete", "no frames supplied")
+            val first =
+                artifact.frames.firstOrNull()
+                    ?: return@check CheckResult.skipped("frame0", "frame 0 complete", "no frames supplied")
             FrameSequenceQa.firstFrameComplete(first)
         }
         suite.check("sequence", "sequence defects", tags = setOf("visual")) {
-            val summaries = artifact.frameSummaries.ifEmpty {
-                artifact.frames.mapIndexed { index, frame ->
-                    FrameSummary.of(index, index * 33L, frame)
+            val summaries =
+                artifact.frameSummaries.ifEmpty {
+                    artifact.frames.mapIndexed { index, frame ->
+                        FrameSummary.of(index, index * 33L, frame)
+                    }
                 }
-            }
             if (summaries.size < 2) {
                 CheckResult.skipped("sequence", "sequence defects", "fewer than 2 frames")
             } else {
@@ -74,8 +81,9 @@ public object RenderGate {
             }
         }
         suite.check("sharpness", "mid-frame sharpness", tags = setOf("visual")) {
-            val mid = artifact.frames.getOrNull(artifact.frames.size / 2)
-                ?: return@check CheckResult.skipped("sharpness", "sharpness", "no frames supplied")
+            val mid =
+                artifact.frames.getOrNull(artifact.frames.size / 2)
+                    ?: return@check CheckResult.skipped("sharpness", "sharpness", "no frames supplied")
             SharpnessQa.sharpnessCheck(mid, profile.minSharpnessVariance)
         }
         suite.check("palette", "palette compliance", tags = setOf("visual", "brand")) {
@@ -96,8 +104,9 @@ public object RenderGate {
             }
         }
         suite.check("audio", "audio gate", tags = setOf("audio")) {
-            val audio = artifact.audio
-                ?: return@check CheckResult.skipped("audio", "audio gate", "no audio supplied")
+            val audio =
+                artifact.audio
+                    ?: return@check CheckResult.skipped("audio", "audio gate", "no audio supplied")
             AudioQa.audioGate(audio, profile.lufsRange, profile.maxTruePeakDbfs)
         }
         suite.check("captions", "captions", tags = setOf("captions", "a11y")) {
@@ -142,21 +151,24 @@ public object RenderGate {
     ): PublishDecision {
         val blocking = report.blockingFailures()
         return when {
-            blocking.isNotEmpty() -> PublishDecision(
-                allowed = false,
-                reason = "blocking QA failures: ${blocking.joinToString(", ") { it.id }}",
-                report = report,
-            )
-            report.skippedCount > 0 && !acceptSkipped -> PublishDecision(
-                allowed = false,
-                reason = "${report.skippedCount} checks skipped; evidence incomplete",
-                report = report,
-            )
-            report.warnCount > 0 && !acceptWarnings -> PublishDecision(
-                allowed = false,
-                reason = "${report.warnCount} QA warnings not accepted",
-                report = report,
-            )
+            blocking.isNotEmpty() ->
+                PublishDecision(
+                    allowed = false,
+                    reason = "blocking QA failures: ${blocking.joinToString(", ") { it.id }}",
+                    report = report,
+                )
+            report.skippedCount > 0 && !acceptSkipped ->
+                PublishDecision(
+                    allowed = false,
+                    reason = "${report.skippedCount} checks skipped; evidence incomplete",
+                    report = report,
+                )
+            report.warnCount > 0 && !acceptWarnings ->
+                PublishDecision(
+                    allowed = false,
+                    reason = "${report.warnCount} QA warnings not accepted",
+                    report = report,
+                )
             else -> PublishDecision(allowed = true, reason = "QA gate passed", report = report)
         }
     }
@@ -180,24 +192,28 @@ public data class PresetProbe(
     val renderHashes: List<Long>,
     val frameTimeMsSamples: DoubleArray = DoubleArray(0),
 ) {
-    override fun equals(other: Any?): Boolean =
-        other is PresetProbe && presetId == other.presetId && renderHashes == other.renderHashes
+    override fun equals(other: Any?): Boolean = other is PresetProbe && presetId == other.presetId && renderHashes == other.renderHashes
 
     override fun hashCode(): Int = 31 * presetId.hashCode() + renderHashes.hashCode()
 }
 
 public object PresetAcceptance {
-    public fun evaluateProbe(probe: PresetProbe, frameBudget: PerfBudget = PerfBudgetPresets.frameTime30Fps()): QaReport {
+    public fun evaluateProbe(
+        probe: PresetProbe,
+        frameBudget: PerfBudget = PerfBudgetPresets.frameTime30Fps(),
+    ): QaReport {
         val suite = QaSuite("preset:${probe.presetId}")
         suite.check("probe-frames", "probe frames present", tags = setOf("fast")) {
             if (probe.frames.size >= 3) {
                 CheckResult.pass(
-                    "probe-frames", "probe frames present",
+                    "probe-frames",
+                    "probe frames present",
                     listOf(Measurement("frames", probe.frames.size.toDouble())),
                 )
             } else {
                 CheckResult.fail(
-                    "probe-frames", "probe frames present",
+                    "probe-frames",
+                    "probe frames present",
                     "need at least 3 probe frames (start/mid/end), got ${probe.frames.size}",
                     Severity.HIGH,
                 )
@@ -214,7 +230,8 @@ public object PresetAcceptance {
                 CheckResult.pass("determinism", "repeat-render determinism")
             } else {
                 CheckResult.fail(
-                    "determinism", "repeat-render determinism",
+                    "determinism",
+                    "repeat-render determinism",
                     "$distinct distinct hashes over ${probe.renderHashes.size} renders",
                     Severity.CRITICAL,
                 )
@@ -226,7 +243,8 @@ public object PresetAcceptance {
                 CheckResult.pass("not-blank", "probe frames not blank")
             } else {
                 CheckResult.fail(
-                    "not-blank", "probe frames not blank",
+                    "not-blank",
+                    "probe frames not blank",
                     "$blank of ${probe.frames.size} probe frames are near-blank",
                     Severity.HIGH,
                 )
@@ -235,16 +253,23 @@ public object PresetAcceptance {
         suite.check("motion", "preset actually moves", dependsOn = setOf("probe-frames")) {
             val motion = FrameSequenceQa.motionMagnitudes(probe.frames)
             val maxMotion = motion.maxOrNull() ?: 0.0
-            val measurement = Measurement(
-                "maxMotion", maxMotion, "", "> 0.1", maxMotion > 0.1,
-            )
+            val measurement =
+                Measurement(
+                    "maxMotion",
+                    maxMotion,
+                    "",
+                    "> 0.1",
+                    maxMotion > 0.1,
+                )
             if (maxMotion > 0.1) {
                 CheckResult.pass("motion", "preset actually moves", listOf(measurement))
             } else {
                 CheckResult.fail(
-                    "motion", "preset actually moves",
+                    "motion",
+                    "preset actually moves",
                     "probe frames are visually static (max motion $maxMotion)",
-                    Severity.MEDIUM, listOf(measurement),
+                    Severity.MEDIUM,
+                    listOf(measurement),
                 )
             }
         }
@@ -267,18 +292,19 @@ public object PresetAcceptance {
     ) {
         public val passRate: Double get() = if (total == 0) 1.0 else passed.toDouble() / total
 
-        public fun render(): String = buildString {
-            appendLine("presets: $passed/$total passed (${QaMath.formatFixed(passRate * 100, 1)}%)")
-            if (failureKindCounts.isNotEmpty()) {
-                appendLine("failures by check:")
-                for ((check, count) in failureKindCounts.entries.sortedByDescending { it.value }) {
-                    appendLine("  $check: $count")
+        public fun render(): String =
+            buildString {
+                appendLine("presets: $passed/$total passed (${QaMath.formatFixed(passRate * 100, 1)}%)")
+                if (failureKindCounts.isNotEmpty()) {
+                    appendLine("failures by check:")
+                    for ((check, count) in failureKindCounts.entries.sortedByDescending { it.value }) {
+                        appendLine("  $check: $count")
+                    }
                 }
-            }
-            if (failedPresetIds.isNotEmpty()) {
-                append("failed: ${failedPresetIds.joinToString(", ")}")
-            }
-        }.trimEnd()
+                if (failedPresetIds.isNotEmpty()) {
+                    append("failed: ${failedPresetIds.joinToString(", ")}")
+                }
+            }.trimEnd()
     }
 
     public fun summarise(reports: Map<String, QaReport>): MatrixSummary {
@@ -329,9 +355,10 @@ public class ImpactSelector(
                 reasons[path] = "docs-only"
                 continue
             }
-            val matched = prefixToTags.entries
-                .filter { (prefix, _) -> normalised.contains(prefix) }
-                .maxByOrNull { it.key.length }
+            val matched =
+                prefixToTags.entries
+                    .filter { (prefix, _) -> normalised.contains(prefix) }
+                    .maxByOrNull { it.key.length }
             if (matched == null) {
                 runAll = true
                 reasons[path] = "unknown path, selecting all lanes"
@@ -349,24 +376,26 @@ public class ImpactSelector(
 
     public companion object {
         /** Default lanes for this package's own areas. */
-        public fun videoStudioDefault(): ImpactSelector = ImpactSelector(
-            prefixToTags = mapOf(
-                "/qa/" to setOf("visual", "audio", "captions", "perf", "media", "brand", "a11y", "fast"),
-                "/engine2/" to setOf("visual", "perf", "fast"),
-                "/motion2/" to setOf("visual", "fast"),
-                "/publish/" to setOf("captions", "media", "a11y"),
-                "/factory/" to setOf("fast"),
-                "/web/" to setOf("fast"),
-                "/androidapp/" to setOf("fast"),
-                "/cli2/" to setOf("fast"),
-                "/mcp2/" to setOf("fast"),
-                "/libs/" to setOf("visual", "audio", "fast"),
-                "/platform/" to setOf("fast"),
-                "goldens/" to setOf("visual", "brand"),
-                ".github/" to setOf("fast"),
-            ),
-            allTags = setOf("visual", "audio", "captions", "perf", "media", "brand", "a11y", "fast"),
-        )
+        public fun videoStudioDefault(): ImpactSelector =
+            ImpactSelector(
+                prefixToTags =
+                    mapOf(
+                        "/qa/" to setOf("visual", "audio", "captions", "perf", "media", "brand", "a11y", "fast"),
+                        "/engine2/" to setOf("visual", "perf", "fast"),
+                        "/motion2/" to setOf("visual", "fast"),
+                        "/publish/" to setOf("captions", "media", "a11y"),
+                        "/factory/" to setOf("fast"),
+                        "/web/" to setOf("fast"),
+                        "/androidapp/" to setOf("fast"),
+                        "/cli2/" to setOf("fast"),
+                        "/mcp2/" to setOf("fast"),
+                        "/libs/" to setOf("visual", "audio", "fast"),
+                        "/platform/" to setOf("fast"),
+                        "goldens/" to setOf("visual", "brand"),
+                        ".github/" to setOf("fast"),
+                    ),
+                allTags = setOf("visual", "audio", "captions", "perf", "media", "brand", "a11y", "fast"),
+            )
     }
 }
 
@@ -399,7 +428,9 @@ public class CheckCoverageTracker {
     }
 
     public fun checkIds(): Set<String> = stats.keys.toSet()
+
     public fun runs(checkId: String): Int = stats[checkId]?.runs ?: 0
+
     public fun failureRate(checkId: String): Double {
         val entry = stats[checkId] ?: return 0.0
         val decided = entry.passes + entry.failures
@@ -420,13 +451,14 @@ public class CheckCoverageTracker {
             .map { it.key }
             .sorted()
 
-    public fun summary(): String = buildString {
-        appendLine("check coverage (${stats.size} checks)")
-        for ((id, entry) in stats.toSortedMap()) {
-            appendLine(
-                "  $id runs=${entry.runs} pass=${entry.passes} fail=${entry.failures} " +
-                    "warn=${entry.warnings} skip=${entry.skips}",
-            )
-        }
-    }.trimEnd()
+    public fun summary(): String =
+        buildString {
+            appendLine("check coverage (${stats.size} checks)")
+            for ((id, entry) in stats.toSortedMap()) {
+                appendLine(
+                    "  $id runs=${entry.runs} pass=${entry.passes} fail=${entry.failures} " +
+                        "warn=${entry.warnings} skip=${entry.skips}",
+                )
+            }
+        }.trimEnd()
 }

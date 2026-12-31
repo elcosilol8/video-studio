@@ -17,27 +17,46 @@ import kotlin.math.tan
  * is declared and enforced: hundreds to a few thousand faces per frame.
  */
 
-data class Vec3(val x: Double, val y: Double, val z: Double) {
+data class Vec3(
+    val x: Double,
+    val y: Double,
+    val z: Double,
+) {
     operator fun plus(o: Vec3): Vec3 = Vec3(x + o.x, y + o.y, z + o.z)
+
     operator fun minus(o: Vec3): Vec3 = Vec3(x - o.x, y - o.y, z - o.z)
+
     operator fun times(s: Double): Vec3 = Vec3(x * s, y * s, z * s)
+
     operator fun div(s: Double): Vec3 = Vec3(x / s, y / s, z / s)
+
     operator fun unaryMinus(): Vec3 = Vec3(-x, -y, -z)
+
     fun dot(o: Vec3): Double = x * o.x + y * o.y + z * o.z
-    fun cross(o: Vec3): Vec3 = Vec3(
-        y * o.z - z * o.y,
-        z * o.x - x * o.z,
-        x * o.y - y * o.x,
-    )
+
+    fun cross(o: Vec3): Vec3 =
+        Vec3(
+            y * o.z - z * o.y,
+            z * o.x - x * o.z,
+            x * o.y - y * o.x,
+        )
+
     fun length(): Double = sqrt(x * x + y * y + z * z)
+
     fun normalized(): Vec3 {
         val l = length()
         return if (l < 1e-12) ZERO else this / l
     }
+
     fun distanceTo(o: Vec3): Double = (this - o).length()
-    fun lerpTo(o: Vec3, t: Double): Vec3 =
-        Vec3(lerp(x, o.x, t), lerp(y, o.y, t), lerp(z, o.z, t))
+
+    fun lerpTo(
+        o: Vec3,
+        t: Double,
+    ): Vec3 = Vec3(lerp(x, o.x, t), lerp(y, o.y, t), lerp(z, o.z, t))
+
     fun reflect(normal: Vec3): Vec3 = this - normal * (2.0 * dot(normal))
+
     companion object {
         val ZERO = Vec3(0.0, 0.0, 0.0)
         val UP = Vec3(0.0, 1.0, 0.0)
@@ -46,9 +65,17 @@ data class Vec3(val x: Double, val y: Double, val z: Double) {
 }
 
 /** Row-major 4x4 matrix; transforms column vectors: v' = M * v. */
-class Mat4(private val m: DoubleArray) {
-    init { require(m.size == 16) { "Mat4 needs 16 elements" } }
-    operator fun get(row: Int, col: Int): Double = m[row * 4 + col]
+class Mat4(
+    private val m: DoubleArray,
+) {
+    init {
+        require(m.size == 16) { "Mat4 needs 16 elements" }
+    }
+
+    operator fun get(
+        row: Int,
+        col: Int,
+    ): Double = m[row * 4 + col]
 
     operator fun times(o: Mat4): Mat4 {
         val out = DoubleArray(16)
@@ -70,11 +97,12 @@ class Mat4(private val m: DoubleArray) {
         return if (abs(w) < 1e-12 || w == 1.0) Vec3(x, y, z) else Vec3(x / w, y / w, z / w)
     }
 
-    fun transformDirection(d: Vec3): Vec3 = Vec3(
-        m[0] * d.x + m[1] * d.y + m[2] * d.z,
-        m[4] * d.x + m[5] * d.y + m[6] * d.z,
-        m[8] * d.x + m[9] * d.y + m[10] * d.z,
-    )
+    fun transformDirection(d: Vec3): Vec3 =
+        Vec3(
+            m[0] * d.x + m[1] * d.y + m[2] * d.z,
+            m[4] * d.x + m[5] * d.y + m[6] * d.z,
+            m[8] * d.x + m[9] * d.y + m[10] * d.z,
+        )
 
     fun transpose(): Mat4 {
         val out = DoubleArray(16)
@@ -83,122 +111,282 @@ class Mat4(private val m: DoubleArray) {
     }
 
     companion object {
-        fun identity(): Mat4 = Mat4(
-            doubleArrayOf(
-                1.0, 0.0, 0.0, 0.0,
-                0.0, 1.0, 0.0, 0.0,
-                0.0, 0.0, 1.0, 0.0,
-                0.0, 0.0, 0.0, 1.0,
-            ),
-        )
-        fun translation(t: Vec3): Mat4 = Mat4(
-            doubleArrayOf(
-                1.0, 0.0, 0.0, t.x,
-                0.0, 1.0, 0.0, t.y,
-                0.0, 0.0, 1.0, t.z,
-                0.0, 0.0, 0.0, 1.0,
-            ),
-        )
-        fun scaling(s: Vec3): Mat4 = Mat4(
-            doubleArrayOf(
-                s.x, 0.0, 0.0, 0.0,
-                0.0, s.y, 0.0, 0.0,
-                0.0, 0.0, s.z, 0.0,
-                0.0, 0.0, 0.0, 1.0,
-            ),
-        )
+        fun identity(): Mat4 =
+            Mat4(
+                doubleArrayOf(
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                ),
+            )
+
+        fun translation(t: Vec3): Mat4 =
+            Mat4(
+                doubleArrayOf(
+                    1.0,
+                    0.0,
+                    0.0,
+                    t.x,
+                    0.0,
+                    1.0,
+                    0.0,
+                    t.y,
+                    0.0,
+                    0.0,
+                    1.0,
+                    t.z,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                ),
+            )
+
+        fun scaling(s: Vec3): Mat4 =
+            Mat4(
+                doubleArrayOf(
+                    s.x,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    s.y,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    s.z,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                ),
+            )
+
         fun rotationX(a: Double): Mat4 {
-            val c = cos(a); val s = sin(a)
+            val c = cos(a)
+            val s = sin(a)
             return Mat4(
                 doubleArrayOf(
-                    1.0, 0.0, 0.0, 0.0,
-                    0.0, c, -s, 0.0,
-                    0.0, s, c, 0.0,
-                    0.0, 0.0, 0.0, 1.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    c,
+                    -s,
+                    0.0,
+                    0.0,
+                    s,
+                    c,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
                 ),
             )
         }
+
         fun rotationY(a: Double): Mat4 {
-            val c = cos(a); val s = sin(a)
+            val c = cos(a)
+            val s = sin(a)
             return Mat4(
                 doubleArrayOf(
-                    c, 0.0, s, 0.0,
-                    0.0, 1.0, 0.0, 0.0,
-                    -s, 0.0, c, 0.0,
-                    0.0, 0.0, 0.0, 1.0,
+                    c,
+                    0.0,
+                    s,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    -s,
+                    0.0,
+                    c,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
                 ),
             )
         }
+
         fun rotationZ(a: Double): Mat4 {
-            val c = cos(a); val s = sin(a)
+            val c = cos(a)
+            val s = sin(a)
             return Mat4(
                 doubleArrayOf(
-                    c, -s, 0.0, 0.0,
-                    s, c, 0.0, 0.0,
-                    0.0, 0.0, 1.0, 0.0,
-                    0.0, 0.0, 0.0, 1.0,
+                    c,
+                    -s,
+                    0.0,
+                    0.0,
+                    s,
+                    c,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
                 ),
             )
         }
-        fun rotationAxis(axis: Vec3, a: Double): Mat4 {
+
+        fun rotationAxis(
+            axis: Vec3,
+            a: Double,
+        ): Mat4 {
             val n = axis.normalized()
-            val c = cos(a); val s = sin(a); val t = 1.0 - c
+            val c = cos(a)
+            val s = sin(a)
+            val t = 1.0 - c
             return Mat4(
                 doubleArrayOf(
-                    t * n.x * n.x + c, t * n.x * n.y - s * n.z, t * n.x * n.z + s * n.y, 0.0,
-                    t * n.x * n.y + s * n.z, t * n.y * n.y + c, t * n.y * n.z - s * n.x, 0.0,
-                    t * n.x * n.z - s * n.y, t * n.y * n.z + s * n.x, t * n.z * n.z + c, 0.0,
-                    0.0, 0.0, 0.0, 1.0,
+                    t * n.x * n.x + c,
+                    t * n.x * n.y - s * n.z,
+                    t * n.x * n.z + s * n.y,
+                    0.0,
+                    t * n.x * n.y + s * n.z,
+                    t * n.y * n.y + c,
+                    t * n.y * n.z - s * n.x,
+                    0.0,
+                    t * n.x * n.z - s * n.y,
+                    t * n.y * n.z + s * n.x,
+                    t * n.z * n.z + c,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
                 ),
             )
         }
+
         /** Euler XYZ intrinsic composition (applied Z then Y then X to vectors). */
-        fun euler(x: Double, y: Double, z: Double): Mat4 =
-            rotationX(x) * rotationY(y) * rotationZ(z)
+        fun euler(
+            x: Double,
+            y: Double,
+            z: Double,
+        ): Mat4 = rotationX(x) * rotationY(y) * rotationZ(z)
 
         /** Right-handed lookAt view matrix (camera looks down -Z). */
-        fun lookAt(eye: Vec3, target: Vec3, up: Vec3 = Vec3.UP): Mat4 {
+        fun lookAt(
+            eye: Vec3,
+            target: Vec3,
+            up: Vec3 = Vec3.UP,
+        ): Mat4 {
             val f = (target - eye).normalized()
             val r = f.cross(up).normalized()
             val u = r.cross(f)
             return Mat4(
                 doubleArrayOf(
-                    r.x, r.y, r.z, -r.dot(eye),
-                    u.x, u.y, u.z, -u.dot(eye),
-                    -f.x, -f.y, -f.z, f.dot(eye),
-                    0.0, 0.0, 0.0, 1.0,
+                    r.x,
+                    r.y,
+                    r.z,
+                    -r.dot(eye),
+                    u.x,
+                    u.y,
+                    u.z,
+                    -u.dot(eye),
+                    -f.x,
+                    -f.y,
+                    -f.z,
+                    f.dot(eye),
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
                 ),
             )
         }
 
-        fun perspective(fovY: Double, aspect: Double, near: Double, far: Double): Mat4 {
+        fun perspective(
+            fovY: Double,
+            aspect: Double,
+            near: Double,
+            far: Double,
+        ): Mat4 {
             val f = 1.0 / tan(fovY / 2.0)
             val nf = 1.0 / (near - far)
             return Mat4(
                 doubleArrayOf(
-                    f / aspect, 0.0, 0.0, 0.0,
-                    0.0, f, 0.0, 0.0,
-                    0.0, 0.0, (far + near) * nf, 2.0 * far * near * nf,
-                    0.0, 0.0, -1.0, 0.0,
+                    f / aspect,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    f,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    (far + near) * nf,
+                    2.0 * far * near * nf,
+                    0.0,
+                    0.0,
+                    -1.0,
+                    0.0,
                 ),
             )
         }
 
         fun orthographic(
-            left: Double, right: Double, bottom: Double, top: Double,
-            near: Double, far: Double,
-        ): Mat4 = Mat4(
-            doubleArrayOf(
-                2.0 / (right - left), 0.0, 0.0, -(right + left) / (right - left),
-                0.0, 2.0 / (top - bottom), 0.0, -(top + bottom) / (top - bottom),
-                0.0, 0.0, -2.0 / (far - near), -(far + near) / (far - near),
-                0.0, 0.0, 0.0, 1.0,
-            ),
-        )
+            left: Double,
+            right: Double,
+            bottom: Double,
+            top: Double,
+            near: Double,
+            far: Double,
+        ): Mat4 =
+            Mat4(
+                doubleArrayOf(
+                    2.0 / (right - left),
+                    0.0,
+                    0.0,
+                    -(right + left) / (right - left),
+                    0.0,
+                    2.0 / (top - bottom),
+                    0.0,
+                    -(top + bottom) / (top - bottom),
+                    0.0,
+                    0.0,
+                    -2.0 / (far - near),
+                    -(far + near) / (far - near),
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                ),
+            )
     }
 }
 
-data class Triangle(val a: Int, val b: Int, val c: Int, val color: Rgba? = null)
+data class Triangle(
+    val a: Int,
+    val b: Int,
+    val c: Int,
+    val color: Rgba? = null,
+)
 
 data class Mesh(
     val vertices: List<Vec3>,
@@ -215,58 +403,82 @@ data class Mesh(
         }
         return lo to hi
     }
+
     fun center(): Vec3 {
         val (lo, hi) = bounds()
         return (lo + hi) / 2.0
     }
-    fun transformed(matrix: Mat4): Mesh =
-        copy(vertices = vertices.map { matrix.transformPoint(it) })
+
+    fun transformed(matrix: Mat4): Mesh = copy(vertices = vertices.map { matrix.transformPoint(it) })
+
     fun translated(offset: Vec3): Mesh = transformed(Mat4.translation(offset))
+
     fun scaled(factor: Double): Mesh = transformed(Mat4.scaling(Vec3(factor, factor, factor)))
+
     fun merged(other: Mesh): Mesh {
         val offset = vertices.size
         return Mesh(
             vertices + other.vertices,
-            triangles + other.triangles.map {
-                Triangle(it.a + offset, it.b + offset, it.c + offset, it.color)
-            },
+            triangles +
+                other.triangles.map {
+                    Triangle(it.a + offset, it.b + offset, it.c + offset, it.color)
+                },
             name,
         )
     }
+
     /** Recolors every triangle (per-face palette assignment). */
-    fun withFaceColors(colors: List<Rgba>): Mesh = copy(
-        triangles = triangles.mapIndexed { i, tri ->
-            tri.copy(color = colors[i % colors.size])
-        },
-    )
+    fun withFaceColors(colors: List<Rgba>): Mesh =
+        copy(
+            triangles =
+                triangles.mapIndexed { i, tri ->
+                    tri.copy(color = colors[i % colors.size])
+                },
+        )
 }
 
 object MeshFactory {
     fun cube(size: Double = 1.0): Mesh {
         val s = size / 2.0
-        val v = listOf(
-            Vec3(-s, -s, -s), Vec3(s, -s, -s), Vec3(s, s, -s), Vec3(-s, s, -s),
-            Vec3(-s, -s, s), Vec3(s, -s, s), Vec3(s, s, s), Vec3(-s, s, s),
-        )
+        val v =
+            listOf(
+                Vec3(-s, -s, -s),
+                Vec3(s, -s, -s),
+                Vec3(s, s, -s),
+                Vec3(-s, s, -s),
+                Vec3(-s, -s, s),
+                Vec3(s, -s, s),
+                Vec3(s, s, s),
+                Vec3(-s, s, s),
+            )
         // Outward-facing CCW triangles per face.
-        val faces = listOf(
-            intArrayOf(4, 5, 6, 7), // front +z
-            intArrayOf(1, 0, 3, 2), // back -z
-            intArrayOf(5, 1, 2, 6), // right +x
-            intArrayOf(0, 4, 7, 3), // left -x
-            intArrayOf(7, 6, 2, 3), // top +y
-            intArrayOf(0, 1, 5, 4), // bottom -y
-        )
-        val tris = faces.flatMap { f ->
-            listOf(Triangle(f[0], f[1], f[2]), Triangle(f[0], f[2], f[3]))
-        }
+        val faces =
+            listOf(
+                intArrayOf(4, 5, 6, 7), // front +z
+                intArrayOf(1, 0, 3, 2), // back -z
+                intArrayOf(5, 1, 2, 6), // right +x
+                intArrayOf(0, 4, 7, 3), // left -x
+                intArrayOf(7, 6, 2, 3), // top +y
+                intArrayOf(0, 1, 5, 4), // bottom -y
+            )
+        val tris =
+            faces.flatMap { f ->
+                listOf(Triangle(f[0], f[1], f[2]), Triangle(f[0], f[2], f[3]))
+            }
         return Mesh(v, tris, "cube")
     }
 
-    fun box(width: Double, height: Double, depth: Double): Mesh =
-        cube(1.0).transformed(Mat4.scaling(Vec3(width, height, depth))).copy(name = "box")
+    fun box(
+        width: Double,
+        height: Double,
+        depth: Double,
+    ): Mesh = cube(1.0).transformed(Mat4.scaling(Vec3(width, height, depth))).copy(name = "box")
 
-    fun sphere(radius: Double = 1.0, widthSegments: Int = 24, heightSegments: Int = 16): Mesh {
+    fun sphere(
+        radius: Double = 1.0,
+        widthSegments: Int = 24,
+        heightSegments: Int = 16,
+    ): Mesh {
         require(widthSegments >= 3 && heightSegments >= 2) { "sphere segments" }
         val vertices = ArrayList<Vec3>()
         for (iy in 0..heightSegments) {
@@ -332,8 +544,11 @@ object MeshFactory {
         return Mesh(vertices, tris, "cylinder")
     }
 
-    fun cone(radius: Double = 1.0, height: Double = 2.0, segments: Int = 24): Mesh =
-        cylinder(0.0, radius, height, segments).copy(name = "cone")
+    fun cone(
+        radius: Double = 1.0,
+        height: Double = 2.0,
+        segments: Int = 24,
+    ): Mesh = cylinder(0.0, radius, height, segments).copy(name = "cone")
 
     fun torus(
         radius: Double = 1.0,
@@ -365,7 +580,11 @@ object MeshFactory {
         return Mesh(vertices, tris, "torus")
     }
 
-    fun plane(width: Double = 2.0, depth: Double = 2.0, segments: Int = 1): Mesh {
+    fun plane(
+        width: Double = 2.0,
+        depth: Double = 2.0,
+        segments: Int = 1,
+    ): Mesh {
         val vertices = ArrayList<Vec3>()
         for (iz in 0..segments) {
             for (ix in 0..segments) {
@@ -390,55 +609,104 @@ object MeshFactory {
         return Mesh(vertices, tris, "plane")
     }
 
-    fun pyramid(base: Double = 1.6, height: Double = 1.8): Mesh {
+    fun pyramid(
+        base: Double = 1.6,
+        height: Double = 1.8,
+    ): Mesh {
         val s = base / 2.0
-        val v = listOf(
-            Vec3(-s, 0.0, -s), Vec3(s, 0.0, -s), Vec3(s, 0.0, s), Vec3(-s, 0.0, s),
-            Vec3(0.0, height, 0.0),
-        )
-        val tris = listOf(
-            Triangle(3, 2, 4), Triangle(2, 1, 4),
-            Triangle(1, 0, 4), Triangle(0, 3, 4),
-            Triangle(0, 1, 2), Triangle(0, 2, 3),
-        )
+        val v =
+            listOf(
+                Vec3(-s, 0.0, -s),
+                Vec3(s, 0.0, -s),
+                Vec3(s, 0.0, s),
+                Vec3(-s, 0.0, s),
+                Vec3(0.0, height, 0.0),
+            )
+        val tris =
+            listOf(
+                Triangle(3, 2, 4),
+                Triangle(2, 1, 4),
+                Triangle(1, 0, 4),
+                Triangle(0, 3, 4),
+                Triangle(0, 1, 2),
+                Triangle(0, 2, 3),
+            )
         return Mesh(v, tris, "pyramid")
     }
 
     fun octahedron(radius: Double = 1.0): Mesh {
-        val v = listOf(
-            Vec3(radius, 0.0, 0.0), Vec3(-radius, 0.0, 0.0),
-            Vec3(0.0, radius, 0.0), Vec3(0.0, -radius, 0.0),
-            Vec3(0.0, 0.0, radius), Vec3(0.0, 0.0, -radius),
-        )
-        val tris = listOf(
-            Triangle(2, 4, 0), Triangle(2, 1, 4), Triangle(2, 5, 1), Triangle(2, 0, 5),
-            Triangle(3, 0, 4), Triangle(3, 4, 1), Triangle(3, 1, 5), Triangle(3, 5, 0),
-        )
+        val v =
+            listOf(
+                Vec3(radius, 0.0, 0.0),
+                Vec3(-radius, 0.0, 0.0),
+                Vec3(0.0, radius, 0.0),
+                Vec3(0.0, -radius, 0.0),
+                Vec3(0.0, 0.0, radius),
+                Vec3(0.0, 0.0, -radius),
+            )
+        val tris =
+            listOf(
+                Triangle(2, 4, 0),
+                Triangle(2, 1, 4),
+                Triangle(2, 5, 1),
+                Triangle(2, 0, 5),
+                Triangle(3, 0, 4),
+                Triangle(3, 4, 1),
+                Triangle(3, 1, 5),
+                Triangle(3, 5, 0),
+            )
         return Mesh(v, tris, "octahedron")
     }
 
     fun icosahedron(radius: Double = 1.0): Mesh {
         val t = (1.0 + sqrt(5.0)) / 2.0
-        val raw = listOf(
-            Vec3(-1.0, t, 0.0), Vec3(1.0, t, 0.0), Vec3(-1.0, -t, 0.0), Vec3(1.0, -t, 0.0),
-            Vec3(0.0, -1.0, t), Vec3(0.0, 1.0, t), Vec3(0.0, -1.0, -t), Vec3(0.0, 1.0, -t),
-            Vec3(t, 0.0, -1.0), Vec3(t, 0.0, 1.0), Vec3(-t, 0.0, -1.0), Vec3(-t, 0.0, 1.0),
-        )
+        val raw =
+            listOf(
+                Vec3(-1.0, t, 0.0),
+                Vec3(1.0, t, 0.0),
+                Vec3(-1.0, -t, 0.0),
+                Vec3(1.0, -t, 0.0),
+                Vec3(0.0, -1.0, t),
+                Vec3(0.0, 1.0, t),
+                Vec3(0.0, -1.0, -t),
+                Vec3(0.0, 1.0, -t),
+                Vec3(t, 0.0, -1.0),
+                Vec3(t, 0.0, 1.0),
+                Vec3(-t, 0.0, -1.0),
+                Vec3(-t, 0.0, 1.0),
+            )
         val v = raw.map { it.normalized() * radius }
-        val faces = listOf(
-            intArrayOf(0, 11, 5), intArrayOf(0, 5, 1), intArrayOf(0, 1, 7),
-            intArrayOf(0, 7, 10), intArrayOf(0, 10, 11), intArrayOf(1, 5, 9),
-            intArrayOf(5, 11, 4), intArrayOf(11, 10, 2), intArrayOf(10, 7, 6),
-            intArrayOf(7, 1, 8), intArrayOf(3, 9, 4), intArrayOf(3, 4, 2),
-            intArrayOf(3, 2, 6), intArrayOf(3, 6, 8), intArrayOf(3, 8, 9),
-            intArrayOf(4, 9, 5), intArrayOf(2, 4, 11), intArrayOf(6, 2, 10),
-            intArrayOf(8, 6, 7), intArrayOf(9, 8, 1),
-        )
+        val faces =
+            listOf(
+                intArrayOf(0, 11, 5),
+                intArrayOf(0, 5, 1),
+                intArrayOf(0, 1, 7),
+                intArrayOf(0, 7, 10),
+                intArrayOf(0, 10, 11),
+                intArrayOf(1, 5, 9),
+                intArrayOf(5, 11, 4),
+                intArrayOf(11, 10, 2),
+                intArrayOf(10, 7, 6),
+                intArrayOf(7, 1, 8),
+                intArrayOf(3, 9, 4),
+                intArrayOf(3, 4, 2),
+                intArrayOf(3, 2, 6),
+                intArrayOf(3, 6, 8),
+                intArrayOf(3, 8, 9),
+                intArrayOf(4, 9, 5),
+                intArrayOf(2, 4, 11),
+                intArrayOf(6, 2, 10),
+                intArrayOf(8, 6, 7),
+                intArrayOf(9, 8, 1),
+            )
         return Mesh(v, faces.map { Triangle(it[0], it[1], it[2]) }, "icosahedron")
     }
 
     /** Extrudes a 2D polygon along Z (text/logo slabs). */
-    fun extrude(polygon: List<Vec2>, depth: Double): Mesh {
+    fun extrude(
+        polygon: List<Vec2>,
+        depth: Double,
+    ): Mesh {
         require(polygon.size >= 3) { "polygon 3+" }
         val half = depth / 2.0
         val front = polygon.map { Vec3(it.x, -it.y, half) }
@@ -460,15 +728,22 @@ object MeshFactory {
     }
 
     /** Extruded bitmap-font word as a 3D slab (idea 37 text). */
-    fun extrudedWord(word: String, depth: Double = 0.32, cell: Double = 0.16): Mesh {
-        val points = BitmapFont5x7.samplePoints(
-            word, Rect2(0.0, 0.0, word.length * 6.0 * cell, 7.0 * cell),
-        )
+    fun extrudedWord(
+        word: String,
+        depth: Double = 0.32,
+        cell: Double = 0.16,
+    ): Mesh {
+        val points =
+            BitmapFont5x7.samplePoints(
+                word,
+                Rect2(0.0, 0.0, word.length * 6.0 * cell, 7.0 * cell),
+            )
         var mesh = Mesh(emptyList(), emptyList(), "word")
         for (p in points) {
-            val voxel = cube(cell * 0.92).translated(
-                Vec3(p.x - word.length * 3.0 * cell, -(p.y - 3.5 * cell), 0.0),
-            )
+            val voxel =
+                cube(cell * 0.92).translated(
+                    Vec3(p.x - word.length * 3.0 * cell, -(p.y - 3.5 * cell), 0.0),
+                )
             mesh = mesh.merged(voxel)
         }
         val zScale = Mat4.scaling(Vec3(1.0, 1.0, depth / max(1e-9, cell)))
@@ -485,9 +760,10 @@ object MeshFactory {
         heights.forEachIndexed { gz, row ->
             row.forEachIndexed { gx, h ->
                 for (level in 0 until h) {
-                    val cubeMesh = cube(cellSize * 0.96)
-                        .translated(Vec3(gx * cellSize, level * cellSize, gz * cellSize))
-                        .withFaceColors(listOf(palette[(level + gx + gz) % palette.size]))
+                    val cubeMesh =
+                        cube(cellSize * 0.96)
+                            .translated(Vec3(gx * cellSize, level * cellSize, gz * cellSize))
+                            .withFaceColors(listOf(palette[(level + gx + gz) % palette.size]))
                     mesh = mesh.merged(cubeMesh)
                 }
             }
@@ -516,10 +792,12 @@ object MeshFactory {
                 }
                 line.startsWith("f ") -> {
                     val parts = line.split(Regex("\\s+")).drop(1)
-                    val indices = parts.mapNotNull { token ->
-                        val idx = token.split('/')[0].toIntOrNull() ?: return@mapNotNull null
-                        if (idx < 0) vertices.size + idx else idx - 1
-                    }.filter { it in vertices.indices }
+                    val indices =
+                        parts
+                            .mapNotNull { token ->
+                                val idx = token.split('/')[0].toIntOrNull() ?: return@mapNotNull null
+                                if (idx < 0) vertices.size + idx else idx - 1
+                            }.filter { it in vertices.indices }
                     for (i in 1 until indices.size - 1) {
                         tris.add(Triangle(indices[0], indices[i], indices[i + 1]))
                     }
@@ -551,8 +829,8 @@ data class Camera3D(
     val far: Double = 60.0,
 ) {
     fun viewMatrix(): Mat4 = Mat4.lookAt(eye, target, up)
-    fun projectionMatrix(aspect: Double): Mat4 =
-        Mat4.perspective(fovY, aspect, near, far)
+
+    fun projectionMatrix(aspect: Double): Mat4 = Mat4.perspective(fovY, aspect, near, far)
 
     companion object {
         /** Orbit camera: yaw/pitch/distance as pure functions of t. */
@@ -567,16 +845,23 @@ data class Camera3D(
         ): Camera3D {
             val yaw = t * yawSpeed
             val pitch = pitchBase + sin(t * 0.43) * pitchAmp
-            val eye = target + Vec3(
-                sin(yaw) * cos(pitch) * radius,
-                sin(pitch) * radius,
-                cos(yaw) * cos(pitch) * radius,
-            )
+            val eye =
+                target +
+                    Vec3(
+                        sin(yaw) * cos(pitch) * radius,
+                        sin(pitch) * radius,
+                        cos(yaw) * cos(pitch) * radius,
+                    )
             return Camera3D(eye = eye, target = target, fovY = fovY)
         }
 
         /** Dolly: radius breathes between near/far framings. */
-        fun dolly(t: Double, nearR: Double = 3.4, farR: Double = 7.0, period: Double = 6.0): Camera3D {
+        fun dolly(
+            t: Double,
+            nearR: Double = 3.4,
+            farR: Double = 7.0,
+            period: Double = 6.0,
+        ): Camera3D {
             val f = 0.5 - 0.5 * cos(t / period * TAU)
             val radius = lerp(farR, nearR, Easing.IN_OUT_CUBIC.apply(f))
             val fov = lerp(0.72, 1.12, f) // counter-zoom: vertigo feel
@@ -624,7 +909,9 @@ class SoftwareRenderer(
     private val viewport: Rect2,
     private val maxFaces: Int = 6000,
 ) {
-    init { require(maxFaces > 0) { "maxFaces > 0" } }
+    init {
+        require(maxFaces > 0) { "maxFaces > 0" }
+    }
 
     fun render(
         objects: List<SceneObject>,
@@ -694,13 +981,14 @@ class SoftwareRenderer(
                 val normalWorld = (wb - wa).cross(wc - wa).normalized()
                 val baseColor = tri.color ?: obj.color
                 val shaded = shade(baseColor, normalWorld, light, camera.eye, (wa + wb + wc) / 3.0)
-                val projected = clipped.map { v ->
-                    val invZ = 1.0 / max(1e-9, -v.z)
-                    Vec2(
-                        viewport.center.x + v.x * focal * invZ / aspect * aspect,
-                        viewport.center.y - v.y * focal * invZ,
-                    )
-                }
+                val projected =
+                    clipped.map { v ->
+                        val invZ = 1.0 / max(1e-9, -v.z)
+                        Vec2(
+                            viewport.center.x + v.x * focal * invZ / aspect * aspect,
+                            viewport.center.y - v.y * focal * invZ,
+                        )
+                    }
                 val depth = clipped.sumOf { -it.z } / clipped.size
                 out.add(ProjectedFace(projected, depth, shaded, obj.wireframe))
             }
@@ -720,8 +1008,9 @@ class SoftwareRenderer(
         val diffuse = max(0.0, normal.dot(toLight))
         val viewDir = (eye - point).normalized()
         val half = (toLight + viewDir).normalized()
-        val specular = Math.pow(max(0.0, normal.dot(half)), light.shininess) *
-            light.specularStrength
+        val specular =
+            Math.pow(max(0.0, normal.dot(half)), light.shininess) *
+                light.specularStrength
         val intensity = light.ambient + (1.0 - light.ambient) * diffuse
         return Rgba(
             clamp01(base.r * intensity * light.color.r + specular),
@@ -732,7 +1021,10 @@ class SoftwareRenderer(
     }
 
     /** Sutherland-Hodgman against z <= -near in view space. */
-    fun clipNearPlane(polygon: List<Vec3>, near: Double): List<Vec3> {
+    fun clipNearPlane(
+        polygon: List<Vec3>,
+        near: Double,
+    ): List<Vec3> {
         if (polygon.isEmpty()) return polygon
         val out = ArrayList<Vec3>()
         var prev = polygon.last()
@@ -760,6 +1052,7 @@ class SoftwareRenderer(
     ): List<DrawCommand> {
         val view = camera.viewMatrix()
         val focal = (viewport.height / 2.0) / tan(camera.fovY / 2.0)
+
         fun project(p: Vec3): Vec2? {
             val v = view.transformPoint(p)
             if (v.z >= -camera.near) return null
@@ -778,7 +1071,9 @@ class SoftwareRenderer(
             if (a1 != null && b1 != null) {
                 out.add(
                     DrawCommand.Line(
-                        a1, b1, Paint(Rgba(1.0, 1.0, 1.0, 0.13), 1.0, false),
+                        a1,
+                        b1,
+                        Paint(Rgba(1.0, 1.0, 1.0, 0.13), 1.0, false),
                     ),
                 )
             }
@@ -787,22 +1082,29 @@ class SoftwareRenderer(
             if (a2 != null && b2 != null) {
                 out.add(
                     DrawCommand.Line(
-                        a2, b2, Paint(Rgba(1.0, 1.0, 1.0, 0.13), 1.0, false),
+                        a2,
+                        b2,
+                        Paint(Rgba(1.0, 1.0, 1.0, 0.13), 1.0, false),
                     ),
                 )
             }
         }
         for (obj in objects) {
-            val shadowCenter = project(Vec3(obj.position.x, groundY + 0.01, obj.position.z))
-                ?: continue
+            val shadowCenter =
+                project(Vec3(obj.position.x, groundY + 0.01, obj.position.z))
+                    ?: continue
             val heightAbove = max(0.0, obj.position.y - groundY)
-            val radius = obj.scale * 0.85 * focal /
-                max(1.0, camera.eye.distanceTo(obj.position)) *
-                (1.0 + heightAbove * 0.12)
+            val radius =
+                obj.scale * 0.85 * focal /
+                    max(1.0, camera.eye.distanceTo(obj.position)) *
+                    (1.0 + heightAbove * 0.12)
             val alpha = clamp01(0.34 - heightAbove * 0.05)
             out.add(
                 DrawCommand.Ellipse(
-                    shadowCenter, radius, radius * 0.30, 0.0,
+                    shadowCenter,
+                    radius,
+                    radius * 0.30,
+                    0.0,
                     Paint(Rgba.BLACK.scaleAlpha(alpha)),
                 ),
             )
@@ -822,14 +1124,15 @@ fun turntableFrame(
 ): MotionFrame {
     val renderer = SoftwareRenderer(viewport)
     val camera = Camera3D.orbit(t, radius = 5.4, yawSpeed = 0.16)
-    val obj = SceneObject(
-        mesh = mesh,
-        position = Vec3(0.0, sin(t * 1.4) * 0.08, 0.0),
-        rotation = Vec3(0.12 * sin(t * 0.7), t * spinSpeed, 0.0),
-        scale = 1.15,
-        color = color,
-        wireframe = wireframe,
-    )
+    val obj =
+        SceneObject(
+            mesh = mesh,
+            position = Vec3(0.0, sin(t * 1.4) * 0.08, 0.0),
+            rotation = Vec3(0.12 * sin(t * 0.7), t * spinSpeed, 0.0),
+            scale = 1.15,
+            color = color,
+            wireframe = wireframe,
+        )
     val b = FrameBuilder()
     b.addAll(renderer.groundCommands(listOf(obj), camera))
     b.addAll(renderer.renderAt(t, listOf(obj), camera).commands)
@@ -846,15 +1149,16 @@ fun explodedFrame(
     val renderer = SoftwareRenderer(viewport)
     val camera = Camera3D.orbit(t, radius = 6.2, yawSpeed = 0.30)
     val amount = Easing.IN_OUT_CUBIC.apply(clamp01(explodePhase)) * 1.15
-    val objects = parts.map { (mesh, color) ->
-        val dir = mesh.center().normalized()
-        SceneObject(
-            mesh = mesh,
-            position = dir * amount,
-            rotation = Vec3(0.0, t * 0.35, 0.0),
-            color = color,
-        )
-    }
+    val objects =
+        parts.map { (mesh, color) ->
+            val dir = mesh.center().normalized()
+            SceneObject(
+                mesh = mesh,
+                position = dir * amount,
+                rotation = Vec3(0.0, t * 0.35, 0.0),
+                color = color,
+            )
+        }
     val b = FrameBuilder()
     b.addAll(renderer.groundCommands(objects, camera, groundY = -1.7))
     b.addAll(renderer.renderAt(t, objects, camera).commands)
@@ -874,30 +1178,36 @@ fun terrainMesh(
         for (ix in 0..segments) {
             val x = -size / 2.0 + size * ix / segments
             val z = -size / 2.0 + size * iz / segments
-            val falloff = 1.0 - clamp01(
-                (x * x + z * z) / (size * size * 0.30),
-            )
-            val h = (noise.fbm(x * 0.55 + 9.0, z * 0.55 + 3.0, 4) * 0.5 + 0.5) *
-                heightScale * falloff
+            val falloff =
+                1.0 -
+                    clamp01(
+                        (x * x + z * z) / (size * size * 0.30),
+                    )
+            val h =
+                (noise.fbm(x * 0.55 + 9.0, z * 0.55 + 3.0, 4) * 0.5 + 0.5) *
+                    heightScale * falloff
             vertices.add(Vec3(x, h - 0.55, z))
         }
     }
-    val ramp = ColorRamp(
-        listOf(
-            0.0 to Rgba.fromHex("#1D3557"),
-            0.38 to Rgba.fromHex("#2A9D8F"),
-            0.66 to Rgba.fromHex("#E9C46A"),
-            0.86 to Rgba.fromHex("#F4A261"),
-            1.0 to Rgba.fromHex("#FFFFFF"),
-        ),
-    )
+    val ramp =
+        ColorRamp(
+            listOf(
+                0.0 to Rgba.fromHex("#1D3557"),
+                0.38 to Rgba.fromHex("#2A9D8F"),
+                0.66 to Rgba.fromHex("#E9C46A"),
+                0.86 to Rgba.fromHex("#F4A261"),
+                1.0 to Rgba.fromHex("#FFFFFF"),
+            ),
+        )
     val tris = ArrayList<Triangle>()
     val row = segments + 1
     for (iz in 0 until segments) {
         for (ix in 0 until segments) {
             val a = iz * row + ix
-            val avgH = listOf(a, a + 1, a + row, a + row + 1)
-                .map { vertices[it].y }.average()
+            val avgH =
+                listOf(a, a + 1, a + row, a + row + 1)
+                    .map { vertices[it].y }
+                    .average()
             val color = ramp.colorAt(clamp01((avgH + 0.55) / (heightScale + 0.2)))
             tris.add(Triangle(a, a + row, a + 1, color))
             tris.add(Triangle(a + 1, a + row, a + row + 1, color))
@@ -906,46 +1216,68 @@ fun terrainMesh(
     return Mesh(vertices, tris, "terrain")
 }
 
-fun terrainFrame(viewport: Rect2, t: Double, seed: Long = 61L): MotionFrame {
+fun terrainFrame(
+    viewport: Rect2,
+    t: Double,
+    seed: Long = 61L,
+): MotionFrame {
     val renderer = SoftwareRenderer(viewport)
-    val camera = Camera3D.orbit(
-        t, radius = 7.6, yawSpeed = 0.20, pitchBase = 0.52, pitchAmp = 0.10,
-    )
+    val camera =
+        Camera3D.orbit(
+            t,
+            radius = 7.6,
+            yawSpeed = 0.20,
+            pitchBase = 0.52,
+            pitchAmp = 0.10,
+        )
     val terrain = SceneObject(mesh = terrainMesh(seed = seed), color = Rgba.WHITE)
     // Sun sphere + orbiting moon for scale.
-    val sun = SceneObject(
-        mesh = MeshFactory.sphere(0.34, 18, 12),
-        position = Vec3(-2.7, 1.9, -2.2),
-        color = Rgba.fromHex("#FFC300"),
-    )
+    val sun =
+        SceneObject(
+            mesh = MeshFactory.sphere(0.34, 18, 12),
+            position = Vec3(-2.7, 1.9, -2.2),
+            color = Rgba.fromHex("#FFC300"),
+        )
     val moonAngle = t * 0.5
-    val moon = SceneObject(
-        mesh = MeshFactory.sphere(0.20, 16, 10),
-        position = Vec3(cos(moonAngle) * 2.9, 1.5 + sin(t * 0.8) * 0.3, sin(moonAngle) * 2.9),
-        color = Rgba.fromHex("#E6EDF3"),
-    )
+    val moon =
+        SceneObject(
+            mesh = MeshFactory.sphere(0.20, 16, 10),
+            position = Vec3(cos(moonAngle) * 2.9, 1.5 + sin(t * 0.8) * 0.3, sin(moonAngle) * 2.9),
+            color = Rgba.fromHex("#E6EDF3"),
+        )
     return renderer.renderAt(t, listOf(terrain, sun, moon), camera)
 }
 
 /** Morph between two meshes with equal vertex counts (vertex lerp). */
-fun morphMeshes(a: Mesh, b: Mesh, progress: Double): Mesh {
+fun morphMeshes(
+    a: Mesh,
+    b: Mesh,
+    progress: Double,
+): Mesh {
     require(a.vertices.size == b.vertices.size) { "morph needs equal vertex counts" }
     val eased = Easing.IN_OUT_CUBIC.apply(clamp01(progress))
     return a.copy(
-        vertices = a.vertices.indices.map { i ->
-            a.vertices[i].lerpTo(b.vertices[i], eased)
-        },
+        vertices =
+            a.vertices.indices.map { i ->
+                a.vertices[i].lerpTo(b.vertices[i], eased)
+            },
     )
 }
 
 /** Vertex displacement by noise (organic wobble), pure in t. */
-fun displacedMesh(mesh: Mesh, t: Double, amplitude: Double = 0.10, seed: Long = 71L): Mesh {
+fun displacedMesh(
+    mesh: Mesh,
+    t: Double,
+    amplitude: Double = 0.10,
+    seed: Long = 71L,
+): Mesh {
     val noise = Noise2D(seed)
     return mesh.copy(
-        vertices = mesh.vertices.map { v ->
-            val n = noise.fbm(v.x * 1.6 + t * 0.7, v.y * 1.6 + v.z, 3)
-            val dir = if (v.length() < 1e-9) Vec3.UP else v.normalized()
-            v + dir * (n * amplitude)
-        },
+        vertices =
+            mesh.vertices.map { v ->
+                val n = noise.fbm(v.x * 1.6 + t * 0.7, v.y * 1.6 + v.z, 3)
+                val dir = if (v.length() < 1e-9) Vec3.UP else v.normalized()
+                v + dir * (n * amplitude)
+            },
     )
 }

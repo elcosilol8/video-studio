@@ -7,21 +7,27 @@ import org.junit.jupiter.params.provider.MethodSource
 import kotlin.math.abs
 
 class EasingTest {
-
     companion object {
         @JvmStatic
-        fun allEasings(): List<Easing> = buildList {
-            add(Easing.Linear); add(Easing.Hold)
-            add(Easing.SmoothStep); add(Easing.SmootherStep)
-            for (f in Easing.Family.entries) for (d in Easing.Direction.entries) {
-                add(Easing.Standard(f, d))
+        fun allEasings(): List<Easing> =
+            buildList {
+                add(Easing.Linear)
+                add(Easing.Hold)
+                add(Easing.SmoothStep)
+                add(Easing.SmootherStep)
+                for (f in Easing.Family.entries) {
+                    for (d in Easing.Direction.entries) {
+                        add(Easing.Standard(f, d))
+                    }
+                }
+                add(Easing.CubicBezier.CSS_EASE)
+                add(Easing.CubicBezier.CSS_EASE_IN_OUT)
+                add(Easing.CubicBezier(0.34, 1.56, 0.64, 1.0))
+                add(Easing.Steps(4))
+                add(Easing.Steps(4, Easing.Jump.START))
+                add(Easing.Steps(4, Easing.Jump.BOTH))
+                add(Easing.Steps(4, Easing.Jump.NONE))
             }
-            add(Easing.CubicBezier.CSS_EASE)
-            add(Easing.CubicBezier.CSS_EASE_IN_OUT)
-            add(Easing.CubicBezier(0.34, 1.56, 0.64, 1.0))
-            add(Easing.Steps(4)); add(Easing.Steps(4, Easing.Jump.START))
-            add(Easing.Steps(4, Easing.Jump.BOTH)); add(Easing.Steps(4, Easing.Jump.NONE))
-        }
     }
 
     @ParameterizedTest

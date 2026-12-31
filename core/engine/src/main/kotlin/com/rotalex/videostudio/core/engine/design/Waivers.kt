@@ -36,7 +36,10 @@ public data class WaiverOutcome(
 }
 
 /** True when [waiver]'s scope covers [finding]'s location. */
-public fun waiverCovers(waiver: Waiver, finding: Finding): Boolean {
+public fun waiverCovers(
+    waiver: Waiver,
+    finding: Finding,
+): Boolean {
     if (!finding.waivable) return false
     val rule = RuleId.fromCode(waiver.ruleId) ?: return false
     if (rule != finding.rule) return false
@@ -49,11 +52,12 @@ public fun waiverCovers(waiver: Waiver, finding: Finding): Boolean {
 }
 
 /** Human label for a waiver scope, used in reports and stale messages. */
-public fun waiverScopeLabel(scope: WaiverScope): String = when (scope) {
-    WaiverScope.Video -> "video"
-    is WaiverScope.SceneScope -> "scene ${scope.sceneId}"
-    is WaiverScope.ElementScope -> "${scope.sceneId}/${scope.elementId}"
-}
+public fun waiverScopeLabel(scope: WaiverScope): String =
+    when (scope) {
+        WaiverScope.Video -> "video"
+        is WaiverScope.SceneScope -> "scene ${scope.sceneId}"
+        is WaiverScope.ElementScope -> "${scope.sceneId}/${scope.elementId}"
+    }
 
 /**
  * Applies [waivers] to [findings]. Rules of the engine, in order:
@@ -73,38 +77,47 @@ public fun applyWaivers(
     for (waiver in waivers) {
         val rule = RuleId.fromCode(waiver.ruleId)
         when {
-            rule == null -> meta += Finding(
-                rule = RuleId.D01,
-                status = FindingStatus.FAIL,
-                severity = Severity.P1,
-                detail = "waiver cites unknown rule '${waiver.ruleId}' at ${waiverScopeLabel(waiver.scope)}; " +
-                    "known rules are ${RuleId.entries.joinToString(", ") { it.code }}",
-                measured = waiver.ruleId,
-                threshold = "known rule code",
-                waivable = false,
-            )
-            !waiver.hasReason -> meta += Finding(
-                rule = rule,
-                status = FindingStatus.FAIL,
-                severity = Severity.P0,
-                sceneId = (waiver.scope as? WaiverScope.SceneScope)?.sceneId
-                    ?: (waiver.scope as? WaiverScope.ElementScope)?.sceneId,
-                elementId = (waiver.scope as? WaiverScope.ElementScope)?.elementId,
-                detail = "waiver for ${rule.code} at ${waiverScopeLabel(waiver.scope)} has no reason; " +
-                    "a waiver without a reason is just a switched-off rule",
-                measured = "empty reason",
-                threshold = "recorded reason",
-                waivable = false,
-            )
-            waiver in seen -> meta += Finding(
-                rule = rule,
-                status = FindingStatus.WARN,
-                severity = Severity.P3,
-                detail = "duplicate waiver for ${rule.code} at ${waiverScopeLabel(waiver.scope)}",
-                measured = "duplicate",
-                threshold = "one waiver per rule and scope",
-                waivable = false,
-            )
+            rule == null ->
+                meta +=
+                    Finding(
+                        rule = RuleId.D01,
+                        status = FindingStatus.FAIL,
+                        severity = Severity.P1,
+                        detail =
+                            "waiver cites unknown rule '${waiver.ruleId}' at ${waiverScopeLabel(waiver.scope)}; " +
+                                "known rules are ${RuleId.entries.joinToString(", ") { it.code }}",
+                        measured = waiver.ruleId,
+                        threshold = "known rule code",
+                        waivable = false,
+                    )
+            !waiver.hasReason ->
+                meta +=
+                    Finding(
+                        rule = rule,
+                        status = FindingStatus.FAIL,
+                        severity = Severity.P0,
+                        sceneId =
+                            (waiver.scope as? WaiverScope.SceneScope)?.sceneId
+                                ?: (waiver.scope as? WaiverScope.ElementScope)?.sceneId,
+                        elementId = (waiver.scope as? WaiverScope.ElementScope)?.elementId,
+                        detail =
+                            "waiver for ${rule.code} at ${waiverScopeLabel(waiver.scope)} has no reason; " +
+                                "a waiver without a reason is just a switched-off rule",
+                        measured = "empty reason",
+                        threshold = "recorded reason",
+                        waivable = false,
+                    )
+            waiver in seen ->
+                meta +=
+                    Finding(
+                        rule = rule,
+                        status = FindingStatus.WARN,
+                        severity = Severity.P3,
+                        detail = "duplicate waiver for ${rule.code} at ${waiverScopeLabel(waiver.scope)}",
+                        measured = "duplicate",
+                        threshold = "one waiver per rule and scope",
+                        waivable = false,
+                    )
             else -> {
                 seen += waiver
                 usable += waiver
@@ -114,40 +127,47 @@ public fun applyWaivers(
 
     val coveredByWaiver = linkedMapOf<Waiver, MutableList<Finding>>()
     usable.forEach { coveredByWaiver[it] = mutableListOf() }
-    val resultFindings = findings.map { finding ->
-        val covering = usable.firstOrNull { waiverCovers(it, finding) }
-        if (covering == null) {
-            finding
-        } else {
-            coveredByWaiver.getValue(covering) += finding
-            finding.copy(status = FindingStatus.WAIVED, waiverReason = covering.reason)
+    val resultFindings =
+        findings.map { finding ->
+            val covering = usable.firstOrNull { waiverCovers(it, finding) }
+            if (covering == null) {
+                finding
+            } else {
+                coveredByWaiver.getValue(covering) += finding
+                finding.copy(status = FindingStatus.WAIVED, waiverReason = covering.reason)
+            }
         }
-    }
 
-    val applied = usable.map { waiver ->
-        AppliedWaiver(waiver = waiver, coveredFindings = coveredByWaiver.getValue(waiver).toList())
-    }
+    val applied =
+        usable.map { waiver ->
+            AppliedWaiver(waiver = waiver, coveredFindings = coveredByWaiver.getValue(waiver).toList())
+        }
     for (entry in applied.filter { it.isStale }) {
         val rule = RuleId.fromCode(entry.waiver.ruleId) ?: continue
         when (stalePolicy) {
             StaleWaiverPolicy.IGNORE -> Unit
-            StaleWaiverPolicy.WARN, StaleWaiverPolicy.FAIL -> meta += Finding(
-                rule = rule,
-                status = if (stalePolicy == StaleWaiverPolicy.FAIL) {
-                    FindingStatus.FAIL
-                } else {
-                    FindingStatus.WARN
-                },
-                severity = if (stalePolicy == StaleWaiverPolicy.FAIL) Severity.P1 else Severity.P2,
-                sceneId = (entry.waiver.scope as? WaiverScope.SceneScope)?.sceneId
-                    ?: (entry.waiver.scope as? WaiverScope.ElementScope)?.sceneId,
-                elementId = (entry.waiver.scope as? WaiverScope.ElementScope)?.elementId,
-                detail = "stale waiver for ${rule.code} at ${waiverScopeLabel(entry.waiver.scope)} " +
-                    "(\"${entry.waiver.reason}\") covers no finding; remove it so the rule guards again",
-                measured = "0 findings covered",
-                threshold = ">= 1 finding covered",
-                waivable = false,
-            )
+            StaleWaiverPolicy.WARN, StaleWaiverPolicy.FAIL ->
+                meta +=
+                    Finding(
+                        rule = rule,
+                        status =
+                            if (stalePolicy == StaleWaiverPolicy.FAIL) {
+                                FindingStatus.FAIL
+                            } else {
+                                FindingStatus.WARN
+                            },
+                        severity = if (stalePolicy == StaleWaiverPolicy.FAIL) Severity.P1 else Severity.P2,
+                        sceneId =
+                            (entry.waiver.scope as? WaiverScope.SceneScope)?.sceneId
+                                ?: (entry.waiver.scope as? WaiverScope.ElementScope)?.sceneId,
+                        elementId = (entry.waiver.scope as? WaiverScope.ElementScope)?.elementId,
+                        detail =
+                            "stale waiver for ${rule.code} at ${waiverScopeLabel(entry.waiver.scope)} " +
+                                "(\"${entry.waiver.reason}\") covers no finding; remove it so the rule guards again",
+                        measured = "0 findings covered",
+                        threshold = ">= 1 finding covered",
+                        waivable = false,
+                    )
         }
     }
 

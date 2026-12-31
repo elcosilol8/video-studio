@@ -24,16 +24,26 @@ data class ComplexityBudget(
     companion object {
         /** Default Reel budget (1080x1920 preset scenes). */
         fun reel(): ComplexityBudget = ComplexityBudget()
+
         /** Tight budget for thumbnails/previews. */
-        fun thumbnail(): ComplexityBudget = ComplexityBudget(
-            maxLayers = 24, maxDepth = 3, maxTotalEffects = 16,
-            maxParticlesTotal = 150, scoreLimit = 400.0,
-        )
+        fun thumbnail(): ComplexityBudget =
+            ComplexityBudget(
+                maxLayers = 24,
+                maxDepth = 3,
+                maxTotalEffects = 16,
+                maxParticlesTotal = 150,
+                scoreLimit = 400.0,
+            )
+
         /** Generous budget for hero/landscape scenes. */
-        fun hero(): ComplexityBudget = ComplexityBudget(
-            maxLayers = 128, maxDepth = 6, maxTotalEffects = 96,
-            maxParticlesTotal = 1500, scoreLimit = 2200.0,
-        )
+        fun hero(): ComplexityBudget =
+            ComplexityBudget(
+                maxLayers = 128,
+                maxDepth = 6,
+                maxTotalEffects = 96,
+                maxParticlesTotal = 1500,
+                scoreLimit = 2200.0,
+            )
     }
 }
 
@@ -53,6 +63,7 @@ data class ComplexityReport(
 ) {
     /** True when no hard violation exists. */
     fun withinBudget(): Boolean = violations.isEmpty()
+
     /** One-line summary. */
     fun summary(): String =
         "score=${kotlin.math.round(score)} grade=$grade layers=$layerCount " +
@@ -63,36 +74,41 @@ data class ComplexityReport(
 /** Complexity measurement and render-cost estimation. */
 object ComplexityAnalyzer {
     /** Per-kind base cost weight. */
-    fun kindWeight(kind: LayerKind): Double = when (kind) {
-        LayerKind.Group, LayerKind.NullObject, LayerKind.Spacer,
-        LayerKind.Camera, LayerKind.Guide,
-        -> 1.0
-        LayerKind.Solid, LayerKind.Divider, LayerKind.ProgressBar, LayerKind.Badge -> 4.0
-        LayerKind.Text, LayerKind.Caption, LayerKind.Icon, LayerKind.Shape -> 8.0
-        LayerKind.Card, LayerKind.LowerThird, LayerKind.Gradient,
-        LayerKind.Pattern, LayerKind.Light,
-        -> 14.0
-        LayerKind.Image, LayerKind.Chart, LayerKind.AudioVisualizer -> 20.0
-        LayerKind.Video, LayerKind.Shader -> 40.0
-        LayerKind.Particle -> 24.0
-        LayerKind.Precomp -> 30.0
-        LayerKind.Adjustment -> 36.0
-        LayerKind.MaskLayer -> 10.0
-    }
+    fun kindWeight(kind: LayerKind): Double =
+        when (kind) {
+            LayerKind.Group, LayerKind.NullObject, LayerKind.Spacer,
+            LayerKind.Camera, LayerKind.Guide,
+            -> 1.0
+            LayerKind.Solid, LayerKind.Divider, LayerKind.ProgressBar, LayerKind.Badge -> 4.0
+            LayerKind.Text, LayerKind.Caption, LayerKind.Icon, LayerKind.Shape -> 8.0
+            LayerKind.Card, LayerKind.LowerThird, LayerKind.Gradient,
+            LayerKind.Pattern, LayerKind.Light,
+            -> 14.0
+            LayerKind.Image, LayerKind.Chart, LayerKind.AudioVisualizer -> 20.0
+            LayerKind.Video, LayerKind.Shader -> 40.0
+            LayerKind.Particle -> 24.0
+            LayerKind.Precomp -> 30.0
+            LayerKind.Adjustment -> 36.0
+            LayerKind.MaskLayer -> 10.0
+        }
 
     /** Per-effect cost weight. */
-    fun effectWeight(kind: EffectKind): Double = when (kind) {
-        EffectKind.DropShadow -> 18.0
-        EffectKind.Blur, EffectKind.Glow -> 30.0
-        EffectKind.Sharpen, EffectKind.Outline, EffectKind.Pixelate -> 16.0
-        EffectKind.Noise, EffectKind.Posterize -> 12.0
-        EffectKind.Saturation, EffectKind.BrightnessContrast,
-        EffectKind.ColorAdjust, EffectKind.HueRotate, EffectKind.Vignette,
-        -> 10.0
-    }
+    fun effectWeight(kind: EffectKind): Double =
+        when (kind) {
+            EffectKind.DropShadow -> 18.0
+            EffectKind.Blur, EffectKind.Glow -> 30.0
+            EffectKind.Sharpen, EffectKind.Outline, EffectKind.Pixelate -> 16.0
+            EffectKind.Noise, EffectKind.Posterize -> 12.0
+            EffectKind.Saturation, EffectKind.BrightnessContrast,
+            EffectKind.ColorAdjust, EffectKind.HueRotate, EffectKind.Vignette,
+            -> 10.0
+        }
 
     /** Analyzes [scene] against [budget]. */
-    fun analyze(scene: Scene, budget: ComplexityBudget = ComplexityBudget.reel()): ComplexityReport {
+    fun analyze(
+        scene: Scene,
+        budget: ComplexityBudget = ComplexityBudget.reel(),
+    ): ComplexityReport {
         val nodes = SceneGraph.flatten(scene)
         val layers = nodes.map { it.layer }
         val violations = mutableListOf<String>()
@@ -102,15 +118,19 @@ object ComplexityAnalyzer {
         val layerCount = layers.size
         val depth = SceneGraph.maxDepth(scene)
         val totalEffects = layers.sumOf { it.activeEffects().size }
-        val totalParticles = layers.filter { it.kind == LayerKind.Particle }
-            .sumOf { it.propNum("count", 0.0).toInt() }
+        val totalParticles =
+            layers
+                .filter { it.kind == LayerKind.Particle }
+                .sumOf { it.propNum("count", 0.0).toInt() }
         val adjustments = layers.count { it.kind == LayerKind.Adjustment }
-        val blends = layers.count {
-            it.blendMode != com.rotalex.videostudio.core.engine.raster.BlendMode.Normal
-        }
-        val textLayers = layers.count {
-            it.kind == LayerKind.Text || it.kind == LayerKind.Caption
-        }
+        val blends =
+            layers.count {
+                it.blendMode != com.rotalex.videostudio.core.engine.raster.BlendMode.Normal
+            }
+        val textLayers =
+            layers.count {
+                it.kind == LayerKind.Text || it.kind == LayerKind.Caption
+            }
 
         var score = 0.0
         for (layer in layers) {
@@ -124,7 +144,12 @@ object ComplexityAnalyzer {
         }
         score += depth.coerceAtLeast(0) * 6.0
 
-        fun check(value: Int, limit: Int, label: String, suggestion: String) {
+        fun check(
+            value: Int,
+            limit: Int,
+            label: String,
+            suggestion: String,
+        ) {
             if (value > limit) {
                 violations.add("$label: $value exceeds budget $limit")
                 suggestions.add(suggestion)
@@ -175,23 +200,33 @@ object ComplexityAnalyzer {
             warnings.add("complexity score ${kotlin.math.round(score)} above 80% of limit")
         }
 
-        val grade = when {
-            score < budget.scoreLimit * 0.35 -> "A"
-            score < budget.scoreLimit * 0.6 -> "B"
-            score < budget.scoreLimit * 0.85 -> "C"
-            score <= budget.scoreLimit -> "D"
-            else -> "F"
-        }
+        val grade =
+            when {
+                score < budget.scoreLimit * 0.35 -> "A"
+                score < budget.scoreLimit * 0.6 -> "B"
+                score < budget.scoreLimit * 0.85 -> "C"
+                score <= budget.scoreLimit -> "D"
+                else -> "F"
+            }
         return ComplexityReport(
-            score = score, grade = grade, layerCount = layerCount, maxDepth = depth,
-            totalEffects = totalEffects, totalParticles = totalParticles,
-            adjustmentLayers = adjustments, blendLayers = blends,
-            violations = violations, warnings = warnings,
+            score = score,
+            grade = grade,
+            layerCount = layerCount,
+            maxDepth = depth,
+            totalEffects = totalEffects,
+            totalParticles = totalParticles,
+            adjustmentLayers = adjustments,
+            blendLayers = blends,
+            violations = violations,
+            warnings = warnings,
             suggestions = suggestions.distinct(),
         )
     }
 
-    private fun precompDepth(layers: List<Layer>, current: Int): Int {
+    private fun precompDepth(
+        layers: List<Layer>,
+        current: Int,
+    ): Int {
         var best = current
         for (layer in layers) {
             val next = if (layer.kind == LayerKind.Precomp) current + 1 else current
@@ -204,7 +239,10 @@ object ComplexityAnalyzer {
      * Relative render cost of one frame (same units as the score, scaled by
      * canvas megapixels). Inactive layers cost nothing.
      */
-    fun estimateFrameCost(scene: Scene, frame: Int): Double {
+    fun estimateFrameCost(
+        scene: Scene,
+        frame: Int,
+    ): Double {
         val megapixels = scene.width.toDouble() * scene.height / 1_000_000.0
         var cost = 0.0
         for (node in SceneGraph.flatten(scene)) {
@@ -217,10 +255,16 @@ object ComplexityAnalyzer {
     }
 
     /** Heaviest layers first, for targeted simplification. */
-    fun heaviestLayers(scene: Scene, limit: Int = 5): List<Pair<Layer, Double>> =
-        SceneGraph.flatten(scene).map { node ->
-            val layer = node.layer
-            layer to kindWeight(layer.kind) +
-                layer.activeEffects().sumOf { effectWeight(it.kind) }
-        }.sortedByDescending { it.second }.take(limit)
+    fun heaviestLayers(
+        scene: Scene,
+        limit: Int = 5,
+    ): List<Pair<Layer, Double>> =
+        SceneGraph
+            .flatten(scene)
+            .map { node ->
+                val layer = node.layer
+                layer to kindWeight(layer.kind) +
+                    layer.activeEffects().sumOf { effectWeight(it.kind) }
+            }.sortedByDescending { it.second }
+            .take(limit)
 }

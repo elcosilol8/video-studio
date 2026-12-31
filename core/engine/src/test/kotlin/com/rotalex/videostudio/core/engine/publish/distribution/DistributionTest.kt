@@ -11,9 +11,10 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class DistributionTest {
-
-    private fun caption(platform: Platform, text: String = "Hook\n\nGuardalo #habitos") =
-        AdaptedCaption(platform, text, null, null, emptyList(), false, false)
+    private fun caption(
+        platform: Platform,
+        text: String = "Hook\n\nGuardalo #habitos",
+    ) = AdaptedCaption(platform, text, null, null, emptyList(), false, false)
 
     private fun job(
         id: String = "job-1",
@@ -67,22 +68,36 @@ class DistributionTest {
     @Test
     fun `auto approval only when gates pass`() {
         val auto = job(mode = ApprovalMode.AUTO_IF_GATES_PASS)
-        val approved = ApprovalGate.submit(
-            auto, GateReport(listOf(GateResult("media", true))), 100, "creator",
-        )
+        val approved =
+            ApprovalGate.submit(
+                auto,
+                GateReport(listOf(GateResult("media", true))),
+                100,
+                "creator",
+            )
         assertEquals(JobState.APPROVED, approved.state)
         assertEquals("system:auto", approved.approval?.approverId)
-        val parked = ApprovalGate.submit(
-            auto, GateReport(listOf(GateResult("loudness", false, "-20 LUFS"))), 100, "creator",
-        )
+        val parked =
+            ApprovalGate.submit(
+                auto,
+                GateReport(listOf(GateResult("loudness", false, "-20 LUFS"))),
+                100,
+                "creator",
+            )
         assertEquals(JobState.PENDING_APPROVAL, parked.state)
-        assertTrue(parked.history.last().reason.contains("loudness"))
+        assertTrue(
+            parked.history
+                .last()
+                .reason
+                .contains("loudness"),
+        )
     }
 
     @Test
     fun `batch approval is atomic`() {
-        val jobs = listOf(job("a"), job("b"))
-            .map { ApprovalGate.submit(it, GateReport(emptyList()), 100, "creator") }
+        val jobs =
+            listOf(job("a"), job("b"))
+                .map { ApprovalGate.submit(it, GateReport(emptyList()), 100, "creator") }
         val approved = ApprovalGate.approveBatch(jobs, "jessica", 200, "batch-1")
         assertTrue(approved.all { it.state == JobState.APPROVED })
         assertTrue(approved.all { it.approval?.batchId == "batch-1" })
@@ -131,66 +146,86 @@ class DistributionTest {
 
     @Test
     fun `fanout plan dedupes targets and staggers`() {
-        val targets = listOf(
-            PublishTarget("acc-1", Platform.INSTAGRAM_REELS, "@a"),
-            PublishTarget("acc-1", Platform.INSTAGRAM_REELS, "@a"),
-            PublishTarget("acc-1", Platform.THREADS, "@a"),
-        )
-        val captions = mapOf(
-            Platform.INSTAGRAM_REELS to caption(Platform.INSTAGRAM_REELS),
-            Platform.THREADS to caption(Platform.THREADS),
-        )
-        val plan = FanoutPlanner.plan(
-            releaseId = "rel-1", videoId = "video-1", targets = targets,
-            captions = captions, scheduledEpochSecond = 1000, staggerSeconds = 300,
-        )
+        val targets =
+            listOf(
+                PublishTarget("acc-1", Platform.INSTAGRAM_REELS, "@a"),
+                PublishTarget("acc-1", Platform.INSTAGRAM_REELS, "@a"),
+                PublishTarget("acc-1", Platform.THREADS, "@a"),
+            )
+        val captions =
+            mapOf(
+                Platform.INSTAGRAM_REELS to caption(Platform.INSTAGRAM_REELS),
+                Platform.THREADS to caption(Platform.THREADS),
+            )
+        val plan =
+            FanoutPlanner.plan(
+                releaseId = "rel-1",
+                videoId = "video-1",
+                targets = targets,
+                captions = captions,
+                scheduledEpochSecond = 1000,
+                staggerSeconds = 300,
+            )
         assertEquals(2, plan.jobs.size)
         assertEquals(1000L, plan.jobs[0].scheduledEpochSecond)
         assertEquals(1300L, plan.jobs[1].scheduledEpochSecond)
         assertThrows(IllegalArgumentException::class.java) {
             FanoutPlanner.plan(
-                "rel-2", "video-1",
+                "rel-2",
+                "video-1",
                 listOf(PublishTarget("acc", Platform.TIKTOK, "@a")),
-                captions, 1000,
+                captions,
+                1000,
             )
         }
     }
 
     @Test
     fun `primary first policy holds mirrors until primary verifies`() {
-        val captions = mapOf(
-            Platform.INSTAGRAM_REELS to caption(Platform.INSTAGRAM_REELS),
-            Platform.THREADS to caption(Platform.THREADS),
-        )
-        val plan = FanoutPlanner.plan(
-            releaseId = "rel-1", videoId = "video-1",
-            targets = listOf(
-                PublishTarget("acc", Platform.INSTAGRAM_REELS, "@a"),
-                PublishTarget("acc", Platform.THREADS, "@a"),
-            ),
-            captions = captions, scheduledEpochSecond = 1000,
-            policy = FanoutPolicy.PRIMARY_FIRST,
-            primaryPlatform = Platform.INSTAGRAM_REELS,
-        )
-        val approved = plan.copy(
-            jobs = plan.jobs.map { it.copy(state = JobState.APPROVED) },
-        )
+        val captions =
+            mapOf(
+                Platform.INSTAGRAM_REELS to caption(Platform.INSTAGRAM_REELS),
+                Platform.THREADS to caption(Platform.THREADS),
+            )
+        val plan =
+            FanoutPlanner.plan(
+                releaseId = "rel-1",
+                videoId = "video-1",
+                targets =
+                    listOf(
+                        PublishTarget("acc", Platform.INSTAGRAM_REELS, "@a"),
+                        PublishTarget("acc", Platform.THREADS, "@a"),
+                    ),
+                captions = captions,
+                scheduledEpochSecond = 1000,
+                policy = FanoutPolicy.PRIMARY_FIRST,
+                primaryPlatform = Platform.INSTAGRAM_REELS,
+            )
+        val approved =
+            plan.copy(
+                jobs = plan.jobs.map { it.copy(state = JobState.APPROVED) },
+            )
         val startable = approved.startableJobs(2000)
         assertEquals(1, startable.size)
         assertEquals(Platform.INSTAGRAM_REELS, startable.first().target.platform)
-        val primaryVerified = approved.copy(
-            jobs = approved.jobs.map {
-                if (it.target.platform == Platform.INSTAGRAM_REELS) {
-                    it.copy(state = JobState.VERIFIED)
-                } else {
-                    it
-                }
-            },
-        )
+        val primaryVerified =
+            approved.copy(
+                jobs =
+                    approved.jobs.map {
+                        if (it.target.platform == Platform.INSTAGRAM_REELS) {
+                            it.copy(state = JobState.VERIFIED)
+                        } else {
+                            it
+                        }
+                    },
+            )
         assertEquals(1, primaryVerified.startableJobs(2000).size)
         assertEquals(
             Platform.THREADS,
-            primaryVerified.startableJobs(2000).first().target.platform,
+            primaryVerified
+                .startableJobs(2000)
+                .first()
+                .target.platform,
         )
     }
 
@@ -265,9 +300,10 @@ class DistributionTest {
 
     @Test
     fun `payload builder maps fields per platform`() {
-        val reelsJob = job().copy(
-            caption = caption(Platform.INSTAGRAM_REELS).copy(firstComment = "#habitos"),
-        )
+        val reelsJob =
+            job().copy(
+                caption = caption(Platform.INSTAGRAM_REELS).copy(firstComment = "#habitos"),
+            )
         val request = PayloadBuilder.build(reelsJob, "asset-9", nowEpochSecond = 1000)
         assertEquals("Hook\n\nGuardalo #habitos", request.field("caption"))
         assertEquals("REELS", request.field("media_type"))
@@ -275,9 +311,12 @@ class DistributionTest {
         assertNotNull(request.field("scheduled_publish_time"))
         assertTrue(request.render().contains("platform=instagram_reels"))
         // Threads has no native scheduling: no schedule field is emitted.
-        val threadsRequest = PayloadBuilder.build(
-            job(platform = Platform.THREADS), "asset", nowEpochSecond = 1000,
-        )
+        val threadsRequest =
+            PayloadBuilder.build(
+                job(platform = Platform.THREADS),
+                "asset",
+                nowEpochSecond = 1000,
+            )
         assertNull(threadsRequest.field("scheduled_at"))
         assertEquals("VIDEO", threadsRequest.field("media_type"))
     }
@@ -299,22 +338,28 @@ class DistributionTest {
     @Test
     fun `queue scheduler is fair and respects capacity`() {
         val now = 1_800_000_000L
-        val jobs = (1..6).map { index ->
-            PublishJob(
-                id = "job-$index",
-                videoId = "video-$index",
-                target = PublishTarget(
-                    if (index % 2 == 0) "acc-b" else "acc-a",
-                    Platform.TIKTOK, "@x",
-                ),
-                caption = caption(Platform.TIKTOK),
-                scheduledEpochSecond = now - 3600 + index * 60,
-                state = JobState.APPROVED,
+        val jobs =
+            (1..6).map { index ->
+                PublishJob(
+                    id = "job-$index",
+                    videoId = "video-$index",
+                    target =
+                        PublishTarget(
+                            if (index % 2 == 0) "acc-b" else "acc-a",
+                            Platform.TIKTOK,
+                            "@x",
+                        ),
+                    caption = caption(Platform.TIKTOK),
+                    scheduledEpochSecond = now - 3600 + index * 60,
+                    state = JobState.APPROVED,
+                )
+            }
+        val result =
+            QueueScheduler.select(
+                jobs,
+                now,
+                WorkerCapacity(maxConcurrent = 2, perAccountConcurrent = 1),
             )
-        }
-        val result = QueueScheduler.select(
-            jobs, now, WorkerCapacity(maxConcurrent = 2, perAccountConcurrent = 1),
-        )
         assertEquals(2, result.selected.size)
         assertEquals(
             setOf("acc-a", "acc-b"),
@@ -329,10 +374,12 @@ class DistributionTest {
     @Test
     fun `audit log renders stable lines`() {
         val log = AuditLog()
-        val approved = ApprovalGate.approve(
-            ApprovalGate.submit(job(), GateReport(emptyList()), 100, "creator"),
-            "jessica", 200,
-        )
+        val approved =
+            ApprovalGate.approve(
+                ApprovalGate.submit(job(), GateReport(emptyList()), 100, "creator"),
+                "jessica",
+                200,
+            )
         for (transition in approved.history) log.recordTransition(approved, transition)
         assertEquals(2, log.forJob(approved.id).size)
         assertTrue(log.render().contains("job.draft->pending_approval"))

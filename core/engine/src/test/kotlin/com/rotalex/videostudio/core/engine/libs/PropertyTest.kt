@@ -11,28 +11,30 @@ import kotlin.math.abs
  * without a seed, failures reproduce exactly.
  */
 class PropertyTest {
-
     @Test
     fun `json round trip over generated values`() {
         val rng = Deterministic.Rng(20261230)
+
         fun generate(depth: Int): JsonValue {
             val choice = if (depth > 4) rng.nextInt(4) else rng.nextInt(7)
             return when (choice) {
                 0 -> JsonValue.Null
                 1 -> JsonValue.Bool(rng.nextBoolean())
                 2 -> JsonValue.Num.of(rng.nextInt(200000) - 100000)
-                3 -> JsonValue.Str(
-                    buildString {
-                        repeat(rng.nextInt(12)) {
-                            append("abcXYZ 019é\"\\\n\t"[rng.nextInt(14)])
-                        }
-                    },
-                )
+                3 ->
+                    JsonValue.Str(
+                        buildString {
+                            repeat(rng.nextInt(12)) {
+                                append("abcXYZ 019é\"\\\n\t"[rng.nextInt(14)])
+                            }
+                        },
+                    )
                 4, 5 -> JsonValue.Arr(List(rng.nextInt(5)) { generate(depth + 1) })
-                else -> JsonValue.Obj(
-                    List(rng.nextInt(5)) { index -> "k$index-${rng.nextInt(1000)}" to generate(depth + 1) }
-                        .distinctBy { it.first },
-                )
+                else ->
+                    JsonValue.Obj(
+                        List(rng.nextInt(5)) { index -> "k$index-${rng.nextInt(1000)}" to generate(depth + 1) }
+                            .distinctBy { it.first },
+                    )
             }
         }
         repeat(500) {
@@ -49,6 +51,7 @@ class PropertyTest {
     fun `js arithmetic matches kotlin over generated expressions`() {
         val rng = Deterministic.Rng(777)
         val engine = FakeJsEngine(JsBindingRegistry())
+
         fun expression(depth: Int): Pair<String, Double> {
             if (depth > 3 || rng.nextInt(3) == 0) {
                 val value = rng.nextInt(21) - 10
@@ -61,8 +64,11 @@ class PropertyTest {
                 1 -> "($leftText - $rightText)" to leftValue - rightValue
                 2 -> "($leftText * $rightText)" to leftValue * rightValue
                 else -> {
-                    if (rightValue == 0.0) "($leftText + 1)" to leftValue + 1
-                    else "($leftText / $rightText)" to leftValue / rightValue
+                    if (rightValue == 0.0) {
+                        "($leftText + 1)" to leftValue + 1
+                    } else {
+                        "($leftText / $rightText)" to leftValue / rightValue
+                    }
                 }
             }
         }
@@ -84,24 +90,28 @@ class PropertyTest {
             val op = rng.nextInt(3)
             val builder = WasmModuleBuilder()
             val type = builder.type(listOf(WasmValueType.I32, WasmValueType.I32), listOf(WasmValueType.I32))
-            val opcode = when (op) {
-                0 -> WasmAsm.I32_ADD
-                1 -> WasmAsm.I32_SUB
-                else -> WasmAsm.I32_MUL
-            }
-            val function = builder.function(
-                type, emptyList(),
-                WasmAsm.concat(WasmAsm.localGet(0), WasmAsm.localGet(1), opcode, WasmAsm.END),
-            )
+            val opcode =
+                when (op) {
+                    0 -> WasmAsm.I32_ADD
+                    1 -> WasmAsm.I32_SUB
+                    else -> WasmAsm.I32_MUL
+                }
+            val function =
+                builder.function(
+                    type,
+                    emptyList(),
+                    WasmAsm.concat(WasmAsm.localGet(0), WasmAsm.localGet(1), opcode, WasmAsm.END),
+                )
             builder.exportFunction("op", function)
             val module = (runtime.compile(builder.build()) as LibResult.Ok).value
             val instance = (runtime.instantiate(module, WasmHostRegistry()) as LibResult.Ok).value
             val result = instance.call("op", listOf(WasmValue.I32(a), WasmValue.I32(b))) as LibResult.Ok
-            val expected = when (op) {
-                0 -> a + b
-                1 -> a - b
-                else -> a * b
-            }
+            val expected =
+                when (op) {
+                    0 -> a + b
+                    1 -> a - b
+                    else -> a * b
+                }
             assertEquals(expected, (result.value[0] as WasmValue.I32).value)
         }
     }
@@ -110,13 +120,14 @@ class PropertyTest {
     fun `lottie sampling stays finite and bounded over generated keyframes`() {
         val rng = Deterministic.Rng(555)
         repeat(50) {
-            val keyframes = (0 until 5).map { index ->
-                Keyframe(
-                    timeFrames = index * 15.0,
-                    startValues = listOf(rng.nextDouble() * 200 - 100, rng.nextDouble() * 200 - 100),
-                    easingOut = CubicBezierEasing(rng.nextDouble(), rng.nextDouble(), rng.nextDouble(), rng.nextDouble()),
-                )
-            }
+            val keyframes =
+                (0 until 5).map { index ->
+                    Keyframe(
+                        timeFrames = index * 15.0,
+                        startValues = listOf(rng.nextDouble() * 200 - 100, rng.nextDouble() * 200 - 100),
+                        easingOut = CubicBezierEasing(rng.nextDouble(), rng.nextDouble(), rng.nextDouble(), rng.nextDouble()),
+                    )
+                }
             val property = AnimatableProperty(null, keyframes)
             for (frame in 0..60 step 3) {
                 val values = property.sample(frame.toDouble())
@@ -176,12 +187,15 @@ class PropertyTest {
     @Test
     fun `semver ordering is total over generated versions`() {
         val rng = Deterministic.Rng(1212)
-        val versions = List(200) {
-            SemVer(
-                rng.nextInt(4), rng.nextInt(10), rng.nextInt(10),
-                if (rng.nextBoolean()) listOf("rc", rng.nextInt(5).toString()) else emptyList(),
-            )
-        }
+        val versions =
+            List(200) {
+                SemVer(
+                    rng.nextInt(4),
+                    rng.nextInt(10),
+                    rng.nextInt(10),
+                    if (rng.nextBoolean()) listOf("rc", rng.nextInt(5).toString()) else emptyList(),
+                )
+            }
         val sorted = versions.sorted()
         for (i in 0 until sorted.size - 1) {
             assertTrue(sorted[i] <= sorted[i + 1])
@@ -199,17 +213,18 @@ class PropertyTest {
         assertEquals(old.dependencies.size, parsed.dependencies.size)
         assertTrue(LockfileDiff.diff(old, parsed).isEmpty())
 
-        val bumped = Lockfile(
-            "2027-01-15",
-            old.dependencies.map { dependency ->
-                when {
-                    dependency.artifact == "compottie" -> dependency.copy(version = "2.4.1")
-                    dependency.artifact == "quickjs-kt" -> dependency.copy(version = "2.0.0")
-                    dependency.artifact == "coil-compose" -> dependency.copy(version = "3.8.0")
-                    else -> dependency
-                }
-            } + LockedDependency("com.example", "new-lib", "1.0.0"),
-        )
+        val bumped =
+            Lockfile(
+                "2027-01-15",
+                old.dependencies.map { dependency ->
+                    when {
+                        dependency.artifact == "compottie" -> dependency.copy(version = "2.4.1")
+                        dependency.artifact == "quickjs-kt" -> dependency.copy(version = "2.0.0")
+                        dependency.artifact == "coil-compose" -> dependency.copy(version = "3.8.0")
+                        else -> dependency
+                    }
+                } + LockedDependency("com.example", "new-lib", "1.0.0"),
+            )
         val changes = LockfileDiff.diff(old, bumped)
         assertEquals(4, changes.size)
         val assessments = UpgradePolicy.assess(changes)
@@ -242,10 +257,11 @@ class PropertyTest {
         assertTrue(CapabilityMatrix.supports("chicory", Capability.WASM_AOT, LibTarget.JVM))
         assertFalse(CapabilityMatrix.supports("chicory", Capability.WASM_INTERPRET, LibTarget.IOS_ARM64))
         assertTrue(CapabilityMatrix.supports("chasm", Capability.WASM_INTERPRET, LibTarget.IOS_ARM64))
-        val gaps = CapabilityMatrix.gaps(
-            LibTarget.IOS_ARM64,
-            setOf(Capability.WASM_AOT, Capability.WASM_SIMD, Capability.LOTTIE_RENDER),
-        )
+        val gaps =
+            CapabilityMatrix.gaps(
+                LibTarget.IOS_ARM64,
+                setOf(Capability.WASM_AOT, Capability.WASM_SIMD, Capability.LOTTIE_RENDER),
+            )
         assertEquals(setOf(Capability.WASM_AOT, Capability.WASM_SIMD), gaps)
         val table = CapabilityMatrix.markdownTable(listOf(LibTarget.JVM, LibTarget.IOS_ARM64))
         assertTrue(table.contains("lottie render"))

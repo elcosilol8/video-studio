@@ -7,9 +7,12 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class SubtitleCueTest {
-
-    private fun cue(start: Long, end: Long, text: String, speaker: String? = null) =
-        SubtitleCue(start, end, text, speaker)
+    private fun cue(
+        start: Long,
+        end: Long,
+        text: String,
+        speaker: String? = null,
+    ) = SubtitleCue(start, end, text, speaker)
 
     @Test
     fun `cue measurements`() {
@@ -79,15 +82,15 @@ class SubtitleCueTest {
 }
 
 class SubtitleTrackTest {
-
-    private fun track(): SubtitleTrack = SubtitleTrack(
-        Locales.ES_AR,
-        listOf(
-            SubtitleCue(4000, 6000, "Tercero", "Ana"),
-            SubtitleCue(0, 2000, "Primero", "Ana"),
-            SubtitleCue(2100, 3900, "Segundo", "Beto"),
-        ),
-    )
+    private fun track(): SubtitleTrack =
+        SubtitleTrack(
+            Locales.ES_AR,
+            listOf(
+                SubtitleCue(4000, 6000, "Tercero", "Ana"),
+                SubtitleCue(0, 2000, "Primero", "Ana"),
+                SubtitleCue(2100, 3900, "Segundo", "Beto"),
+            ),
+        )
 
     @Test
     fun `construction sorts cues`() {
@@ -127,14 +130,15 @@ class SubtitleTrackTest {
 
     @Test
     fun `merge adjacent same speaker`() {
-        val track = SubtitleTrack(
-            Locales.ES,
-            listOf(
-                SubtitleCue(0, 1000, "Hola", "Ana"),
-                SubtitleCue(1100, 2000, "mundo", "Ana"),
-                SubtitleCue(2100, 3000, "Chau", "Beto"),
-            ),
-        )
+        val track =
+            SubtitleTrack(
+                Locales.ES,
+                listOf(
+                    SubtitleCue(0, 1000, "Hola", "Ana"),
+                    SubtitleCue(1100, 2000, "mundo", "Ana"),
+                    SubtitleCue(2100, 3000, "Chau", "Beto"),
+                ),
+            )
         val merged = track.mergeAdjacent(maxGapMs = 200)
         assertEquals(2, merged.size)
         assertEquals("Hola mundo", merged.cues[0].text)
@@ -144,23 +148,25 @@ class SubtitleTrackTest {
 
     @Test
     fun `extend into gaps and fix overlaps`() {
-        val track = SubtitleTrack(
-            Locales.ES,
-            listOf(
-                SubtitleCue(0, 1000, "Uno"),
-                SubtitleCue(3000, 4000, "Dos"),
-            ),
-        )
+        val track =
+            SubtitleTrack(
+                Locales.ES,
+                listOf(
+                    SubtitleCue(0, 1000, "Uno"),
+                    SubtitleCue(3000, 4000, "Dos"),
+                ),
+            )
         val extended = track.extendIntoGaps(maxExtensionMs = 5000, minGapMs = 100)
         assertEquals(2900, extended.cues[0].endMs)
 
-        val overlapping = SubtitleTrack(
-            Locales.ES,
-            listOf(
-                SubtitleCue(0, 2000, "Uno"),
-                SubtitleCue(1500, 3000, "Dos"),
-            ),
-        )
+        val overlapping =
+            SubtitleTrack(
+                Locales.ES,
+                listOf(
+                    SubtitleCue(0, 2000, "Uno"),
+                    SubtitleCue(1500, 3000, "Dos"),
+                ),
+            )
         assertEquals(1, overlapping.overlaps().size)
         val fixed = overlapping.fixOverlaps()
         assertEquals(1500, fixed.cues[0].endMs)
@@ -173,14 +179,15 @@ class SubtitleTrackTest {
         assertEquals(1, track.slice(0, 2000).size)
         val clipped = track.slice(1000, 5000, clip = true)
         assertEquals(1000, clipped.cues.first().startMs)
-        val reference = SubtitleTrack(
-            Locales.EN,
-            listOf(
-                SubtitleCue(100, 900, "One"),
-                SubtitleCue(1000, 1900, "Two"),
-                SubtitleCue(2000, 2900, "Three"),
-            ),
-        )
+        val reference =
+            SubtitleTrack(
+                Locales.EN,
+                listOf(
+                    SubtitleCue(100, 900, "One"),
+                    SubtitleCue(1000, 1900, "Two"),
+                    SubtitleCue(2000, 2900, "Three"),
+                ),
+            )
         val retimed = track.retimedLike(reference)
         assertEquals(100, retimed.cues[0].startMs)
         assertEquals("Primero", retimed.cues[0].text)
@@ -188,28 +195,32 @@ class SubtitleTrackTest {
 
     @Test
     fun `track selection`() {
-        val tracks = listOf(
-            SubtitleTrack(Locales.EN_US, listOf(SubtitleCue(0, 1, "hi"))),
-            SubtitleTrack(Locales.ES_ES, listOf(SubtitleCue(0, 1, "hola"))),
-            SubtitleTrack(Locales.ES_AR, listOf(SubtitleCue(0, 1, "che")), forced = true),
-            SubtitleTrack(Locales.ES_MX, listOf(SubtitleCue(0, 1, "qué onda")), sdh = true),
-        )
+        val tracks =
+            listOf(
+                SubtitleTrack(Locales.EN_US, listOf(SubtitleCue(0, 1, "hi"))),
+                SubtitleTrack(Locales.ES_ES, listOf(SubtitleCue(0, 1, "hola"))),
+                SubtitleTrack(Locales.ES_AR, listOf(SubtitleCue(0, 1, "che")), forced = true),
+                SubtitleTrack(Locales.ES_MX, listOf(SubtitleCue(0, 1, "qué onda")), sdh = true),
+            )
         // Exact locale but forced loses to a full track in another region.
         val selected = TrackSelector.select(tracks, Locales.ES_AR)
         assertEquals(Locales.ES_ES, selected?.locale)
         val sdh = TrackSelector.select(tracks, Locales.ES_AR, preferSdh = true)
         assertEquals(Locales.ES_MX, sdh?.locale)
         assertNull(TrackSelector.select(tracks, Locales.JA))
-        val noForced = TrackSelector.select(
-            tracks, Locales.ES_AR, allowForced = false,
-        )
+        val noForced =
+            TrackSelector.select(
+                tracks,
+                Locales.ES_AR,
+                allowForced = false,
+            )
         assertFalse(noForced!!.forced)
     }
 }
 
 class SrtFormatTest {
-
-    private val sample = """
+    private val sample =
+        """
         1
         00:00:01,000 --> 00:00:03,500
         Hola mundo
@@ -219,7 +230,7 @@ class SrtFormatTest {
         Segunda línea
         con continuación
 
-    """.trimIndent()
+        """.trimIndent()
 
     @Test
     fun `parses canonical srt`() {
@@ -242,10 +253,11 @@ class SrtFormatTest {
 
     @Test
     fun `recovers from messy files with diagnostics`() {
-        val messy = "﻿1\r\n00:00:01.000 --> 00:00:03.000 X1:10 X2:600 Y1:400 Y2:450\r\n" +
-            "Con coordenadas\r\n\r\n" +
-            "5\r\n00:00:05,000 --> 00:00:04,000\r\nInvertido\r\n\r\n" +
-            "sin timing\r\n"
+        val messy =
+            "1\r\n00:00:01.000 --> 00:00:03.000 X1:10 X2:600 Y1:400 Y2:450\r\n" +
+                "Con coordenadas\r\n\r\n" +
+                "5\r\n00:00:05,000 --> 00:00:04,000\r\nInvertido\r\n\r\n" +
+                "sin timing\r\n"
         val result = SrtFormat.parse(messy, Locales.ES)
         assertEquals(2, result.track.size)
         assertEquals("10", result.track.cues[0].settings["x1"])
@@ -277,8 +289,8 @@ class SrtFormatTest {
 }
 
 class WebVttFormatTest {
-
-    private val sample = """
+    private val sample =
+        """
         WEBVTT - Mi video
 
         NOTE
@@ -298,7 +310,7 @@ class WebVttFormatTest {
         00:00:04.000 --> 00:00:06.000
         Segunda <i>línea</i>
 
-    """.trimIndent()
+        """.trimIndent()
 
     @Test
     fun `parses blocks settings and voices`() {
@@ -332,10 +344,11 @@ class WebVttFormatTest {
 
     @Test
     fun `missing signature is a diagnostic not a failure`() {
-        val file = WebVttFormat.parse(
-            "00:00:01.000 --> 00:00:02.000\nHola\n",
-            Locales.ES,
-        )
+        val file =
+            WebVttFormat.parse(
+                "00:00:01.000 --> 00:00:02.000\nHola\n",
+                Locales.ES,
+            )
         assertEquals(1, file.track.size)
         assertTrue(file.diagnostics.any { it.code == "missing-signature" })
     }
@@ -353,19 +366,22 @@ class WebVttFormatTest {
 
     @Test
     fun `karaoke segments and payload`() {
-        val cue = SubtitleCue(
-            1000, 3000,
-            "Hola <00:00:01.500>mundo <00:00:02.000>cruel",
-        )
+        val cue =
+            SubtitleCue(
+                1000,
+                3000,
+                "Hola <00:00:01.500>mundo <00:00:02.000>cruel",
+            )
         val segments = WebVttFormat.karaokeSegments(cue)
         assertEquals(3, segments.size)
         assertEquals(1000, segments[0].first)
         assertEquals(1500, segments[1].first)
         assertTrue(segments[1].second.contains("mundo"))
-        val payload = WebVttFormat.karaokePayload(
-            SubtitleCue(1000, 3000, "Hola mundo cruel"),
-            listOf(1000, 1500, 2000),
-        )
+        val payload =
+            WebVttFormat.karaokePayload(
+                SubtitleCue(1000, 3000, "Hola mundo cruel"),
+                listOf(1000, 1500, 2000),
+            )
         assertEquals("Hola <00:00:01.500> mundo <00:00:02.000> cruel", payload)
     }
 
@@ -384,15 +400,15 @@ class WebVttFormatTest {
 }
 
 class AssFormatTest {
-
-    private fun track() = SubtitleTrack(
-        Locales.ES_AR,
-        listOf(
-            SubtitleCue(1000, 3500, "Hola <i>mundo</i>", "Ana"),
-            SubtitleCue(4000, 6000, "Segunda\nlínea"),
-        ),
-        title = "Mi video",
-    )
+    private fun track() =
+        SubtitleTrack(
+            Locales.ES_AR,
+            listOf(
+                SubtitleCue(1000, 3500, "Hola <i>mundo</i>", "Ana"),
+                SubtitleCue(4000, 6000, "Segunda\nlínea"),
+            ),
+            title = "Mi video",
+        )
 
     @Test
     fun `serializes script styles and events`() {

@@ -60,34 +60,49 @@ object Invalidation {
         sb.append(layer.visible).append('|')
         sb.append(layer.timing).append('|')
         for ((key, value) in layer.props.toSortedMap()) {
-            sb.append(key).append('=').append(valueToString(value)).append(';')
+            sb
+                .append(key)
+                .append('=')
+                .append(valueToString(value))
+                .append(';')
         }
         sb.append('|')
         for (effect in layer.effects) {
             sb.append(effect.kind.name).append(effect.enabled)
-            for ((k, v) in effect.params.toSortedMap()) sb.append(k).append('=').append(v).append(',')
+            for ((k, v) in effect.params.toSortedMap()) {
+                sb
+                    .append(k)
+                    .append('=')
+                    .append(v)
+                    .append(',')
+            }
             sb.append(';')
         }
         sb.append('|').append(layer.masks.size)
         for (mask in layer.masks) {
-            sb.append(mask.mode).append(mask.feather).append(mask.inverted)
-                .append(mask.opacity).append(mask.path.commands.size)
+            sb
+                .append(mask.mode)
+                .append(mask.feather)
+                .append(mask.inverted)
+                .append(mask.opacity)
+                .append(mask.path.commands.size)
         }
         sb.append('|').append(layer.matte?.toString() ?: "-")
         return StableHash.ofString(sb.toString())
     }
 
-    private fun valueToString(value: LayerValue): String = when (value) {
-        is LayerValue.Num -> "n:${value.value}"
-        is LayerValue.Str -> "s:${value.value}"
-        is LayerValue.Bool -> "b:${value.value}"
-        is LayerValue.Col -> "c:${value.value.argb}"
-        is LayerValue.Vec -> "v:${value.value.x},${value.value.y}"
-        is LayerValue.RectVal -> "r:${value.value}"
-        is LayerValue.NumList -> "nl:${value.value.joinToString(",")}"
-        is LayerValue.ColList -> "cl:${value.value.joinToString(",") { it.argb.toString() }}"
-        is LayerValue.StrList -> "sl:${value.value.joinToString(",")}"
-    }
+    private fun valueToString(value: LayerValue): String =
+        when (value) {
+            is LayerValue.Num -> "n:${value.value}"
+            is LayerValue.Str -> "s:${value.value}"
+            is LayerValue.Bool -> "b:${value.value}"
+            is LayerValue.Col -> "c:${value.value.argb}"
+            is LayerValue.Vec -> "v:${value.value.x},${value.value.y}"
+            is LayerValue.RectVal -> "r:${value.value}"
+            is LayerValue.NumList -> "nl:${value.value.joinToString(",")}"
+            is LayerValue.ColList -> "cl:${value.value.joinToString(",") { it.argb.toString() }}"
+            is LayerValue.StrList -> "sl:${value.value.joinToString(",")}"
+        }
 
     /** Hash of a layer including its whole subtree (children in order). */
     fun subtreeHash(layer: Layer): Long {
@@ -101,6 +116,7 @@ object Invalidation {
     /** Subtree hash per layer id for a scene. */
     fun subtreeHashes(scene: Scene): Map<LayerId, Long> {
         val result = mutableMapOf<LayerId, Long>()
+
         fun walk(layer: Layer): Long {
             var hash = layerHash(layer)
             for (child in layer.children) hash = StableHash.combine(hash, walk(child))
@@ -113,10 +129,13 @@ object Invalidation {
 
     /** Whole-scene hash including canvas and background. */
     fun sceneHash(scene: Scene): Long {
-        var hash = StableHash.combine(
-            StableHash.ofInt(scene.width), StableHash.ofInt(scene.height),
-            StableHash.ofInt(scene.background.argb), StableHash.ofInt(scene.fps),
-        )
+        var hash =
+            StableHash.combine(
+                StableHash.ofInt(scene.width),
+                StableHash.ofInt(scene.height),
+                StableHash.ofInt(scene.background.argb),
+                StableHash.ofInt(scene.fps),
+            )
         for (layer in scene.layers) hash = StableHash.combine(hash, subtreeHash(layer))
         return hash
     }
@@ -131,9 +150,18 @@ object Invalidation {
     )
 
     /** Builds the cache key for [layer] in [scene] at [frame]. */
-    fun cacheKey(scene: Scene, layer: Layer, frame: Int): LayerCacheKey = LayerCacheKey(
-        layer.id, subtreeHash(layer), frame, scene.width, scene.height,
-    )
+    fun cacheKey(
+        scene: Scene,
+        layer: Layer,
+        frame: Int,
+    ): LayerCacheKey =
+        LayerCacheKey(
+            layer.id,
+            subtreeHash(layer),
+            frame,
+            scene.width,
+            scene.height,
+        )
 }
 
 /** What must re-render between two scene versions. */
@@ -145,12 +173,17 @@ data class InvalidationResult(
     val fullRedraw: Boolean,
 ) {
     /** True when nothing needs re-rendering. */
-    fun isClean(): Boolean = !fullRedraw && changedLayerIds.isEmpty() &&
-        addedLayerIds.isEmpty() && removedLayerIds.isEmpty()
+    fun isClean(): Boolean =
+        !fullRedraw &&
+            changedLayerIds.isEmpty() &&
+            addedLayerIds.isEmpty() &&
+            removedLayerIds.isEmpty()
 
     /** Dirty area fraction of the canvas. */
-    fun dirtyFraction(canvasWidth: Int, canvasHeight: Int): Double =
-        if (fullRedraw) 1.0 else DirtyRegions.dirtyFraction(dirtyRects, canvasWidth, canvasHeight)
+    fun dirtyFraction(
+        canvasWidth: Int,
+        canvasHeight: Int,
+    ): Double = if (fullRedraw) 1.0 else DirtyRegions.dirtyFraction(dirtyRects, canvasWidth, canvasHeight)
 }
 
 /** Computes invalidation between scene versions. */
@@ -160,8 +193,13 @@ object InvalidationEngine {
      * [SceneComposer.layerBounds]; canvas/background changes, adjustment or
      * matte involvement force a full redraw (backdrop dependence).
      */
-    fun compute(old: Scene, new: Scene, frame: Int): InvalidationResult {
-        if (old.width != new.width || old.height != new.height ||
+    fun compute(
+        old: Scene,
+        new: Scene,
+        frame: Int,
+    ): InvalidationResult {
+        if (old.width != new.width ||
+            old.height != new.height ||
             old.background != new.background
         ) {
             return InvalidationResult(emptySet(), emptySet(), emptySet(), emptyList(), true)
@@ -171,10 +209,11 @@ object InvalidationEngine {
             return InvalidationResult(emptySet(), emptySet(), emptySet(), emptyList(), false)
         }
         val affected = diff.changed + diff.added + diff.removed
-        val backdropSensitive = affected.any { id ->
-            val layer = SceneGraph.find(new, id) ?: SceneGraph.find(old, id)
-            layer != null && (layer.kind == LayerKind.Adjustment || layer.matte != null)
-        }
+        val backdropSensitive =
+            affected.any { id ->
+                val layer = SceneGraph.find(new, id) ?: SceneGraph.find(old, id)
+                layer != null && (layer.kind == LayerKind.Adjustment || layer.matte != null)
+            }
         if (backdropSensitive) {
             return InvalidationResult(diff.changed, diff.added, diff.removed, emptyList(), true)
         }
@@ -206,7 +245,10 @@ class DirtyTracker {
     private var fullRedraw = false
 
     /** Marks a layer dirty (optionally with its rect). */
-    fun markDirty(id: LayerId, rect: Rect? = null) {
+    fun markDirty(
+        id: LayerId,
+        rect: Rect? = null,
+    ) {
         dirtyIds.add(id)
         if (rect != null && !rect.isEmpty()) dirtyRects.add(rect)
     }
@@ -247,8 +289,13 @@ class DirtyTracker {
 }
 
 /** Bounded LRU cache with hit/miss statistics, for layer renders. */
-class LayerRenderCache<V>(private val capacity: Int = 32) {
-    init { require(capacity > 0) { "capacity must be positive" } }
+class LayerRenderCache<V>(
+    private val capacity: Int = 32,
+) {
+    init {
+        require(capacity > 0) { "capacity must be positive" }
+    }
+
     private val entries = LinkedHashMap<Invalidation.LayerCacheKey, V>()
 
     /** Cache hits. */
@@ -264,7 +311,10 @@ class LayerRenderCache<V>(private val capacity: Int = 32) {
         private set
 
     /** Gets or computes and stores a value. */
-    fun getOrPut(key: Invalidation.LayerCacheKey, compute: () -> V): V {
+    fun getOrPut(
+        key: Invalidation.LayerCacheKey,
+        compute: () -> V,
+    ): V {
         val existing = entries.remove(key)
         if (existing != null) {
             hits++

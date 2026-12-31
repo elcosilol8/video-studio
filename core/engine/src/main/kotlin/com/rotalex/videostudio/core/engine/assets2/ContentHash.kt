@@ -12,9 +12,7 @@ import kotlin.math.sqrt
  * no external crypto dependency is needed or wanted for a content address.
  */
 object Hashing {
-
-    fun sha256(bytes: ByteArray): ContentHash =
-        ContentHash.fromBytes(MessageDigest.getInstance("SHA-256").digest(bytes))
+    fun sha256(bytes: ByteArray): ContentHash = ContentHash.fromBytes(MessageDigest.getInstance("SHA-256").digest(bytes))
 
     fun sha256Hex(bytes: ByteArray): String = sha256(bytes).hex
 
@@ -31,20 +29,22 @@ object Hashing {
      * Constant-time comparison of two hashes, for integrity checks where a
      * timing side channel would matter.
      */
-    fun hashesEqual(a: ContentHash, b: ContentHash): Boolean =
-        MessageDigest.isEqual(a.toBytes(), b.toBytes())
+    fun hashesEqual(
+        a: ContentHash,
+        b: ContentHash,
+    ): Boolean = MessageDigest.isEqual(a.toBytes(), b.toBytes())
 
     /** Verifies [bytes] against an expected hash. */
-    fun verify(bytes: ByteArray, expected: ContentHash): Boolean =
-        hashesEqual(sha256(bytes), expected)
+    fun verify(
+        bytes: ByteArray,
+        expected: ContentHash,
+    ): Boolean = hashesEqual(sha256(bytes), expected)
 
     /** Short deterministic fingerprint of a string list (order matters). */
-    fun fingerprint(parts: List<String>): String =
-        sha256OfText(parts.joinToString("\u0000")).short(16)
+    fun fingerprint(parts: List<String>): String = sha256OfText(parts.joinToString("\u0000")).short(16)
 
     /** Order-independent fingerprint (sorted parts). */
-    fun fingerprintUnordered(parts: Collection<String>): String =
-        fingerprint(parts.sorted())
+    fun fingerprintUnordered(parts: Collection<String>): String = fingerprint(parts.sorted())
 }
 
 /** One fixed-size chunk of a chunked file. */
@@ -52,7 +52,7 @@ data class ChunkRef(
     val index: Int,
     val offset: Long,
     val sizeBytes: Int,
-    val hash: ContentHash
+    val hash: ContentHash,
 )
 
 /**
@@ -64,7 +64,7 @@ data class ChunkManifest(
     val chunkSize: Int,
     val chunks: List<ChunkRef>,
     val merkleRoot: ContentHash,
-    val wholeHash: ContentHash
+    val wholeHash: ContentHash,
 ) {
     val chunkCount: Int get() = chunks.size
 
@@ -83,60 +83,74 @@ data class ChunkManifest(
     }
 
     /** Bytes that would need uploading to turn [other] into this version. */
-    fun deltaBytesFrom(other: ChunkManifest): Long =
-        changedChunks(other).sumOf { chunks.getOrNull(it)?.sizeBytes?.toLong() ?: 0L }
+    fun deltaBytesFrom(other: ChunkManifest): Long = changedChunks(other).sumOf { chunks.getOrNull(it)?.sizeBytes?.toLong() ?: 0L }
 
     /** Fraction of chunks shared with [other], 0..1. */
     fun similarityTo(other: ChunkManifest): Double {
         if (chunks.isEmpty() && other.chunks.isEmpty()) return 1.0
         val max = maxOf(chunks.size, other.chunks.size)
         if (max == 0) return 1.0
-        val shared = (0 until max).count {
-            chunks.getOrNull(it)?.hash == other.chunks.getOrNull(it)?.hash &&
-                chunks.getOrNull(it) != null
-        }
+        val shared =
+            (0 until max).count {
+                chunks.getOrNull(it)?.hash == other.chunks.getOrNull(it)?.hash &&
+                    chunks.getOrNull(it) != null
+            }
         return shared.toDouble() / max
     }
 
-    fun toJson(): Map<String, Any?> = linkedMapOf(
-        "totalBytes" to totalBytes,
-        "chunkSize" to chunkSize,
-        "merkleRoot" to merkleRoot.hex,
-        "wholeHash" to wholeHash.hex,
-        "chunks" to chunks.map {
-            linkedMapOf<String, Any?>(
-                "index" to it.index, "offset" to it.offset,
-                "sizeBytes" to it.sizeBytes, "hash" to it.hash.hex
-            )
-        }
-    )
+    fun toJson(): Map<String, Any?> =
+        linkedMapOf(
+            "totalBytes" to totalBytes,
+            "chunkSize" to chunkSize,
+            "merkleRoot" to merkleRoot.hex,
+            "wholeHash" to wholeHash.hex,
+            "chunks" to
+                chunks.map {
+                    linkedMapOf<String, Any?>(
+                        "index" to it.index,
+                        "offset" to it.offset,
+                        "sizeBytes" to it.sizeBytes,
+                        "hash" to it.hash.hex,
+                    )
+                },
+        )
 
     companion object {
         fun fromJson(json: Map<String, Any?>): AssetResult<ChunkManifest> {
-            val totalBytes = json.jsonLong("totalBytes")
-                ?: return AssetResult.err(AssetErrorCode.PARSE_ERROR, "totalBytes missing")
-            val chunkSize = json.jsonLong("chunkSize")?.toInt()
-                ?: return AssetResult.err(AssetErrorCode.PARSE_ERROR, "chunkSize missing")
-            val root = json.jsonString("merkleRoot")?.takeIf { ContentHash.isValid(it) }
-                ?: return AssetResult.err(AssetErrorCode.PARSE_ERROR, "merkleRoot invalid")
-            val whole = json.jsonString("wholeHash")?.takeIf { ContentHash.isValid(it) }
-                ?: return AssetResult.err(AssetErrorCode.PARSE_ERROR, "wholeHash invalid")
+            val totalBytes =
+                json.jsonLong("totalBytes")
+                    ?: return AssetResult.err(AssetErrorCode.PARSE_ERROR, "totalBytes missing")
+            val chunkSize =
+                json.jsonLong("chunkSize")?.toInt()
+                    ?: return AssetResult.err(AssetErrorCode.PARSE_ERROR, "chunkSize missing")
+            val root =
+                json.jsonString("merkleRoot")?.takeIf { ContentHash.isValid(it) }
+                    ?: return AssetResult.err(AssetErrorCode.PARSE_ERROR, "merkleRoot invalid")
+            val whole =
+                json.jsonString("wholeHash")?.takeIf { ContentHash.isValid(it) }
+                    ?: return AssetResult.err(AssetErrorCode.PARSE_ERROR, "wholeHash invalid")
             val chunks = ArrayList<ChunkRef>()
             for (chunkJson in json.jsonObjectList("chunks")) {
-                val hash = chunkJson.jsonString("hash")?.takeIf { ContentHash.isValid(it) }
-                    ?: return AssetResult.err(AssetErrorCode.PARSE_ERROR, "chunk hash invalid")
+                val hash =
+                    chunkJson.jsonString("hash")?.takeIf { ContentHash.isValid(it) }
+                        ?: return AssetResult.err(AssetErrorCode.PARSE_ERROR, "chunk hash invalid")
                 chunks.add(
                     ChunkRef(
                         index = chunkJson.jsonLong("index")?.toInt() ?: chunks.size,
                         offset = chunkJson.jsonLong("offset") ?: 0L,
                         sizeBytes = chunkJson.jsonLong("sizeBytes")?.toInt() ?: 0,
-                        hash = ContentHash(hash)
-                    )
+                        hash = ContentHash(hash),
+                    ),
                 )
             }
             return AssetResult.ok(
-                ChunkManifest(totalBytes, chunkSize, chunks.sortedBy { it.index },
-                    ContentHash(root), ContentHash(whole))
+                ChunkManifest(
+                    totalBytes,
+                    chunkSize,
+                    chunks.sortedBy { it.index },
+                    ContentHash(root),
+                    ContentHash(whole),
+                ),
             )
         }
     }
@@ -148,14 +162,20 @@ object Chunking {
     const val MAX_CHUNK_SIZE: Int = 64 * 1024 * 1024
 
     /** Picks a chunk size so the manifest stays near [targetChunks] entries. */
-    fun chunkSizeFor(totalBytes: Long, targetChunks: Int = 1024): Int {
+    fun chunkSizeFor(
+        totalBytes: Long,
+        targetChunks: Int = 1024,
+    ): Int {
         if (totalBytes <= 0) return MIN_CHUNK_SIZE
         var size = MIN_CHUNK_SIZE
         while (size < MAX_CHUNK_SIZE && totalBytes / size > targetChunks) size *= 2
         return size
     }
 
-    fun manifest(bytes: ByteArray, chunkSize: Int = DEFAULT_CHUNK_SIZE): ChunkManifest {
+    fun manifest(
+        bytes: ByteArray,
+        chunkSize: Int = DEFAULT_CHUNK_SIZE,
+    ): ChunkManifest {
         require(chunkSize > 0) { "chunk size must be positive" }
         val chunks = ArrayList<ChunkRef>()
         var offset = 0
@@ -175,7 +195,7 @@ object Chunking {
             chunkSize = chunkSize,
             chunks = chunks,
             merkleRoot = merkleRoot(chunks.map { it.hash }),
-            wholeHash = Hashing.sha256(bytes)
+            wholeHash = Hashing.sha256(bytes),
         )
     }
 
@@ -201,7 +221,10 @@ object Chunking {
     }
 
     /** Inclusion proof: sibling hashes from leaf to root. */
-    fun merkleProof(leaves: List<ContentHash>, leafIndex: Int): List<ContentHash> {
+    fun merkleProof(
+        leaves: List<ContentHash>,
+        leafIndex: Int,
+    ): List<ContentHash> {
         require(leafIndex in leaves.indices) { "leaf index out of range" }
         val proof = ArrayList<ContentHash>()
         var level = leaves
@@ -231,7 +254,7 @@ object Chunking {
         leafIndex: Int,
         proof: List<ContentHash>,
         root: ContentHash,
-        leafCount: Int
+        leafCount: Int,
     ): Boolean {
         var current = leaf
         var index = leafIndex
@@ -242,11 +265,12 @@ object Chunking {
             if (hasSibling) {
                 if (proofIndex >= proof.size) return false
                 val sibling = proof[proofIndex++]
-                current = if (index % 2 == 0) {
-                    Hashing.sha256(current.toBytes() + sibling.toBytes())
-                } else {
-                    Hashing.sha256(sibling.toBytes() + current.toBytes())
-                }
+                current =
+                    if (index % 2 == 0) {
+                        Hashing.sha256(current.toBytes() + sibling.toBytes())
+                    } else {
+                        Hashing.sha256(sibling.toBytes() + current.toBytes())
+                    }
             }
             index /= 2
             levelSize = (levelSize + 1) / 2
@@ -262,7 +286,7 @@ object Chunking {
         bytes: ByteArray,
         minSize: Int = 16 * 1024,
         maxSize: Int = 256 * 1024,
-        maskBits: Int = 16
+        maskBits: Int = 16,
     ): List<Int> {
         require(minSize > 0 && maxSize >= minSize) { "invalid chunk bounds" }
         val gear = gearTable()
@@ -294,7 +318,7 @@ object Chunking {
 data class DuplicateGroup(
     val hash: ContentHash,
     val assetIds: List<AssetId>,
-    val sizeBytesEach: Long
+    val sizeBytesEach: Long,
 ) {
     val wastedBytes: Long get() = sizeBytesEach * (assetIds.size - 1)
     val totalBytes: Long get() = sizeBytesEach * assetIds.size
@@ -311,7 +335,11 @@ class DedupIndex {
     private val hashByAsset = HashMap<AssetId, ContentHash>()
 
     /** Registers an asset; returns true when the content is new. */
-    fun register(assetId: AssetId, hash: ContentHash, sizeBytes: Long): Boolean {
+    fun register(
+        assetId: AssetId,
+        hash: ContentHash,
+        sizeBytes: Long,
+    ): Boolean {
         val previous = hashByAsset[assetId]
         if (previous != null && previous != hash) unregister(assetId)
         val set = byHash.getOrPut(hash) { LinkedHashSet() }
@@ -355,8 +383,7 @@ class DedupIndex {
     fun storedBytes(): Long = sizeByHash.values.sum()
 
     /** Bytes referenced by catalog entries before deduplication. */
-    fun referencedBytes(): Long =
-        byHash.entries.sumOf { (hash, ids) -> (sizeByHash[hash] ?: 0L) * ids.size }
+    fun referencedBytes(): Long = byHash.entries.sumOf { (hash, ids) -> (sizeByHash[hash] ?: 0L) * ids.size }
 
     fun savedBytes(): Long = referencedBytes() - storedBytes()
 
@@ -384,21 +411,23 @@ class DedupIndex {
 }
 
 /** 64-bit perceptual hash of an image, for near-duplicate detection. */
-data class PerceptualHash(val bits: Long) {
-    fun hammingDistance(other: PerceptualHash): Int =
-        java.lang.Long.bitCount(bits xor other.bits)
+data class PerceptualHash(
+    val bits: Long,
+) {
+    fun hammingDistance(other: PerceptualHash): Int = java.lang.Long.bitCount(bits xor other.bits)
 
     /** Similarity in 0..1; 1 means identical hash. */
     fun similarity(other: PerceptualHash): Double = 1.0 - hammingDistance(other) / 64.0
 
-    fun isNearDuplicate(other: PerceptualHash, maxDistance: Int = 10): Boolean =
-        hammingDistance(other) <= maxDistance
+    fun isNearDuplicate(
+        other: PerceptualHash,
+        maxDistance: Int = 10,
+    ): Boolean = hammingDistance(other) <= maxDistance
 
     fun toHex(): String = bits.toULong().toString(16).padStart(16, '0')
 
     companion object {
-        fun fromHex(hex: String): PerceptualHash? =
-            hex.toULongOrNull(16)?.let { PerceptualHash(it.toLong()) }
+        fun fromHex(hex: String): PerceptualHash? = hex.toULongOrNull(16)?.let { PerceptualHash(it.toLong()) }
     }
 }
 
@@ -407,9 +436,12 @@ data class PerceptualHash(val bits: Long) {
  * values 0..255). Decoding images is an adapter concern; the math is here.
  */
 object PerceptualHashing {
-
     /** Average hash: 8x8 downscale, bit set when brighter than the mean. */
-    fun averageHash(gray: IntArray, width: Int, height: Int): PerceptualHash {
+    fun averageHash(
+        gray: IntArray,
+        width: Int,
+        height: Int,
+    ): PerceptualHash {
         val small = resize(gray, width, height, 8, 8)
         val mean = small.average()
         var bits = 0L
@@ -420,7 +452,11 @@ object PerceptualHashing {
     }
 
     /** Difference hash: horizontal gradients of a 9x8 downscale. */
-    fun differenceHash(gray: IntArray, width: Int, height: Int): PerceptualHash {
+    fun differenceHash(
+        gray: IntArray,
+        width: Int,
+        height: Int,
+    ): PerceptualHash {
         val small = resize(gray, width, height, 9, 8)
         var bits = 0L
         var bit = 0
@@ -439,7 +475,11 @@ object PerceptualHashing {
      * DCT perceptual hash: 32x32 downscale, 2D DCT-II, low-frequency 8x8
      * block compared against its median (DC term excluded from the median).
      */
-    fun dctHash(gray: IntArray, width: Int, height: Int): PerceptualHash {
+    fun dctHash(
+        gray: IntArray,
+        width: Int,
+        height: Int,
+    ): PerceptualHash {
         val small = resize(gray, width, height, 32, 32)
         val dct = dct2d(small, 32)
         val low = DoubleArray(64)
@@ -458,7 +498,13 @@ object PerceptualHashing {
     }
 
     /** Box-average resize of a grayscale raster. */
-    fun resize(gray: IntArray, width: Int, height: Int, targetW: Int, targetH: Int): DoubleArray {
+    fun resize(
+        gray: IntArray,
+        width: Int,
+        height: Int,
+        targetW: Int,
+        targetH: Int,
+    ): DoubleArray {
         require(width > 0 && height > 0 && gray.size >= width * height) { "invalid raster" }
         require(targetW > 0 && targetH > 0) { "invalid target" }
         val out = DoubleArray(targetW * targetH)
@@ -482,7 +528,10 @@ object PerceptualHashing {
         return out
     }
 
-    private fun dct2d(input: DoubleArray, size: Int): DoubleArray {
+    private fun dct2d(
+        input: DoubleArray,
+        size: Int,
+    ): DoubleArray {
         // Separable DCT-II: rows then columns.
         val tmp = DoubleArray(size * size)
         val out = DoubleArray(size * size)
@@ -526,21 +575,21 @@ object PerceptualHashing {
 /** Cluster of near-duplicate assets found by perceptual similarity. */
 data class NearDuplicateCluster(
     val assetIds: List<AssetId>,
-    val maxPairDistance: Int
+    val maxPairDistance: Int,
 )
 
 object NearDuplicates {
-
     /**
      * Clusters assets whose perceptual hashes are within [maxDistance]
      * (union-find over all pairs; intended for catalog-scale batches).
      */
     fun cluster(
         hashes: Map<AssetId, PerceptualHash>,
-        maxDistance: Int = 10
+        maxDistance: Int = 10,
     ): List<NearDuplicateCluster> {
         val ids = hashes.keys.toList()
         val parent = HashMap<AssetId, AssetId>()
+
         fun find(id: AssetId): AssetId {
             var root = id
             while (parent[root] != null && parent[root] != root) root = parent[root]!!
@@ -552,7 +601,11 @@ object NearDuplicates {
             }
             return root
         }
-        fun union(a: AssetId, b: AssetId) {
+
+        fun union(
+            a: AssetId,
+            b: AssetId,
+        ) {
             val ra = find(a)
             val rb = find(b)
             if (ra != rb) parent[rb] = ra
@@ -565,16 +618,17 @@ object NearDuplicates {
             }
         }
         val groups = ids.groupBy { find(it) }.values.filter { it.size > 1 }
-        return groups.map { group ->
-            var maxDistanceSeen = 0
-            for (i in group.indices) {
-                for (j in i + 1 until group.size) {
-                    val d = hashes[group[i]]!!.hammingDistance(hashes[group[j]]!!)
-                    if (d > maxDistanceSeen) maxDistanceSeen = d
+        return groups
+            .map { group ->
+                var maxDistanceSeen = 0
+                for (i in group.indices) {
+                    for (j in i + 1 until group.size) {
+                        val d = hashes[group[i]]!!.hammingDistance(hashes[group[j]]!!)
+                        if (d > maxDistanceSeen) maxDistanceSeen = d
+                    }
                 }
-            }
-            NearDuplicateCluster(group.sortedBy { it.value }, maxDistanceSeen)
-        }.sortedByDescending { it.assetIds.size }
+                NearDuplicateCluster(group.sortedBy { it.value }, maxDistanceSeen)
+            }.sortedByDescending { it.assetIds.size }
     }
 
     /** Nearest neighbours of one hash inside a set, closest first. */
@@ -582,7 +636,7 @@ object NearDuplicates {
         target: PerceptualHash,
         candidates: Map<AssetId, PerceptualHash>,
         limit: Int = 10,
-        maxDistance: Int = 64
+        maxDistance: Int = 64,
     ): List<Pair<AssetId, Int>> =
         candidates.entries
             .map { it.key to target.hammingDistance(it.value) }
@@ -593,7 +647,10 @@ object NearDuplicates {
 
 /** BK-tree over perceptual hashes for sub-linear near-duplicate lookup. */
 class PerceptualIndex {
-    private class Node(val id: AssetId, val hash: PerceptualHash) {
+    private class Node(
+        val id: AssetId,
+        val hash: PerceptualHash,
+    ) {
         val children = HashMap<Int, Node>()
     }
 
@@ -601,7 +658,10 @@ class PerceptualIndex {
     var size: Int = 0
         private set
 
-    fun add(id: AssetId, hash: PerceptualHash) {
+    fun add(
+        id: AssetId,
+        hash: PerceptualHash,
+    ) {
         val current = root
         if (current == null) {
             root = Node(id, hash)
@@ -623,7 +683,10 @@ class PerceptualIndex {
     }
 
     /** All entries within [maxDistance] of [target], closest first. */
-    fun search(target: PerceptualHash, maxDistance: Int): List<Pair<AssetId, Int>> {
+    fun search(
+        target: PerceptualHash,
+        maxDistance: Int,
+    ): List<Pair<AssetId, Int>> {
         val results = ArrayList<Pair<AssetId, Int>>()
         val stack = ArrayDeque<Node>()
         root?.let { stack.add(it) }
@@ -643,7 +706,6 @@ class PerceptualIndex {
 
 /** Byte histogram helpers used by import sniffing and entropy checks. */
 object ByteAnalysis {
-
     fun histogram(bytes: ByteArray): LongArray {
         val hist = LongArray(256)
         for (b in bytes) hist[b.toInt() and 0xFF]++
@@ -659,7 +721,10 @@ object ByteAnalysis {
     }
 
     /** True when the bytes look like UTF-8 text without control characters. */
-    fun looksLikeText(bytes: ByteArray, sampleSize: Int = 4096): Boolean {
+    fun looksLikeText(
+        bytes: ByteArray,
+        sampleSize: Int = 4096,
+    ): Boolean {
         val sample = if (bytes.size > sampleSize) bytes.copyOf(sampleSize) else bytes
         var control = 0
         for (b in sample) {

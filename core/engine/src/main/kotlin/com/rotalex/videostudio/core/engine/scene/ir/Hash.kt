@@ -23,24 +23,32 @@ object CanonicalHash {
     const val HASH_SCHEMA_VERSION = 1
 
     fun sha256Hex(text: String): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-            .digest(text.toByteArray(Charsets.UTF_8))
+        val digest =
+            MessageDigest
+                .getInstance("SHA-256")
+                .digest(text.toByteArray(Charsets.UTF_8))
         return digest.joinToString("") { "%02x".format(it) }
     }
 
     /** Serialización canónica de un nodo dado el hash de cada fuente. */
-    fun canonicalNode(node: IrNode, sourceHashes: Map<PortName, String>): String =
+    fun canonicalNode(
+        node: IrNode,
+        sourceHashes: Map<PortName, String>,
+    ): String =
         buildString {
             append("node/v").append(HASH_SCHEMA_VERSION).append('(')
             append("kind=").append(node.kind)
             append(";params={")
-            node.params.entries.sortedBy { it.key }
+            node.params.entries
+                .sortedBy { it.key }
                 .joinTo(this, ",") { "${it.key}=${it.value.canonical()}" }
             append("};props={")
-            node.properties.entries.sortedBy { it.key }
+            node.properties.entries
+                .sortedBy { it.key }
                 .joinTo(this, ",") { "${it.key}=${it.value.canonical()}" }
             append("};inputs={")
-            node.inputs.entries.sortedBy { it.key }
+            node.inputs.entries
+                .sortedBy { it.key }
                 .joinTo(this, ",") { (port, conn) ->
                     "${port.value}=${sourceHashes[port] ?: "missing:${conn.source.value}"}" +
                         ".${conn.sourcePort.value}"
@@ -57,15 +65,19 @@ object CanonicalHash {
         val hashes = HashMap<NodeId, String>()
         for (id in graph.topoOrder()) {
             val node = graph.nodes.getValue(id)
-            val sourceHashes = node.inputs.mapValues { (_, conn) ->
-                hashes[conn.source] ?: "missing:${conn.source.value}"
-            }
+            val sourceHashes =
+                node.inputs.mapValues { (_, conn) ->
+                    hashes[conn.source] ?: "missing:${conn.source.value}"
+                }
             hashes[id] = sha256Hex(canonicalNode(node, sourceHashes))
         }
         return hashes
     }
 
-    fun nodeHash(graph: Graph, id: NodeId): String =
+    fun nodeHash(
+        graph: Graph,
+        id: NodeId,
+    ): String =
         nodeHashes(graph)[id]
             ?: throw NoSuchElementException("nodo inexistente: $id")
 
@@ -90,12 +102,20 @@ object CanonicalHash {
      * compartir caché entre frames). [timeDependent] lo decide el caller
      * combinando kind.timeDependent y propiedades animadas transitivas.
      */
-    fun frameKey(nodeHash: String, frame: Frame, timeDependent: Boolean): String =
-        if (timeDependent) "$nodeHash@${frame.index}" else "$nodeHash@static"
+    fun frameKey(
+        nodeHash: String,
+        frame: Frame,
+        timeDependent: Boolean,
+    ): String = if (timeDependent) "$nodeHash@${frame.index}" else "$nodeHash@static"
 
     /** ¿El subgrafo de [id] depende del frame? (propiedades animadas o kind temporal). */
-    fun isTimeDependent(graph: Graph, registry: NodeKindRegistry, id: NodeId): Boolean {
+    fun isTimeDependent(
+        graph: Graph,
+        registry: NodeKindRegistry,
+        id: NodeId,
+    ): Boolean {
         val memo = HashMap<NodeId, Boolean>()
+
         fun visit(nid: NodeId): Boolean {
             memo[nid]?.let { return it }
             val node = graph.nodes[nid] ?: return false
@@ -109,7 +129,10 @@ object CanonicalHash {
     }
 
     /** Dependencia temporal de todos los nodos, en una pasada topológica. */
-    fun timeDependence(graph: Graph, registry: NodeKindRegistry): Map<NodeId, Boolean> {
+    fun timeDependence(
+        graph: Graph,
+        registry: NodeKindRegistry,
+    ): Map<NodeId, Boolean> {
         val result = HashMap<NodeId, Boolean>()
         for (id in graph.topoOrder()) {
             val node = graph.nodes.getValue(id)

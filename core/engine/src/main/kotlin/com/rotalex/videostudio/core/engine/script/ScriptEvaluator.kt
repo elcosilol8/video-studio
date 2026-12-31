@@ -10,8 +10,6 @@ import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.ln
-import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.round
 import kotlin.math.sign
@@ -53,8 +51,9 @@ public class ScriptInterpreter : ScriptEngine {
         context: ScriptFrameContext,
         limits: ScriptLimits,
     ): ScriptRunResult {
-        val builtin = script as? BuiltinCompiledScript
-            ?: throw ScriptException("runtime", null, "script was compiled by another engine")
+        val builtin =
+            script as? BuiltinCompiledScript
+                ?: throw ScriptException("runtime", null, "script was compiled by another engine")
         return Evaluator(builtin.program, context, limits).run()
     }
 
@@ -73,15 +72,26 @@ internal class BuiltinCompiledScript(
     override val hasDrawFunction: Boolean,
 ) : CompiledScript
 
-private class ReturnSignal(val value: ScriptValue) : RuntimeException()
+private class ReturnSignal(
+    val value: ScriptValue,
+) : RuntimeException()
+
 private object BreakSignal : RuntimeException()
+
 private object ContinueSignal : RuntimeException()
 
-private class Environment(private val parent: Environment?) {
+private class Environment(
+    private val parent: Environment?,
+) {
     private val values = HashMap<String, ScriptValue>()
     private val consts = HashSet<String>()
 
-    fun define(name: String, value: ScriptValue, isConst: Boolean, pos: SourcePos) {
+    fun define(
+        name: String,
+        value: ScriptValue,
+        isConst: Boolean,
+        pos: SourcePos,
+    ) {
         if (name in values) {
             throw ScriptException("runtime", pos, "'$name' is already declared in this scope")
         }
@@ -89,7 +99,10 @@ private class Environment(private val parent: Environment?) {
         if (isConst) consts.add(name)
     }
 
-    fun lookup(name: String, pos: SourcePos): ScriptValue {
+    fun lookup(
+        name: String,
+        pos: SourcePos,
+    ): ScriptValue {
         var env: Environment? = this
         while (env != null) {
             env.values[name]?.let { return it }
@@ -98,7 +111,11 @@ private class Environment(private val parent: Environment?) {
         throw ScriptException("runtime", pos, "undefined variable '$name'")
     }
 
-    fun assign(name: String, value: ScriptValue, pos: SourcePos) {
+    fun assign(
+        name: String,
+        value: ScriptValue,
+        pos: SourcePos,
+    ) {
         var env: Environment? = this
         while (env != null) {
             if (name in env.values) {
@@ -149,11 +166,12 @@ private class Evaluator(
         var returnValue: ScriptValue = ScriptValue.Null
         try {
             execBlock(program.statements, globals, newScope = false)
-            val draw = try {
-                globals.lookup("draw", SourcePos(1, 1))
-            } catch (e: ScriptException) {
-                null
-            }
+            val draw =
+                try {
+                    globals.lookup("draw", SourcePos(1, 1))
+                } catch (e: ScriptException) {
+                    null
+                }
             if (draw is ScriptValue.Callable) {
                 returnValue = callValue(draw, emptyList(), SourcePos(1, 1))
             }
@@ -170,20 +188,28 @@ private class Evaluator(
         }
     }
 
-    private fun alloc(pos: SourcePos, count: Long = 1) {
+    private fun alloc(
+        pos: SourcePos,
+        count: Long = 1,
+    ) {
         allocated += count
         if (allocated > limits.maxAllocatedValues) {
             throw ScriptException(
-                "limit", pos,
+                "limit",
+                pos,
                 "allocation limit ${limits.maxAllocatedValues} values exceeded",
             )
         }
     }
 
-    private fun emit(command: DrawCommand, pos: SourcePos) {
+    private fun emit(
+        command: DrawCommand,
+        pos: SourcePos,
+    ) {
         if (commands.size >= limits.maxDrawCommands) {
             throw ScriptException(
-                "limit", pos,
+                "limit",
+                pos,
                 "draw command limit ${limits.maxDrawCommands} exceeded",
             )
         }
@@ -192,7 +218,11 @@ private class Evaluator(
 
     // -- statements -------------------------------------------------------
 
-    private fun execBlock(statements: List<Stmt>, env: Environment, newScope: Boolean) {
+    private fun execBlock(
+        statements: List<Stmt>,
+        env: Environment,
+        newScope: Boolean,
+    ) {
         val scope = if (newScope) env.child() else env
         // Hoist function declarations within the block.
         for (stmt in statements) {
@@ -211,7 +241,10 @@ private class Evaluator(
         }
     }
 
-    private fun exec(stmt: Stmt, env: Environment) {
+    private fun exec(
+        stmt: Stmt,
+        env: Environment,
+    ) {
         step(stmt.pos)
         when (stmt) {
             is Stmt.Block -> execBlock(stmt.statements, env, newScope = true)
@@ -250,7 +283,10 @@ private class Evaluator(
         }
     }
 
-    private fun execFor(stmt: Stmt.For, env: Environment) {
+    private fun execFor(
+        stmt: Stmt.For,
+        env: Environment,
+    ) {
         val scope = env.child()
         stmt.init?.let { exec(it, scope) }
         while (true) {
@@ -269,7 +305,10 @@ private class Evaluator(
 
     // -- expressions ------------------------------------------------------
 
-    private fun eval(expr: Expr, env: Environment): ScriptValue {
+    private fun eval(
+        expr: Expr,
+        env: Environment,
+    ): ScriptValue {
         step(expr.pos)
         return when (expr) {
             is Expr.NumLit -> ScriptValue.Num(expr.value)
@@ -296,8 +335,11 @@ private class Evaluator(
             is Expr.Binary -> evalBinary(expr, env)
             is Expr.Unary -> evalUnary(expr, env)
             is Expr.Conditional ->
-                if (eval(expr.condition, env).truthy()) eval(expr.thenExpr, env)
-                else eval(expr.elseExpr, env)
+                if (eval(expr.condition, env).truthy()) {
+                    eval(expr.thenExpr, env)
+                } else {
+                    eval(expr.elseExpr, env)
+                }
             is Expr.Assign -> {
                 val value = eval(expr.value, env)
                 assignTarget(expr.target, value, env)
@@ -306,13 +348,14 @@ private class Evaluator(
             is Expr.CompoundAssign -> {
                 val current = eval(expr.target, env)
                 val operand = eval(expr.value, env)
-                val op = when (expr.op) {
-                    CompoundOp.ADD -> BinaryOp.ADD
-                    CompoundOp.SUB -> BinaryOp.SUB
-                    CompoundOp.MUL -> BinaryOp.MUL
-                    CompoundOp.DIV -> BinaryOp.DIV
-                    CompoundOp.MOD -> BinaryOp.MOD
-                }
+                val op =
+                    when (expr.op) {
+                        CompoundOp.ADD -> BinaryOp.ADD
+                        CompoundOp.SUB -> BinaryOp.SUB
+                        CompoundOp.MUL -> BinaryOp.MUL
+                        CompoundOp.DIV -> BinaryOp.DIV
+                        CompoundOp.MOD -> BinaryOp.MOD
+                    }
                 val result = applyBinary(op, current, operand, expr.pos)
                 assignTarget(expr.target, result, env)
                 result
@@ -334,7 +377,10 @@ private class Evaluator(
         }
     }
 
-    private fun evalBinary(expr: Expr.Binary, env: Environment): ScriptValue {
+    private fun evalBinary(
+        expr: Expr.Binary,
+        env: Environment,
+    ): ScriptValue {
         when (expr.op) {
             BinaryOp.AND -> {
                 val left = eval(expr.left, env)
@@ -356,35 +402,36 @@ private class Evaluator(
         left: ScriptValue,
         right: ScriptValue,
         pos: SourcePos,
-    ): ScriptValue = when (op) {
-        BinaryOp.ADD -> {
-            if (left is ScriptValue.Str || right is ScriptValue.Str) {
-                val text = left.display() + right.display()
-                if (text.length > limits.maxStringChars) {
-                    throw ScriptException("limit", pos, "string exceeds ${limits.maxStringChars} chars")
+    ): ScriptValue =
+        when (op) {
+            BinaryOp.ADD -> {
+                if (left is ScriptValue.Str || right is ScriptValue.Str) {
+                    val text = left.display() + right.display()
+                    if (text.length > limits.maxStringChars) {
+                        throw ScriptException("limit", pos, "string exceeds ${limits.maxStringChars} chars")
+                    }
+                    alloc(pos)
+                    ScriptValue.Str(text)
+                } else {
+                    ScriptValue.Num(
+                        requireNumber(left, pos, "left operand of +") +
+                            requireNumber(right, pos, "right operand of +"),
+                    )
                 }
-                alloc(pos)
-                ScriptValue.Str(text)
-            } else {
-                ScriptValue.Num(
-                    requireNumber(left, pos, "left operand of +") +
-                        requireNumber(right, pos, "right operand of +"),
-                )
             }
+            BinaryOp.SUB -> numeric(left, right, pos, "-") { a, b -> a - b }
+            BinaryOp.MUL -> numeric(left, right, pos, "*") { a, b -> a * b }
+            BinaryOp.DIV -> numeric(left, right, pos, "/") { a, b -> a / b }
+            BinaryOp.MOD -> numeric(left, right, pos, "%") { a, b -> a % b }
+            BinaryOp.EQ -> ScriptValue.Bool(strictEquals(left, right))
+            BinaryOp.NEQ -> ScriptValue.Bool(!strictEquals(left, right))
+            BinaryOp.LT -> ScriptValue.Bool(compare(left, right, pos) < 0)
+            BinaryOp.LTE -> ScriptValue.Bool(compare(left, right, pos) <= 0)
+            BinaryOp.GT -> ScriptValue.Bool(compare(left, right, pos) > 0)
+            BinaryOp.GTE -> ScriptValue.Bool(compare(left, right, pos) >= 0)
+            BinaryOp.AND, BinaryOp.OR ->
+                throw ScriptException("runtime", pos, "internal: logical op reached applyBinary")
         }
-        BinaryOp.SUB -> numeric(left, right, pos, "-") { a, b -> a - b }
-        BinaryOp.MUL -> numeric(left, right, pos, "*") { a, b -> a * b }
-        BinaryOp.DIV -> numeric(left, right, pos, "/") { a, b -> a / b }
-        BinaryOp.MOD -> numeric(left, right, pos, "%") { a, b -> a % b }
-        BinaryOp.EQ -> ScriptValue.Bool(strictEquals(left, right))
-        BinaryOp.NEQ -> ScriptValue.Bool(!strictEquals(left, right))
-        BinaryOp.LT -> ScriptValue.Bool(compare(left, right, pos) < 0)
-        BinaryOp.LTE -> ScriptValue.Bool(compare(left, right, pos) <= 0)
-        BinaryOp.GT -> ScriptValue.Bool(compare(left, right, pos) > 0)
-        BinaryOp.GTE -> ScriptValue.Bool(compare(left, right, pos) >= 0)
-        BinaryOp.AND, BinaryOp.OR ->
-            throw ScriptException("runtime", pos, "internal: logical op reached applyBinary")
-    }
 
     private inline fun numeric(
         left: ScriptValue,
@@ -392,22 +439,31 @@ private class Evaluator(
         pos: SourcePos,
         symbol: String,
         op: (Double, Double) -> Double,
-    ): ScriptValue = ScriptValue.Num(
-        op(
-            requireNumber(left, pos, "left operand of $symbol"),
-            requireNumber(right, pos, "right operand of $symbol"),
-        ),
-    )
+    ): ScriptValue =
+        ScriptValue.Num(
+            op(
+                requireNumber(left, pos, "left operand of $symbol"),
+                requireNumber(right, pos, "right operand of $symbol"),
+            ),
+        )
 
-    private fun strictEquals(left: ScriptValue, right: ScriptValue): Boolean = when {
-        left is ScriptValue.Null && right is ScriptValue.Null -> true
-        left is ScriptValue.Bool && right is ScriptValue.Bool -> left.value == right.value
-        left is ScriptValue.Num && right is ScriptValue.Num -> left.value == right.value
-        left is ScriptValue.Str && right is ScriptValue.Str -> left.value == right.value
-        else -> left === right
-    }
+    private fun strictEquals(
+        left: ScriptValue,
+        right: ScriptValue,
+    ): Boolean =
+        when {
+            left is ScriptValue.Null && right is ScriptValue.Null -> true
+            left is ScriptValue.Bool && right is ScriptValue.Bool -> left.value == right.value
+            left is ScriptValue.Num && right is ScriptValue.Num -> left.value == right.value
+            left is ScriptValue.Str && right is ScriptValue.Str -> left.value == right.value
+            else -> left === right
+        }
 
-    private fun compare(left: ScriptValue, right: ScriptValue, pos: SourcePos): Int {
+    private fun compare(
+        left: ScriptValue,
+        right: ScriptValue,
+        pos: SourcePos,
+    ): Int {
         if (left is ScriptValue.Str && right is ScriptValue.Str) {
             return left.value.compareTo(right.value)
         }
@@ -416,17 +472,29 @@ private class Evaluator(
         return a.compareTo(b)
     }
 
-    private fun evalUnary(expr: Expr.Unary, env: Environment): ScriptValue = when (expr.op) {
-        UnaryOp.NEGATE -> ScriptValue.Num(-requireNumber(eval(expr.operand, env), expr.pos, "operand of -"))
-        UnaryOp.PLUS -> ScriptValue.Num(requireNumber(eval(expr.operand, env), expr.pos, "operand of +"))
-        UnaryOp.NOT -> ScriptValue.Bool(!eval(expr.operand, env).truthy())
-    }
+    private fun evalUnary(
+        expr: Expr.Unary,
+        env: Environment,
+    ): ScriptValue =
+        when (expr.op) {
+            UnaryOp.NEGATE -> ScriptValue.Num(-requireNumber(eval(expr.operand, env), expr.pos, "operand of -"))
+            UnaryOp.PLUS -> ScriptValue.Num(requireNumber(eval(expr.operand, env), expr.pos, "operand of +"))
+            UnaryOp.NOT -> ScriptValue.Bool(!eval(expr.operand, env).truthy())
+        }
 
-    private fun requireNumber(value: ScriptValue, pos: SourcePos, what: String): Double =
+    private fun requireNumber(
+        value: ScriptValue,
+        pos: SourcePos,
+        what: String,
+    ): Double =
         value.asNumberOrNull()
             ?: throw ScriptException("runtime", pos, "$what must be a number, got ${value.typeName}")
 
-    private fun assignTarget(target: Expr, value: ScriptValue, env: Environment) {
+    private fun assignTarget(
+        target: Expr,
+        value: ScriptValue,
+        env: Environment,
+    ) {
         when (target) {
             is Expr.Ident -> env.assign(target.name, value, target.pos)
             is Expr.Member -> {
@@ -442,24 +510,36 @@ private class Evaluator(
         }
     }
 
-    private fun memberGet(target: ScriptValue, name: String, pos: SourcePos): ScriptValue =
+    private fun memberGet(
+        target: ScriptValue,
+        name: String,
+        pos: SourcePos,
+    ): ScriptValue =
         when (target) {
             is ScriptValue.Obj -> target.fields[name] ?: ScriptValue.Null
-            is ScriptValue.Arr -> when (name) {
-                "length" -> ScriptValue.Num(target.items.size.toDouble())
-                else -> throw ScriptException("runtime", pos, "array has no member '$name'")
-            }
-            is ScriptValue.Str -> when (name) {
-                "length" -> ScriptValue.Num(target.value.length.toDouble())
-                else -> throw ScriptException("runtime", pos, "string has no member '$name'")
-            }
+            is ScriptValue.Arr ->
+                when (name) {
+                    "length" -> ScriptValue.Num(target.items.size.toDouble())
+                    else -> throw ScriptException("runtime", pos, "array has no member '$name'")
+                }
+            is ScriptValue.Str ->
+                when (name) {
+                    "length" -> ScriptValue.Num(target.value.length.toDouble())
+                    else -> throw ScriptException("runtime", pos, "string has no member '$name'")
+                }
             else -> throw ScriptException(
-                "runtime", pos,
+                "runtime",
+                pos,
                 "cannot read member '$name' of ${target.typeName}",
             )
         }
 
-    private fun memberSet(target: ScriptValue, name: String, value: ScriptValue, pos: SourcePos) {
+    private fun memberSet(
+        target: ScriptValue,
+        name: String,
+        value: ScriptValue,
+        pos: SourcePos,
+    ) {
         when (target) {
             is ScriptValue.Obj -> {
                 if (name !in target.fields && target.fields.size >= limits.maxObjectKeys) {
@@ -469,19 +549,25 @@ private class Evaluator(
                 target.fields[name] = value
             }
             else -> throw ScriptException(
-                "runtime", pos,
+                "runtime",
+                pos,
                 "cannot set member '$name' on ${target.typeName}",
             )
         }
     }
 
-    private fun indexGet(target: ScriptValue, index: ScriptValue, pos: SourcePos): ScriptValue =
+    private fun indexGet(
+        target: ScriptValue,
+        index: ScriptValue,
+        pos: SourcePos,
+    ): ScriptValue =
         when (target) {
             is ScriptValue.Arr -> {
                 val i = requireIndex(index, pos)
                 if (i < 0 || i >= target.items.size) {
                     throw ScriptException(
-                        "runtime", pos,
+                        "runtime",
+                        pos,
                         "array index $i out of bounds (length ${target.items.size})",
                     )
                 }
@@ -495,17 +581,24 @@ private class Evaluator(
                 ScriptValue.Str(target.value[i].toString())
             }
             is ScriptValue.Obj -> {
-                val key = (index as? ScriptValue.Str)?.value
-                    ?: throw ScriptException("runtime", pos, "object index must be a string")
+                val key =
+                    (index as? ScriptValue.Str)?.value
+                        ?: throw ScriptException("runtime", pos, "object index must be a string")
                 target.fields[key] ?: ScriptValue.Null
             }
             else -> throw ScriptException(
-                "runtime", pos,
+                "runtime",
+                pos,
                 "cannot index ${target.typeName}",
             )
         }
 
-    private fun indexSet(target: ScriptValue, index: ScriptValue, value: ScriptValue, pos: SourcePos) {
+    private fun indexSet(
+        target: ScriptValue,
+        index: ScriptValue,
+        value: ScriptValue,
+        pos: SourcePos,
+    ) {
         when (target) {
             is ScriptValue.Arr -> {
                 val i = requireIndex(index, pos)
@@ -520,21 +613,26 @@ private class Evaluator(
                         target.items.add(value)
                     }
                     else -> throw ScriptException(
-                        "runtime", pos,
+                        "runtime",
+                        pos,
                         "array index $i beyond append position ${target.items.size}",
                     )
                 }
             }
             is ScriptValue.Obj -> {
-                val key = (index as? ScriptValue.Str)?.value
-                    ?: throw ScriptException("runtime", pos, "object index must be a string")
+                val key =
+                    (index as? ScriptValue.Str)?.value
+                        ?: throw ScriptException("runtime", pos, "object index must be a string")
                 memberSet(target, key, value, pos)
             }
             else -> throw ScriptException("runtime", pos, "cannot index-assign ${target.typeName}")
         }
     }
 
-    private fun requireIndex(index: ScriptValue, pos: SourcePos): Int {
+    private fun requireIndex(
+        index: ScriptValue,
+        pos: SourcePos,
+    ): Int {
         val number = requireNumber(index, pos, "index")
         if (number != floor(number) || abs(number) > Int.MAX_VALUE) {
             throw ScriptException("runtime", pos, "index must be an integer, got ${formatScriptNumber(number)}")
@@ -542,12 +640,18 @@ private class Evaluator(
         return number.toInt()
     }
 
-    private fun callValue(callee: ScriptValue, args: List<ScriptValue>, pos: SourcePos): ScriptValue {
-        val callable = callee as? ScriptValue.Callable
-            ?: throw ScriptException("runtime", pos, "value of type ${callee.typeName} is not callable")
+    private fun callValue(
+        callee: ScriptValue,
+        args: List<ScriptValue>,
+        pos: SourcePos,
+    ): ScriptValue {
+        val callable =
+            callee as? ScriptValue.Callable
+                ?: throw ScriptException("runtime", pos, "value of type ${callee.typeName} is not callable")
         if (args.size !in callable.arity) {
             throw ScriptException(
-                "runtime", pos,
+                "runtime",
+                pos,
                 "${callable.displayName} expects ${callable.arity} arguments, got ${args.size}",
             )
         }
@@ -556,7 +660,8 @@ private class Evaluator(
             is UserFunction -> {
                 if (callDepth >= limits.maxCallDepth) {
                     throw ScriptException(
-                        "limit", pos,
+                        "limit",
+                        pos,
                         "call depth limit ${limits.maxCallDepth} exceeded at ${callable.displayName}",
                     )
                 }
@@ -582,7 +687,12 @@ private class Evaluator(
 
     // -- host globals -----------------------------------------------------
 
-    private fun numArg(args: List<ScriptValue>, index: Int, pos: SourcePos, fn: String): Double {
+    private fun numArg(
+        args: List<ScriptValue>,
+        index: Int,
+        pos: SourcePos,
+        fn: String,
+    ): Double {
         val value = requireNumber(args[index], pos, "argument ${index + 1} of $fn")
         if (!value.isFinite()) {
             throw ScriptException("runtime", pos, "argument ${index + 1} of $fn must be finite")
@@ -590,14 +700,21 @@ private class Evaluator(
         return value
     }
 
-    private fun colorArg(args: List<ScriptValue>, index: Int, pos: SourcePos, fn: String): Long {
+    private fun colorArg(
+        args: List<ScriptValue>,
+        index: Int,
+        pos: SourcePos,
+        fn: String,
+    ): Long {
         val value = args[index]
         return when (value) {
             is ScriptValue.Num -> value.value.toLong() and 0xFFFFFFFFL
-            is ScriptValue.Str -> ScriptColor.parseHex(value.value)
-                ?: throw ScriptException("runtime", pos, "argument ${index + 1} of $fn is not a color: '${value.value}'")
+            is ScriptValue.Str ->
+                ScriptColor.parseHex(value.value)
+                    ?: throw ScriptException("runtime", pos, "argument ${index + 1} of $fn is not a color: '${value.value}'")
             else -> throw ScriptException(
-                "runtime", pos,
+                "runtime",
+                pos,
                 "argument ${index + 1} of $fn must be a color, got ${value.typeName}",
             )
         }
@@ -605,11 +722,25 @@ private class Evaluator(
 
     private fun installGlobals(env: Environment) {
         val origin = SourcePos(1, 1)
-        fun define(name: String, value: ScriptValue) = env.define(name, value, isConst = true, origin)
-        fun builtin(name: String, arity: IntRange, impl: (List<ScriptValue>, SourcePos) -> ScriptValue) {
+
+        fun define(
+            name: String,
+            value: ScriptValue,
+        ) = env.define(name, value, isConst = true, origin)
+
+        fun builtin(
+            name: String,
+            arity: IntRange,
+            impl: (List<ScriptValue>, SourcePos) -> ScriptValue,
+        ) {
             define(name, BuiltinFunction(name, arity, impl))
         }
-        fun draw(name: String, arity: IntRange, impl: (List<ScriptValue>, SourcePos) -> DrawCommand) {
+
+        fun draw(
+            name: String,
+            arity: IntRange,
+            impl: (List<ScriptValue>, SourcePos) -> DrawCommand,
+        ) {
             builtin(name, arity) { args, pos ->
                 emit(impl(args, pos), pos)
                 ScriptValue.Null
@@ -632,45 +763,59 @@ private class Evaluator(
         draw("clear", 1..1) { a, p -> DrawCommand.Clear(colorArg(a, 0, p, "clear")) }
         draw("rect", 5..6) { a, p ->
             DrawCommand.Rect(
-                numArg(a, 0, p, "rect"), numArg(a, 1, p, "rect"),
-                numArg(a, 2, p, "rect"), numArg(a, 3, p, "rect"),
+                numArg(a, 0, p, "rect"),
+                numArg(a, 1, p, "rect"),
+                numArg(a, 2, p, "rect"),
+                numArg(a, 3, p, "rect"),
                 colorArg(a, 4, p, "rect"),
                 if (a.size > 5) numArg(a, 5, p, "rect") else 0.0,
             )
         }
         draw("strokeRect", 6..7) { a, p ->
             DrawCommand.StrokeRect(
-                numArg(a, 0, p, "strokeRect"), numArg(a, 1, p, "strokeRect"),
-                numArg(a, 2, p, "strokeRect"), numArg(a, 3, p, "strokeRect"),
-                colorArg(a, 4, p, "strokeRect"), numArg(a, 5, p, "strokeRect"),
+                numArg(a, 0, p, "strokeRect"),
+                numArg(a, 1, p, "strokeRect"),
+                numArg(a, 2, p, "strokeRect"),
+                numArg(a, 3, p, "strokeRect"),
+                colorArg(a, 4, p, "strokeRect"),
+                numArg(a, 5, p, "strokeRect"),
                 if (a.size > 6) numArg(a, 6, p, "strokeRect") else 0.0,
             )
         }
         draw("circle", 4..4) { a, p ->
             DrawCommand.Circle(
-                numArg(a, 0, p, "circle"), numArg(a, 1, p, "circle"),
-                numArg(a, 2, p, "circle"), colorArg(a, 3, p, "circle"),
+                numArg(a, 0, p, "circle"),
+                numArg(a, 1, p, "circle"),
+                numArg(a, 2, p, "circle"),
+                colorArg(a, 3, p, "circle"),
             )
         }
         draw("strokeCircle", 5..5) { a, p ->
             DrawCommand.StrokeCircle(
-                numArg(a, 0, p, "strokeCircle"), numArg(a, 1, p, "strokeCircle"),
-                numArg(a, 2, p, "strokeCircle"), colorArg(a, 3, p, "strokeCircle"),
+                numArg(a, 0, p, "strokeCircle"),
+                numArg(a, 1, p, "strokeCircle"),
+                numArg(a, 2, p, "strokeCircle"),
+                colorArg(a, 3, p, "strokeCircle"),
                 numArg(a, 4, p, "strokeCircle"),
             )
         }
         draw("ellipse", 5..5) { a, p ->
             DrawCommand.Ellipse(
-                numArg(a, 0, p, "ellipse"), numArg(a, 1, p, "ellipse"),
-                numArg(a, 2, p, "ellipse"), numArg(a, 3, p, "ellipse"),
+                numArg(a, 0, p, "ellipse"),
+                numArg(a, 1, p, "ellipse"),
+                numArg(a, 2, p, "ellipse"),
+                numArg(a, 3, p, "ellipse"),
                 colorArg(a, 4, p, "ellipse"),
             )
         }
         draw("line", 6..6) { a, p ->
             DrawCommand.Line(
-                numArg(a, 0, p, "line"), numArg(a, 1, p, "line"),
-                numArg(a, 2, p, "line"), numArg(a, 3, p, "line"),
-                colorArg(a, 4, p, "line"), numArg(a, 5, p, "line"),
+                numArg(a, 0, p, "line"),
+                numArg(a, 1, p, "line"),
+                numArg(a, 2, p, "line"),
+                numArg(a, 3, p, "line"),
+                colorArg(a, 4, p, "line"),
+                numArg(a, 5, p, "line"),
             )
         }
         draw("polygon", 2..2) { a, p ->
@@ -679,14 +824,19 @@ private class Evaluator(
         draw("polyline", 3..3) { a, p ->
             DrawCommand.Polyline(
                 pointList(a[0], p, "polyline"),
-                colorArg(a, 1, p, "polyline"), numArg(a, 2, p, "polyline"),
+                colorArg(a, 1, p, "polyline"),
+                numArg(a, 2, p, "polyline"),
             )
         }
         draw("arc", 7..7) { a, p ->
             DrawCommand.Arc(
-                numArg(a, 0, p, "arc"), numArg(a, 1, p, "arc"), numArg(a, 2, p, "arc"),
-                numArg(a, 3, p, "arc"), numArg(a, 4, p, "arc"),
-                colorArg(a, 5, p, "arc"), numArg(a, 6, p, "arc"),
+                numArg(a, 0, p, "arc"),
+                numArg(a, 1, p, "arc"),
+                numArg(a, 2, p, "arc"),
+                numArg(a, 3, p, "arc"),
+                numArg(a, 4, p, "arc"),
+                colorArg(a, 5, p, "arc"),
+                numArg(a, 6, p, "arc"),
             )
         }
         draw("text", 5..7) { a, p ->
@@ -694,20 +844,23 @@ private class Evaluator(
             if (text.length > 1024) {
                 throw ScriptException("limit", p, "text exceeds 1024 chars")
             }
-            val align = if (a.size > 5) {
-                when ((a[5] as? ScriptValue.Str)?.value) {
-                    "left" -> ScriptTextAlign.LEFT
-                    "center" -> ScriptTextAlign.CENTER
-                    "right" -> ScriptTextAlign.RIGHT
-                    else -> throw ScriptException("runtime", p, "text align must be left/center/right")
+            val align =
+                if (a.size > 5) {
+                    when ((a[5] as? ScriptValue.Str)?.value) {
+                        "left" -> ScriptTextAlign.LEFT
+                        "center" -> ScriptTextAlign.CENTER
+                        "right" -> ScriptTextAlign.RIGHT
+                        else -> throw ScriptException("runtime", p, "text align must be left/center/right")
+                    }
+                } else {
+                    ScriptTextAlign.LEFT
                 }
-            } else {
-                ScriptTextAlign.LEFT
-            }
             DrawCommand.Text(
                 text,
-                numArg(a, 1, p, "text"), numArg(a, 2, p, "text"),
-                numArg(a, 3, p, "text"), colorArg(a, 4, p, "text"),
+                numArg(a, 1, p, "text"),
+                numArg(a, 2, p, "text"),
+                numArg(a, 3, p, "text"),
+                colorArg(a, 4, p, "text"),
                 align,
                 bold = a.size > 6 && a[6].truthy(),
             )
@@ -727,28 +880,32 @@ private class Evaluator(
         }
         draw("clipRect", 4..4) { a, p ->
             DrawCommand.ClipRect(
-                numArg(a, 0, p, "clipRect"), numArg(a, 1, p, "clipRect"),
-                numArg(a, 2, p, "clipRect"), numArg(a, 3, p, "clipRect"),
+                numArg(a, 0, p, "clipRect"),
+                numArg(a, 1, p, "clipRect"),
+                numArg(a, 2, p, "clipRect"),
+                numArg(a, 3, p, "clipRect"),
             )
         }
 
         builtin("rgb", 3..3) { a, p ->
             ScriptValue.Num(
-                ScriptColor.rgb(
-                    numArg(a, 0, p, "rgb").toInt(),
-                    numArg(a, 1, p, "rgb").toInt(),
-                    numArg(a, 2, p, "rgb").toInt(),
-                ).toDouble(),
+                ScriptColor
+                    .rgb(
+                        numArg(a, 0, p, "rgb").toInt(),
+                        numArg(a, 1, p, "rgb").toInt(),
+                        numArg(a, 2, p, "rgb").toInt(),
+                    ).toDouble(),
             )
         }
         builtin("rgba", 4..4) { a, p ->
             ScriptValue.Num(
-                ScriptColor.argb(
-                    (numArg(a, 3, p, "rgba").coerceIn(0.0, 1.0) * 255).toInt(),
-                    numArg(a, 0, p, "rgba").toInt(),
-                    numArg(a, 1, p, "rgba").toInt(),
-                    numArg(a, 2, p, "rgba").toInt(),
-                ).toDouble(),
+                ScriptColor
+                    .argb(
+                        (numArg(a, 3, p, "rgba").coerceIn(0.0, 1.0) * 255).toInt(),
+                        numArg(a, 0, p, "rgba").toInt(),
+                        numArg(a, 1, p, "rgba").toInt(),
+                        numArg(a, 2, p, "rgba").toInt(),
+                    ).toDouble(),
             )
         }
         builtin("hexColor", 1..1) { a, p ->
@@ -756,15 +913,19 @@ private class Evaluator(
         }
         builtin("lerpColor", 3..3) { a, p ->
             ScriptValue.Num(
-                ScriptColor.lerp(
-                    colorArg(a, 0, p, "lerpColor"),
-                    colorArg(a, 1, p, "lerpColor"),
-                    numArg(a, 2, p, "lerpColor"),
-                ).toDouble(),
+                ScriptColor
+                    .lerp(
+                        colorArg(a, 0, p, "lerpColor"),
+                        colorArg(a, 1, p, "lerpColor"),
+                        numArg(a, 2, p, "lerpColor"),
+                    ).toDouble(),
             )
         }
 
-        fun math1(name: String, fn: (Double) -> Double) {
+        fun math1(
+            name: String,
+            fn: (Double) -> Double,
+        ) {
             builtin(name, 1..1) { a, p -> ScriptValue.Num(fn(numArg(a, 0, p, name))) }
         }
         math1("sin") { sin(it) }
@@ -859,7 +1020,10 @@ private class Evaluator(
             )
         }
 
-        fun easing(name: String, fn: (Double) -> Double) {
+        fun easing(
+            name: String,
+            fn: (Double) -> Double,
+        ) {
             builtin(name, 1..1) { a, p ->
                 ScriptValue.Num(fn(numArg(a, 0, p, name).coerceIn(0.0, 1.0)))
             }
@@ -892,8 +1056,9 @@ private class Evaluator(
             }
         }
         builtin("push", 2..2) { a, p ->
-            val arr = a[0] as? ScriptValue.Arr
-                ?: throw ScriptException("runtime", p, "push expects an array, got ${a[0].typeName}")
+            val arr =
+                a[0] as? ScriptValue.Arr
+                    ?: throw ScriptException("runtime", p, "push expects an array, got ${a[0].typeName}")
             if (arr.items.size >= limits.maxArraySize) {
                 throw ScriptException("limit", p, "array exceeds ${limits.maxArraySize} items")
             }
@@ -902,10 +1067,15 @@ private class Evaluator(
             ScriptValue.Num(arr.items.size.toDouble())
         }
         builtin("keys", 1..1) { a, p ->
-            val obj = a[0] as? ScriptValue.Obj
-                ?: throw ScriptException("runtime", p, "keys expects an object, got ${a[0].typeName}")
+            val obj =
+                a[0] as? ScriptValue.Obj
+                    ?: throw ScriptException("runtime", p, "keys expects an object, got ${a[0].typeName}")
             alloc(p, obj.fields.size.toLong() + 1)
-            ScriptValue.Arr(obj.fields.keys.map { ScriptValue.Str(it) }.toMutableList())
+            ScriptValue.Arr(
+                obj.fields.keys
+                    .map { ScriptValue.Str(it) }
+                    .toMutableList(),
+            )
         }
         builtin("str", 1..1) { a, _ -> ScriptValue.Str(a[0].display()) }
         builtin("num", 1..1) { a, p ->
@@ -921,9 +1091,14 @@ private class Evaluator(
         }
     }
 
-    private fun pointList(value: ScriptValue, pos: SourcePos, fn: String): List<Double> {
-        val arr = value as? ScriptValue.Arr
-            ?: throw ScriptException("runtime", pos, "$fn expects an array of numbers")
+    private fun pointList(
+        value: ScriptValue,
+        pos: SourcePos,
+        fn: String,
+    ): List<Double> {
+        val arr =
+            value as? ScriptValue.Arr
+                ?: throw ScriptException("runtime", pos, "$fn expects an array of numbers")
         if (arr.items.size % 2 != 0) {
             throw ScriptException("runtime", pos, "$fn points must be flattened x,y pairs (even count)")
         }

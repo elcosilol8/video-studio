@@ -38,8 +38,10 @@ import kotlin.math.tan
  * Determinismo: noise1/hash1 son funciones hash enteras, sin RNG global.
  */
 
-class ExprException(message: String, val position: Int = -1) :
-    IllegalArgumentException(if (position >= 0) "$message (en $position)" else message)
+class ExprException(
+    message: String,
+    val position: Int = -1,
+) : IllegalArgumentException(if (position >= 0) "$message (en $position)" else message)
 
 /** Entorno de evaluación: variables por nombre + contexto de frame. */
 data class ExprEnv(
@@ -49,21 +51,27 @@ data class ExprEnv(
     val durationFrames: Int = 0,
 ) {
     fun withFrame(f: Frame): ExprEnv = copy(frame = f)
-    fun withVar(name: String, value: Double): ExprEnv = copy(vars = vars + (name to value))
 
-    fun lookup(name: String): Double? = when (name) {
-        "frame" -> frame.index.toDouble()
-        "time" -> fps.frameToSeconds(frame)
-        "fps" -> fps.asDouble
-        "duration" -> durationFrames.toDouble()
-        "pi" -> Math.PI
-        "tau" -> 2.0 * Math.PI
-        "e" -> Math.E
-        else -> vars[name]
-    }
+    fun withVar(
+        name: String,
+        value: Double,
+    ): ExprEnv = copy(vars = vars + (name to value))
+
+    fun lookup(name: String): Double? =
+        when (name) {
+            "frame" -> frame.index.toDouble()
+            "time" -> fps.frameToSeconds(frame)
+            "fps" -> fps.asDouble
+            "duration" -> durationFrames.toDouble()
+            "pi" -> Math.PI
+            "tau" -> 2.0 * Math.PI
+            "e" -> Math.E
+            else -> vars[name]
+        }
 
     companion object {
         val EMPTY = ExprEnv()
+
         /** Variables siempre disponibles sin declararlas. */
         val BUILTIN_VARS = setOf("frame", "time", "fps", "duration", "pi", "tau", "e")
     }
@@ -71,6 +79,7 @@ data class ExprEnv(
 
 sealed interface Expr {
     fun eval(env: ExprEnv): Double
+
     fun canonical(): String
 
     /** Variables libres (sin contar constantes pi/tau/e). */
@@ -82,30 +91,47 @@ sealed interface Expr {
     /** Pliega subexpresiones constantes; devuelve AST equivalente más chico. */
     fun folded(): Expr
 
-    data class Const(val value: Double) : Expr {
+    data class Const(
+        val value: Double,
+    ) : Expr {
         override fun eval(env: ExprEnv): Double = value
+
         override fun canonical(): String = Value.fmt(value)
+
         override fun freeVars(): Set<String> = emptySet()
+
         override fun folded(): Expr = this
     }
 
-    data class Var(val name: String) : Expr {
-        override fun eval(env: ExprEnv): Double =
-            env.lookup(name) ?: throw ExprException("variable desconocida: '$name'")
+    data class Var(
+        val name: String,
+    ) : Expr {
+        override fun eval(env: ExprEnv): Double = env.lookup(name) ?: throw ExprException("variable desconocida: '$name'")
+
         override fun canonical(): String = name
-        override fun freeVars(): Set<String> =
-            if (name in setOf("pi", "tau", "e")) emptySet() else setOf(name)
-        override fun folded(): Expr = when (name) {
-            "pi" -> Const(Math.PI)
-            "tau" -> Const(2.0 * Math.PI)
-            "e" -> Const(Math.E)
-            else -> this
-        }
+
+        override fun freeVars(): Set<String> = if (name in setOf("pi", "tau", "e")) emptySet() else setOf(name)
+
+        override fun folded(): Expr =
+            when (name) {
+                "pi" -> Const(Math.PI)
+                "tau" -> Const(2.0 * Math.PI)
+                "e" -> Const(Math.E)
+                else -> this
+            }
     }
 
-    enum class UnOp(val symbol: String) { NEG("-"), NOT("!") }
+    enum class UnOp(
+        val symbol: String,
+    ) {
+        NEG("-"),
+        NOT("!"),
+    }
 
-    data class Unary(val op: UnOp, val arg: Expr) : Expr {
+    data class Unary(
+        val op: UnOp,
+        val arg: Expr,
+    ) : Expr {
         override fun eval(env: ExprEnv): Double {
             val a = arg.eval(env)
             return when (op) {
@@ -113,8 +139,11 @@ sealed interface Expr {
                 UnOp.NOT -> if (a == 0.0) 1.0 else 0.0
             }
         }
+
         override fun canonical(): String = "(${op.symbol}${arg.canonical()})"
+
         override fun freeVars(): Set<String> = arg.freeVars()
+
         override fun folded(): Expr {
             val a = arg.folded()
             val u = Unary(op, a)
@@ -122,22 +151,48 @@ sealed interface Expr {
         }
     }
 
-    enum class BinOp(val symbol: String, val precedence: Int) {
-        OR("||", 1), AND("&&", 2),
-        LT("<", 3), LE("<=", 3), GT(">", 3), GE(">=", 3), EQ("==", 3), NE("!=", 3),
-        ADD("+", 4), SUB("-", 4),
-        MUL("*", 5), DIV("/", 5), MOD("%", 5),
+    enum class BinOp(
+        val symbol: String,
+        val precedence: Int,
+    ) {
+        OR("||", 1),
+        AND("&&", 2),
+        LT("<", 3),
+        LE("<=", 3),
+        GT(">", 3),
+        GE(">=", 3),
+        EQ("==", 3),
+        NE("!=", 3),
+        ADD("+", 4),
+        SUB("-", 4),
+        MUL("*", 5),
+        DIV("/", 5),
+        MOD("%", 5),
         POW("^", 6),
     }
 
-    data class Binary(val op: BinOp, val left: Expr, val right: Expr) : Expr {
+    data class Binary(
+        val op: BinOp,
+        val left: Expr,
+        val right: Expr,
+    ) : Expr {
         override fun eval(env: ExprEnv): Double {
             // Cortocircuito en lógicos: evita errores en la rama no tomada.
             when (op) {
-                BinOp.AND -> return if (left.eval(env) == 0.0) 0.0
-                    else if (right.eval(env) != 0.0) 1.0 else 0.0
-                BinOp.OR -> return if (left.eval(env) != 0.0) 1.0
-                    else if (right.eval(env) != 0.0) 1.0 else 0.0
+                BinOp.AND -> return if (left.eval(env) == 0.0) {
+                    0.0
+                } else if (right.eval(env) != 0.0) {
+                    1.0
+                } else {
+                    0.0
+                }
+                BinOp.OR -> return if (left.eval(env) != 0.0) {
+                    1.0
+                } else if (right.eval(env) != 0.0) {
+                    1.0
+                } else {
+                    0.0
+                }
                 else -> Unit
             }
             val a = left.eval(env)
@@ -159,8 +214,7 @@ sealed interface Expr {
             }
         }
 
-        override fun canonical(): String =
-            "(${left.canonical()}${op.symbol}${right.canonical()})"
+        override fun canonical(): String = "(${left.canonical()}${op.symbol}${right.canonical()})"
 
         override fun freeVars(): Set<String> = left.freeVars() + right.freeVars()
 
@@ -182,17 +236,23 @@ sealed interface Expr {
             return if (l is Const && r is Const) {
                 val v = b.eval(ExprEnv.EMPTY)
                 if (v.isFinite()) Const(v) else b
-            } else b
+            } else {
+                b
+            }
         }
     }
 
-    data class Cond(val cond: Expr, val then: Expr, val otherwise: Expr) : Expr {
-        override fun eval(env: ExprEnv): Double =
-            if (cond.eval(env) != 0.0) then.eval(env) else otherwise.eval(env)
-        override fun canonical(): String =
-            "(${cond.canonical()}?${then.canonical()}:${otherwise.canonical()})"
-        override fun freeVars(): Set<String> =
-            cond.freeVars() + then.freeVars() + otherwise.freeVars()
+    data class Cond(
+        val cond: Expr,
+        val then: Expr,
+        val otherwise: Expr,
+    ) : Expr {
+        override fun eval(env: ExprEnv): Double = if (cond.eval(env) != 0.0) then.eval(env) else otherwise.eval(env)
+
+        override fun canonical(): String = "(${cond.canonical()}?${then.canonical()}:${otherwise.canonical()})"
+
+        override fun freeVars(): Set<String> = cond.freeVars() + then.freeVars() + otherwise.freeVars()
+
         override fun folded(): Expr {
             val c = cond.folded()
             val t = then.folded()
@@ -201,22 +261,28 @@ sealed interface Expr {
         }
     }
 
-    data class Call(val fn: String, val args: List<Expr>) : Expr {
+    data class Call(
+        val fn: String,
+        val args: List<Expr>,
+    ) : Expr {
         override fun eval(env: ExprEnv): Double {
             val a = args.map { it.eval(env) }
             return BuiltinFunctions.call(fn, a)
         }
-        override fun canonical(): String =
-            "$fn(${args.joinToString(",") { it.canonical() }})"
-        override fun freeVars(): Set<String> =
-            args.fold(emptySet()) { acc, e -> acc + e.freeVars() }
+
+        override fun canonical(): String = "$fn(${args.joinToString(",") { it.canonical() }})"
+
+        override fun freeVars(): Set<String> = args.fold(emptySet()) { acc, e -> acc + e.freeVars() }
+
         override fun folded(): Expr {
             val foldedArgs = args.map { it.folded() }
             val c = Call(fn, foldedArgs)
             return if (foldedArgs.all { it is Const }) {
                 val v = c.eval(ExprEnv.EMPTY)
                 if (v.isFinite()) Const(v) else c
-            } else c
+            } else {
+                c
+            }
         }
     }
 }
@@ -224,34 +290,63 @@ sealed interface Expr {
 /** Funciones builtin con aridad declarada (validación en parseo). */
 object BuiltinFunctions {
     /** nombre -> rango de aridad aceptado. */
-    val ARITY: Map<String, IntRange> = mapOf(
-        "sin" to 1..1, "cos" to 1..1, "tan" to 1..1,
-        "asin" to 1..1, "acos" to 1..1, "atan" to 1..1, "atan2" to 2..2,
-        "sqrt" to 1..1, "abs" to 1..1, "floor" to 1..1, "ceil" to 1..1,
-        "round" to 1..1, "fract" to 1..1, "sign" to 1..1,
-        "exp" to 1..1, "log" to 1..1, "pow" to 2..2,
-        "min" to 2..8, "max" to 2..8,
-        "clamp" to 3..3, "lerp" to 3..3, "smoothstep" to 3..3,
-        "step" to 2..2, "mod" to 2..2,
-        "noise1" to 1..1, "hash1" to 1..1,
-        "deg2rad" to 1..1, "rad2deg" to 1..1,
-    )
+    val ARITY: Map<String, IntRange> =
+        mapOf(
+            "sin" to 1..1,
+            "cos" to 1..1,
+            "tan" to 1..1,
+            "asin" to 1..1,
+            "acos" to 1..1,
+            "atan" to 1..1,
+            "atan2" to 2..2,
+            "sqrt" to 1..1,
+            "abs" to 1..1,
+            "floor" to 1..1,
+            "ceil" to 1..1,
+            "round" to 1..1,
+            "fract" to 1..1,
+            "sign" to 1..1,
+            "exp" to 1..1,
+            "log" to 1..1,
+            "pow" to 2..2,
+            "min" to 2..8,
+            "max" to 2..8,
+            "clamp" to 3..3,
+            "lerp" to 3..3,
+            "smoothstep" to 3..3,
+            "step" to 2..2,
+            "mod" to 2..2,
+            "noise1" to 1..1,
+            "hash1" to 1..1,
+            "deg2rad" to 1..1,
+            "rad2deg" to 1..1,
+        )
 
     fun isKnown(fn: String): Boolean = fn in ARITY
 
-    fun call(fn: String, a: List<Double>): Double {
+    fun call(
+        fn: String,
+        a: List<Double>,
+    ): Double {
         val arity = ARITY[fn] ?: throw ExprException("función desconocida: '$fn'")
         require(a.size in arity) { "función '$fn': aridad ${a.size} fuera de $arity" }
         return when (fn) {
-            "sin" -> sin(a[0]); "cos" -> cos(a[0]); "tan" -> tan(a[0])
-            "asin" -> kotlin.math.asin(a[0]); "acos" -> kotlin.math.acos(a[0])
-            "atan" -> kotlin.math.atan(a[0]); "atan2" -> kotlin.math.atan2(a[0], a[1])
-            "sqrt" -> sqrt(a[0]); "abs" -> abs(a[0])
-            "floor" -> floor(a[0]); "ceil" -> ceil(a[0])
+            "sin" -> sin(a[0])
+            "cos" -> cos(a[0])
+            "tan" -> tan(a[0])
+            "asin" -> kotlin.math.asin(a[0])
+            "acos" -> kotlin.math.acos(a[0])
+            "atan" -> kotlin.math.atan(a[0])
+            "atan2" -> kotlin.math.atan2(a[0], a[1])
+            "sqrt" -> sqrt(a[0])
+            "abs" -> abs(a[0])
+            "floor" -> floor(a[0])
+            "ceil" -> ceil(a[0])
             "round" -> floor(a[0] + 0.5)
             "fract" -> a[0] - floor(a[0])
             "sign" -> sign(a[0])
-            "exp" -> exp(a[0]); "log" -> ln(a[0])
+            "exp" -> exp(a[0])
+            "log" -> ln(a[0])
             "pow" -> a[0].pow(a[1])
             "min" -> a.min()
             "max" -> a.max()
@@ -294,7 +389,12 @@ object BuiltinFunctions {
 /** Parser recursivo descendente con errores posicionados. */
 object ExprParser {
     private enum class TokKind { NUM, IDENT, OP, LPAREN, RPAREN, COMMA, QUESTION, COLON, END }
-    private data class Tok(val kind: TokKind, val text: String, val pos: Int)
+
+    private data class Tok(
+        val kind: TokKind,
+        val text: String,
+        val pos: Int,
+    )
 
     fun parse(source: String): Expr {
         val toks = lex(source)
@@ -305,7 +405,10 @@ object ExprParser {
     }
 
     /** Parsea y valida variables contra un conjunto permitido. */
-    fun parseChecked(source: String, allowedVars: Set<String>): Expr {
+    fun parseChecked(
+        source: String,
+        allowedVars: Set<String>,
+    ): Expr {
         val expr = parse(source)
         val unknown = expr.freeVars() - allowedVars - ExprEnv.BUILTIN_VARS
         if (unknown.isNotEmpty()) {
@@ -329,9 +432,13 @@ object ExprParser {
                         val ch = src[i]
                         when {
                             ch.isDigit() -> i++
-                            ch == '.' && !seenDot && !seenExp -> { seenDot = true; i++ }
+                            ch == '.' && !seenDot && !seenExp -> {
+                                seenDot = true
+                                i++
+                            }
                             (ch == 'e' || ch == 'E') && !seenExp -> {
-                                seenExp = true; i++
+                                seenExp = true
+                                i++
                                 if (i < src.length && (src[i] == '+' || src[i] == '-')) i++
                             }
                             else -> break
@@ -344,17 +451,34 @@ object ExprParser {
                     while (i < src.length && (src[i].isLetterOrDigit() || src[i] == '_')) i++
                     out += Tok(TokKind.IDENT, src.substring(start, i), start)
                 }
-                c == '(' -> { out += Tok(TokKind.LPAREN, "(", i); i++ }
-                c == ')' -> { out += Tok(TokKind.RPAREN, ")", i); i++ }
-                c == ',' -> { out += Tok(TokKind.COMMA, ",", i); i++ }
-                c == '?' -> { out += Tok(TokKind.QUESTION, "?", i); i++ }
-                c == ':' -> { out += Tok(TokKind.COLON, ":", i); i++ }
+                c == '(' -> {
+                    out += Tok(TokKind.LPAREN, "(", i)
+                    i++
+                }
+                c == ')' -> {
+                    out += Tok(TokKind.RPAREN, ")", i)
+                    i++
+                }
+                c == ',' -> {
+                    out += Tok(TokKind.COMMA, ",", i)
+                    i++
+                }
+                c == '?' -> {
+                    out += Tok(TokKind.QUESTION, "?", i)
+                    i++
+                }
+                c == ':' -> {
+                    out += Tok(TokKind.COLON, ":", i)
+                    i++
+                }
                 else -> {
                     val two = if (i + 1 < src.length) src.substring(i, i + 2) else ""
                     if (two in setOf("<=", ">=", "==", "!=", "&&", "||")) {
-                        out += Tok(TokKind.OP, two, i); i += 2
+                        out += Tok(TokKind.OP, two, i)
+                        i += 2
                     } else if (c in "+-*/%^<>!") {
-                        out += Tok(TokKind.OP, c.toString(), i); i++
+                        out += Tok(TokKind.OP, c.toString(), i)
+                        i++
                     } else {
                         throw ExprException("carácter inesperado: '$c'", i)
                     }
@@ -365,9 +489,13 @@ object ExprParser {
         return out
     }
 
-    private class Parser(private val toks: List<Tok>, private val src: String) {
+    private class Parser(
+        private val toks: List<Tok>,
+        private val src: String,
+    ) {
         private var pos = 0
         private val peek: Tok get() = toks[pos]
+
         private fun next(): Tok = toks[pos++]
 
         fun expectEnd() {
@@ -396,7 +524,8 @@ object ExprParser {
         private fun parseOr(): Expr {
             var left = parseAnd()
             while (peek.kind == TokKind.OP && peek.text == "||") {
-                next(); left = Expr.Binary(Expr.BinOp.OR, left, parseAnd())
+                next()
+                left = Expr.Binary(Expr.BinOp.OR, left, parseAnd())
             }
             return left
         }
@@ -404,7 +533,8 @@ object ExprParser {
         private fun parseAnd(): Expr {
             var left = parseCmp()
             while (peek.kind == TokKind.OP && peek.text == "&&") {
-                next(); left = Expr.Binary(Expr.BinOp.AND, left, parseCmp())
+                next()
+                left = Expr.Binary(Expr.BinOp.AND, left, parseCmp())
             }
             return left
         }
@@ -412,12 +542,16 @@ object ExprParser {
         private fun parseCmp(): Expr {
             val left = parseAdd()
             if (peek.kind == TokKind.OP) {
-                val op = when (peek.text) {
-                    "<" -> Expr.BinOp.LT; "<=" -> Expr.BinOp.LE
-                    ">" -> Expr.BinOp.GT; ">=" -> Expr.BinOp.GE
-                    "==" -> Expr.BinOp.EQ; "!=" -> Expr.BinOp.NE
-                    else -> null
-                }
+                val op =
+                    when (peek.text) {
+                        "<" -> Expr.BinOp.LT
+                        "<=" -> Expr.BinOp.LE
+                        ">" -> Expr.BinOp.GT
+                        ">=" -> Expr.BinOp.GE
+                        "==" -> Expr.BinOp.EQ
+                        "!=" -> Expr.BinOp.NE
+                        else -> null
+                    }
                 if (op != null) {
                     next()
                     return Expr.Binary(op, left, parseAdd())
@@ -438,9 +572,12 @@ object ExprParser {
         private fun parseMul(): Expr {
             var left = parsePow()
             while (peek.kind == TokKind.OP && peek.text in setOf("*", "/", "%")) {
-                val op = when (next().text) {
-                    "*" -> Expr.BinOp.MUL; "/" -> Expr.BinOp.DIV; else -> Expr.BinOp.MOD
-                }
+                val op =
+                    when (next().text) {
+                        "*" -> Expr.BinOp.MUL
+                        "/" -> Expr.BinOp.DIV
+                        else -> Expr.BinOp.MOD
+                    }
                 left = Expr.Binary(op, left, parsePow())
             }
             return left
@@ -457,13 +594,16 @@ object ExprParser {
 
         private fun parseUnary(): Expr {
             if (peek.kind == TokKind.OP && peek.text == "-") {
-                next(); return Expr.Unary(Expr.UnOp.NEG, parseUnary())
+                next()
+                return Expr.Unary(Expr.UnOp.NEG, parseUnary())
             }
             if (peek.kind == TokKind.OP && peek.text == "+") {
-                next(); return parseUnary()
+                next()
+                return parseUnary()
             }
             if (peek.kind == TokKind.OP && peek.text == "!") {
-                next(); return Expr.Unary(Expr.UnOp.NOT, parseUnary())
+                next()
+                return Expr.Unary(Expr.UnOp.NOT, parseUnary())
             }
             return parsePrimary()
         }
@@ -471,16 +611,18 @@ object ExprParser {
         private fun parsePrimary(): Expr {
             val tok = next()
             return when (tok.kind) {
-                TokKind.NUM -> Expr.Const(
-                    tok.text.toDoubleOrNull()
-                        ?: throw ExprException("número inválido: '${tok.text}'", tok.pos),
-                )
+                TokKind.NUM ->
+                    Expr.Const(
+                        tok.text.toDoubleOrNull()
+                            ?: throw ExprException("número inválido: '${tok.text}'", tok.pos),
+                    )
                 TokKind.LPAREN -> {
                     val e = parseExpr()
                     if (peek.kind != TokKind.RPAREN) {
                         throw ExprException("se esperaba ')'", peek.pos)
                     }
-                    next(); e
+                    next()
+                    e
                 }
                 TokKind.IDENT -> {
                     if (peek.kind == TokKind.LPAREN) {
@@ -489,18 +631,21 @@ object ExprParser {
                         if (peek.kind != TokKind.RPAREN) {
                             args += parseExpr()
                             while (peek.kind == TokKind.COMMA) {
-                                next(); args += parseExpr()
+                                next()
+                                args += parseExpr()
                             }
                         }
                         if (peek.kind != TokKind.RPAREN) {
                             throw ExprException("se esperaba ')' tras argumentos de '${tok.text}'", peek.pos)
                         }
                         next()
-                        val arity = BuiltinFunctions.ARITY[tok.text]
-                            ?: throw ExprException("función desconocida: '${tok.text}'", tok.pos)
+                        val arity =
+                            BuiltinFunctions.ARITY[tok.text]
+                                ?: throw ExprException("función desconocida: '${tok.text}'", tok.pos)
                         if (args.size !in arity) {
                             throw ExprException(
-                                "función '${tok.text}': ${args.size} argumentos, espera $arity", tok.pos,
+                                "función '${tok.text}': ${args.size} argumentos, espera $arity",
+                                tok.pos,
                             )
                         }
                         Expr.Call(tok.text, args)
@@ -509,7 +654,8 @@ object ExprParser {
                     }
                 }
                 else -> throw ExprException(
-                    "se esperaba un valor, llegó '${tok.text.ifEmpty { "<fin>" }}'", tok.pos,
+                    "se esperaba un valor, llegó '${tok.text.ifEmpty { "<fin>" }}'",
+                    tok.pos,
                 )
             }
         }

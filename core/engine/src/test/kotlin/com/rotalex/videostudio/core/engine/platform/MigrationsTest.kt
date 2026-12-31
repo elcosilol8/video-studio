@@ -2,7 +2,6 @@ package com.rotalex.videostudio.core.engine.platform
 
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
-import kotlin.math.abs
 
 class MigrationsTest {
     @Test
@@ -44,15 +43,16 @@ class MigrationsTest {
 
     @Test
     fun executeFullChain() {
-        val snapshot = DataSnapshot(
-            1,
-            listOf(
-                DataRecord("accounts", "a1", mapOf("email" to "  ANA@EXAMPLE.COM ")),
-                DataRecord("projects", "p1", mapOf("owner" to "acc-1", "fps" to "29.97")),
-                DataRecord("videos", "v1", mapOf("legacy_thumb_path" to "/tmp/x.png")),
-                DataRecord("temp_renders", "t1", mapOf("path" to "/tmp/y")),
-            ),
-        )
+        val snapshot =
+            DataSnapshot(
+                1,
+                listOf(
+                    DataRecord("accounts", "a1", mapOf("email" to "  ANA@EXAMPLE.COM ")),
+                    DataRecord("projects", "p1", mapOf("owner" to "acc-1", "fps" to "29.97")),
+                    DataRecord("videos", "v1", mapOf("legacy_thumb_path" to "/tmp/x.png")),
+                    DataRecord("temp_renders", "t1", mapOf("path" to "/tmp/y")),
+                ),
+            )
         val plan = (PlatformMigrations.registry.plan(1, 20) as MigrationPlanResult.Planned).plan
         assertTrue(plan.requiresBackup)
         assertThrows(PlatformException::class.java) {
@@ -99,13 +99,14 @@ class MigrationsTest {
 
     @Test
     fun snapshotValidation() {
-        val snapshot = DataSnapshot(
-            20,
-            listOf(
-                DataRecord("accounts", "a1", mapOf("email" to "a@b.c")),
-                DataRecord("projects", "p1", mapOf("owner_account_id" to "acc", "fps" to "30")),
-            ),
-        )
+        val snapshot =
+            DataSnapshot(
+                20,
+                listOf(
+                    DataRecord("accounts", "a1", mapOf("email" to "a@b.c")),
+                    DataRecord("projects", "p1", mapOf("owner_account_id" to "acc", "fps" to "30")),
+                ),
+            )
         val issues = validateSnapshot(snapshot, PlatformMigrations.requiredFieldsLatest)
         assertEquals(1, issues.size)
         assertEquals("accounts", issues[0].table)
@@ -118,5 +119,4 @@ class MigrationsTest {
             MigrationStep("x-drop", 1, 2, "drop", listOf(DropField("t", "f")), reversible = false, requiresBackup = false)
         }
     }
-
 }

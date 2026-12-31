@@ -26,10 +26,13 @@ public data class PlatformPreset(
         require(maxDurationSeconds >= 0 && maxFileBytes >= 0L) { "limits must not be negative" }
         require(maxVideoBitsPerSecond > 0L && audioBitsPerSecond >= 0L) { "bitrates must be positive" }
     }
+
     /** Aspect ratio width/height. */
     public val aspectRatio: Double get() = width.toDouble() / height.toDouble()
+
     /** True for portrait destinations. */
     public val isPortrait: Boolean get() = height > width
+
     /** Largest file the bitrate ceiling produces for [durationSeconds]. */
     public fun bytesAtCeiling(durationSeconds: Double): Long {
         require(durationSeconds >= 0.0) { "durationSeconds must not be negative" }
@@ -49,22 +52,25 @@ public object PlatformPresets {
     public val X_VIDEO: PlatformPreset = PlatformPreset("X Video", 1280, 720, 30, 140, 0L, 25000000L, 128000L)
     public val THREADS: PlatformPreset = PlatformPreset("Threads", 1080, 1920, 30, 300, 0L, 20000000L, 128000L)
     public val WHATSAPP_STATUS: PlatformPreset = PlatformPreset("WhatsApp Status", 720, 1280, 30, 60, 16000000L, 8000000L, 96000L)
+
     /** All presets. */
-    public val ALL: List<PlatformPreset> = listOf(
-        INSTAGRAM_REEL,
-        INSTAGRAM_FEED_4_5,
-        INSTAGRAM_SQUARE,
-        TIKTOK,
-        YOUTUBE_SHORTS,
-        YOUTUBE_1080P,
-        YOUTUBE_4K,
-        X_VIDEO,
-        THREADS,
-        WHATSAPP_STATUS,
-    )
+    public val ALL: List<PlatformPreset> =
+        listOf(
+            INSTAGRAM_REEL,
+            INSTAGRAM_FEED_4_5,
+            INSTAGRAM_SQUARE,
+            TIKTOK,
+            YOUTUBE_SHORTS,
+            YOUTUBE_1080P,
+            YOUTUBE_4K,
+            X_VIDEO,
+            THREADS,
+            WHATSAPP_STATUS,
+        )
+
     /** Lookup by label, case-insensitive. */
-    public fun byLabel(label: String): PlatformPreset? =
-        ALL.firstOrNull { it.label.equals(label, ignoreCase = true) }
+    public fun byLabel(label: String): PlatformPreset? = ALL.firstOrNull { it.label.equals(label, ignoreCase = true) }
+
     /** Portrait destinations only. */
     public fun portrait(): List<PlatformPreset> = ALL.filter { it.isPortrait }
 }
@@ -72,13 +78,30 @@ public object PlatformPresets {
 /** One preset violation found in planning. */
 public sealed interface PresetProblem {
     /** Duration exceeds the destination limit. */
-    public data class DurationTooLong(public val seconds: Double, public val maxSeconds: Int) : PresetProblem
+    public data class DurationTooLong(
+        public val seconds: Double,
+        public val maxSeconds: Int,
+    ) : PresetProblem
+
     /** Estimated file exceeds the destination size limit. */
-    public data class FileTooLarge(public val estimatedBytes: Long, public val maxBytes: Long) : PresetProblem
+    public data class FileTooLarge(
+        public val estimatedBytes: Long,
+        public val maxBytes: Long,
+    ) : PresetProblem
+
     /** Canvas does not match the destination canvas. */
-    public data class CanvasMismatch(public val expectedWidth: Int, public val expectedHeight: Int, public val actualWidth: Int, public val actualHeight: Int) : PresetProblem
+    public data class CanvasMismatch(
+        public val expectedWidth: Int,
+        public val expectedHeight: Int,
+        public val actualWidth: Int,
+        public val actualHeight: Int,
+    ) : PresetProblem
+
     /** Frame rate exceeds the destination limit. */
-    public data class FrameRateTooHigh(public val fps: Double, public val maxFps: Int) : PresetProblem
+    public data class FrameRateTooHigh(
+        public val fps: Double,
+        public val maxFps: Int,
+    ) : PresetProblem
 }
 
 /** Preset compliance checks. */
@@ -105,11 +128,15 @@ public object PresetCompliance {
         }
         return problems
     }
+
     /**
      * Video bitrate that fits [preset] size limit for [durationSeconds],
      * capped by the preset ceiling. Null when no size limit is modeled.
      */
-    public fun bitrateFittingSizeLimit(preset: PlatformPreset, durationSeconds: Double): Long? {
+    public fun bitrateFittingSizeLimit(
+        preset: PlatformPreset,
+        durationSeconds: Double,
+    ): Long? {
         require(durationSeconds > 0.0) { "durationSeconds must be positive" }
         if (preset.maxFileBytes == 0L) return null
         val totalBits = preset.maxFileBytes * 8L

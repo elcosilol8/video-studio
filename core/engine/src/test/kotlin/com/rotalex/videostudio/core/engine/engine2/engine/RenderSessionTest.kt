@@ -21,40 +21,43 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class RenderSessionTest {
-
     private fun setup(): Pair<EnginePipeline, RenderSession> {
         val store = InMemoryCasStore()
         val config = EngineConfig.default("2.0.0", cpuCores = 4, ramBytes = 8L * 1024 * 1024 * 1024)
         val pipeline = EnginePipeline(config, store)
-        val renderer = ChunkRenderer { _, range ->
-            Outcome.ok("chunk-${range.start}-${range.endExclusive}".toByteArray())
-        }
-        val encoder = SegmentEncoder { segment, _ ->
-            Outcome.ok(
-                SegmentOutput(
-                    segment = segment,
-                    actualBytes = segment.frames * 4096,
-                    actualFrames = segment.frames,
-                    startsWithKeyframe = true,
-                    codecParametersDigest = "params-digest",
+        val renderer =
+            ChunkRenderer { _, range ->
+                Outcome.ok("chunk-${range.start}-${range.endExclusive}".toByteArray())
+            }
+        val encoder =
+            SegmentEncoder { segment, _ ->
+                Outcome.ok(
+                    SegmentOutput(
+                        segment = segment,
+                        actualBytes = segment.frames * 4096,
+                        actualFrames = segment.frames,
+                        startsWithKeyframe = true,
+                        codecParametersDigest = "params-digest",
+                    ),
                 )
-            )
-        }
+            }
         return pipeline to RenderSession(pipeline, renderer, encoder)
     }
 
     private fun request(frames: Long = 600): RenderRequest {
-        val template = EnginePipeline.template(
-            account = AccountId("cuenta-a"),
-            project = ProjectId("proyecto-1"),
-            density = Density.X1,
-            presetId = "preset-x",
-            presetVersion = 1,
-            paramsDigest = Hashing.sha256Hex("params"),
-            assetsDigest = Hashing.sha256Hex("assets"),
-            engineVersion = "2.0.0",
-            profile = EncodeProfile.H264_REEL,
-        ).valueOrNull()!!
+        val template =
+            EnginePipeline
+                .template(
+                    account = AccountId("cuenta-a"),
+                    project = ProjectId("proyecto-1"),
+                    density = Density.X1,
+                    presetId = "preset-x",
+                    presetVersion = 1,
+                    paramsDigest = Hashing.sha256Hex("params"),
+                    assetsDigest = Hashing.sha256Hex("assets"),
+                    engineVersion = "2.0.0",
+                    profile = EncodeProfile.H264_REEL,
+                ).valueOrNull()!!
         return RenderRequest(
             account = AccountId("cuenta-a"),
             project = ProjectId("proyecto-1"),
@@ -86,32 +89,41 @@ class RenderSessionTest {
         val store = InMemoryCasStore()
         val config = EngineConfig.default("2.0.0", 4, 8L * 1024 * 1024 * 1024)
         val pipeline = EnginePipeline(config, store)
-        val session = RenderSession(
-            pipeline,
-            ChunkRenderer { _, _ -> Outcome.err(StateConflict("render", "ok", "boom")) },
-            SegmentEncoder { _, _ -> Outcome.err(StateConflict("encode", "ok", "never")) },
-        )
+        val session =
+            RenderSession(
+                pipeline,
+                ChunkRenderer { _, _ -> Outcome.err(StateConflict("render", "ok", "boom")) },
+                SegmentEncoder { _, _ -> Outcome.err(StateConflict("encode", "ok", "never")) },
+            )
         val result = session.run(request(frames = 120), "m-fail", LogicalTime(0))
         assertFalse(result.isOk)
     }
 
     @Test
     fun costEstimatorHotFrames() {
-        val estimator = CostEstimator.uniform(
-            FrameRange(0, 300), layers = 3, effects = 1, particles = 2000, glyphs = 50,
-        )
+        val estimator =
+            CostEstimator.uniform(
+                FrameRange(0, 300),
+                layers = 3,
+                effects = 1,
+                particles = 2000,
+                glyphs = 50,
+            )
         val base = estimator.costOf(10)
         assertTrue(base > 1.0)
-        val withCuts = CostEstimator.withSceneCuts(
-            FrameRange(0, 300), cuts = setOf(100L, 200L),
-            base = FrameAnalysis(0, 3, 1, 2000, 50, false, false),
-        )
+        val withCuts =
+            CostEstimator.withSceneCuts(
+                FrameRange(0, 300),
+                cuts = setOf(100L, 200L),
+                base = FrameAnalysis(0, 3, 1, 2000, 50, false, false),
+            )
         assertTrue(withCuts.costOf(100) > withCuts.costOf(101))
         val hot = withCuts.hotFrames(FrameRange(0, 300), topN = 2)
         assertEquals(setOf(100L, 200L), hot.map { it.first }.toSet())
-        val calibrated = OpCosts.fromCalibration(
-            mapOf("composite" to 2.0, "blur" to 10.0, "text" to 0.4),
-        )
+        val calibrated =
+            OpCosts.fromCalibration(
+                mapOf("composite" to 2.0, "blur" to 10.0, "text" to 0.4),
+            )
         assertEquals(5.0, calibrated.blurMultiplier, 1e-9)
     }
 }

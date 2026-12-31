@@ -7,7 +7,6 @@ package com.rotalex.videostudio.core.engine.i18n
  * plus common third-party files, with override tags stripped to text.
  */
 object AssFormat {
-
     /** Serializes [track] with [styles] at the given play resolution. */
     fun serialize(
         track: SubtitleTrack,
@@ -42,27 +41,35 @@ object AssFormat {
                 "MarginV, Effect, Text\n",
         )
         for (cue in track.cues) {
-            val styleName = cue.styleRef?.takeIf { ref ->
-                styles.any { it.name == ref }
-            } ?: styles[0].name
-            val text = if (karaoke) {
-                Karaoke.assPayload(cue)
-            } else {
-                cue.text
-                    .replace("\n", "\\N")
-                    .replace("<i>", "{\\i1}")
-                    .replace("</i>", "{\\i0}")
-                    .replace("<b>", "{\\b1}")
-                    .replace("</b>", "{\\b0}")
-                    .replace("<u>", "{\\u1}")
-                    .replace("</u>", "{\\u0}")
-            }
-            out.append("Dialogue: 0,")
-                .append(Timecodes.formatAss(cue.startMs)).append(',')
-                .append(Timecodes.formatAss(cue.endMs)).append(',')
-                .append(styleName).append(',')
-                .append(cue.speaker ?: "").append(",0,0,0,,")
-                .append(text).append('\n')
+            val styleName =
+                cue.styleRef?.takeIf { ref ->
+                    styles.any { it.name == ref }
+                } ?: styles[0].name
+            val text =
+                if (karaoke) {
+                    Karaoke.assPayload(cue)
+                } else {
+                    cue.text
+                        .replace("\n", "\\N")
+                        .replace("<i>", "{\\i1}")
+                        .replace("</i>", "{\\i0}")
+                        .replace("<b>", "{\\b1}")
+                        .replace("</b>", "{\\b0}")
+                        .replace("<u>", "{\\u1}")
+                        .replace("</u>", "{\\u0}")
+                }
+            out
+                .append("Dialogue: 0,")
+                .append(Timecodes.formatAss(cue.startMs))
+                .append(',')
+                .append(Timecodes.formatAss(cue.endMs))
+                .append(',')
+                .append(styleName)
+                .append(',')
+                .append(cue.speaker ?: "")
+                .append(",0,0,0,,")
+                .append(text)
+                .append('\n')
         }
         return out.toString()
     }
@@ -82,7 +89,10 @@ object AssFormat {
      * are stripped (karaoke `\k` timings are lost to plain text; the
      * cue timing remains).
      */
-    fun parse(content: String, locale: LanguageTag): AssFile {
+    fun parse(
+        content: String,
+        locale: LanguageTag,
+    ): AssFile {
         val diagnostics = mutableListOf<ParseDiagnostic>()
         val cues = mutableListOf<SubtitleCue>()
         val styleNames = mutableListOf<String>()
@@ -90,13 +100,22 @@ object AssFormat {
         var playResY: Int? = null
         var title: String? = null
         var section = ""
-        var eventFormat: List<String> = listOf(
-            "Layer", "Start", "End", "Style", "Name",
-            "MarginL", "MarginR", "MarginV", "Effect", "Text",
-        )
+        var eventFormat: List<String> =
+            listOf(
+                "Layer",
+                "Start",
+                "End",
+                "Style",
+                "Name",
+                "MarginL",
+                "MarginR",
+                "MarginV",
+                "Effect",
+                "Text",
+            )
         var styleFormat: List<String> = emptyList()
 
-        val normalized = content.removePrefix("﻿").replace("\r\n", "\n").replace('\r', '\n')
+        val normalized = content.removePrefix("").replace("\r\n", "\n").replace('\r', '\n')
         normalized.lines().forEachIndexed { lineIndex, rawLine ->
             val line = rawLine.trim()
             if (line.isEmpty() || line.startsWith(";")) return@forEachIndexed
@@ -119,35 +138,48 @@ object AssFormat {
                 }
                 section == "[v4+ styles]" || section == "[v4 styles]" -> {
                     if (line.startsWith("Format:")) {
-                        styleFormat = line.removePrefix("Format:")
-                            .split(',').map { it.trim() }
+                        styleFormat =
+                            line
+                                .removePrefix("Format:")
+                                .split(',')
+                                .map { it.trim() }
                     } else if (line.startsWith("Style:")) {
-                        val fields = splitFields(
-                            line.removePrefix("Style:").trim(),
-                            styleFormat.size.coerceAtLeast(1),
-                        )
-                        val nameIndex = styleFormat.indexOfFirst {
-                            it.equals("Name", ignoreCase = true)
-                        }.coerceAtLeast(0)
+                        val fields =
+                            splitFields(
+                                line.removePrefix("Style:").trim(),
+                                styleFormat.size.coerceAtLeast(1),
+                            )
+                        val nameIndex =
+                            styleFormat
+                                .indexOfFirst {
+                                    it.equals("Name", ignoreCase = true)
+                                }.coerceAtLeast(0)
                         fields.getOrNull(nameIndex)?.let { styleNames += it.trim() }
                     }
                 }
                 section == "[events]" -> {
                     if (line.startsWith("Format:")) {
-                        eventFormat = line.removePrefix("Format:")
-                            .split(',').map { it.trim() }
+                        eventFormat =
+                            line
+                                .removePrefix("Format:")
+                                .split(',')
+                                .map { it.trim() }
                     } else if (line.startsWith("Dialogue:")) {
-                        val cue = parseDialogue(
-                            line.removePrefix("Dialogue:").trim(),
-                            eventFormat,
-                            lineIndex + 1,
-                            diagnostics,
-                        )
+                        val cue =
+                            parseDialogue(
+                                line.removePrefix("Dialogue:").trim(),
+                                eventFormat,
+                                lineIndex + 1,
+                                diagnostics,
+                            )
                         if (cue != null) cues += cue
                     } else if (line.startsWith("Comment:")) {
-                        diagnostics += ParseDiagnostic(
-                            lineIndex + 1, "comment-event", "comment event skipped",
-                        )
+                        diagnostics +=
+                            ParseDiagnostic(
+                                lineIndex + 1,
+                                "comment-event",
+                                "comment event skipped",
+                            )
                     }
                 }
             }
@@ -165,7 +197,10 @@ object AssFormat {
         )
     }
 
-    private fun splitFields(text: String, expected: Int): List<String> {
+    private fun splitFields(
+        text: String,
+        expected: Int,
+    ): List<String> {
         if (expected <= 1) return listOf(text)
         val fields = mutableListOf<String>()
         var rest = text
@@ -190,6 +225,7 @@ object AssFormat {
         diagnostics: MutableList<ParseDiagnostic>,
     ): SubtitleCue? {
         val fields = splitFields(payload, format.size)
+
         fun field(name: String): String? {
             val index = format.indexOfFirst { it.equals(name, ignoreCase = true) }
             return if (index < 0) null else fields.getOrNull(index)?.trim()
@@ -197,22 +233,29 @@ object AssFormat {
         val startMs = field("Start")?.let { Timecodes.parse(it) }
         val endMs = field("End")?.let { Timecodes.parse(it) }
         if (startMs == null || endMs == null) {
-            diagnostics += ParseDiagnostic(
-                lineNumber, "bad-timestamp", "dialogue with unparseable timing",
-            )
+            diagnostics +=
+                ParseDiagnostic(
+                    lineNumber,
+                    "bad-timestamp",
+                    "dialogue with unparseable timing",
+                )
             return null
         }
         val rawText = field("Text") ?: ""
-        val text = rawText
-            .replace(Regex("""\{[^}]*\}"""), "")
-            .replace("\\N", "\n")
-            .replace("\\n", "\n")
-            .replace("\\h", " ")
-            .trim()
+        val text =
+            rawText
+                .replace(Regex("""\{[^}]*\}"""), "")
+                .replace("\\N", "\n")
+                .replace("\\n", "\n")
+                .replace("\\h", " ")
+                .trim()
         if (text.isEmpty()) {
-            diagnostics += ParseDiagnostic(
-                lineNumber, "empty-cue-text", "dialogue without visible text",
-            )
+            diagnostics +=
+                ParseDiagnostic(
+                    lineNumber,
+                    "empty-cue-text",
+                    "dialogue without visible text",
+                )
             return null
         }
         return SubtitleCue(
@@ -225,6 +268,5 @@ object AssFormat {
     }
 
     /** True when [content] carries ASS section headers. */
-    fun looksLikeAss(content: String): Boolean =
-        content.contains("[Script Info]") || content.contains("[V4+ Styles]")
+    fun looksLikeAss(content: String): Boolean = content.contains("[Script Info]") || content.contains("[V4+ Styles]")
 }

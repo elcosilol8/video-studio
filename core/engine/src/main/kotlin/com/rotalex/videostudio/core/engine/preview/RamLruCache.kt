@@ -13,12 +13,16 @@ package com.rotalex.videostudio.core.engine.preview
  * Keys include the document revision, so edits naturally orphan old entries;
  * [invalidateRevision] drops them eagerly when memory is tight.
  */
-public class RamLruCache(public val capacityBytes: Long) {
+public class RamLruCache(
+    public val capacityBytes: Long,
+) {
     init {
         require(capacityBytes > 0L) { "capacityBytes must be positive" }
     }
 
-    private class Node(val frame: PreviewFrame) {
+    private class Node(
+        val frame: PreviewFrame,
+    ) {
         var prev: Node? = null
         var next: Node? = null
         var pinned: Boolean = false
@@ -63,7 +67,10 @@ public class RamLruCache(public val capacityBytes: Long) {
      * marking it most-recently-used. A cached proxy does not satisfy a
      * [PreviewQuality.FULL] lookup: exact stills are never faked.
      */
-    public fun get(key: FrameKey, quality: PreviewQuality): PreviewFrame? {
+    public fun get(
+        key: FrameKey,
+        quality: PreviewQuality,
+    ): PreviewFrame? {
         val node = map[key]
         if (node == null || !node.frame.satisfies(quality)) {
             misses++
@@ -75,7 +82,10 @@ public class RamLruCache(public val capacityBytes: Long) {
     }
 
     /** Like [get] but without touching recency or statistics. */
-    public fun peek(key: FrameKey, quality: PreviewQuality): PreviewFrame? {
+    public fun peek(
+        key: FrameKey,
+        quality: PreviewQuality,
+    ): PreviewFrame? {
         val node = map[key] ?: return null
         return if (node.frame.satisfies(quality)) node.frame else null
     }
@@ -106,10 +116,11 @@ public class RamLruCache(public val capacityBytes: Long) {
             removeNode(existing)
         }
         while (bytes + frame.byteSize > capacityBytes) {
-            val victim = findEvictable() ?: run {
-                refusals++
-                return false
-            }
+            val victim =
+                findEvictable() ?: run {
+                    refusals++
+                    return false
+                }
             removeNode(victim)
             evictions++
         }
@@ -148,10 +159,14 @@ public class RamLruCache(public val capacityBytes: Long) {
      * Drops every entry whose revision differs from [currentRevision] for
      * [compositionId]; returns how many were dropped.
      */
-    public fun invalidateRevision(compositionId: String, currentRevision: Long): Int {
-        val stale = map.keys.filter {
-            it.compositionId == compositionId && it.revision != currentRevision
-        }
+    public fun invalidateRevision(
+        compositionId: String,
+        currentRevision: Long,
+    ): Int {
+        val stale =
+            map.keys.filter {
+                it.compositionId == compositionId && it.revision != currentRevision
+            }
         for (key in stale) map[key]?.let { removeNode(it) }
         return stale.size
     }
@@ -198,15 +213,16 @@ public class RamLruCache(public val capacityBytes: Long) {
     }
 
     /** Snapshot of statistics for diagnostics. */
-    public fun stats(): CacheStats = CacheStats(
-        entryCount = entryCount,
-        sizeBytes = bytes,
-        capacityBytes = capacityBytes,
-        hits = hits,
-        misses = misses,
-        evictions = evictions,
-        refusals = refusals,
-    )
+    public fun stats(): CacheStats =
+        CacheStats(
+            entryCount = entryCount,
+            sizeBytes = bytes,
+            capacityBytes = capacityBytes,
+            hits = hits,
+            misses = misses,
+            evictions = evictions,
+            refusals = refusals,
+        )
 
     private fun findEvictable(): Node? {
         var node = tail

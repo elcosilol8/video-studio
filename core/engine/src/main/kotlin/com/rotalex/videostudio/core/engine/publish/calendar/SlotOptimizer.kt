@@ -18,26 +18,210 @@ import com.rotalex.videostudio.core.engine.publish.platforms.Platform
 
 object PostingTimePrior {
     /** Rows Monday..Sunday, columns hour 0..23, account-local time. */
-    val table: Array<DoubleArray> = arrayOf(
-        doubleArrayOf(0.167, 0.136, 0.087, 0.064, 0.110, 0.223, 0.380, 0.509, 0.511, 0.397, 0.305, 0.345, 0.460, 0.457, 0.326, 0.239, 0.266, 0.399, 0.607, 0.782, 0.825, 0.774, 0.649, 0.428),
-        doubleArrayOf(0.167, 0.136, 0.087, 0.064, 0.110, 0.223, 0.380, 0.509, 0.511, 0.397, 0.305, 0.345, 0.460, 0.457, 0.326, 0.239, 0.266, 0.399, 0.607, 0.782, 0.825, 0.774, 0.649, 0.428),
-        doubleArrayOf(0.167, 0.136, 0.087, 0.064, 0.110, 0.223, 0.380, 0.509, 0.511, 0.397, 0.305, 0.345, 0.460, 0.457, 0.326, 0.239, 0.266, 0.399, 0.607, 0.782, 0.825, 0.774, 0.649, 0.428),
-        doubleArrayOf(0.167, 0.136, 0.087, 0.064, 0.110, 0.223, 0.380, 0.509, 0.511, 0.397, 0.305, 0.345, 0.460, 0.457, 0.326, 0.239, 0.266, 0.399, 0.607, 0.782, 0.825, 0.774, 0.649, 0.428),
-        doubleArrayOf(0.176, 0.143, 0.091, 0.067, 0.115, 0.234, 0.399, 0.534, 0.537, 0.417, 0.320, 0.362, 0.483, 0.480, 0.342, 0.250, 0.279, 0.419, 0.637, 0.821, 0.866, 0.812, 0.681, 0.449),
-        doubleArrayOf(0.167, 0.136, 0.087, 0.060, 0.087, 0.138, 0.178, 0.217, 0.288, 0.400, 0.524, 0.621, 0.665, 0.627, 0.503, 0.367, 0.313, 0.373, 0.516, 0.672, 0.780, 0.833, 0.764, 0.526),
-        doubleArrayOf(0.157, 0.128, 0.081, 0.056, 0.082, 0.130, 0.167, 0.204, 0.271, 0.376, 0.493, 0.583, 0.625, 0.589, 0.473, 0.345, 0.294, 0.350, 0.485, 0.632, 0.734, 0.783, 0.718, 0.495),
-    )
+    val table: Array<DoubleArray> =
+        arrayOf(
+            doubleArrayOf(
+                0.167,
+                0.136,
+                0.087,
+                0.064,
+                0.110,
+                0.223,
+                0.380,
+                0.509,
+                0.511,
+                0.397,
+                0.305,
+                0.345,
+                0.460,
+                0.457,
+                0.326,
+                0.239,
+                0.266,
+                0.399,
+                0.607,
+                0.782,
+                0.825,
+                0.774,
+                0.649,
+                0.428,
+            ),
+            doubleArrayOf(
+                0.167,
+                0.136,
+                0.087,
+                0.064,
+                0.110,
+                0.223,
+                0.380,
+                0.509,
+                0.511,
+                0.397,
+                0.305,
+                0.345,
+                0.460,
+                0.457,
+                0.326,
+                0.239,
+                0.266,
+                0.399,
+                0.607,
+                0.782,
+                0.825,
+                0.774,
+                0.649,
+                0.428,
+            ),
+            doubleArrayOf(
+                0.167,
+                0.136,
+                0.087,
+                0.064,
+                0.110,
+                0.223,
+                0.380,
+                0.509,
+                0.511,
+                0.397,
+                0.305,
+                0.345,
+                0.460,
+                0.457,
+                0.326,
+                0.239,
+                0.266,
+                0.399,
+                0.607,
+                0.782,
+                0.825,
+                0.774,
+                0.649,
+                0.428,
+            ),
+            doubleArrayOf(
+                0.167,
+                0.136,
+                0.087,
+                0.064,
+                0.110,
+                0.223,
+                0.380,
+                0.509,
+                0.511,
+                0.397,
+                0.305,
+                0.345,
+                0.460,
+                0.457,
+                0.326,
+                0.239,
+                0.266,
+                0.399,
+                0.607,
+                0.782,
+                0.825,
+                0.774,
+                0.649,
+                0.428,
+            ),
+            doubleArrayOf(
+                0.176,
+                0.143,
+                0.091,
+                0.067,
+                0.115,
+                0.234,
+                0.399,
+                0.534,
+                0.537,
+                0.417,
+                0.320,
+                0.362,
+                0.483,
+                0.480,
+                0.342,
+                0.250,
+                0.279,
+                0.419,
+                0.637,
+                0.821,
+                0.866,
+                0.812,
+                0.681,
+                0.449,
+            ),
+            doubleArrayOf(
+                0.167,
+                0.136,
+                0.087,
+                0.060,
+                0.087,
+                0.138,
+                0.178,
+                0.217,
+                0.288,
+                0.400,
+                0.524,
+                0.621,
+                0.665,
+                0.627,
+                0.503,
+                0.367,
+                0.313,
+                0.373,
+                0.516,
+                0.672,
+                0.780,
+                0.833,
+                0.764,
+                0.526,
+            ),
+            doubleArrayOf(
+                0.157,
+                0.128,
+                0.081,
+                0.056,
+                0.082,
+                0.130,
+                0.167,
+                0.204,
+                0.271,
+                0.376,
+                0.493,
+                0.583,
+                0.625,
+                0.589,
+                0.473,
+                0.345,
+                0.294,
+                0.350,
+                0.485,
+                0.632,
+                0.734,
+                0.783,
+                0.718,
+                0.495,
+            ),
+        )
 
-    fun score(weekday: Weekday, hour: Int): Double {
+    fun score(
+        weekday: Weekday,
+        hour: Int,
+    ): Double {
         require(hour in 0..23) { "hour out of range: $hour" }
         return table[weekday.ordinal][hour]
     }
 
-    fun score(date: CivilDate, time: CivilTime): Double = score(date.weekday, time.hour)
+    fun score(
+        date: CivilDate,
+        time: CivilTime,
+    ): Double = score(date.weekday, time.hour)
 
     /** Best hours of a weekday under the prior alone, best first. */
-    fun bestHours(weekday: Weekday, count: Int = 3): List<Int> =
-        (0..23).sortedByDescending { score(weekday, it) }.take(count)
+    fun bestHours(
+        weekday: Weekday,
+        count: Int = 3,
+    ): List<Int> = (0..23).sortedByDescending { score(weekday, it) }.take(count)
 
     fun bestSlotOfWeek(): Pair<Weekday, Int> {
         var bestDay = Weekday.MONDAY
@@ -91,7 +275,10 @@ class LearnedPostingSurface(
         require(priorWeight > 0.0) { "priorWeight must be positive" }
     }
 
-    fun observe(outcome: HistoricalPostOutcome, zone: ZoneRules) {
+    fun observe(
+        outcome: HistoricalPostOutcome,
+        zone: ZoneRules,
+    ) {
         if (outcome.platform != platform) return
         val civil = zone.toCivil(outcome.publishedEpochSecond)
         val value = outcomeValue(outcome)
@@ -101,7 +288,10 @@ class LearnedPostingSurface(
         outcomeSum += value
     }
 
-    fun observeAll(outcomes: List<HistoricalPostOutcome>, zone: ZoneRules) {
+    fun observeAll(
+        outcomes: List<HistoricalPostOutcome>,
+        zone: ZoneRules,
+    ) {
         for (outcome in outcomes) observe(outcome, zone)
     }
 
@@ -110,10 +300,16 @@ class LearnedPostingSurface(
     /** Mean outcome value across history; 0 with no history. */
     val meanOutcome: Double get() = safeRatio(outcomeSum, totalOutcomes.toDouble())
 
-    fun cellCount(weekday: Weekday, hour: Int): Int = cellCounts[weekday.ordinal][hour]
+    fun cellCount(
+        weekday: Weekday,
+        hour: Int,
+    ): Int = cellCounts[weekday.ordinal][hour]
 
     /** Raw cell mean, or null when the cell has never been tried. */
-    fun cellMean(weekday: Weekday, hour: Int): Double? {
+    fun cellMean(
+        weekday: Weekday,
+        hour: Int,
+    ): Double? {
         val count = cellCount(weekday, hour)
         if (count == 0) return null
         return cellSums[weekday.ordinal][hour] / count
@@ -123,13 +319,19 @@ class LearnedPostingSurface(
      * Prior-blended score normalised to [0, 1] against the best blended cell,
      * so scores are comparable within the surface regardless of raw scale.
      */
-    fun blendedScore(weekday: Weekday, hour: Int): Double {
+    fun blendedScore(
+        weekday: Weekday,
+        hour: Int,
+    ): Double {
         val best = bestBlendedRaw()
         if (best <= 0.0) return PostingTimePrior.score(weekday, hour)
         return clampDouble(blendedRaw(weekday, hour) / best, 0.0, 1.0)
     }
 
-    private fun blendedRaw(weekday: Weekday, hour: Int): Double {
+    private fun blendedRaw(
+        weekday: Weekday,
+        hour: Int,
+    ): Double {
         val count = cellCount(weekday, hour).toDouble()
         val prior = PostingTimePrior.score(weekday, hour) * priorScale()
         return (cellSums[weekday.ordinal][hour] + priorWeight * prior) / (count + priorWeight)
@@ -149,13 +351,20 @@ class LearnedPostingSurface(
         return best
     }
 
-    fun bestHours(weekday: Weekday, count: Int = 3): List<Int> =
-        (0..23).sortedWith(
-            compareByDescending<Int> { blendedScore(weekday, it) }.thenBy { it },
-        ).take(count)
+    fun bestHours(
+        weekday: Weekday,
+        count: Int = 3,
+    ): List<Int> =
+        (0..23)
+            .sortedWith(
+                compareByDescending<Int> { blendedScore(weekday, it) }.thenBy { it },
+            ).take(count)
 
     /** Exploration candidates: high prior, low evidence. */
-    fun underexploredHours(weekday: Weekday, count: Int = 3): List<Int> =
+    fun underexploredHours(
+        weekday: Weekday,
+        count: Int = 3,
+    ): List<Int> =
         (0..23)
             .filter { cellCount(weekday, it) < 3 }
             .sortedByDescending { PostingTimePrior.score(weekday, it) }
@@ -206,18 +415,22 @@ object SlotOptimizer {
             for (hour in allowedHours) {
                 for (minute in listOf(0, 30)) {
                     val time = CivilTime(hour, minute)
-                    val epoch = zone.toEpochSecond(
-                        com.rotalex.videostudio.core.engine.publish.core.CivilDateTime(date, time),
-                    ) ?: continue
-                    val score = surface.blendedScore(date.weekday, hour) *
-                        if (minute == 0) 1.0 else 0.99
-                    candidates += SlotRecommendation(
-                        date = date,
-                        time = time,
-                        epochSecond = epoch,
-                        score = score,
-                        rationale = rationaleFor(surface, date.weekday, hour),
-                    )
+                    val epoch =
+                        zone.toEpochSecond(
+                            com.rotalex.videostudio.core.engine.publish.core
+                                .CivilDateTime(date, time),
+                        ) ?: continue
+                    val score =
+                        surface.blendedScore(date.weekday, hour) *
+                            if (minute == 0) 1.0 else 0.99
+                    candidates +=
+                        SlotRecommendation(
+                            date = date,
+                            time = time,
+                            epochSecond = epoch,
+                            score = score,
+                            rationale = rationaleFor(surface, date.weekday, hour),
+                        )
                 }
             }
             date = date.plusDays(1)
@@ -227,18 +440,24 @@ object SlotOptimizer {
             compareByDescending<SlotRecommendation> { it.score }.thenBy { it.epochSecond },
         )) {
             if (picked.size >= count) break
-            val tooCloseToPick = picked.any {
-                kotlin.math.abs(it.epochSecond - candidate.epochSecond) < minSpacingMinutes * 60L
-            }
-            val tooCloseToOccupied = occupiedEpochSeconds.any {
-                kotlin.math.abs(it - candidate.epochSecond) < minSpacingMinutes * 60L
-            }
+            val tooCloseToPick =
+                picked.any {
+                    kotlin.math.abs(it.epochSecond - candidate.epochSecond) < minSpacingMinutes * 60L
+                }
+            val tooCloseToOccupied =
+                occupiedEpochSeconds.any {
+                    kotlin.math.abs(it - candidate.epochSecond) < minSpacingMinutes * 60L
+                }
             if (!tooCloseToPick && !tooCloseToOccupied) picked += candidate
         }
         return picked.sortedBy { it.epochSecond }
     }
 
-    private fun rationaleFor(surface: LearnedPostingSurface, weekday: Weekday, hour: Int): String {
+    private fun rationaleFor(
+        surface: LearnedPostingSurface,
+        weekday: Weekday,
+        hour: Int,
+    ): String {
         val observations = surface.cellCount(weekday, hour)
         return when {
             observations >= 10 -> "proven slot: $observations posts measured here"
@@ -259,10 +478,11 @@ object SlotOptimizer {
     ): TimingQuality {
         val relevant = posts.filter { surface.platform in it.platforms }
         if (relevant.isEmpty()) return TimingQuality(0.0, 0.0, 0)
-        val scores = relevant.map { post ->
-            val civil = zone.toCivil(post.epochSecond)
-            surface.blendedScore(civil.weekday, civil.time.hour)
-        }
+        val scores =
+            relevant.map { post ->
+                val civil = zone.toCivil(post.epochSecond)
+                surface.blendedScore(civil.weekday, civil.time.hour)
+            }
         val topQuartileShare = scores.count { it >= 0.75 }.toDouble() / scores.size
         return TimingQuality(
             meanScore = scores.average(),
@@ -278,11 +498,12 @@ data class TimingQuality(
     val postCount: Int,
 ) {
     val grade: String
-        get() = when {
-            postCount == 0 -> "no data"
-            meanScore >= 0.85 -> "excellent"
-            meanScore >= 0.70 -> "good"
-            meanScore >= 0.50 -> "mixed"
-            else -> "poor"
-        }
+        get() =
+            when {
+                postCount == 0 -> "no data"
+                meanScore >= 0.85 -> "excellent"
+                meanScore >= 0.70 -> "good"
+                meanScore >= 0.50 -> "mixed"
+                else -> "poor"
+            }
 }

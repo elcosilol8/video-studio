@@ -1,17 +1,25 @@
 package com.rotalex.videostudio.core.engine.factory
 
 enum class DependencyKind {
-    VIDEO_USES_TEMPLATE, VIDEO_USES_ASSET, PROJECT_CONTAINS_VIDEO,
-    TEMPLATE_FORKED_FROM, COLLECTION_CONTAINS_VIDEO, VIDEO_DERIVED_FROM,
-    TEMPLATE_USES_ASSET, PROJECT_USES_TEMPLATE,
+    VIDEO_USES_TEMPLATE,
+    VIDEO_USES_ASSET,
+    PROJECT_CONTAINS_VIDEO,
+    TEMPLATE_FORKED_FROM,
+    COLLECTION_CONTAINS_VIDEO,
+    VIDEO_DERIVED_FROM,
+    TEMPLATE_USES_ASSET,
+    PROJECT_USES_TEMPLATE,
 }
 
 data class CatalogDependency(
-    val fromKind: String, val fromId: String,
-    val toKind: String, val toId: String,
+    val fromKind: String,
+    val fromId: String,
+    val toKind: String,
+    val toId: String,
     val kind: DependencyKind,
 ) {
     fun fromKey(): String = "$fromKind:$fromId"
+
     fun toKey(): String = "$toKind:$toId"
 }
 
@@ -21,18 +29,24 @@ data class CatalogDependency(
  * away" (dependents) and "what does this need" (dependencies), with cycle
  * detection for fork/derive chains.
  */
-class DependencyGraph(edges: List<CatalogDependency>) {
+class DependencyGraph(
+    edges: List<CatalogDependency>,
+) {
     private val edges: List<CatalogDependency> = edges.distinct()
     private val outgoing: Map<String, List<CatalogDependency>> =
         this.edges.groupBy { it.fromKey() }
     private val incoming: Map<String, List<CatalogDependency>> =
         this.edges.groupBy { it.toKey() }
 
-    fun directDependencies(kind: String, id: String): List<CatalogDependency> =
-        outgoing["$kind:$id"] ?: emptyList()
+    fun directDependencies(
+        kind: String,
+        id: String,
+    ): List<CatalogDependency> = outgoing["$kind:$id"] ?: emptyList()
 
-    fun directDependents(kind: String, id: String): List<CatalogDependency> =
-        incoming["$kind:$id"] ?: emptyList()
+    fun directDependents(
+        kind: String,
+        id: String,
+    ): List<CatalogDependency> = incoming["$kind:$id"] ?: emptyList()
 
     private fun reachable(
         startKey: String,
@@ -50,12 +64,18 @@ class DependencyGraph(edges: List<CatalogDependency>) {
         return visited - startKey
     }
 
-    fun allDependencies(kind: String, id: String): Set<String> =
+    fun allDependencies(
+        kind: String,
+        id: String,
+    ): Set<String> =
         reachable("$kind:$id") { key ->
             (outgoing[key] ?: emptyList()).map { it.toKey() }
         }
 
-    fun allDependents(kind: String, id: String): Set<String> =
+    fun allDependents(
+        kind: String,
+        id: String,
+    ): Set<String> =
         reachable("$kind:$id") { key ->
             (incoming[key] ?: emptyList()).map { it.fromKey() }
         }
@@ -67,15 +87,20 @@ class DependencyGraph(edges: List<CatalogDependency>) {
         val blockingKinds: Set<DependencyKind>,
     ) {
         val isSafeToDelete: Boolean get() = transitiveDependents.isEmpty()
-        fun describe(): String = if (isSafeToDelete) {
-            "$resourceKey has no dependents"
-        } else {
-            "$resourceKey is used by ${transitiveDependents.size} resources " +
-                "(${directDependents.size} direct)"
-        }
+
+        fun describe(): String =
+            if (isSafeToDelete) {
+                "$resourceKey has no dependents"
+            } else {
+                "$resourceKey is used by ${transitiveDependents.size} resources " +
+                    "(${directDependents.size} direct)"
+            }
     }
 
-    fun impactOf(kind: String, id: String): ImpactReport {
+    fun impactOf(
+        kind: String,
+        id: String,
+    ): ImpactReport {
         val direct = directDependents(kind, id)
         return ImpactReport(
             resourceKey = "$kind:$id",
@@ -118,6 +143,7 @@ class DependencyGraph(edges: List<CatalogDependency>) {
         val state = mutableMapOf<String, Int>() // 0 unvisited, 1 in stack, 2 done
         val stack = mutableListOf<String>()
         var cycle: List<String>? = null
+
         fun visit(node: String) {
             if (cycle != null) return
             state[node] = 1
@@ -146,8 +172,9 @@ class DependencyGraph(edges: List<CatalogDependency>) {
     }
 
     fun orphans(allResourceKeys: Set<String>): Set<String> {
-        val referenced = edges.map { it.toKey() }.toSet() +
-            edges.map { it.fromKey() }.toSet()
+        val referenced =
+            edges.map { it.toKey() }.toSet() +
+                edges.map { it.fromKey() }.toSet()
         return allResourceKeys - referenced
     }
 }

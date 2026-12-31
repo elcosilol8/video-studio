@@ -39,18 +39,20 @@ public data class AlertRule(
         require(forMs >= 0 && cooldownMs >= 0 && hysteresis >= 0.0) { "negative timing/hysteresis" }
     }
 
-    public fun breached(value: Double): Boolean = when (comparison) {
-        Comparison.GREATER_THAN -> value > threshold
-        Comparison.LESS_THAN -> value < threshold
-        Comparison.GREATER_OR_EQUAL -> value >= threshold
-        Comparison.LESS_OR_EQUAL -> value <= threshold
-    }
+    public fun breached(value: Double): Boolean =
+        when (comparison) {
+            Comparison.GREATER_THAN -> value > threshold
+            Comparison.LESS_THAN -> value < threshold
+            Comparison.GREATER_OR_EQUAL -> value >= threshold
+            Comparison.LESS_OR_EQUAL -> value <= threshold
+        }
 
     /** True once the value has retreated past the hysteresis band. */
-    public fun cleared(value: Double): Boolean = when (comparison) {
-        Comparison.GREATER_THAN, Comparison.GREATER_OR_EQUAL -> value <= threshold - hysteresis
-        Comparison.LESS_THAN, Comparison.LESS_OR_EQUAL -> value >= threshold + hysteresis
-    }
+    public fun cleared(value: Double): Boolean =
+        when (comparison) {
+            Comparison.GREATER_THAN, Comparison.GREATER_OR_EQUAL -> value <= threshold - hysteresis
+            Comparison.LESS_THAN, Comparison.LESS_OR_EQUAL -> value >= threshold + hysteresis
+        }
 }
 
 public data class AlertInstance(
@@ -75,7 +77,10 @@ public data class AlertTransition(
 )
 
 /** Daily silence window in minutes-of-day, may wrap midnight. */
-public data class SilenceWindow(val startMinuteOfDay: Int, val endMinuteOfDay: Int) {
+public data class SilenceWindow(
+    val startMinuteOfDay: Int,
+    val endMinuteOfDay: Int,
+) {
     init {
         require(startMinuteOfDay in 0 until 1440 && endMinuteOfDay in 0 until 1440) {
             "minutes of day out of range"
@@ -106,16 +111,21 @@ public class AlertEngine(
     }
 
     public fun ruleIds(): List<String> = rules.keys.toList()
+
     public fun instance(ruleId: String): AlertInstance? = instances[ruleId]
-    public fun firing(): List<AlertInstance> =
-        instances.values.filter { it.state == AlertState.FIRING }
+
+    public fun firing(): List<AlertInstance> = instances.values.filter { it.state == AlertState.FIRING }
+
     public fun history(): List<AlertTransition> = history.toList()
 
     public fun acknowledge(ruleId: String) {
         instances[ruleId]?.let { instances[ruleId] = it.copy(acknowledged = true) }
     }
 
-    private fun isSilenced(nowEpochMs: Long, severity: Severity): Boolean {
+    private fun isSilenced(
+        nowEpochMs: Long,
+        severity: Severity,
+    ): Boolean {
         if (severity == Severity.CRITICAL) return false
         val minuteOfDay = (((nowEpochMs / 60_000L) + utcOffsetMinutes) % 1440 + 1440) % 1440
         return silenceWindows.any { it.contains(minuteOfDay.toInt()) }
@@ -125,14 +135,22 @@ public class AlertEngine(
      * Evaluates one metric sample against its rule. Returns the transition
      * when the state changed (or a re-notification/escalation is due).
      */
-    public fun evaluate(ruleId: String, value: Double, nowEpochMs: Long): AlertTransition? {
+    public fun evaluate(
+        ruleId: String,
+        value: Double,
+        nowEpochMs: Long,
+    ): AlertTransition? {
         val rule = requireNotNull(rules[ruleId]) { "unknown alert rule '$ruleId'" }
         val current = instances[ruleId]
         val currentState = current?.state ?: AlertState.INACTIVE
         val breached = rule.breached(value)
         val cleared = rule.cleared(value)
 
-        fun transition(to: AlertState, notify: Boolean, severity: Severity = rule.severity): AlertTransition {
+        fun transition(
+            to: AlertState,
+            notify: Boolean,
+            severity: Severity = rule.severity,
+        ): AlertTransition {
             val t = AlertTransition(ruleId, currentState, to, nowEpochMs, value, notify, severity)
             history += t
             return t
@@ -144,10 +162,15 @@ public class AlertEngine(
                     null
                 } else if (rule.forMs > 0) {
                     pendingSince[ruleId] = nowEpochMs
-                    instances[ruleId] = AlertInstance(
-                        ruleId, AlertState.PENDING, rule.severity, value, nowEpochMs,
-                        labels = rule.labels,
-                    )
+                    instances[ruleId] =
+                        AlertInstance(
+                            ruleId,
+                            AlertState.PENDING,
+                            rule.severity,
+                            value,
+                            nowEpochMs,
+                            labels = rule.labels,
+                        )
                     transition(AlertState.PENDING, notify = false)
                 } else {
                     fire(rule, value, nowEpochMs, currentState, ::transition)
@@ -158,10 +181,15 @@ public class AlertEngine(
                 when {
                     cleared || !breached -> {
                         pendingSince.remove(ruleId)
-                        instances[ruleId] = AlertInstance(
-                            ruleId, AlertState.INACTIVE, rule.severity, value, nowEpochMs,
-                            labels = rule.labels,
-                        )
+                        instances[ruleId] =
+                            AlertInstance(
+                                ruleId,
+                                AlertState.INACTIVE,
+                                rule.severity,
+                                value,
+                                nowEpochMs,
+                                labels = rule.labels,
+                            )
                         transition(AlertState.INACTIVE, notify = false)
                     }
                     nowEpochMs - since >= rule.forMs -> {
@@ -176,32 +204,44 @@ public class AlertEngine(
             }
             AlertState.FIRING, AlertState.SILENCED -> {
                 if (cleared) {
-                    instances[ruleId] = AlertInstance(
-                        ruleId, AlertState.RESOLVED, rule.severity, value, nowEpochMs,
-                        labels = rule.labels,
-                    )
+                    instances[ruleId] =
+                        AlertInstance(
+                            ruleId,
+                            AlertState.RESOLVED,
+                            rule.severity,
+                            value,
+                            nowEpochMs,
+                            labels = rule.labels,
+                        )
                     transition(AlertState.RESOLVED, notify = !isSilenced(nowEpochMs, rule.severity))
                 } else {
                     val instance = current!!
-                    val escalated = rule.escalateAfterMs > 0 && !instance.acknowledged &&
-                        nowEpochMs - instance.sinceEpochMs >= rule.escalateAfterMs &&
-                        instance.severity.ordinal < Severity.CRITICAL.ordinal
-                    val renotifyDue = !instance.acknowledged &&
-                        nowEpochMs - instance.lastNotifiedEpochMs >= rule.cooldownMs &&
-                        !isSilenced(nowEpochMs, instance.severity)
+                    val escalated =
+                        rule.escalateAfterMs > 0 &&
+                            !instance.acknowledged &&
+                            nowEpochMs - instance.sinceEpochMs >= rule.escalateAfterMs &&
+                            instance.severity.ordinal < Severity.CRITICAL.ordinal
+                    val renotifyDue =
+                        !instance.acknowledged &&
+                            nowEpochMs - instance.lastNotifiedEpochMs >= rule.cooldownMs &&
+                            !isSilenced(nowEpochMs, instance.severity)
                     when {
                         escalated -> {
                             val newSeverity = Severity.entries[instance.severity.ordinal + 1]
-                            instances[ruleId] = instance.copy(
-                                severity = newSeverity, value = value,
-                                lastNotifiedEpochMs = nowEpochMs,
-                            )
+                            instances[ruleId] =
+                                instance.copy(
+                                    severity = newSeverity,
+                                    value = value,
+                                    lastNotifiedEpochMs = nowEpochMs,
+                                )
                             transition(AlertState.FIRING, notify = true, severity = newSeverity)
                         }
                         renotifyDue -> {
-                            instances[ruleId] = instance.copy(
-                                value = value, lastNotifiedEpochMs = nowEpochMs,
-                            )
+                            instances[ruleId] =
+                                instance.copy(
+                                    value = value,
+                                    lastNotifiedEpochMs = nowEpochMs,
+                                )
                             transition(AlertState.FIRING, notify = true, severity = instance.severity)
                         }
                         else -> {
@@ -222,22 +262,31 @@ public class AlertEngine(
         transition: (AlertState, Boolean, Severity) -> AlertTransition,
     ): AlertTransition {
         val silenced = isSilenced(nowEpochMs, rule.severity)
-        instances[rule.id] = AlertInstance(
-            rule.id,
-            if (silenced) AlertState.SILENCED else AlertState.FIRING,
-            rule.severity, value, nowEpochMs,
-            lastNotifiedEpochMs = if (silenced) 0L else nowEpochMs,
-            labels = rule.labels,
-        )
-        val t = transition(
-            if (silenced) AlertState.SILENCED else AlertState.FIRING, !silenced, rule.severity,
-        )
+        instances[rule.id] =
+            AlertInstance(
+                rule.id,
+                if (silenced) AlertState.SILENCED else AlertState.FIRING,
+                rule.severity,
+                value,
+                nowEpochMs,
+                lastNotifiedEpochMs = if (silenced) 0L else nowEpochMs,
+                labels = rule.labels,
+            )
+        val t =
+            transition(
+                if (silenced) AlertState.SILENCED else AlertState.FIRING,
+                !silenced,
+                rule.severity,
+            )
         check(t.from == from) { "transition source mismatch" }
         return t
     }
 
     /** Evaluates many metrics at once; unknown metrics are ignored. */
-    public fun evaluateAll(values: Map<String, Double>, nowEpochMs: Long): List<AlertTransition> =
+    public fun evaluateAll(
+        values: Map<String, Double>,
+        nowEpochMs: Long,
+    ): List<AlertTransition> =
         rules.values.mapNotNull { rule ->
             values[rule.metric]?.let { evaluate(rule.id, it, nowEpochMs) }
         }
@@ -262,37 +311,53 @@ public data class HealthReport(
     public val isHealthy: Boolean get() = status == HealthStatus.UP
     public val downChecks: List<HealthCheckResult> get() = checks.filter { it.status == HealthStatus.DOWN }
 
-    public fun toJson(): String = buildString {
-        append("{\"status\":").append(JsonEscape.quoted(status.name))
-        append(",\"checkedAt\":").append(checkedAtEpochMs)
-        append(",\"checks\":[")
-        checks.forEachIndexed { index, check ->
-            if (index > 0) append(',')
-            append("{\"name\":").append(JsonEscape.quoted(check.name))
-            append(",\"status\":").append(JsonEscape.quoted(check.status.name))
-            append(",\"detail\":").append(JsonEscape.quoted(check.detail))
-            append(",\"latencyMs\":").append(QaMath.formatFixed(check.latencyMs, 3))
-            append('}')
+    public fun toJson(): String =
+        buildString {
+            append("{\"status\":").append(JsonEscape.quoted(status.name))
+            append(",\"checkedAt\":").append(checkedAtEpochMs)
+            append(",\"checks\":[")
+            checks.forEachIndexed { index, check ->
+                if (index > 0) append(',')
+                append("{\"name\":").append(JsonEscape.quoted(check.name))
+                append(",\"status\":").append(JsonEscape.quoted(check.status.name))
+                append(",\"detail\":").append(JsonEscape.quoted(check.detail))
+                append(",\"latencyMs\":").append(QaMath.formatFixed(check.latencyMs, 3))
+                append('}')
+            }
+            append("]}")
         }
-        append("]}")
-    }
 
-    public fun toCheckResult(id: String = "health", title: String = "system health"): CheckResult =
+    public fun toCheckResult(
+        id: String = "health",
+        title: String = "system health",
+    ): CheckResult =
         when (status) {
             HealthStatus.UP -> CheckResult.pass(id, title)
-            HealthStatus.DEGRADED -> CheckResult(
-                id, title, QaVerdict.WARN, Severity.MEDIUM,
-                checks.filter { it.status != HealthStatus.UP }
-                    .joinToString("; ") { "${it.name}: ${it.status} ${it.detail}" },
-            )
-            HealthStatus.DOWN -> CheckResult.fail(
-                id, title,
-                downChecks.joinToString("; ") { "${it.name}: ${it.detail}" },
-                Severity.CRITICAL,
-            )
-            HealthStatus.UNKNOWN -> CheckResult(
-                id, title, QaVerdict.WARN, Severity.LOW, "health unknown (no checks ran)",
-            )
+            HealthStatus.DEGRADED ->
+                CheckResult(
+                    id,
+                    title,
+                    QaVerdict.WARN,
+                    Severity.MEDIUM,
+                    checks
+                        .filter { it.status != HealthStatus.UP }
+                        .joinToString("; ") { "${it.name}: ${it.status} ${it.detail}" },
+                )
+            HealthStatus.DOWN ->
+                CheckResult.fail(
+                    id,
+                    title,
+                    downChecks.joinToString("; ") { "${it.name}: ${it.detail}" },
+                    Severity.CRITICAL,
+                )
+            HealthStatus.UNKNOWN ->
+                CheckResult(
+                    id,
+                    title,
+                    QaVerdict.WARN,
+                    Severity.LOW,
+                    "health unknown (no checks ran)",
+                )
         }
 }
 
@@ -324,38 +389,47 @@ public class HealthRegistry {
     public fun checkNames(): List<String> = entries.keys.toList()
 
     public fun runAll(nowEpochMs: Long): HealthReport {
-        val results = entries.values.map { entry ->
-            try {
-                entry.probe(nowEpochMs).copy(name = entry.name, checkedAtEpochMs = nowEpochMs)
-            } catch (t: Throwable) {
-                HealthCheckResult(
-                    entry.name, HealthStatus.DOWN,
-                    "probe threw ${t::class.simpleName}: ${t.message}",
-                    checkedAtEpochMs = nowEpochMs,
-                )
+        val results =
+            entries.values.map { entry ->
+                try {
+                    entry.probe(nowEpochMs).copy(name = entry.name, checkedAtEpochMs = nowEpochMs)
+                } catch (t: Throwable) {
+                    HealthCheckResult(
+                        entry.name,
+                        HealthStatus.DOWN,
+                        "probe threw ${t::class.simpleName}: ${t.message}",
+                        checkedAtEpochMs = nowEpochMs,
+                    )
+                }
             }
-        }
         return HealthReport(aggregate(results), results, nowEpochMs)
     }
 
     /** Readiness: only readiness checks count; liveness is runAll's DOWN view. */
     public fun readiness(nowEpochMs: Long): HealthReport {
-        val results = entries.values.filter { it.readiness }.map { entry ->
-            try {
-                entry.probe(nowEpochMs).copy(name = entry.name, checkedAtEpochMs = nowEpochMs)
-            } catch (t: Throwable) {
-                HealthCheckResult(
-                    entry.name, HealthStatus.DOWN, "probe threw ${t::class.simpleName}",
-                    checkedAtEpochMs = nowEpochMs,
-                )
+        val results =
+            entries.values.filter { it.readiness }.map { entry ->
+                try {
+                    entry.probe(nowEpochMs).copy(name = entry.name, checkedAtEpochMs = nowEpochMs)
+                } catch (t: Throwable) {
+                    HealthCheckResult(
+                        entry.name,
+                        HealthStatus.DOWN,
+                        "probe threw ${t::class.simpleName}",
+                        checkedAtEpochMs = nowEpochMs,
+                    )
+                }
             }
-        }
         return HealthReport(aggregate(results), results, nowEpochMs)
     }
 
     private fun aggregate(results: List<HealthCheckResult>): HealthStatus {
         if (results.isEmpty()) return HealthStatus.UNKNOWN
-        val criticalNames = entries.values.filter { it.critical }.map { it.name }.toSet()
+        val criticalNames =
+            entries.values
+                .filter { it.critical }
+                .map { it.name }
+                .toSet()
         val criticalDown = results.any { it.name in criticalNames && it.status == HealthStatus.DOWN }
         if (criticalDown) return HealthStatus.DOWN
         val anyBad = results.any { it.status != HealthStatus.UP }
@@ -368,32 +442,39 @@ public class HealthRegistry {
             freeBytes: () -> Long,
             warnFreeBytes: Long = 5L * 1024 * 1024 * 1024,
             downFreeBytes: Long = 1L * 1024 * 1024 * 1024,
-        ): (Long) -> HealthCheckResult = { now ->
-            val free = freeBytes()
-            val status = when {
-                free < downFreeBytes -> HealthStatus.DOWN
-                free < warnFreeBytes -> HealthStatus.DEGRADED
-                else -> HealthStatus.UP
+        ): (Long) -> HealthCheckResult =
+            { now ->
+                val free = freeBytes()
+                val status =
+                    when {
+                        free < downFreeBytes -> HealthStatus.DOWN
+                        free < warnFreeBytes -> HealthStatus.DEGRADED
+                        else -> HealthStatus.UP
+                    }
+                HealthCheckResult(
+                    "disk",
+                    status,
+                    "freeBytes=$free",
+                    checkedAtEpochMs = now,
+                )
             }
-            HealthCheckResult(
-                "disk", status, "freeBytes=$free", checkedAtEpochMs = now,
-            )
-        }
 
         /** Queue-depth probe: a render queue that only grows is a stuck worker. */
         public fun queueDepthProbe(
             depth: () -> Int,
             warnDepth: Int = 50,
             downDepth: Int = 200,
-        ): (Long) -> HealthCheckResult = { now ->
-            val current = depth()
-            val status = when {
-                current >= downDepth -> HealthStatus.DOWN
-                current >= warnDepth -> HealthStatus.DEGRADED
-                else -> HealthStatus.UP
+        ): (Long) -> HealthCheckResult =
+            { now ->
+                val current = depth()
+                val status =
+                    when {
+                        current >= downDepth -> HealthStatus.DOWN
+                        current >= warnDepth -> HealthStatus.DEGRADED
+                        else -> HealthStatus.UP
+                    }
+                HealthCheckResult("queue", status, "depth=$current", checkedAtEpochMs = now)
             }
-            HealthCheckResult("queue", status, "depth=$current", checkedAtEpochMs = now)
-        }
     }
 }
 
@@ -412,11 +493,17 @@ public class SloTracker(
         require(windowMs > 0) { "window must be positive" }
     }
 
-    private data class Event(val atEpochMs: Long, val good: Boolean)
+    private data class Event(
+        val atEpochMs: Long,
+        val good: Boolean,
+    )
 
     private val events = ArrayDeque<Event>()
 
-    public fun record(good: Boolean, atEpochMs: Long) {
+    public fun record(
+        good: Boolean,
+        atEpochMs: Long,
+    ) {
         events.addLast(Event(atEpochMs, good))
         prune(atEpochMs)
     }
@@ -449,7 +536,10 @@ public class SloTracker(
     }
 
     /** Burn rate over a sub-window: observed error rate / allowed error rate. */
-    public fun burnRate(nowEpochMs: Long, subWindowMs: Long): Double {
+    public fun burnRate(
+        nowEpochMs: Long,
+        subWindowMs: Long,
+    ): Double {
         require(subWindowMs > 0) { "sub-window must be positive" }
         prune(nowEpochMs)
         val cutoff = nowEpochMs - subWindowMs
@@ -476,17 +566,24 @@ public class SloTracker(
 
     public fun toCheckResult(nowEpochMs: Long): CheckResult {
         val remaining = budgetRemainingFraction(nowEpochMs)
-        val measurement = Measurement(
-            "errorBudgetRemaining", remaining, "", ">= 0", remaining >= 0.0,
-        )
+        val measurement =
+            Measurement(
+                "errorBudgetRemaining",
+                remaining,
+                "",
+                ">= 0",
+                remaining >= 0.0,
+            )
         return if (remaining >= 0.0) {
             CheckResult.pass("slo:$name", "SLO $name", listOf(measurement))
         } else {
             CheckResult.fail(
-                "slo:$name", "SLO $name",
+                "slo:$name",
+                "SLO $name",
                 "error budget exhausted: good fraction " +
                     "${QaMath.formatFixed(goodFraction(nowEpochMs), 4)} < target $targetFraction",
-                Severity.HIGH, listOf(measurement),
+                Severity.HIGH,
+                listOf(measurement),
             )
         }
     }
@@ -527,13 +624,15 @@ public class AnomalyDetector(
         }
         val spike = warmedUp && abs(z) >= zThreshold
         val shift = warmedUp && (cusumHigh >= cusumThreshold || cusumLow >= cusumThreshold)
-        val reason = when {
-            !warmedUp -> "warming up (${ewma.count}/$warmupSamples)"
-            spike -> "spike: z=${QaMath.formatFixed(z, 2)}"
-            shift -> "sustained shift: cusumHigh=${QaMath.formatFixed(cusumHigh, 2)} " +
-                "cusumLow=${QaMath.formatFixed(cusumLow, 2)}"
-            else -> "normal"
-        }
+        val reason =
+            when {
+                !warmedUp -> "warming up (${ewma.count}/$warmupSamples)"
+                spike -> "spike: z=${QaMath.formatFixed(z, 2)}"
+                shift ->
+                    "sustained shift: cusumHigh=${QaMath.formatFixed(cusumHigh, 2)} " +
+                        "cusumLow=${QaMath.formatFixed(cusumLow, 2)}"
+                else -> "normal"
+            }
         // Update after judging so the sample does not mask itself; but do not
         // learn from spikes, or the baseline chases the anomaly.
         if (!spike) ewma.update(value)

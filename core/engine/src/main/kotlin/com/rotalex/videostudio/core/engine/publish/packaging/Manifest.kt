@@ -48,7 +48,9 @@ data class PackageAsset(
 
 object Checksums {
     fun sha256Hex(bytes: ByteArray): String =
-        MessageDigest.getInstance("SHA-256").digest(bytes)
+        MessageDigest
+            .getInstance("SHA-256")
+            .digest(bytes)
             .joinToString("") { byte -> "%02x".format(byte) }
 
     fun sha256Hex(text: String): String = sha256Hex(text.encodeToByteArray())
@@ -56,8 +58,10 @@ object Checksums {
     /** Short human-checkable fingerprint for reports and file names. */
     fun fingerprint(text: String): String = StableHash.shortCode(text, 10)
 
-    fun verify(bytes: ByteArray, expectedSha256Hex: String): Boolean =
-        sha256Hex(bytes).equals(expectedSha256Hex, ignoreCase = true)
+    fun verify(
+        bytes: ByteArray,
+        expectedSha256Hex: String,
+    ): Boolean = sha256Hex(bytes).equals(expectedSha256Hex, ignoreCase = true)
 }
 
 /** Cover image specification and grid-safety checks. */
@@ -109,8 +113,10 @@ data class PublishPackage(
 
     val platforms: Set<Platform> get() = captions.keys
 
-    fun asset(kind: AssetKind, platform: Platform? = null): PackageAsset? =
-        assets.firstOrNull { it.kind == kind && (platform == null || it.platform == platform) }
+    fun asset(
+        kind: AssetKind,
+        platform: Platform? = null,
+    ): PackageAsset? = assets.firstOrNull { it.kind == kind && (platform == null || it.platform == platform) }
 
     /**
      * Content checksum over everything that affects what gets published.
@@ -118,21 +124,22 @@ data class PublishPackage(
      * and invalidates the approval.
      */
     fun contentChecksum(): String {
-        val material = buildString {
-            appendLine(videoId)
-            appendLine(accountId)
-            appendLine("${media.pixelWidth}x${media.pixelHeight}@${media.durationSeconds}")
-            for ((platform, caption) in captions.entries.sortedBy { it.key.id }) {
-                appendLine("${platform.id}:${textDigest(caption.text)}:${caption.title ?: ""}")
+        val material =
+            buildString {
+                appendLine(videoId)
+                appendLine(accountId)
+                appendLine("${media.pixelWidth}x${media.pixelHeight}@${media.durationSeconds}")
+                for ((platform, caption) in captions.entries.sortedBy { it.key.id }) {
+                    appendLine("${platform.id}:${textDigest(caption.text)}:${caption.title ?: ""}")
+                }
+                for (asset in assets.sortedBy { it.id }) {
+                    appendLine("${asset.id}:${asset.sha256Hex}")
+                }
+                for (track in subtitleTracks.sortedBy { it.language }) {
+                    appendLine("subs:${track.language}:${track.cues.size}")
+                }
+                appendLine("cover:${cover?.titleText ?: ""}")
             }
-            for (asset in assets.sortedBy { it.id }) {
-                appendLine("${asset.id}:${asset.sha256Hex}")
-            }
-            for (track in subtitleTracks.sortedBy { it.language }) {
-                appendLine("subs:${track.language}:${track.cues.size}")
-            }
-            appendLine("cover:${cover?.titleText ?: ""}")
-        }
         return Checksums.sha256Hex(material)
     }
 
@@ -141,10 +148,14 @@ data class PublishPackage(
         val problems = mutableListOf<String>()
         if (asset(AssetKind.VIDEO) == null) problems += "no video asset"
         for (platform in platforms) {
-            val profile = com.rotalex.videostudio.core.engine.publish.platforms
-                .PlatformProfiles.of(platform)
-            if (profile.supportsCustomCover && cover == null &&
-                asset(AssetKind.COVER, platform) == null && asset(AssetKind.COVER) == null
+            val profile =
+                com.rotalex.videostudio.core.engine.publish.platforms
+                    .PlatformProfiles
+                    .of(platform)
+            if (profile.supportsCustomCover &&
+                cover == null &&
+                asset(AssetKind.COVER, platform) == null &&
+                asset(AssetKind.COVER) == null
             ) {
                 problems += "no cover for ${platform.id}"
             }
@@ -158,20 +169,21 @@ data class PublishPackage(
     }
 
     /** Manifest as stable text: one asset per line, checksum last. */
-    fun manifestText(): String = buildString {
-        appendLine("package=$packageId")
-        appendLine("video=$videoId")
-        appendLine("account=$accountId")
-        appendLine("created=$createdAtEpochSecond")
-        appendLine("platforms=" + platforms.map { it.id }.sorted().joinToString(","))
-        for (asset in assets.sortedBy { it.id }) {
-            appendLine(
-                "asset=${asset.id} kind=${asset.kind.name.lowercase()} " +
-                    "file=${asset.fileName} bytes=${asset.sizeBytes} sha256=${asset.sha256Hex}",
-            )
-        }
-        appendLine("checksum=" + contentChecksum())
-    }.trimEnd()
+    fun manifestText(): String =
+        buildString {
+            appendLine("package=$packageId")
+            appendLine("video=$videoId")
+            appendLine("account=$accountId")
+            appendLine("created=$createdAtEpochSecond")
+            appendLine("platforms=" + platforms.map { it.id }.sorted().joinToString(","))
+            for (asset in assets.sortedBy { it.id }) {
+                appendLine(
+                    "asset=${asset.id} kind=${asset.kind.name.lowercase()} " +
+                        "file=${asset.fileName} bytes=${asset.sizeBytes} sha256=${asset.sha256Hex}",
+                )
+            }
+            appendLine("checksum=" + contentChecksum())
+        }.trimEnd()
 }
 
 object PackageNaming {
@@ -197,8 +209,7 @@ object PackageNaming {
             "." + extension.lowercase().removePrefix(".")
     }
 
-    fun isSafeFileName(name: String): Boolean =
-        name.isNotBlank() && name.none { it in "/\\:*?\"<>|" } && !name.startsWith(".")
+    fun isSafeFileName(name: String): Boolean = name.isNotBlank() && name.none { it in "/\\:*?\"<>|" } && !name.startsWith(".")
 }
 
 /** Thumbnail/cover variant scoring from measurable image facts. */
@@ -227,16 +238,18 @@ object CoverScorer {
     }
 
     fun rank(candidates: List<CoverCandidate>): List<Pair<CoverCandidate, Double>> =
-        candidates.map { it to score(it) }
+        candidates
+            .map { it to score(it) }
             .sortedWith(compareByDescending<Pair<CoverCandidate, Double>> { it.second }.thenBy { it.first.id })
 
-    private fun coverageScore(ratio: Double): Double = when {
-        ratio <= 0.0 -> 0.0
-        ratio < 0.08 -> ratio / 0.08 * 0.7
-        ratio <= 0.30 -> 1.0
-        ratio <= 0.50 -> 1.0 - (ratio - 0.30) / 0.20 * 0.6
-        else -> 0.4
-    }
+    private fun coverageScore(ratio: Double): Double =
+        when {
+            ratio <= 0.0 -> 0.0
+            ratio < 0.08 -> ratio / 0.08 * 0.7
+            ratio <= 0.30 -> 1.0
+            ratio <= 0.50 -> 1.0 - (ratio - 0.30) / 0.20 * 0.6
+            else -> 0.4
+        }
 
     private fun brightnessScore(mean: Double): Double {
         val distance = kotlin.math.abs(mean - 0.55)

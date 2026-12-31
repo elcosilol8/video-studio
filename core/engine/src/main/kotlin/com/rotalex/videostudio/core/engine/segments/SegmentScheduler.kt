@@ -11,10 +11,13 @@ package com.rotalex.videostudio.core.engine.segments
 public enum class SchedulePolicy {
     /** Longest segment first: minimizes makespan tail. */
     LONGEST_FIRST,
+
     /** Segments nearest the playhead first: preview readiness. */
     PLAYHEAD_FIRST,
+
     /** Timeline order: predictable, simplest progress reporting. */
     TIMELINE_ORDER,
+
     /** Missing-from-CAS only, longest first among those. */
     MISSING_LONGEST_FIRST,
 }
@@ -41,6 +44,7 @@ public data class SegmentSchedule(
 ) {
     /** Jobs in start order. */
     public val inStartOrder: List<ScheduledSegment> get() = jobs.sortedBy { it.startOrder }
+
     /** Estimated load per worker slot. */
     public fun loadByWorker(): Map<Int, Long> =
         jobs.groupBy { it.workerSlot }.mapValues { (_, slotJobs) -> slotJobs.sumOf { it.estimatedCostMillis } }
@@ -63,18 +67,20 @@ public object SegmentScheduler {
     ): SegmentSchedule {
         require(workerCount > 0) { "workerCount must be positive" }
         val pending = plan.segments.filter { it.index !in alreadyCached }
-        val ordered = when (policy) {
-            SchedulePolicy.LONGEST_FIRST, SchedulePolicy.MISSING_LONGEST_FIRST ->
-                pending.sortedByDescending { costMillisFor(it.index) }
-            SchedulePolicy.TIMELINE_ORDER -> pending.sortedBy { it.index }
-            SchedulePolicy.PLAYHEAD_FIRST -> pending.sortedBy { segment ->
-                when {
-                    playheadFrame < segment.range.startFrame -> segment.range.startFrame - playheadFrame
-                    playheadFrame >= segment.range.endFrameExclusive -> playheadFrame - segment.range.endFrameExclusive + 1L
-                    else -> 0L
-                }
+        val ordered =
+            when (policy) {
+                SchedulePolicy.LONGEST_FIRST, SchedulePolicy.MISSING_LONGEST_FIRST ->
+                    pending.sortedByDescending { costMillisFor(it.index) }
+                SchedulePolicy.TIMELINE_ORDER -> pending.sortedBy { it.index }
+                SchedulePolicy.PLAYHEAD_FIRST ->
+                    pending.sortedBy { segment ->
+                        when {
+                            playheadFrame < segment.range.startFrame -> segment.range.startFrame - playheadFrame
+                            playheadFrame >= segment.range.endFrameExclusive -> playheadFrame - segment.range.endFrameExclusive + 1L
+                            else -> 0L
+                        }
+                    }
             }
-        }
         val loads = LongArray(workerCount)
         val jobs = mutableListOf<ScheduledSegment>()
         for ((order, segment) in ordered.withIndex()) {
@@ -88,18 +94,24 @@ public object SegmentScheduler {
             jobs = jobs,
             workerCount = workerCount,
             estimatedMakespanMillis = loads.maxOrNull() ?: 0L,
-            skippedIndexes = plan.segments.map { it.index }.filter { it in alreadyCached }.sorted(),
+            skippedIndexes =
+                plan.segments
+                    .map { it.index }
+                    .filter { it in alreadyCached }
+                    .sorted(),
         )
     }
 
     /** Speedup versus serial encoding of the same jobs. */
     public fun speedup(schedule: SegmentSchedule): Double {
         val serial = schedule.jobs.sumOf { it.estimatedCostMillis }
-        return if (schedule.estimatedMakespanMillis == 0L) 1.0
-        else serial.toDouble() / schedule.estimatedMakespanMillis.toDouble()
+        return if (schedule.estimatedMakespanMillis == 0L) {
+            1.0
+        } else {
+            serial.toDouble() / schedule.estimatedMakespanMillis.toDouble()
+        }
     }
 
     /** Parallel efficiency: speedup / worker count, in (0,1]. */
-    public fun efficiency(schedule: SegmentSchedule): Double =
-        speedup(schedule) / schedule.workerCount
+    public fun efficiency(schedule: SegmentSchedule): Double = speedup(schedule) / schedule.workerCount
 }

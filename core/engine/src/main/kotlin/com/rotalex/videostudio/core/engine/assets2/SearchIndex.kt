@@ -14,21 +14,62 @@ import kotlin.math.max
  */
 
 object Tokenizer {
-
-    val STOPWORDS: Set<String> = setOf(
-        // English
-        "the", "a", "an", "and", "or", "of", "to", "in", "on", "for", "with",
-        "at", "by", "from", "is", "it", "this", "that", "as", "be", "are",
-        // Spanish
-        "el", "la", "los", "las", "un", "una", "unos", "unas", "de", "del",
-        "en", "y", "o", "con", "para", "por", "al", "es", "se", "su", "que"
-    )
+    val STOPWORDS: Set<String> =
+        setOf(
+            // English
+            "the",
+            "a",
+            "an",
+            "and",
+            "or",
+            "of",
+            "to",
+            "in",
+            "on",
+            "for",
+            "with",
+            "at",
+            "by",
+            "from",
+            "is",
+            "it",
+            "this",
+            "that",
+            "as",
+            "be",
+            "are",
+            // Spanish
+            "el",
+            "la",
+            "los",
+            "las",
+            "un",
+            "una",
+            "unos",
+            "unas",
+            "de",
+            "del",
+            "en",
+            "y",
+            "o",
+            "con",
+            "para",
+            "por",
+            "al",
+            "es",
+            "se",
+            "su",
+            "que",
+        )
 
     /**
      * Splits text into folded tokens. CamelCase and snake_case identifiers
      * are split, numbers kept, one-character tokens dropped (except digits).
      */
-    fun tokenize(text: String, dropStopwords: Boolean = true): List<String> {
+    fun tokenize(
+        text: String,
+        dropStopwords: Boolean = true,
+    ): List<String> {
         val spaced = StringBuilder()
         var previous: Char? = null
         for (ch in text) {
@@ -41,6 +82,7 @@ object Tokenizer {
         val folded = foldAccents(spaced.toString())
         val tokens = ArrayList<String>()
         val current = StringBuilder()
+
         fun flush() {
             if (current.isNotEmpty()) {
                 val token = current.toString()
@@ -74,7 +116,10 @@ object Tokenizer {
     }
 
     /** Jaccard similarity over trigram sets, 0..1. */
-    fun trigramSimilarity(a: String, b: String): Double {
+    fun trigramSimilarity(
+        a: String,
+        b: String,
+    ): Double {
         val ta = trigrams(a)
         val tb = trigrams(b)
         if (ta.isEmpty() || tb.isEmpty()) return 0.0
@@ -84,7 +129,11 @@ object Tokenizer {
     }
 
     /** Levenshtein edit distance with early exit above [maxDistance]. */
-    fun editDistance(a: String, b: String, maxDistance: Int = Int.MAX_VALUE): Int {
+    fun editDistance(
+        a: String,
+        b: String,
+        maxDistance: Int = Int.MAX_VALUE,
+    ): Int {
         if (a == b) return 0
         if (kotlin.math.abs(a.length - b.length) > maxDistance) return maxDistance + 1
         var previousRow = IntArray(b.length + 1) { it }
@@ -94,11 +143,12 @@ object Tokenizer {
             var rowMin = currentRow[0]
             for (j in 1..b.length) {
                 val cost = if (a[i - 1] == b[j - 1]) 0 else 1
-                currentRow[j] = minOf(
-                    previousRow[j] + 1,
-                    currentRow[j - 1] + 1,
-                    previousRow[j - 1] + cost
-                )
+                currentRow[j] =
+                    minOf(
+                        previousRow[j] + 1,
+                        currentRow[j - 1] + 1,
+                        previousRow[j - 1] + cost,
+                    )
                 if (currentRow[j] < rowMin) rowMin = currentRow[j]
             }
             if (rowMin > maxDistance) return maxDistance + 1
@@ -111,8 +161,15 @@ object Tokenizer {
 }
 
 /** Indexed fields with their BM25 weight multipliers. */
-enum class IndexField(val weight: Double) {
-    NAME(3.0), TAGS(2.5), DESCRIPTION(1.0), COLLECTION(1.5), METADATA(0.7), OWNER(0.5)
+enum class IndexField(
+    val weight: Double,
+) {
+    NAME(3.0),
+    TAGS(2.5),
+    DESCRIPTION(1.0),
+    COLLECTION(1.5),
+    METADATA(0.7),
+    OWNER(0.5),
 }
 
 /** One document in the index (derived from an [AssetRecord]). */
@@ -127,21 +184,26 @@ data class IndexDocument(
     val sizeBytes: Long,
     val durationMs: Long?,
     val createdAtMs: Long,
-    val hasLicense: Boolean
+    val hasLicense: Boolean,
 ) {
     companion object {
-        fun fromAsset(asset: AssetRecord, collectionNames: List<String> = emptyList()): IndexDocument =
+        fun fromAsset(
+            asset: AssetRecord,
+            collectionNames: List<String> = emptyList(),
+        ): IndexDocument =
             IndexDocument(
                 assetId = asset.id,
-                fields = mapOf(
-                    IndexField.NAME to MimeRegistry.stemOf(asset.name),
-                    IndexField.TAGS to asset.tags.joinToString(" "),
-                    IndexField.DESCRIPTION to asset.description,
-                    IndexField.COLLECTION to collectionNames.joinToString(" "),
-                    IndexField.METADATA to asset.metadata.entries
-                        .joinToString(" ") { "${it.key} ${it.value}" },
-                    IndexField.OWNER to asset.ownerId
-                ),
+                fields =
+                    mapOf(
+                        IndexField.NAME to MimeRegistry.stemOf(asset.name),
+                        IndexField.TAGS to asset.tags.joinToString(" "),
+                        IndexField.DESCRIPTION to asset.description,
+                        IndexField.COLLECTION to collectionNames.joinToString(" "),
+                        IndexField.METADATA to
+                            asset.metadata.entries
+                                .joinToString(" ") { "${it.key} ${it.value}" },
+                        IndexField.OWNER to asset.ownerId,
+                    ),
                 kind = asset.kind,
                 status = asset.status,
                 tags = asset.tags,
@@ -150,7 +212,7 @@ data class IndexDocument(
                 sizeBytes = asset.sizeBytes,
                 durationMs = asset.durationMs,
                 createdAtMs = asset.createdAtMs,
-                hasLicense = asset.licenseId != null
+                hasLicense = asset.licenseId != null,
             )
     }
 }
@@ -168,15 +230,18 @@ data class SearchQuery(
     val minSizeBytes: Long? = null,
     val maxSizeBytes: Long? = null,
     val limit: Int = 50,
-    val offset: Int = 0
+    val offset: Int = 0,
 ) {
     val isEmpty: Boolean
-        get() = terms.isEmpty() && phrases.isEmpty() && fieldTerms.isEmpty() &&
-            tagFilters.isEmpty() && kindFilters.isEmpty()
+        get() =
+            terms.isEmpty() &&
+                phrases.isEmpty() &&
+                fieldTerms.isEmpty() &&
+                tagFilters.isEmpty() &&
+                kindFilters.isEmpty()
 }
 
 object QueryParser {
-
     /**
      * Query language:
      * - bare words: ranked terms
@@ -222,8 +287,10 @@ object QueryParser {
                     val value = word.substringAfter(':')
                     when (key) {
                         "tag" -> normalizeTag(value)?.let { tagFilters.add(it) }
-                        "kind" -> runCatching { MediaKind.valueOf(value.uppercase()) }
-                            .getOrNull()?.let { kindFilters.add(it) }
+                        "kind" ->
+                            runCatching { MediaKind.valueOf(value.uppercase()) }
+                                .getOrNull()
+                                ?.let { kindFilters.add(it) }
                         "name" -> addFieldTerm(fieldTerms, IndexField.NAME, value)
                         "desc", "description" ->
                             addFieldTerm(fieldTerms, IndexField.DESCRIPTION, value)
@@ -234,8 +301,11 @@ object QueryParser {
                         "size" -> {
                             val parsed = parseSizeFilter(value)
                             if (parsed != null) {
-                                if (parsed.first) minSize = parsed.second
-                                else maxSize = parsed.second
+                                if (parsed.first) {
+                                    minSize = parsed.second
+                                } else {
+                                    maxSize = parsed.second
+                                }
                             }
                         }
                         else -> terms.addAll(Tokenizer.tokenize(word))
@@ -252,14 +322,14 @@ object QueryParser {
             tagFilters = tagFilters,
             kindFilters = kindFilters,
             minSizeBytes = minSize,
-            maxSizeBytes = maxSize
+            maxSizeBytes = maxSize,
         )
     }
 
     private fun addFieldTerm(
         fieldTerms: MutableMap<IndexField, MutableList<String>>,
         field: IndexField,
-        value: String
+        value: String,
     ) {
         val tokens = Tokenizer.tokenize(value)
         if (tokens.isNotEmpty()) {
@@ -270,13 +340,14 @@ object QueryParser {
     /** Returns (isMinimum, bytes) for `>10mb` / `<1gb` / `>=...` forms. */
     fun parseSizeFilter(value: String): Pair<Boolean, Long>? {
         val trimmed = value.trim()
-        val (isMin, rest) = when {
-            trimmed.startsWith(">=") -> true to trimmed.substring(2)
-            trimmed.startsWith(">") -> true to trimmed.substring(1)
-            trimmed.startsWith("<=") -> false to trimmed.substring(2)
-            trimmed.startsWith("<") -> false to trimmed.substring(1)
-            else -> return null
-        }
+        val (isMin, rest) =
+            when {
+                trimmed.startsWith(">=") -> true to trimmed.substring(2)
+                trimmed.startsWith(">") -> true to trimmed.substring(1)
+                trimmed.startsWith("<=") -> false to trimmed.substring(2)
+                trimmed.startsWith("<") -> false to trimmed.substring(1)
+                else -> return null
+            }
         val size = ByteSize.parse(rest) ?: return null
         return isMin to size.bytes
     }
@@ -287,7 +358,7 @@ data class SearchHit(
     val assetId: AssetId,
     val score: Double,
     val matchedTerms: List<String>,
-    val matchedFields: Set<IndexField>
+    val matchedFields: Set<IndexField>,
 )
 
 /** Facet counts computed over the full matched set (before paging). */
@@ -296,14 +367,14 @@ data class SearchFacets(
     val byStatus: Map<AssetStatus, Int>,
     val topTags: List<Pair<String, Int>>,
     val licensedCount: Int,
-    val unlicensedCount: Int
+    val unlicensedCount: Int,
 )
 
 data class SearchResults(
     val hits: List<SearchHit>,
     val totalMatches: Int,
     val facets: SearchFacets,
-    val suggestions: List<String> = emptyList()
+    val suggestions: List<String> = emptyList(),
 )
 
 /**
@@ -312,9 +383,10 @@ data class SearchResults(
  */
 class AssetSearchIndex(
     private val k1: Double = 1.2,
-    private val b: Double = 0.75
+    private val b: Double = 0.75,
 ) {
     private val documents = LinkedHashMap<AssetId, IndexDocument>()
+
     // term -> assetId -> field -> frequency
     private val postings = HashMap<String, HashMap<AssetId, HashMap<IndexField, Int>>>()
     private val docLengths = HashMap<AssetId, Double>()
@@ -346,7 +418,10 @@ class AssetSearchIndex(
         totalDocLength += weightedLength
     }
 
-    fun addAsset(asset: AssetRecord, collectionNames: List<String> = emptyList()) {
+    fun addAsset(
+        asset: AssetRecord,
+        collectionNames: List<String> = emptyList(),
+    ) {
         add(IndexDocument.fromAsset(asset, collectionNames))
     }
 
@@ -371,13 +446,15 @@ class AssetSearchIndex(
         totalDocLength = 0.0
     }
 
-    fun rebuild(assets: List<AssetRecord>, collectionNames: (AssetRecord) -> List<String> = { emptyList() }) {
+    fun rebuild(
+        assets: List<AssetRecord>,
+        collectionNames: (AssetRecord) -> List<String> = { emptyList() },
+    ) {
         clear()
         for (asset in assets) addAsset(asset, collectionNames(asset))
     }
 
-    private fun averageDocLength(): Double =
-        if (documents.isEmpty()) 1.0 else max(1.0, totalDocLength / documents.size)
+    private fun averageDocLength(): Double = if (documents.isEmpty()) 1.0 else max(1.0, totalDocLength / documents.size)
 
     private fun idf(term: String): Double {
         val documentFrequency = postings[term]?.size ?: 0
@@ -386,7 +463,10 @@ class AssetSearchIndex(
         return ln(1.0 + (n - documentFrequency + 0.5) / (documentFrequency + 0.5))
     }
 
-    private fun passesFilters(document: IndexDocument, query: SearchQuery): Boolean {
+    private fun passesFilters(
+        document: IndexDocument,
+        query: SearchQuery,
+    ): Boolean {
         if (query.accountId != null && document.accountId != query.accountId) return false
         if (query.kindFilters.isNotEmpty() && document.kind !in query.kindFilters) return false
         if (!document.tags.containsAll(query.tagFilters)) return false
@@ -399,7 +479,10 @@ class AssetSearchIndex(
         return true
     }
 
-    private fun containsPhrase(assetId: AssetId, phrase: List<String>): Boolean {
+    private fun containsPhrase(
+        assetId: AssetId,
+        phrase: List<String>,
+    ): Boolean {
         val tokensByField = docTokens[assetId] ?: return false
         for ((field, tokens) in tokensByField) {
             if (field != IndexField.NAME && field != IndexField.DESCRIPTION) continue
@@ -424,7 +507,10 @@ class AssetSearchIndex(
         val matchedFields = HashMap<AssetId, MutableSet<IndexField>>()
         val averageLength = averageDocLength()
 
-        fun accumulate(term: String, onlyField: IndexField?) {
+        fun accumulate(
+            term: String,
+            onlyField: IndexField?,
+        ) {
             val byDoc = postings[term] ?: return
             val termIdf = idf(term)
             for ((assetId, byField) in byDoc) {
@@ -436,8 +522,9 @@ class AssetSearchIndex(
                 }
                 if (weightedFrequency <= 0.0) continue
                 val docLength = docLengths[assetId] ?: averageLength
-                val denominator = weightedFrequency +
-                    k1 * (1 - b + b * docLength / averageLength)
+                val denominator =
+                    weightedFrequency +
+                        k1 * (1 - b + b * docLength / averageLength)
                 val contribution = termIdf * weightedFrequency * (k1 + 1) / denominator
                 scores[assetId] = (scores[assetId] ?: 0.0) + contribution
                 matchedTerms.getOrPut(assetId) { LinkedHashSet() }.add(term)
@@ -452,8 +539,10 @@ class AssetSearchIndex(
             for (term in phrase) accumulate(term, null)
         }
 
-        val hasTextQuery = query.terms.isNotEmpty() || query.fieldTerms.isNotEmpty() ||
-            query.phrases.isNotEmpty()
+        val hasTextQuery =
+            query.terms.isNotEmpty() ||
+                query.fieldTerms.isNotEmpty() ||
+                query.phrases.isNotEmpty()
         val candidateIds: Set<AssetId> = if (hasTextQuery) scores.keys else documents.keys
 
         val hits = ArrayList<SearchHit>()
@@ -475,8 +564,8 @@ class AssetSearchIndex(
                     assetId = assetId,
                     score = score,
                     matchedTerms = matchedTerms[assetId]?.toList() ?: emptyList(),
-                    matchedFields = matchedFields[assetId] ?: emptySet()
-                )
+                    matchedFields = matchedFields[assetId] ?: emptySet(),
+                ),
             )
         }
         hits.sortWith(compareByDescending<SearchHit> { it.score }.thenBy { it.assetId.value })
@@ -487,8 +576,11 @@ class AssetSearchIndex(
         return SearchResults(page, hits.size, facets, suggestions)
     }
 
-    fun search(rawQuery: String, limit: Int = 50, accountId: String? = null): SearchResults =
-        search(QueryParser.parse(rawQuery).copy(limit = limit, accountId = accountId))
+    fun search(
+        rawQuery: String,
+        limit: Int = 50,
+        accountId: String? = null,
+    ): SearchResults = search(QueryParser.parse(rawQuery).copy(limit = limit, accountId = accountId))
 
     private fun computeFacets(documents: List<IndexDocument>): SearchFacets {
         val tagCounts = HashMap<String, Int>()
@@ -498,16 +590,21 @@ class AssetSearchIndex(
         return SearchFacets(
             byKind = documents.groupingBy { it.kind }.eachCount(),
             byStatus = documents.groupingBy { it.status }.eachCount(),
-            topTags = tagCounts.entries.map { it.key to it.value }
-                .sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first })
-                .take(20),
+            topTags =
+                tagCounts.entries
+                    .map { it.key to it.value }
+                    .sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first })
+                    .take(20),
             licensedCount = documents.count { it.hasLicense },
-            unlicensedCount = documents.count { !it.hasLicense }
+            unlicensedCount = documents.count { !it.hasLicense },
         )
     }
 
     /** Prefix completion over indexed terms, most frequent first. */
-    fun complete(prefix: String, limit: Int = 10): List<String> {
+    fun complete(
+        prefix: String,
+        limit: Int = 10,
+    ): List<String> {
         val folded = foldAccents(prefix.trim())
         if (folded.isEmpty()) return emptyList()
         return postings.entries
@@ -515,22 +612,25 @@ class AssetSearchIndex(
             .sortedWith(
                 compareByDescending<Map.Entry<String, HashMap<AssetId, HashMap<IndexField, Int>>>> {
                     it.value.size
-                }.thenBy { it.key }
-            )
-            .take(limit)
+                }.thenBy { it.key },
+            ).take(limit)
             .map { it.key }
     }
 
     /** "Did you mean" suggestions for terms with no postings. */
-    fun suggest(terms: List<String>, limit: Int = 5): List<String> {
+    fun suggest(
+        terms: List<String>,
+        limit: Int = 5,
+    ): List<String> {
         val suggestions = LinkedHashSet<String>()
         for (term in terms) {
             if (postings.containsKey(term)) continue
             val maxDistance = if (term.length <= 4) 1 else 2
-            val candidates = postings.keys
-                .map { candidate -> candidate to Tokenizer.editDistance(term, candidate, maxDistance) }
-                .filter { it.second <= maxDistance }
-                .sortedWith(compareBy({ it.second }, { it.first }))
+            val candidates =
+                postings.keys
+                    .map { candidate -> candidate to Tokenizer.editDistance(term, candidate, maxDistance) }
+                    .filter { it.second <= maxDistance }
+                    .sortedWith(compareBy({ it.second }, { it.first }))
             for ((candidate, _) in candidates.take(3)) suggestions.add(candidate)
             if (suggestions.size >= limit) break
         }
@@ -539,16 +639,22 @@ class AssetSearchIndex(
 
     /** Most common terms in the index (for tag clouds / diagnostics). */
     fun topTerms(limit: Int = 20): List<Pair<String, Int>> =
-        postings.entries.map { it.key to it.value.size }
+        postings.entries
+            .map { it.key to it.value.size }
             .sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first })
             .take(limit)
 
     /** Related assets: shared rare terms with the given asset. */
-    fun related(assetId: AssetId, limit: Int = 10): List<SearchHit> {
+    fun related(
+        assetId: AssetId,
+        limit: Int = 10,
+    ): List<SearchHit> {
         val tokens = docTokens[assetId]?.values?.flatten()?.toSet() ?: return emptyList()
-        val rareTerms = tokens.filter { (postings[it]?.size ?: 0) in 2..50 }
-            .sortedBy { postings[it]?.size ?: 0 }
-            .take(12)
+        val rareTerms =
+            tokens
+                .filter { (postings[it]?.size ?: 0) in 2..50 }
+                .sortedBy { postings[it]?.size ?: 0 }
+                .take(12)
         if (rareTerms.isEmpty()) return emptyList()
         val results = search(SearchQuery(terms = rareTerms, limit = limit + 1))
         return results.hits.filter { it.assetId != assetId }.take(limit)

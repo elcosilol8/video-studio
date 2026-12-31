@@ -9,7 +9,10 @@ import kotlin.math.abs
  * lines up alerts, errors and slow traces on one clock.
  */
 
-public data class TimePoint(val timestampEpochMs: Long, val value: Double)
+public data class TimePoint(
+    val timestampEpochMs: Long,
+    val value: Double,
+)
 
 public class TimeSeries(
     public val name: String,
@@ -23,7 +26,10 @@ public class TimeSeries(
     private var dropped = 0L
 
     /** Appends a point; out-of-order points are inserted in timestamp order. */
-    public fun append(timestampEpochMs: Long, value: Double) {
+    public fun append(
+        timestampEpochMs: Long,
+        value: Double,
+    ) {
         require(!value.isNaN()) { "NaN point in series '$name'" }
         val point = TimePoint(timestampEpochMs, value)
         if (points.isEmpty() || timestampEpochMs >= points.last().timestampEpochMs) {
@@ -42,11 +48,15 @@ public class TimeSeries(
     }
 
     public val size: Int get() = points.size
+
     public fun droppedCount(): Long = dropped
+
     public fun all(): List<TimePoint> = points.toList()
 
-    public fun window(fromEpochMs: Long, toEpochMs: Long): List<TimePoint> =
-        points.filter { it.timestampEpochMs in fromEpochMs..toEpochMs }
+    public fun window(
+        fromEpochMs: Long,
+        toEpochMs: Long,
+    ): List<TimePoint> = points.filter { it.timestampEpochMs in fromEpochMs..toEpochMs }
 
     public fun latest(): TimePoint? = points.lastOrNull()
 
@@ -88,16 +98,20 @@ public class TimeSeries(
         val ratePerSecond: Double,
     )
 
-    public fun stats(fromEpochMs: Long, toEpochMs: Long): WindowStats {
+    public fun stats(
+        fromEpochMs: Long,
+        toEpochMs: Long,
+    ): WindowStats {
         val window = window(fromEpochMs, toEpochMs)
         if (window.isEmpty()) return WindowStats(0, 0.0, 0.0, 0.0, 0.0, 0.0)
         val values = window.map { it.value }.toDoubleArray()
         val durationSeconds = (toEpochMs - fromEpochMs) / 1000.0
-        val rate = if (durationSeconds > 0 && window.size >= 2) {
-            (window.last().value - window.first().value) / durationSeconds
-        } else {
-            0.0
-        }
+        val rate =
+            if (durationSeconds > 0 && window.size >= 2) {
+                (window.last().value - window.first().value) / durationSeconds
+            } else {
+                0.0
+            }
         return WindowStats(
             count = window.size,
             mean = QaMath.mean(values),
@@ -139,11 +153,12 @@ public class TimeSeries(
             var bestIndex = bucketStart
             var bestArea = -1.0
             for (i in bucketStart until bucketEnd) {
-                val area = abs(
-                    (previous.timestampEpochMs - avgX) * (data[i].value - previous.value) -
-                        (previous.timestampEpochMs - data[i].timestampEpochMs) *
-                        (avgY - previous.value),
-                ) / 2.0
+                val area =
+                    abs(
+                        (previous.timestampEpochMs - avgX) * (data[i].value - previous.value) -
+                            (previous.timestampEpochMs - data[i].timestampEpochMs) *
+                            (avgY - previous.value),
+                    ) / 2.0
                 if (area > bestArea) {
                     bestArea = area
                     bestIndex = i
@@ -192,25 +207,29 @@ public class TimeSeries(
 }
 
 /** Registry of named series with a shared retention sweep. */
-public class TimeSeriesStore(private val maxPointsPerSeries: Int = 100_000) {
+public class TimeSeriesStore(
+    private val maxPointsPerSeries: Int = 100_000,
+) {
     private val series = LinkedHashMap<String, TimeSeries>()
 
-    public fun series(name: String): TimeSeries =
-        series.getOrPut(name) { TimeSeries(name, maxPointsPerSeries) }
+    public fun series(name: String): TimeSeries = series.getOrPut(name) { TimeSeries(name, maxPointsPerSeries) }
 
-    public fun record(name: String, timestampEpochMs: Long, value: Double) {
+    public fun record(
+        name: String,
+        timestampEpochMs: Long,
+        value: Double,
+    ) {
         series(name).append(timestampEpochMs, value)
     }
 
     public fun names(): List<String> = series.keys.sorted()
+
     public fun totalPoints(): Int = series.values.sumOf { it.size }
 
-    public fun pruneAll(cutoffEpochMs: Long): Int =
-        series.values.sumOf { it.pruneOlderThan(cutoffEpochMs) }
+    public fun pruneAll(cutoffEpochMs: Long): Int = series.values.sumOf { it.pruneOlderThan(cutoffEpochMs) }
 
     /** Feeds alert evaluation: latest values as a metric map. */
-    public fun latestValues(): Map<String, Double> =
-        series.entries.mapNotNull { (name, s) -> s.latest()?.let { name to it.value } }.toMap()
+    public fun latestValues(): Map<String, Double> = series.entries.mapNotNull { (name, s) -> s.latest()?.let { name to it.value } }.toMap()
 }
 
 public enum class IncidentEventKind { ALERT_FIRING, ALERT_RESOLVED, ERROR_LOG, SLOW_TRACE, HEALTH_CHANGE, NOTE }
@@ -238,36 +257,46 @@ public object IncidentTimeline {
         val events = mutableListOf<IncidentEvent>()
         for (transition in transitions) {
             when (transition.to) {
-                AlertState.FIRING, AlertState.SILENCED -> events += IncidentEvent(
-                    transition.atEpochMs, IncidentEventKind.ALERT_FIRING,
-                    "alert ${transition.ruleId} firing",
-                    "value=${transition.value}",
-                    transition.severity,
-                )
-                AlertState.RESOLVED -> events += IncidentEvent(
-                    transition.atEpochMs, IncidentEventKind.ALERT_RESOLVED,
-                    "alert ${transition.ruleId} resolved",
-                    "value=${transition.value}",
-                    Severity.INFO,
-                )
+                AlertState.FIRING, AlertState.SILENCED ->
+                    events +=
+                        IncidentEvent(
+                            transition.atEpochMs,
+                            IncidentEventKind.ALERT_FIRING,
+                            "alert ${transition.ruleId} firing",
+                            "value=${transition.value}",
+                            transition.severity,
+                        )
+                AlertState.RESOLVED ->
+                    events +=
+                        IncidentEvent(
+                            transition.atEpochMs,
+                            IncidentEventKind.ALERT_RESOLVED,
+                            "alert ${transition.ruleId} resolved",
+                            "value=${transition.value}",
+                            Severity.INFO,
+                        )
                 else -> Unit
             }
         }
         // Collapse error bursts: same logger+type within 60 s is one event.
-        val sortedErrors = errorLogs
-            .filter { it.level.atLeast(LogLevel.ERROR) }
-            .sortedBy { it.timestampEpochMs }
+        val sortedErrors =
+            errorLogs
+                .filter { it.level.atLeast(LogLevel.ERROR) }
+                .sortedBy { it.timestampEpochMs }
         var burstStart: LogRecord? = null
         var burstCount = 0
+
         fun flushBurst() {
             val start = burstStart ?: return
-            events += IncidentEvent(
-                start.timestampEpochMs, IncidentEventKind.ERROR_LOG,
-                "${start.logger}: ${start.message}",
-                if (burstCount > 1) "x$burstCount in burst" else start.errorMessage,
-                Severity.HIGH,
-                start.traceId,
-            )
+            events +=
+                IncidentEvent(
+                    start.timestampEpochMs,
+                    IncidentEventKind.ERROR_LOG,
+                    "${start.logger}: ${start.message}",
+                    if (burstCount > 1) "x$burstCount in burst" else start.errorMessage,
+                    Severity.HIGH,
+                    start.traceId,
+                )
             burstStart = null
             burstCount = 0
         }
@@ -286,41 +315,47 @@ public object IncidentTimeline {
             }
         }
         flushBurst()
-        val slowRoots = spans.filter {
-            it.parentSpanId.isEmpty() && it.durationMs >= slowTraceThresholdMs
-        }
+        val slowRoots =
+            spans.filter {
+                it.parentSpanId.isEmpty() && it.durationMs >= slowTraceThresholdMs
+            }
         for (span in slowRoots) {
-            events += IncidentEvent(
-                span.startEpochMs, IncidentEventKind.SLOW_TRACE,
-                "slow trace ${span.name} (${span.durationMs}ms)",
-                severity = Severity.MEDIUM,
-                traceId = span.traceId,
-            )
+            events +=
+                IncidentEvent(
+                    span.startEpochMs,
+                    IncidentEventKind.SLOW_TRACE,
+                    "slow trace ${span.name} (${span.durationMs}ms)",
+                    severity = Severity.MEDIUM,
+                    traceId = span.traceId,
+                )
         }
         return events.sortedWith(
             compareBy<IncidentEvent> { it.timestampEpochMs }.thenBy { it.kind.ordinal },
         )
     }
 
-    public fun render(events: List<IncidentEvent>): String = buildString {
-        for (event in events) {
-            append(event.timestampEpochMs)
-            append(" [").append(event.kind.name).append("] ")
-            append(event.title)
-            if (event.detail.isNotEmpty()) append(" — ").append(event.detail)
-            if (event.traceId.isNotEmpty()) append(" trace=").append(event.traceId.take(8))
-            appendLine()
-        }
-    }.trimEnd()
+    public fun render(events: List<IncidentEvent>): String =
+        buildString {
+            for (event in events) {
+                append(event.timestampEpochMs)
+                append(" [").append(event.kind.name).append("] ")
+                append(event.title)
+                if (event.detail.isNotEmpty()) append(" — ").append(event.detail)
+                if (event.traceId.isNotEmpty()) append(" trace=").append(event.traceId.take(8))
+                appendLine()
+            }
+        }.trimEnd()
 
     /** Incident duration: first firing to last resolution; null if unresolved. */
     public fun incidentDurationMs(events: List<IncidentEvent>): Long? {
-        val firstFiring = events.firstOrNull { it.kind == IncidentEventKind.ALERT_FIRING }
-            ?: return null
-        val lastResolved = events.lastOrNull {
-            it.kind == IncidentEventKind.ALERT_RESOLVED &&
-                it.timestampEpochMs >= firstFiring.timestampEpochMs
-        } ?: return null
+        val firstFiring =
+            events.firstOrNull { it.kind == IncidentEventKind.ALERT_FIRING }
+                ?: return null
+        val lastResolved =
+            events.lastOrNull {
+                it.kind == IncidentEventKind.ALERT_RESOLVED &&
+                    it.timestampEpochMs >= firstFiring.timestampEpochMs
+            } ?: return null
         return lastResolved.timestampEpochMs - firstFiring.timestampEpochMs
     }
 }
@@ -358,7 +393,9 @@ public data class NotificationPolicy(
 }
 
 /** Digest accumulator: batches low-severity events into one summary. */
-public class NotificationDigest(private val maxItems: Int = 50) {
+public class NotificationDigest(
+    private val maxItems: Int = 50,
+) {
     private val items = mutableListOf<IncidentEvent>()
     private var overflow = 0
 
@@ -375,17 +412,18 @@ public class NotificationDigest(private val maxItems: Int = 50) {
     public fun flush(): String {
         if (items.isEmpty() && overflow == 0) return ""
         val byKind = items.groupingBy { it.kind }.eachCount()
-        val text = buildString {
-            appendLine("digest: ${items.size + overflow} events")
-            for ((kind, count) in byKind.toSortedMap(compareBy { it.ordinal })) {
-                appendLine("  ${kind.name}: $count")
-            }
-            for (event in items.take(10)) {
-                appendLine("  - ${event.title}")
-            }
-            if (items.size > 10) appendLine("  … and ${items.size - 10} more")
-            if (overflow > 0) appendLine("  (+$overflow dropped by digest cap)")
-        }.trimEnd()
+        val text =
+            buildString {
+                appendLine("digest: ${items.size + overflow} events")
+                for ((kind, count) in byKind.toSortedMap(compareBy { it.ordinal })) {
+                    appendLine("  ${kind.name}: $count")
+                }
+                for (event in items.take(10)) {
+                    appendLine("  - ${event.title}")
+                }
+                if (items.size > 10) appendLine("  … and ${items.size - 10} more")
+                if (overflow > 0) appendLine("  (+$overflow dropped by digest cap)")
+            }.trimEnd()
         items.clear()
         overflow = 0
         return text

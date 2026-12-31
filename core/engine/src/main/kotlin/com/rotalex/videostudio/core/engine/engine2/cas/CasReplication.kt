@@ -30,22 +30,22 @@ data class ReplicationPlan(
     val alreadyConverged: Boolean,
     val skippedByAccountScope: Int,
 ) {
-    fun render(): String = buildString {
-        appendLine(
-            "replication transfers=${transfers.size} bytes=$totalBytes " +
-                "converged=$alreadyConverged skippedByScope=$skippedByAccountScope"
-        )
-        for (transfer in transfers) {
+    fun render(): String =
+        buildString {
             appendLine(
-                "  ${transfer.shortRef} ${transfer.fromNode} -> ${transfer.toNode} " +
-                    "size=${transfer.sizeBytes} account=${transfer.account}"
+                "replication transfers=${transfers.size} bytes=$totalBytes " +
+                    "converged=$alreadyConverged skippedByScope=$skippedByAccountScope",
             )
+            for (transfer in transfers) {
+                appendLine(
+                    "  ${transfer.shortRef} ${transfer.fromNode} -> ${transfer.toNode} " +
+                        "size=${transfer.sizeBytes} account=${transfer.account}",
+                )
+            }
         }
-    }
 }
 
 object ReplicationPlanner {
-
     /**
      * Plan convergence of [target] toward [source] metadata: every entry
      * the source knows that the target lacks (and may hold) transfers.
@@ -68,14 +68,15 @@ object ReplicationPlanner {
                 skipped++
                 continue
             }
-            candidates += TransferItem(
-                digest = meta.key.digest,
-                shortRef = meta.key.shortRef(),
-                account = account,
-                sizeBytes = meta.sizeBytes,
-                fromNode = source.nodeId,
-                toNode = target.nodeId,
-            )
+            candidates +=
+                TransferItem(
+                    digest = meta.key.digest,
+                    shortRef = meta.key.shortRef(),
+                    account = account,
+                    sizeBytes = meta.sizeBytes,
+                    fromNode = source.nodeId,
+                    toNode = target.nodeId,
+                )
         }
         val transfers = mutableListOf<TransferItem>()
         var total = 0L
@@ -93,8 +94,10 @@ object ReplicationPlanner {
     }
 
     /** Entries present on target but unknown to source (deletion candidates). */
-    fun extraneous(source: NodeInventory, target: NodeInventory): Set<String> =
-        target.digests - source.digests
+    fun extraneous(
+        source: NodeInventory,
+        target: NodeInventory,
+    ): Set<String> = target.digests - source.digests
 
     /**
      * Anti-entropy check: Merkle-style root over sorted digests so two
@@ -102,18 +105,23 @@ object ReplicationPlanner {
      */
     fun inventoryRoot(digests: Set<String>): String {
         if (digests.isEmpty()) {
-            return com.rotalex.videostudio.core.engine.engine2.core.Hashing.sha256Hex("")
+            return com.rotalex.videostudio.core.engine.engine2.core.Hashing
+                .sha256Hex("")
         }
-        var level = digests.sorted().map {
-            com.rotalex.videostudio.core.engine.engine2.core.Hashing.sha256Hex(it)
-        }
+        var level =
+            digests.sorted().map {
+                com.rotalex.videostudio.core.engine.engine2.core.Hashing
+                    .sha256Hex(it)
+            }
         while (level.size > 1) {
             val next = mutableListOf<String>()
             var i = 0
             while (i < level.size) {
                 val left = level[i]
                 val right = if (i + 1 < level.size) level[i + 1] else left
-                next += com.rotalex.videostudio.core.engine.engine2.core.Hashing.sha256Hex(left + right)
+                next +=
+                    com.rotalex.videostudio.core.engine.engine2.core.Hashing
+                        .sha256Hex(left + right)
                 i += 2
             }
             level = next
@@ -121,8 +129,10 @@ object ReplicationPlanner {
         return level.first()
     }
 
-    fun converged(a: NodeInventory, b: NodeInventory): Boolean =
-        inventoryRoot(a.digests) == inventoryRoot(b.digests)
+    fun converged(
+        a: NodeInventory,
+        b: NodeInventory,
+    ): Boolean = inventoryRoot(a.digests) == inventoryRoot(b.digests)
 }
 
 /**

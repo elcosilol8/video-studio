@@ -1,6 +1,6 @@
 package com.rotalex.videostudio.core.engine.segments
-import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Test
 
 class Sha256Test {
     @Test fun knownVector0() {
@@ -12,11 +12,17 @@ class Sha256Test {
     }
 
     @Test fun knownVector2() {
-        assertEquals("248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1", Sha256.hex("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"))
+        assertEquals(
+            "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1",
+            Sha256.hex("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"),
+        )
     }
 
     @Test fun knownVector3() {
-        assertEquals("d7a8fbb307d7809469ca9abcb0082e4f8d5651e46d3cdb762d02d0bf37c9e592", Sha256.hex("The quick brown fox jumps over the lazy dog"))
+        assertEquals(
+            "d7a8fbb307d7809469ca9abcb0082e4f8d5651e46d3cdb762d02d0bf37c9e592",
+            Sha256.hex("The quick brown fox jumps over the lazy dog"),
+        )
     }
 
     @Test fun streamingSplit1() {
@@ -162,21 +168,35 @@ class Sha256Test {
         assertFalse(Sha256.isDigestHex("xyz"))
         assertFalse(Sha256.isDigestHex("abcd"))
     }
+
     @Test fun fieldFramingIsUnambiguous() {
-        val a = Sha256.Hasher().updateField("ab").updateField("c").hexDigest()
-        val b = Sha256.Hasher().updateField("a").updateField("bc").hexDigest()
+        val a =
+            Sha256
+                .Hasher()
+                .updateField("ab")
+                .updateField("c")
+                .hexDigest()
+        val b =
+            Sha256
+                .Hasher()
+                .updateField("a")
+                .updateField("bc")
+                .hexDigest()
         assertNotEquals(a, b)
     }
+
     @Test fun constantTimeEqualsWorks() {
         assertTrue(Sha256.constantTimeEquals(byteArrayOf(1, 2), byteArrayOf(1, 2)))
         assertFalse(Sha256.constantTimeEquals(byteArrayOf(1, 2), byteArrayOf(1, 3)))
         assertFalse(Sha256.constantTimeEquals(byteArrayOf(1), byteArrayOf(1, 2)))
     }
+
     @Test fun hasherIsSingleUse() {
         val hasher = Sha256.Hasher().update("x")
         hasher.digest()
         assertThrows(IllegalStateException::class.java) { hasher.update("y") }
     }
+
     @Test fun intAndLongEncodingDiffer() {
         assertNotEquals(Sha256.Hasher().updateInt(1).hexDigest(), Sha256.Hasher().updateLong(1L).hexDigest())
     }

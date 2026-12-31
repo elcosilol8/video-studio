@@ -13,13 +13,22 @@ package com.rotalex.videostudio.core.engine.script
 /** Packed ARGB color helpers. */
 public object ScriptColor {
     /** Packs 8-bit channels into an ARGB long. Channels are clamped to 0..255. */
-    public fun argb(alpha: Int, red: Int, green: Int, blue: Int): Long {
+    public fun argb(
+        alpha: Int,
+        red: Int,
+        green: Int,
+        blue: Int,
+    ): Long {
         fun clamp(v: Int): Long = v.coerceIn(0, 255).toLong()
         return (clamp(alpha) shl 24) or (clamp(red) shl 16) or (clamp(green) shl 8) or clamp(blue)
     }
 
     /** Packs opaque RGB. */
-    public fun rgb(red: Int, green: Int, blue: Int): Long = argb(255, red, green, blue)
+    public fun rgb(
+        red: Int,
+        green: Int,
+        blue: Int,
+    ): Long = argb(255, red, green, blue)
 
     /** Parses `#RGB`, `#RRGGBB`, or `#AARRGGBB`; returns null when malformed. */
     public fun parseHex(text: String): Long? {
@@ -33,18 +42,20 @@ public object ScriptColor {
                 val b = hex[2].digitToInt(16) * 17
                 rgb(r, g, b)
             }
-            6 -> argb(
-                255,
-                hex.substring(0, 2).toInt(16),
-                hex.substring(2, 4).toInt(16),
-                hex.substring(4, 6).toInt(16),
-            )
-            8 -> argb(
-                hex.substring(0, 2).toInt(16),
-                hex.substring(2, 4).toInt(16),
-                hex.substring(4, 6).toInt(16),
-                hex.substring(6, 8).toInt(16),
-            )
+            6 ->
+                argb(
+                    255,
+                    hex.substring(0, 2).toInt(16),
+                    hex.substring(2, 4).toInt(16),
+                    hex.substring(4, 6).toInt(16),
+                )
+            8 ->
+                argb(
+                    hex.substring(0, 2).toInt(16),
+                    hex.substring(2, 4).toInt(16),
+                    hex.substring(4, 6).toInt(16),
+                    hex.substring(6, 8).toInt(16),
+                )
             else -> null
         }
     }
@@ -70,12 +81,19 @@ public object ScriptColor {
     public fun alphaOf(argb: Long): Int = ((argb shr 24) and 0xFF).toInt()
 
     /** Returns the color with its alpha replaced (0..255, clamped). */
-    public fun withAlpha(argb: Long, alpha: Int): Long =
-        (argb and 0x00FFFFFFL) or (alpha.coerceIn(0, 255).toLong() shl 24)
+    public fun withAlpha(
+        argb: Long,
+        alpha: Int,
+    ): Long = (argb and 0x00FFFFFFL) or (alpha.coerceIn(0, 255).toLong() shl 24)
 
     /** Linear interpolation between two colors in sRGB space; [t] is clamped to 0..1. */
-    public fun lerp(from: Long, to: Long, t: Double): Long {
+    public fun lerp(
+        from: Long,
+        to: Long,
+        t: Double,
+    ): Long {
         val k = t.coerceIn(0.0, 1.0)
+
         fun channel(shift: Int): Int {
             val a = ((from shr shift) and 0xFF).toInt()
             val b = ((to shr shift) and 0xFF).toInt()
@@ -98,7 +116,9 @@ public enum class ScriptTextAlign { LEFT, CENTER, RIGHT }
 /** One immutable drawing operation. Replay order is list order. */
 public sealed interface DrawCommand {
     /** Clears the frame to [color] (usually the first command). */
-    public data class Clear(public val color: Long) : DrawCommand
+    public data class Clear(
+        public val color: Long,
+    ) : DrawCommand
 
     /** Filled rectangle; [cornerRadius] 0 means sharp corners. */
     public data class Rect(
@@ -212,16 +232,26 @@ public sealed interface DrawCommand {
     public data object Restore : DrawCommand
 
     /** Translates subsequent drawing by (dx, dy). */
-    public data class Translate(public val dx: Double, public val dy: Double) : DrawCommand
+    public data class Translate(
+        public val dx: Double,
+        public val dy: Double,
+    ) : DrawCommand
 
     /** Rotates subsequent drawing around the origin by [radians]. */
-    public data class Rotate(public val radians: Double) : DrawCommand
+    public data class Rotate(
+        public val radians: Double,
+    ) : DrawCommand
 
     /** Scales subsequent drawing; negative factors mirror. */
-    public data class Scale(public val sx: Double, public val sy: Double) : DrawCommand
+    public data class Scale(
+        public val sx: Double,
+        public val sy: Double,
+    ) : DrawCommand
 
     /** Multiplies alpha of subsequent drawing by [alpha] (0..1). */
-    public data class SetAlpha(public val alpha: Double) : DrawCommand
+    public data class SetAlpha(
+        public val alpha: Double,
+    ) : DrawCommand
 
     /** Restricts subsequent drawing to a rectangle until the next [Restore]. */
     public data class ClipRect(
@@ -243,8 +273,10 @@ public data class DrawBounds(
     public val height: Double get() = maxY - minY
 
     /** True when the bounds intersect the given frame rectangle. */
-    public fun intersectsFrame(frameWidth: Double, frameHeight: Double): Boolean =
-        maxX >= 0 && maxY >= 0 && minX <= frameWidth && minY <= frameHeight
+    public fun intersectsFrame(
+        frameWidth: Double,
+        frameHeight: Double,
+    ): Boolean = maxX >= 0 && maxY >= 0 && minX <= frameWidth && minY <= frameHeight
 }
 
 /** Static analysis helpers over command lists (used by QA and cache keys). */
@@ -299,7 +331,11 @@ public object DrawCommandAnalysis {
         var maxX = Double.NEGATIVE_INFINITY
         var maxY = Double.NEGATIVE_INFINITY
         var found = false
-        fun include(x: Double, y: Double) {
+
+        fun include(
+            x: Double,
+            y: Double,
+        ) {
             found = true
             if (x < minX) minX = x
             if (y < minY) minY = y
@@ -381,44 +417,45 @@ public object DrawCommandAnalysis {
         }
     }
 
-    private fun describe(command: DrawCommand): String = when (command) {
-        is DrawCommand.Clear -> ScriptColor.toHex(command.color)
-        is DrawCommand.Rect ->
-            "${num(command.x)},${num(command.y)},${num(command.width)},${num(command.height)}," +
-                "${ScriptColor.toHex(command.fill)},${num(command.cornerRadius)}"
-        is DrawCommand.StrokeRect ->
-            "${num(command.x)},${num(command.y)},${num(command.width)},${num(command.height)}," +
-                "${ScriptColor.toHex(command.stroke)},${num(command.strokeWidth)},${num(command.cornerRadius)}"
-        is DrawCommand.Circle ->
-            "${num(command.cx)},${num(command.cy)},${num(command.radius)},${ScriptColor.toHex(command.fill)}"
-        is DrawCommand.StrokeCircle ->
-            "${num(command.cx)},${num(command.cy)},${num(command.radius)}," +
-                "${ScriptColor.toHex(command.stroke)},${num(command.strokeWidth)}"
-        is DrawCommand.Ellipse ->
-            "${num(command.x)},${num(command.y)},${num(command.width)},${num(command.height)}," +
-                ScriptColor.toHex(command.fill)
-        is DrawCommand.Line ->
-            "${num(command.x1)},${num(command.y1)},${num(command.x2)},${num(command.y2)}," +
-                "${ScriptColor.toHex(command.stroke)},${num(command.strokeWidth)}"
-        is DrawCommand.Polygon ->
-            command.points.joinToString(",") { num(it) } + "," + ScriptColor.toHex(command.fill)
-        is DrawCommand.Polyline ->
-            command.points.joinToString(",") { num(it) } + "," +
-                ScriptColor.toHex(command.stroke) + "," + num(command.strokeWidth)
-        is DrawCommand.Arc ->
-            "${num(command.cx)},${num(command.cy)},${num(command.radius)}," +
-                "${num(command.startAngle)},${num(command.sweepAngle)}," +
-                "${ScriptColor.toHex(command.stroke)},${num(command.strokeWidth)}"
-        is DrawCommand.Text ->
-            "\"${command.text}\",${num(command.x)},${num(command.y)},${num(command.sizePx)}," +
-                "${ScriptColor.toHex(command.fill)},${command.align},${command.bold},${command.fontFamily}"
-        DrawCommand.Save -> ""
-        DrawCommand.Restore -> ""
-        is DrawCommand.Translate -> "${num(command.dx)},${num(command.dy)}"
-        is DrawCommand.Rotate -> num(command.radians)
-        is DrawCommand.Scale -> "${num(command.sx)},${num(command.sy)}"
-        is DrawCommand.SetAlpha -> num(command.alpha)
-        is DrawCommand.ClipRect ->
-            "${num(command.x)},${num(command.y)},${num(command.width)},${num(command.height)}"
-    }
+    private fun describe(command: DrawCommand): String =
+        when (command) {
+            is DrawCommand.Clear -> ScriptColor.toHex(command.color)
+            is DrawCommand.Rect ->
+                "${num(command.x)},${num(command.y)},${num(command.width)},${num(command.height)}," +
+                    "${ScriptColor.toHex(command.fill)},${num(command.cornerRadius)}"
+            is DrawCommand.StrokeRect ->
+                "${num(command.x)},${num(command.y)},${num(command.width)},${num(command.height)}," +
+                    "${ScriptColor.toHex(command.stroke)},${num(command.strokeWidth)},${num(command.cornerRadius)}"
+            is DrawCommand.Circle ->
+                "${num(command.cx)},${num(command.cy)},${num(command.radius)},${ScriptColor.toHex(command.fill)}"
+            is DrawCommand.StrokeCircle ->
+                "${num(command.cx)},${num(command.cy)},${num(command.radius)}," +
+                    "${ScriptColor.toHex(command.stroke)},${num(command.strokeWidth)}"
+            is DrawCommand.Ellipse ->
+                "${num(command.x)},${num(command.y)},${num(command.width)},${num(command.height)}," +
+                    ScriptColor.toHex(command.fill)
+            is DrawCommand.Line ->
+                "${num(command.x1)},${num(command.y1)},${num(command.x2)},${num(command.y2)}," +
+                    "${ScriptColor.toHex(command.stroke)},${num(command.strokeWidth)}"
+            is DrawCommand.Polygon ->
+                command.points.joinToString(",") { num(it) } + "," + ScriptColor.toHex(command.fill)
+            is DrawCommand.Polyline ->
+                command.points.joinToString(",") { num(it) } + "," +
+                    ScriptColor.toHex(command.stroke) + "," + num(command.strokeWidth)
+            is DrawCommand.Arc ->
+                "${num(command.cx)},${num(command.cy)},${num(command.radius)}," +
+                    "${num(command.startAngle)},${num(command.sweepAngle)}," +
+                    "${ScriptColor.toHex(command.stroke)},${num(command.strokeWidth)}"
+            is DrawCommand.Text ->
+                "\"${command.text}\",${num(command.x)},${num(command.y)},${num(command.sizePx)}," +
+                    "${ScriptColor.toHex(command.fill)},${command.align},${command.bold},${command.fontFamily}"
+            DrawCommand.Save -> ""
+            DrawCommand.Restore -> ""
+            is DrawCommand.Translate -> "${num(command.dx)},${num(command.dy)}"
+            is DrawCommand.Rotate -> num(command.radians)
+            is DrawCommand.Scale -> "${num(command.sx)},${num(command.sy)}"
+            is DrawCommand.SetAlpha -> num(command.alpha)
+            is DrawCommand.ClipRect ->
+                "${num(command.x)},${num(command.y)},${num(command.width)},${num(command.height)}"
+        }
 }

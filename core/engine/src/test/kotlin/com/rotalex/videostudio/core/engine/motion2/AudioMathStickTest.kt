@@ -24,8 +24,7 @@ class AudioMathStickTest {
 
     @Test
     fun biquadLowpassAttenuatesHighFrequencies() {
-        fun tone(freq: Double): DoubleArray =
-            DoubleArray(22050) { sin(TAU * freq * it / 44100.0) }
+        fun tone(freq: Double): DoubleArray = DoubleArray(22050) { sin(TAU * freq * it / 44100.0) }
         val low = Biquad.lowpass(800.0).processAll(tone(200.0))
         val high = Biquad.lowpass(800.0).processAll(tone(9000.0))
         assertTrue(rmsAmplitude(low.copyOfRange(4000, 20000)) > 0.55)
@@ -240,15 +239,17 @@ class AudioMathStickTest {
         val boxSdf = Sdf.Box(Vec2.ZERO, Vec2(40.0, 25.0), cornerRadius = 8.0)
         assertTrue(boxSdf.distance(Vec2.ZERO) < 0.0)
         assertTrue(boxSdf.distance(Vec2(100.0, 0.0)) > 0.0)
-        val smooth = Sdf.SmoothUnion(
-            Sdf.Circle(Vec2(-30.0, 0.0), 34.0),
-            Sdf.Circle(Vec2(30.0, 0.0), 34.0),
-            k = 30.0,
-        )
-        val plain = Sdf.Union(
-            Sdf.Circle(Vec2(-30.0, 0.0), 34.0),
-            Sdf.Circle(Vec2(30.0, 0.0), 34.0),
-        )
+        val smooth =
+            Sdf.SmoothUnion(
+                Sdf.Circle(Vec2(-30.0, 0.0), 34.0),
+                Sdf.Circle(Vec2(30.0, 0.0), 34.0),
+                k = 30.0,
+            )
+        val plain =
+            Sdf.Union(
+                Sdf.Circle(Vec2(-30.0, 0.0), 34.0),
+                Sdf.Circle(Vec2(30.0, 0.0), 34.0),
+            )
         // Smooth union bulges: midpoint is deeper inside than plain union.
         assertTrue(smooth.distance(Vec2.ZERO) < plain.distance(Vec2.ZERO))
         val subtracted = Sdf.Subtract(circle, Sdf.Circle(Vec2(30.0, 0.0), 22.0))
@@ -259,10 +260,14 @@ class AudioMathStickTest {
 
     @Test
     fun marchingSquaresFindsCircleContour() {
-        val segments = MarchingSquares.contourSegments(
-            { p -> p.distanceTo(box.center) - 80.0 },
-            box, cols = 54, rows = 72, iso = 0.0,
-        )
+        val segments =
+            MarchingSquares.contourSegments(
+                { p -> p.distanceTo(box.center) - 80.0 },
+                box,
+                cols = 54,
+                rows = 72,
+                iso = 0.0,
+            )
         assertTrue(segments.size > 60)
         for ((a, b) in segments) {
             assertTrue(abs(a.distanceTo(box.center) - 80.0) < 7.0)
@@ -316,12 +321,16 @@ class AudioMathStickTest {
         val koch = LSystem.KOCH.expand(3)
         assertEquals(125, koch.count { it == 'F' })
         assertTrue(
-            plant.frameAt(box.inset(20.0, 50.0), 5, phase = 1.0, t = 2.0)
-                .commands.isNotEmpty(),
+            plant
+                .frameAt(box.inset(20.0, 50.0), 5, phase = 1.0, t = 2.0)
+                .commands
+                .isNotEmpty(),
         )
         assertTrue(
-            LSystem.DRAGON.frameAt(box.inset(20.0, 90.0), 10, 1.0, 2.0)
-                .commands.isNotEmpty(),
+            LSystem.DRAGON
+                .frameAt(box.inset(20.0, 90.0), 10, 1.0, 2.0)
+                .commands
+                .isNotEmpty(),
         )
     }
 
@@ -332,14 +341,18 @@ class AudioMathStickTest {
         val points = Stippling.stipple(grid, box.inset(24.0, 70.0), 240, relaxIterations = 1)
         assertTrue(points.size in 120..240)
         assertTrue(
-            Stippling.frameAt(grid, box.inset(24.0, 70.0), 1.0, 1.0, count = 240)
-                .commands.isNotEmpty(),
+            Stippling
+                .frameAt(grid, box.inset(24.0, 70.0), 1.0, 1.0, count = 240)
+                .commands
+                .isNotEmpty(),
         )
         val contours = ImageContours.contours(grid, box.inset(24.0, 70.0))
         assertTrue(contours.isNotEmpty())
         assertTrue(
-            ImageContours.halftoneFrame(grid, box.inset(24.0, 70.0), 1.0, 1.0)
-                .commands.isNotEmpty(),
+            ImageContours
+                .halftoneFrame(grid, box.inset(24.0, 70.0), 1.0, 1.0)
+                .commands
+                .isNotEmpty(),
         )
         val boundary = Vectorizer.vectorize(grid, box.inset(24.0, 70.0), threshold = 0.6)
         assertTrue(boundary.size >= 8)
@@ -353,9 +366,13 @@ class AudioMathStickTest {
         val elbow = twoBoneIk(root, target, 45.0, 45.0, bendSign = 1.0)
         assertEquals(45.0, root.distanceTo(elbow), 0.01)
         assertEquals(45.0, elbow.distanceTo(target), 0.01)
-        val chain = listOf(
-            Vec2(0.0, 0.0), Vec2(30.0, 0.0), Vec2(60.0, 0.0), Vec2(90.0, 0.0),
-        )
+        val chain =
+            listOf(
+                Vec2(0.0, 0.0),
+                Vec2(30.0, 0.0),
+                Vec2(60.0, 0.0),
+                Vec2(90.0, 0.0),
+            )
         val solved = fabrik(chain, Vec2(40.0, 55.0))
         assertEquals(Vec2(0.0, 0.0), solved.first())
         assertTrue(solved.last().distanceTo(Vec2(40.0, 55.0)) < 0.5)
@@ -441,8 +458,9 @@ class AudioMathStickTest {
         assertTrue(AudioPresetCatalog.ALL.size >= 10)
         // Smoke-render one preset per category.
         for (category in MotionCategory.entries) {
-            val preset = MotionPresetCatalog.byCategory(category).firstOrNull()
-                ?: continue
+            val preset =
+                MotionPresetCatalog.byCategory(category).firstOrNull()
+                    ?: continue
             val frame = preset.frameAt(preset.defaultDurationSeconds * 0.45)
             assertTrue(frame.commands.isNotEmpty(), preset.id)
         }

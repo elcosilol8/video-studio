@@ -16,31 +16,29 @@ public data class SignInForm(
     public val error: AppError? = null,
     public val attempts: Int = 0,
 ) {
-    public val emailError: String? get() = validateEmail(email).errorOrNull()?.let {
-        (it as? AppError.Validation)?.reason
-    }
+    public val emailError: String? get() =
+        validateEmail(email).errorOrNull()?.let {
+            (it as? AppError.Validation)?.reason
+        }
     public val canSubmit: Boolean
         get() = !submitting && validateEmail(email).isOk && password.isNotEmpty()
 
-    public fun onEmailChanged(value: String): SignInForm =
-        copy(email = value, error = null)
+    public fun onEmailChanged(value: String): SignInForm = copy(email = value, error = null)
 
-    public fun onPasswordChanged(value: String): SignInForm =
-        copy(password = value, error = null)
+    public fun onPasswordChanged(value: String): SignInForm = copy(password = value, error = null)
 
-    public fun onSubmitStarted(): SignInForm =
-        copy(submitting = true, attempts = attempts + 1, error = null)
+    public fun onSubmitStarted(): SignInForm = copy(submitting = true, attempts = attempts + 1, error = null)
 
-    public fun onSubmitFailed(error: AppError): SignInForm =
-        copy(submitting = false, error = error, password = "")
+    public fun onSubmitFailed(error: AppError): SignInForm = copy(submitting = false, error = error, password = "")
 
     /** Exponential lockout hint after repeated failures (server enforces). */
-    public fun lockoutSeconds(): Int = when {
-        attempts < 5 -> 0
-        attempts < 8 -> 30
-        attempts < 11 -> 120
-        else -> 600
-    }
+    public fun lockoutSeconds(): Int =
+        when {
+            attempts < 5 -> 0
+            attempts < 8 -> 30
+            attempts < 11 -> 120
+            else -> 600
+        }
 }
 
 public fun validateEmail(email: String): AppResult<String> {
@@ -56,8 +54,11 @@ public fun validateEmail(email: String): AppResult<String> {
     if (local.startsWith('.') || local.endsWith('.') || local.contains("..")) {
         return err(AppError.Validation("email", "enter a valid email"))
     }
-    if (!domain.contains('.') || domain.startsWith('.') || domain.endsWith('.') ||
-        domain.contains("..") || domain.any { it.isWhitespace() }
+    if (!domain.contains('.') ||
+        domain.startsWith('.') ||
+        domain.endsWith('.') ||
+        domain.contains("..") ||
+        domain.any { it.isWhitespace() }
     ) {
         return err(AppError.Validation("email", "enter a valid email"))
     }
@@ -82,7 +83,10 @@ public data class PasswordAssessment(
  * Password scoring aligned with NIST guidance: length dominates, variety
  * helps, common patterns hurt. No composition rules that force symbols.
  */
-public fun assessPassword(password: String, email: String = ""): PasswordAssessment {
+public fun assessPassword(
+    password: String,
+    email: String = "",
+): PasswordAssessment {
     val issues = ArrayList<String>()
     var score = 0
     when {
@@ -91,20 +95,27 @@ public fun assessPassword(password: String, email: String = ""): PasswordAssessm
         password.length < 16 -> score += 2
         else -> score += 3
     }
-    val classes = listOf(
-        password.any { it.isLowerCase() },
-        password.any { it.isUpperCase() },
-        password.any { it.isDigit() },
-        password.any { !it.isLetterOrDigit() },
-    ).count { it }
+    val classes =
+        listOf(
+            password.any { it.isLowerCase() },
+            password.any { it.isUpperCase() },
+            password.any { it.isDigit() },
+            password.any { !it.isLetterOrDigit() },
+        ).count { it }
     score += (classes - 1).coerceAtLeast(0)
     if (classes < 2 && password.length < 16) {
         issues += "Mix letters, numbers or symbols"
     }
     val lowered = password.lowercase()
-    val common = listOf(
-        "password", "123456", "qwerty", "letmein", "admin", "videostudio",
-    )
+    val common =
+        listOf(
+            "password",
+            "123456",
+            "qwerty",
+            "letmein",
+            "admin",
+            "videostudio",
+        )
     if (common.any { lowered.contains(it) }) {
         score -= 2
         issues += "Avoid common words and sequences"
@@ -118,13 +129,14 @@ public fun assessPassword(password: String, email: String = ""): PasswordAssessm
         score -= 1
         issues += "Do not reuse your email name"
     }
-    val strength = when {
-        password.length < 8 -> PasswordStrength.TOO_WEAK
-        score <= 1 -> PasswordStrength.WEAK
-        score == 2 -> PasswordStrength.FAIR
-        score == 3 -> PasswordStrength.STRONG
-        else -> PasswordStrength.EXCELLENT
-    }
+    val strength =
+        when {
+            password.length < 8 -> PasswordStrength.TOO_WEAK
+            score <= 1 -> PasswordStrength.WEAK
+            score == 2 -> PasswordStrength.FAIR
+            score == 3 -> PasswordStrength.STRONG
+            else -> PasswordStrength.EXCELLENT
+        }
     return PasswordAssessment(strength, score.coerceAtLeast(0), issues)
 }
 
@@ -140,11 +152,12 @@ public data class SignUpForm(
         get() = assessPassword(password, email)
 
     public val canSubmit: Boolean
-        get() = !submitting &&
-            displayName.trim().length in 2..80 &&
-            validateEmail(email).isOk &&
-            passwordAssessment.acceptable &&
-            acceptedTerms
+        get() =
+            !submitting &&
+                displayName.trim().length in 2..80 &&
+                validateEmail(email).isOk &&
+                passwordAssessment.acceptable &&
+                acceptedTerms
 }
 
 /** Six-digit one-time code entry with paste support and resend cooldown. */
@@ -183,18 +196,21 @@ public data class OtpState(
     }
 
     /** Resend cooldown grows with each resend: 30s, 60s, 120s, 240s. */
-    public fun resendAvailableAtMs(): EpochMs =
-        sentAtMs + (30_000L shl resends.coerceAtMost(3))
+    public fun resendAvailableAtMs(): EpochMs = sentAtMs + (30_000L shl resends.coerceAtMost(3))
 
     public fun canResend(nowMs: EpochMs): Boolean = nowMs >= resendAvailableAtMs()
 
-    public fun onResent(nowMs: EpochMs, ttlMs: Long = 10 * 60_000): OtpState = copy(
-        digits = List(CODE_LENGTH) { null },
-        sentAtMs = nowMs,
-        expiresAtMs = nowMs + ttlMs,
-        resends = resends + 1,
-        attempts = 0,
-    )
+    public fun onResent(
+        nowMs: EpochMs,
+        ttlMs: Long = 10 * 60_000,
+    ): OtpState =
+        copy(
+            digits = List(CODE_LENGTH) { null },
+            sentAtMs = nowMs,
+            expiresAtMs = nowMs + ttlMs,
+            resends = resends + 1,
+            attempts = 0,
+        )
 
     public companion object {
         public const val CODE_LENGTH: Int = 6
@@ -204,7 +220,11 @@ public data class OtpState(
 
 /** Onboarding flow: value props, permission priming, account creation. */
 public enum class OnboardingStep {
-    WELCOME, CREATE_OR_SIGN_IN, NOTIFICATION_PRIMING, FIRST_PROJECT, DONE,
+    WELCOME,
+    CREATE_OR_SIGN_IN,
+    NOTIFICATION_PRIMING,
+    FIRST_PROJECT,
+    DONE,
 }
 
 public data class OnboardingState(
@@ -213,22 +233,26 @@ public data class OnboardingState(
     public val createdFirstProject: Boolean = false,
 ) {
     public val progress: Progress
-        get() = Progress(
-            step.ordinal.toDouble() / OnboardingStep.DONE.ordinal,
+        get() =
+            Progress(
+                step.ordinal.toDouble() / OnboardingStep.DONE.ordinal,
+            )
+
+    public fun next(): OnboardingState =
+        copy(
+            step =
+                OnboardingStep.entries[
+                    (step.ordinal + 1).coerceAtMost(OnboardingStep.DONE.ordinal),
+                ],
         )
 
-    public fun next(): OnboardingState = copy(
-        step = OnboardingStep.entries[
-            (step.ordinal + 1).coerceAtMost(OnboardingStep.DONE.ordinal)
-        ],
-    )
-
-    public fun skip(): OnboardingState = when (step) {
-        OnboardingStep.NOTIFICATION_PRIMING ->
-            copy(step = OnboardingStep.FIRST_PROJECT, skippedNotifications = true)
-        OnboardingStep.FIRST_PROJECT -> copy(step = OnboardingStep.DONE)
-        else -> next()
-    }
+    public fun skip(): OnboardingState =
+        when (step) {
+            OnboardingStep.NOTIFICATION_PRIMING ->
+                copy(step = OnboardingStep.FIRST_PROJECT, skippedNotifications = true)
+            OnboardingStep.FIRST_PROJECT -> copy(step = OnboardingStep.DONE)
+            else -> next()
+        }
 
     public val isDone: Boolean get() = step == OnboardingStep.DONE
 }

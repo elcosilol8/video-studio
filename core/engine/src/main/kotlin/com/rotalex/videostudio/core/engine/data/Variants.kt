@@ -52,7 +52,6 @@ data class AbComparison(
  * experiments are independent because the experiment id salts the hash.
  */
 object Variants {
-
     /** Stable 64-bit hash of a string (FNV-1a + splitmix finaliser). */
     fun stableHash(text: String): Long {
         var hash = -3750763034362895579L
@@ -68,14 +67,21 @@ object Variants {
     }
 
     /** Bucket in [0, 1) for a subject in an experiment. */
-    fun bucket(experimentId: String, subjectId: String): Double {
+    fun bucket(
+        experimentId: String,
+        subjectId: String,
+    ): Double {
         val hash = stableHash("$experimentId\u0000$subjectId")
         // Use top 53 bits for a uniform double.
         return (hash ushr 11).toDouble() / (1L shl 53).toDouble()
     }
 
     /** Assigns [subjectId] to a variant of [experimentId] by weight. */
-    fun assign(experimentId: String, subjectId: String, variants: List<Variant>): VariantAssignment {
+    fun assign(
+        experimentId: String,
+        subjectId: String,
+        variants: List<Variant>,
+    ): VariantAssignment {
         require(variants.isNotEmpty()) { "at least one variant required" }
         val totalWeight = variants.sumOf { it.weight }
         require(totalWeight > 0.0) { "variant weights must sum positive" }
@@ -124,15 +130,26 @@ object Variants {
      * sample size needed per variant to detect the observed lift at
      * 80% power / 5% alpha (normal approximation).
      */
-    fun compare(control: VariantOutcome, treatment: VariantOutcome): AbComparison {
+    fun compare(
+        control: VariantOutcome,
+        treatment: VariantOutcome,
+    ): AbComparison {
         val p1 = control.rate
         val p2 = treatment.rate
         val n1 = control.exposures
         val n2 = treatment.exposures
-        val pooled = if (n1 + n2 == 0) 0.0
-            else (control.conversions + treatment.conversions).toDouble() / (n1 + n2)
-        val standardError = if (n1 == 0 || n2 == 0 || pooled == 0.0 || pooled == 1.0) 0.0
-            else kotlin.math.sqrt(pooled * (1.0 - pooled) * (1.0 / n1 + 1.0 / n2))
+        val pooled =
+            if (n1 + n2 == 0) {
+                0.0
+            } else {
+                (control.conversions + treatment.conversions).toDouble() / (n1 + n2)
+            }
+        val standardError =
+            if (n1 == 0 || n2 == 0 || pooled == 0.0 || pooled == 1.0) {
+                0.0
+            } else {
+                kotlin.math.sqrt(pooled * (1.0 - pooled) * (1.0 / n1 + 1.0 / n2))
+            }
         val z = if (standardError == 0.0) 0.0 else (p2 - p1) / standardError
         val pValue = 2.0 * (1.0 - normalCdf(kotlin.math.abs(z)))
         return AbComparison(
@@ -148,7 +165,10 @@ object Variants {
     }
 
     /** Sample size per variant to detect p1 -> p2 (alpha .05, power .8). */
-    fun requiredSampleSize(p1: Double, p2: Double): Int {
+    fun requiredSampleSize(
+        p1: Double,
+        p2: Double,
+    ): Int {
         val delta = kotlin.math.abs(p2 - p1)
         if (delta == 0.0) return Int.MAX_VALUE
         val zAlpha = 1.959964
@@ -157,7 +177,7 @@ object Variants {
         val numerator = (
             zAlpha * kotlin.math.sqrt(2.0 * pooled * (1.0 - pooled)) +
                 zBeta * kotlin.math.sqrt(p1 * (1.0 - p1) + p2 * (1.0 - p2))
-            )
+        )
         return kotlin.math.ceil(numerator * numerator / (delta * delta)).toInt()
     }
 
@@ -169,8 +189,15 @@ object Variants {
         val sign = if (x < 0) -1.0 else 1.0
         val ax = kotlin.math.abs(x)
         val t = 1.0 / (1.0 + 0.3275911 * ax)
-        val polynomial = t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 +
-            t * (-1.453152027 + t * 1.061405429))))
+        val polynomial =
+            t * (
+                0.254829592 + t * (
+                    -0.284496736 + t * (
+                        1.421413741 +
+                            t * (-1.453152027 + t * 1.061405429)
+                    )
+                )
+            )
         return sign * (1.0 - polynomial * kotlin.math.exp(-ax * ax))
     }
 
@@ -178,14 +205,20 @@ object Variants {
      * Wilson score interval for a proportion: honest uncertainty for
      * small samples, unlike the normal approximation.
      */
-    fun wilsonInterval(conversions: Int, exposures: Int, z: Double = 1.959964): Pair<Double, Double> {
+    fun wilsonInterval(
+        conversions: Int,
+        exposures: Int,
+        z: Double = 1.959964,
+    ): Pair<Double, Double> {
         if (exposures == 0) return 0.0 to 1.0
         val p = conversions.toDouble() / exposures
         val denominator = 1.0 + z * z / exposures
         val centre = (p + z * z / (2.0 * exposures)) / denominator
-        val margin = z * kotlin.math.sqrt(
-            p * (1.0 - p) / exposures + z * z / (4.0 * exposures * exposures)
-        ) / denominator
+        val margin =
+            z *
+                kotlin.math.sqrt(
+                    p * (1.0 - p) / exposures + z * z / (4.0 * exposures * exposures),
+                ) / denominator
         return (centre - margin).coerceIn(0.0, 1.0) to (centre + margin).coerceIn(0.0, 1.0)
     }
 
@@ -193,14 +226,18 @@ object Variants {
      * Factorial variant generation: cartesian product of parameter axes,
      * capped, with stable ids. For thumbnail/title/hook matrices.
      */
-    fun factorial(axes: Map<String, List<String>>, maxVariants: Int = 64): List<Variant> {
+    fun factorial(
+        axes: Map<String, List<String>>,
+        maxVariants: Int = 64,
+    ): List<Variant> {
         require(axes.isNotEmpty()) { "at least one axis required" }
         var combinations = listOf<Map<String, String>>(emptyMap())
         for ((axis, values) in axes.toSortedMap()) {
             require(values.isNotEmpty()) { "axis $axis has no values" }
-            combinations = combinations.flatMap { existing ->
-                values.map { value -> existing + (axis to value) }
-            }
+            combinations =
+                combinations.flatMap { existing ->
+                    values.map { value -> existing + (axis to value) }
+                }
             require(combinations.size <= maxVariants) {
                 "factorial exceeds $maxVariants variants (${combinations.size})"
             }

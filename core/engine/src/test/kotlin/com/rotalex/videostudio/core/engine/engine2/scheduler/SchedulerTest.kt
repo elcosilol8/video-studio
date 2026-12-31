@@ -12,7 +12,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class SplittingTest {
-
     @Test
     fun canonicalSplitCoversRangeExactly() {
         val plan = CanonicalSplitter.split(FrameRange(0, 1800), SplitPolicy.DEFAULT)
@@ -56,10 +55,11 @@ class SplittingTest {
 
     @Test
     fun splitMissingOnlyHoles() {
-        val chunks = CanonicalSplitter.splitMissing(
-            listOf(FrameRange(120, 300), FrameRange(600, 660)),
-            SplitPolicy.DEFAULT,
-        )
+        val chunks =
+            CanonicalSplitter.splitMissing(
+                listOf(FrameRange(120, 300), FrameRange(600, 660)),
+                SplitPolicy.DEFAULT,
+            )
         assertTrue(chunks.all { it.range.start >= 120 })
         assertEquals(240L, chunks.sumOf { it.frames })
     }
@@ -77,15 +77,20 @@ class SplittingTest {
 }
 
 class ReservationTest {
+    private fun ledger(): ReservationLedger =
+        ReservationLedger(
+            capacity = ResourceVector(cpuSlots = 4, memoryBytes = 4_000_000_000, encodeSlots = 2),
+            defaultAccountQuota = ResourceVector(cpuSlots = 2, memoryBytes = 2_000_000_000, encodeSlots = 1),
+        )
 
-    private fun ledger(): ReservationLedger = ReservationLedger(
-        capacity = ResourceVector(cpuSlots = 4, memoryBytes = 4_000_000_000, encodeSlots = 2),
-        defaultAccountQuota = ResourceVector(cpuSlots = 2, memoryBytes = 2_000_000_000, encodeSlots = 1),
-    )
-
-    private fun request(account: String, cpu: Int = 1, lease: Long = 10_000): ReservationRequest =
+    private fun request(
+        account: String,
+        cpu: Int = 1,
+        lease: Long = 10_000,
+    ): ReservationRequest =
         ReservationRequest(
-            AccountId(account), "owner",
+            AccountId(account),
+            "owner",
             ResourceVector(cpuSlots = cpu, memoryBytes = 100_000_000, encodeSlots = 1),
             lease,
         )
@@ -115,44 +120,54 @@ class ReservationTest {
         assertTrue(ledger.tryReserve(request("cuenta-b"), LogicalTime(0)) is ReserveOutcome.Granted)
         // A request that alone exceeds the account quota can never run:
         // rejected outright, not deferred forever.
-        val oversized = ReservationRequest(
-            AccountId("cuenta-c"), "owner",
-            ResourceVector(cpuSlots = 1, memoryBytes = 100_000_000, encodeSlots = 2), 10_000,
-        )
+        val oversized =
+            ReservationRequest(
+                AccountId("cuenta-c"),
+                "owner",
+                ResourceVector(cpuSlots = 1, memoryBytes = 100_000_000, encodeSlots = 2),
+                10_000,
+            )
         assertTrue(ledger.tryReserve(oversized, LogicalTime(0)) is ReserveOutcome.Rejected)
     }
 
     @Test
     fun impossibleRequestRejectedNotDeferred() {
         val ledger = ledger()
-        val huge = ReservationRequest(
-            AccountId("cuenta-a"), "owner",
-            ResourceVector(cpuSlots = 100, memoryBytes = 1, encodeSlots = 1), 1000,
-        )
+        val huge =
+            ReservationRequest(
+                AccountId("cuenta-a"),
+                "owner",
+                ResourceVector(cpuSlots = 100, memoryBytes = 1, encodeSlots = 1),
+                1000,
+            )
         assertTrue(ledger.tryReserve(huge, LogicalTime(0)) is ReserveOutcome.Rejected)
     }
 
     @Test
     fun capacityDefersThenExpires() {
-        val ledger = ReservationLedger(
-            capacity = ResourceVector(cpuSlots = 1, memoryBytes = 1_000_000, encodeSlots = 1),
-        )
-        val first = ledger.tryReserve(
-            ReservationRequest(AccountId("a"), "o", ResourceVector(1, 1, 1), 5_000),
-            LogicalTime(0),
-        )
+        val ledger =
+            ReservationLedger(
+                capacity = ResourceVector(cpuSlots = 1, memoryBytes = 1_000_000, encodeSlots = 1),
+            )
+        val first =
+            ledger.tryReserve(
+                ReservationRequest(AccountId("a"), "o", ResourceVector(1, 1, 1), 5_000),
+                LogicalTime(0),
+            )
         assertTrue(first is ReserveOutcome.Granted)
-        val deferred = ledger.tryReserve(
-            ReservationRequest(AccountId("b"), "o", ResourceVector(1, 1, 1), 5_000),
-            LogicalTime(1000),
-        )
+        val deferred =
+            ledger.tryReserve(
+                ReservationRequest(AccountId("b"), "o", ResourceVector(1, 1, 1), 5_000),
+                LogicalTime(1000),
+            )
         assertTrue(deferred is ReserveOutcome.Deferred)
         assertEquals(4000L, (deferred as ReserveOutcome.Deferred).retryAfterMillis)
         // After lease expiry, capacity returns.
-        val after = ledger.tryReserve(
-            ReservationRequest(AccountId("b"), "o", ResourceVector(1, 1, 1), 5_000),
-            LogicalTime(6000),
-        )
+        val after =
+            ledger.tryReserve(
+                ReservationRequest(AccountId("b"), "o", ResourceVector(1, 1, 1), 5_000),
+                LogicalTime(6000),
+            )
         assertTrue(after is ReserveOutcome.Granted)
         assertEquals(1L, ledger.stats(LogicalTime(6000)).expired)
     }
@@ -160,8 +175,9 @@ class ReservationTest {
     @Test
     fun renewExtendsLease() {
         val ledger = ledger()
-        val granted = ledger.tryReserve(request("cuenta-a", lease = 1000), LogicalTime(0))
-            as ReserveOutcome.Granted
+        val granted =
+            ledger.tryReserve(request("cuenta-a", lease = 1000), LogicalTime(0))
+                as ReserveOutcome.Granted
         assertTrue(ledger.renew(granted.reservation.id, 5000, LogicalTime(500)).isOk)
         assertEquals(1, ledger.liveReservations(LogicalTime(3000)).size)
         assertEquals(0, ledger.liveReservations(LogicalTime(7000)).size)
@@ -170,28 +186,35 @@ class ReservationTest {
     @Test
     fun admissionEstimatorRespectsQuota() {
         val requests = listOf(request("cuenta-a"), request("cuenta-a"), request("cuenta-b"))
-        val plan = AdmissionEstimator.plan(
-            requests,
-            ResourceVector(cpuSlots = 4, memoryBytes = 4_000_000_000, encodeSlots = 2),
-        ) { ResourceVector(cpuSlots = 2, memoryBytes = 2_000_000_000, encodeSlots = 1) }
+        val plan =
+            AdmissionEstimator.plan(
+                requests,
+                ResourceVector(cpuSlots = 4, memoryBytes = 4_000_000_000, encodeSlots = 2),
+            ) { ResourceVector(cpuSlots = 2, memoryBytes = 2_000_000_000, encodeSlots = 1) }
         assertEquals(2, plan.admitted.size)
         assertEquals(1, plan.deferred.size)
     }
 }
 
 class SchedulerTest {
-
     private fun scheduler(cpu: Int = 4): Scheduler {
-        val ledger = ReservationLedger(
-            capacity = ResourceVector(cpuSlots = cpu, memoryBytes = 8_000_000_000, encodeSlots = cpu),
-        )
+        val ledger =
+            ReservationLedger(
+                capacity = ResourceVector(cpuSlots = cpu, memoryBytes = 8_000_000_000, encodeSlots = cpu),
+            )
         return Scheduler(ledger)
     }
 
-    private fun spec(account: String, frames: Long, priority: JobPriority = JobPriority.NORMAL): JobSpec =
+    private fun spec(
+        account: String,
+        frames: Long,
+        priority: JobPriority = JobPriority.NORMAL,
+    ): JobSpec =
         JobSpec(
-            account = AccountId(account), project = ProjectId("p1"),
-            range = FrameRange(0, frames), priority = priority,
+            account = AccountId(account),
+            project = ProjectId("p1"),
+            range = FrameRange(0, frames),
+            priority = priority,
             resourcesPerChunk = ResourceVector(cpuSlots = 1, memoryBytes = 100_000_000, encodeSlots = 1),
         )
 
@@ -235,9 +258,12 @@ class SchedulerTest {
     @Test
     fun failureRetriesWithBackoffThenFails() {
         val scheduler = scheduler(cpu = 1)
-        val job = scheduler.submit(
-            spec("cuenta-a", 60).copy(maxAttempts = 2), LogicalTime(0),
-        ).valueOrNull()!!
+        val job =
+            scheduler
+                .submit(
+                    spec("cuenta-a", 60).copy(maxAttempts = 2),
+                    LogicalTime(0),
+                ).valueOrNull()!!
         val first = scheduler.dispatch(1, LogicalTime(0)).first()
         scheduler.failTask(first.task.id, "boom", LogicalTime(0))
         assertEquals(TaskState.RETRY_WAIT, scheduler.task(first.task.id)?.state)
@@ -264,9 +290,12 @@ class SchedulerTest {
     @Test
     fun expiredLeaseRequeues() {
         val scheduler = scheduler(cpu = 1)
-        val job = scheduler.submit(
-            spec("cuenta-a", 60).copy(leaseMillis = 1000, maxAttempts = 3), LogicalTime(0),
-        ).valueOrNull()!!
+        val job =
+            scheduler
+                .submit(
+                    spec("cuenta-a", 60).copy(leaseMillis = 1000, maxAttempts = 3),
+                    LogicalTime(0),
+                ).valueOrNull()!!
         scheduler.dispatch(1, LogicalTime(0))
         val reaped = scheduler.reapExpiredLeases(LogicalTime(5000))
         assertEquals(1, reaped.size)
@@ -309,19 +338,23 @@ class SchedulerTest {
 
     @Test
     fun deadlineAdmission() {
-        val jobs = listOf(
-            DeadlineJob("j1", AccountId("a"), 100.0, LogicalTime(0), LogicalTime(1000), JobPriority.NORMAL),
-            DeadlineJob("j2", AccountId("a"), 100.0, LogicalTime(0), LogicalTime(150), JobPriority.NORMAL),
-        )
+        val jobs =
+            listOf(
+                DeadlineJob("j1", AccountId("a"), 100.0, LogicalTime(0), LogicalTime(1000), JobPriority.NORMAL),
+                DeadlineJob("j2", AccountId("a"), 100.0, LogicalTime(0), LogicalTime(150), JobPriority.NORMAL),
+            )
         val report = DeadlinePolicy.admit(jobs, workers = 1, throughputPerWorker = 1.0, now = LogicalTime(0))
         // EDF: j2 first (deadline 150), then j1.
         assertEquals(2, report.admitted.size)
         assertEquals(100L, report.projectedFinishMillis["j2"])
         assertEquals(200L, report.projectedFinishMillis["j1"])
-        val impossible = DeadlinePolicy.admit(
-            listOf(DeadlineJob("jx", AccountId("a"), 1000.0, LogicalTime(0), LogicalTime(10), JobPriority.NORMAL)),
-            workers = 1, throughputPerWorker = 1.0, now = LogicalTime(0),
-        )
+        val impossible =
+            DeadlinePolicy.admit(
+                listOf(DeadlineJob("jx", AccountId("a"), 1000.0, LogicalTime(0), LogicalTime(10), JobPriority.NORMAL)),
+                workers = 1,
+                throughputPerWorker = 1.0,
+                now = LogicalTime(0),
+            )
         assertEquals(1, impossible.infeasible.size)
     }
 

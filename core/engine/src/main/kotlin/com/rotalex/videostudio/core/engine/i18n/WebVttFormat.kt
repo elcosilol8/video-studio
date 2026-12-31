@@ -16,14 +16,15 @@ data class VttRegion(
     val settings: Map<String, String>,
 ) {
     /** Serializes back to a REGION block. */
-    fun serialize(): String = buildString {
-        append("REGION\n")
-        if (id != null) append("id:").append(id).append('\n')
-        for ((key, value) in settings) {
-            if (key == "id") continue
-            append(key).append(':').append(value).append('\n')
+    fun serialize(): String =
+        buildString {
+            append("REGION\n")
+            if (id != null) append("id:").append(id).append('\n')
+            for ((key, value) in settings) {
+                if (key == "id") continue
+                append(key).append(':').append(value).append('\n')
+            }
         }
-    }
 }
 
 /** A parsed WebVTT file: track plus the non-cue blocks. */
@@ -37,8 +38,9 @@ data class WebVttFile(
 )
 
 /** Parsed cue settings with typed accessors over the raw map. */
-data class VttCueSettings(val raw: Map<String, String> = emptyMap()) {
-
+data class VttCueSettings(
+    val raw: Map<String, String> = emptyMap(),
+) {
     /** `align:start|center|end|left|right`, default center. */
     val align: String get() = raw["align"] ?: "center"
 
@@ -88,38 +90,46 @@ data class VttCueSettings(val raw: Map<String, String> = emptyMap()) {
         val BOTTOM_CENTER = VttCueSettings(mapOf("align" to "center"))
 
         /** Top-center, for forced narrative / signs. */
-        val TOP_CENTER = VttCueSettings(
-            mapOf("align" to "center", "line" to "5%"),
-        )
+        val TOP_CENTER =
+            VttCueSettings(
+                mapOf("align" to "center", "line" to "5%"),
+            )
     }
 }
 
 object WebVttFormat {
-
-    private val TIMING_PATTERN = Regex(
-        """(\d{1,2}:\d{2}(?::\d{2})?[,.]\d{1,3})\s*-->\s*""" +
-            """(\d{1,2}:\d{2}(?::\d{2})?[,.]\d{1,3})(.*)""",
-    )
+    private val TIMING_PATTERN =
+        Regex(
+            """(\d{1,2}:\d{2}(?::\d{2})?[,.]\d{1,3})\s*-->\s*""" +
+                """(\d{1,2}:\d{2}(?::\d{2})?[,.]\d{1,3})(.*)""",
+        )
 
     private val TIMESTAMP_TAG = Regex("""<(\d{1,2}:\d{2}(?::\d{2})?\.\d{3})>""")
 
     /** True when [content] starts with the WEBVTT signature. */
-    fun looksLikeVtt(content: String): Boolean =
-        content.removePrefix("﻿").trimStart().startsWith("WEBVTT")
+    fun looksLikeVtt(content: String): Boolean = content.removePrefix("").trimStart().startsWith("WEBVTT")
 
     /**
      * Parses [content]. A missing signature is a diagnostic, not a
      * failure, when cue blocks are otherwise readable.
      */
-    fun parse(content: String, locale: LanguageTag): WebVttFile {
+    fun parse(
+        content: String,
+        locale: LanguageTag,
+    ): WebVttFile {
         val diagnostics = mutableListOf<ParseDiagnostic>()
         val normalized = content.removePrefix("﻿").replace("\r\n", "\n").replace('\r', '\n')
         val lines = normalized.lines()
         var index = 0
         var headerComment: String? = null
         if (lines.isNotEmpty() && lines[0].startsWith("WEBVTT")) {
-            headerComment = lines[0].removePrefix("WEBVTT").trim()
-                .removePrefix("-").trim().ifEmpty { null }
+            headerComment =
+                lines[0]
+                    .removePrefix("WEBVTT")
+                    .trim()
+                    .removePrefix("-")
+                    .trim()
+                    .ifEmpty { null }
             index = 1
             // Header metadata lines until the first blank line.
             val metadata = mutableListOf<String>()
@@ -131,9 +141,12 @@ object WebVttFormat {
                 headerComment = metadata.joinToString("\n")
             }
         } else {
-            diagnostics += ParseDiagnostic(
-                1, "missing-signature", "file does not start with WEBVTT",
-            )
+            diagnostics +=
+                ParseDiagnostic(
+                    1,
+                    "missing-signature",
+                    "file does not start with WEBVTT",
+                )
         }
 
         val styles = mutableListOf<String>()
@@ -203,56 +216,73 @@ object WebVttFormat {
             cursor = 1
         }
         if (cursor >= block.size) {
-            diagnostics += ParseDiagnostic(
-                blockStartLine, "missing-timing", "cue identifier without timing line",
-            )
+            diagnostics +=
+                ParseDiagnostic(
+                    blockStartLine,
+                    "missing-timing",
+                    "cue identifier without timing line",
+                )
             return null
         }
         val timingLine = block[cursor].trim()
         val match = TIMING_PATTERN.matchEntire(timingLine)
         if (match == null) {
-            diagnostics += ParseDiagnostic(
-                blockStartLine + cursor, "bad-timing-line",
-                "cannot parse timing: '$timingLine'",
-            )
+            diagnostics +=
+                ParseDiagnostic(
+                    blockStartLine + cursor,
+                    "bad-timing-line",
+                    "cannot parse timing: '$timingLine'",
+                )
             return null
         }
         val startMs = Timecodes.parse(match.groupValues[1])
         val endMs = Timecodes.parse(match.groupValues[2])
         if (startMs == null || endMs == null) {
-            diagnostics += ParseDiagnostic(
-                blockStartLine + cursor, "bad-timestamp",
-                "cannot parse timestamps in '$timingLine'",
-            )
+            diagnostics +=
+                ParseDiagnostic(
+                    blockStartLine + cursor,
+                    "bad-timestamp",
+                    "cannot parse timestamps in '$timingLine'",
+                )
             return null
         }
         if (timingLine.contains(',')) {
-            diagnostics += ParseDiagnostic(
-                blockStartLine + cursor, "comma-milliseconds",
-                "WebVTT timestamps should use '.' before milliseconds",
-            )
+            diagnostics +=
+                ParseDiagnostic(
+                    blockStartLine + cursor,
+                    "comma-milliseconds",
+                    "WebVTT timestamps should use '.' before milliseconds",
+                )
         }
         val settings = VttCueSettings.parse(match.groupValues[3])
         val textLines = block.drop(cursor + 1)
         if (textLines.isEmpty()) {
-            diagnostics += ParseDiagnostic(
-                blockStartLine + cursor, "empty-cue-text", "cue has no payload",
-            )
+            diagnostics +=
+                ParseDiagnostic(
+                    blockStartLine + cursor,
+                    "empty-cue-text",
+                    "cue has no payload",
+                )
             return null
         }
         var text = textLines.joinToString("\n")
         var speaker = SubtitleMarkup.voiceSpeaker(text)
         if (speaker != null) {
             // Lift the voice span into metadata and keep clean text.
-            text = text.replace(Regex("""<v\s+[^>]+>"""), "")
-                .replace("</v>", "")
-                .trim()
+            text =
+                text
+                    .replace(Regex("""<v\s+[^>]+>"""), "")
+                    .replace("</v>", "")
+                    .trim()
         }
         val styleRef = settings.region
         return if (endMs < startMs) {
-            diagnostics += ParseDiagnostic(
-                blockStartLine + cursor, "end-before-start", "timestamps swapped",
-            )
+            diagnostics +=
+                ParseDiagnostic(
+                    blockStartLine + cursor,
+                    "end-before-start",
+                    "timestamps swapped",
+                )
             SubtitleCue(endMs, startMs, text, speaker, identifier, styleRef, settings.raw)
         } else {
             SubtitleCue(startMs, endMs, text, speaker, identifier, styleRef, settings.raw)
@@ -282,15 +312,20 @@ object WebVttFormat {
         }
         for (cue in track.cues) {
             if (cue.identifier != null) out.append(cue.identifier).append('\n')
-            out.append(Timecodes.formatVtt(cue.startMs))
+            out
+                .append(Timecodes.formatVtt(cue.startMs))
                 .append(" --> ")
                 .append(Timecodes.formatVtt(cue.endMs))
             val settings = VttCueSettings(cue.settings).serialize()
             if (settings.isNotEmpty()) out.append(' ').append(settings)
             out.append('\n')
             if (voiceSpans && cue.speaker != null) {
-                out.append("<v ").append(cue.speaker).append('>')
-                    .append(cue.text).append("</v>")
+                out
+                    .append("<v ")
+                    .append(cue.speaker)
+                    .append('>')
+                    .append(cue.text)
+                    .append("</v>")
             } else {
                 out.append(cue.text)
             }
@@ -300,8 +335,7 @@ object WebVttFormat {
     }
 
     /** Serializes a whole parsed file back, preserving blocks. */
-    fun serialize(file: WebVttFile): String =
-        serialize(file.track, file.headerComment, file.styles, file.regions)
+    fun serialize(file: WebVttFile): String = serialize(file.track, file.headerComment, file.styles, file.regions)
 
     /**
      * Karaoke timestamp tags inside a cue payload:
@@ -328,7 +362,10 @@ object WebVttFormat {
     }
 
     /** Builds a karaoke payload from word timings inside [cue]. */
-    fun karaokePayload(cue: SubtitleCue, wordStartsMs: List<Long>): String {
+    fun karaokePayload(
+        cue: SubtitleCue,
+        wordStartsMs: List<Long>,
+    ): String {
         val words = cue.plainOneLine.split(' ').filter { it.isNotEmpty() }
         require(wordStartsMs.size == words.size) {
             "word timings ${wordStartsMs.size} != words ${words.size}"
@@ -346,15 +383,20 @@ object WebVttFormat {
 
 /** Conversions between subtitle formats, timing-preserving. */
 object SubtitleConvert {
-
     /** SRT text -> WebVTT text for [locale]. */
-    fun srtToVtt(srt: String, locale: LanguageTag): String {
+    fun srtToVtt(
+        srt: String,
+        locale: LanguageTag,
+    ): String {
         val parsed = SrtFormat.parse(srt, locale)
         return WebVttFormat.serialize(parsed.track)
     }
 
     /** WebVTT text -> SRT text for [locale]. */
-    fun vttToSrt(vtt: String, locale: LanguageTag): String {
+    fun vttToSrt(
+        vtt: String,
+        locale: LanguageTag,
+    ): String {
         val parsed = WebVttFormat.parse(vtt, locale)
         return SrtFormat.serialize(parsed.track)
     }
@@ -363,21 +405,25 @@ object SubtitleConvert {
      * Detects the format of [content] by signature / timing style and
      * parses it. Returns null when neither shape is recognisable.
      */
-    fun parseAny(content: String, locale: LanguageTag): SubtitleParseResult? = when {
-        WebVttFormat.looksLikeVtt(content) -> {
-            val file = WebVttFormat.parse(content, locale)
-            SubtitleParseResult(file.track, file.diagnostics)
-        }
-        SrtFormat.looksLikeSrt(content) -> SrtFormat.parse(content, locale)
-        content.contains("-->") -> {
-            // Timing lines without a signature: try WebVTT shape first.
-            val file = WebVttFormat.parse(content, locale)
-            if (file.track.isEmpty()) {
-                SrtFormat.parse(content, locale)
-            } else {
+    fun parseAny(
+        content: String,
+        locale: LanguageTag,
+    ): SubtitleParseResult? =
+        when {
+            WebVttFormat.looksLikeVtt(content) -> {
+                val file = WebVttFormat.parse(content, locale)
                 SubtitleParseResult(file.track, file.diagnostics)
             }
+            SrtFormat.looksLikeSrt(content) -> SrtFormat.parse(content, locale)
+            content.contains("-->") -> {
+                // Timing lines without a signature: try WebVTT shape first.
+                val file = WebVttFormat.parse(content, locale)
+                if (file.track.isEmpty()) {
+                    SrtFormat.parse(content, locale)
+                } else {
+                    SubtitleParseResult(file.track, file.diagnostics)
+                }
+            }
+            else -> null
         }
-        else -> null
-    }
 }

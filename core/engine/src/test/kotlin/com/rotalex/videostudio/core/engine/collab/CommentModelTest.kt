@@ -4,13 +4,12 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class CommentModelTest {
-
     @Test fun `mention extraction skips emails and escapes`() {
         val body = "Hi @editor and @client.name, mail me at a@b.com, not @@ghost, end @reviewer."
         val mentions = CommentText.extractMentions(body)
         assertEquals(
             listOf(UserId("editor"), UserId("client.name"), UserId("reviewer")),
-            mentions.map { it.userId }
+            mentions.map { it.userId },
         )
         for (mention in mentions) {
             assertTrue(body.substring(mention.offset, mention.endExclusive).startsWith("@"))
@@ -61,10 +60,11 @@ class CommentModelTest {
     }
 
     @Test fun `blocking thread with incomplete checklist cannot resolve`() {
-        val thread = Fixtures.thread(
-            kind = CommentKind.BLOCKER,
-            body = "Must fix:\n- [ ] audio\n- [x] color"
-        )
+        val thread =
+            Fixtures.thread(
+                kind = CommentKind.BLOCKER,
+                body = "Must fix:\n- [ ] audio\n- [x] color",
+            )
         assertTrue(thread.resolve(Fixtures.editor, Fixtures.T0) is Outcome.Err)
         val note = Fixtures.thread(kind = CommentKind.NOTE, body = "- [ ] optional")
         assertTrue(note.resolve(Fixtures.editor, Fixtures.T0).isOk)
@@ -75,9 +75,14 @@ class CommentModelTest {
         val thread = Fixtures.thread()
         val commentId = thread.comments.first().id
         assertTrue(thread.withEditedComment(commentId, "new", Fixtures.client, Fixtures.T0 + 1) is Outcome.Err)
-        val edited = thread.withEditedComment(
-            commentId, "updated @client", Fixtures.reviewer, Fixtures.T0 + 1
-        ).valueOrNull()!!
+        val edited =
+            thread
+                .withEditedComment(
+                    commentId,
+                    "updated @client",
+                    Fixtures.reviewer,
+                    Fixtures.T0 + 1,
+                ).valueOrNull()!!
         val comment = edited.comments.first()
         assertEquals(2, comment.version)
         assertEquals(setOf(Fixtures.client), comment.mentionedUsers)
@@ -86,9 +91,11 @@ class CommentModelTest {
 
     @Test fun `reactions toggle and count`() {
         val comment = Fixtures.thread().comments.first()
-        val reacted = comment.toggleReaction(Fixtures.editor, "👍", Fixtures.T0)
-            .toggleReaction(Fixtures.client, "👍", Fixtures.T0)
-            .toggleReaction(Fixtures.client, "🎉", Fixtures.T0)
+        val reacted =
+            comment
+                .toggleReaction(Fixtures.editor, "👍", Fixtures.T0)
+                .toggleReaction(Fixtures.client, "👍", Fixtures.T0)
+                .toggleReaction(Fixtures.client, "🎉", Fixtures.T0)
         assertEquals(mapOf("👍" to 2, "🎉" to 1), reacted.reactionCounts())
         val unreacted = reacted.toggleReaction(Fixtures.editor, "👍", Fixtures.T0)
         assertEquals(1, unreacted.reactionCounts()["👍"])
@@ -117,11 +124,12 @@ class CommentModelTest {
     }
 
     @Test fun `thread stats aggregate`() {
-        val threads = listOf(
-            Fixtures.thread(id = "a", kind = CommentKind.BLOCKER),
-            Fixtures.thread(id = "b", status = ThreadStatus.RESOLVED),
-            Fixtures.thread(id = "c", assignee = null, dueAt = Fixtures.T0 - 1)
-        )
+        val threads =
+            listOf(
+                Fixtures.thread(id = "a", kind = CommentKind.BLOCKER),
+                Fixtures.thread(id = "b", status = ThreadStatus.RESOLVED),
+                Fixtures.thread(id = "c", assignee = null, dueAt = Fixtures.T0 - 1),
+            )
         val stats = ThreadStats.of(threads, Fixtures.T0)
         assertEquals(3, stats.total)
         assertEquals(2, stats.open)

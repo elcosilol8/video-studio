@@ -23,29 +23,37 @@ class FakeMcpClient(
 
     fun now(): Long = nowMs
 
-    fun request(method: String, params: JsonObject = JsonObject.EMPTY): JsonObject {
+    fun request(
+        method: String,
+        params: JsonObject = JsonObject.EMPTY,
+    ): JsonObject {
         val id = jNum(nextId++)
         val message = JsonRpcMessage.Request(id, method, params)
         return dispatcher.handle(session, message, nowMs)
             ?: throw IllegalStateException("dispatcher returned no response for $method")
     }
 
-    fun notify(method: String, params: JsonObject = JsonObject.EMPTY) {
+    fun notify(
+        method: String,
+        params: JsonObject = JsonObject.EMPTY,
+    ) {
         dispatcher.handle(session, JsonRpcMessage.Notification(method, params), nowMs)
     }
 
     fun initialize(clientName: String = "fake-client"): JsonObject {
-        val response = request(
-            "initialize",
-            jObj(
-                "protocolVersion" to jStr("2025-06-18"),
-                "capabilities" to jObj(
-                    "elicitation" to JsonObject.EMPTY,
-                    "roots" to JsonObject.EMPTY,
+        val response =
+            request(
+                "initialize",
+                jObj(
+                    "protocolVersion" to jStr("2025-06-18"),
+                    "capabilities" to
+                        jObj(
+                            "elicitation" to JsonObject.EMPTY,
+                            "roots" to JsonObject.EMPTY,
+                        ),
+                    "clientInfo" to jObj("name" to jStr(clientName), "version" to jStr("0.1.0")),
                 ),
-                "clientInfo" to jObj("name" to jStr(clientName), "version" to jStr("0.1.0")),
-            ),
-        )
+            )
         notify("notifications/initialized")
         return response
     }
@@ -67,11 +75,12 @@ class FakeMcpClient(
         arguments: JsonObject = JsonObject.EMPTY,
         meta: JsonObject = JsonObject.EMPTY,
     ): ToolCallOutcome {
-        val params = jObj(
-            "name" to jStr(name),
-            "arguments" to arguments,
-            "_meta" to meta,
-        )
+        val params =
+            jObj(
+                "name" to jStr(name),
+                "arguments" to arguments,
+                "_meta" to meta,
+            )
         val response = request("tools/call", params)
         val error = response.obj("error")
         if (error != null) {
@@ -80,21 +89,34 @@ class FakeMcpClient(
         val result = response.obj("result") ?: JsonObject.EMPTY
         val isError = result.bool("isError") ?: false
         val structured = result.obj("structuredContent") ?: JsonObject.EMPTY
-        return if (isError) ToolCallOutcome.ToolError(structured)
-        else ToolCallOutcome.Success(structured, result)
+        return if (isError) {
+            ToolCallOutcome.ToolError(structured)
+        } else {
+            ToolCallOutcome.Success(structured, result)
+        }
     }
 
     sealed interface ToolCallOutcome {
-        data class Success(val structured: JsonObject, val raw: JsonObject) : ToolCallOutcome
-        data class ToolError(val structured: JsonObject) : ToolCallOutcome {
+        data class Success(
+            val structured: JsonObject,
+            val raw: JsonObject,
+        ) : ToolCallOutcome
+
+        data class ToolError(
+            val structured: JsonObject,
+        ) : ToolCallOutcome {
             val code: String? get() = structured.string("code")
             val message: String? get() = structured.string("message")
         }
-        data class ProtocolError(val error: JsonObject) : ToolCallOutcome {
+
+        data class ProtocolError(
+            val error: JsonObject,
+        ) : ToolCallOutcome {
             val code: Int? get() = error.int("code")
         }
 
         val isSuccess: Boolean get() = this is Success
+
         fun structuredOrNull(): JsonObject? = (this as? Success)?.structured
     }
 }
@@ -104,7 +126,11 @@ data class ScenarioResult(
     val passed: Boolean,
     val checks: List<Check>,
 ) {
-    data class Check(val description: String, val passed: Boolean, val detail: String = "")
+    data class Check(
+        val description: String,
+        val passed: Boolean,
+        val detail: String = "",
+    )
 
     fun summary(): String =
         "${if (passed) "PASS" else "FAIL"} $name (${checks.count { it.passed }}/${checks.size} checks)" +
@@ -112,17 +138,28 @@ data class ScenarioResult(
 }
 
 /** Builder for scenario checks with readable failure details. */
-class ScenarioBuilder(private val name: String) {
+class ScenarioBuilder(
+    private val name: String,
+) {
     private val checks = ArrayList<ScenarioResult.Check>()
 
-    fun check(description: String, condition: Boolean, detail: String = "") {
+    fun check(
+        description: String,
+        condition: Boolean,
+        detail: String = "",
+    ) {
         checks.add(ScenarioResult.Check(description, condition, detail))
     }
 
-    fun <T> checkEquals(description: String, expected: T, actual: T) {
+    fun <T> checkEquals(
+        description: String,
+        expected: T,
+        actual: T,
+    ) {
         checks.add(
             ScenarioResult.Check(
-                description, expected == actual,
+                description,
+                expected == actual,
                 "expected=$expected actual=$actual",
             ),
         )
@@ -136,19 +173,19 @@ class ScenarioBuilder(private val name: String) {
  * are independent and deterministic.
  */
 object ConformanceScenarios {
-
     private fun newFactory(nowMs: Long): Triple<OperationExecutor, DemoSeed, Grant> {
         val executor = OperationExecutor()
         val seed = executor.state.seedDemo(nowMs)
-        val grant = Grant.forRole(
-            id = "grant_agent",
-            accountId = seed.accountId,
-            principalId = "agent_1",
-            principalKind = PrincipalKind.AI_AGENT,
-            role = Role.PUBLISHER,
-            issuedAtMs = nowMs - 1_000,
-            purpose = "conformance",
-        )
+        val grant =
+            Grant.forRole(
+                id = "grant_agent",
+                accountId = seed.accountId,
+                principalId = "agent_1",
+                principalKind = PrincipalKind.AI_AGENT,
+                role = Role.PUBLISHER,
+                issuedAtMs = nowMs - 1_000,
+                purpose = "conformance",
+            )
         return Triple(executor, seed, grant)
     }
 
@@ -164,7 +201,8 @@ object ConformanceScenarios {
         scenario.check("initialize returns a result", result != null, init.canonical())
         scenario.checkEquals(
             "protocol version negotiated",
-            "2025-06-18", result?.string("protocolVersion"),
+            "2025-06-18",
+            result?.string("protocolVersion"),
         )
         scenario.check(
             "server declares tools capability",
@@ -185,7 +223,8 @@ object ConformanceScenarios {
         val unknown = client.request("nope/method")
         scenario.checkEquals(
             "unknown method is a protocol error",
-            -32601, unknown.obj("error")?.int("code"),
+            -32601,
+            unknown.obj("error")?.int("code"),
         )
         return scenario.build()
     }
@@ -197,10 +236,11 @@ object ConformanceScenarios {
         val scenario = ScenarioBuilder("dry-run-then-apply")
         client.initialize()
 
-        val args = jObj(
-            "projectId" to jStr(seed.projectId),
-            "title" to jStr("Reel de prueba"),
-        )
+        val args =
+            jObj(
+                "projectId" to jStr(seed.projectId),
+                "title" to jStr("Reel de prueba"),
+            )
         val before = executor.state.count(Collection.VIDEOS, seed.accountId)
         val planOutcome = client.callTool("videos.create", args, jObj("dryRun" to jBool(true)))
         scenario.check("dry-run succeeds", planOutcome.isSuccess, planOutcome.toString())
@@ -208,21 +248,27 @@ object ConformanceScenarios {
         scenario.check("plan carries a token", plan?.string("planToken") != null)
         scenario.checkEquals(
             "dry-run changed nothing",
-            before, executor.state.count(Collection.VIDEOS, seed.accountId),
+            before,
+            executor.state.count(Collection.VIDEOS, seed.accountId),
         )
-        val applied = client.callTool(
-            "videos.create", args,
-            jObj("planToken" to jStr(plan?.string("planToken") ?: "")),
-        )
+        val applied =
+            client.callTool(
+                "videos.create",
+                args,
+                jObj("planToken" to jStr(plan?.string("planToken") ?: "")),
+            )
         scenario.check("apply with plan token succeeds", applied.isSuccess, applied.toString())
         scenario.checkEquals(
             "video was created",
-            before + 1, executor.state.count(Collection.VIDEOS, seed.accountId),
+            before + 1,
+            executor.state.count(Collection.VIDEOS, seed.accountId),
         )
-        val replayedToken = client.callTool(
-            "videos.create", args,
-            jObj("planToken" to jStr(plan?.string("planToken") ?: "")),
-        )
+        val replayedToken =
+            client.callTool(
+                "videos.create",
+                args,
+                jObj("planToken" to jStr(plan?.string("planToken") ?: "")),
+            )
         scenario.check("plan token cannot be reused", !replayedToken.isSuccess)
         return scenario.build()
     }
@@ -236,15 +282,22 @@ object ConformanceScenarios {
 
         val args = jObj("projectId" to jStr(seed.projectId), "videoId" to jStr(seed.videoId))
         // Plan first (grant requires dry-run), then attempt the delete.
-        val plan = client.callTool("videos.delete", args, jObj("dryRun" to jBool(true)))
-            .structuredOrNull()
-        val attempt = client.callTool(
-            "videos.delete", args,
-            jObj("planToken" to jStr(plan?.string("planToken") ?: "")),
-        )
+        val plan =
+            client
+                .callTool("videos.delete", args, jObj("dryRun" to jBool(true)))
+                .structuredOrNull()
+        val attempt =
+            client.callTool(
+                "videos.delete",
+                args,
+                jObj("planToken" to jStr(plan?.string("planToken") ?: "")),
+            )
         scenario.check("destructive call is gated", attempt is FakeMcpClient.ToolCallOutcome.ToolError)
-        val approvalId = (attempt as? FakeMcpClient.ToolCallOutcome.ToolError)
-            ?.structured?.obj("details")?.string("approvalId")
+        val approvalId =
+            (attempt as? FakeMcpClient.ToolCallOutcome.ToolError)
+                ?.structured
+                ?.obj("details")
+                ?.string("approvalId")
         scenario.check("gate returns an approval id", approvalId != null, attempt.toString())
         scenario.check(
             "video still exists while pending",
@@ -252,28 +305,44 @@ object ConformanceScenarios {
         )
 
         // The agent cannot approve its own request.
-        val selfApprove = executor.approvals.decide(
-            seed.accountId, approvalId ?: "", "agent_1", true, "", nowMs,
-        )
+        val selfApprove =
+            executor.approvals.decide(
+                seed.accountId,
+                approvalId ?: "",
+                "agent_1",
+                true,
+                "",
+                nowMs,
+            )
         scenario.check("self-approval is refused", !selfApprove.isOk)
 
-        val decided = executor.approvals.decide(
-            seed.accountId, approvalId ?: "", "human_1", true, "ok", nowMs,
-        )
+        val decided =
+            executor.approvals.decide(
+                seed.accountId,
+                approvalId ?: "",
+                "human_1",
+                true,
+                "ok",
+                nowMs,
+            )
         scenario.check("human approval succeeds", decided.isOk)
 
         // State moved? No: approval planning used a snapshot. But the first
         // plan token was consumed by the gated attempt path only if it got
         // that far; re-plan to be safe, then apply with approval.
-        val plan2 = client.callTool("videos.delete", args, jObj("dryRun" to jBool(true)))
-            .structuredOrNull()
-        val applied = client.callTool(
-            "videos.delete", args,
-            jObj(
-                "planToken" to jStr(plan2?.string("planToken") ?: ""),
-                "approvalId" to jStr(approvalId ?: ""),
-            ),
-        )
+        val plan2 =
+            client
+                .callTool("videos.delete", args, jObj("dryRun" to jBool(true)))
+                .structuredOrNull()
+        val applied =
+            client.callTool(
+                "videos.delete",
+                args,
+                jObj(
+                    "planToken" to jStr(plan2?.string("planToken") ?: ""),
+                    "approvalId" to jStr(approvalId ?: ""),
+                ),
+            )
         scenario.check("approved delete executes", applied.isSuccess, applied.toString())
         scenario.check(
             "video is gone",
@@ -284,14 +353,15 @@ object ConformanceScenarios {
 
     fun permissionFiltering(nowMs: Long = 1_700_000_000_000L): ScenarioResult {
         val (executor, seed, _) = newFactory(nowMs)
-        val viewerGrant = Grant.forRole(
-            id = "grant_viewer",
-            accountId = seed.accountId,
-            principalId = "viewer_1",
-            principalKind = PrincipalKind.AI_AGENT,
-            role = Role.VIEWER,
-            issuedAtMs = nowMs - 1_000,
-        )
+        val viewerGrant =
+            Grant.forRole(
+                id = "grant_viewer",
+                accountId = seed.accountId,
+                principalId = "viewer_1",
+                principalKind = PrincipalKind.AI_AGENT,
+                role = Role.VIEWER,
+                issuedAtMs = nowMs - 1_000,
+            )
         val dispatcher = McpDispatcher(executor)
         val client = FakeMcpClient(dispatcher, McpSession("ses_test", viewerGrant, nowMs), nowMs)
         val scenario = ScenarioBuilder("permission-filtering")
@@ -302,10 +372,11 @@ object ConformanceScenarios {
         scenario.check("viewer does not see write tools", "videos.create" !in tools)
         scenario.check("viewer does not see publish tools", "publish.now" !in tools)
 
-        val writeAttempt = client.callTool(
-            "videos.create",
-            jObj("projectId" to jStr(seed.projectId), "title" to jStr("Nope")),
-        )
+        val writeAttempt =
+            client.callTool(
+                "videos.create",
+                jObj("projectId" to jStr(seed.projectId), "title" to jStr("Nope")),
+            )
         scenario.check("viewer write is denied", !writeAttempt.isSuccess)
         val code = (writeAttempt as? FakeMcpClient.ToolCallOutcome.ToolError)?.code
         scenario.checkEquals("denial code is permission_denied", "permission_denied", code)
@@ -329,19 +400,21 @@ object ConformanceScenarios {
             executor.audit.all().any { it.outcome == AuditOutcome.DENIED },
         )
         // Tamper detection.
-        val tampered = executor.audit.all().mapIndexed { index, entry ->
-            if (index == 0) entry.copy(toolName = "videos.delete") else entry
-        }
+        val tampered =
+            executor.audit.all().mapIndexed { index, entry ->
+                if (index == 0) entry.copy(toolName = "videos.delete") else entry
+            }
         val tamperCheck = executor.audit.verify(tampered)
         scenario.check("tampering is detected", !tamperCheck.valid)
         return scenario.build()
     }
 
-    fun all(nowMs: Long = 1_700_000_000_000L): List<ScenarioResult> = listOf(
-        handshakeAndDiscovery(nowMs),
-        dryRunThenApply(nowMs),
-        approvalGate(nowMs),
-        permissionFiltering(nowMs),
-        auditChain(nowMs),
-    )
+    fun all(nowMs: Long = 1_700_000_000_000L): List<ScenarioResult> =
+        listOf(
+            handshakeAndDiscovery(nowMs),
+            dryRunThenApply(nowMs),
+            approvalGate(nowMs),
+            permissionFiltering(nowMs),
+            auditChain(nowMs),
+        )
 }

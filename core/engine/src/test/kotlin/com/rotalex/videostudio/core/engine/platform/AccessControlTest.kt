@@ -2,10 +2,8 @@ package com.rotalex.videostudio.core.engine.platform
 
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
-import kotlin.math.abs
 
 class AccessControlTest {
-
     private val engine = FactoryPolicy.engine()
     private val now = 1_700_000_000_000L
 
@@ -17,8 +15,10 @@ class AccessControlTest {
         denies: Set<String> = emptySet(),
     ) = Principal("user-1", kind, account, roles, directDenies = denies, stepUpVerifiedAtMs = stepUpAt)
 
-    private fun resource(owner: String = "acc-1", attributes: Map<String, String> = emptyMap()) =
-        ResourceRef("project", "proj-1", owner, attributes)
+    private fun resource(
+        owner: String = "acc-1",
+        attributes: Map<String, String> = emptyMap(),
+    ) = ResourceRef("project", "proj-1", owner, attributes)
 
     @Test
     fun viewerCanViewNotEdit() {
@@ -107,7 +107,10 @@ class AccessControlTest {
         assertTrue(FactoryPermissions.all.size >= 90)
         assertEquals(
             FactoryPermissions.all.size,
-            FactoryPermissions.all.map { it.id }.toSet().size,
+            FactoryPermissions.all
+                .map { it.id }
+                .toSet()
+                .size,
         )
         assertTrue(FactoryPermissions.atLeastRisk(PermissionRisk.CRITICAL).all { it.requiresStepUp })
         assertTrue(FactoryPermissions.atLeastRisk(PermissionRisk.HIGH).all { it.audited })
@@ -116,22 +119,24 @@ class AccessControlTest {
     @Test
     fun roleCycleRejected() {
         val permissions = listOf(Permission("x.view", "x", "view", PermissionRisk.LOW, "view", false, false))
-        val roles = listOf(
-            Role("role-a", "A", setOf("x.view"), inherits = "role-b"),
-            Role("role-b", "B", setOf("x.view"), inherits = "role-a"),
-        )
+        val roles =
+            listOf(
+                Role("role-a", "A", setOf("x.view"), inherits = "role-b"),
+                Role("role-b", "B", setOf("x.view"), inherits = "role-a"),
+            )
         assertThrows(PlatformException::class.java) { PolicyEngine(permissions, roles, emptyList()) }
     }
 
     @Test
     fun conditionsCompose() {
-        val condition = AllConditions(
-            listOf(
-                SameAccountCondition,
-                PrincipalKindIn(setOf(PrincipalKind.USER)),
-                NotCondition(ResourceAttributeEquals("locked", "true")),
-            ),
-        )
+        val condition =
+            AllConditions(
+                listOf(
+                    SameAccountCondition,
+                    PrincipalKindIn(setOf(PrincipalKind.USER)),
+                    NotCondition(ResourceAttributeEquals("locked", "true")),
+                ),
+            )
         val user = principal(setOf("editor"))
         assertTrue(condition.evaluate(user, resource(), now))
         assertFalse(condition.evaluate(user, resource(attributes = mapOf("locked" to "true")), now))
@@ -152,13 +157,13 @@ class AccessControlTest {
     @Test
     fun filterAllowed() {
         val viewer = principal(setOf("viewer"))
-        val allowed = engine.filterAllowed(
-            viewer,
-            listOf("project.view", "project.edit", "video.view"),
-            resource(),
-            now,
-        )
+        val allowed =
+            engine.filterAllowed(
+                viewer,
+                listOf("project.view", "project.edit", "video.view"),
+                resource(),
+                now,
+            )
         assertEquals(listOf("project.view", "video.view"), allowed)
     }
-
 }

@@ -47,7 +47,11 @@ public object DraftSegments {
     }
 
     /** Draft dimensions for a final canvas under [policy]. */
-    public fun draftDimensions(finalWidth: Int, finalHeight: Int, policy: DraftPolicy): Pair<Int, Int> {
+    public fun draftDimensions(
+        finalWidth: Int,
+        finalHeight: Int,
+        policy: DraftPolicy,
+    ): Pair<Int, Int> {
         require(finalWidth > 0 && finalHeight > 0) { "final dimensions must be positive" }
         var width = evenDown(finalWidth / policy.scaleDivisor)
         var height = evenDown(finalHeight / policy.scaleDivisor)
@@ -75,17 +79,19 @@ public object DraftSegments {
     ): DraftSegmentSpec {
         val (width, height) = draftDimensions(finalInputs.canvas.width, finalInputs.canvas.height, policy)
         val draftCanvas = finalInputs.canvas.copy(width = width, height = height)
-        val draftEncode = finalInputs.encode.copy(
-            profileFingerprint = finalInputs.encode.profileFingerprint + "|draft:" + policy.presetName,
-            qualityValue = finalInputs.encode.qualityValue + policy.qualityOffset,
-        )
-        val draftInputs = finalInputs.copy(
-            kind = CasObjectKind.DRAFT_SEGMENT,
-            canvas = draftCanvas,
-            encode = draftEncode,
-            audioFingerprint = if (policy.keepAudio) finalInputs.audioFingerprint else "",
-            extraFields = finalInputs.extraFields + ("draftScaleDivisor" to policy.scaleDivisor.toString()),
-        )
+        val draftEncode =
+            finalInputs.encode.copy(
+                profileFingerprint = finalInputs.encode.profileFingerprint + "|draft:" + policy.presetName,
+                qualityValue = finalInputs.encode.qualityValue + policy.qualityOffset,
+            )
+        val draftInputs =
+            finalInputs.copy(
+                kind = CasObjectKind.DRAFT_SEGMENT,
+                canvas = draftCanvas,
+                encode = draftEncode,
+                audioFingerprint = if (policy.keepAudio) finalInputs.audioFingerprint else "",
+                extraFields = finalInputs.extraFields + ("draftScaleDivisor" to policy.scaleDivisor.toString()),
+            )
         return DraftSegmentSpec(segment.index, segment.range, draftCanvas, draftEncode, draftInputs)
     }
 
@@ -112,7 +118,12 @@ public object DraftSegments {
     }
 
     /** Estimated draft bytes from final bytes and pixel/quality reduction. */
-    public fun estimateDraftBytes(finalBytes: Long, finalCanvas: CanvasIdentity, draftCanvas: CanvasIdentity, policy: DraftPolicy): Long {
+    public fun estimateDraftBytes(
+        finalBytes: Long,
+        finalCanvas: CanvasIdentity,
+        draftCanvas: CanvasIdentity,
+        policy: DraftPolicy,
+    ): Long {
         require(finalBytes >= 0L) { "finalBytes must not be negative" }
         val pixelRatio = draftCanvas.pixels.toDouble() / finalCanvas.pixels.toDouble()
         // Each +6 CRF roughly halves bitrate; qualityOffset is in CRF points.
@@ -129,6 +140,7 @@ public data class PreviewSources(
 ) {
     /** True when the preview can play end to end (final or draft everywhere). */
     public val isPlayable: Boolean get() = missingIndexes.isEmpty()
+
     /** True when every segment is already final quality. */
     public val isFullyFinal: Boolean get() = draftIndexes.isEmpty() && missingIndexes.isEmpty()
 }

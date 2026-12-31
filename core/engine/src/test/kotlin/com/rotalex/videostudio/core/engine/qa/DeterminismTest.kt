@@ -112,10 +112,11 @@ class DeterminismTest {
         assertEquals(QaVerdict.PASS, pure.verdict)
 
         var accumulator = 0
-        val leaking = DeterminismChecks.chunkInvariance(30, 7) { frame ->
-            accumulator += frame
-            accumulator
-        }
+        val leaking =
+            DeterminismChecks.chunkInvariance(30, 7) { frame ->
+                accumulator += frame
+                accumulator
+            }
         assertEquals(QaVerdict.FAIL, leaking.verdict)
     }
 
@@ -123,9 +124,12 @@ class DeterminismTest {
     fun floatAuditFlagsNonPortableValues() {
         val clean = DeterminismChecks.floatAudit("f", "floats", doubleArrayOf(1.0, 2.5, -3.0))
         assertEquals(QaVerdict.PASS, clean.verdict)
-        val dirty = DeterminismChecks.floatAudit(
-            "f", "floats", doubleArrayOf(1.0, Double.NaN, Double.POSITIVE_INFINITY),
-        )
+        val dirty =
+            DeterminismChecks.floatAudit(
+                "f",
+                "floats",
+                doubleArrayOf(1.0, Double.NaN, Double.POSITIVE_INFINITY),
+            )
         assertEquals(QaVerdict.FAIL, dirty.verdict)
         val negativeZero = DeterminismChecks.floatAudit("f", "floats", doubleArrayOf(-0.0))
         assertEquals(QaVerdict.WARN, negativeZero.verdict)
@@ -166,9 +170,10 @@ class DeterminismTest {
         // Float summation of this set is order-dependent; the check must see it
         // or (if shuffles happen to agree) at least not crash.
         assertTrue(naive.verdict == QaVerdict.FAIL || naive.verdict == QaVerdict.PASS)
-        val sorted = DeterminismChecks.reductionOrderIndependence(values) { list ->
-            DeterminismChecks.treeSum(list.sorted().toDoubleArray())
-        }
+        val sorted =
+            DeterminismChecks.reductionOrderIndependence(values) { list ->
+                DeterminismChecks.treeSum(list.sorted().toDoubleArray())
+            }
         assertEquals(QaVerdict.PASS, sorted.verdict)
     }
 }

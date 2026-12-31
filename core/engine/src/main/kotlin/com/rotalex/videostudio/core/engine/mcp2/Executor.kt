@@ -42,21 +42,24 @@ data class CallResult(
     val replayed: Boolean = false,
 ) {
     /** MCP tool result content: structured content plus a text rendering. */
-    fun toToolResultJson(): JsonObject = jObj(
-        "content" to jArr(
-            jObj("type" to jStr("text"), "text" to jStr(payload.pretty())),
-        ),
-        "structuredContent" to payload,
-        "isError" to jBool(false),
-        "_meta" to jObj(
-            "toolName" to jStr(toolName),
-            "costUnits" to jNum(costUnits),
-            "auditId" to jStr(auditId),
-            "dryRun" to jBool(dryRun),
-            "replayed" to jBool(replayed),
-            "effects" to JsonArray(effects.map { it.toJson() }),
-        ),
-    )
+    fun toToolResultJson(): JsonObject =
+        jObj(
+            "content" to
+                jArr(
+                    jObj("type" to jStr("text"), "text" to jStr(payload.pretty())),
+                ),
+            "structuredContent" to payload,
+            "isError" to jBool(false),
+            "_meta" to
+                jObj(
+                    "toolName" to jStr(toolName),
+                    "costUnits" to jNum(costUnits),
+                    "auditId" to jStr(auditId),
+                    "dryRun" to jBool(dryRun),
+                    "replayed" to jBool(replayed),
+                    "effects" to JsonArray(effects.map { it.toJson() }),
+                ),
+        )
 }
 
 class OperationExecutor(
@@ -78,8 +81,9 @@ class OperationExecutor(
 
     fun call(request: CallRequest): Outcome<CallResult> {
         val startedAt = request.nowMs
-        val descriptor = registry.get(request.toolName)
-            ?: return deny(request, null, registry.requireFailure(request.toolName), startedAt)
+        val descriptor =
+            registry.get(request.toolName)
+                ?: return deny(request, null, registry.requireFailure(request.toolName), startedAt)
         val grant = request.grant
 
         // 2. Payload budget.
@@ -96,22 +100,27 @@ class OperationExecutor(
         val estimatedCost = descriptor.costModel.estimate(effectiveArgs)
 
         // 4. Policy.
-        val access = AccessRequest(
-            accountId = grant.accountId,
-            principalId = grant.principalId,
-            toolName = descriptor.name,
-            requiredScope = descriptor.scope,
-            riskTier = descriptor.riskTier,
-            projectId = descriptor.projectIdOf(effectiveArgs),
-            estimatedCostUnits = estimatedCost,
-        )
-        val decision = policy.evaluate(
-            grant, access, request.nowMs,
-            hasPlanToken = request.planToken != null || request.dryRun,
-        )
+        val access =
+            AccessRequest(
+                accountId = grant.accountId,
+                principalId = grant.principalId,
+                toolName = descriptor.name,
+                requiredScope = descriptor.scope,
+                riskTier = descriptor.riskTier,
+                projectId = descriptor.projectIdOf(effectiveArgs),
+                estimatedCostUnits = estimatedCost,
+            )
+        val decision =
+            policy.evaluate(
+                grant,
+                access,
+                request.nowMs,
+                hasPlanToken = request.planToken != null || request.dryRun,
+            )
         if (decision is AccessDecision.Denied) {
             return deny(
-                request, descriptor,
+                request,
+                descriptor,
                 McpFailure.permissionDenied(descriptor.name, decision.reason, descriptor.scope.toString()),
                 startedAt,
             )
@@ -120,27 +129,37 @@ class OperationExecutor(
         // executes nothing, so it must not be stopped by the dry-run,
         // approval or plan gates below (policy/scope above still applies).
         if (!request.dryRun && request.idempotencyKey != null) {
-            IdempotencyStore.validateKey(request.idempotencyKey)
-                .failureOrNull()?.let { return deny(request, descriptor, it, startedAt) }
-            when (val lookup = idempotency.lookup(
-                grant.accountId, grant.principalId, request.idempotencyKey,
-                descriptor.name, effectiveArgs, request.nowMs,
-            )) {
-                is IdempotencyStore.Lookup.Replay -> {
-                    val entry = audit.append(
-                        AuditAppendRequest(
-                            atMs = request.nowMs,
-                            accountId = grant.accountId,
-                            principalId = grant.principalId,
-                            principalKind = grant.principalKind,
-                            grantId = grant.id,
-                            toolName = descriptor.name,
-                            outcome = AuditOutcome.REPLAYED,
-                            riskTier = descriptor.riskTier,
-                            arguments = effectiveArgs,
-                            idempotencyKey = request.idempotencyKey,
-                        ),
+            IdempotencyStore
+                .validateKey(request.idempotencyKey)
+                .failureOrNull()
+                ?.let { return deny(request, descriptor, it, startedAt) }
+            when (
+                val lookup =
+                    idempotency.lookup(
+                        grant.accountId,
+                        grant.principalId,
+                        request.idempotencyKey,
+                        descriptor.name,
+                        effectiveArgs,
+                        request.nowMs,
                     )
+            ) {
+                is IdempotencyStore.Lookup.Replay -> {
+                    val entry =
+                        audit.append(
+                            AuditAppendRequest(
+                                atMs = request.nowMs,
+                                accountId = grant.accountId,
+                                principalId = grant.principalId,
+                                principalKind = grant.principalKind,
+                                grantId = grant.id,
+                                toolName = descriptor.name,
+                                outcome = AuditOutcome.REPLAYED,
+                                riskTier = descriptor.riskTier,
+                                arguments = effectiveArgs,
+                                idempotencyKey = request.idempotencyKey,
+                            ),
+                        )
                     return Outcome.ok(
                         CallResult(
                             toolName = descriptor.name,
@@ -154,9 +173,11 @@ class OperationExecutor(
                     )
                 }
                 is IdempotencyStore.Lookup.Conflict -> return deny(
-                    request, descriptor,
+                    request,
+                    descriptor,
                     McpFailure(
-                        ErrorKind.IDEMPOTENCY_CONFLICT, "idempotency_conflict",
+                        ErrorKind.IDEMPOTENCY_CONFLICT,
+                        "idempotency_conflict",
                         "idempotency key was already used for a different call",
                         hint = "Use a fresh key for a new call; reuse a key only to retry the identical call.",
                     ),
@@ -168,57 +189,70 @@ class OperationExecutor(
 
         if (decision is AccessDecision.NeedsDryRun && !request.dryRun && request.planToken == null) {
             return deny(
-                request, descriptor,
+                request,
+                descriptor,
                 McpFailure.dryRunRequired(descriptor.name, decision.reason),
                 startedAt,
             )
         }
 
-        val context = CallContext(
-            accountId = grant.accountId,
-            principalId = grant.principalId,
-            principalKind = grant.principalKind,
-            grant = grant,
-            nowMs = request.nowMs,
-            dryRun = request.dryRun,
-            audit = audit,
-            approvals = approvals,
-            quotas = quotas,
-        )
-        val handler = handlers[descriptor.name]
-            ?: return deny(
-                request, descriptor,
-                McpFailure.internal("no handler registered for ${descriptor.name}"),
-                startedAt,
+        val context =
+            CallContext(
+                accountId = grant.accountId,
+                principalId = grant.principalId,
+                principalKind = grant.principalKind,
+                grant = grant,
+                nowMs = request.nowMs,
+                dryRun = request.dryRun,
+                audit = audit,
+                approvals = approvals,
+                quotas = quotas,
             )
+        val handler =
+            handlers[descriptor.name]
+                ?: return deny(
+                    request,
+                    descriptor,
+                    McpFailure.internal("no handler registered for ${descriptor.name}"),
+                    startedAt,
+                )
 
         // Dry-run: plan against a snapshot, audit, return the plan.
         if (request.dryRun) {
-            val planOutcome = planner.plan(descriptor, effectiveArgs, state, grant.accountId, request.nowMs) { snapshot ->
-                handler.handle(context.copy(dryRun = true), snapshot, effectiveArgs)
-            }
+            val planOutcome =
+                planner.plan(descriptor, effectiveArgs, state, grant.accountId, request.nowMs) { snapshot ->
+                    handler.handle(context.copy(dryRun = true), snapshot, effectiveArgs)
+                }
             return when (planOutcome) {
                 is Outcome.Err -> deny(request, descriptor, planOutcome.failure, startedAt, dryRun = true)
                 is Outcome.Ok -> {
                     val plan = planOutcome.value
-                    val entry = audit.append(
-                        AuditAppendRequest(
-                            atMs = request.nowMs,
-                            accountId = grant.accountId,
-                            principalId = grant.principalId,
-                            principalKind = grant.principalKind,
-                            grantId = grant.id,
-                            toolName = descriptor.name,
-                            outcome = AuditOutcome.DRY_RUN,
-                            riskTier = descriptor.riskTier,
-                            arguments = effectiveArgs,
-                            costUnits = 0,
-                            planToken = plan.token,
-                        ),
-                    )
+                    val entry =
+                        audit.append(
+                            AuditAppendRequest(
+                                atMs = request.nowMs,
+                                accountId = grant.accountId,
+                                principalId = grant.principalId,
+                                principalKind = grant.principalKind,
+                                grantId = grant.id,
+                                toolName = descriptor.name,
+                                outcome = AuditOutcome.DRY_RUN,
+                                riskTier = descriptor.riskTier,
+                                arguments = effectiveArgs,
+                                costUnits = 0,
+                                planToken = plan.token,
+                            ),
+                        )
                     costLedger.record(
-                        CostEntry(request.nowMs, grant.accountId, grant.principalId, descriptor.name,
-                            estimatedCost, 0, dryRun = true),
+                        CostEntry(
+                            request.nowMs,
+                            grant.accountId,
+                            grant.principalId,
+                            descriptor.name,
+                            estimatedCost,
+                            0,
+                            dryRun = true,
+                        ),
                     )
                     Outcome.ok(
                         CallResult(
@@ -236,46 +270,63 @@ class OperationExecutor(
         }
 
         // 5. Approval gate.
-        val needsApproval = decision is AccessDecision.NeedsApproval ||
-            approvalPolicy.needsApproval(descriptor.riskTier, estimatedCost, grant)
+        val needsApproval =
+            decision is AccessDecision.NeedsApproval ||
+                approvalPolicy.needsApproval(descriptor.riskTier, estimatedCost, grant)
         if (needsApproval && descriptor.riskTier != RiskTier.READ) {
             if (request.approvalId == null) {
                 return requestApproval(request, descriptor, effectiveArgs, estimatedCost, context, handler)
             }
-            val consumed = approvals.consume(
-                grant.accountId, request.approvalId, descriptor.name, effectiveArgs, request.nowMs,
-            )
+            val consumed =
+                approvals.consume(
+                    grant.accountId,
+                    request.approvalId,
+                    descriptor.name,
+                    effectiveArgs,
+                    request.nowMs,
+                )
             consumed.failureOrNull()?.let { return deny(request, descriptor, it, startedAt) }
         }
 
         // 6. Plan token, when supplied or required.
         if (request.planToken != null) {
             val currentFingerprint = state.fingerprint(grant.accountId)
-            val consumed = planStore.consume(
-                request.planToken, descriptor.name, effectiveArgs, currentFingerprint, request.nowMs,
-            )
+            val consumed =
+                planStore.consume(
+                    request.planToken,
+                    descriptor.name,
+                    effectiveArgs,
+                    currentFingerprint,
+                    request.nowMs,
+                )
             consumed.failureOrNull()?.let { return deny(request, descriptor, it, startedAt) }
         }
 
         // 7. Rate limit + quota.
-        rateLimiter.check(grant.principalId, descriptor.riskTier, request.nowMs)
-            .failureOrNull()?.let { return deny(request, descriptor, it, startedAt) }
+        rateLimiter
+            .check(grant.principalId, descriptor.riskTier, request.nowMs)
+            .failureOrNull()
+            ?.let { return deny(request, descriptor, it, startedAt) }
         val quotaScopes = quotaScopesFor(descriptor, estimatedCost)
         for ((scope, amount) in quotaScopes) {
-            quotas.check(grant.accountId, grant.principalId, scope, amount, request.nowMs)
-                .failureOrNull()?.let { return deny(request, descriptor, it, startedAt) }
+            quotas
+                .check(grant.accountId, grant.principalId, scope, amount, request.nowMs)
+                .failureOrNull()
+                ?.let { return deny(request, descriptor, it, startedAt) }
         }
 
         // 8. Execute. recipes.run is intercepted so steps go through this pipeline.
-        val handlerOutcome: Outcome<HandlerResult> = if (descriptor.name == "recipes.run") {
-            runRecipe(request, effectiveArgs, context)
-        } else {
-            Outcome.catching { handler.handle(context, state, effectiveArgs) }
-        }
-        val handlerResult = when (handlerOutcome) {
-            is Outcome.Err -> return deny(request, descriptor, handlerOutcome.failure, startedAt, failed = true)
-            is Outcome.Ok -> handlerOutcome.value
-        }
+        val handlerOutcome: Outcome<HandlerResult> =
+            if (descriptor.name == "recipes.run") {
+                runRecipe(request, effectiveArgs, context)
+            } else {
+                Outcome.catching { handler.handle(context, state, effectiveArgs) }
+            }
+        val handlerResult =
+            when (handlerOutcome) {
+                is Outcome.Err -> return deny(request, descriptor, handlerOutcome.failure, startedAt, failed = true)
+                is Outcome.Ok -> handlerOutcome.value
+            }
 
         // 10. Settle.
         val actualCost = handlerResult.actualCostUnits ?: estimatedCost
@@ -284,33 +335,46 @@ class OperationExecutor(
             quotas.consume(grant.accountId, grant.principalId, scope, settled, request.nowMs)
         }
         costLedger.record(
-            CostEntry(request.nowMs, grant.accountId, grant.principalId, descriptor.name,
-                estimatedCost, actualCost, dryRun = false),
+            CostEntry(
+                request.nowMs,
+                grant.accountId,
+                grant.principalId,
+                descriptor.name,
+                estimatedCost,
+                actualCost,
+                dryRun = false,
+            ),
         )
         val payload = budget.fitResult(handlerResult.payload) as? JsonObject ?: handlerResult.payload
         if (request.idempotencyKey != null) {
             idempotency.store(
-                grant.accountId, grant.principalId, request.idempotencyKey,
-                descriptor.name, effectiveArgs, payload, request.nowMs,
+                grant.accountId,
+                grant.principalId,
+                request.idempotencyKey,
+                descriptor.name,
+                effectiveArgs,
+                payload,
+                request.nowMs,
             )
         }
-        val entry = audit.append(
-            AuditAppendRequest(
-                atMs = request.nowMs,
-                accountId = grant.accountId,
-                principalId = grant.principalId,
-                principalKind = grant.principalKind,
-                grantId = grant.id,
-                toolName = descriptor.name,
-                outcome = AuditOutcome.ALLOWED,
-                riskTier = descriptor.riskTier,
-                arguments = effectiveArgs,
-                costUnits = actualCost,
-                approvalId = request.approvalId,
-                planToken = request.planToken,
-                idempotencyKey = request.idempotencyKey,
-            ),
-        )
+        val entry =
+            audit.append(
+                AuditAppendRequest(
+                    atMs = request.nowMs,
+                    accountId = grant.accountId,
+                    principalId = grant.principalId,
+                    principalKind = grant.principalKind,
+                    grantId = grant.id,
+                    toolName = descriptor.name,
+                    outcome = AuditOutcome.ALLOWED,
+                    riskTier = descriptor.riskTier,
+                    arguments = effectiveArgs,
+                    costUnits = actualCost,
+                    approvalId = request.approvalId,
+                    planToken = request.planToken,
+                    idempotencyKey = request.idempotencyKey,
+                ),
+            )
         return Outcome.ok(
             CallResult(
                 toolName = descriptor.name,
@@ -323,7 +387,10 @@ class OperationExecutor(
         )
     }
 
-    private fun quotaScopesFor(descriptor: OperationDescriptor, estimatedCost: Long): List<Pair<QuotaScope, Long>> {
+    private fun quotaScopesFor(
+        descriptor: OperationDescriptor,
+        estimatedCost: Long,
+    ): List<Pair<QuotaScope, Long>> {
         val scopes = ArrayList<Pair<QuotaScope, Long>>()
         scopes.add(QuotaScope.TOOL_CALLS to 1L)
         // Cost is settled with the actual figure; check uses the estimate.
@@ -347,27 +414,30 @@ class OperationExecutor(
     ): Outcome<CallResult> {
         // Plan first so the human sees exact effects; a call that would fail
         // anyway should fail now, not after approval.
-        val planOutcome = planner.plan(descriptor, effectiveArgs, state, request.grant.accountId, request.nowMs) { snapshot ->
-            handler.handle(context.copy(dryRun = true), snapshot, effectiveArgs)
-        }
-        val plan = when (planOutcome) {
-            is Outcome.Err -> return deny(request, descriptor, planOutcome.failure, request.nowMs, failed = true)
-            is Outcome.Ok -> planOutcome.value
-        }
-        val approval = approvals.create(
-            accountId = request.grant.accountId,
-            requestedBy = request.grant.principalId,
-            requestedByKind = request.grant.principalKind,
-            toolName = descriptor.name,
-            arguments = effectiveArgs,
-            effects = plan.effects,
-            costUnits = estimatedCost,
-            riskTier = descriptor.riskTier,
-            reason = "${descriptor.title}: ${plan.summary()}",
-            nowMs = request.nowMs,
-            expiryMs = approvalPolicy.expiryMs,
-            quorum = approvalPolicy.quorumFor(descriptor.riskTier),
-        )
+        val planOutcome =
+            planner.plan(descriptor, effectiveArgs, state, request.grant.accountId, request.nowMs) { snapshot ->
+                handler.handle(context.copy(dryRun = true), snapshot, effectiveArgs)
+            }
+        val plan =
+            when (planOutcome) {
+                is Outcome.Err -> return deny(request, descriptor, planOutcome.failure, request.nowMs, failed = true)
+                is Outcome.Ok -> planOutcome.value
+            }
+        val approval =
+            approvals.create(
+                accountId = request.grant.accountId,
+                requestedBy = request.grant.principalId,
+                requestedByKind = request.grant.principalKind,
+                toolName = descriptor.name,
+                arguments = effectiveArgs,
+                effects = plan.effects,
+                costUnits = estimatedCost,
+                riskTier = descriptor.riskTier,
+                reason = "${descriptor.title}: ${plan.summary()}",
+                nowMs = request.nowMs,
+                expiryMs = approvalPolicy.expiryMs,
+                quorum = approvalPolicy.quorumFor(descriptor.riskTier),
+            )
         audit.append(
             AuditAppendRequest(
                 atMs = request.nowMs,
@@ -398,25 +468,28 @@ class OperationExecutor(
             )
         }
         val recipeId = effectiveArgs.string("recipeId")!!
-        val record = state.get(Collection.RECIPES, request.grant.accountId, recipeId)
-            ?: return Outcome.err(McpFailure.notFound("recipe", recipeId))
+        val record =
+            state.get(Collection.RECIPES, request.grant.accountId, recipeId)
+                ?: return Outcome.err(McpFailure.notFound("recipe", recipeId))
         val definition = record.fields.obj("definition") ?: JsonObject.EMPTY
-        val recipe = when (val decoded = RecipeCodec.decode(definition, record.string("name") ?: "recipe")) {
-            is Outcome.Err -> return decoded
-            is Outcome.Ok -> decoded.value
-        }
+        val recipe =
+            when (val decoded = RecipeCodec.decode(definition, record.string("name") ?: "recipe")) {
+                is Outcome.Err -> return decoded
+                is Outcome.Ok -> decoded.value
+            }
         val variables = effectiveArgs.obj("variables") ?: JsonObject.EMPTY
         val runner = RecipeRunner(this)
         val report = runner.run(recipe, variables, request.grant, request.nowMs, depth = request.depth + 1)
         return when (report) {
             is Outcome.Err -> report
-            is Outcome.Ok -> Outcome.ok(
-                HandlerResult(
-                    payload = report.value.toJson().with("recipeId", jStr(recipeId)),
-                    effects = report.value.stepResults.flatMap { it.effects },
-                    actualCostUnits = report.value.totalCostUnits,
-                ),
-            )
+            is Outcome.Ok ->
+                Outcome.ok(
+                    HandlerResult(
+                        payload = report.value.toJson().with("recipeId", jStr(recipeId)),
+                        effects = report.value.stepResults.flatMap { it.effects },
+                        actualCostUnits = report.value.totalCostUnits,
+                    ),
+                )
         }
     }
 
@@ -436,11 +509,12 @@ class OperationExecutor(
                 principalKind = request.grant.principalKind,
                 grantId = request.grant.id,
                 toolName = request.toolName,
-                outcome = when {
-                    dryRun -> AuditOutcome.DRY_RUN
-                    failed -> AuditOutcome.FAILED
-                    else -> AuditOutcome.DENIED
-                },
+                outcome =
+                    when {
+                        dryRun -> AuditOutcome.DRY_RUN
+                        failed -> AuditOutcome.FAILED
+                        else -> AuditOutcome.DENIED
+                    },
                 riskTier = descriptor?.riskTier ?: RiskTier.READ,
                 arguments = request.arguments,
                 errorCode = failure.code,
@@ -453,8 +527,10 @@ class OperationExecutor(
     }
 
     /** Tools visible to a grant, for tools/list filtering. */
-    fun visibleTools(grant: Grant, nowMs: Long): List<OperationDescriptor> =
-        policy.visibleTools(grant, registry.all(), nowMs)
+    fun visibleTools(
+        grant: Grant,
+        nowMs: Long,
+    ): List<OperationDescriptor> = policy.visibleTools(grant, registry.all(), nowMs)
 
     companion object {
         const val MAX_RECIPE_DEPTH = 3
@@ -462,9 +538,11 @@ class OperationExecutor(
 }
 
 /** Helper so unknown-tool errors carry suggestions without throwing. */
-private fun OperationRegistry.requireFailure(name: String): McpFailure = McpFailure(
-    ErrorKind.METHOD_NOT_FOUND, "unknown_tool",
-    "tool '$name' does not exist",
-    details = jObj("tool" to jStr(name), "suggestions" to suggestionsFor(name).toJsonArray()),
-    hint = "Call tools/list to see the available tools; do not invent tool names.",
-)
+private fun OperationRegistry.requireFailure(name: String): McpFailure =
+    McpFailure(
+        ErrorKind.METHOD_NOT_FOUND,
+        "unknown_tool",
+        "tool '$name' does not exist",
+        details = jObj("tool" to jStr(name), "suggestions" to suggestionsFor(name).toJsonArray()),
+        hint = "Call tools/list to see the available tools; do not invent tool names.",
+    )

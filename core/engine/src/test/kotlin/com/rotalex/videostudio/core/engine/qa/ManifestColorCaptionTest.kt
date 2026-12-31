@@ -7,17 +7,21 @@ import org.junit.jupiter.api.Test
 import kotlin.math.abs
 
 class ManifestColorCaptionTest {
-    private fun entry(id: String, sha: String = "a".repeat(64)): GoldenEntry = GoldenEntry(
-        id = id,
-        file = "goldens/$id.png",
-        width = 1080,
-        height = 1920,
-        sha256 = sha,
-        perceptualHash = 0x1234L,
-        engineVersion = "1.0",
-        presetId = "preset-$id",
-        tags = setOf("cover"),
-    )
+    private fun entry(
+        id: String,
+        sha: String = "a".repeat(64),
+    ): GoldenEntry =
+        GoldenEntry(
+            id = id,
+            file = "goldens/$id.png",
+            width = 1080,
+            height = 1920,
+            sha256 = sha,
+            perceptualHash = 0x1234L,
+            engineVersion = "1.0",
+            presetId = "preset-$id",
+            tags = setOf("cover"),
+        )
 
     @Test
     fun manifestLifecycleAndAudit() {
@@ -57,14 +61,22 @@ class ManifestColorCaptionTest {
         manifest.approve("day01", "jessica", 2000)
         assertThrows(IllegalArgumentException::class.java) {
             manifest.promote(
-                "day01", "c".repeat(64), newPerceptualHash = -1L,
-                actor = "ci", atEpochMs = 3000,
+                "day01",
+                "c".repeat(64),
+                newPerceptualHash = -1L,
+                actor = "ci",
+                atEpochMs = 3000,
             )
         }
-        val promoted = manifest.promote(
-            "day01", "c".repeat(64), newPerceptualHash = -1L,
-            actor = "jessica", atEpochMs = 3000, force = true,
-        )
+        val promoted =
+            manifest.promote(
+                "day01",
+                "c".repeat(64),
+                newPerceptualHash = -1L,
+                actor = "jessica",
+                atEpochMs = 3000,
+                force = true,
+            )
         assertEquals("c".repeat(64), promoted.sha256)
     }
 
@@ -151,14 +163,23 @@ class ManifestColorCaptionTest {
 
     @Test
     fun mediaSpecValidation() {
-        val good = MediaInfo(
-            container = "mp4", width = 1080, height = 1920,
-            fpsNumerator = 30, fpsDenominator = 1, durationMs = 45_000,
-            videoCodec = "h264", audioCodec = "aac",
-            videoBitrateKbps = 8000.0, audioBitrateKbps = 128.0,
-            audioSampleRateHz = 48_000, audioChannels = 2,
-            keyframeIntervalFrames = 30, fileSizeBytes = 40_000_000,
-        )
+        val good =
+            MediaInfo(
+                container = "mp4",
+                width = 1080,
+                height = 1920,
+                fpsNumerator = 30,
+                fpsDenominator = 1,
+                durationMs = 45_000,
+                videoCodec = "h264",
+                audioCodec = "aac",
+                videoBitrateKbps = 8000.0,
+                audioBitrateKbps = 128.0,
+                audioSampleRateHz = 48_000,
+                audioChannels = 2,
+                keyframeIntervalFrames = 30,
+                fileSizeBytes = 40_000_000,
+            )
         assertEquals(
             QaVerdict.PASS,
             MediaQa.validate(good, MediaSpec.REEL_1080x1920).verdict,
@@ -186,14 +207,16 @@ class ManifestColorCaptionTest {
 
     @Test
     fun captionValidationCatchesFastCues() {
-        val good = listOf(
-            CaptionCue(0, 0, 2000, listOf("Hola mundo")),
-            CaptionCue(1, 2200, 4200, listOf("Esto es una prueba")),
-        )
+        val good =
+            listOf(
+                CaptionCue(0, 0, 2000, listOf("Hola mundo")),
+                CaptionCue(1, 2200, 4200, listOf("Esto es una prueba")),
+            )
         assertEquals(QaVerdict.PASS, CaptionQa.validate(good).verdict)
-        val fast = listOf(
-            CaptionCue(0, 0, 400, listOf("Demasiado texto para tan poco tiempo en pantalla")),
-        )
+        val fast =
+            listOf(
+                CaptionCue(0, 0, 400, listOf("Demasiado texto para tan poco tiempo en pantalla")),
+            )
         val result = CaptionQa.validate(fast)
         assertEquals(QaVerdict.FAIL, result.verdict)
         assertTrue(result.message.contains("chars/s"))
@@ -201,19 +224,25 @@ class ManifestColorCaptionTest {
 
     @Test
     fun captionOverlapAndKaraokeSync() {
-        val overlapping = listOf(
-            CaptionCue(0, 0, 2000, listOf("uno")),
-            CaptionCue(1, 1500, 3500, listOf("dos")),
-        )
+        val overlapping =
+            listOf(
+                CaptionCue(0, 0, 2000, listOf("uno")),
+                CaptionCue(1, 1500, 3500, listOf("dos")),
+            )
         assertEquals(QaVerdict.FAIL, CaptionQa.validate(overlapping).verdict)
 
-        val karaoke = CaptionCue(
-            0, 0, 2000, listOf("hola mundo"),
-            words = listOf(
-                CaptionWord("hola", 0, 900),
-                CaptionWord("mundo", 1000, 1900),
-            ),
-        )
+        val karaoke =
+            CaptionCue(
+                0,
+                0,
+                2000,
+                listOf("hola mundo"),
+                words =
+                    listOf(
+                        CaptionWord("hola", 0, 900),
+                        CaptionWord("mundo", 1000, 1900),
+                    ),
+            )
         assertEquals(QaVerdict.PASS, CaptionQa.validate(listOf(karaoke)).verdict)
         val active = CaptionQa.activeWord(karaoke, 450)
         assertEquals(0, active!!.first)
@@ -231,10 +260,11 @@ class ManifestColorCaptionTest {
 
     @Test
     fun srtRoundTrip() {
-        val cues = listOf(
-            CaptionCue(0, 0, 2000, listOf("Primera línea")),
-            CaptionCue(1, 61_500, 64_000, listOf("Segunda", "con dos líneas")),
-        )
+        val cues =
+            listOf(
+                CaptionCue(0, 0, 2000, listOf("Primera línea")),
+                CaptionCue(1, 61_500, 64_000, listOf("Segunda", "con dos líneas")),
+            )
         val srt = CaptionQa.toSrt(cues)
         assertTrue(srt.contains("00:01:01,500 --> 00:01:04,000"))
         val parsed = CaptionQa.parseSrt(srt)
@@ -249,9 +279,10 @@ class ManifestColorCaptionTest {
         val lines = CaptionQa.breakLines("una frase bastante larga para partir", 20)
         assertEquals(2, lines.size)
         assertTrue(lines.all { it.length <= 20 })
-        val quality = CaptionQa.lineBreakQuality(
-            CaptionCue(0, 0, 1000, listOf("una frase bastante", "larga para partir")),
-        )
+        val quality =
+            CaptionQa.lineBreakQuality(
+                CaptionCue(0, 0, 1000, listOf("una frase bastante", "larga para partir")),
+            )
         assertTrue(quality > 0.7, "quality $quality")
     }
 }

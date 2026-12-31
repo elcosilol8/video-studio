@@ -17,19 +17,29 @@ package com.rotalex.videostudio.core.engine.i18n
 /** A parsed message node. */
 sealed interface MessageNode {
     /** Literal text. */
-    data class Text(val value: String) : MessageNode
+    data class Text(
+        val value: String,
+    ) : MessageNode
 
     /** `{name}` — plain substitution. */
-    data class Argument(val name: String) : MessageNode
+    data class Argument(
+        val name: String,
+    ) : MessageNode
 
     /** `#` inside a plural branch: the (offset-adjusted) number. */
     data object Pound : MessageNode
 
     /** `{name, number[, integer|percent|currency:XXX|compact]}`. */
-    data class NumberArg(val name: String, val style: String? = null) : MessageNode
+    data class NumberArg(
+        val name: String,
+        val style: String? = null,
+    ) : MessageNode
 
     /** `{name, date[, short|long|pattern]}` over [CivilDateTime]. */
-    data class DateArg(val name: String, val style: String? = null) : MessageNode
+    data class DateArg(
+        val name: String,
+        val style: String? = null,
+    ) : MessageNode
 
     /**
      * `{name, plural, offset:N =0 {...} one {...} other {...}}`.
@@ -53,12 +63,13 @@ sealed interface MessageNode {
 }
 
 /** Parse failure with the character position in the pattern. */
-class MessageFormatException(message: String, val position: Int) :
-    IllegalArgumentException("$message (at $position)")
+class MessageFormatException(
+    message: String,
+    val position: Int,
+) : IllegalArgumentException("$message (at $position)")
 
 /** Parser + formatter for the message subset described above. */
 object MessageFormatter {
-
     /** Parses [pattern] into nodes. @throws MessageFormatException */
     fun parse(pattern: String): List<MessageNode> {
         val parser = Parser(pattern)
@@ -70,16 +81,18 @@ object MessageFormatter {
     }
 
     /** True when [pattern] parses. */
-    fun isValid(pattern: String): Boolean = try {
-        parse(pattern)
-        true
-    } catch (e: MessageFormatException) {
-        false
-    }
+    fun isValid(pattern: String): Boolean =
+        try {
+            parse(pattern)
+            true
+        } catch (e: MessageFormatException) {
+            false
+        }
 
     /** All argument names referenced anywhere in [pattern], sorted. */
     fun placeholders(pattern: String): Set<String> {
         val names = sortedSetOf<String>()
+
         fun visit(nodes: List<MessageNode>) {
             for (node in nodes) {
                 when (node) {
@@ -109,11 +122,13 @@ object MessageFormatter {
      */
     fun pluralBranches(pattern: String): Map<String, Set<PluralCategory>> {
         val result = mutableMapOf<String, MutableSet<PluralCategory>>()
+
         fun visit(nodes: List<MessageNode>) {
             for (node in nodes) {
                 when (node) {
                     is MessageNode.Plural -> {
-                        result.getOrPut(node.name) { mutableSetOf() }
+                        result
+                            .getOrPut(node.name) { mutableSetOf() }
                             .addAll(node.options.keys)
                         node.exact.values.forEach(::visit)
                         node.options.values.forEach(::visit)
@@ -130,11 +145,13 @@ object MessageFormatter {
     /** Select keys used by [pattern] per argument name. */
     fun selectBranches(pattern: String): Map<String, Set<String>> {
         val result = mutableMapOf<String, MutableSet<String>>()
+
         fun visit(nodes: List<MessageNode>) {
             for (node in nodes) {
                 when (node) {
                     is MessageNode.Select -> {
-                        result.getOrPut(node.name) { mutableSetOf() }
+                        result
+                            .getOrPut(node.name) { mutableSetOf() }
                             .addAll(node.options.keys)
                         node.options.values.forEach(::visit)
                     }
@@ -156,7 +173,11 @@ object MessageFormatter {
      * overlay forgot a value, and the placeholder is visible in QA.
      * Use [formatStrict] in validation paths.
      */
-    fun format(pattern: String, locale: LanguageTag, args: Map<String, Any?>): String {
+    fun format(
+        pattern: String,
+        locale: LanguageTag,
+        args: Map<String, Any?>,
+    ): String {
         val profile = LocaleProfiles.resolve(locale)
         val out = StringBuilder()
         render(parse(pattern), locale, profile, args, pound = null, out)
@@ -164,7 +185,11 @@ object MessageFormatter {
     }
 
     /** Like [format] but throws on missing or mistyped arguments. */
-    fun formatStrict(pattern: String, locale: LanguageTag, args: Map<String, Any?>): String {
+    fun formatStrict(
+        pattern: String,
+        locale: LanguageTag,
+        args: Map<String, Any?>,
+    ): String {
         val required = placeholders(pattern)
         val missing = required.filter { it !in args }
         require(missing.isEmpty()) { "missing message arguments: $missing" }
@@ -182,13 +207,14 @@ object MessageFormatter {
         for (node in nodes) {
             when (node) {
                 is MessageNode.Text -> out.append(node.value)
-                MessageNode.Pound -> out.append(
-                    if (pound == null) {
-                        "#"
-                    } else {
-                        NumberFormats.formatDecimal(pound, profile, 0, 3)
-                    },
-                )
+                MessageNode.Pound ->
+                    out.append(
+                        if (pound == null) {
+                            "#"
+                        } else {
+                            NumberFormats.formatDecimal(pound, profile, 0, 3)
+                        },
+                    )
                 is MessageNode.Argument -> {
                     val value = args[node.name]
                     out.append(
@@ -210,31 +236,35 @@ object MessageFormatter {
                         out.append("{${node.name}}")
                     } else {
                         val exactBranch = node.exact[raw]
-                        val branch = exactBranch ?: run {
-                            val adjusted = raw - node.offset
-                            val category = if (node.ordinal) {
-                                PluralRules.ordinalCategory(
-                                    locale.language,
-                                    adjusted.toLong(),
-                                )
-                            } else {
-                                PluralRules.category(locale.language, adjusted)
+                        val branch =
+                            exactBranch ?: run {
+                                val adjusted = raw - node.offset
+                                val category =
+                                    if (node.ordinal) {
+                                        PluralRules.ordinalCategory(
+                                            locale.language,
+                                            adjusted.toLong(),
+                                        )
+                                    } else {
+                                        PluralRules.category(locale.language, adjusted)
+                                    }
+                                node.options[category]
+                                    ?: node.options.getValue(PluralCategory.OTHER)
                             }
-                            node.options[category]
-                                ?: node.options.getValue(PluralCategory.OTHER)
-                        }
                         render(branch, locale, profile, args, raw - node.offset, out)
                     }
                 }
                 is MessageNode.Select -> {
-                    val key = when (val value = args[node.name]) {
-                        null -> null
-                        is GrammaticalGender -> value.keyword
-                        is Enum<*> -> value.name.lowercase()
-                        else -> value.toString()
-                    }
-                    val branch = (key?.let { node.options[it] })
-                        ?: node.options.getValue("other")
+                    val key =
+                        when (val value = args[node.name]) {
+                            null -> null
+                            is GrammaticalGender -> value.keyword
+                            is Enum<*> -> value.name.lowercase()
+                            else -> value.toString()
+                        }
+                    val branch =
+                        (key?.let { node.options[it] })
+                            ?: node.options.getValue("other")
                     render(branch, locale, profile, args, pound, out)
                 }
             }
@@ -246,8 +276,9 @@ object MessageFormatter {
         profile: LocaleProfile,
         args: Map<String, Any?>,
     ): String {
-        val value = (args[node.name] as? Number)?.toDouble()
-            ?: return "{${node.name}}"
+        val value =
+            (args[node.name] as? Number)?.toDouble()
+                ?: return "{${node.name}}"
         val style = node.style?.trim()?.lowercase()
         return when {
             style == null -> NumberFormats.formatDecimal(value, profile, 0, 3)
@@ -281,7 +312,9 @@ object MessageFormatter {
         }
     }
 
-    private class Parser(private val pattern: String) {
+    private class Parser(
+        private val pattern: String,
+    ) {
         var position: Int = 0
             private set
 
@@ -289,8 +322,7 @@ object MessageFormatter {
 
         private fun peek(): Char? = pattern.getOrNull(position)
 
-        private fun fail(message: String): Nothing =
-            throw MessageFormatException(message, position)
+        private fun fail(message: String): Nothing = throw MessageFormatException(message, position)
 
         /**
          * Parses until end of input or (when [stopAtBrace]) the matching
@@ -299,6 +331,7 @@ object MessageFormatter {
         fun parseMessage(stopAtBrace: Boolean): List<MessageNode> {
             val nodes = mutableListOf<MessageNode>()
             val text = StringBuilder()
+
             fun flush() {
                 if (text.isNotEmpty()) {
                     nodes += MessageNode.Text(text.toString())
@@ -387,23 +420,24 @@ object MessageFormatter {
             return when (type) {
                 "number", "date", "time" -> {
                     skipSpaces()
-                    val style = if (peek() == ',') {
-                        position++
-                        val start = position
-                        var depth = 0
-                        while (!atEnd()) {
-                            val ch = peek()!!
-                            if (ch == '{') depth++
-                            if (ch == '}') {
-                                if (depth == 0) break
-                                depth--
-                            }
+                    val style =
+                        if (peek() == ',') {
                             position++
+                            val start = position
+                            var depth = 0
+                            while (!atEnd()) {
+                                val ch = peek()!!
+                                if (ch == '{') depth++
+                                if (ch == '}') {
+                                    if (depth == 0) break
+                                    depth--
+                                }
+                                position++
+                            }
+                            pattern.substring(start, position).trim()
+                        } else {
+                            null
                         }
-                        pattern.substring(start, position).trim()
-                    } else {
-                        null
-                    }
                     expect('}')
                     if (type == "number") {
                         MessageNode.NumberArg(name, style)
@@ -423,7 +457,10 @@ object MessageFormatter {
             }
         }
 
-        private fun parsePlural(name: String, ordinal: Boolean): MessageNode {
+        private fun parsePlural(
+            name: String,
+            ordinal: Boolean,
+        ): MessageNode {
             var offset = 0.0
             val exact = mutableMapOf<Double, List<MessageNode>>()
             val options = mutableMapOf<PluralCategory, List<MessageNode>>()
@@ -448,16 +485,18 @@ object MessageFormatter {
                     val start = position
                     if (peek() == '-') position++
                     while (!atEnd() && (peek()!!.isDigit() || peek() == '.')) position++
-                    val value = pattern.substring(start, position).toDoubleOrNull()
-                        ?: fail("invalid exact plural match")
+                    val value =
+                        pattern.substring(start, position).toDoubleOrNull()
+                            ?: fail("invalid exact plural match")
                     expect('{')
                     exact[value] = parseMessage(stopAtBrace = true)
                     expect('}')
                     continue
                 }
                 val keyword = parseIdentifier("plural category")
-                val category = PluralCategory.fromKeyword(keyword)
-                    ?: fail("unknown plural category '$keyword'")
+                val category =
+                    PluralCategory.fromKeyword(keyword)
+                        ?: fail("unknown plural category '$keyword'")
                 expect('{')
                 options[category] = parseMessage(stopAtBrace = true)
                 expect('}')

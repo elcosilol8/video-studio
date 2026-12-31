@@ -31,25 +31,32 @@ public sealed interface EmitterShape {
     }
 
     /** Uniform disk. */
-    public data class Disk(val radius: Double) : EmitterShape {
+    public data class Disk(
+        val radius: Double,
+    ) : EmitterShape {
         override fun sample(rng: SeededRng): Vec2 = rng.nextInDisk(radius)
     }
 
     /** Ring outline. */
-    public data class Ring(val radius: Double) : EmitterShape {
+    public data class Ring(
+        val radius: Double,
+    ) : EmitterShape {
         override fun sample(rng: SeededRng): Vec2 = rng.nextUnitVec2() * radius
     }
 
     /** Axis-aligned box. */
-    public data class Box(val halfExtents: Vec2) : EmitterShape {
-        override fun sample(rng: SeededRng): Vec2 =
-            rng.nextInBox(-halfExtents, halfExtents)
+    public data class Box(
+        val halfExtents: Vec2,
+    ) : EmitterShape {
+        override fun sample(rng: SeededRng): Vec2 = rng.nextInBox(-halfExtents, halfExtents)
     }
 
     /** Line segment from -half to +half along [direction]. */
-    public data class Line(val direction: Vec2, val halfLength: Double) : EmitterShape {
-        override fun sample(rng: SeededRng): Vec2 =
-            direction.normalized() * rng.nextDouble(-halfLength, halfLength)
+    public data class Line(
+        val direction: Vec2,
+        val halfLength: Double,
+    ) : EmitterShape {
+        override fun sample(rng: SeededRng): Vec2 = direction.normalized() * rng.nextDouble(-halfLength, halfLength)
     }
 }
 
@@ -155,7 +162,10 @@ public class ParticleSim(
     }
 
     /** Emits [count] particles from emitter [index] immediately. */
-    public fun burst(index: Int, count: Int) {
+    public fun burst(
+        index: Int,
+        count: Int,
+    ) {
         require(index in emitters.indices) { "emitter index out of range" }
         repeat(count) { emitOne(emitters[index]) }
     }
@@ -174,7 +184,10 @@ public class ParticleSim(
     }
 
     /** Advances [steps] fixed steps of [dt]. */
-    public fun stepMany(steps: Int, dt: Double) {
+    public fun stepMany(
+        steps: Int,
+        dt: Double,
+    ) {
         repeat(steps) { step(dt) }
     }
 
@@ -198,8 +211,9 @@ public class ParticleSim(
         if (emitter.speedJitter > 0.0) {
             velocity *= 1.0 + rng.nextGaussian(0.0, emitter.speedJitter)
         }
-        val lifetime = emitter.lifetimeSeconds *
-            (1.0 + rng.nextGaussian(0.0, emitter.lifetimeJitter))
+        val lifetime =
+            emitter.lifetimeSeconds *
+                (1.0 + rng.nextGaussian(0.0, emitter.lifetimeJitter))
         particles.add(
             Particle(
                 position = position,
@@ -212,7 +226,11 @@ public class ParticleSim(
         totalEmitted++
     }
 
-    private fun acceleration(particle: Particle, position: Vec2, time: Double): Vec2 {
+    private fun acceleration(
+        particle: Particle,
+        position: Vec2,
+        time: Double,
+    ): Vec2 {
         var result = config.gravity
         field?.let { result += it.sample(position, time) }
         if (config.drag > 0.0) {
@@ -247,8 +265,10 @@ public class ParticleSim(
         when (config.boundsMode) {
             BoundsMode.NONE -> Unit
             BoundsMode.KILL -> {
-                if (particle.position.x < minBound.x || particle.position.x > maxBound.x ||
-                    particle.position.y < minBound.y || particle.position.y > maxBound.y
+                if (particle.position.x < minBound.x ||
+                    particle.position.x > maxBound.x ||
+                    particle.position.y < minBound.y ||
+                    particle.position.y > maxBound.y
                 ) {
                     particle.age = particle.lifetime
                 }
@@ -285,10 +305,11 @@ public class ParticleSim(
                     y = maxBound.y - (y - maxBound.y)
                     vy = -vy * config.restitution
                 }
-                particle.position = Vec2(
-                    x.coerceIn(minBound.x, maxBound.x),
-                    y.coerceIn(minBound.y, maxBound.y),
-                )
+                particle.position =
+                    Vec2(
+                        x.coerceIn(minBound.x, maxBound.x),
+                        y.coerceIn(minBound.y, maxBound.y),
+                    )
                 particle.velocity = Vec2(vx, vy)
             }
         }
@@ -306,6 +327,7 @@ public class ParticleSim(
     /** FNV hash over particle state; equal iff states are identical. */
     public fun stateHash(): Long {
         var h = -3750763034362895579L
+
         fun mix(value: Long) {
             var bits = value
             repeat(8) {
@@ -326,14 +348,15 @@ public class ParticleSim(
     }
 
     /** Full snapshot including RNG state and emission accumulators. */
-    public fun snapshot(): ParticleSimSnapshot = ParticleSimSnapshot(
-        particles = particles.map { it.copy() },
-        rngState = rng.snapshotState(),
-        accumulators = emissionAccumulators.toList(),
-        timeSeconds = timeSeconds,
-        stepCount = stepCount,
-        totalEmitted = totalEmitted,
-    )
+    public fun snapshot(): ParticleSimSnapshot =
+        ParticleSimSnapshot(
+            particles = particles.map { it.copy() },
+            rngState = rng.snapshotState(),
+            accumulators = emissionAccumulators.toList(),
+            timeSeconds = timeSeconds,
+            stepCount = stepCount,
+            totalEmitted = totalEmitted,
+        )
 
     /** Restores a snapshot exactly (deterministic continuation). */
     public fun restore(snapshot: ParticleSimSnapshot) {
@@ -400,7 +423,11 @@ public class CheckpointRing(
      * Stores [snapshot] for [frame] when it is a boundary (or forced).
      * Returns true when stored.
      */
-    public fun maybeStore(frame: Long, snapshot: ParticleSimSnapshot, force: Boolean = false): Boolean {
+    public fun maybeStore(
+        frame: Long,
+        snapshot: ParticleSimSnapshot,
+        force: Boolean = false,
+    ): Boolean {
         if (!force && !isCheckpointFrame(frame)) return false
         checkpoints[frame] = snapshot
         while (checkpoints.size > maxCheckpoints) {
@@ -436,11 +463,12 @@ public class CheckpointRing(
         require(targetFrame >= 0L) { "targetFrame must be >= 0" }
         var fromFrame = currentFrame
         val nearest = nearestAtOrBefore(targetFrame)
-        val costFromCurrent = if (targetFrame >= currentFrame) {
-            targetFrame - currentFrame
-        } else {
-            Long.MAX_VALUE
-        }
+        val costFromCurrent =
+            if (targetFrame >= currentFrame) {
+                targetFrame - currentFrame
+            } else {
+                Long.MAX_VALUE
+            }
         if (nearest != null && targetFrame - nearest.first < costFromCurrent) {
             sim.restore(nearest.second)
             fromFrame = nearest.first
@@ -476,7 +504,11 @@ public class CheckpointRing(
 /** Easing helpers for particle size/alpha over life. */
 public object LifeCurves {
     /** Linear fade in/out. */
-    public fun fadeInOut(fraction: Double, fadeIn: Double = 0.1, fadeOut: Double = 0.3): Double {
+    public fun fadeInOut(
+        fraction: Double,
+        fadeIn: Double = 0.1,
+        fadeOut: Double = 0.3,
+    ): Double {
         val t = fraction.coerceIn(0.0, 1.0)
         val inPart = if (fadeIn <= 0.0) 1.0 else min(t / fadeIn, 1.0)
         val outPart = if (fadeOut <= 0.0) 1.0 else min((1.0 - t) / fadeOut, 1.0)
@@ -484,10 +516,11 @@ public object LifeCurves {
     }
 
     /** Grow then shrink (sinusoidal). */
-    public fun growShrink(fraction: Double): Double =
-        kotlin.math.sin(fraction.coerceIn(0.0, 1.0) * kotlin.math.PI)
+    public fun growShrink(fraction: Double): Double = kotlin.math.sin(fraction.coerceIn(0.0, 1.0) * kotlin.math.PI)
 
     /** Exponential decay. */
-    public fun decay(fraction: Double, rate: Double = 3.0): Double =
-        kotlin.math.exp(-rate * fraction.coerceIn(0.0, 1.0))
+    public fun decay(
+        fraction: Double,
+        rate: Double = 3.0,
+    ): Double = kotlin.math.exp(-rate * fraction.coerceIn(0.0, 1.0))
 }

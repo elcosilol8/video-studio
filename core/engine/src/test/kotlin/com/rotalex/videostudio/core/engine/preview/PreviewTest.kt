@@ -14,14 +14,15 @@ private fun frame(
     revision: Long = 0L,
     size: FrameSize = FrameSize(4, 4),
     fill: Byte = 7,
-): PreviewFrame = PreviewFrame(
-    FrameKey("comp", frameIndex, revision),
-    quality,
-    size.atQuality(quality),
-    ByteArray(size.atQuality(quality).rgbaBytes.toInt()) { fill },
-    renderedAtNanos = 0L,
-    renderCostNanos = 1_000L,
-)
+): PreviewFrame =
+    PreviewFrame(
+        FrameKey("comp", frameIndex, revision),
+        quality,
+        size.atQuality(quality),
+        ByteArray(size.atQuality(quality).rgbaBytes.toInt()) { fill },
+        renderedAtNanos = 0L,
+        renderCostNanos = 1_000L,
+    )
 
 class PreviewTypesTest {
     @Test
@@ -74,16 +75,22 @@ class PreviewTypesTest {
     fun `frame rejects mismatched buffer`() {
         assertThrows(IllegalArgumentException::class.java) {
             PreviewFrame(
-                FrameKey("c", 0L, 0L), PreviewQuality.FULL, FrameSize(4, 4),
-                ByteArray(3), 0L, 0L,
+                FrameKey("c", 0L, 0L),
+                PreviewQuality.FULL,
+                FrameSize(4, 4),
+                ByteArray(3),
+                0L,
+                0L,
             )
         }
     }
 
     @Test
     fun `request priority orders intents`() {
-        fun req(intent: PreviewIntent, quality: PreviewQuality) =
-            PreviewRequest(FrameKey("c", 0L, 0L), quality, intent, 1L)
+        fun req(
+            intent: PreviewIntent,
+            quality: PreviewQuality,
+        ) = PreviewRequest(FrameKey("c", 0L, 0L), quality, intent, 1L)
         assertTrue(
             req(PreviewIntent.STILL, PreviewQuality.FULL).priority <
                 req(PreviewIntent.SETTLE, PreviewQuality.FULL).priority,
@@ -92,8 +99,10 @@ class PreviewTypesTest {
             req(PreviewIntent.SCRUB, PreviewQuality.PROXY).priority <
                 req(PreviewIntent.PREFETCH, PreviewQuality.PROXY).priority,
         )
-        assertTrue(req(PreviewIntent.SCRUB, PreviewQuality.PROXY).asStill().quality ==
-            PreviewQuality.FULL)
+        assertTrue(
+            req(PreviewIntent.SCRUB, PreviewQuality.PROXY).asStill().quality ==
+                PreviewQuality.FULL,
+        )
     }
 
     @Test
@@ -434,8 +443,12 @@ class ScrubPlannerTest {
     @Test
     fun `work queue priority then latest generation`() {
         val queue = PreviewWorkQueue()
-        fun req(frame: Long, intent: PreviewIntent, generation: Long) =
-            PreviewRequest(FrameKey("c", frame, 0L), PreviewQuality.PROXY, intent, generation)
+
+        fun req(
+            frame: Long,
+            intent: PreviewIntent,
+            generation: Long,
+        ) = PreviewRequest(FrameKey("c", frame, 0L), PreviewQuality.PROXY, intent, generation)
         queue.offer(req(1L, PreviewIntent.PREFETCH, 1L))
         queue.offer(req(2L, PreviewIntent.SCRUB, 1L))
         queue.offer(req(3L, PreviewIntent.SCRUB, 2L))
@@ -453,6 +466,7 @@ class PreviewCoordinatorTest {
         var failNext: Boolean = false,
     ) : PreviewRenderer {
         var renders: Int = 0
+
         override fun render(
             key: FrameKey,
             quality: PreviewQuality,
@@ -468,15 +482,17 @@ class PreviewCoordinatorTest {
             token.throwIfCancelled()
             val size = fullSize.atQuality(quality)
             return PreviewFrame(
-                key, quality, size,
+                key,
+                quality,
+                size,
                 ByteArray(size.rgbaBytes.toInt()) { key.frameIndex.toByte() },
-                nowNanos, costNanos,
+                nowNanos,
+                costNanos,
             )
         }
     }
 
-    private fun coordinator(renderer: FakeRenderer) =
-        PreviewCoordinator("comp", FrameSize(8, 8), renderer)
+    private fun coordinator(renderer: FakeRenderer) = PreviewCoordinator("comp", FrameSize(8, 8), renderer)
 
     @Test
     fun `settle displays exact still and caches it`() {
@@ -501,7 +517,12 @@ class PreviewCoordinatorTest {
         val key = FrameKey("comp", 5L, 0L)
         coordinator.ramCache.put(
             PreviewFrame(
-                key, PreviewQuality.PROXY, FrameSize(2, 2), ByteArray(16), 0L, 0L,
+                key,
+                PreviewQuality.PROXY,
+                FrameSize(2, 2),
+                ByteArray(16),
+                0L,
+                0L,
             ),
         )
         coordinator.requestStill(5L)
@@ -573,10 +594,15 @@ class PreviewCoordinatorTest {
         val generation = coordinator.requestStill(9L)
         coordinator.pumpAll(0L)
         assertTrue(coordinator.displayedIsExactStill)
-        val proxy = PreviewFrame(
-            FrameKey("comp", 9L, 0L), PreviewQuality.PROXY,
-            FrameSize(2, 2), ByteArray(16), 0L, 0L,
-        )
+        val proxy =
+            PreviewFrame(
+                FrameKey("comp", 9L, 0L),
+                PreviewQuality.PROXY,
+                FrameSize(2, 2),
+                ByteArray(16),
+                0L,
+                0L,
+            )
         assertFalse(coordinator.offerUpgrade(proxy, generation))
         assertTrue(coordinator.displayedIsExactStill)
         assertFalse(coordinator.offerUpgrade(proxy, generation - 1))

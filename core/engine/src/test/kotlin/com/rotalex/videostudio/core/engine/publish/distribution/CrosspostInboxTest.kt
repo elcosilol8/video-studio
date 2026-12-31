@@ -11,25 +11,30 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class CrosspostInboxTest {
-
-    private fun planAt(epoch: Long, stagger: Long = 0): ReleasePlan {
-        val draft = CaptionDraft(
-            hook = "Hook",
-            body = "Cuerpo del caption con sustancia suficiente",
-            callToAction = "Guardalo",
-            hashtags = listOf("#habitos"),
-        )
+    private fun planAt(
+        epoch: Long,
+        stagger: Long = 0,
+    ): ReleasePlan {
+        val draft =
+            CaptionDraft(
+                hook = "Hook",
+                body = "Cuerpo del caption con sustancia suficiente",
+                callToAction = "Guardalo",
+                hashtags = listOf("#habitos"),
+            )
         val platforms = listOf(Platform.INSTAGRAM_REELS, Platform.THREADS, Platform.TIKTOK)
         return FanoutPlanner.plan(
             releaseId = "rel-1",
             videoId = "video-1",
             targets = platforms.map { PublishTarget("acc-1", it, "@hazlo") },
-            captions = platforms.associateWith {
-                CaptionAdapter.adapt(
-                    draft,
-                    com.rotalex.videostudio.core.engine.publish.platforms.PlatformProfiles.of(it),
-                )
-            },
+            captions =
+                platforms.associateWith {
+                    CaptionAdapter.adapt(
+                        draft,
+                        com.rotalex.videostudio.core.engine.publish.platforms.PlatformProfiles
+                            .of(it),
+                    )
+                },
             scheduledEpochSecond = epoch,
             staggerSeconds = stagger,
         )
@@ -45,15 +50,16 @@ class CrosspostInboxTest {
         val clean = CrosspostChecker.check(staggered, CrosspostPolicy(), emptyList(), now)
         assertFalse(clean.any { it.code == "crosspost.stagger" })
 
-        val recent = listOf(
-            RecentPublish(
-                accountId = "acc-1",
-                platform = Platform.TIKTOK,
-                videoId = "video-1",
-                publishedEpochSecond = now - 86400,
-                captionDigest = textDigest("x"),
-            ),
-        )
+        val recent =
+            listOf(
+                RecentPublish(
+                    accountId = "acc-1",
+                    platform = Platform.TIKTOK,
+                    videoId = "video-1",
+                    publishedEpochSecond = now - 86400,
+                    captionDigest = textDigest("x"),
+                ),
+            )
         val duplicate = CrosspostChecker.check(staggered, CrosspostPolicy(), recent, now)
         assertTrue(duplicate.any { it.code == "crosspost.duplicate" && it.blocker })
         val oldRecent = recent.map { it.copy(publishedEpochSecond = now - 60 * 86400) }
@@ -63,36 +69,50 @@ class CrosspostInboxTest {
 
     @Test
     fun `stagger schedule spreads platforms`() {
-        val schedule = CrosspostChecker.staggerSchedule(
-            listOf(Platform.INSTAGRAM_REELS, Platform.THREADS),
-            firstEpochSecond = 1000,
-            policy = CrosspostPolicy(minStaggerMinutes = 30),
-        )
+        val schedule =
+            CrosspostChecker.staggerSchedule(
+                listOf(Platform.INSTAGRAM_REELS, Platform.THREADS),
+                firstEpochSecond = 1000,
+                policy = CrosspostPolicy(minStaggerMinutes = 30),
+            )
         assertEquals(1000L, schedule[Platform.INSTAGRAM_REELS])
         assertEquals(2800L, schedule[Platform.THREADS])
     }
 
-    private fun pendingJob(id: String, scheduled: Long, submittedAt: Long): PublishJob {
-        val draft = PublishJob(
-            id = id,
-            videoId = "video-$id",
-            target = PublishTarget("acc-1", Platform.INSTAGRAM_REELS, "@hazlo"),
-            caption = AdaptedCaption(
-                Platform.INSTAGRAM_REELS, "Hook", null, null, emptyList(), false, false,
-            ),
-            scheduledEpochSecond = scheduled,
-        )
+    private fun pendingJob(
+        id: String,
+        scheduled: Long,
+        submittedAt: Long,
+    ): PublishJob {
+        val draft =
+            PublishJob(
+                id = id,
+                videoId = "video-$id",
+                target = PublishTarget("acc-1", Platform.INSTAGRAM_REELS, "@hazlo"),
+                caption =
+                    AdaptedCaption(
+                        Platform.INSTAGRAM_REELS,
+                        "Hook",
+                        null,
+                        null,
+                        emptyList(),
+                        false,
+                        false,
+                    ),
+                scheduledEpochSecond = scheduled,
+            )
         return ApprovalGate.submit(draft, GateReport(emptyList()), submittedAt, "creator")
     }
 
     @Test
     fun `inbox summary groups and escalates`() {
         val now = 1_800_000_000L
-        val jobs = listOf(
-            pendingJob("a", now - 3600, now - 20 * 3600),
-            pendingJob("b", now + 3600, now - 3600),
-            pendingJob("c", now + 3 * 86400, now - 1800),
-        )
+        val jobs =
+            listOf(
+                pendingJob("a", now - 3600, now - 20 * 3600),
+                pendingJob("b", now + 3600, now - 3600),
+                pendingJob("c", now + 3 * 86400, now - 1800),
+            )
         val summary = ApprovalInbox.summarize(jobs, now)
         assertEquals(3, summary.pendingCount)
         assertEquals(1, summary.overdueCount)

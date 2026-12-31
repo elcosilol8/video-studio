@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class LocaleModelTest {
-
     @Test
     fun `parses and canonicalizes tags`() {
         assertEquals("es-AR", LanguageTag.parse("ES_ar").toString())
@@ -119,10 +118,11 @@ class LocaleModelTest {
 
     @Test
     fun `rank orders by score stable`() {
-        val ranked = LocaleNegotiator.rank(
-            LanguageTag.parse("es-AR"),
-            listOf(Locales.EN, Locales.ES_MX, Locales.ES, Locales.ES_AR),
-        )
+        val ranked =
+            LocaleNegotiator.rank(
+                LanguageTag.parse("es-AR"),
+                listOf(Locales.EN, Locales.ES_MX, Locales.ES, Locales.ES_AR),
+            )
         assertEquals(
             listOf("es-AR", "es", "es-MX"),
             ranked.map { it.toString() },
@@ -131,19 +131,23 @@ class LocaleModelTest {
 
     @Test
     fun `fallback order expands parents without duplicates`() {
-        val order = LocaleNegotiator.fallbackOrder(
-            listOf(LanguageTag.parse("es-AR"), LanguageTag.parse("es")),
-            Locales.EN,
-        )
+        val order =
+            LocaleNegotiator.fallbackOrder(
+                listOf(LanguageTag.parse("es-AR"), LanguageTag.parse("es")),
+                Locales.EN,
+            )
         assertEquals(listOf("es-AR", "es", "en"), order.map { it.toString() })
     }
 
     @Test
     fun `display names`() {
         assertEquals("Spanish (Argentina)", LocaleNames.displayName(Locales.ES_AR))
-        assertEquals("Chinese (Simplified, China)", LocaleNames.displayName(
-            LanguageTag.parse("zh-Hans-CN"),
-        ))
+        assertEquals(
+            "Chinese (Simplified, China)",
+            LocaleNames.displayName(
+                LanguageTag.parse("zh-Hans-CN"),
+            ),
+        )
         assertEquals("English", LocaleNames.displayName(Locales.EN))
         assertEquals("español (Argentina)", LocaleNames.displayNameNative(Locales.ES_AR))
         assertEquals("xx", LocaleNames.languageEnglish("xx"))
@@ -182,9 +186,10 @@ class LocaleModelTest {
 }
 
 class PluralRulesTest {
-
-    private fun category(language: String, value: Double) =
-        PluralRules.category(language, value)
+    private fun category(
+        language: String,
+        value: Double,
+    ) = PluralRules.category(language, value)
 
     @Test
     fun `english one other`() {
@@ -214,19 +219,20 @@ class PluralRulesTest {
 
     @Test
     fun `russian one few many`() {
-        val cases = mapOf(
-            1.0 to PluralCategory.ONE,
-            2.0 to PluralCategory.FEW,
-            4.0 to PluralCategory.FEW,
-            5.0 to PluralCategory.MANY,
-            11.0 to PluralCategory.MANY,
-            21.0 to PluralCategory.ONE,
-            22.0 to PluralCategory.FEW,
-            25.0 to PluralCategory.MANY,
-            101.0 to PluralCategory.ONE,
-            111.0 to PluralCategory.MANY,
-            0.0 to PluralCategory.MANY,
-        )
+        val cases =
+            mapOf(
+                1.0 to PluralCategory.ONE,
+                2.0 to PluralCategory.FEW,
+                4.0 to PluralCategory.FEW,
+                5.0 to PluralCategory.MANY,
+                11.0 to PluralCategory.MANY,
+                21.0 to PluralCategory.ONE,
+                22.0 to PluralCategory.FEW,
+                25.0 to PluralCategory.MANY,
+                101.0 to PluralCategory.ONE,
+                111.0 to PluralCategory.MANY,
+                0.0 to PluralCategory.MANY,
+            )
         for ((value, expected) in cases) {
             assertEquals(expected, category("ru", value), "ru $value")
             assertEquals(expected, category("uk", value), "uk $value")
@@ -359,7 +365,6 @@ class PluralRulesTest {
 }
 
 class TextMetricsTest {
-
     @Test
     fun `grapheme counting`() {
         assertEquals(4, TextMetrics.graphemeCount("hola"))

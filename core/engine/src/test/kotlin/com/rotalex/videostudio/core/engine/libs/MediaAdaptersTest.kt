@@ -19,66 +19,109 @@ internal object TestFontBuilder {
         // cmap format 4 covering the given code points (BMP only).
         val sortedCodes = advances.keys.sorted()
         val cmap = buildCmap4(sortedCodes)
-        val head = ByteWriter().apply {
-            u32be(0x00010000); u32be(0x00010000); u32be(0); u32be(0x5F0F3CF5)
-            u16be(0); u16be(unitsPerEm)
-            repeat(16) { u8(0) } // created/modified
-            u16be(0); u16be((-200).toShort().toInt()); u16be(1000); u16be(900) // bbox
-            u16be((if (weight >= 700) 0x01 else 0) or (if (italic) 0x02 else 0))
-            u16be(8); u16be(2); u16be(0); u16be(0)
-        }.toByteArray()
-        val maxp = ByteWriter().apply {
-            u32be(0x00010000); u16be(numGlyphs); repeat(13) { u16be(0) }
-        }.toByteArray()
-        val hhea = ByteWriter().apply {
-            u32be(0x00010000)
-            u16be(800); u16be((-200).toShort().toInt()); u16be(100)
-            repeat(12) { u16be(0) }
-            u16be(numGlyphs)
-        }.toByteArray()
-        val hmtx = ByteWriter().apply {
-            // glyph 0 (.notdef) then one glyph per code point, rest default
-            u16be(600); u16be(0)
-            for (code in sortedCodes) {
-                u16be(advances.getValue(code)); u16be(10)
-            }
-            repeat(numGlyphs - 1 - sortedCodes.size) { u16be(500); u16be(0) }
-        }.toByteArray()
-        val os2 = ByteWriter().apply {
-            u16be(4) // version
-            u16be(500) // avg char width
-            u16be(weight)
-            u16be(5) // width class
-            repeat(28) { u16be(0) }
-            u16be(if (italic) 0x01 else 0x40) // fsSelection
-            repeat(5) { u16be(0) }
-            u16be(500) // xHeight
-            u16be(700) // capHeight
-        }.toByteArray()
-        val post = ByteWriter().apply {
-            u32be(0x00030000)
-            u32be(if (italic) (-12 shl 16).toLong() and 0xFFFFFFFFL else 0)
-            u16be(0); u16be(0); u32be(0)
-            repeat(4) { u32be(0) }
-        }.toByteArray()
+        val head =
+            ByteWriter()
+                .apply {
+                    u32be(0x00010000)
+                    u32be(0x00010000)
+                    u32be(0)
+                    u32be(0x5F0F3CF5)
+                    u16be(0)
+                    u16be(unitsPerEm)
+                    repeat(16) { u8(0) } // created/modified
+                    u16be(0)
+                    u16be((-200).toShort().toInt())
+                    u16be(1000)
+                    u16be(900) // bbox
+                    u16be((if (weight >= 700) 0x01 else 0) or (if (italic) 0x02 else 0))
+                    u16be(8)
+                    u16be(2)
+                    u16be(0)
+                    u16be(0)
+                }.toByteArray()
+        val maxp =
+            ByteWriter()
+                .apply {
+                    u32be(0x00010000)
+                    u16be(numGlyphs)
+                    repeat(13) { u16be(0) }
+                }.toByteArray()
+        val hhea =
+            ByteWriter()
+                .apply {
+                    u32be(0x00010000)
+                    u16be(800)
+                    u16be((-200).toShort().toInt())
+                    u16be(100)
+                    repeat(12) { u16be(0) }
+                    u16be(numGlyphs)
+                }.toByteArray()
+        val hmtx =
+            ByteWriter()
+                .apply {
+                    // glyph 0 (.notdef) then one glyph per code point, rest default
+                    u16be(600)
+                    u16be(0)
+                    for (code in sortedCodes) {
+                        u16be(advances.getValue(code))
+                        u16be(10)
+                    }
+                    repeat(numGlyphs - 1 - sortedCodes.size) {
+                        u16be(500)
+                        u16be(0)
+                    }
+                }.toByteArray()
+        val os2 =
+            ByteWriter()
+                .apply {
+                    u16be(4) // version
+                    u16be(500) // avg char width
+                    u16be(weight)
+                    u16be(5) // width class
+                    repeat(28) { u16be(0) }
+                    u16be(if (italic) 0x01 else 0x40) // fsSelection
+                    repeat(5) { u16be(0) }
+                    u16be(500) // xHeight
+                    u16be(700) // capHeight
+                }.toByteArray()
+        val post =
+            ByteWriter()
+                .apply {
+                    u32be(0x00030000)
+                    u32be(if (italic) (-12 shl 16).toLong() and 0xFFFFFFFFL else 0)
+                    u16be(0)
+                    u16be(0)
+                    u32be(0)
+                    repeat(4) { u32be(0) }
+                }.toByteArray()
         val name = buildNameTable(family, weight, italic)
 
-        val tables = listOf(
-            "OS/2" to os2, "cmap" to cmap, "head" to head, "hhea" to hhea,
-            "hmtx" to hmtx, "maxp" to maxp, "name" to name, "post" to post,
-        ).sortedBy { it.first }
+        val tables =
+            listOf(
+                "OS/2" to os2,
+                "cmap" to cmap,
+                "head" to head,
+                "hhea" to hhea,
+                "hmtx" to hmtx,
+                "maxp" to maxp,
+                "name" to name,
+                "post" to post,
+            ).sortedBy { it.first }
 
         val headerSize = 12 + tables.size * 16
         var offset = headerSize
-        val offsets = tables.map { (_, data) ->
-            val current = offset
-            offset += (data.size + 3) / 4 * 4
-            current
-        }
+        val offsets =
+            tables.map { (_, data) ->
+                val current = offset
+                offset += (data.size + 3) / 4 * 4
+                current
+            }
         val writer = ByteWriter(offset)
         writer.u32be(0x00010000)
         writer.u16be(tables.size)
-        writer.u16be(0); writer.u16be(0); writer.u16be(0)
+        writer.u16be(0)
+        writer.u16be(0)
+        writer.u16be(0)
         tables.forEachIndexed { index, (tag, data) ->
             writer.ascii(tag)
             writer.u32be(SfntParser.tableChecksum(data, 0, data.size))
@@ -107,7 +150,9 @@ internal object TestFontBuilder {
         writer.u16be(length)
         writer.u16be(0) // language
         writer.u16be(segCount * 2)
-        writer.u16be(0); writer.u16be(0); writer.u16be(0) // search params
+        writer.u16be(0)
+        writer.u16be(0)
+        writer.u16be(0) // search params
         for (code in codes) writer.u16be(code)
         writer.u16be(0xFFFF)
         writer.u16be(0) // reservedPad
@@ -120,31 +165,40 @@ internal object TestFontBuilder {
         return writer.toByteArray()
     }
 
-    private fun buildNameTable(family: String, weight: Int, italic: Boolean): ByteArray {
-        val style = when {
-            weight >= 700 && italic -> "Bold Italic"
-            weight >= 700 -> "Bold"
-            italic -> "Italic"
-            else -> "Regular"
-        }
-        val records = listOf(
-            1 to family,
-            2 to style,
-            4 to "$family $style",
-            6 to "${family.replace(" ", "")}-$style".replace(" ", ""),
-        )
+    private fun buildNameTable(
+        family: String,
+        weight: Int,
+        italic: Boolean,
+    ): ByteArray {
+        val style =
+            when {
+                weight >= 700 && italic -> "Bold Italic"
+                weight >= 700 -> "Bold"
+                italic -> "Italic"
+                else -> "Regular"
+            }
+        val records =
+            listOf(
+                1 to family,
+                2 to style,
+                4 to "$family $style",
+                6 to "${family.replace(" ", "")}-$style".replace(" ", ""),
+            )
         val storage = ByteWriter()
-        val offsets = records.map { (_, text) ->
-            val current = storage.size
-            for (c in text) storage.u16be(c.code)
-            current to text.length * 2
-        }
+        val offsets =
+            records.map { (_, text) ->
+                val current = storage.size
+                for (c in text) storage.u16be(c.code)
+                current to text.length * 2
+            }
         val writer = ByteWriter()
         writer.u16be(0)
         writer.u16be(records.size)
         writer.u16be(6 + records.size * 12)
         records.forEachIndexed { index, (nameId, _) ->
-            writer.u16be(3); writer.u16be(1); writer.u16be(0x409)
+            writer.u16be(3)
+            writer.u16be(1)
+            writer.u16be(0x409)
             writer.u16be(nameId)
             writer.u16be(offsets[index].second)
             writer.u16be(offsets[index].first)
@@ -155,7 +209,6 @@ internal object TestFontBuilder {
 }
 
 class FontAdapterTest {
-
     @Test
     fun `parse synthetic sfnt`() {
         val bytes = TestFontBuilder.build()
@@ -186,9 +239,12 @@ class FontAdapterTest {
     @Test
     fun `registry matching and fallback`() {
         val bold = (SfntParser.parse(TestFontBuilder.build(weight = 700)) as LibResult.Ok).value
-        val regular = (SfntParser.parse(
-            TestFontBuilder.build(weight = 400, advances = mapOf(0x41 to 600, 0x4E2D to 1000, 0x20 to 250)),
-        ) as LibResult.Ok).value
+        val regular =
+            (
+                SfntParser.parse(
+                    TestFontBuilder.build(weight = 400, advances = mapOf(0x41 to 600, 0x4E2D to 1000, 0x20 to 250)),
+                ) as LibResult.Ok
+            ).value
         val registry = FontRegistry().register(bold).register(regular)
         val match = registry.match(FontRequest(listOf("Test Sans"), weight = 700))!!
         assertEquals(700, match.face.weightClass)
@@ -256,11 +312,18 @@ class FontAdapterTest {
 }
 
 class ImageAdapterTest {
-
-    private fun pngBytes(width: Int, height: Int, colorType: Int = 6): ByteArray {
+    private fun pngBytes(
+        width: Int,
+        height: Int,
+        colorType: Int = 6,
+    ): ByteArray {
         val writer = ByteWriter()
         writer.bytes(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A))
-        fun chunk(type: String, data: ByteArray) {
+
+        fun chunk(
+            type: String,
+            data: ByteArray,
+        ) {
             writer.u32be(data.size.toLong())
             val crcStart = writer.size
             writer.ascii(type)
@@ -270,8 +333,13 @@ class ImageAdapterTest {
             writer.u32be(crc.toLong() and 0xFFFFFFFFL)
         }
         val ihdr = ByteWriter()
-        ihdr.u32be(width.toLong()); ihdr.u32be(height.toLong())
-        ihdr.u8(8); ihdr.u8(colorType); ihdr.u8(0); ihdr.u8(0); ihdr.u8(0)
+        ihdr.u32be(width.toLong())
+        ihdr.u32be(height.toLong())
+        ihdr.u8(8)
+        ihdr.u8(colorType)
+        ihdr.u8(0)
+        ihdr.u8(0)
+        ihdr.u8(0)
         chunk("IHDR", ihdr.toByteArray())
         chunk("IEND", ByteArray(0))
         return writer.toByteArray()
@@ -286,43 +354,78 @@ class ImageAdapterTest {
         assertTrue(png.hasAlpha)
 
         // Minimal JPEG: SOI + APP0 + SOF0
-        val jpeg = ByteWriter().apply {
-            u8(0xFF); u8(0xD8)
-            u8(0xFF); u8(0xE0); u16be(16); ascii("JFIF\u0000"); repeat(9) { u8(0) }
-            u8(0xFF); u8(0xC0); u16be(17); u8(8); u16be(480); u16be(640); u8(3)
-            repeat(9) { u8(0) }
-            u8(0xFF); u8(0xD9)
-        }.toByteArray()
+        val jpeg =
+            ByteWriter()
+                .apply {
+                    u8(0xFF)
+                    u8(0xD8)
+                    u8(0xFF)
+                    u8(0xE0)
+                    u16be(16)
+                    ascii("JFIF\u0000")
+                    repeat(9) { u8(0) }
+                    u8(0xFF)
+                    u8(0xC0)
+                    u16be(17)
+                    u8(8)
+                    u16be(480)
+                    u16be(640)
+                    u8(3)
+                    repeat(9) { u8(0) }
+                    u8(0xFF)
+                    u8(0xD9)
+                }.toByteArray()
         val jpegInfo = (ImageSniffer.sniff(jpeg) as LibResult.Ok).value
         assertEquals(ImageFormat.JPEG, jpegInfo.format)
         assertEquals(640, jpegInfo.width)
         assertEquals(480, jpegInfo.height)
         assertFalse(jpegInfo.hasAlpha)
 
-        val gif = ByteWriter().apply {
-            ascii("GIF89a"); u16le(100); u16le(50); u8(0); u8(0); u8(0)
-            u8(0x2C); repeat(8) { u8(0) }; u8(0); u8(2); u8(2); u8(0x44); u8(0x01); u8(0)
-            u8(0x3B)
-        }.toByteArray()
+        val gif =
+            ByteWriter()
+                .apply {
+                    ascii("GIF89a")
+                    u16le(100)
+                    u16le(50)
+                    u8(0)
+                    u8(0)
+                    u8(0)
+                    u8(0x2C)
+                    repeat(8) { u8(0) }
+                    u8(0)
+                    u8(2)
+                    u8(2)
+                    u8(0x44)
+                    u8(0x01)
+                    u8(0)
+                    u8(0x3B)
+                }.toByteArray()
         val gifInfo = (ImageSniffer.sniff(gif) as LibResult.Ok).value
         assertEquals(ImageFormat.GIF, gifInfo.format)
         assertEquals(1, gifInfo.frameCount)
 
-        val webp = ByteWriter().apply {
-            ascii("RIFF"); u32le(22); ascii("WEBP"); ascii("VP8L"); u32le(5)
-            u8(0x2F)
-            val bits = (299L) or (199L shl 14) or (1L shl 28)
-            u32le(bits)
-            u8(0)
-        }.toByteArray()
+        val webp =
+            ByteWriter()
+                .apply {
+                    ascii("RIFF")
+                    u32le(22)
+                    ascii("WEBP")
+                    ascii("VP8L")
+                    u32le(5)
+                    u8(0x2F)
+                    val bits = (299L) or (199L shl 14) or (1L shl 28)
+                    u32le(bits)
+                    u8(0)
+                }.toByteArray()
         val webpInfo = (ImageSniffer.sniff(webp) as LibResult.Ok).value
         assertEquals(ImageFormat.WEBP, webpInfo.format)
         assertEquals(300, webpInfo.width)
         assertEquals(200, webpInfo.height)
         assertTrue(webpInfo.hasAlpha)
 
-        val svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 800 600\"></svg>"
-            .encodeToByteArray()
+        val svg =
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 800 600\"></svg>"
+                .encodeToByteArray()
         val svgInfo = (ImageSniffer.sniff(svg) as LibResult.Ok).value
         assertEquals(ImageFormat.SVG, svgInfo.format)
         assertEquals(800, svgInfo.width)
@@ -333,12 +436,20 @@ class ImageAdapterTest {
     @Test
     fun `exif orientation parsing`() {
         // Little-endian TIFF with one IFD entry: Orientation = 6
-        val tiff = ByteWriter().apply {
-            ascii("II"); u16le(42); u32le(8)
-            u16le(1)
-            u16le(0x0112); u16le(3); u32le(1); u16le(6); u16le(0)
-            u32le(0)
-        }.toByteArray()
+        val tiff =
+            ByteWriter()
+                .apply {
+                    ascii("II")
+                    u16le(42)
+                    u32le(8)
+                    u16le(1)
+                    u16le(0x0112)
+                    u16le(3)
+                    u32le(1)
+                    u16le(6)
+                    u16le(0)
+                    u32le(0)
+                }.toByteArray()
         assertEquals(ExifOrientation.ROTATE_90, ImageSniffer.parseExifOrientation(tiff))
         assertTrue(ExifOrientation.ROTATE_90.swapAxes)
         assertEquals(ExifOrientation.NORMAL, ImageSniffer.parseExifOrientation(ByteArray(4)))
@@ -357,9 +468,14 @@ class ImageAdapterTest {
         assertEquals(810, fit.targetHeight)
         val thumb = ImagePlanner.plan(info, 100, 100, ResizeMode.FIT)
         assertTrue(thumb.sampleSize >= 16, "sample ${thumb.sampleSize}")
-        val noUpscale = ImagePlanner.plan(
-            ImageInfo(ImageFormat.PNG, 100, 100), 1000, 1000, ResizeMode.FIT, allowUpscale = false,
-        )
+        val noUpscale =
+            ImagePlanner.plan(
+                ImageInfo(ImageFormat.PNG, 100, 100),
+                1000,
+                1000,
+                ResizeMode.FIT,
+                allowUpscale = false,
+            )
         assertEquals(100, noUpscale.targetWidth)
     }
 
@@ -374,10 +490,11 @@ class ImageAdapterTest {
         val cropped = ImageOps.crop(checker, 0, 0, 2, 2)
         assertEquals(PixelBuffer.argb(255, 255, 0, 0), cropped[0, 0])
 
-        val rotated = ImageOps.applyOrientation(
-            PixelBuffer(2, 3).fill(PixelBuffer.argb(255, 1, 2, 3)),
-            ExifOrientation.ROTATE_90,
-        )
+        val rotated =
+            ImageOps.applyOrientation(
+                PixelBuffer(2, 3).fill(PixelBuffer.argb(255, 1, 2, 3)),
+                ExifOrientation.ROTATE_90,
+            )
         assertEquals(3, rotated.width)
         assertEquals(2, rotated.height)
 
@@ -438,7 +555,6 @@ class ImageAdapterTest {
 }
 
 class AudioAdapterTest {
-
     @Test
     fun `wav encode decode round trip`() {
         val pcm = PcmBuffer.sine(44_100, 2, 0.5, 440.0, 0.5)
@@ -466,14 +582,19 @@ class AudioAdapterTest {
     @Test
     fun `flac and mp3 and adts probing`() {
         // FLAC STREAMINFO: 44100 Hz, 2ch, 16bps, 44100 samples
-        val flac = ByteWriter().apply {
-            ascii("fLaC")
-            u8(0x80); u8(0); u8(0); u8(34)
-            repeat(10) { u8(0) }
-            val packed = (44100L shl 44) or (1L shl 41) or (15L shl 36) or 44100L
-            u64be(packed)
-            repeat(16) { u8(0) }
-        }.toByteArray()
+        val flac =
+            ByteWriter()
+                .apply {
+                    ascii("fLaC")
+                    u8(0x80)
+                    u8(0)
+                    u8(0)
+                    u8(34)
+                    repeat(10) { u8(0) }
+                    val packed = (44100L shl 44) or (1L shl 41) or (15L shl 36) or 44100L
+                    u64be(packed)
+                    repeat(16) { u8(0) }
+                }.toByteArray()
         val flacInfo = (AudioSniffer.sniff(flac) as LibResult.Ok).value
         assertEquals(AudioFormat.FLAC, flacInfo.format)
         assertEquals(44_100, flacInfo.sampleRate)
@@ -507,10 +628,12 @@ class AudioAdapterTest {
         val gained = AudioDsp.applyGain(quiet, 6.0)
         assertEquals(quiet.peak() * 2, gained.peak(), 0.01)
 
-        val left = AudioDsp.mix(
-            listOf(AudioDsp.MixTrack(PcmBuffer.sine(48_000, 1, 0.25, 440.0, 0.5), pan = -1.0)),
-            sampleRate = 48_000, channels = 2,
-        )
+        val left =
+            AudioDsp.mix(
+                listOf(AudioDsp.MixTrack(PcmBuffer.sine(48_000, 1, 0.25, 440.0, 0.5), pan = -1.0)),
+                sampleRate = 48_000,
+                channels = 2,
+            )
         assertTrue(left.channel(0).max() > 0.3f)
         assertTrue(left.channel(1).max() < 0.01f)
     }
@@ -541,9 +664,13 @@ class AudioAdapterTest {
         assertEquals(1.0, joined.durationSeconds, 0.001)
         assertEquals(1, AudioDsp.toMono(pcm).channels)
         assertEquals(2, AudioDsp.toStereo(AudioDsp.toMono(pcm)).channels)
-        assertEquals(0.5, AudioDsp.fadeGain(0.5, AudioDsp.FadeCurve.EQUAL_POWER).let {
-            it * it
-        }, 0.01)
+        assertEquals(
+            0.5,
+            AudioDsp.fadeGain(0.5, AudioDsp.FadeCurve.EQUAL_POWER).let {
+                it * it
+            },
+            0.01,
+        )
     }
 
     @Test

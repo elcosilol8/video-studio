@@ -41,20 +41,22 @@ data class SubtitleRules(
             maxLineChars: Int = profile.subtitleMaxLineChars,
             maxLines: Int = profile.subtitleMaxLines,
             minCueMs: Long = profile.subtitleMinCueMs,
-        ): SubtitleRules = SubtitleRules(
-            maxCps = maxCps,
-            maxLineChars = maxLineChars,
-            maxLines = maxLines,
-            minCueMs = minCueMs,
-        )
+        ): SubtitleRules =
+            SubtitleRules(
+                maxCps = maxCps,
+                maxLineChars = maxLineChars,
+                maxLines = maxLines,
+                minCueMs = minCueMs,
+            )
 
         /** Stricter rules for children's programmes (lower CPS). */
-        fun children(profile: LocaleProfile): SubtitleRules = SubtitleRules(
-            maxCps = (profile.subtitleMaxCps * 0.75).coerceAtLeast(10.0),
-            maxLineChars = profile.subtitleMaxLineChars,
-            maxLines = profile.subtitleMaxLines,
-            minCueMs = maxOf(profile.subtitleMinCueMs, 1000),
-        )
+        fun children(profile: LocaleProfile): SubtitleRules =
+            SubtitleRules(
+                maxCps = (profile.subtitleMaxCps * 0.75).coerceAtLeast(10.0),
+                maxLineChars = profile.subtitleMaxLineChars,
+                maxLines = profile.subtitleMaxLines,
+                minCueMs = maxOf(profile.subtitleMinCueMs, 1000),
+            )
     }
 }
 
@@ -81,30 +83,123 @@ data class SubtitleQaReport(
 
     /** Issues grouped by code, counts descending, for summary UI. */
     fun countsByCode(): Map<String, Int> =
-        issues.groupingBy { it.code }.eachCount()
-            .entries.sortedByDescending { it.value }
+        issues
+            .groupingBy { it.code }
+            .eachCount()
+            .entries
+            .sortedByDescending { it.value }
             .associate { it.key to it.value }
 }
 
 /** Line breaking algorithms. */
 object LineBreaker {
-
     /** Characters that must not start a line (kinsoku + Latin closers). */
-    private val NO_LINE_START: Set<Char> = setOf(
-        '、', '。', '，', '．', '：', '；', '？', '！', '）', '〕', '］', '｝',
-        '〉', '》', '」', '』', '】', '〙', '〗', '〟', '’', '”', '｠', '»',
-        'ゝ', 'ゞ', 'ー', 'ァ', 'ィ', 'ゥ', 'ェ', 'ォ', 'ッ', 'ャ', 'ュ', 'ョ',
-        'ヮ', 'ヵ', 'ヶ', 'ぁ', 'ぃ', 'ぅ', 'ぇ', 'ぉ', 'っ', 'ゃ', 'ゅ', 'ょ',
-        'ゎ', 'ㇰ', 'ㇱ', 'ㇲ', 'ㇳ', 'ㇴ', 'ㇵ', 'ㇶ', 'ㇷ', 'ㇸ', 'ㇹ',
-        'ㇺ', 'ㇻ', 'ㇼ', 'ㇽ', 'ㇾ', 'ㇿ', '々', '〻', '…', '‥',
-        '.', ',', '!', '?', ';', ':', ')', ']', '}', '%',
-    )
+    private val NO_LINE_START: Set<Char> =
+        setOf(
+            '、',
+            '。',
+            '，',
+            '．',
+            '：',
+            '；',
+            '？',
+            '！',
+            '）',
+            '〕',
+            '］',
+            '｝',
+            '〉',
+            '》',
+            '」',
+            '』',
+            '】',
+            '〙',
+            '〗',
+            '〟',
+            '’',
+            '”',
+            '｠',
+            '»',
+            'ゝ',
+            'ゞ',
+            'ー',
+            'ァ',
+            'ィ',
+            'ゥ',
+            'ェ',
+            'ォ',
+            'ッ',
+            'ャ',
+            'ュ',
+            'ョ',
+            'ヮ',
+            'ヵ',
+            'ヶ',
+            'ぁ',
+            'ぃ',
+            'ぅ',
+            'ぇ',
+            'ぉ',
+            'っ',
+            'ゃ',
+            'ゅ',
+            'ょ',
+            'ゎ',
+            'ㇰ',
+            'ㇱ',
+            'ㇲ',
+            'ㇳ',
+            'ㇴ',
+            'ㇵ',
+            'ㇶ',
+            'ㇷ',
+            'ㇸ',
+            'ㇹ',
+            'ㇺ',
+            'ㇻ',
+            'ㇼ',
+            'ㇽ',
+            'ㇾ',
+            'ㇿ',
+            '々',
+            '〻',
+            '…',
+            '‥',
+            '.',
+            ',',
+            '!',
+            '?',
+            ';',
+            ':',
+            ')',
+            ']',
+            '}',
+            '%',
+        )
 
     /** Characters that must not end a line (openers). */
-    private val NO_LINE_END: Set<Char> = setOf(
-        '（', '〔', '［', '｛', '〈', '《', '「', '『', '【', '〘', '〖',
-        '〝', '‘', '“', '｟', '«', '(', '[', '{',
-    )
+    private val NO_LINE_END: Set<Char> =
+        setOf(
+            '（',
+            '〔',
+            '［',
+            '｛',
+            '〈',
+            '《',
+            '「',
+            '『',
+            '【',
+            '〘',
+            '〖',
+            '〝',
+            '‘',
+            '“',
+            '｟',
+            '«',
+            '(',
+            '[',
+            '{',
+        )
 
     /**
      * Breaks [text] into at most [maxLines] lines of at most
@@ -113,7 +208,11 @@ object LineBreaker {
      * least-bad breaking is returned (overflow stays visible for QA
      * instead of being silently truncated).
      */
-    fun breakLines(text: String, maxLineChars: Int, maxLines: Int = 2): List<String> {
+    fun breakLines(
+        text: String,
+        maxLineChars: Int,
+        maxLines: Int = 2,
+    ): List<String> {
         require(maxLineChars > 0) { "maxLineChars must be positive" }
         require(maxLines >= 1) { "maxLines must be >= 1" }
         val hardParts = text.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
@@ -132,8 +231,10 @@ object LineBreaker {
     }
 
     /** Breaks using a locale profile's line limits. */
-    fun breakLines(text: String, profile: LocaleProfile): List<String> =
-        breakLines(text, profile.subtitleMaxLineChars, profile.subtitleMaxLines)
+    fun breakLines(
+        text: String,
+        profile: LocaleProfile,
+    ): List<String> = breakLines(text, profile.subtitleMaxLineChars, profile.subtitleMaxLines)
 
     /**
      * Balanced wrapping by dynamic programming: minimise the sum of
@@ -141,28 +242,39 @@ object LineBreaker {
      * breaking after weak words and bonuses for breaking at punctuation.
      * Spaceless scripts break per grapheme with kinsoku constraints.
      */
-    fun wrapBalanced(text: String, maxLineChars: Int, maxLines: Int): List<String> {
+    fun wrapBalanced(
+        text: String,
+        maxLineChars: Int,
+        maxLines: Int,
+    ): List<String> {
         val trimmed = TextMetrics.collapseWhitespace(text)
         if (trimmed.isEmpty()) return emptyList()
         if (TextMetrics.graphemeCount(trimmed) <= maxLineChars) return listOf(trimmed)
         val script = TextMetrics.dominantScript(trimmed)
-        val tokens = if (script.isSpaceless) {
-            TextMetrics.graphemes(trimmed).filter { it.isNotBlank() }
-        } else {
-            trimmed.split(' ')
-        }
+        val tokens =
+            if (script.isSpaceless) {
+                TextMetrics.graphemes(trimmed).filter { it.isNotBlank() }
+            } else {
+                trimmed.split(' ')
+            }
         val separator = if (script.isSpaceless) "" else " "
         if (tokens.size == 1) return hardSplitToken(tokens[0], maxLineChars, maxLines)
         return wrapTokens(tokens, separator, maxLineChars, maxLines)
     }
 
-    private fun hardSplitToken(token: String, maxLineChars: Int, maxLines: Int): List<String> {
+    private fun hardSplitToken(
+        token: String,
+        maxLineChars: Int,
+        maxLines: Int,
+    ): List<String> {
         val clusters = TextMetrics.graphemes(token)
         val lines = mutableListOf<String>()
         var index = 0
         while (index < clusters.size && lines.size < maxLines - 1) {
-            lines += clusters.subList(index, minOf(index + maxLineChars, clusters.size))
-                .joinToString("")
+            lines +=
+                clusters
+                    .subList(index, minOf(index + maxLineChars, clusters.size))
+                    .joinToString("")
             index += maxLineChars
         }
         if (index < clusters.size) {
@@ -179,9 +291,12 @@ object LineBreaker {
     ): List<String> {
         val n = tokens.size
         val tokenLengths = tokens.map { TextMetrics.graphemeCount(it) }
+
         // lineLength(i, j): tokens[i until j] joined.
-        fun lineLength(i: Int, j: Int): Int =
-            tokenLengths.subList(i, j).sum() + separator.length * (j - i - 1)
+        fun lineLength(
+            i: Int,
+            j: Int,
+        ): Int = tokenLengths.subList(i, j).sum() + separator.length * (j - i - 1)
 
         fun breakPenalty(beforeIndex: Int): Double {
             // Penalty for breaking before tokens[beforeIndex].
@@ -196,12 +311,48 @@ object LineBreaker {
             if (prev.endsWith('.') || prev.endsWith('!') || prev.endsWith('?')) penalty -= 80.0
             if (prev.endsWith('—') || prev.endsWith('–')) penalty -= 30.0
             // Avoid leaving articles/prepositions at line end (es/en/pt/fr/de).
-            val weak = setOf(
-                "el", "la", "los", "las", "un", "una", "de", "del", "a", "en",
-                "y", "o", "que", "the", "an", "of", "to", "in", "and", "or",
-                "o", "os", "as", "um", "uma", "do", "da", "e", "le", "les",
-                "des", "du", "et", "der", "die", "das", "und", "den", "dem",
-            )
+            val weak =
+                setOf(
+                    "el",
+                    "la",
+                    "los",
+                    "las",
+                    "un",
+                    "una",
+                    "de",
+                    "del",
+                    "a",
+                    "en",
+                    "y",
+                    "o",
+                    "que",
+                    "the",
+                    "an",
+                    "of",
+                    "to",
+                    "in",
+                    "and",
+                    "or",
+                    "o",
+                    "os",
+                    "as",
+                    "um",
+                    "uma",
+                    "do",
+                    "da",
+                    "e",
+                    "le",
+                    "les",
+                    "des",
+                    "du",
+                    "et",
+                    "der",
+                    "die",
+                    "das",
+                    "und",
+                    "den",
+                    "dem",
+                )
             if (prev.lowercase().trim(',', '.', ';', ':') in weak) penalty += 60.0
             // Avoid a one-word last line (widow).
             if (beforeIndex == n - 1) penalty += 120.0
@@ -228,11 +379,12 @@ object LineBreaker {
                         if (length > maxLineChars + 8) break
                     }
                     val slack = (maxLineChars - length).toDouble()
-                    val lineCost = when {
-                        length > maxLineChars -> 5_000.0 + (length - maxLineChars) * 200.0
-                        end == n -> 0.0 // last line slack is free
-                        else -> slack * slack
-                    }
+                    val lineCost =
+                        when {
+                            length > maxLineChars -> 5_000.0 + (length - maxLineChars) * 200.0
+                            end == n -> 0.0 // last line slack is free
+                            else -> slack * slack
+                        }
                     val total = base + lineCost + breakPenalty(end)
                     val nextLines = linesUsed + 1
                     if (end == n) {
@@ -284,9 +436,15 @@ object LineBreaker {
     }
 
     /** Simple greedy wrap, kept as a predictable baseline. */
-    fun greedyWrap(text: String, maxLineChars: Int): List<String> {
-        val tokens = TextMetrics.collapseWhitespace(text).split(' ')
-            .filter { it.isNotEmpty() }
+    fun greedyWrap(
+        text: String,
+        maxLineChars: Int,
+    ): List<String> {
+        val tokens =
+            TextMetrics
+                .collapseWhitespace(text)
+                .split(' ')
+                .filter { it.isNotEmpty() }
         return greedyWrap(tokens, " ", maxLineChars)
     }
 
@@ -298,11 +456,12 @@ object LineBreaker {
         val lines = mutableListOf<String>()
         var current = StringBuilder()
         for (token in tokens) {
-            val candidate = if (current.isEmpty()) {
-                token
-            } else {
-                current.toString() + separator + token
-            }
+            val candidate =
+                if (current.isEmpty()) {
+                    token
+                } else {
+                    current.toString() + separator + token
+                }
             if (TextMetrics.graphemeCount(candidate) <= maxLineChars || current.isEmpty()) {
                 current = StringBuilder(candidate)
             } else {
@@ -320,42 +479,52 @@ object LineBreaker {
      * two speakers share a cue is the caller's job; here speaker stays
      * metadata.
      */
-    fun rebreakTrack(track: SubtitleTrack, profile: LocaleProfile): SubtitleTrack =
+    fun rebreakTrack(
+        track: SubtitleTrack,
+        profile: LocaleProfile,
+    ): SubtitleTrack =
         track.mapText { cue ->
             breakLines(cue.plainText, profile).joinToString("\n")
         }
 
     /** True when [line] starts with a character that must not start one. */
-    fun startsWithForbidden(line: String): Boolean =
-        line.firstOrNull() in NO_LINE_START
+    fun startsWithForbidden(line: String): Boolean = line.firstOrNull() in NO_LINE_START
 
     /** True when [line] ends with an opening character. */
-    fun endsWithForbidden(line: String): Boolean =
-        line.lastOrNull() in NO_LINE_END
+    fun endsWithForbidden(line: String): Boolean = line.lastOrNull() in NO_LINE_END
 }
 
 /** Reading-speed math and track QA. */
 object ReadingSpeed {
-
     /** Milliseconds needed to read [text] at [maxCps]. */
-    fun requiredMs(text: String, maxCps: Double): Long {
+    fun requiredMs(
+        text: String,
+        maxCps: Double,
+    ): Long {
         require(maxCps > 0) { "maxCps must be positive" }
-        val chars = TextMetrics.graphemeCount(
-            TextMetrics.collapseWhitespace(SubtitleMarkup.strip(text)),
-        )
+        val chars =
+            TextMetrics.graphemeCount(
+                TextMetrics.collapseWhitespace(SubtitleMarkup.strip(text)),
+            )
         return ceil(chars / maxCps * 1000).toLong()
     }
 
     /** Milliseconds needed for [cue]'s text under [rules]. */
-    fun requiredMs(cue: SubtitleCue, rules: SubtitleRules): Long =
-        maxOf(requiredMs(cue.plainOneLine, rules.maxCps), rules.minCueMs)
+    fun requiredMs(
+        cue: SubtitleCue,
+        rules: SubtitleRules,
+    ): Long = maxOf(requiredMs(cue.plainOneLine, rules.maxCps), rules.minCueMs)
 
     /** CPS of [text] shown for [durationMs]. */
-    fun cps(text: String, durationMs: Long): Double {
+    fun cps(
+        text: String,
+        durationMs: Long,
+    ): Double {
         if (durationMs <= 0) return Double.POSITIVE_INFINITY
-        val chars = TextMetrics.graphemeCount(
-            TextMetrics.collapseWhitespace(SubtitleMarkup.strip(text)),
-        )
+        val chars =
+            TextMetrics.graphemeCount(
+                TextMetrics.collapseWhitespace(SubtitleMarkup.strip(text)),
+            )
         return chars / (durationMs / 1000.0)
     }
 
@@ -369,14 +538,18 @@ object ReadingSpeed {
         rules: SubtitleRules,
         availableMs: Long? = null,
     ): Long {
-        var duration = requiredMs(text, rules.maxCps)
-            .coerceIn(rules.minCueMs, rules.maxCueMs)
+        var duration =
+            requiredMs(text, rules.maxCps)
+                .coerceIn(rules.minCueMs, rules.maxCueMs)
         if (availableMs != null) duration = minOf(duration, maxOf(availableMs, 0))
         return duration
     }
 
     /** Full QA pass over [track] under [rules]. */
-    fun checkTrack(track: SubtitleTrack, rules: SubtitleRules): SubtitleQaReport {
+    fun checkTrack(
+        track: SubtitleTrack,
+        rules: SubtitleRules,
+    ): SubtitleQaReport {
         val issues = mutableListOf<SubtitleIssue>()
         track.cues.forEachIndexed { index, cue ->
             checkCue(cue, index, rules, issues)
@@ -384,14 +557,22 @@ object ReadingSpeed {
             if (next != null) {
                 val gap = cue.gapTo(next)
                 when {
-                    gap < 0 -> issues += SubtitleIssue(
-                        index, "overlap", CatalogIssueSeverity.ERROR,
-                        "overlaps next cue by ${-gap} ms",
-                    )
-                    gap < rules.minGapMs -> issues += SubtitleIssue(
-                        index, "gap-too-small", CatalogIssueSeverity.WARNING,
-                        "gap $gap ms < ${rules.minGapMs} ms",
-                    )
+                    gap < 0 ->
+                        issues +=
+                            SubtitleIssue(
+                                index,
+                                "overlap",
+                                CatalogIssueSeverity.ERROR,
+                                "overlaps next cue by ${-gap} ms",
+                            )
+                    gap < rules.minGapMs ->
+                        issues +=
+                            SubtitleIssue(
+                                index,
+                                "gap-too-small",
+                                CatalogIssueSeverity.WARNING,
+                                "gap $gap ms < ${rules.minGapMs} ms",
+                            )
                 }
             }
         }
@@ -411,10 +592,17 @@ object ReadingSpeed {
         rules: SubtitleRules,
         issues: MutableList<SubtitleIssue>,
     ) {
-        fun error(code: String, detail: String) {
+        fun error(
+            code: String,
+            detail: String,
+        ) {
             issues += SubtitleIssue(index, code, CatalogIssueSeverity.ERROR, detail)
         }
-        fun warning(code: String, detail: String) {
+
+        fun warning(
+            code: String,
+            detail: String,
+        ) {
             issues += SubtitleIssue(index, code, CatalogIssueSeverity.WARNING, detail)
         }
         val plain = cue.plainText
@@ -436,14 +624,16 @@ object ReadingSpeed {
         }
         val cps = cue.charsPerSecond
         when {
-            cps > rules.maxCps -> error(
-                "reading-speed",
-                "%.1f CPS > %.1f CPS limit".format(cps, rules.maxCps),
-            )
-            cps > rules.maxCps * rules.cpsWarningRatio -> warning(
-                "reading-speed-near-limit",
-                "%.1f CPS near %.1f CPS limit".format(cps, rules.maxCps),
-            )
+            cps > rules.maxCps ->
+                error(
+                    "reading-speed",
+                    "%.1f CPS > %.1f CPS limit".format(cps, rules.maxCps),
+                )
+            cps > rules.maxCps * rules.cpsWarningRatio ->
+                warning(
+                    "reading-speed-near-limit",
+                    "%.1f CPS near %.1f CPS limit".format(cps, rules.maxCps),
+                )
         }
         val lines = cue.lines
         if (lines.size > rules.maxLines) {
@@ -515,15 +705,16 @@ object ReadingSpeed {
         fixed = fixed.extendIntoGaps(maxExtensionMs = 2000, minGapMs = rules.minGapMs)
         fixed = fixed.fixOverlaps(minGapMs = 0)
         // Enforce minimum duration where the following gap allows it.
-        val cues = fixed.cues.mapIndexed { index, cue ->
-            if (cue.durationMs >= rules.minCueMs) {
-                cue
-            } else {
-                val nextStart = fixed.cues.getOrNull(index + 1)?.startMs ?: Long.MAX_VALUE
-                val limit = minOf(cue.startMs + rules.minCueMs, nextStart - rules.minGapMs)
-                if (limit > cue.endMs) cue.copy(endMs = limit) else cue
+        val cues =
+            fixed.cues.mapIndexed { index, cue ->
+                if (cue.durationMs >= rules.minCueMs) {
+                    cue
+                } else {
+                    val nextStart = fixed.cues.getOrNull(index + 1)?.startMs ?: Long.MAX_VALUE
+                    val limit = minOf(cue.startMs + rules.minCueMs, nextStart - rules.minGapMs)
+                    if (limit > cue.endMs) cue.copy(endMs = limit) else cue
+                }
             }
-        }
         fixed = SubtitleTrack(fixed.locale, cues, fixed.title, fixed.forced, fixed.sdh)
         return fixed to checkTrack(fixed, rules)
     }

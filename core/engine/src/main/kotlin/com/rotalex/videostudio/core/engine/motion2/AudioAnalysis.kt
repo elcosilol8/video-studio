@@ -1,8 +1,6 @@
 package com.rotalex.videostudio.core.engine.motion2
 
-import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.log10
@@ -10,7 +8,6 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
-import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
@@ -79,9 +76,11 @@ object PitchTracker {
         // of the true period, so take the first strong local peak.
         var lag = bestLag
         for (candidate in minLag + 1 until bestLag) {
-            val isPeak = correlation[candidate] >= correlation[candidate - 1] &&
-                correlation[candidate] >= correlation[candidate + 1]
-            if (isPeak && correlation[candidate] > bestValue * 0.90 &&
+            val isPeak =
+                correlation[candidate] >= correlation[candidate - 1] &&
+                    correlation[candidate] >= correlation[candidate + 1]
+            if (isPeak &&
+                correlation[candidate] > bestValue * 0.90 &&
                 correlation[candidate] > 0.75
             ) {
                 lag = candidate
@@ -126,10 +125,11 @@ object PitchTracker {
         samples: DoubleArray,
         sampleRate: Int = 44100,
     ): Double {
-        val voiced = contour(samples, sampleRate)
-            .filter { it.frequencyHz > 0.0 && it.confidence > 0.6 }
-            .map { it.frequencyHz }
-            .sorted()
+        val voiced =
+            contour(samples, sampleRate)
+                .filter { it.frequencyHz > 0.0 && it.confidence > 0.6 }
+                .map { it.frequencyHz }
+                .sorted()
         if (voiced.isEmpty()) return 0.0
         return voiced[voiced.size / 2]
     }
@@ -246,19 +246,24 @@ class SpectrogramEngine(
     private val frameSize: Int = 1024,
     private val hop: Int = 256,
 ) {
-    private val columns: List<DoubleArray> = run {
-        if (samples.size < frameSize) {
-            listOf(Fft.magnitudes(samples.copyOf(frameSize)))
-        } else {
-            val count = (samples.size - frameSize) / hop + 1
-            (0 until count).map { f ->
-                Fft.magnitudes(samples.copyOfRange(f * hop, f * hop + frameSize))
+    private val columns: List<DoubleArray> =
+        run {
+            if (samples.size < frameSize) {
+                listOf(Fft.magnitudes(samples.copyOf(frameSize)))
+            } else {
+                val count = (samples.size - frameSize) / hop + 1
+                (0 until count).map { f ->
+                    Fft.magnitudes(samples.copyOfRange(f * hop, f * hop + frameSize))
+                }
             }
         }
-    }
     val durationSeconds: Double = samples.size.toDouble() / sampleRate
 
-    private fun bandEnergy(magnitudes: DoubleArray, band: Int, bands: Int): Double {
+    private fun bandEnergy(
+        magnitudes: DoubleArray,
+        band: Int,
+        bands: Int,
+    ): Double {
         // Log-frequency bands from 60 Hz to Nyquist.
         val minHz = 60.0
         val maxHz = sampleRate / 2.0
@@ -272,13 +277,17 @@ class SpectrogramEngine(
         return peak
     }
 
-    fun frameAt(t: Double, bands: Int = 36): MotionFrame {
+    fun frameAt(
+        t: Double,
+        bands: Int = 36,
+    ): MotionFrame {
         val b = FrameBuilder()
         val ramp = ColorRamp.heat()
-        val visibleColumns = max(
-            1,
-            (clamp01(t / max(0.01, durationSeconds)) * columns.size).toInt(),
-        )
+        val visibleColumns =
+            max(
+                1,
+                (clamp01(t / max(0.01, durationSeconds)) * columns.size).toInt(),
+            )
         val cellW = box.width / max(1, columns.size)
         val cellH = box.height / bands
         for (c in 0 until min(visibleColumns, columns.size)) {
@@ -291,7 +300,8 @@ class SpectrogramEngine(
                     Rect2(
                         box.left + c * cellW,
                         box.bottom - (band + 1) * cellH,
-                        cellW + 0.5, cellH + 0.5,
+                        cellW + 0.5,
+                        cellH + 0.5,
                     ),
                     Paint(ramp.colorAt(level).scaleAlpha(0.25 + 0.75 * level)),
                 )
@@ -300,7 +310,8 @@ class SpectrogramEngine(
         // Playhead.
         val playX = box.left + clamp01(t / max(0.01, durationSeconds)) * box.width
         b.line(
-            Vec2(playX, box.top), Vec2(playX, box.bottom),
+            Vec2(playX, box.top),
+            Vec2(playX, box.bottom),
             Paint(Rgba.WHITE.scaleAlpha(0.85), 2.0, false),
         )
         return b.build(t, "spectrogram")
@@ -308,10 +319,12 @@ class SpectrogramEngine(
 
     /** 12-bin chroma vector at time t (pitch-class energy). */
     fun chromaAt(t: Double): DoubleArray {
-        val index = clamp(
-            (t / max(0.01, durationSeconds) * columns.size).toInt().toDouble(),
-            0.0, (columns.size - 1).toDouble(),
-        ).toInt()
+        val index =
+            clamp(
+                (t / max(0.01, durationSeconds) * columns.size).toInt().toDouble(),
+                0.0,
+                (columns.size - 1).toDouble(),
+            ).toInt()
         val magnitudes = columns[index]
         val chroma = DoubleArray(12)
         val binHz = sampleRate.toDouble() / (magnitudes.size * 2)
@@ -340,8 +353,10 @@ class SpectrogramEngine(
             val color = Rgba.fromHsv(i / 12.0, 0.72, 0.95)
             b.rect(
                 Rect2(
-                    box.left + i * barW + 3.0, box.bottom - 26.0 - barH,
-                    barW - 6.0, barH,
+                    box.left + i * barW + 3.0,
+                    box.bottom - 26.0 - barH,
+                    barW - 6.0,
+                    barH,
                 ),
                 Paint(color.scaleAlpha(0.35 + 0.65 * level)),
                 cornerRadius = 4.0,
@@ -349,7 +364,9 @@ class SpectrogramEngine(
             b.text(
                 names[i],
                 Vec2(box.left + i * barW + barW / 2.0 - 7.0, box.bottom - 8.0),
-                13.0, Paint(Rgba.WHITE.scaleAlpha(0.85)), bold = true,
+                13.0,
+                Paint(Rgba.WHITE.scaleAlpha(0.85)),
+                bold = true,
             )
         }
         return b.build(t, "chromagram")
@@ -359,7 +376,10 @@ class SpectrogramEngine(
 /** Loudness measurement (K-weighted-ish) and normalization helpers. */
 object Loudness {
     /** Integrated loudness in LUFS approximation (mono/stereo mean). */
-    fun integratedLufs(channels: Array<DoubleArray>, sampleRate: Int = 44100): Double {
+    fun integratedLufs(
+        channels: Array<DoubleArray>,
+        sampleRate: Int = 44100,
+    ): Double {
         if (channels.isEmpty() || channels[0].isEmpty()) return -70.0
         var totalPower = 0.0
         for (channel in channels) {
@@ -374,8 +394,10 @@ object Loudness {
         return -0.691 + 10.0 * log10(meanPower)
     }
 
-    fun integratedLufsMono(samples: DoubleArray, sampleRate: Int = 44100): Double =
-        integratedLufs(arrayOf(samples), sampleRate)
+    fun integratedLufsMono(
+        samples: DoubleArray,
+        sampleRate: Int = 44100,
+    ): Double = integratedLufs(arrayOf(samples), sampleRate)
 
     /** Gain in dB needed to reach [targetLufs], clamped for safety. */
     fun gainDbForTarget(
@@ -399,11 +421,12 @@ object Loudness {
         val gain = 10.0.pow(gainDb / 20.0)
         val ceiling = 10.0.pow(ceilingDb / 20.0)
         val peak = peakAmplitude(samples)
-        val limitedGain = if (peak * gain > ceiling && peak > 1e-9) {
-            ceiling / peak
-        } else {
-            gain
-        }
+        val limitedGain =
+            if (peak * gain > ceiling && peak > 1e-9) {
+                ceiling / peak
+            } else {
+                gain
+            }
         return DoubleArray(samples.size) { samples[it] * limitedGain }
     }
 
@@ -420,7 +443,8 @@ object Loudness {
         val count = (samples.size - window) / hop + 1
         return DoubleArray(count) { i ->
             integratedLufsMono(
-                samples.copyOfRange(i * hop, i * hop + window), sampleRate,
+                samples.copyOfRange(i * hop, i * hop + window),
+                sampleRate,
             )
         }
     }
@@ -502,8 +526,7 @@ object SilenceTrim {
                     val segmentEnd = i - silenceRun
                     if (segmentEnd - segmentStart + 1 >= minSegmentFrames) {
                         out.add(
-                            segmentStart * frame..
-                                min(samples.size - 1, (segmentEnd + 1) * frame - 1),
+                            segmentStart * frame..min(samples.size - 1, (segmentEnd + 1) * frame - 1),
                         )
                     }
                     segmentStart = -1
@@ -515,8 +538,7 @@ object SilenceTrim {
             val segmentEnd = loud.size - 1 - silenceRun
             if (segmentEnd - segmentStart + 1 >= minSegmentFrames) {
                 out.add(
-                    segmentStart * frame..
-                        min(samples.size - 1, (segmentEnd + 1) * frame - 1),
+                    segmentStart * frame..min(samples.size - 1, (segmentEnd + 1) * frame - 1),
                 )
             }
         }
@@ -539,7 +561,10 @@ object Timbre {
         return crossings.toDouble() / (samples.size - 1)
     }
 
-    fun spectralCentroidHz(samples: DoubleArray, sampleRate: Int = 44100): Double {
+    fun spectralCentroidHz(
+        samples: DoubleArray,
+        sampleRate: Int = 44100,
+    ): Double {
         val magnitudes = Fft.magnitudes(samples)
         val binHz = sampleRate.toDouble() / (magnitudes.size * 2)
         var weighted = 0.0
@@ -569,7 +594,10 @@ object Timbre {
     }
 
     /** Waveform overview peaks (min/max per column) for editors. */
-    fun waveformPeaks(samples: DoubleArray, columns: Int): List<Pair<Double, Double>> {
+    fun waveformPeaks(
+        samples: DoubleArray,
+        columns: Int,
+    ): List<Pair<Double, Double>> {
         if (samples.isEmpty() || columns <= 0) return emptyList()
         val perColumn = max(1, samples.size / columns)
         return (0 until columns).map { c ->
@@ -607,13 +635,15 @@ object Timbre {
                 Paint(
                     (if (played) progressColor else color)
                         .scaleAlpha(if (played) 0.95 else 0.55),
-                    strokeWidth = max(1.4, columnW * 0.55), filled = false,
+                    strokeWidth = max(1.4, columnW * 0.55),
+                    filled = false,
                 ),
             )
         }
         val playX = box.left + progress * box.width
         b.line(
-            Vec2(playX, box.top), Vec2(playX, box.bottom),
+            Vec2(playX, box.top),
+            Vec2(playX, box.bottom),
             Paint(Rgba.WHITE.scaleAlpha(0.9), 2.0, false),
         )
         return b.build(t, "waveform")

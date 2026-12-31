@@ -1,6 +1,6 @@
 package com.rotalex.videostudio.core.engine.encode
-import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Test
 
 class CodecPresetsGeneratedTest {
     @Test fun x264_ultrafast() {
@@ -226,6 +226,7 @@ class CodecPresetsGeneratedTest {
         assertThrows(IllegalArgumentException::class.java) { SvtAv1Preset(14) }
         assertThrows(IllegalArgumentException::class.java) { SvtAv1Preset(-1) }
     }
+
     @Test fun rateControlIdentities() {
         assertEquals("crf:18", RateControl.Crf(18).identity)
         assertEquals("lossless", RateControl.Lossless.identity)
@@ -233,6 +234,7 @@ class CodecPresetsGeneratedTest {
         assertThrows(IllegalArgumentException::class.java) { RateControl.Crf(64) }
         assertThrows(IllegalArgumentException::class.java) { RateControl.Bitrate(2000L, 1000L, 2000L) }
     }
+
     @Test fun twoPassHardLimit() {
         val base = EncodeProfile(VideoCodec.H264_X264, X264Presets.MEDIUM, null, RateControl.Crf(18), 60, 3)
         val constraint = SizeConstraint(16_000_000L, 60.0, 160_000L, hardLimit = true)
@@ -243,13 +245,18 @@ class CodecPresetsGeneratedTest {
         assertTrue(plan.secondPassArguments("in.mp4", "out.mp4").contains("out.mp4"))
         assertTrue(constraint.videoByteBudget < constraint.maxFileBytes)
     }
+
     @Test fun twoPassSoftLimitStrategies() {
         val base = EncodeProfile(VideoCodec.H264_X264, X264Presets.MEDIUM, null, RateControl.Crf(18), 60, 3)
         val constraint = SizeConstraint(16_000_000L, 60.0, 160_000L, hardLimit = false)
-        assertEquals(SizeStrategy.CRF_ONLY,
-            TwoPassPlanner.plan(base, constraint, 10_000_000L).strategy)
-        assertEquals(SizeStrategy.CRF_WITH_VBV_CAP,
-            TwoPassPlanner.plan(base, constraint, 50_000_000L).strategy)
+        assertEquals(
+            SizeStrategy.CRF_ONLY,
+            TwoPassPlanner.plan(base, constraint, 10_000_000L).strategy,
+        )
+        assertEquals(
+            SizeStrategy.CRF_WITH_VBV_CAP,
+            TwoPassPlanner.plan(base, constraint, 50_000_000L).strategy,
+        )
         assertTrue(TwoPassPlanner.maxDurationSeconds(16_000_000L, 2_000_000L, 160_000L) > 50.0)
     }
 }

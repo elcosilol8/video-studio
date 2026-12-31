@@ -10,23 +10,30 @@ package com.rotalex.videostudio.core.engine.segments
  */
 
 /** Frame rate as an exact rational; never a float in identity math. */
-public data class FrameRate(public val numerator: Int, public val denominator: Int) {
+public data class FrameRate(
+    public val numerator: Int,
+    public val denominator: Int,
+) {
     init {
         require(numerator > 0) { "fps numerator must be positive" }
         require(denominator > 0) { "fps denominator must be positive" }
     }
+
     /** Frames per second as a double, for display/estimation only. */
     public val fps: Double get() = numerator.toDouble() / denominator.toDouble()
+
     /** Duration of [frames] frames in microseconds, rounded half-up. */
     public fun microsForFrames(frames: Long): Long {
         require(frames >= 0L) { "frames must not be negative" }
         return (frames * 1_000_000L * denominator + numerator / 2) / numerator
     }
+
     /** Frame index containing [micros], floor semantics. */
     public fun frameAtMicros(micros: Long): Long {
         require(micros >= 0L) { "micros must not be negative" }
         return micros * numerator / (1_000_000L * denominator)
     }
+
     public companion object {
         public val FPS_24: FrameRate = FrameRate(24, 1)
         public val FPS_25: FrameRate = FrameRate(25, 1)
@@ -40,26 +47,34 @@ public data class FrameRate(public val numerator: Int, public val denominator: I
 }
 
 /** Half-open frame range [startFrame, endFrameExclusive). */
-public data class FrameRange(public val startFrame: Long, public val endFrameExclusive: Long) {
+public data class FrameRange(
+    public val startFrame: Long,
+    public val endFrameExclusive: Long,
+) {
     init {
         require(startFrame >= 0L) { "startFrame must not be negative" }
         require(endFrameExclusive >= startFrame) { "end before start" }
     }
+
     /** Number of frames in the range. */
     public val frameCount: Long get() = endFrameExclusive - startFrame
+
     /** True when the range contains no frame. */
     public val isEmpty: Boolean get() = frameCount == 0L
+
     /** True when [frame] lies inside the range. */
     public fun contains(frame: Long): Boolean = frame >= startFrame && frame < endFrameExclusive
+
     /** True when the two ranges share at least one frame. */
-    public fun overlaps(other: FrameRange): Boolean =
-        startFrame < other.endFrameExclusive && other.startFrame < endFrameExclusive
+    public fun overlaps(other: FrameRange): Boolean = startFrame < other.endFrameExclusive && other.startFrame < endFrameExclusive
+
     /** Intersection, or null when disjoint. */
     public fun intersect(other: FrameRange): FrameRange? {
         val s = maxOf(startFrame, other.startFrame)
         val e = minOf(endFrameExclusive, other.endFrameExclusive)
         return if (e > s) FrameRange(s, e) else null
     }
+
     /** Smallest range covering both; requires adjacency or overlap. */
     public fun union(other: FrameRange): FrameRange {
         require(overlaps(other) || endFrameExclusive == other.startFrame || other.endFrameExclusive == startFrame) {
@@ -67,13 +82,19 @@ public data class FrameRange(public val startFrame: Long, public val endFrameExc
         }
         return FrameRange(minOf(startFrame, other.startFrame), maxOf(endFrameExclusive, other.endFrameExclusive))
     }
+
     /** Range shifted by [delta] frames. */
     public fun shifted(delta: Long): FrameRange = FrameRange(startFrame + delta, endFrameExclusive + delta)
 }
 
 /** Why a segment boundary exists; recorded for diagnostics and invalidation. */
 public enum class BoundaryReason {
-    TIMELINE_START, GOP_GRID, SCENE_CUT, MAX_SEGMENT_LENGTH, TIMELINE_END, MANUAL_MARKER,
+    TIMELINE_START,
+    GOP_GRID,
+    SCENE_CUT,
+    MAX_SEGMENT_LENGTH,
+    TIMELINE_END,
+    MANUAL_MARKER,
 }
 
 /** One planned segment: GOP-aligned, independently encodable. */
@@ -83,14 +104,19 @@ public data class PlannedSegment(
     public val startReason: BoundaryReason,
     public val endReason: BoundaryReason,
 ) {
-    init { require(index >= 0) { "index must not be negative" } }
+    init {
+        require(index >= 0) { "index must not be negative" }
+    }
+
     /** Number of frames in this segment. */
     public val frameCount: Long get() = range.frameCount
+
     /** Whole GOPs fully inside this segment for [gopSize]. */
     public fun wholeGops(gopSize: Int): Long {
         require(gopSize > 0) { "gopSize must be positive" }
         return frameCount / gopSize
     }
+
     /** True when the segment starts exactly on the GOP grid. */
     public fun startsOnGopGrid(gopSize: Int): Boolean {
         require(gopSize > 0) { "gopSize must be positive" }
@@ -114,8 +140,10 @@ public data class SegmentPlannerConfig(
         require(maxSegmentFrames >= minSegmentFrames) { "maxSegmentFrames below minSegmentFrames" }
         require(maxSegmentFrames % gopSize == 0L) { "maxSegmentFrames must be GOP-aligned" }
     }
+
     /** Nominal segment length in frames before scene-cut adjustments. */
     public val nominalSegmentFrames: Long get() = gopSize.toLong() * gopsPerSegment
+
     public companion object {
         /** Idea-54 GOP length: 60 frames (2 s at 30 fps, 1 s at 60 fps). */
         public const val DEFAULT_GOP_SIZE: Int = 60
@@ -140,14 +168,18 @@ public data class SegmentPlan(
         }
         require(cursor == totalFrames) { "plan covers $cursor of $totalFrames frames" }
     }
+
     /** Number of segments. */
     public val segmentCount: Int get() = segments.size
+
     /** Total duration in microseconds. */
     public val durationMicros: Long get() = frameRate.microsForFrames(totalFrames)
+
     /** Segment containing [frame], or null outside the timeline. */
     public fun segmentAt(frame: Long): PlannedSegment? {
         if (frame < 0L || frame >= totalFrames) return null
-        var lo = 0; var hi = segments.size - 1
+        var lo = 0
+        var hi = segments.size - 1
         while (lo <= hi) {
             val mid = (lo + hi) ushr 1
             val segment = segments[mid]
@@ -159,14 +191,16 @@ public data class SegmentPlan(
         }
         return null
     }
+
     /** Segments overlapping [range], in timeline order. */
-    public fun segmentsOverlapping(range: FrameRange): List<PlannedSegment> =
-        segments.filter { it.range.overlaps(range) }
+    public fun segmentsOverlapping(range: FrameRange): List<PlannedSegment> = segments.filter { it.range.overlaps(range) }
+
     /** Shortest/longest segment frame counts, for balance diagnostics. */
     public fun frameCountSpread(): Long {
         if (segments.isEmpty()) return 0L
         return segments.maxOf { it.frameCount } - segments.minOf { it.frameCount }
     }
+
     /** True when every interior boundary sits on the GOP grid. */
     public fun isFullyGopAligned(): Boolean =
         segments.all { it.startsOnGopGrid(config.gopSize) } &&
@@ -176,18 +210,29 @@ public data class SegmentPlan(
 /** Pure GOP-aligned segment planner. */
 public object SegmentPlanner {
     /** Smallest GOP-grid frame >= [frame]. */
-    public fun alignUp(frame: Long, gopSize: Int): Long {
+    public fun alignUp(
+        frame: Long,
+        gopSize: Int,
+    ): Long {
         require(frame >= 0L && gopSize > 0) { "invalid alignUp input" }
         val remainder = frame % gopSize
         return if (remainder == 0L) frame else frame + (gopSize - remainder)
     }
+
     /** Largest GOP-grid frame <= [frame]. */
-    public fun alignDown(frame: Long, gopSize: Int): Long {
+    public fun alignDown(
+        frame: Long,
+        gopSize: Int,
+    ): Long {
         require(frame >= 0L && gopSize > 0) { "invalid alignDown input" }
         return frame - frame % gopSize
     }
+
     /** Nearest GOP-grid frame; ties round up so a cut never moves earlier into the previous scene. */
-    public fun alignNearest(frame: Long, gopSize: Int): Long {
+    public fun alignNearest(
+        frame: Long,
+        gopSize: Int,
+    ): Long {
         val down = alignDown(frame, gopSize)
         val up = alignUp(frame, gopSize)
         return if (frame - down < up - frame) down else up
@@ -248,7 +293,10 @@ public object SegmentPlanner {
         val kept = mutableListOf<Pair<Long, BoundaryReason>>()
         var lastKept = 0L
         for ((boundary, reason) in withMax) {
-            if (boundary == 0L) { kept.add(boundary to reason); continue }
+            if (boundary == 0L) {
+                kept.add(boundary to reason)
+                continue
+            }
             val tooShort = boundary - lastKept < config.minSegmentFrames
             val tailTooShort = totalFrames - boundary in 1 until config.minSegmentFrames && !config.allowShortTail
             if ((tooShort || tailTooShort) && reason != BoundaryReason.MANUAL_MARKER) continue
@@ -282,36 +330,49 @@ public object SegmentPlanner {
         val head = previous.segments.filter { it.range.endFrameExclusive <= alignedFrom }
         val headEnd = head.lastOrNull()?.range?.endFrameExclusive ?: 0L
         if (headEnd >= newTotalFrames) {
-            val trimmed = head.filter { it.range.startFrame < newTotalFrames }.mapIndexed { i, s ->
-                if (s.range.endFrameExclusive <= newTotalFrames) s.copy(index = i)
-                else s.copy(index = i, range = FrameRange(s.range.startFrame, newTotalFrames), endReason = BoundaryReason.TIMELINE_END)
-            }
+            val trimmed =
+                head.filter { it.range.startFrame < newTotalFrames }.mapIndexed { i, s ->
+                    if (s.range.endFrameExclusive <= newTotalFrames) {
+                        s.copy(index = i)
+                    } else {
+                        s.copy(index = i, range = FrameRange(s.range.startFrame, newTotalFrames), endReason = BoundaryReason.TIMELINE_END)
+                    }
+                }
             return SegmentPlan(newTotalFrames, previous.frameRate, previous.config, trimmed)
         }
-        val tailPlan = plan(
-            totalFrames = newTotalFrames - headEnd,
-            frameRate = previous.frameRate,
-            config = previous.config,
-            sceneCuts = sceneCuts.map { it - headEnd }.filter { it > 0L },
-        )
-        val tail = tailPlan.segments.map { segment ->
-            segment.copy(
-                index = head.size + segment.index,
-                range = segment.range.shifted(headEnd),
-                startReason = if (segment.index == 0 && head.isNotEmpty()) BoundaryReason.GOP_GRID else segment.startReason,
+        val tailPlan =
+            plan(
+                totalFrames = newTotalFrames - headEnd,
+                frameRate = previous.frameRate,
+                config = previous.config,
+                sceneCuts = sceneCuts.map { it - headEnd }.filter { it > 0L },
             )
-        }
+        val tail =
+            tailPlan.segments.map { segment ->
+                segment.copy(
+                    index = head.size + segment.index,
+                    range = segment.range.shifted(headEnd),
+                    startReason = if (segment.index == 0 && head.isNotEmpty()) BoundaryReason.GOP_GRID else segment.startReason,
+                )
+            }
         return SegmentPlan(newTotalFrames, previous.frameRate, previous.config, head + tail)
     }
 
     /** Splits one segment at the GOP boundary nearest [atFrame]; null when impossible. */
-    public fun splitSegment(plan: SegmentPlan, segmentIndex: Int, atFrame: Long): SegmentPlan? {
+    public fun splitSegment(
+        plan: SegmentPlan,
+        segmentIndex: Int,
+        atFrame: Long,
+    ): SegmentPlan? {
         val segment = plan.segments.getOrNull(segmentIndex) ?: return null
         val cut = alignNearest(atFrame, plan.config.gopSize)
         if (cut <= segment.range.startFrame || cut >= segment.range.endFrameExclusive) return null
         val rebuilt = mutableListOf<PlannedSegment>()
         for (s in plan.segments) {
-            if (s.index != segmentIndex) { rebuilt.add(s.copy(index = rebuilt.size)); continue }
+            if (s.index != segmentIndex) {
+                rebuilt.add(s.copy(index = rebuilt.size))
+                continue
+            }
             rebuilt.add(PlannedSegment(rebuilt.size, FrameRange(s.range.startFrame, cut), s.startReason, BoundaryReason.MANUAL_MARKER))
             rebuilt.add(PlannedSegment(rebuilt.size, FrameRange(cut, s.range.endFrameExclusive), BoundaryReason.MANUAL_MARKER, s.endReason))
         }
@@ -319,7 +380,11 @@ public object SegmentPlanner {
     }
 
     /** Merges [count] consecutive segments starting at [segmentIndex]. */
-    public fun mergeSegments(plan: SegmentPlan, segmentIndex: Int, count: Int): SegmentPlan {
+    public fun mergeSegments(
+        plan: SegmentPlan,
+        segmentIndex: Int,
+        count: Int,
+    ): SegmentPlan {
         require(count >= 2) { "merge needs at least two segments" }
         require(segmentIndex >= 0 && segmentIndex + count <= plan.segments.size) { "merge range out of bounds" }
         val group = plan.segments.subList(segmentIndex, segmentIndex + count)
@@ -328,10 +393,18 @@ public object SegmentPlanner {
         var i = 0
         while (i < plan.segments.size) {
             if (i == segmentIndex) {
-                rebuilt.add(PlannedSegment(rebuilt.size, FrameRange(group.first().range.startFrame, group.last().range.endFrameExclusive), group.first().startReason, group.last().endReason))
+                rebuilt.add(
+                    PlannedSegment(
+                        rebuilt.size,
+                        FrameRange(group.first().range.startFrame, group.last().range.endFrameExclusive),
+                        group.first().startReason,
+                        group.last().endReason,
+                    ),
+                )
                 i += count
             } else {
-                rebuilt.add(plan.segments[i].copy(index = rebuilt.size)); i++
+                rebuilt.add(plan.segments[i].copy(index = rebuilt.size))
+                i++
             }
         }
         return SegmentPlan(plan.totalFrames, plan.frameRate, plan.config, rebuilt)

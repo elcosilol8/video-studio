@@ -31,106 +31,140 @@ import kotlin.math.sqrt
 
 sealed interface JsValue {
     data object Undefined : JsValue
+
     data object Null : JsValue
-    data class Bool(val value: Boolean) : JsValue
-    data class Num(val value: Double) : JsValue
-    data class Str(val value: String) : JsValue
-    data class Arr(val items: List<JsValue>) : JsValue
-    data class Obj(val entries: Map<String, JsValue>) : JsValue
-    data class HostRef(val bindingName: String) : JsValue
+
+    data class Bool(
+        val value: Boolean,
+    ) : JsValue
+
+    data class Num(
+        val value: Double,
+    ) : JsValue
+
+    data class Str(
+        val value: String,
+    ) : JsValue
+
+    data class Arr(
+        val items: List<JsValue>,
+    ) : JsValue
+
+    data class Obj(
+        val entries: Map<String, JsValue>,
+    ) : JsValue
+
+    data class HostRef(
+        val bindingName: String,
+    ) : JsValue
 
     /** ECMAScript truthiness. */
     val truthy: Boolean
-        get() = when (this) {
-            Undefined, Null -> false
-            is Bool -> value
-            is Num -> value != 0.0 && !value.isNaN()
-            is Str -> value.isNotEmpty()
-            is Arr, is Obj, is HostRef -> true
-        }
+        get() =
+            when (this) {
+                Undefined, Null -> false
+                is Bool -> value
+                is Num -> value != 0.0 && !value.isNaN()
+                is Str -> value.isNotEmpty()
+                is Arr, is Obj, is HostRef -> true
+            }
 
     /** ECMAScript ToNumber for the types we marshal. */
-    fun toNumber(): Double = when (this) {
-        Undefined -> Double.NaN
-        Null -> 0.0
-        is Bool -> if (value) 1.0 else 0.0
-        is Num -> value
-        is Str -> value.trim().let { if (it.isEmpty()) 0.0 else it.toDoubleOrNull() ?: Double.NaN }
-        is Arr -> when (items.size) {
-            0 -> 0.0
-            1 -> items[0].toNumber()
-            else -> Double.NaN
+    fun toNumber(): Double =
+        when (this) {
+            Undefined -> Double.NaN
+            Null -> 0.0
+            is Bool -> if (value) 1.0 else 0.0
+            is Num -> value
+            is Str -> value.trim().let { if (it.isEmpty()) 0.0 else it.toDoubleOrNull() ?: Double.NaN }
+            is Arr ->
+                when (items.size) {
+                    0 -> 0.0
+                    1 -> items[0].toNumber()
+                    else -> Double.NaN
+                }
+            is Obj, is HostRef -> Double.NaN
         }
-        is Obj, is HostRef -> Double.NaN
-    }
 
     /** ECMAScript ToString for the types we marshal. */
-    fun toJsString(): String = when (this) {
-        Undefined -> "undefined"
-        Null -> "null"
-        is Bool -> value.toString()
-        is Num -> formatJsNumber(value)
-        is Str -> value
-        is Arr -> items.joinToString(",") { if (it is Null || it is Undefined) "" else it.toJsString() }
-        is Obj -> "[object Object]"
-        is HostRef -> "[host $bindingName]"
-    }
+    fun toJsString(): String =
+        when (this) {
+            Undefined -> "undefined"
+            Null -> "null"
+            is Bool -> value.toString()
+            is Num -> formatJsNumber(value)
+            is Str -> value
+            is Arr -> items.joinToString(",") { if (it is Null || it is Undefined) "" else it.toJsString() }
+            is Obj -> "[object Object]"
+            is HostRef -> "[host $bindingName]"
+        }
 
-    fun toJson(): JsonValue = when (this) {
-        Undefined, Null -> JsonValue.Null
-        is Bool -> JsonValue.Bool(value)
-        is Num -> if (value.isFinite()) JsonValue.Num.of(value) else JsonValue.Null
-        is Str -> JsonValue.Str(value)
-        is Arr -> JsonValue.Arr(items.map { it.toJson() })
-        is Obj -> JsonValue.Obj(entries.map { (k, v) -> k to v.toJson() })
-        is HostRef -> JsonValue.Str("[host $bindingName]")
-    }
+    fun toJson(): JsonValue =
+        when (this) {
+            Undefined, Null -> JsonValue.Null
+            is Bool -> JsonValue.Bool(value)
+            is Num -> if (value.isFinite()) JsonValue.Num.of(value) else JsonValue.Null
+            is Str -> JsonValue.Str(value)
+            is Arr -> JsonValue.Arr(items.map { it.toJson() })
+            is Obj -> JsonValue.Obj(entries.map { (k, v) -> k to v.toJson() })
+            is HostRef -> JsonValue.Str("[host $bindingName]")
+        }
 
     companion object {
-        fun fromJson(json: JsonValue): JsValue = when (json) {
-            JsonValue.Null -> Null
-            is JsonValue.Bool -> Bool(json.value)
-            is JsonValue.Num -> Num(json.double)
-            is JsonValue.Str -> Str(json.value)
-            is JsonValue.Arr -> Arr(json.items.map { fromJson(it) })
-            is JsonValue.Obj -> Obj(json.entries.associate { (k, v) -> k to fromJson(v) })
-        }
+        fun fromJson(json: JsonValue): JsValue =
+            when (json) {
+                JsonValue.Null -> Null
+                is JsonValue.Bool -> Bool(json.value)
+                is JsonValue.Num -> Num(json.double)
+                is JsonValue.Str -> Str(json.value)
+                is JsonValue.Arr -> Arr(json.items.map { fromJson(it) })
+                is JsonValue.Obj -> Obj(json.entries.associate { (k, v) -> k to fromJson(v) })
+            }
 
-        fun of(value: Any?): JsValue = when (value) {
-            null -> Null
-            is JsValue -> value
-            is Boolean -> Bool(value)
-            is Int -> Num(value.toDouble())
-            is Long -> Num(value.toDouble())
-            is Double -> Num(value)
-            is Float -> Num(value.toDouble())
-            is String -> Str(value)
-            is List<*> -> Arr(value.map { of(it) })
-            is Map<*, *> -> Obj(value.entries.associate { it.key.toString() to of(it.value) })
-            else -> Str(value.toString())
-        }
+        fun of(value: Any?): JsValue =
+            when (value) {
+                null -> Null
+                is JsValue -> value
+                is Boolean -> Bool(value)
+                is Int -> Num(value.toDouble())
+                is Long -> Num(value.toDouble())
+                is Double -> Num(value)
+                is Float -> Num(value.toDouble())
+                is String -> Str(value)
+                is List<*> -> Arr(value.map { of(it) })
+                is Map<*, *> -> Obj(value.entries.associate { it.key.toString() to of(it.value) })
+                else -> Str(value.toString())
+            }
 
-        fun formatJsNumber(value: Double): String = when {
-            value.isNaN() -> "NaN"
-            value == Double.POSITIVE_INFINITY -> "Infinity"
-            value == Double.NEGATIVE_INFINITY -> "-Infinity"
-            value == 0.0 -> "0"
-            value == floor(value) && abs(value) < 1e21 -> value.toLong().toString()
-            else -> value.toString()
-        }
+        fun formatJsNumber(value: Double): String =
+            when {
+                value.isNaN() -> "NaN"
+                value == Double.POSITIVE_INFINITY -> "Infinity"
+                value == Double.NEGATIVE_INFINITY -> "-Infinity"
+                value == 0.0 -> "0"
+                value == floor(value) && abs(value) < 1e21 -> value.toLong().toString()
+                else -> value.toString()
+            }
     }
 }
 
 /** Strict equality (===) and loose equality (==) for marshalled values. */
 object JsEquality {
-    fun strict(a: JsValue, b: JsValue): Boolean = when {
-        a is JsValue.Num && b is JsValue.Num ->
-            if (a.value.isNaN() || b.value.isNaN()) false else a.value == b.value
-        a::class != b::class -> false
-        else -> a == b
-    }
+    fun strict(
+        a: JsValue,
+        b: JsValue,
+    ): Boolean =
+        when {
+            a is JsValue.Num && b is JsValue.Num ->
+                if (a.value.isNaN() || b.value.isNaN()) false else a.value == b.value
+            a::class != b::class -> false
+            else -> a == b
+        }
 
-    fun loose(a: JsValue, b: JsValue): Boolean {
+    fun loose(
+        a: JsValue,
+        b: JsValue,
+    ): Boolean {
         if (strict(a, b)) return true
         val aNullish = a is JsValue.Null || a is JsValue.Undefined
         val bNullish = b is JsValue.Null || b is JsValue.Undefined
@@ -144,15 +178,16 @@ object JsEquality {
         return false
     }
 
-    fun typeOf(value: JsValue): String = when (value) {
-        JsValue.Undefined -> "undefined"
-        JsValue.Null -> "object"
-        is JsValue.Bool -> "boolean"
-        is JsValue.Num -> "number"
-        is JsValue.Str -> "string"
-        is JsValue.Arr, is JsValue.Obj -> "object"
-        is JsValue.HostRef -> "function"
-    }
+    fun typeOf(value: JsValue): String =
+        when (value) {
+            JsValue.Undefined -> "undefined"
+            JsValue.Null -> "object"
+            is JsValue.Bool -> "boolean"
+            is JsValue.Num -> "number"
+            is JsValue.Str -> "string"
+            is JsValue.Arr, is JsValue.Obj -> "object"
+            is JsValue.HostRef -> "function"
+        }
 }
 
 // ---------------------------------------------------------------------------
@@ -160,15 +195,31 @@ object JsEquality {
 // ---------------------------------------------------------------------------
 
 enum class JsCapability {
-    MATH, STRING, JSON, CONSOLE_LOG, HOST_BINDINGS, MODULES,
-    DATE_NOW, RANDOM, TIMERS, NETWORK, FILE_SYSTEM, EVAL, FUNCTION_CONSTRUCTOR,
+    MATH,
+    STRING,
+    JSON,
+    CONSOLE_LOG,
+    HOST_BINDINGS,
+    MODULES,
+    DATE_NOW,
+    RANDOM,
+    TIMERS,
+    NETWORK,
+    FILE_SYSTEM,
+    EVAL,
+    FUNCTION_CONSTRUCTOR,
 }
 
 data class JsSandboxPolicy(
-    val allowed: Set<JsCapability> = setOf(
-        JsCapability.MATH, JsCapability.STRING, JsCapability.JSON,
-        JsCapability.CONSOLE_LOG, JsCapability.HOST_BINDINGS, JsCapability.MODULES,
-    ),
+    val allowed: Set<JsCapability> =
+        setOf(
+            JsCapability.MATH,
+            JsCapability.STRING,
+            JsCapability.JSON,
+            JsCapability.CONSOLE_LOG,
+            JsCapability.HOST_BINDINGS,
+            JsCapability.MODULES,
+        ),
     val maxSourceBytes: Int = 1_048_576,
     val maxStringLength: Int = 1_048_576,
     val maxArrayLength: Int = 1_000_000,
@@ -187,13 +238,19 @@ data class JsSandboxPolicy(
 
     companion object {
         val PRESET_SCRIPT = JsSandboxPolicy()
-        val TRUSTED_PLUGIN = JsSandboxPolicy(
-            allowed = setOf(
-                JsCapability.MATH, JsCapability.STRING, JsCapability.JSON,
-                JsCapability.CONSOLE_LOG, JsCapability.HOST_BINDINGS, JsCapability.MODULES,
-            ),
-            maxSourceBytes = 4_194_304,
-        )
+        val TRUSTED_PLUGIN =
+            JsSandboxPolicy(
+                allowed =
+                    setOf(
+                        JsCapability.MATH,
+                        JsCapability.STRING,
+                        JsCapability.JSON,
+                        JsCapability.CONSOLE_LOG,
+                        JsCapability.HOST_BINDINGS,
+                        JsCapability.MODULES,
+                    ),
+                maxSourceBytes = 4_194_304,
+            )
     }
 }
 
@@ -241,17 +298,25 @@ data class JsBinding(
 
 class JsBindingRegistry {
     private val bindings = linkedMapOf<String, JsBinding>()
-    fun register(binding: JsBinding): JsBindingRegistry = apply {
-        require(binding.name !in bindings) { "duplicate binding ${binding.name}" }
-        bindings[binding.name] = binding
-    }
 
-    fun register(name: String, description: String = "", f: (List<JsValue>) -> JsValue): JsBindingRegistry =
-        register(JsBinding(name, JsHostFunction(f), description = description))
+    fun register(binding: JsBinding): JsBindingRegistry =
+        apply {
+            require(binding.name !in bindings) { "duplicate binding ${binding.name}" }
+            bindings[binding.name] = binding
+        }
+
+    fun register(
+        name: String,
+        description: String = "",
+        f: (List<JsValue>) -> JsValue,
+    ): JsBindingRegistry = register(JsBinding(name, JsHostFunction(f), description = description))
 
     fun get(name: String): JsBinding? = bindings[name]
+
     fun names(): List<String> = bindings.keys.toList()
+
     fun all(): List<JsBinding> = bindings.values.toList()
+
     val size: Int get() = bindings.size
 }
 
@@ -260,7 +325,11 @@ class JsBindingRegistry {
  * injected time, easing helpers. No Date, no Math.random.
  */
 object JsStandardBindings {
-    fun registry(seed: Long, timeSeconds: Double, frame: Long): JsBindingRegistry {
+    fun registry(
+        seed: Long,
+        timeSeconds: Double,
+        frame: Long,
+    ): JsBindingRegistry {
         val rng = Deterministic.Rng(seed)
         return JsBindingRegistry()
             .register("host.time", "injected timeline time in seconds") { JsValue.Num(timeSeconds) }
@@ -270,14 +339,12 @@ object JsStandardBindings {
                 val bound = args.firstOrNull()?.toNumber()?.toInt() ?: 0
                 if (bound <= 0) libFail(LibError.InvalidInput("randomInt bound must be positive"))
                 JsValue.Num(rng.nextInt(bound).toDouble())
-            }
-            .register("host.clamp", "clamp(value,min,max)") { args ->
+            }.register("host.clamp", "clamp(value,min,max)") { args ->
                 val v = args.getOrNull(0)?.toNumber() ?: 0.0
                 val lo = args.getOrNull(1)?.toNumber() ?: 0.0
                 val hi = args.getOrNull(2)?.toNumber() ?: 1.0
                 JsValue.Num(Numeric.clamp(v, lo, hi))
-            }
-            .register("host.lerp", "lerp(a,b,t)") { args ->
+            }.register("host.lerp", "lerp(a,b,t)") { args ->
                 JsValue.Num(
                     Numeric.lerp(
                         args.getOrNull(0)?.toNumber() ?: 0.0,
@@ -285,8 +352,7 @@ object JsStandardBindings {
                         args.getOrNull(2)?.toNumber() ?: 0.0,
                     ),
                 )
-            }
-            .register("host.easeInOut", "cubic ease-in-out of progress") { args ->
+            }.register("host.easeInOut", "cubic ease-in-out of progress") { args ->
                 val t = Numeric.clamp01(args.firstOrNull()?.toNumber() ?: 0.0)
                 JsValue.Num(if (t < 0.5) 4 * t * t * t else 1 - (-2 * t + 2).pow(3) / 2)
             }
@@ -307,15 +373,23 @@ data class JsModule(
 }
 
 object JsModuleGraph {
-    private val IMPORT_PATTERN = Regex(
-        """(?:import\s+(?:[^'"]+\s+from\s+)?|export\s+[^'"]+\s+from\s+|require\s*\(\s*)['"]([^'"]+)['"]""",
-    )
+    private val IMPORT_PATTERN =
+        Regex(
+            """(?:import\s+(?:[^'"]+\s+from\s+)?|export\s+[^'"]+\s+from\s+|require\s*\(\s*)['"]([^'"]+)['"]""",
+        )
 
     fun parseImports(source: String): List<String> =
-        IMPORT_PATTERN.findAll(source).map { it.groupValues[1] }.distinct().toList()
+        IMPORT_PATTERN
+            .findAll(source)
+            .map { it.groupValues[1] }
+            .distinct()
+            .toList()
 
     /** Normalizes `./a/../b.js`, `b`, `/b.js` to a registry key. */
-    fun normalize(specifier: String, fromModule: String? = null): String {
+    fun normalize(
+        specifier: String,
+        fromModule: String? = null,
+    ): String {
         var path = specifier.trim()
         if (path.startsWith("./") || path.startsWith("../")) {
             val base = fromModule?.substringBeforeLast('/', "") ?: ""
@@ -344,7 +418,10 @@ object JsModuleGraph {
     }
 
     /** Topological order (dependencies first); cycles and missing modules reported, not thrown. */
-    fun resolve(entry: String, modules: Map<String, JsModule>): Resolution {
+    fun resolve(
+        entry: String,
+        modules: Map<String, JsModule>,
+    ): Resolution {
         val order = mutableListOf<JsModule>()
         val missing = mutableListOf<String>()
         val cycles = mutableListOf<List<String>>()
@@ -379,7 +456,11 @@ object JsModuleGraph {
     }
 
     /** Bytecode cache key: source + engine version + policy-relevant flags. */
-    fun bytecodeCacheKey(module: JsModule, engineVersion: String, asModule: Boolean): String =
+    fun bytecodeCacheKey(
+        module: JsModule,
+        engineVersion: String,
+        asModule: Boolean,
+    ): String =
         Deterministic.sha256Hex(
             "quickjs|$engineVersion|${if (asModule) "module" else "script"}|${module.name}|${module.sourceHash}",
         )
@@ -399,26 +480,30 @@ data class JsSourceAudit(
 }
 
 object JsSourceAuditor {
-    private val FORBIDDEN = listOf(
-        Regex("""\bDate\s*\.\s*now\s*\(""") to JsCapability.DATE_NOW,
-        Regex("""\bnew\s+Date\s*\(""") to JsCapability.DATE_NOW,
-        Regex("""\bMath\s*\.\s*random\s*\(""") to JsCapability.RANDOM,
-        Regex("""\bsetTimeout\s*\(""") to JsCapability.TIMERS,
-        Regex("""\bsetInterval\s*\(""") to JsCapability.TIMERS,
-        Regex("""\bfetch\s*\(""") to JsCapability.NETWORK,
-        Regex("""\bXMLHttpRequest\b""") to JsCapability.NETWORK,
-        Regex("""\beval\s*\(""") to JsCapability.EVAL,
-        Regex("""\bFunction\s*\(""") to JsCapability.FUNCTION_CONSTRUCTOR,
-        Regex("""\bprocess\s*\.""") to JsCapability.FILE_SYSTEM,
-        Regex("""\brequire\s*\(\s*['"](?:fs|node:fs|child_process|net|http)['"]""") to JsCapability.FILE_SYSTEM,
-    )
+    private val FORBIDDEN =
+        listOf(
+            Regex("""\bDate\s*\.\s*now\s*\(""") to JsCapability.DATE_NOW,
+            Regex("""\bnew\s+Date\s*\(""") to JsCapability.DATE_NOW,
+            Regex("""\bMath\s*\.\s*random\s*\(""") to JsCapability.RANDOM,
+            Regex("""\bsetTimeout\s*\(""") to JsCapability.TIMERS,
+            Regex("""\bsetInterval\s*\(""") to JsCapability.TIMERS,
+            Regex("""\bfetch\s*\(""") to JsCapability.NETWORK,
+            Regex("""\bXMLHttpRequest\b""") to JsCapability.NETWORK,
+            Regex("""\beval\s*\(""") to JsCapability.EVAL,
+            Regex("""\bFunction\s*\(""") to JsCapability.FUNCTION_CONSTRUCTOR,
+            Regex("""\bprocess\s*\.""") to JsCapability.FILE_SYSTEM,
+            Regex("""\brequire\s*\(\s*['"](?:fs|node:fs|child_process|net|http)['"]""") to JsCapability.FILE_SYSTEM,
+        )
 
     /**
      * Lexical audit with strings/comments blanked first, so
      * `"Date.now()"` in a string is not a violation. This is a policy
      * gate, not a security boundary; the engine sandbox is.
      */
-    fun audit(source: String, policy: JsSandboxPolicy = JsSandboxPolicy.PRESET_SCRIPT): JsSourceAudit {
+    fun audit(
+        source: String,
+        policy: JsSandboxPolicy = JsSandboxPolicy.PRESET_SCRIPT,
+    ): JsSourceAudit {
         val violations = mutableListOf<String>()
         val warnings = mutableListOf<String>()
         val size = source.encodeToByteArray().size
@@ -441,7 +526,11 @@ object JsSourceAuditor {
     fun blankStringsAndComments(source: String): String {
         val chars = source.toCharArray()
         var i = 0
-        fun blank(from: Int, to: Int) {
+
+        fun blank(
+            from: Int,
+            to: Int,
+        ) {
             for (k in from until minOf(to, chars.size)) if (chars[k] != '\n') chars[k] = ' '
         }
         while (i < source.length) {
@@ -449,23 +538,32 @@ object JsSourceAuditor {
                 source.startsWith("//", i) -> {
                     var j = i
                     while (j < source.length && source[j] != '\n') j++
-                    blank(i, j); i = j
+                    blank(i, j)
+                    i = j
                 }
                 source.startsWith("/*", i) -> {
                     val end = source.indexOf("*/", i + 2)
                     val j = if (end < 0) source.length else end + 2
-                    blank(i, j); i = j
+                    blank(i, j)
+                    i = j
                 }
                 source[i] == '"' || source[i] == '\'' || source[i] == '`' -> {
                     val quote = source[i]
                     var j = i + 1
                     while (j < source.length) {
-                        if (source[j] == '\\') { j += 2; continue }
-                        if (source[j] == quote) { j++; break }
+                        if (source[j] == '\\') {
+                            j += 2
+                            continue
+                        }
+                        if (source[j] == quote) {
+                            j++
+                            break
+                        }
                         if (quote != '`' && source[j] == '\n') break
                         j++
                     }
-                    blank(i, j); i = j
+                    blank(i, j)
+                    i = j
                 }
                 else -> i++
             }
@@ -495,8 +593,13 @@ data class JsEvalResult(
 
 interface JsEngine : LibraryAdapter {
     fun evaluate(request: JsEvalRequest): LibResult<JsEvalResult>
+
     fun compile(module: JsModule): LibResult<ByteArray>
-    fun evaluateBytecode(bytecode: ByteArray, budget: JsBudget = JsBudget.PER_FRAME): LibResult<JsEvalResult>
+
+    fun evaluateBytecode(
+        bytecode: ByteArray,
+        budget: JsBudget = JsBudget.PER_FRAME,
+    ): LibResult<JsEvalResult>
 }
 
 // ---------------------------------------------------------------------------
@@ -521,15 +624,18 @@ class FakeJsEngine(
     var evaluationCount: Int = 0
         private set
 
-    override fun health(): AdapterHealth = AdapterHealth(
-        adapterId,
-        if (closed) AdapterState.CLOSED else AdapterState.DEGRADED,
-        libraryCoordinate = null,
-        detail = "deterministic fake interpreter (preset subset); real adapter is quickjs-kt",
-        capabilities = setOf("evaluate", "host-bindings", "fuel-budget"),
-    )
+    override fun health(): AdapterHealth =
+        AdapterHealth(
+            adapterId,
+            if (closed) AdapterState.CLOSED else AdapterState.DEGRADED,
+            libraryCoordinate = null,
+            detail = "deterministic fake interpreter (preset subset); real adapter is quickjs-kt",
+            capabilities = setOf("evaluate", "host-bindings", "fuel-budget"),
+        )
 
-    override fun close() { closed = true }
+    override fun close() {
+        closed = true
+    }
 
     override fun evaluate(request: JsEvalRequest): LibResult<JsEvalResult> {
         if (closed) return LibResult.Err(LibError.NotAvailable("engine closed"))
@@ -551,12 +657,20 @@ class FakeJsEngine(
         val writer = ByteWriter()
         writer.ascii("VSQJS1")
         writer.bytes(Deterministic.sha256(module.source.encodeToByteArray()))
-        writer.u32le(module.source.encodeToByteArray().size.toLong())
+        writer.u32le(
+            module.source
+                .encodeToByteArray()
+                .size
+                .toLong(),
+        )
         writer.bytes(module.source.encodeToByteArray())
         return LibResult.Ok(writer.toByteArray())
     }
 
-    override fun evaluateBytecode(bytecode: ByteArray, budget: JsBudget): LibResult<JsEvalResult> {
+    override fun evaluateBytecode(
+        bytecode: ByteArray,
+        budget: JsBudget,
+    ): LibResult<JsEvalResult> {
         if (closed) return LibResult.Err(LibError.NotAvailable("engine closed"))
         return LibResult.catching {
             val reader = ByteReader(bytecode)
@@ -577,9 +691,16 @@ class FakeJsEngine(
 // --- Lexer -----------------------------------------------------------------
 
 internal enum class JsTokenKind { NUMBER, STRING, IDENT, PUNCT, EOF }
-internal data class JsToken(val kind: JsTokenKind, val text: String, val position: Int)
 
-internal class JsLexer(private val source: String) {
+internal data class JsToken(
+    val kind: JsTokenKind,
+    val text: String,
+    val position: Int,
+)
+
+internal class JsLexer(
+    private val source: String,
+) {
     private var pos = 0
     private val tokens = mutableListOf<JsToken>()
 
@@ -661,8 +782,15 @@ internal class JsLexer(private val source: String) {
                             if (pos + 4 <= source.length) {
                                 val hex = source.substring(pos, pos + 4)
                                 val code = hex.toIntOrNull(16)
-                                if (code != null) { sb.append(code.toChar()); pos += 4 } else sb.append('u')
-                            } else sb.append('u')
+                                if (code != null) {
+                                    sb.append(code.toChar())
+                                    pos += 4
+                                } else {
+                                    sb.append('u')
+                                }
+                            } else {
+                                sb.append('u')
+                            }
                         }
                         else -> sb.append(e)
                     }
@@ -695,10 +823,36 @@ internal class JsLexer(private val source: String) {
         val three = source.substring(pos, minOf(pos + 3, source.length))
         val two = source.substring(pos, minOf(pos + 2, source.length))
         for (candidate in listOf("===", "!==", "**=", "...", ">>>", "<<=", ">>=")) {
-            if (three == candidate) { pos += 3; return candidate }
+            if (three == candidate) {
+                pos += 3
+                return candidate
+            }
         }
-        for (candidate in listOf("==", "!=", "<=", ">=", "&&", "||", "++", "--", "+=", "-=", "*=", "/=", "%=", "=>", "**", "<<", ">>", "??", "?.")) {
-            if (two == candidate) { pos += 2; return candidate }
+        for (candidate in listOf(
+            "==",
+            "!=",
+            "<=",
+            ">=",
+            "&&",
+            "||",
+            "++",
+            "--",
+            "+=",
+            "-=",
+            "*=",
+            "/=",
+            "%=",
+            "=>",
+            "**",
+            "<<",
+            ">>",
+            "??",
+            "?.",
+        )) {
+            if (two == candidate) {
+                pos += 2
+                return candidate
+            }
         }
         val c = source[pos++]
         if (c !in "(){}[];,.:?+-*/%<>=!&|^~") {
@@ -711,50 +865,152 @@ internal class JsLexer(private val source: String) {
 // --- AST + parser ------------------------------------------------------------
 
 internal sealed interface JsExpr {
-    data class Literal(val value: JsValue) : JsExpr
-    data class Template(val raw: String) : JsExpr
-    data class Ident(val name: String) : JsExpr
-    data class ArrayLit(val items: List<JsExpr>) : JsExpr
-    data class ObjectLit(val entries: List<Pair<String, JsExpr>>) : JsExpr
-    data class Unary(val op: String, val expr: JsExpr) : JsExpr
-    data class Binary(val op: String, val left: JsExpr, val right: JsExpr) : JsExpr
-    data class Ternary(val cond: JsExpr, val then: JsExpr, val otherwise: JsExpr) : JsExpr
-    data class Assign(val target: JsExpr, val op: String, val value: JsExpr) : JsExpr
-    data class Call(val callee: JsExpr, val args: List<JsExpr>) : JsExpr
-    data class Member(val obj: JsExpr, val name: String) : JsExpr
-    data class Index(val obj: JsExpr, val index: JsExpr) : JsExpr
-    data class FunctionLit(val name: String?, val params: List<String>, val body: List<JsStmt>) : JsExpr
-    data class Postfix(val op: String, val expr: JsExpr) : JsExpr
+    data class Literal(
+        val value: JsValue,
+    ) : JsExpr
+
+    data class Template(
+        val raw: String,
+    ) : JsExpr
+
+    data class Ident(
+        val name: String,
+    ) : JsExpr
+
+    data class ArrayLit(
+        val items: List<JsExpr>,
+    ) : JsExpr
+
+    data class ObjectLit(
+        val entries: List<Pair<String, JsExpr>>,
+    ) : JsExpr
+
+    data class Unary(
+        val op: String,
+        val expr: JsExpr,
+    ) : JsExpr
+
+    data class Binary(
+        val op: String,
+        val left: JsExpr,
+        val right: JsExpr,
+    ) : JsExpr
+
+    data class Ternary(
+        val cond: JsExpr,
+        val then: JsExpr,
+        val otherwise: JsExpr,
+    ) : JsExpr
+
+    data class Assign(
+        val target: JsExpr,
+        val op: String,
+        val value: JsExpr,
+    ) : JsExpr
+
+    data class Call(
+        val callee: JsExpr,
+        val args: List<JsExpr>,
+    ) : JsExpr
+
+    data class Member(
+        val obj: JsExpr,
+        val name: String,
+    ) : JsExpr
+
+    data class Index(
+        val obj: JsExpr,
+        val index: JsExpr,
+    ) : JsExpr
+
+    data class FunctionLit(
+        val name: String?,
+        val params: List<String>,
+        val body: List<JsStmt>,
+    ) : JsExpr
+
+    data class Postfix(
+        val op: String,
+        val expr: JsExpr,
+    ) : JsExpr
 }
 
 internal sealed interface JsStmt {
-    data class ExprStmt(val expr: JsExpr) : JsStmt
-    data class Decl(val kind: String, val declarations: List<Pair<String, JsExpr?>>) : JsStmt
-    data class If(val cond: JsExpr, val then: List<JsStmt>, val otherwise: List<JsStmt>) : JsStmt
-    data class While(val cond: JsExpr, val body: List<JsStmt>) : JsStmt
-    data class For(val init: JsStmt?, val cond: JsExpr?, val update: JsExpr?, val body: List<JsStmt>) : JsStmt
-    data class ForOf(val name: String, val iterable: JsExpr, val body: List<JsStmt>) : JsStmt
-    data class Return(val expr: JsExpr?) : JsStmt
+    data class ExprStmt(
+        val expr: JsExpr,
+    ) : JsStmt
+
+    data class Decl(
+        val kind: String,
+        val declarations: List<Pair<String, JsExpr?>>,
+    ) : JsStmt
+
+    data class If(
+        val cond: JsExpr,
+        val then: List<JsStmt>,
+        val otherwise: List<JsStmt>,
+    ) : JsStmt
+
+    data class While(
+        val cond: JsExpr,
+        val body: List<JsStmt>,
+    ) : JsStmt
+
+    data class For(
+        val init: JsStmt?,
+        val cond: JsExpr?,
+        val update: JsExpr?,
+        val body: List<JsStmt>,
+    ) : JsStmt
+
+    data class ForOf(
+        val name: String,
+        val iterable: JsExpr,
+        val body: List<JsStmt>,
+    ) : JsStmt
+
+    data class Return(
+        val expr: JsExpr?,
+    ) : JsStmt
+
     class Break : JsStmt
+
     class Continue : JsStmt
-    data class FunctionDecl(val name: String, val params: List<String>, val body: List<JsStmt>) : JsStmt
-    data class Block(val statements: List<JsStmt>) : JsStmt
+
+    data class FunctionDecl(
+        val name: String,
+        val params: List<String>,
+        val body: List<JsStmt>,
+    ) : JsStmt
+
+    data class Block(
+        val statements: List<JsStmt>,
+    ) : JsStmt
 }
 
-internal class JsParser(private val tokens: List<JsToken>) {
+internal class JsParser(
+    private val tokens: List<JsToken>,
+) {
     private var pos = 0
 
     private fun peek(): JsToken = tokens[pos]
+
     private fun next(): JsToken = tokens[pos++]
+
     private fun atPunct(p: String): Boolean = peek().kind == JsTokenKind.PUNCT && peek().text == p
+
     private fun atIdent(name: String): Boolean = peek().kind == JsTokenKind.IDENT && peek().text == name
+
     private fun expectPunct(p: String) {
         if (!atPunct(p)) fail("expected '$p', got '${peek().text}'")
         pos++
     }
-    private fun fail(message: String): Nothing =
-        libFail(LibError.ParseFailure("$message at ${peek().position}", peek().position))
-    private fun consumeSemicolon() { if (atPunct(";")) pos++ }
+
+    private fun fail(message: String): Nothing = libFail(LibError.ParseFailure("$message at ${peek().position}", peek().position))
+
+    private fun consumeSemicolon() {
+        if (atPunct(";")) pos++
+    }
 
     fun parseProgram(): List<JsStmt> {
         val statements = mutableListOf<JsStmt>()
@@ -773,12 +1029,14 @@ internal class JsParser(private val tokens: List<JsToken>) {
         return statements
     }
 
-    private fun parseStatementOrBlock(): List<JsStmt> =
-        if (atPunct("{")) parseBlock() else listOf(parseStatement())
+    private fun parseStatementOrBlock(): List<JsStmt> = if (atPunct("{")) parseBlock() else listOf(parseStatement())
 
     private fun parseStatement(): JsStmt {
         when {
-            atPunct(";") -> { pos++; return JsStmt.Block(emptyList()) }
+            atPunct(";") -> {
+                pos++
+                return JsStmt.Block(emptyList())
+            }
             atPunct("{") -> return JsStmt.Block(parseBlock())
             atIdent("let") || atIdent("const") || atIdent("var") -> {
                 val kind = next().text
@@ -787,15 +1045,23 @@ internal class JsParser(private val tokens: List<JsToken>) {
                 return JsStmt.Decl(kind, declarations)
             }
             atIdent("if") -> {
-                next(); expectPunct("(")
+                next()
+                expectPunct("(")
                 val cond = parseExpression()
                 expectPunct(")")
                 val then = parseStatementOrBlock()
-                val otherwise = if (atIdent("else")) { next(); parseStatementOrBlock() } else emptyList()
+                val otherwise =
+                    if (atIdent("else")) {
+                        next()
+                        parseStatementOrBlock()
+                    } else {
+                        emptyList()
+                    }
                 return JsStmt.If(cond, then, otherwise)
             }
             atIdent("while") -> {
-                next(); expectPunct("(")
+                next()
+                expectPunct("(")
                 val cond = parseExpression()
                 expectPunct(")")
                 return JsStmt.While(cond, parseStatementOrBlock())
@@ -807,8 +1073,16 @@ internal class JsParser(private val tokens: List<JsToken>) {
                 consumeSemicolon()
                 return JsStmt.Return(expr)
             }
-            atIdent("break") -> { next(); consumeSemicolon(); return JsStmt.Break() }
-            atIdent("continue") -> { next(); consumeSemicolon(); return JsStmt.Continue() }
+            atIdent("break") -> {
+                next()
+                consumeSemicolon()
+                return JsStmt.Break()
+            }
+            atIdent("continue") -> {
+                next()
+                consumeSemicolon()
+                return JsStmt.Continue()
+            }
             atIdent("function") -> {
                 next()
                 val name = if (peek().kind == JsTokenKind.IDENT) next().text else fail("function name required")
@@ -842,9 +1116,18 @@ internal class JsParser(private val tokens: List<JsToken>) {
         while (true) {
             if (peek().kind != JsTokenKind.IDENT) fail("expected identifier in declaration")
             val name = next().text
-            val init = if (atPunct("=")) { next(); parseAssignment() } else null
+            val init =
+                if (atPunct("=")) {
+                    next()
+                    parseAssignment()
+                } else {
+                    null
+                }
             declarations += name to init
-            if (atPunct(",")) { next(); continue }
+            if (atPunct(",")) {
+                next()
+                continue
+            }
             return declarations
         }
     }
@@ -865,13 +1148,25 @@ internal class JsParser(private val tokens: List<JsToken>) {
                     expectPunct(")")
                     return JsStmt.ForOf(name, iterable, parseStatementOrBlock())
                 }
-                val firstInit = if (atPunct("=")) { next(); parseAssignment() } else null
+                val firstInit =
+                    if (atPunct("=")) {
+                        next()
+                        parseAssignment()
+                    } else {
+                        null
+                    }
                 val declarations = mutableListOf(name to firstInit)
                 while (atPunct(",")) {
                     next()
                     if (peek().kind != JsTokenKind.IDENT) fail("expected identifier")
                     val n = next().text
-                    val v = if (atPunct("=")) { next(); parseAssignment() } else null
+                    val v =
+                        if (atPunct("=")) {
+                            next()
+                            parseAssignment()
+                        } else {
+                            null
+                        }
                     declarations += n to v
                 }
                 init = JsStmt.Decl(kind, declarations)
@@ -902,8 +1197,14 @@ internal class JsParser(private val tokens: List<JsToken>) {
             while (true) {
                 if (peek().kind != JsTokenKind.IDENT) fail("expected parameter name")
                 params += next().text
-                if (atPunct("=")) { next(); parseAssignment() } // default values parsed, not applied
-                if (atPunct(",")) { next(); continue }
+                if (atPunct("=")) {
+                    next()
+                    parseAssignment()
+                } // default values parsed, not applied
+                if (atPunct(",")) {
+                    next()
+                    continue
+                }
                 break
             }
         }
@@ -948,7 +1249,10 @@ internal class JsParser(private val tokens: List<JsToken>) {
                 look++
                 when (tokens.getOrNull(look)?.text) {
                     "," -> look++
-                    ")" -> { look++; break }
+                    ")" -> {
+                        look++
+                        break
+                    }
                     else -> return null
                 }
             }
@@ -958,8 +1262,7 @@ internal class JsParser(private val tokens: List<JsToken>) {
         return params
     }
 
-    private fun parseArrowBody(): List<JsStmt> =
-        if (atPunct("{")) parseBlock() else listOf(JsStmt.Return(parseAssignment()))
+    private fun parseArrowBody(): List<JsStmt> = if (atPunct("{")) parseBlock() else listOf(JsStmt.Return(parseAssignment()))
 
     private fun parseTernary(): JsExpr {
         val cond = parseBinary(0)
@@ -973,20 +1276,21 @@ internal class JsParser(private val tokens: List<JsToken>) {
         return cond
     }
 
-    private val precedence = listOf(
-        setOf("??"),
-        setOf("||"),
-        setOf("&&"),
-        setOf("|"),
-        setOf("^"),
-        setOf("&"),
-        setOf("==", "!=", "===", "!=="),
-        setOf("<", "<=", ">", ">="),
-        setOf("<<", ">>", ">>>"),
-        setOf("+", "-"),
-        setOf("*", "/", "%"),
-        setOf("**"),
-    )
+    private val precedence =
+        listOf(
+            setOf("??"),
+            setOf("||"),
+            setOf("&&"),
+            setOf("|"),
+            setOf("^"),
+            setOf("&"),
+            setOf("==", "!=", "===", "!=="),
+            setOf("<", "<=", ">", ">="),
+            setOf("<<", ">>", ">>>"),
+            setOf("+", "-"),
+            setOf("*", "/", "%"),
+            setOf("**"),
+        )
 
     private fun parseBinary(level: Int): JsExpr {
         if (level >= precedence.size) return parseUnary()
@@ -1013,8 +1317,14 @@ internal class JsParser(private val tokens: List<JsToken>) {
                 val op = next().text
                 return JsExpr.Unary("pre$op", parseUnary())
             }
-            atIdent("typeof") -> { next(); return JsExpr.Unary("typeof", parseUnary()) }
-            atIdent("void") -> { next(); return JsExpr.Unary("void", parseUnary()) }
+            atIdent("typeof") -> {
+                next()
+                return JsExpr.Unary("typeof", parseUnary())
+            }
+            atIdent("void") -> {
+                next()
+                return JsExpr.Unary("void", parseUnary())
+            }
             atIdent("delete") -> libFail(LibError.Unsupported("fake interpreter does not support delete", "delete"))
             else -> return parsePostfix()
         }
@@ -1023,39 +1333,43 @@ internal class JsParser(private val tokens: List<JsToken>) {
     private fun parsePostfix(): JsExpr {
         var expr = parsePrimary()
         while (true) {
-            expr = when {
-                atPunct(".") -> {
-                    next()
-                    if (peek().kind != JsTokenKind.IDENT) fail("expected property name after '.'")
-                    JsExpr.Member(expr, next().text)
-                }
-                atPunct("?.") -> {
-                    next()
-                    if (peek().kind != JsTokenKind.IDENT) fail("expected property name after '?.'")
-                    JsExpr.Member(expr, next().text)
-                }
-                atPunct("[") -> {
-                    next()
-                    val index = parseExpression()
-                    expectPunct("]")
-                    JsExpr.Index(expr, index)
-                }
-                atPunct("(") -> {
-                    next()
-                    val args = mutableListOf<JsExpr>()
-                    if (!atPunct(")")) {
-                        while (true) {
-                            args += parseAssignment()
-                            if (atPunct(",")) { next(); continue }
-                            break
-                        }
+            expr =
+                when {
+                    atPunct(".") -> {
+                        next()
+                        if (peek().kind != JsTokenKind.IDENT) fail("expected property name after '.'")
+                        JsExpr.Member(expr, next().text)
                     }
-                    expectPunct(")")
-                    JsExpr.Call(expr, args)
+                    atPunct("?.") -> {
+                        next()
+                        if (peek().kind != JsTokenKind.IDENT) fail("expected property name after '?.'")
+                        JsExpr.Member(expr, next().text)
+                    }
+                    atPunct("[") -> {
+                        next()
+                        val index = parseExpression()
+                        expectPunct("]")
+                        JsExpr.Index(expr, index)
+                    }
+                    atPunct("(") -> {
+                        next()
+                        val args = mutableListOf<JsExpr>()
+                        if (!atPunct(")")) {
+                            while (true) {
+                                args += parseAssignment()
+                                if (atPunct(",")) {
+                                    next()
+                                    continue
+                                }
+                                break
+                            }
+                        }
+                        expectPunct(")")
+                        JsExpr.Call(expr, args)
+                    }
+                    atPunct("++") || atPunct("--") -> JsExpr.Postfix(next().text, expr)
+                    else -> return expr
                 }
-                atPunct("++") || atPunct("--") -> JsExpr.Postfix(next().text, expr)
-                else -> return expr
-            }
         }
     }
 
@@ -1064,87 +1378,120 @@ internal class JsParser(private val tokens: List<JsToken>) {
         return when (token.kind) {
             JsTokenKind.NUMBER -> {
                 next()
-                val value = if (token.text.startsWith("0x") || token.text.startsWith("0X")) {
-                    token.text.drop(2).toLongOrNull(16)?.toDouble() ?: fail("bad hex literal")
-                } else {
-                    token.text.toDoubleOrNull() ?: fail("bad number literal")
-                }
+                val value =
+                    if (token.text.startsWith("0x") || token.text.startsWith("0X")) {
+                        token.text
+                            .drop(2)
+                            .toLongOrNull(16)
+                            ?.toDouble() ?: fail("bad hex literal")
+                    } else {
+                        token.text.toDoubleOrNull() ?: fail("bad number literal")
+                    }
                 JsExpr.Literal(JsValue.Num(value))
             }
             JsTokenKind.STRING -> {
                 next()
-                if (token.text.contains("\${")) JsExpr.Template(token.text)
-                else JsExpr.Literal(JsValue.Str(token.text))
-            }
-            JsTokenKind.IDENT -> when (token.text) {
-                "true" -> { next(); JsExpr.Literal(JsValue.Bool(true)) }
-                "false" -> { next(); JsExpr.Literal(JsValue.Bool(false)) }
-                "null" -> { next(); JsExpr.Literal(JsValue.Null) }
-                "undefined" -> { next(); JsExpr.Literal(JsValue.Undefined) }
-                "NaN" -> { next(); JsExpr.Literal(JsValue.Num(Double.NaN)) }
-                "Infinity" -> { next(); JsExpr.Literal(JsValue.Num(Double.POSITIVE_INFINITY)) }
-                "function" -> {
-                    next()
-                    val name = if (peek().kind == JsTokenKind.IDENT) next().text else null
-                    val (params, body) = parseFunctionTail()
-                    JsExpr.FunctionLit(name, params, body)
+                if (token.text.contains("\${")) {
+                    JsExpr.Template(token.text)
+                } else {
+                    JsExpr.Literal(JsValue.Str(token.text))
                 }
-                "new" -> libFail(LibError.Unsupported("fake interpreter does not support new", "new"))
-                else -> { next(); JsExpr.Ident(token.text) }
             }
-            JsTokenKind.PUNCT -> when (token.text) {
-                "(" -> {
-                    next()
-                    val inner = parseExpression()
-                    expectPunct(")")
-                    inner
-                }
-                "[" -> {
-                    next()
-                    val items = mutableListOf<JsExpr>()
-                    if (!atPunct("]")) {
-                        while (true) {
-                            items += parseAssignment()
-                            if (atPunct(",")) {
-                                next()
-                                if (atPunct("]")) break
-                                continue
-                            }
-                            break
-                        }
+            JsTokenKind.IDENT ->
+                when (token.text) {
+                    "true" -> {
+                        next()
+                        JsExpr.Literal(JsValue.Bool(true))
                     }
-                    expectPunct("]")
-                    JsExpr.ArrayLit(items)
-                }
-                "{" -> {
-                    next()
-                    val entries = mutableListOf<Pair<String, JsExpr>>()
-                    if (!atPunct("}")) {
-                        while (true) {
-                            val key = when (peek().kind) {
-                                JsTokenKind.IDENT, JsTokenKind.STRING -> next().text
-                                JsTokenKind.NUMBER -> next().text
-                                else -> fail("expected object key")
-                            }
-                            val value = if (atPunct(":")) {
-                                next(); parseAssignment()
-                            } else {
-                                JsExpr.Ident(key)
-                            }
-                            entries += key to value
-                            if (atPunct(",")) {
-                                next()
-                                if (atPunct("}")) break
-                                continue
-                            }
-                            break
-                        }
+                    "false" -> {
+                        next()
+                        JsExpr.Literal(JsValue.Bool(false))
                     }
-                    expectPunct("}")
-                    JsExpr.ObjectLit(entries)
+                    "null" -> {
+                        next()
+                        JsExpr.Literal(JsValue.Null)
+                    }
+                    "undefined" -> {
+                        next()
+                        JsExpr.Literal(JsValue.Undefined)
+                    }
+                    "NaN" -> {
+                        next()
+                        JsExpr.Literal(JsValue.Num(Double.NaN))
+                    }
+                    "Infinity" -> {
+                        next()
+                        JsExpr.Literal(JsValue.Num(Double.POSITIVE_INFINITY))
+                    }
+                    "function" -> {
+                        next()
+                        val name = if (peek().kind == JsTokenKind.IDENT) next().text else null
+                        val (params, body) = parseFunctionTail()
+                        JsExpr.FunctionLit(name, params, body)
+                    }
+                    "new" -> libFail(LibError.Unsupported("fake interpreter does not support new", "new"))
+                    else -> {
+                        next()
+                        JsExpr.Ident(token.text)
+                    }
                 }
-                else -> fail("unexpected '${token.text}'")
-            }
+            JsTokenKind.PUNCT ->
+                when (token.text) {
+                    "(" -> {
+                        next()
+                        val inner = parseExpression()
+                        expectPunct(")")
+                        inner
+                    }
+                    "[" -> {
+                        next()
+                        val items = mutableListOf<JsExpr>()
+                        if (!atPunct("]")) {
+                            while (true) {
+                                items += parseAssignment()
+                                if (atPunct(",")) {
+                                    next()
+                                    if (atPunct("]")) break
+                                    continue
+                                }
+                                break
+                            }
+                        }
+                        expectPunct("]")
+                        JsExpr.ArrayLit(items)
+                    }
+                    "{" -> {
+                        next()
+                        val entries = mutableListOf<Pair<String, JsExpr>>()
+                        if (!atPunct("}")) {
+                            while (true) {
+                                val key =
+                                    when (peek().kind) {
+                                        JsTokenKind.IDENT, JsTokenKind.STRING -> next().text
+                                        JsTokenKind.NUMBER -> next().text
+                                        else -> fail("expected object key")
+                                    }
+                                val value =
+                                    if (atPunct(":")) {
+                                        next()
+                                        parseAssignment()
+                                    } else {
+                                        JsExpr.Ident(key)
+                                    }
+                                entries += key to value
+                                if (atPunct(",")) {
+                                    next()
+                                    if (atPunct("}")) break
+                                    continue
+                                }
+                                break
+                            }
+                        }
+                        expectPunct("}")
+                        JsExpr.ObjectLit(entries)
+                    }
+                    else -> fail("unexpected '${token.text}'")
+                }
             JsTokenKind.EOF -> fail("unexpected end of input")
         }
     }
@@ -1153,30 +1500,55 @@ internal class JsParser(private val tokens: List<JsToken>) {
 // --- Interpreter -------------------------------------------------------------
 
 internal sealed interface JsCallable {
-    data class Closure(val name: String?, val params: List<String>, val body: List<JsStmt>, val env: JsEnv) : JsCallable
-    data class Host(val binding: JsBinding) : JsCallable
-    data class Builtin(val name: String, val f: (List<JsValue>) -> JsValue) : JsCallable
+    data class Closure(
+        val name: String?,
+        val params: List<String>,
+        val body: List<JsStmt>,
+        val env: JsEnv,
+    ) : JsCallable
+
+    data class Host(
+        val binding: JsBinding,
+    ) : JsCallable
+
+    data class Builtin(
+        val name: String,
+        val f: (List<JsValue>) -> JsValue,
+    ) : JsCallable
 }
 
-internal class JsEnv(private val parent: JsEnv? = null) {
+internal class JsEnv(
+    private val parent: JsEnv? = null,
+) {
     private val vars = mutableMapOf<String, JsValue>()
     private val consts = mutableSetOf<String>()
     val callables = mutableMapOf<String, JsCallable>()
 
-    fun define(name: String, value: JsValue, constant: Boolean = false) {
+    fun define(
+        name: String,
+        value: JsValue,
+        constant: Boolean = false,
+    ) {
         vars[name] = value
         if (constant) consts += name else consts -= name
     }
 
-    fun defineCallable(name: String, callable: JsCallable) {
+    fun defineCallable(
+        name: String,
+        callable: JsCallable,
+    ) {
         callables[name] = callable
         vars[name] = JsValue.HostRef(name)
     }
 
     fun lookup(name: String): JsValue? = vars[name] ?: parent?.lookup(name)
+
     fun lookupCallable(name: String): JsCallable? = callables[name] ?: parent?.lookupCallable(name)
 
-    fun assign(name: String, value: JsValue): Boolean {
+    fun assign(
+        name: String,
+        value: JsValue,
+    ): Boolean {
         if (vars.containsKey(name)) {
             if (name in consts) {
                 libFail(LibError.Trap("assignment to constant '$name'", "TypeError"))
@@ -1192,7 +1564,10 @@ internal class JsEnv(private val parent: JsEnv? = null) {
      * binding itself is not reassigned, so `const o = {}; o.x = 1` is
      * legal JS even though `o = {}` traps.
      */
-    fun mutate(name: String, value: JsValue): Boolean {
+    fun mutate(
+        name: String,
+        value: JsValue,
+    ): Boolean {
         if (vars.containsKey(name)) {
             vars[name] = value
             return true
@@ -1210,21 +1585,32 @@ internal class JsInterpreter(
 ) {
     private var fuelLeft: Long = budget.fuel
     private var callDepth: Int = 0
+
     // Function values are HostRefs; the callable behind a ref must
     // outlive the env that created it (a closure returned from a call
     // is invoked from a scope where its temp name was never defined).
     private val callablesByRef = mutableMapOf<String, JsCallable>()
     private var nextFunctionRef: Int = 0
 
-    private fun resolveCallable(ref: String, env: JsEnv): JsCallable? =
-        callablesByRef[ref] ?: env.lookupCallable(ref)
+    private fun resolveCallable(
+        ref: String,
+        env: JsEnv,
+    ): JsCallable? = callablesByRef[ref] ?: env.lookupCallable(ref)
+
     private val consoleLines = mutableListOf<String>()
 
-    private class ReturnSignal(val value: JsValue) : RuntimeException()
+    private class ReturnSignal(
+        val value: JsValue,
+    ) : RuntimeException()
+
     private class BreakSignal : RuntimeException()
+
     private class ContinueSignal : RuntimeException()
 
-    fun run(source: String, globals: Map<String, JsValue>): JsEvalResult {
+    fun run(
+        source: String,
+        globals: Map<String, JsValue>,
+    ): JsEvalResult {
         val tokens = JsLexer(source).tokenize()
         val program = JsParser(tokens).parseProgram()
         val env = JsEnv()
@@ -1253,8 +1639,10 @@ internal class JsInterpreter(
     }
 
     private fun installBuiltins(env: JsEnv) {
-        fun builtin(name: String, f: (List<JsValue>) -> JsValue) =
-            env.defineCallable(name, JsCallable.Builtin(name, f))
+        fun builtin(
+            name: String,
+            f: (List<JsValue>) -> JsValue,
+        ) = env.defineCallable(name, JsCallable.Builtin(name, f))
 
         // Math.* resolved through member access on a marker object.
         env.define("Math", JsValue.Obj(emptyMap()))
@@ -1282,18 +1670,23 @@ internal class JsInterpreter(
             var text = args.firstOrNull()?.toJsString()?.trim() ?: ""
             var radix = args.getOrNull(1)?.toNumber()?.toInt() ?: 0
             var sign = 1.0
-            if (text.startsWith("-")) { sign = -1.0; text = text.drop(1) }
-            else if (text.startsWith("+")) text = text.drop(1)
+            if (text.startsWith("-")) {
+                sign = -1.0
+                text = text.drop(1)
+            } else if (text.startsWith("+")) {
+                text = text.drop(1)
+            }
             if (radix == 0) {
                 radix = if (text.startsWith("0x", ignoreCase = true)) 16 else 10
             }
             if (radix == 16 && text.startsWith("0x", ignoreCase = true)) text = text.drop(2)
             val digits = text.takeWhile { it.digitToIntOrNull(radix) != null }
-            val value = if (radix in 2..36 && digits.isNotEmpty()) {
-                digits.toLongOrNull(radix)?.toDouble()?.times(sign)
-            } else {
-                null
-            }
+            val value =
+                if (radix in 2..36 && digits.isNotEmpty()) {
+                    digits.toLongOrNull(radix)?.toDouble()?.times(sign)
+                } else {
+                    null
+                }
             JsValue.Num(value ?: Double.NaN)
         }
         builtin("parseFloat") { args ->
@@ -1308,6 +1701,7 @@ internal class JsInterpreter(
     private fun mathFunction(name: String): ((List<JsValue>) -> JsValue)? {
         fun unary(f: (Double) -> Double): (List<JsValue>) -> JsValue =
             { args -> JsValue.Num(f(args.firstOrNull()?.toNumber() ?: Double.NaN)) }
+
         fun binary(f: (Double, Double) -> Double): (List<JsValue>) -> JsValue =
             { args -> JsValue.Num(f(args.getOrNull(0)?.toNumber() ?: Double.NaN, args.getOrNull(1)?.toNumber() ?: Double.NaN)) }
         return when (name) {
@@ -1332,7 +1726,16 @@ internal class JsInterpreter(
             "atan2" -> binary { a, b -> kotlin.math.atan2(a, b) }
             "min" -> { args -> JsValue.Num(args.minOfOrNull { it.toNumber() } ?: Double.POSITIVE_INFINITY) }
             "max" -> { args -> JsValue.Num(args.maxOfOrNull { it.toNumber() } ?: Double.NEGATIVE_INFINITY) }
-            "hypot" -> { args -> JsValue.Num(sqrt(args.sumOf { val n = it.toNumber(); n * n })) }
+            "hypot" -> { args ->
+                JsValue.Num(
+                    sqrt(
+                        args.sumOf {
+                            val n = it.toNumber()
+                            n * n
+                        },
+                    ),
+                )
+            }
             "clamp" -> { args ->
                 JsValue.Num(
                     Numeric.clamp(
@@ -1346,16 +1749,20 @@ internal class JsInterpreter(
         }
     }
 
-    private fun mathConstant(name: String): Double? = when (name) {
-        "PI" -> Math.PI
-        "E" -> Math.E
-        "SQRT2" -> sqrt(2.0)
-        "LN2" -> kotlin.math.ln(2.0)
-        "LN10" -> kotlin.math.ln(10.0)
-        else -> null
-    }
+    private fun mathConstant(name: String): Double? =
+        when (name) {
+            "PI" -> Math.PI
+            "E" -> Math.E
+            "SQRT2" -> sqrt(2.0)
+            "LN2" -> kotlin.math.ln(2.0)
+            "LN10" -> kotlin.math.ln(10.0)
+            else -> null
+        }
 
-    private fun exec(stmt: JsStmt, env: JsEnv): JsValue {
+    private fun exec(
+        stmt: JsStmt,
+        env: JsEnv,
+    ): JsValue {
         burn()
         return when (stmt) {
             is JsStmt.ExprStmt -> eval(stmt.expr, env)
@@ -1409,11 +1816,12 @@ internal class JsInterpreter(
             }
             is JsStmt.ForOf -> {
                 val iterable = eval(stmt.iterable, env)
-                val items = when (iterable) {
-                    is JsValue.Arr -> iterable.items
-                    is JsValue.Str -> iterable.value.map { JsValue.Str(it.toString()) }
-                    else -> libFail(LibError.Trap("value is not iterable", "TypeError"))
-                }
+                val items =
+                    when (iterable) {
+                        is JsValue.Arr -> iterable.items
+                        is JsValue.Str -> iterable.value.map { JsValue.Str(it.toString()) }
+                        else -> libFail(LibError.Trap("value is not iterable", "TypeError"))
+                    }
                 var result: JsValue = JsValue.Undefined
                 for (item in items) {
                     burn()
@@ -1440,7 +1848,10 @@ internal class JsInterpreter(
         }
     }
 
-    private fun execBlock(statements: List<JsStmt>, env: JsEnv): JsValue {
+    private fun execBlock(
+        statements: List<JsStmt>,
+        env: JsEnv,
+    ): JsValue {
         var result: JsValue = JsValue.Undefined
         for (stmt in statements) {
             val value = exec(stmt, env)
@@ -1449,13 +1860,17 @@ internal class JsInterpreter(
         return result
     }
 
-    private fun eval(expr: JsExpr, env: JsEnv): JsValue {
+    private fun eval(
+        expr: JsExpr,
+        env: JsEnv,
+    ): JsValue {
         burn()
         return when (expr) {
             is JsExpr.Literal -> expr.value
             is JsExpr.Template -> JsValue.Str(expandTemplate(expr.raw, env))
-            is JsExpr.Ident -> env.lookup(expr.name)
-                ?: libFail(LibError.Trap("'${expr.name}' is not defined", "ReferenceError"))
+            is JsExpr.Ident ->
+                env.lookup(expr.name)
+                    ?: libFail(LibError.Trap("'${expr.name}' is not defined", "ReferenceError"))
             is JsExpr.ArrayLit -> {
                 if (expr.items.size > policy.maxArrayLength) {
                     libFail(LibError.ResourceLimit("array length", policy.maxArrayLength.toLong(), expr.items.size.toLong()))
@@ -1496,48 +1911,70 @@ internal class JsInterpreter(
         }
     }
 
-    private fun expandTemplate(raw: String, env: JsEnv): String {
+    private fun expandTemplate(
+        raw: String,
+        env: JsEnv,
+    ): String {
         val pattern = Regex("""\$\{([^}]*)\}""")
         return pattern.replace(raw) { match ->
             val inner = match.groupValues[1].trim()
-            val value = if (inner.matches(Regex("[A-Za-z_$][A-Za-z0-9_$]*"))) {
-                env.lookup(inner) ?: JsValue.Undefined
-            } else {
-                val tokens = JsLexer(inner).tokenize()
-                val parser = JsParser(tokens)
-                eval(parser.parseExpression(), env)
-            }
+            val value =
+                if (inner.matches(Regex("[A-Za-z_$][A-Za-z0-9_$]*"))) {
+                    env.lookup(inner) ?: JsValue.Undefined
+                } else {
+                    val tokens = JsLexer(inner).tokenize()
+                    val parser = JsParser(tokens)
+                    eval(parser.parseExpression(), env)
+                }
             value.toJsString()
         }
     }
 
-    private fun evalUnary(expr: JsExpr.Unary, env: JsEnv): JsValue = when (expr.op) {
-        "!" -> JsValue.Bool(!eval(expr.expr, env).truthy)
-        "-" -> JsValue.Num(-eval(expr.expr, env).toNumber())
-        "+" -> JsValue.Num(eval(expr.expr, env).toNumber())
-        "~" -> JsValue.Num(eval(expr.expr, env).toNumber().toInt().inv().toDouble())
-        "typeof" -> {
-            val value = try {
-                eval(expr.expr, env)
-            } catch (e: LibException) {
-                if (e.error is LibError.Trap && (e.error as LibError.Trap).kind == "ReferenceError") {
-                    return JsValue.Str("undefined")
-                }
-                throw e
+    private fun evalUnary(
+        expr: JsExpr.Unary,
+        env: JsEnv,
+    ): JsValue =
+        when (expr.op) {
+            "!" -> JsValue.Bool(!eval(expr.expr, env).truthy)
+            "-" -> JsValue.Num(-eval(expr.expr, env).toNumber())
+            "+" -> JsValue.Num(eval(expr.expr, env).toNumber())
+            "~" ->
+                JsValue.Num(
+                    eval(expr.expr, env)
+                        .toNumber()
+                        .toInt()
+                        .inv()
+                        .toDouble(),
+                )
+            "typeof" -> {
+                val value =
+                    try {
+                        eval(expr.expr, env)
+                    } catch (e: LibException) {
+                        if (e.error is LibError.Trap && (e.error as LibError.Trap).kind == "ReferenceError") {
+                            return JsValue.Str("undefined")
+                        }
+                        throw e
+                    }
+                JsValue.Str(JsEquality.typeOf(value))
             }
-            JsValue.Str(JsEquality.typeOf(value))
+            "void" -> {
+                eval(expr.expr, env)
+                JsValue.Undefined
+            }
+            "pre++", "pre--" -> {
+                val current = eval(expr.expr, env).toNumber()
+                val updated = if (expr.op == "pre++") current + 1 else current - 1
+                assignTo(expr.expr, JsValue.Num(updated), env)
+                JsValue.Num(updated)
+            }
+            else -> libFail(LibError.Unsupported("unary operator ${expr.op}", expr.op))
         }
-        "void" -> { eval(expr.expr, env); JsValue.Undefined }
-        "pre++", "pre--" -> {
-            val current = eval(expr.expr, env).toNumber()
-            val updated = if (expr.op == "pre++") current + 1 else current - 1
-            assignTo(expr.expr, JsValue.Num(updated), env)
-            JsValue.Num(updated)
-        }
-        else -> libFail(LibError.Unsupported("unary operator ${expr.op}", expr.op))
-    }
 
-    private fun evalBinary(expr: JsExpr.Binary, env: JsEnv): JsValue {
+    private fun evalBinary(
+        expr: JsExpr.Binary,
+        env: JsEnv,
+    ): JsValue {
         when (expr.op) {
             "&&" -> {
                 val left = eval(expr.left, env)
@@ -1555,15 +1992,16 @@ internal class JsInterpreter(
         val left = eval(expr.left, env)
         val right = eval(expr.right, env)
         return when (expr.op) {
-            "+" -> if (left is JsValue.Str || right is JsValue.Str) {
-                val joined = left.toJsString() + right.toJsString()
-                if (joined.length > policy.maxStringLength) {
-                    libFail(LibError.ResourceLimit("string length", policy.maxStringLength.toLong(), joined.length.toLong()))
+            "+" ->
+                if (left is JsValue.Str || right is JsValue.Str) {
+                    val joined = left.toJsString() + right.toJsString()
+                    if (joined.length > policy.maxStringLength) {
+                        libFail(LibError.ResourceLimit("string length", policy.maxStringLength.toLong(), joined.length.toLong()))
+                    }
+                    JsValue.Str(joined)
+                } else {
+                    JsValue.Num(left.toNumber() + right.toNumber())
                 }
-                JsValue.Str(joined)
-            } else {
-                JsValue.Num(left.toNumber() + right.toNumber())
-            }
             "-" -> JsValue.Num(left.toNumber() - right.toNumber())
             "*" -> JsValue.Num(left.toNumber() * right.toNumber())
             "/" -> JsValue.Num(left.toNumber() / right.toNumber())
@@ -1574,14 +2012,15 @@ internal class JsInterpreter(
             "===" -> JsValue.Bool(JsEquality.strict(left, right))
             "!==" -> JsValue.Bool(!JsEquality.strict(left, right))
             "<", "<=", ">", ">=" -> {
-                val cmp = if (left is JsValue.Str && right is JsValue.Str) {
-                    left.value.compareTo(right.value)
-                } else {
-                    val a = left.toNumber()
-                    val b = right.toNumber()
-                    if (a.isNaN() || b.isNaN()) return JsValue.Bool(false)
-                    a.compareTo(b)
-                }
+                val cmp =
+                    if (left is JsValue.Str && right is JsValue.Str) {
+                        left.value.compareTo(right.value)
+                    } else {
+                        val a = left.toNumber()
+                        val b = right.toNumber()
+                        if (a.isNaN() || b.isNaN()) return JsValue.Bool(false)
+                        a.compareTo(b)
+                    }
                 JsValue.Bool(
                     when (expr.op) {
                         "<" -> cmp < 0
@@ -1596,26 +2035,35 @@ internal class JsInterpreter(
             "^" -> JsValue.Num((left.toNumber().toInt() xor right.toNumber().toInt()).toDouble())
             "<<" -> JsValue.Num((left.toNumber().toInt() shl (right.toNumber().toInt() and 31)).toDouble())
             ">>" -> JsValue.Num((left.toNumber().toInt() shr (right.toNumber().toInt() and 31)).toDouble())
-            ">>>" -> JsValue.Num(
-                (left.toNumber().toInt().toUInt() shr (right.toNumber().toInt() and 31)).toDouble(),
-            )
+            ">>>" ->
+                JsValue.Num(
+                    (left.toNumber().toInt().toUInt() shr (right.toNumber().toInt() and 31)).toDouble(),
+                )
             else -> libFail(LibError.Unsupported("operator ${expr.op}", expr.op))
         }
     }
 
-    private fun evalAssign(expr: JsExpr.Assign, env: JsEnv): JsValue {
-        val value = if (expr.op == "=") {
-            eval(expr.value, env)
-        } else {
-            val current = eval(expr.target, env)
-            val rhs = eval(expr.value, env)
-            evalBinary(JsExpr.Binary(expr.op.dropLast(1), JsExpr.Literal(current), JsExpr.Literal(rhs)), env)
-        }
+    private fun evalAssign(
+        expr: JsExpr.Assign,
+        env: JsEnv,
+    ): JsValue {
+        val value =
+            if (expr.op == "=") {
+                eval(expr.value, env)
+            } else {
+                val current = eval(expr.target, env)
+                val rhs = eval(expr.value, env)
+                evalBinary(JsExpr.Binary(expr.op.dropLast(1), JsExpr.Literal(current), JsExpr.Literal(rhs)), env)
+            }
         assignTo(expr.target, value, env)
         return value
     }
 
-    private fun assignTo(target: JsExpr, value: JsValue, env: JsEnv) {
+    private fun assignTo(
+        target: JsExpr,
+        value: JsValue,
+        env: JsEnv,
+    ) {
         when (target) {
             is JsExpr.Ident -> {
                 if (!env.assign(target.name, value)) env.define(target.name, value)
@@ -1662,21 +2110,27 @@ internal class JsInterpreter(
         }
     }
 
-    private fun memberValue(target: JsValue, name: String, objExpr: JsExpr): JsValue {
+    private fun memberValue(
+        target: JsValue,
+        name: String,
+        objExpr: JsExpr,
+    ): JsValue {
         if (objExpr is JsExpr.Ident && objExpr.name == "Math") {
             mathConstant(name)?.let { return JsValue.Num(it) }
             if (mathFunction(name) != null) return JsValue.HostRef("Math.$name")
         }
         return when (target) {
             is JsValue.Obj -> target.entries[name] ?: JsValue.Undefined
-            is JsValue.Arr -> when (name) {
-                "length" -> JsValue.Num(target.items.size.toDouble())
-                else -> JsValue.HostRef("Array.$name")
-            }
-            is JsValue.Str -> when (name) {
-                "length" -> JsValue.Num(target.value.length.toDouble())
-                else -> JsValue.HostRef("String.$name")
-            }
+            is JsValue.Arr ->
+                when (name) {
+                    "length" -> JsValue.Num(target.items.size.toDouble())
+                    else -> JsValue.HostRef("Array.$name")
+                }
+            is JsValue.Str ->
+                when (name) {
+                    "length" -> JsValue.Num(target.value.length.toDouble())
+                    else -> JsValue.HostRef("String.$name")
+                }
             is JsValue.Num -> JsValue.HostRef("Number.$name")
             JsValue.Null, JsValue.Undefined ->
                 libFail(LibError.Trap("cannot read property '$name' of ${target.toJsString()}", "TypeError"))
@@ -1684,23 +2138,33 @@ internal class JsInterpreter(
         }
     }
 
-    private fun indexValue(target: JsValue, index: JsValue): JsValue = when (target) {
-        is JsValue.Arr -> {
-            val i = index.toNumber()
-            if (i.isNaN() || i != floor(i)) JsValue.Undefined
-            else target.items.getOrNull(i.toInt()) ?: JsValue.Undefined
+    private fun indexValue(
+        target: JsValue,
+        index: JsValue,
+    ): JsValue =
+        when (target) {
+            is JsValue.Arr -> {
+                val i = index.toNumber()
+                if (i.isNaN() || i != floor(i)) {
+                    JsValue.Undefined
+                } else {
+                    target.items.getOrNull(i.toInt()) ?: JsValue.Undefined
+                }
+            }
+            is JsValue.Str -> {
+                val i = index.toNumber().toInt()
+                if (i in target.value.indices) JsValue.Str(target.value[i].toString()) else JsValue.Undefined
+            }
+            is JsValue.Obj -> target.entries[index.toJsString()] ?: JsValue.Undefined
+            JsValue.Null, JsValue.Undefined ->
+                libFail(LibError.Trap("cannot index ${target.toJsString()}", "TypeError"))
+            else -> JsValue.Undefined
         }
-        is JsValue.Str -> {
-            val i = index.toNumber().toInt()
-            if (i in target.value.indices) JsValue.Str(target.value[i].toString()) else JsValue.Undefined
-        }
-        is JsValue.Obj -> target.entries[index.toJsString()] ?: JsValue.Undefined
-        JsValue.Null, JsValue.Undefined ->
-            libFail(LibError.Trap("cannot index ${target.toJsString()}", "TypeError"))
-        else -> JsValue.Undefined
-    }
 
-    private fun evalCall(expr: JsExpr.Call, env: JsEnv): JsValue {
+    private fun evalCall(
+        expr: JsExpr.Call,
+        env: JsEnv,
+    ): JsValue {
         burn(4)
         if (callDepth >= policy.maxCallDepth) {
             libFail(LibError.Trap("maximum call depth ${policy.maxCallDepth} exceeded", "RangeError"))
@@ -1728,13 +2192,18 @@ internal class JsInterpreter(
         libFail(LibError.Trap("value is not a function", "TypeError"))
     }
 
-    private fun qualifiedName(expr: JsExpr): String? = when (expr) {
-        is JsExpr.Ident -> expr.name
-        is JsExpr.Member -> qualifiedName(expr.obj)?.let { "$it.${expr.name}" }
-        else -> null
-    }
+    private fun qualifiedName(expr: JsExpr): String? =
+        when (expr) {
+            is JsExpr.Ident -> expr.name
+            is JsExpr.Member -> qualifiedName(expr.obj)?.let { "$it.${expr.name}" }
+            else -> null
+        }
 
-    private fun invoke(callable: JsCallable, args: List<JsValue>, env: JsEnv): JsValue {
+    private fun invoke(
+        callable: JsCallable,
+        args: List<JsValue>,
+        env: JsEnv,
+    ): JsValue {
         callDepth++
         try {
             return when (callable) {
@@ -1758,121 +2227,161 @@ internal class JsInterpreter(
         }
     }
 
-    private fun callMethod(receiver: JsValue, name: String, args: List<JsValue>, env: JsEnv): JsValue {
+    private fun callMethod(
+        receiver: JsValue,
+        name: String,
+        args: List<JsValue>,
+        env: JsEnv,
+    ): JsValue {
         fun callbackArg(): JsCallable {
-            val ref = args.firstOrNull() as? JsValue.HostRef
-                ?: libFail(LibError.Trap("callback expected", "TypeError"))
+            val ref =
+                args.firstOrNull() as? JsValue.HostRef
+                    ?: libFail(LibError.Trap("callback expected", "TypeError"))
             return resolveCallable(ref.bindingName, env)
                 ?: libFail(LibError.Trap("callback '${ref.bindingName}' not found", "TypeError"))
         }
         return when (receiver) {
-            is JsValue.Arr -> when (name) {
-                "length" -> JsValue.Num(receiver.items.size.toDouble())
-                "push" -> JsValue.Num((receiver.items.size + args.size).toDouble())
-                "join" -> JsValue.Str(receiver.items.joinToString(args.firstOrNull()?.toJsString() ?: ",") { it.toJsString() })
-                "indexOf" -> JsValue.Num(receiver.items.indexOfFirst { JsEquality.strict(it, args.firstOrNull() ?: JsValue.Undefined) }.toDouble())
-                "includes" -> JsValue.Bool(receiver.items.any { JsEquality.strict(it, args.firstOrNull() ?: JsValue.Undefined) })
-                "slice" -> {
-                    val from = (args.getOrNull(0)?.toNumber()?.toInt() ?: 0).let { if (it < 0) maxOf(0, receiver.items.size + it) else it }
-                    val to = (args.getOrNull(1)?.toNumber()?.toInt() ?: receiver.items.size)
-                        .let { if (it < 0) receiver.items.size + it else it }
-                        .coerceIn(from, receiver.items.size)
-                    JsValue.Arr(receiver.items.subList(from, to))
-                }
-                "map" -> {
-                    val cb = callbackArg()
-                    JsValue.Arr(receiver.items.mapIndexed { i, item -> invoke(cb, listOf(item, JsValue.Num(i.toDouble())), env) })
-                }
-                "filter" -> {
-                    val cb = callbackArg()
-                    JsValue.Arr(receiver.items.filterIndexed { i, item -> invoke(cb, listOf(item, JsValue.Num(i.toDouble())), env).truthy })
-                }
-                "reduce" -> {
-                    val cb = callbackArg()
-                    var acc = args.getOrNull(1) ?: receiver.items.firstOrNull() ?: JsValue.Undefined
-                    val start = if (args.size > 1) 0 else 1
-                    for (i in start until receiver.items.size) {
-                        acc = invoke(cb, listOf(acc, receiver.items[i], JsValue.Num(i.toDouble())), env)
+            is JsValue.Arr ->
+                when (name) {
+                    "length" -> JsValue.Num(receiver.items.size.toDouble())
+                    "push" -> JsValue.Num((receiver.items.size + args.size).toDouble())
+                    "join" -> JsValue.Str(receiver.items.joinToString(args.firstOrNull()?.toJsString() ?: ",") { it.toJsString() })
+                    "indexOf" ->
+                        JsValue.Num(
+                            receiver.items.indexOfFirst { JsEquality.strict(it, args.firstOrNull() ?: JsValue.Undefined) }.toDouble(),
+                        )
+                    "includes" -> JsValue.Bool(receiver.items.any { JsEquality.strict(it, args.firstOrNull() ?: JsValue.Undefined) })
+                    "slice" -> {
+                        val from =
+                            (args.getOrNull(0)?.toNumber()?.toInt() ?: 0).let {
+                                if (it <
+                                    0
+                                ) {
+                                    maxOf(0, receiver.items.size + it)
+                                } else {
+                                    it
+                                }
+                            }
+                        val to =
+                            (args.getOrNull(1)?.toNumber()?.toInt() ?: receiver.items.size)
+                                .let { if (it < 0) receiver.items.size + it else it }
+                                .coerceIn(from, receiver.items.size)
+                        JsValue.Arr(receiver.items.subList(from, to))
                     }
-                    acc
-                }
-                "forEach" -> {
-                    val cb = callbackArg()
-                    receiver.items.forEachIndexed { i, item -> invoke(cb, listOf(item, JsValue.Num(i.toDouble())), env) }
-                    JsValue.Undefined
-                }
-                "find" -> {
-                    val cb = callbackArg()
-                    receiver.items.firstOrNull { invoke(cb, listOf(it), env).truthy } ?: JsValue.Undefined
-                }
-                "some" -> {
-                    val cb = callbackArg()
-                    JsValue.Bool(receiver.items.any { invoke(cb, listOf(it), env).truthy })
-                }
-                "every" -> {
-                    val cb = callbackArg()
-                    JsValue.Bool(receiver.items.all { invoke(cb, listOf(it), env).truthy })
-                }
-                "concat" -> JsValue.Arr(receiver.items + args.flatMap { if (it is JsValue.Arr) it.items else listOf(it) })
-                "reverse" -> JsValue.Arr(receiver.items.reversed())
-                "sort" -> JsValue.Arr(receiver.items.sortedBy { it.toJsString() })
-                else -> libFail(LibError.Unsupported("Array.$name in fake interpreter", name))
-            }
-            is JsValue.Str -> when (name) {
-                "toUpperCase" -> JsValue.Str(receiver.value.uppercase())
-                "toLowerCase" -> JsValue.Str(receiver.value.lowercase())
-                "trim" -> JsValue.Str(receiver.value.trim())
-                "split" -> {
-                    val sep = args.firstOrNull()?.toJsString() ?: ""
-                    if (sep.isEmpty()) JsValue.Arr(receiver.value.map { JsValue.Str(it.toString()) })
-                    else JsValue.Arr(receiver.value.split(sep).map { JsValue.Str(it) })
-                }
-                "includes" -> JsValue.Bool(receiver.value.contains(args.firstOrNull()?.toJsString() ?: ""))
-                "startsWith" -> JsValue.Bool(receiver.value.startsWith(args.firstOrNull()?.toJsString() ?: ""))
-                "endsWith" -> JsValue.Bool(receiver.value.endsWith(args.firstOrNull()?.toJsString() ?: ""))
-                "indexOf" -> JsValue.Num(receiver.value.indexOf(args.firstOrNull()?.toJsString() ?: "").toDouble())
-                "slice", "substring" -> {
-                    val from = (args.getOrNull(0)?.toNumber()?.toInt() ?: 0).coerceIn(0, receiver.value.length)
-                    val to = (args.getOrNull(1)?.toNumber()?.toInt() ?: receiver.value.length).coerceIn(from, receiver.value.length)
-                    JsValue.Str(receiver.value.substring(from, to))
-                }
-                "replace" -> JsValue.Str(
-                    receiver.value.replaceFirst(
-                        args.getOrNull(0)?.toJsString() ?: "",
-                        args.getOrNull(1)?.toJsString() ?: "",
-                    ),
-                )
-                "repeat" -> {
-                    val count = (args.firstOrNull()?.toNumber()?.toInt() ?: 0).coerceAtLeast(0)
-                    if (receiver.value.length.toLong() * count > policy.maxStringLength) {
-                        libFail(LibError.ResourceLimit("string length", policy.maxStringLength.toLong(), receiver.value.length.toLong() * count))
+                    "map" -> {
+                        val cb = callbackArg()
+                        JsValue.Arr(receiver.items.mapIndexed { i, item -> invoke(cb, listOf(item, JsValue.Num(i.toDouble())), env) })
                     }
-                    JsValue.Str(receiver.value.repeat(count))
+                    "filter" -> {
+                        val cb = callbackArg()
+                        JsValue.Arr(
+                            receiver.items.filterIndexed {
+                                i,
+                                item,
+                                ->
+                                invoke(cb, listOf(item, JsValue.Num(i.toDouble())), env).truthy
+                            },
+                        )
+                    }
+                    "reduce" -> {
+                        val cb = callbackArg()
+                        var acc = args.getOrNull(1) ?: receiver.items.firstOrNull() ?: JsValue.Undefined
+                        val start = if (args.size > 1) 0 else 1
+                        for (i in start until receiver.items.size) {
+                            acc = invoke(cb, listOf(acc, receiver.items[i], JsValue.Num(i.toDouble())), env)
+                        }
+                        acc
+                    }
+                    "forEach" -> {
+                        val cb = callbackArg()
+                        receiver.items.forEachIndexed { i, item -> invoke(cb, listOf(item, JsValue.Num(i.toDouble())), env) }
+                        JsValue.Undefined
+                    }
+                    "find" -> {
+                        val cb = callbackArg()
+                        receiver.items.firstOrNull { invoke(cb, listOf(it), env).truthy } ?: JsValue.Undefined
+                    }
+                    "some" -> {
+                        val cb = callbackArg()
+                        JsValue.Bool(receiver.items.any { invoke(cb, listOf(it), env).truthy })
+                    }
+                    "every" -> {
+                        val cb = callbackArg()
+                        JsValue.Bool(receiver.items.all { invoke(cb, listOf(it), env).truthy })
+                    }
+                    "concat" -> JsValue.Arr(receiver.items + args.flatMap { if (it is JsValue.Arr) it.items else listOf(it) })
+                    "reverse" -> JsValue.Arr(receiver.items.reversed())
+                    "sort" -> JsValue.Arr(receiver.items.sortedBy { it.toJsString() })
+                    else -> libFail(LibError.Unsupported("Array.$name in fake interpreter", name))
                 }
-                "charAt" -> {
-                    val i = args.firstOrNull()?.toNumber()?.toInt() ?: 0
-                    JsValue.Str(if (i in receiver.value.indices) receiver.value[i].toString() else "")
+            is JsValue.Str ->
+                when (name) {
+                    "toUpperCase" -> JsValue.Str(receiver.value.uppercase())
+                    "toLowerCase" -> JsValue.Str(receiver.value.lowercase())
+                    "trim" -> JsValue.Str(receiver.value.trim())
+                    "split" -> {
+                        val sep = args.firstOrNull()?.toJsString() ?: ""
+                        if (sep.isEmpty()) {
+                            JsValue.Arr(receiver.value.map { JsValue.Str(it.toString()) })
+                        } else {
+                            JsValue.Arr(receiver.value.split(sep).map { JsValue.Str(it) })
+                        }
+                    }
+                    "includes" -> JsValue.Bool(receiver.value.contains(args.firstOrNull()?.toJsString() ?: ""))
+                    "startsWith" -> JsValue.Bool(receiver.value.startsWith(args.firstOrNull()?.toJsString() ?: ""))
+                    "endsWith" -> JsValue.Bool(receiver.value.endsWith(args.firstOrNull()?.toJsString() ?: ""))
+                    "indexOf" -> JsValue.Num(receiver.value.indexOf(args.firstOrNull()?.toJsString() ?: "").toDouble())
+                    "slice", "substring" -> {
+                        val from = (args.getOrNull(0)?.toNumber()?.toInt() ?: 0).coerceIn(0, receiver.value.length)
+                        val to = (args.getOrNull(1)?.toNumber()?.toInt() ?: receiver.value.length).coerceIn(from, receiver.value.length)
+                        JsValue.Str(receiver.value.substring(from, to))
+                    }
+                    "replace" ->
+                        JsValue.Str(
+                            receiver.value.replaceFirst(
+                                args.getOrNull(0)?.toJsString() ?: "",
+                                args.getOrNull(1)?.toJsString() ?: "",
+                            ),
+                        )
+                    "repeat" -> {
+                        val count = (args.firstOrNull()?.toNumber()?.toInt() ?: 0).coerceAtLeast(0)
+                        if (receiver.value.length.toLong() * count > policy.maxStringLength) {
+                            libFail(
+                                LibError.ResourceLimit(
+                                    "string length",
+                                    policy.maxStringLength.toLong(),
+                                    receiver.value.length.toLong() * count,
+                                ),
+                            )
+                        }
+                        JsValue.Str(receiver.value.repeat(count))
+                    }
+                    "charAt" -> {
+                        val i = args.firstOrNull()?.toNumber()?.toInt() ?: 0
+                        JsValue.Str(if (i in receiver.value.indices) receiver.value[i].toString() else "")
+                    }
+                    "charCodeAt" -> {
+                        val i = args.firstOrNull()?.toNumber()?.toInt() ?: 0
+                        JsValue.Num(if (i in receiver.value.indices) receiver.value[i].code.toDouble() else Double.NaN)
+                    }
+                    "padStart" ->
+                        JsValue.Str(
+                            receiver.value.padStart(
+                                args.getOrNull(0)?.toNumber()?.toInt() ?: 0,
+                                (args.getOrNull(1)?.toJsString() ?: " ").firstOrNull() ?: ' ',
+                            ),
+                        )
+                    else -> libFail(LibError.Unsupported("String.$name in fake interpreter", name))
                 }
-                "charCodeAt" -> {
-                    val i = args.firstOrNull()?.toNumber()?.toInt() ?: 0
-                    JsValue.Num(if (i in receiver.value.indices) receiver.value[i].code.toDouble() else Double.NaN)
+            is JsValue.Num ->
+                when (name) {
+                    "toFixed" -> {
+                        val digits = (args.firstOrNull()?.toNumber()?.toInt() ?: 0).coerceIn(0, 20)
+                        JsValue.Str("%.${digits}f".format(receiver.value))
+                    }
+                    "toString" -> JsValue.Str(receiver.toJsString())
+                    else -> libFail(LibError.Unsupported("Number.$name in fake interpreter", name))
                 }
-                "padStart" -> JsValue.Str(
-                    receiver.value.padStart(
-                        args.getOrNull(0)?.toNumber()?.toInt() ?: 0,
-                        (args.getOrNull(1)?.toJsString() ?: " ").firstOrNull() ?: ' ',
-                    ),
-                )
-                else -> libFail(LibError.Unsupported("String.$name in fake interpreter", name))
-            }
-            is JsValue.Num -> when (name) {
-                "toFixed" -> {
-                    val digits = (args.firstOrNull()?.toNumber()?.toInt() ?: 0).coerceIn(0, 20)
-                    JsValue.Str("%.${digits}f".format(receiver.value))
-                }
-                "toString" -> JsValue.Str(receiver.toJsString())
-                else -> libFail(LibError.Unsupported("Number.$name in fake interpreter", name))
-            }
             is JsValue.Obj -> {
                 val member = receiver.entries[name]
                 if (member is JsValue.HostRef) {

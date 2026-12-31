@@ -48,14 +48,19 @@ data class HttpRequest(
     }
 
     /** Headers with credentials redacted, safe for logs and audit trails. */
-    fun redactedHeaders(): Map<String, String> = headers.mapValues { (name, value) ->
-        if (name.lowercase() in SENSITIVE_HEADERS) "•••" else value
-    }
+    fun redactedHeaders(): Map<String, String> =
+        headers.mapValues { (name, value) ->
+            if (name.lowercase() in SENSITIVE_HEADERS) "•••" else value
+        }
 
     companion object {
-        val SENSITIVE_HEADERS: Set<String> = setOf(
-            "authorization", "cookie", "x-api-key", "x-auth-token",
-        )
+        val SENSITIVE_HEADERS: Set<String> =
+            setOf(
+                "authorization",
+                "cookie",
+                "x-api-key",
+                "x-auth-token",
+            )
     }
 }
 
@@ -73,16 +78,20 @@ class FakeHttpTransport : HttpTransport {
     private val scripted = mutableMapOf<String, ArrayDeque<HttpResponse>>()
     val calls = mutableListOf<HttpRequest>()
 
-    fun script(urlPrefix: String, vararg responses: HttpResponse) {
+    fun script(
+        urlPrefix: String,
+        vararg responses: HttpResponse,
+    ) {
         scripted.getOrPut(urlPrefix) { ArrayDeque() }.addAll(responses)
     }
 
     override fun execute(request: HttpRequest): HttpResponse {
         calls += request
-        val queue = scripted.entries
-            .filter { request.url.startsWith(it.key) }
-            .maxByOrNull { it.key.length }
-            ?.value
+        val queue =
+            scripted.entries
+                .filter { request.url.startsWith(it.key) }
+                .maxByOrNull { it.key.length }
+                ?.value
         return if (queue.isNullOrEmpty()) {
             HttpResponse(200, "{}")
         } else {
@@ -105,28 +114,36 @@ abstract class HttpPlatformPublisher(
     protected abstract val publishPath: String
     protected abstract val remoteIdField: String
 
-    override fun publish(request: PublishRequest, nowEpochSecond: Long): PublishOutcome {
+    override fun publish(
+        request: PublishRequest,
+        nowEpochSecond: Long,
+    ): PublishOutcome {
         val body = buildJsonBody(request)
-        val response = transport.execute(
-            HttpRequest(
-                method = "POST",
-                url = baseUrl + publishPath,
-                headers = mapOf("Content-Type" to "application/json"),
-                body = body,
-                idempotencyKey = request.idempotencyKey,
-            ),
-        )
+        val response =
+            transport.execute(
+                HttpRequest(
+                    method = "POST",
+                    url = baseUrl + publishPath,
+                    headers = mapOf("Content-Type" to "application/json"),
+                    body = body,
+                    idempotencyKey = request.idempotencyKey,
+                ),
+            )
         if (!response.isSuccess) {
-            val error = com.rotalex.videostudio.core.engine.publish.distribution
-                .PublishErrors.classify(response.status, response.body)
+            val error =
+                com.rotalex.videostudio.core.engine.publish.distribution
+                    .PublishErrors
+                    .classify(response.status, response.body)
             return PublishOutcome.Failed(error, response.body.take(500))
         }
-        val remoteId = extractJsonString(response.body, remoteIdField)
-            ?: return PublishOutcome.Failed(
-                com.rotalex.videostudio.core.engine.publish.distribution
-                    .PublishErrors.of("unknown"),
-                "success response without $remoteIdField",
-            )
+        val remoteId =
+            extractJsonString(response.body, remoteIdField)
+                ?: return PublishOutcome.Failed(
+                    com.rotalex.videostudio.core.engine.publish.distribution
+                        .PublishErrors
+                        .of("unknown"),
+                    "success response without $remoteIdField",
+                )
         return PublishOutcome.Published(
             remotePostId = remoteId,
             remoteUrl = extractJsonString(response.body, "url"),
@@ -135,9 +152,10 @@ abstract class HttpPlatformPublisher(
     }
 
     override fun fetchSnapshot(remotePostId: String): RemotePostSnapshot? {
-        val response = transport.execute(
-            HttpRequest("GET", "$baseUrl/posts/$remotePostId"),
-        )
+        val response =
+            transport.execute(
+                HttpRequest("GET", "$baseUrl/posts/$remotePostId"),
+            )
         if (!response.isSuccess) return null
         return RemotePostSnapshot(
             remotePostId = remotePostId,
@@ -148,43 +166,55 @@ abstract class HttpPlatformPublisher(
         )
     }
 
-    override fun delete(remotePostId: String): Boolean =
-        transport.execute(HttpRequest("DELETE", "$baseUrl/posts/$remotePostId")).isSuccess
+    override fun delete(remotePostId: String): Boolean = transport.execute(HttpRequest("DELETE", "$baseUrl/posts/$remotePostId")).isSuccess
 
-    override fun editCaption(remotePostId: String, newCaption: String): Boolean =
-        transport.execute(
-            HttpRequest(
-                method = "PATCH",
-                url = "$baseUrl/posts/$remotePostId",
-                headers = mapOf("Content-Type" to "application/json"),
-                body = "{\"caption\":${jsonString(newCaption)}}",
-            ),
-        ).isSuccess
+    override fun editCaption(
+        remotePostId: String,
+        newCaption: String,
+    ): Boolean =
+        transport
+            .execute(
+                HttpRequest(
+                    method = "PATCH",
+                    url = "$baseUrl/posts/$remotePostId",
+                    headers = mapOf("Content-Type" to "application/json"),
+                    body = "{\"caption\":${jsonString(newCaption)}}",
+                ),
+            ).isSuccess
 
     protected fun buildJsonBody(request: PublishRequest): String {
-        val fields = request.fields.joinToString(",") { (name, value) ->
-            "${jsonString(name)}:${jsonString(value)}"
-        }
+        val fields =
+            request.fields.joinToString(",") { (name, value) ->
+                "${jsonString(name)}:${jsonString(value)}"
+            }
         return "{$fields,\"media_asset_id\":${jsonString(request.mediaAssetId)}," +
             "\"idempotency_key\":${jsonString(request.idempotencyKey)}}"
     }
 
     companion object {
-        fun jsonString(value: String): String =
-            "\"" + escapeJson(value) + "\""
+        fun jsonString(value: String): String = "\"" + escapeJson(value) + "\""
 
         /** Extracts a top-level string field without a full JSON parse. */
-        fun extractJsonString(json: String, field: String): String? {
+        fun extractJsonString(
+            json: String,
+            field: String,
+        ): String? {
             val parsed = JsonParser.parse(json) ?: return null
             return parsed.objField(field)?.asString()
         }
 
-        fun extractJsonBoolean(json: String, field: String): Boolean? {
+        fun extractJsonBoolean(
+            json: String,
+            field: String,
+        ): Boolean? {
             val parsed = JsonParser.parse(json) ?: return null
             return (parsed.objField(field) as? JsonValue.Bool)?.value
         }
 
-        fun extractJsonLong(json: String, field: String): Long? {
+        fun extractJsonLong(
+            json: String,
+            field: String,
+        ): Long? {
             val parsed = JsonParser.parse(json) ?: return null
             return parsed.objField(field)?.asDouble()?.toLong()
         }
@@ -203,8 +233,10 @@ class LibraryCivilClock(
 ) : CivilClock {
     override fun zone(id: String): ZoneRules? = zoneProvider(id) ?: fallback.zone(id)
 
-    override fun toCivil(epochSecond: Long, zoneId: String): CivilDateTime? =
-        zone(zoneId)?.toCivil(epochSecond)
+    override fun toCivil(
+        epochSecond: Long,
+        zoneId: String,
+    ): CivilDateTime? = zone(zoneId)?.toCivil(epochSecond)
 
     override fun toEpochSecond(
         civil: CivilDateTime,
@@ -216,27 +248,37 @@ class LibraryCivilClock(
 /** JSON codec port; kotlinx-serialization binds here in production. */
 interface JsonCodec {
     fun encodeStringMap(values: Map<String, String>): String
+
     fun decodeStringMap(text: String): Map<String, String>?
 }
 
 /** Dependency-free codec used in tests and as the offline fallback. */
 object FallbackJsonCodec : JsonCodec {
     override fun encodeStringMap(values: Map<String, String>): String =
-        com.rotalex.videostudio.core.engine.publish.reporting.JsonValue.Obj(
-            values.entries.sortedBy { it.key }.map { (key, value) ->
-                key to com.rotalex.videostudio.core.engine.publish.reporting.JsonValue.Str(value)
-            },
-        ).render()
+        com.rotalex.videostudio.core.engine.publish.reporting.JsonValue
+            .Obj(
+                values.entries.sortedBy { it.key }.map { (key, value) ->
+                    key to
+                        com.rotalex.videostudio.core.engine.publish.reporting.JsonValue
+                            .Str(value)
+                },
+            ).render()
 
     override fun decodeStringMap(text: String): Map<String, String>? {
-        val parsed = com.rotalex.videostudio.core.engine.publish.reporting
-            .JsonParser.parse(text) ?: return null
-        val obj = parsed as? com.rotalex.videostudio.core.engine.publish.reporting
-            .JsonValue.Obj ?: return null
+        val parsed =
+            com.rotalex.videostudio.core.engine.publish.reporting
+                .JsonParser
+                .parse(text) ?: return null
+        val obj =
+            parsed as? com.rotalex.videostudio.core.engine.publish.reporting
+                .JsonValue.Obj ?: return null
         val result = mutableMapOf<String, String>()
         for ((key, value) in obj.fields) {
-            val string = (value as? com.rotalex.videostudio.core.engine.publish.reporting
-                .JsonValue.Str)?.value ?: return null
+            val string =
+                (
+                    value as? com.rotalex.videostudio.core.engine.publish.reporting
+                        .JsonValue.Str
+                )?.value ?: return null
             result[key] = string
         }
         return result

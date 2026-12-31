@@ -14,7 +14,9 @@ import java.security.MessageDigest
  */
 
 /** SplitMix64: small, fast, fully specified seeded generator. */
-class SeededRng(seed: Long) {
+class SeededRng(
+    seed: Long,
+) {
     private var state: Long = seed
 
     fun nextLong(): Long {
@@ -35,7 +37,10 @@ class SeededRng(seed: Long) {
         }
     }
 
-    fun nextInt(from: Int, until: Int): Int {
+    fun nextInt(
+        from: Int,
+        until: Int,
+    ): Int {
         require(until > from) { "empty range [$from,$until)" }
         return from + nextInt(until - from)
     }
@@ -53,7 +58,9 @@ class SeededRng(seed: Long) {
         val out = input.toMutableList()
         for (i in out.lastIndex downTo 1) {
             val j = nextInt(i + 1)
-            val tmp = out[i]; out[i] = out[j]; out[j] = tmp
+            val tmp = out[i]
+            out[i] = out[j]
+            out[j] = tmp
         }
         return out
     }
@@ -67,6 +74,7 @@ class SeededRng(seed: Long) {
         private const val GOLDEN: Long = -7046029254386353131L // 0x9E3779B97F4A7C15
         private const val MIX_A: Long = -4658895280553007687L // 0xBF58476D1CE4E5B9
         private const val MIX_B: Long = -7723592293110705685L // 0x94D049BB133111EB
+
         fun fromString(seed: String): SeededRng = SeededRng(Hashing.fnv1a64(seed))
     }
 }
@@ -101,7 +109,8 @@ object Hashing {
         val sb = StringBuilder(bytes.size * 2)
         for (b in bytes) {
             val v = b.toInt() and 0xFF
-            sb.append(digits[v ushr 4]); sb.append(digits[v and 0xF])
+            sb.append(digits[v ushr 4])
+            sb.append(digits[v and 0xF])
         }
         return sb.toString()
     }
@@ -117,15 +126,18 @@ object Hashing {
         return out
     }
 
-    private fun digit(c: Char): Int? = when (c) {
-        in '0'..'9' -> c - '0'
-        in 'a'..'f' -> c - 'a' + 10
-        in 'A'..'F' -> c - 'A' + 10
-        else -> null
-    }
+    private fun digit(c: Char): Int? =
+        when (c) {
+            in '0'..'9' -> c - '0'
+            in 'a'..'f' -> c - 'a' + 10
+            in 'A'..'F' -> c - 'A' + 10
+            else -> null
+        }
 
-    fun isHex(text: String, expectedLength: Int): Boolean =
-        text.length == expectedLength && text.all { digit(it) != null }
+    fun isHex(
+        text: String,
+        expectedLength: Int,
+    ): Boolean = text.length == expectedLength && text.all { digit(it) != null }
 }
 
 /**
@@ -136,37 +148,68 @@ object Hashing {
 class CanonicalWriter {
     private val sb = StringBuilder()
 
-    fun field(tag: String, value: String): CanonicalWriter {
+    fun field(
+        tag: String,
+        value: String,
+    ): CanonicalWriter {
         require(tag.isNotEmpty() && tag.all { it in 'a'..'z' || it in '0'..'9' || it == '_' }) {
             "invalid canonical tag: $tag"
         }
-        sb.append(tag).append('=').append(value.length).append(':').append(value).append(';')
+        sb
+            .append(tag)
+            .append('=')
+            .append(value.length)
+            .append(':')
+            .append(value)
+            .append(';')
         return this
     }
 
-    fun field(tag: String, value: Long): CanonicalWriter = field(tag, value.toString())
-    fun field(tag: String, value: Int): CanonicalWriter = field(tag, value.toString())
-    fun field(tag: String, value: Boolean): CanonicalWriter = field(tag, if (value) "1" else "0")
+    fun field(
+        tag: String,
+        value: Long,
+    ): CanonicalWriter = field(tag, value.toString())
+
+    fun field(
+        tag: String,
+        value: Int,
+    ): CanonicalWriter = field(tag, value.toString())
+
+    fun field(
+        tag: String,
+        value: Boolean,
+    ): CanonicalWriter = field(tag, if (value) "1" else "0")
 
     /** Doubles are encoded by raw bits: -0.0 and 0.0 stay distinct, NaN is rejected. */
-    fun field(tag: String, value: Double): CanonicalWriter {
+    fun field(
+        tag: String,
+        value: Double,
+    ): CanonicalWriter {
         require(!value.isNaN()) { "NaN has no canonical encoding" }
         return field(tag, value.toRawBits().toString(16))
     }
 
-    fun list(tag: String, values: List<String>): CanonicalWriter {
+    fun list(
+        tag: String,
+        values: List<String>,
+    ): CanonicalWriter {
         field(tag + "_n", values.size)
         values.forEachIndexed { i, v -> field(tag + "_" + i, v) }
         return this
     }
 
     fun build(): String = sb.toString()
+
     fun bytes(): ByteArray = build().toByteArray(Charsets.UTF_8)
+
     fun digestHex(): String = Hashing.sha256Hex(bytes())
 }
 
 object CanonicalReader {
-    data class Parsed(val fields: Map<String, String>, val order: List<String>)
+    data class Parsed(
+        val fields: Map<String, String>,
+        val order: List<String>,
+    )
 
     /** Strict parser: any malformation returns null instead of guessing. */
     fun parse(text: String): Parsed? {
@@ -194,7 +237,10 @@ object CanonicalReader {
 }
 
 /** Exact rational arithmetic for frame rates and densities: no float drift. */
-data class Rational(val numerator: Long, val denominator: Long) : Comparable<Rational> {
+data class Rational(
+    val numerator: Long,
+    val denominator: Long,
+) : Comparable<Rational> {
     init {
         require(denominator != 0L) { "zero denominator" }
     }
@@ -212,8 +258,7 @@ data class Rational(val numerator: Long, val denominator: Long) : Comparable<Rat
     operator fun minus(other: Rational): Rational =
         Rational(numerator * other.denominator - other.numerator * denominator, denominator * other.denominator).normalized()
 
-    operator fun times(other: Rational): Rational =
-        Rational(numerator * other.numerator, denominator * other.denominator).normalized()
+    operator fun times(other: Rational): Rational = Rational(numerator * other.numerator, denominator * other.denominator).normalized()
 
     operator fun div(other: Rational): Rational {
         require(other.numerator != 0L) { "division by zero rational" }
@@ -226,7 +271,8 @@ data class Rational(val numerator: Long, val denominator: Long) : Comparable<Rat
         val left = numerator * other.denominator
         val right = other.numerator * denominator
         // Denominators may be negative before normalization; compare normalized forms.
-        val a = normalized(); val b = other.normalized()
+        val a = normalized()
+        val b = other.normalized()
         val l = a.numerator * b.denominator
         val r = b.numerator * a.denominator
         return l.compareTo(r).also { require(left != Long.MIN_VALUE || right != Long.MIN_VALUE) }
@@ -237,8 +283,11 @@ data class Rational(val numerator: Long, val denominator: Long) : Comparable<Rat
     /** Floor for possibly negative values, exact. */
     fun floorToLong(): Long {
         val n = normalized()
-        return if (n.numerator >= 0) n.numerator / n.denominator
-        else -((-n.numerator + n.denominator - 1) / n.denominator)
+        return if (n.numerator >= 0) {
+            n.numerator / n.denominator
+        } else {
+            -((-n.numerator + n.denominator - 1) / n.denominator)
+        }
     }
 
     fun ceilToLong(): Long = -(-this).floorToLong()
@@ -252,9 +301,10 @@ data class Rational(val numerator: Long, val denominator: Long) : Comparable<Rat
     }
 
     override fun equals(other: Any?): Boolean =
-        other is Rational && normalized().let { a ->
-            other.normalized().let { b -> a.numerator == b.numerator && a.denominator == b.denominator }
-        }
+        other is Rational &&
+            normalized().let { a ->
+                other.normalized().let { b -> a.numerator == b.numerator && a.denominator == b.denominator }
+            }
 
     override fun hashCode(): Int {
         val n = normalized()
@@ -269,6 +319,7 @@ data class Rational(val numerator: Long, val denominator: Long) : Comparable<Rat
     companion object {
         val ZERO = Rational(0, 1)
         val ONE = Rational(1, 1)
+
         fun of(value: Long): Rational = Rational(value, 1)
 
         fun parse(text: String): Rational? {
@@ -285,18 +336,26 @@ data class Rational(val numerator: Long, val denominator: Long) : Comparable<Rat
         }
 
         /** Best rational approximation with bounded denominator (continued fractions). */
-        fun approximate(value: Double, maxDenominator: Long): Rational {
+        fun approximate(
+            value: Double,
+            maxDenominator: Long,
+        ): Rational {
             require(maxDenominator >= 1)
             require(value.isFinite())
             var a = value
-            var pPrev = 0L; var p = 1L
-            var qPrev = 1L; var q = 0L
+            var pPrev = 0L
+            var p = 1L
+            var qPrev = 1L
+            var q = 0L
             repeat(64) {
                 val term = kotlin.math.floor(a).toLong()
                 val pNext = term * p + pPrev
                 val qNext = term * q + qPrev
                 if (qNext > maxDenominator) return Rational(p, q).normalized()
-                pPrev = p; p = pNext; qPrev = q; q = qNext
+                pPrev = p
+                p = pNext
+                qPrev = q
+                q = qNext
                 val frac = a - term
                 if (frac < 1e-12) return Rational(p, q).normalized()
                 a = 1.0 / frac
@@ -304,9 +363,17 @@ data class Rational(val numerator: Long, val denominator: Long) : Comparable<Rat
             return Rational(p, q).normalized()
         }
 
-        private fun gcd(a: Long, b: Long): Long {
-            var x = a; var y = b
-            while (y != 0L) { val t = x % y; x = y; y = t }
+        private fun gcd(
+            a: Long,
+            b: Long,
+        ): Long {
+            var x = a
+            var y = b
+            while (y != 0L) {
+                val t = x % y
+                x = y
+                y = t
+            }
             return if (x == 0L) 1L else x
         }
     }
@@ -321,11 +388,18 @@ object Stats {
     }
 
     /** Nearest-rank percentile, p in (0,100]. */
-    fun percentile(values: List<Double>, p: Double): Double {
+    fun percentile(
+        values: List<Double>,
+        p: Double,
+    ): Double {
         require(values.isNotEmpty())
         require(p > 0.0 && p <= 100.0)
         val sorted = values.sorted()
-        val rank = kotlin.math.ceil(p / 100.0 * sorted.size).toInt().coerceIn(1, sorted.size)
+        val rank =
+            kotlin.math
+                .ceil(p / 100.0 * sorted.size)
+                .toInt()
+                .coerceIn(1, sorted.size)
         return sorted[rank - 1]
     }
 
@@ -348,7 +422,10 @@ object Stats {
         return median(values.map { kotlin.math.abs(it - med) })
     }
 
-    fun trimmedMean(values: List<Double>, trimFraction: Double): Double {
+    fun trimmedMean(
+        values: List<Double>,
+        trimFraction: Double,
+    ): Double {
         require(values.isNotEmpty())
         require(trimFraction in 0.0..0.45)
         val sorted = values.sorted()
@@ -368,7 +445,10 @@ object Stats {
      * Mann-Whitney U statistic (two-sided normal approximation z-score).
      * Positive z means sample A tends to be larger than sample B.
      */
-    fun mannWhitneyZ(a: List<Double>, b: List<Double>): Double {
+    fun mannWhitneyZ(
+        a: List<Double>,
+        b: List<Double>,
+    ): Double {
         require(a.isNotEmpty() && b.isNotEmpty())
         val combined = (a.map { it to 0 } + b.map { it to 1 }).sortedBy { it.first }
         var rankSumA = 0.0
@@ -380,7 +460,8 @@ object Stats {
             for (k in i..j) if (combined[k].second == 0) rankSumA += avgRank
             i = j + 1
         }
-        val n1 = a.size.toDouble(); val n2 = b.size.toDouble()
+        val n1 = a.size.toDouble()
+        val n2 = b.size.toDouble()
         val u = rankSumA - n1 * (n1 + 1) / 2.0
         val mu = n1 * n2 / 2.0
         val sigma = kotlin.math.sqrt(n1 * n2 * (n1 + n2 + 1) / 12.0)
@@ -388,11 +469,21 @@ object Stats {
     }
 
     /** Cliff's delta effect size in [-1,1]. */
-    fun cliffsDelta(a: List<Double>, b: List<Double>): Double {
+    fun cliffsDelta(
+        a: List<Double>,
+        b: List<Double>,
+    ): Double {
         require(a.isNotEmpty() && b.isNotEmpty())
-        var greater = 0L; var less = 0L
-        for (x in a) for (y in b) {
-            if (x > y) greater++ else if (x < y) less++
+        var greater = 0L
+        var less = 0L
+        for (x in a) {
+            for (y in b) {
+                if (x > y) {
+                    greater++
+                } else if (x < y) {
+                    less++
+                }
+            }
         }
         return (greater - less).toDouble() / (a.size.toDouble() * b.size.toDouble())
     }
@@ -400,15 +491,25 @@ object Stats {
 
 /** Logical (monotonic, caller-supplied) time in milliseconds. Never wall clock. */
 @JvmInline
-value class LogicalTime(val millis: Long) : Comparable<LogicalTime> {
+value class LogicalTime(
+    val millis: Long,
+) : Comparable<LogicalTime> {
     operator fun plus(deltaMillis: Long): LogicalTime = LogicalTime(millis + deltaMillis)
+
     operator fun minus(other: LogicalTime): Long = millis - other.millis
+
     override fun compareTo(other: LogicalTime): Int = millis.compareTo(other.millis)
-    companion object { val ZERO = LogicalTime(0) }
+
+    companion object {
+        val ZERO = LogicalTime(0)
+    }
 }
 
 /** Half-open frame range [start, endExclusive). */
-data class FrameRange(val start: Long, val endExclusive: Long) {
+data class FrameRange(
+    val start: Long,
+    val endExclusive: Long,
+) {
     init {
         require(start >= 0) { "frame range start negative: $start" }
         require(endExclusive >= start) { "frame range inverted: [$start,$endExclusive)" }
@@ -416,20 +517,23 @@ data class FrameRange(val start: Long, val endExclusive: Long) {
 
     val length: Long get() = endExclusive - start
     val isEmpty: Boolean get() = length == 0L
+
     operator fun contains(frame: Long): Boolean = frame in start until endExclusive
 
     fun overlaps(other: FrameRange): Boolean = start < other.endExclusive && other.start < endExclusive
 
     fun intersect(other: FrameRange): FrameRange? {
-        val s = maxOf(start, other.start); val e = minOf(endExclusive, other.endExclusive)
+        val s = maxOf(start, other.start)
+        val e = minOf(endExclusive, other.endExclusive)
         return if (e > s) FrameRange(s, e) else null
     }
 
-    fun unionIfContiguous(other: FrameRange): FrameRange? = when {
-        overlaps(other) || endExclusive == other.start || other.endExclusive == start ->
-            FrameRange(minOf(start, other.start), maxOf(endExclusive, other.endExclusive))
-        else -> null
-    }
+    fun unionIfContiguous(other: FrameRange): FrameRange? =
+        when {
+            overlaps(other) || endExclusive == other.start || other.endExclusive == start ->
+                FrameRange(minOf(start, other.start), maxOf(endExclusive, other.endExclusive))
+            else -> null
+        }
 
     /** Split at an absolute frame; both sides may be empty. */
     fun splitAt(frame: Long): Pair<FrameRange, FrameRange> {
@@ -440,7 +544,11 @@ data class FrameRange(val start: Long, val endExclusive: Long) {
     fun shiftedBy(delta: Long): FrameRange = FrameRange(start + delta, endExclusive + delta)
 
     companion object {
-        fun ofLength(start: Long, length: Long): FrameRange = FrameRange(start, start + length)
+        fun ofLength(
+            start: Long,
+            length: Long,
+        ): FrameRange = FrameRange(start, start + length)
+
         /** Merge overlapping/contiguous ranges into a minimal sorted list. */
         fun coalesce(ranges: List<FrameRange>): List<FrameRange> {
             val sorted = ranges.filter { !it.isEmpty }.sortedBy { it.start }
@@ -457,9 +565,20 @@ data class FrameRange(val start: Long, val endExclusive: Long) {
     }
 }
 
-fun Long.clamp(min: Long, max: Long): Long = coerceIn(min, max)
-fun Int.clamp(min: Int, max: Int): Int = coerceIn(min, max)
-fun Double.clamp(min: Double, max: Double): Double = coerceIn(min, max)
+fun Long.clamp(
+    min: Long,
+    max: Long,
+): Long = coerceIn(min, max)
+
+fun Int.clamp(
+    min: Int,
+    max: Int,
+): Int = coerceIn(min, max)
+
+fun Double.clamp(
+    min: Double,
+    max: Double,
+): Double = coerceIn(min, max)
 
 /** Exponential backoff with seeded jitter; deterministic for a given seed. */
 class BackoffPolicy(
@@ -487,7 +606,10 @@ class BackoffPolicy(
     }
 
     /** Stateless variant: same (attempt, key) always yields the same delay. */
-    fun delayForAttempt(attempt: Int, key: String): Long {
+    fun delayForAttempt(
+        attempt: Int,
+        key: String,
+    ): Long {
         val local = SeededRng(Hashing.fnv1a64(key) xor attempt.toLong())
         var raw = baseMillis.toDouble()
         repeat(attempt) { raw *= multiplier }

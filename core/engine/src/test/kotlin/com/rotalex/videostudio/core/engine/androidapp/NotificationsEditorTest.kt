@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class NotificationsTest {
-
     private fun decide(
         spec: NotificationSpec,
         permission: NotificationPermission = NotificationPermission.GRANTED,
@@ -15,9 +14,16 @@ class NotificationsTest {
         foreground: Boolean = false,
         dedup: Map<String, Long> = emptyMap(),
         nowMs: Long = Fixtures.NOW,
-    ): NotificationDecision = decideNotification(
-        spec, permission, prefs, minuteOfDay, foreground, dedup, nowMs,
-    )
+    ): NotificationDecision =
+        decideNotification(
+            spec,
+            permission,
+            prefs,
+            minuteOfDay,
+            foreground,
+            dedup,
+            nowMs,
+        )
 
     @Test
     fun `permission denied keeps notification in inbox only`() {
@@ -33,10 +39,12 @@ class NotificationsTest {
         val spec = NotificationFactory.renderCompleted(Fixtures.job(), Fixtures.NOW)
         val prefs = NotificationPreferences(renderDoneEnabled = false)
         assertTrue(decide(spec, prefs = prefs) is NotificationDecision.InboxOnly)
-        val noChannel = NotificationPreferences(
-            enabledChannels = NotificationChannelId.entries.toSet() -
-                NotificationChannelId.RENDER_DONE,
-        )
+        val noChannel =
+            NotificationPreferences(
+                enabledChannels =
+                    NotificationChannelId.entries.toSet() -
+                        NotificationChannelId.RENDER_DONE,
+            )
         assertTrue(decide(spec, prefs = noChannel) is NotificationDecision.InboxOnly)
     }
 
@@ -98,22 +106,25 @@ class NotificationsTest {
     fun `reducer posts to shade and inbox, progress skips inbox`() {
         var state = NotificationState(permission = NotificationPermission.GRANTED)
         val spec = NotificationFactory.renderCompleted(Fixtures.job(), Fixtures.NOW)
-        var reduction = NotificationReducer.reduce(
-            state,
-            NotificationIntent.Post(spec, 12 * 60, false, Fixtures.NOW, Fixtures.accountId),
-        )
+        var reduction =
+            NotificationReducer.reduce(
+                state,
+                NotificationIntent.Post(spec, 12 * 60, false, Fixtures.NOW, Fixtures.accountId),
+            )
         state = reduction.state
         assertEquals(1, state.unreadCount)
         assertTrue(reduction.effects.any { it is NotificationEffect.PostToShade })
 
-        val progress = NotificationFactory.renderProgress(
-            RenderSummary(1, 0, Progress(0.5), "Rendering"),
-            Fixtures.NOW,
-        )
-        reduction = NotificationReducer.reduce(
-            state,
-            NotificationIntent.Post(progress, 12 * 60, false, Fixtures.NOW),
-        )
+        val progress =
+            NotificationFactory.renderProgress(
+                RenderSummary(1, 0, Progress(0.5), "Rendering"),
+                Fixtures.NOW,
+            )
+        reduction =
+            NotificationReducer.reduce(
+                state,
+                NotificationIntent.Post(progress, 12 * 60, false, Fixtures.NOW),
+            )
         state = reduction.state
         assertEquals(1, state.inbox.size) // progress did not add an inbox item
 
@@ -147,13 +158,13 @@ class NotificationsTest {
 }
 
 class EditorSessionTest {
-
-    private fun session(): EditorSessionState = EditorSessionState(
-        projectId = Fixtures.projectId,
-        videoId = Fixtures.videoId,
-        durationMs = 60_000,
-        preview = PreviewState(durationMs = 60_000),
-    )
+    private fun session(): EditorSessionState =
+        EditorSessionState(
+            projectId = Fixtures.projectId,
+            videoId = Fixtures.videoId,
+            durationMs = 60_000,
+            preview = PreviewState(durationMs = 60_000),
+        )
 
     @Test
     fun `selection single additive and retain`() {
@@ -171,6 +182,7 @@ class EditorSessionTest {
     @Test
     fun `undo stack push undo redo and redo invalidation`() {
         val stack = UndoStack(capacity = 3)
+
         fun entry(label: String) = UndoEntry(label, Fixtures.NOW, 1, "inv", "fwd")
         stack.push(entry("a"))
         stack.push(entry("b"))
@@ -187,9 +199,12 @@ class EditorSessionTest {
 
     @Test
     fun `preview playback advance loop and end`() {
-        var preview = PreviewState(
-            playback = PlaybackState.PLAYING, positionMs = 59_000, durationMs = 60_000,
-        )
+        var preview =
+            PreviewState(
+                playback = PlaybackState.PLAYING,
+                positionMs = 59_000,
+                durationMs = 60_000,
+            )
         preview = preview.advance(2_000)
         assertEquals(PlaybackState.ENDED, preview.playback)
         assertEquals(60_000, preview.positionMs)
@@ -197,12 +212,13 @@ class EditorSessionTest {
         assertEquals(PlaybackState.PLAYING, preview.playback)
         assertEquals(0, preview.positionMs)
 
-        val looping = PreviewState(
-            playback = PlaybackState.PLAYING,
-            positionMs = 59_000,
-            durationMs = 60_000,
-            loop = true,
-        ).advance(2_000)
+        val looping =
+            PreviewState(
+                playback = PlaybackState.PLAYING,
+                positionMs = 59_000,
+                durationMs = 60_000,
+                loop = true,
+            ).advance(2_000)
         assertEquals(1_000, looping.positionMs)
 
         val paused = PreviewState(playback = PlaybackState.PAUSED, durationMs = 60_000)
@@ -212,21 +228,26 @@ class EditorSessionTest {
     @Test
     fun `autosave debounce and dirty tracking`() {
         val reducer = EditorReducer(autosaveEnabled = true)
-        var reduction = reducer.reduce(
-            session(),
-            EditorIntent.DocumentChanged(newVersion = 1, durationMs = 60_000, atMs = Fixtures.NOW),
-        )
+        var reduction =
+            reducer.reduce(
+                session(),
+                EditorIntent.DocumentChanged(newVersion = 1, durationMs = 60_000, atMs = Fixtures.NOW),
+            )
         assertTrue(reduction.state.isDirty)
-        val scheduled = reduction.effects
-            .filterIsInstance<EditorEffect.ScheduleAutosave>().first()
+        val scheduled =
+            reduction.effects
+                .filterIsInstance<EditorEffect.ScheduleAutosave>()
+                .first()
         assertEquals(Fixtures.NOW + EditorReducer.AUTOSAVE_DEBOUNCE_MS, scheduled.atMs)
 
         var state = reducer.reduce(reduction.state, EditorIntent.SaveStarted).state
         // Edit lands while saving.
-        state = reducer.reduce(
-            state,
-            EditorIntent.DocumentChanged(2, 61_000, Fixtures.NOW + 1_000),
-        ).state
+        state =
+            reducer
+                .reduce(
+                    state,
+                    EditorIntent.DocumentChanged(2, 61_000, Fixtures.NOW + 1_000),
+                ).state
         reduction = reducer.reduce(state, EditorIntent.SaveSucceeded(savedVersion = 1))
         assertTrue(reduction.state.isDirty) // version 2 not saved yet
         assertTrue(
@@ -239,9 +260,12 @@ class EditorSessionTest {
     @Test
     fun `playhead clamps and zoom clamps`() {
         val reducer = EditorReducer()
-        var state = reducer.reduce(
-            session(), EditorIntent.PlayheadMoved(999_999),
-        ).state
+        var state =
+            reducer
+                .reduce(
+                    session(),
+                    EditorIntent.PlayheadMoved(999_999),
+                ).state
         assertEquals(60_000, state.playheadMs)
         state = reducer.reduce(state, EditorIntent.SetZoom(10_000f)).state
         assertEquals(EditorReducer.MAX_ZOOM, state.zoomPxPerSecond)
@@ -250,9 +274,12 @@ class EditorSessionTest {
     @Test
     fun `panel toggle returns to timeline`() {
         val reducer = EditorReducer()
-        var state = reducer.reduce(
-            session(), EditorIntent.OpenPanel(EditorPanel.TEXT),
-        ).state
+        var state =
+            reducer
+                .reduce(
+                    session(),
+                    EditorIntent.OpenPanel(EditorPanel.TEXT),
+                ).state
         assertEquals(EditorPanel.TEXT, state.panel)
         state = reducer.reduce(state, EditorIntent.OpenPanel(EditorPanel.TEXT)).state
         assertEquals(EditorPanel.TIMELINE, state.panel)
@@ -260,10 +287,11 @@ class EditorSessionTest {
 
     @Test
     fun `snap position honours threshold and toggle`() {
-        val points = listOf(
-            SnapPoint(10_000, SnapKind.CLIP_START),
-            SnapPoint(20_000, SnapKind.MARKER),
-        )
+        val points =
+            listOf(
+                SnapPoint(10_000, SnapKind.CLIP_START),
+                SnapPoint(20_000, SnapKind.MARKER),
+            )
         assertEquals(10_000, snapPosition(10_200, points, thresholdMs = 500, enabled = true))
         assertEquals(12_000, snapPosition(12_000, points, thresholdMs = 500, enabled = true))
         assertEquals(10_200, snapPosition(10_200, points, thresholdMs = 500, enabled = false))

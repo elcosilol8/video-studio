@@ -19,28 +19,45 @@ import kotlin.math.min
 /** Vector primitive inside a panel frame, normalized coordinates. */
 sealed interface DrawPrimitive {
     data class Rect(
-        val x: Double, val y: Double, val w: Double, val h: Double,
-        val fill: String, val stroke: String = "",
+        val x: Double,
+        val y: Double,
+        val w: Double,
+        val h: Double,
+        val fill: String,
+        val stroke: String = "",
     ) : DrawPrimitive
 
     data class Circle(
-        val cx: Double, val cy: Double, val r: Double,
-        val fill: String, val stroke: String = "",
+        val cx: Double,
+        val cy: Double,
+        val r: Double,
+        val fill: String,
+        val stroke: String = "",
     ) : DrawPrimitive
 
     data class Line(
-        val x1: Double, val y1: Double, val x2: Double, val y2: Double,
-        val stroke: String, val width: Double = 1.0,
+        val x1: Double,
+        val y1: Double,
+        val x2: Double,
+        val y2: Double,
+        val stroke: String,
+        val width: Double = 1.0,
     ) : DrawPrimitive
 
     data class Arrow(
-        val x1: Double, val y1: Double, val x2: Double, val y2: Double,
+        val x1: Double,
+        val y1: Double,
+        val x2: Double,
+        val y2: Double,
         val stroke: String,
     ) : DrawPrimitive
 
     data class Label(
-        val x: Double, val y: Double, val text: String,
-        val size: Double = 0.045, val anchor: String = "middle",
+        val x: Double,
+        val y: Double,
+        val text: String,
+        val size: Double = 0.045,
+        val anchor: String = "middle",
     ) : DrawPrimitive
 }
 
@@ -82,20 +99,19 @@ data class PageSpec(
     val contentWidth: Double get() = pageWidth - 2 * margin
     val contentHeight: Double get() = pageHeight - 2 * margin - headerHeight
 
-    fun cellWidth(): Double =
-        (contentWidth - gutterX * (columns - 1)) / columns
+    fun cellWidth(): Double = (contentWidth - gutterX * (columns - 1)) / columns
 
     /** Rows that fit for panels of [aspect] plus caption blocks. */
     fun rowsPerPage(aspect: AspectRatio): Int {
         val frameHeight = cellWidth() / aspect.ratio
         val cellHeight = frameHeight + captionHeight
-        val rows = ((contentHeight + gutterY) / (cellHeight + gutterY))
-            .toInt()
+        val rows =
+            ((contentHeight + gutterY) / (cellHeight + gutterY))
+                .toInt()
         return max(1, rows)
     }
 
-    fun panelsPerPage(aspect: AspectRatio): Int =
-        columns * rowsPerPage(aspect)
+    fun panelsPerPage(aspect: AspectRatio): Int = columns * rowsPerPage(aspect)
 }
 
 /** A panel placed on a page: frame rect + caption rect. */
@@ -123,15 +139,14 @@ data class StoryboardLayout(
 ) {
     val pageCount: Int get() = pages.size
     val panelCount: Int get() = pages.sumOf { it.size }
+
     fun allPlaced(): List<PlacedPanel> = pages.flatten()
 
     /** Reading-order index of a panel id, or -1. */
-    fun indexOf(panelId: String): Int =
-        allPlaced().indexOfFirst { it.panel.id == panelId }
+    fun indexOf(panelId: String): Int = allPlaced().indexOfFirst { it.panel.id == panelId }
 }
 
 object StoryboardPanels {
-
     /** Palette for placeholder drawings (hex, renderer-agnostic). */
     object Palette {
         const val SKY = "#BFE3F2"
@@ -153,18 +168,19 @@ object StoryboardPanels {
         shots: List<Shot>,
         aspect: AspectRatio = AspectRatio.VERTICAL_9_16,
         maxDialogueChars: Int = 110,
-    ): List<Panel> = shots.mapIndexed { i, shot ->
-        Panel(
-            id = StoryboardIds.panelId(i + 1),
-            shotId = shot.id,
-            sceneNumber = shot.sceneNumber,
-            caption = captionFor(shot),
-            dialogueExcerpt = excerpt(shot.dialogueText, maxDialogueChars),
-            durationSeconds = shot.durationSeconds,
-            aspect = aspect,
-            drawing = drawingFor(shot, aspect),
-        )
-    }
+    ): List<Panel> =
+        shots.mapIndexed { i, shot ->
+            Panel(
+                id = StoryboardIds.panelId(i + 1),
+                shotId = shot.id,
+                sceneNumber = shot.sceneNumber,
+                caption = captionFor(shot),
+                dialogueExcerpt = excerpt(shot.dialogueText, maxDialogueChars),
+                durationSeconds = shot.durationSeconds,
+                aspect = aspect,
+                drawing = drawingFor(shot, aspect),
+            )
+        }
 
     fun captionFor(shot: Shot): String {
         val sb = StringBuilder()
@@ -182,7 +198,10 @@ object StoryboardPanels {
     }
 
     /** Truncates at a word boundary with an ellipsis. */
-    fun excerpt(text: String, maxChars: Int): String {
+    fun excerpt(
+        text: String,
+        maxChars: Int,
+    ): String {
         val flat = text.replace(Regex("\\s+"), " ").trim()
         if (flat.length <= maxChars) return flat
         val cut = flat.lastIndexOf(' ', maxChars - 1)
@@ -195,24 +214,35 @@ object StoryboardPanels {
      * horizon by angle, figures sized/placed by shot scale and subject
      * count, movement arrow, direction arrow, size label.
      */
-    fun drawingFor(shot: Shot, aspect: AspectRatio): List<DrawPrimitive> {
+    fun drawingFor(
+        shot: Shot,
+        aspect: AspectRatio,
+    ): List<DrawPrimitive> {
         val prims = mutableListOf<DrawPrimitive>()
-        val exterior = shot.description.uppercase().contains("EXT.") ||
-            shot.size == ShotSize.EXTREME_WIDE
-        val horizon = when (shot.angle) {
-            CameraAngle.HIGH, CameraAngle.OVERHEAD -> 0.30
-            CameraAngle.LOW -> 0.72
-            else -> 0.58
-        }
+        val exterior =
+            shot.description.uppercase().contains("EXT.") ||
+                shot.size == ShotSize.EXTREME_WIDE
+        val horizon =
+            when (shot.angle) {
+                CameraAngle.HIGH, CameraAngle.OVERHEAD -> 0.30
+                CameraAngle.LOW -> 0.72
+                else -> 0.58
+            }
         prims.add(
             DrawPrimitive.Rect(
-                0.0, 0.0, 1.0, horizon,
+                0.0,
+                0.0,
+                1.0,
+                horizon,
                 if (exterior) Palette.SKY else Palette.INTERIOR,
             ),
         )
         prims.add(
             DrawPrimitive.Rect(
-                0.0, horizon, 1.0, 1.0 - horizon,
+                0.0,
+                horizon,
+                1.0,
+                1.0 - horizon,
                 if (exterior) Palette.GROUND else Palette.FLOOR,
             ),
         )
@@ -229,11 +259,12 @@ object StoryboardPanels {
             )
         }
 
-        val subjects = when {
-            shot.characters.isNotEmpty() -> shot.characters
-            shot.subject.isNotBlank() -> listOf(shot.subject)
-            else -> emptyList()
-        }.take(4)
+        val subjects =
+            when {
+                shot.characters.isNotEmpty() -> shot.characters
+                shot.subject.isNotBlank() -> listOf(shot.subject)
+                else -> emptyList()
+            }.take(4)
 
         val figureHeight = figureHeightFor(shot.size)
         val baseY = min(0.97, horizon + (1.0 - horizon) * 0.82)
@@ -241,7 +272,9 @@ object StoryboardPanels {
             // Empty frame: centered location label.
             prims.add(
                 DrawPrimitive.Label(
-                    0.5, 0.5, shot.locationKey.ifBlank { shot.subject },
+                    0.5,
+                    0.5,
+                    shot.locationKey.ifBlank { shot.subject },
                     0.05,
                 ),
             )
@@ -255,11 +288,12 @@ object StoryboardPanels {
                         cx = cx,
                         baseY = baseY,
                         height = h,
-                        fill = if (i % 2 == 0) {
-                            Palette.FIGURE
-                        } else {
-                            Palette.FIGURE_ALT
-                        },
+                        fill =
+                            if (i % 2 == 0) {
+                                Palette.FIGURE
+                            } else {
+                                Palette.FIGURE_ALT
+                            },
                         label = name,
                         aspect = aspect,
                     ),
@@ -271,9 +305,10 @@ object StoryboardPanels {
         when (shot.movement) {
             CameraMovement.PAN, CameraMovement.TRACK,
             CameraMovement.DOLLY, CameraMovement.WHIP_PAN,
-            -> prims.add(
-                DrawPrimitive.Arrow(0.12, 0.94, 0.88, 0.94, Palette.ACCENT),
-            )
+            ->
+                prims.add(
+                    DrawPrimitive.Arrow(0.12, 0.94, 0.88, 0.94, Palette.ACCENT),
+                )
             CameraMovement.PUSH_IN, CameraMovement.ZOOM ->
                 prims.add(
                     DrawPrimitive.Arrow(0.5, 0.97, 0.5, 0.80, Palette.ACCENT),
@@ -307,12 +342,14 @@ object StoryboardPanels {
 
         // Screen-direction arrow at the top.
         when (shot.direction) {
-            ScreenDirection.LEFT_TO_RIGHT -> prims.add(
-                DrawPrimitive.Arrow(0.30, 0.06, 0.70, 0.06, Palette.INK),
-            )
-            ScreenDirection.RIGHT_TO_LEFT -> prims.add(
-                DrawPrimitive.Arrow(0.70, 0.06, 0.30, 0.06, Palette.INK),
-            )
+            ScreenDirection.LEFT_TO_RIGHT ->
+                prims.add(
+                    DrawPrimitive.Arrow(0.30, 0.06, 0.70, 0.06, Palette.INK),
+                )
+            ScreenDirection.RIGHT_TO_LEFT ->
+                prims.add(
+                    DrawPrimitive.Arrow(0.70, 0.06, 0.30, 0.06, Palette.INK),
+                )
             else -> Unit
         }
 
@@ -321,37 +358,46 @@ object StoryboardPanels {
         )
         prims.add(
             DrawPrimitive.Label(
-                0.96, 0.96, shot.lensMm.toString() + "mm", 0.04, "end",
+                0.96,
+                0.96,
+                shot.lensMm.toString() + "mm",
+                0.04,
+                "end",
             ),
         )
         return prims
     }
 
     /** Figure height as a fraction of frame height, by shot scale. */
-    fun figureHeightFor(size: ShotSize): Double = when (size) {
-        ShotSize.EXTREME_WIDE -> 0.16
-        ShotSize.WIDE -> 0.30
-        ShotSize.FULL -> 0.62
-        ShotSize.MEDIUM_WIDE -> 0.72
-        ShotSize.MEDIUM -> 0.80
-        ShotSize.MEDIUM_CLOSE_UP -> 0.92
-        ShotSize.CLOSE_UP -> 1.10
-        ShotSize.EXTREME_CLOSE_UP -> 1.45
-        ShotSize.INSERT -> 0.45
-        ShotSize.CUTAWAY -> 0.85
-    }
+    fun figureHeightFor(size: ShotSize): Double =
+        when (size) {
+            ShotSize.EXTREME_WIDE -> 0.16
+            ShotSize.WIDE -> 0.30
+            ShotSize.FULL -> 0.62
+            ShotSize.MEDIUM_WIDE -> 0.72
+            ShotSize.MEDIUM -> 0.80
+            ShotSize.MEDIUM_CLOSE_UP -> 0.92
+            ShotSize.CLOSE_UP -> 1.10
+            ShotSize.EXTREME_CLOSE_UP -> 1.45
+            ShotSize.INSERT -> 0.45
+            ShotSize.CUTAWAY -> 0.85
+        }
 
     /** Deterministic figure center-x positions for [count] subjects. */
-    fun figurePositions(count: Int, angle: CameraAngle): List<Double> =
+    fun figurePositions(
+        count: Int,
+        angle: CameraAngle,
+    ): List<Double> =
         when (count) {
             0 -> emptyList()
-            1 -> listOf(
-                when (angle) {
-                    CameraAngle.OVER_SHOULDER -> 0.62
-                    CameraAngle.PROFILE -> 0.42
-                    else -> 0.5
-                },
-            )
+            1 ->
+                listOf(
+                    when (angle) {
+                        CameraAngle.OVER_SHOULDER -> 0.62
+                        CameraAngle.PROFILE -> 0.42
+                        else -> 0.5
+                    },
+                )
             2 -> listOf(0.34, 0.66)
             3 -> listOf(0.24, 0.5, 0.76)
             else -> listOf(0.16, 0.39, 0.61, 0.84)
@@ -382,14 +428,22 @@ object StoryboardPanels {
         )
         prims.add(
             DrawPrimitive.Line(
-                cx, shoulderY + height * 0.04,
-                cx - armSpread, shoulderY + height * 0.26, fill, 1.8,
+                cx,
+                shoulderY + height * 0.04,
+                cx - armSpread,
+                shoulderY + height * 0.26,
+                fill,
+                1.8,
             ),
         )
         prims.add(
             DrawPrimitive.Line(
-                cx, shoulderY + height * 0.04,
-                cx + armSpread, shoulderY + height * 0.26, fill, 1.8,
+                cx,
+                shoulderY + height * 0.04,
+                cx + armSpread,
+                shoulderY + height * 0.26,
+                fill,
+                1.8,
             ),
         )
         prims.add(
@@ -401,8 +455,10 @@ object StoryboardPanels {
         if (label.isNotBlank()) {
             prims.add(
                 DrawPrimitive.Label(
-                    cx, min(0.995, baseY + 0.035),
-                    label.take(18), 0.036,
+                    cx,
+                    min(0.995, baseY + 0.035),
+                    label.take(18),
+                    0.036,
                 ),
             )
         }
@@ -440,7 +496,8 @@ object StoryboardPanels {
         }
 
         for (panel in panels) {
-            if (pageBreakPerScene && panel.sceneNumber != lastScene &&
+            if (pageBreakPerScene &&
+                panel.sceneNumber != lastScene &&
                 current.isNotEmpty()
             ) {
                 newPage()
@@ -449,8 +506,9 @@ object StoryboardPanels {
             val row = slot / spec.columns
             val column = slot % spec.columns
             val x = spec.margin + column * (cellW + spec.gutterX)
-            val y = spec.margin + spec.headerHeight +
-                row * (cellH + spec.gutterY)
+            val y =
+                spec.margin + spec.headerHeight +
+                    row * (cellH + spec.gutterY)
             current.add(
                 PlacedPanel(
                     panel = panel,
@@ -473,7 +531,11 @@ object StoryboardPanels {
     }
 
     /** Pages needed for [panelCount] panels under [spec]/[aspect]. */
-    fun pageCount(panelCount: Int, spec: PageSpec, aspect: AspectRatio): Int {
+    fun pageCount(
+        panelCount: Int,
+        spec: PageSpec,
+        aspect: AspectRatio,
+    ): Int {
         if (panelCount <= 0) return 0
         val perPage = max(1, spec.panelsPerPage(aspect))
         return ceil(panelCount.toDouble() / perPage).toInt()
@@ -483,7 +545,10 @@ object StoryboardPanels {
      * Contact-sheet grid for a target panel count: chooses columns so the
      * sheet is as square as possible given the panel aspect.
      */
-    fun contactSheetColumns(panelCount: Int, aspect: AspectRatio): Int {
+    fun contactSheetColumns(
+        panelCount: Int,
+        aspect: AspectRatio,
+    ): Int {
         if (panelCount <= 1) return 1
         var best = 1
         var bestScore = Double.MAX_VALUE
@@ -510,7 +575,8 @@ object StoryboardPanels {
                 ) {
                     findings.add(
                         Finding(
-                            "panel-out-of-page", Severity.ERROR,
+                            "panel-out-of-page",
+                            Severity.ERROR,
                             "Panel ${placed.panel.id} on page " +
                                 "${pageIndex + 1} exceeds the page area",
                             placed.panel.sceneNumber,
@@ -520,7 +586,8 @@ object StoryboardPanels {
                 if (placed.panel.caption.length > 140) {
                     findings.add(
                         Finding(
-                            "caption-too-long", Severity.INFO,
+                            "caption-too-long",
+                            Severity.INFO,
                             "Panel ${placed.panel.id} caption is " +
                                 "${placed.panel.caption.length} chars; " +
                                 "may overflow the caption block",
@@ -538,7 +605,8 @@ object StoryboardPanels {
                     if (overlapX && overlapY) {
                         findings.add(
                             Finding(
-                                "panel-overlap", Severity.ERROR,
+                                "panel-overlap",
+                                Severity.ERROR,
                                 "Panels ${a.panel.id} and ${b.panel.id} " +
                                     "overlap on page ${pageIndex + 1}",
                                 a.panel.sceneNumber,
@@ -555,67 +623,114 @@ object StoryboardPanels {
      * Renders one panel drawing as a standalone SVG string.
      * Deterministic attribute order and number formatting (2 decimals).
      */
-    fun panelSvg(panel: Panel, widthPx: Int = 360): String {
+    fun panelSvg(
+        panel: Panel,
+        widthPx: Int = 360,
+    ): String {
         val heightPx = panel.aspect.heightForWidth(widthPx)
         val sb = StringBuilder()
-        sb.append("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"")
-            .append(widthPx).append("\" height=\"").append(heightPx)
-            .append("\" viewBox=\"0 0 ").append(widthPx).append(' ')
-            .append(heightPx).append("\">\n")
+        sb
+            .append("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"")
+            .append(widthPx)
+            .append("\" height=\"")
+            .append(heightPx)
+            .append("\" viewBox=\"0 0 ")
+            .append(widthPx)
+            .append(' ')
+            .append(heightPx)
+            .append("\">\n")
+
         fun fx(v: Double): String = fmt(v * widthPx)
+
         fun fy(v: Double): String = fmt(v * heightPx)
         for (prim in panel.drawing) {
             when (prim) {
                 is DrawPrimitive.Rect -> {
-                    sb.append("<rect x=\"").append(fx(prim.x))
-                        .append("\" y=\"").append(fy(prim.y))
-                        .append("\" width=\"").append(fx(prim.w))
-                        .append("\" height=\"").append(fy(prim.h))
-                        .append("\" fill=\"").append(prim.fill).append('"')
+                    sb
+                        .append("<rect x=\"")
+                        .append(fx(prim.x))
+                        .append("\" y=\"")
+                        .append(fy(prim.y))
+                        .append("\" width=\"")
+                        .append(fx(prim.w))
+                        .append("\" height=\"")
+                        .append(fy(prim.h))
+                        .append("\" fill=\"")
+                        .append(prim.fill)
+                        .append('"')
                     if (prim.stroke.isNotEmpty()) {
-                        sb.append(" stroke=\"").append(prim.stroke)
+                        sb
+                            .append(" stroke=\"")
+                            .append(prim.stroke)
                             .append("\" stroke-width=\"1.5\"")
                     }
                     sb.append("/>\n")
                 }
                 is DrawPrimitive.Circle -> {
-                    sb.append("<circle cx=\"").append(fx(prim.cx))
-                        .append("\" cy=\"").append(fy(prim.cy))
-                        .append("\" r=\"").append(fmt(prim.r * widthPx))
-                        .append("\" fill=\"").append(prim.fill).append('"')
+                    sb
+                        .append("<circle cx=\"")
+                        .append(fx(prim.cx))
+                        .append("\" cy=\"")
+                        .append(fy(prim.cy))
+                        .append("\" r=\"")
+                        .append(fmt(prim.r * widthPx))
+                        .append("\" fill=\"")
+                        .append(prim.fill)
+                        .append('"')
                     if (prim.stroke.isNotEmpty()) {
-                        sb.append(" stroke=\"").append(prim.stroke)
+                        sb
+                            .append(" stroke=\"")
+                            .append(prim.stroke)
                             .append("\" stroke-width=\"1.5\"")
                     }
                     sb.append("/>\n")
                 }
                 is DrawPrimitive.Line -> {
-                    sb.append("<line x1=\"").append(fx(prim.x1))
-                        .append("\" y1=\"").append(fy(prim.y1))
-                        .append("\" x2=\"").append(fx(prim.x2))
-                        .append("\" y2=\"").append(fy(prim.y2))
-                        .append("\" stroke=\"").append(prim.stroke)
-                        .append("\" stroke-width=\"").append(fmt(prim.width))
+                    sb
+                        .append("<line x1=\"")
+                        .append(fx(prim.x1))
+                        .append("\" y1=\"")
+                        .append(fy(prim.y1))
+                        .append("\" x2=\"")
+                        .append(fx(prim.x2))
+                        .append("\" y2=\"")
+                        .append(fy(prim.y2))
+                        .append("\" stroke=\"")
+                        .append(prim.stroke)
+                        .append("\" stroke-width=\"")
+                        .append(fmt(prim.width))
                         .append("\" stroke-linecap=\"round\"/>\n")
                 }
                 is DrawPrimitive.Arrow -> {
-                    sb.append("<line x1=\"").append(fx(prim.x1))
-                        .append("\" y1=\"").append(fy(prim.y1))
-                        .append("\" x2=\"").append(fx(prim.x2))
-                        .append("\" y2=\"").append(fy(prim.y2))
-                        .append("\" stroke=\"").append(prim.stroke)
+                    sb
+                        .append("<line x1=\"")
+                        .append(fx(prim.x1))
+                        .append("\" y1=\"")
+                        .append(fy(prim.y1))
+                        .append("\" x2=\"")
+                        .append(fx(prim.x2))
+                        .append("\" y2=\"")
+                        .append(fy(prim.y2))
+                        .append("\" stroke=\"")
+                        .append(prim.stroke)
                         .append("\" stroke-width=\"2.5\"")
                         .append(" marker-end=\"url(#arrow)\"/>\n")
                 }
                 is DrawPrimitive.Label -> {
-                    sb.append("<text x=\"").append(fx(prim.x))
-                        .append("\" y=\"").append(fy(prim.y))
+                    sb
+                        .append("<text x=\"")
+                        .append(fx(prim.x))
+                        .append("\" y=\"")
+                        .append(fy(prim.y))
                         .append("\" font-size=\"")
                         .append(fmt(prim.size * heightPx))
-                        .append("\" text-anchor=\"").append(prim.anchor)
-                        .append("\" fill=\"").append(Palette.INK)
+                        .append("\" text-anchor=\"")
+                        .append(prim.anchor)
+                        .append("\" fill=\"")
+                        .append(Palette.INK)
                         .append("\" font-family=\"sans-serif\">")
-                        .append(escapeXml(prim.text)).append("</text>\n")
+                        .append(escapeXml(prim.text))
+                        .append("</text>\n")
                 }
             }
         }
@@ -625,13 +740,17 @@ object StoryboardPanels {
 
     private fun fmt(v: Double): String {
         val r = StoryboardMath.roundTo(v, 2)
-        return if (r == r.toLong().toDouble()) r.toLong().toString()
-        else r.toString()
+        return if (r == r.toLong().toDouble()) {
+            r.toLong().toString()
+        } else {
+            r.toString()
+        }
     }
 
-    fun escapeXml(text: String): String = text
-        .replace("&", "&amp;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-        .replace("\"", "&quot;")
+    fun escapeXml(text: String): String =
+        text
+            .replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace("\"", "&quot;")
 }

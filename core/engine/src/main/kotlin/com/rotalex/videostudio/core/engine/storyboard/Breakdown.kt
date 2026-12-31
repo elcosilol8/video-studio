@@ -46,8 +46,7 @@ data class ScriptBreakdown(
 ) {
     fun allBeats(): List<Beat> = scenes.flatMap { it.beats }
 
-    fun beatsOfKind(kind: BeatKind): List<Beat> =
-        allBeats().filter { it.kind == kind }
+    fun beatsOfKind(kind: BeatKind): List<Beat> = allBeats().filter { it.kind == kind }
 
     /** Intensity curve in beat order (for pacing charts). */
     fun intensityCurve(): List<Int> = allBeats().map { it.intensity }
@@ -63,85 +62,221 @@ data class ActBoundaries(
     val act2EndScene: Int,
     val act3EndScene: Int,
 ) {
-    fun actOf(sceneNumber: Int): Int = when {
-        sceneNumber <= act1EndScene -> 1
-        sceneNumber <= act2EndScene -> 2
-        else -> 3
-    }
+    fun actOf(sceneNumber: Int): Int =
+        when {
+            sceneNumber <= act1EndScene -> 1
+            sceneNumber <= act2EndScene -> 2
+            else -> 3
+        }
 }
 
 object BeatBreakdown {
-
     // Keyword cues, Spanish + English, matched on normalized lowercase text.
     // Order matters: more specific kinds are tested first.
-    private val cues: List<Pair<BeatKind, List<String>>> = listOf(
-        BeatKind.CALL_TO_ACTION to listOf(
-            "suscríbete", "suscribete", "subscribe", "comenta", "comment below",
-            "guarda este", "save this", "sígueme", "sigueme", "follow me",
-            "hazlo ahora", "do it now", "empieza hoy", "start today",
-            "link en", "link in bio", "compártelo", "compartelo", "share this",
-        ),
-        BeatKind.HOOK to listOf(
-            "¿sabías", "sabias que", "did you know", "nadie te dice",
-            "nobody tells you", "el error", "the mistake", "deja de",
-            "stop doing", "esto cambia", "this changes", "en 60 segundos",
-            "in 60 seconds", "atención", "warning",
-        ),
-        BeatKind.REVERSAL to listOf(
-            "pero en realidad", "but actually", "sin embargo", "however",
-            "resulta que", "it turns out", "al contrario", "on the contrary",
-            "plot twist", "giro inesperado",
-        ),
-        BeatKind.REVEAL to listOf(
-            "la verdad es", "the truth is", "descubrí", "descubri",
-            "discovered", "el secreto", "the secret", "revela", "reveals",
-            "por eso", "that's why", "esa es la razón", "the reason is",
-        ),
-        BeatKind.CLIMAX to listOf(
-            "finalmente", "finally", "el momento", "the moment",
-            "todo depende", "everything depends", "ahora o nunca",
-            "now or never", "el punto de no retorno", "point of no return",
-        ),
-        BeatKind.CONFLICT to listOf(
-            "problema", "problem", "falla", "fails", "error", "conflicto",
-            "conflict", "no funciona", "doesn't work", "pelea", "fight",
-            "obstáculo", "obstaculo", "obstacle", "riesgo", "risk",
-        ),
-        BeatKind.ESCALATION to listOf(
-            "peor", "worse", "cada vez más", "cada vez mas", "more and more",
-            "se complica", "gets harder", "aumenta", "increases",
-            "además", "ademas", "on top of that",
-        ),
-        BeatKind.RESOLUTION to listOf(
-            "la solución", "la solucion", "the solution", "se resuelve",
-            "is solved", "funciona", "it works", "logra", "achieves",
-            "consigue", "manages to",
-        ),
-        BeatKind.PAYOFF to listOf(
-            "resultado", "result", "así que", "asi que", "so now",
-            "en resumen", "in summary", "la lección", "la leccion",
-            "the lesson", "recuerda", "remember",
-        ),
-        BeatKind.COMEDIC to listOf(
-            "jaja", "haha", "broma", "joke", "ridículo", "ridiculo",
-            "absurdo", "absurd",
-        ),
-        BeatKind.EMOTIONAL to listOf(
-            "miedo", "fear", "amor", "love", "triste", "sad", "feliz",
-            "happy", "llora", "cries", "esperanza", "hope", "sueño",
-            "sueno", "dream",
-        ),
-        BeatKind.INCITING to listOf(
-            "un día", "un dia", "one day", "de repente", "suddenly",
-            "todo cambió", "todo cambio", "everything changed",
-            "recibe una", "receives a",
-        ),
-        BeatKind.EXPOSITION to listOf(
-            "hace años", "hace anos", "years ago", "en el pasado",
-            "in the past", "historia de", "history of", "contexto",
-            "background", "originalmente", "originally",
-        ),
-    )
+    private val cues: List<Pair<BeatKind, List<String>>> =
+        listOf(
+            BeatKind.CALL_TO_ACTION to
+                listOf(
+                    "suscríbete",
+                    "suscribete",
+                    "subscribe",
+                    "comenta",
+                    "comment below",
+                    "guarda este",
+                    "save this",
+                    "sígueme",
+                    "sigueme",
+                    "follow me",
+                    "hazlo ahora",
+                    "do it now",
+                    "empieza hoy",
+                    "start today",
+                    "link en",
+                    "link in bio",
+                    "compártelo",
+                    "compartelo",
+                    "share this",
+                ),
+            BeatKind.HOOK to
+                listOf(
+                    "¿sabías",
+                    "sabias que",
+                    "did you know",
+                    "nadie te dice",
+                    "nobody tells you",
+                    "el error",
+                    "the mistake",
+                    "deja de",
+                    "stop doing",
+                    "esto cambia",
+                    "this changes",
+                    "en 60 segundos",
+                    "in 60 seconds",
+                    "atención",
+                    "warning",
+                ),
+            BeatKind.REVERSAL to
+                listOf(
+                    "pero en realidad",
+                    "but actually",
+                    "sin embargo",
+                    "however",
+                    "resulta que",
+                    "it turns out",
+                    "al contrario",
+                    "on the contrary",
+                    "plot twist",
+                    "giro inesperado",
+                ),
+            BeatKind.REVEAL to
+                listOf(
+                    "la verdad es",
+                    "the truth is",
+                    "descubrí",
+                    "descubri",
+                    "discovered",
+                    "el secreto",
+                    "the secret",
+                    "revela",
+                    "reveals",
+                    "por eso",
+                    "that's why",
+                    "esa es la razón",
+                    "the reason is",
+                ),
+            BeatKind.CLIMAX to
+                listOf(
+                    "finalmente",
+                    "finally",
+                    "el momento",
+                    "the moment",
+                    "todo depende",
+                    "everything depends",
+                    "ahora o nunca",
+                    "now or never",
+                    "el punto de no retorno",
+                    "point of no return",
+                ),
+            BeatKind.CONFLICT to
+                listOf(
+                    "problema",
+                    "problem",
+                    "falla",
+                    "fails",
+                    "error",
+                    "conflicto",
+                    "conflict",
+                    "no funciona",
+                    "doesn't work",
+                    "pelea",
+                    "fight",
+                    "obstáculo",
+                    "obstaculo",
+                    "obstacle",
+                    "riesgo",
+                    "risk",
+                ),
+            BeatKind.ESCALATION to
+                listOf(
+                    "peor",
+                    "worse",
+                    "cada vez más",
+                    "cada vez mas",
+                    "more and more",
+                    "se complica",
+                    "gets harder",
+                    "aumenta",
+                    "increases",
+                    "además",
+                    "ademas",
+                    "on top of that",
+                ),
+            BeatKind.RESOLUTION to
+                listOf(
+                    "la solución",
+                    "la solucion",
+                    "the solution",
+                    "se resuelve",
+                    "is solved",
+                    "funciona",
+                    "it works",
+                    "logra",
+                    "achieves",
+                    "consigue",
+                    "manages to",
+                ),
+            BeatKind.PAYOFF to
+                listOf(
+                    "resultado",
+                    "result",
+                    "así que",
+                    "asi que",
+                    "so now",
+                    "en resumen",
+                    "in summary",
+                    "la lección",
+                    "la leccion",
+                    "the lesson",
+                    "recuerda",
+                    "remember",
+                ),
+            BeatKind.COMEDIC to
+                listOf(
+                    "jaja",
+                    "haha",
+                    "broma",
+                    "joke",
+                    "ridículo",
+                    "ridiculo",
+                    "absurdo",
+                    "absurd",
+                ),
+            BeatKind.EMOTIONAL to
+                listOf(
+                    "miedo",
+                    "fear",
+                    "amor",
+                    "love",
+                    "triste",
+                    "sad",
+                    "feliz",
+                    "happy",
+                    "llora",
+                    "cries",
+                    "esperanza",
+                    "hope",
+                    "sueño",
+                    "sueno",
+                    "dream",
+                ),
+            BeatKind.INCITING to
+                listOf(
+                    "un día",
+                    "un dia",
+                    "one day",
+                    "de repente",
+                    "suddenly",
+                    "todo cambió",
+                    "todo cambio",
+                    "everything changed",
+                    "recibe una",
+                    "receives a",
+                ),
+            BeatKind.EXPOSITION to
+                listOf(
+                    "hace años",
+                    "hace anos",
+                    "years ago",
+                    "en el pasado",
+                    "in the past",
+                    "historia de",
+                    "history of",
+                    "contexto",
+                    "background",
+                    "originalmente",
+                    "originally",
+                ),
+        )
 
     /**
      * Segments one scene into beats. A new beat starts on speaker change
@@ -168,18 +303,21 @@ object BeatBreakdown {
             }
             val indexInScene = beats.size + 1
             val text = slice.joinToString(" ") { it.text }
-            val kind = classify(
-                text = text,
-                isFirstBeatOfScript = scene.number == 1 && indexInScene == 1,
-                isLastBeatOfScene = endIndex == scene.elements.lastIndex,
-                positionRatio = scenePositionRatio,
-                hasDialogue = slice.any { it.isSpoken },
-            )
+            val kind =
+                classify(
+                    text = text,
+                    isFirstBeatOfScript = scene.number == 1 && indexInScene == 1,
+                    isLastBeatOfScene = endIndex == scene.elements.lastIndex,
+                    positionRatio = scenePositionRatio,
+                    hasDialogue = slice.any { it.isSpoken },
+                )
             val characters = slice.mapNotNull { it.character }.distinct()
-            val seconds = slice.filter { it.isSpoken }.sumOf {
-                NarrationTiming.estimate(it.text, options.profile).totalSeconds
-            } + slice.filter { it.kind == ElementKind.ACTION }
-                .sumOf { it.wordCount } * 0.12
+            val seconds =
+                slice.filter { it.isSpoken }.sumOf {
+                    NarrationTiming.estimate(it.text, options.profile).totalSeconds
+                } + slice
+                    .filter { it.kind == ElementKind.ACTION }
+                    .sumOf { it.wordCount } * 0.12
             beats.add(
                 Beat(
                     id = StoryboardIds.beatId(scene.number, indexInScene),
@@ -213,11 +351,15 @@ object BeatBreakdown {
                 }
                 else -> Unit
             }
-            val speakerChange = options.splitOnSpeakerChange &&
-                element.isSpoken && element.character != null &&
-                lastSpeaker != null && element.character != lastSpeaker
-            val overBudget = dialogueWords > options.maxDialogueWordsPerBeat ||
-                actionWords > options.maxActionWordsPerBeat
+            val speakerChange =
+                options.splitOnSpeakerChange &&
+                    element.isSpoken &&
+                    element.character != null &&
+                    lastSpeaker != null &&
+                    element.character != lastSpeaker
+            val overBudget =
+                dialogueWords > options.maxDialogueWordsPerBeat ||
+                    actionWords > options.maxActionWordsPerBeat
             if (rangeStart >= 0 && (speakerChange || overBudget)) {
                 flush(i - 1)
             }
@@ -253,12 +395,15 @@ object BeatBreakdown {
         return SceneBreakdown(
             sceneNumber = scene.number,
             beats = beats,
-            estimatedSeconds = StoryboardMath.seconds3(
-                beats.sumOf { it.estimatedSeconds },
-            ),
-            dialogueRatio = StoryboardMath.roundTo(
-                scene.dialogueWordCount.toDouble() / totalWords, 4,
-            ),
+            estimatedSeconds =
+                StoryboardMath.seconds3(
+                    beats.sumOf { it.estimatedSeconds },
+                ),
+            dialogueRatio =
+                StoryboardMath.roundTo(
+                    scene.dialogueWordCount.toDouble() / totalWords,
+                    4,
+                ),
         )
     }
 
@@ -270,10 +415,11 @@ object BeatBreakdown {
         val timing = NarrationTiming.timeScript(script, options.profile)
         val total = max(0.001, timing.totalSeconds)
         val starts = NarrationTiming.sceneStartTimes(timing)
-        val sceneBreakdowns = script.scenes.map { scene ->
-            val ratio = (starts[scene.number] ?: 0.0) / total
-            breakdownScene(scene, options, ratio)
-        }
+        val sceneBreakdowns =
+            script.scenes.map { scene ->
+                val ratio = (starts[scene.number] ?: 0.0) / total
+                breakdownScene(scene, options, ratio)
+            }
         return ScriptBreakdown(
             scenes = sceneBreakdowns,
             totalBeats = sceneBreakdowns.sumOf { it.beats.size },
@@ -283,7 +429,10 @@ object BeatBreakdown {
     }
 
     /** Three-act boundaries snapped to scenes nearest 25% / 75% of time. */
-    fun actBoundaries(script: Script, timing: ScriptTiming): ActBoundaries {
+    fun actBoundaries(
+        script: Script,
+        timing: ScriptTiming,
+    ): ActBoundaries {
         if (script.scenes.isEmpty()) return ActBoundaries(0, 0, 0)
         val total = max(0.001, timing.totalSeconds)
         var cumulative = 0.0
@@ -343,25 +492,30 @@ object BeatBreakdown {
     }
 
     /** Intensity 0..10 from kind base + textual emphasis signals. */
-    fun intensityFor(kind: BeatKind, text: String, positionRatio: Double): Int {
-        var base = when (kind) {
-            BeatKind.HOOK -> 8
-            BeatKind.CLIMAX -> 10
-            BeatKind.REVERSAL -> 9
-            BeatKind.CONFLICT -> 8
-            BeatKind.REVEAL -> 8
-            BeatKind.INCITING -> 7
-            BeatKind.ESCALATION -> 7
-            BeatKind.EMOTIONAL -> 7
-            BeatKind.CALL_TO_ACTION -> 7
-            BeatKind.PAYOFF -> 6
-            BeatKind.RESOLUTION -> 6
-            BeatKind.COMEDIC -> 5
-            BeatKind.SETUP -> 4
-            BeatKind.EXPOSITION -> 3
-            BeatKind.TRANSITION_BEAT -> 2
-            BeatKind.UNKNOWN -> 5
-        }
+    fun intensityFor(
+        kind: BeatKind,
+        text: String,
+        positionRatio: Double,
+    ): Int {
+        var base =
+            when (kind) {
+                BeatKind.HOOK -> 8
+                BeatKind.CLIMAX -> 10
+                BeatKind.REVERSAL -> 9
+                BeatKind.CONFLICT -> 8
+                BeatKind.REVEAL -> 8
+                BeatKind.INCITING -> 7
+                BeatKind.ESCALATION -> 7
+                BeatKind.EMOTIONAL -> 7
+                BeatKind.CALL_TO_ACTION -> 7
+                BeatKind.PAYOFF -> 6
+                BeatKind.RESOLUTION -> 6
+                BeatKind.COMEDIC -> 5
+                BeatKind.SETUP -> 4
+                BeatKind.EXPOSITION -> 3
+                BeatKind.TRANSITION_BEAT -> 2
+                BeatKind.UNKNOWN -> 5
+            }
         val exclamations = text.count { it == '!' || it == '¡' }
         val questions = text.count { it == '?' || it == '¿' }
         if (exclamations >= 2) base += 1
@@ -377,11 +531,15 @@ object BeatBreakdown {
     }
 
     /** One-line summary: first spoken/action text, truncated at a word. */
-    fun summarize(elements: List<ScriptElement>, maxChars: Int = 90): String {
-        val source = elements.firstOrNull { it.isSpoken }?.text
-            ?: elements.firstOrNull { it.kind == ElementKind.ACTION }?.text
-            ?: elements.firstOrNull()?.text
-            ?: ""
+    fun summarize(
+        elements: List<ScriptElement>,
+        maxChars: Int = 90,
+    ): String {
+        val source =
+            elements.firstOrNull { it.isSpoken }?.text
+                ?: elements.firstOrNull { it.kind == ElementKind.ACTION }?.text
+                ?: elements.firstOrNull()?.text
+                ?: ""
         val flat = source.replace(Regex("\\s+"), " ").trim()
         if (flat.length <= maxChars) return flat
         val cut = flat.lastIndexOf(' ', maxChars - 1)
@@ -398,7 +556,8 @@ object BeatBreakdown {
         if (first.kind != BeatKind.HOOK && first.intensity < 6) {
             findings.add(
                 Finding(
-                    "weak-opening", Severity.WARNING,
+                    "weak-opening",
+                    Severity.WARNING,
                     "Opening beat is ${first.kind.label} with intensity " +
                         "${first.intensity}; short-form needs a hook first",
                     first.sceneNumber,
@@ -409,7 +568,8 @@ object BeatBreakdown {
         if (!hasCta && breakdown.totalSeconds >= 20.0) {
             findings.add(
                 Finding(
-                    "missing-cta", Severity.INFO,
+                    "missing-cta",
+                    Severity.INFO,
                     "No call-to-action beat detected in a " +
                         "${StoryboardMath.formatTimecode(breakdown.totalSeconds)} piece",
                     beats.last().sceneNumber,
@@ -426,7 +586,8 @@ object BeatBreakdown {
                 if (run == 3 && runStart != null) {
                     findings.add(
                         Finding(
-                            "pacing-dead-zone", Severity.WARNING,
+                            "pacing-dead-zone",
+                            Severity.WARNING,
                             "Three consecutive low-intensity beats starting " +
                                 "at ${runStart.id}",
                             runStart.sceneNumber,
@@ -442,7 +603,8 @@ object BeatBreakdown {
         if (beats.size >= 6 && StoryboardMath.stdDev(intensities) < 1.0) {
             findings.add(
                 Finding(
-                    "flat-intensity", Severity.WARNING,
+                    "flat-intensity",
+                    Severity.WARNING,
                     "Intensity curve is nearly flat " +
                         "(stddev ${StoryboardMath.roundTo(StoryboardMath.stdDev(intensities), 2)})",
                     0,
@@ -450,12 +612,17 @@ object BeatBreakdown {
             )
         }
         val peakIndex = intensities.indices.maxByOrNull { intensities[it] } ?: 0
-        val peakRatio = if (beats.size <= 1) 1.0
-        else peakIndex.toDouble() / (beats.size - 1)
+        val peakRatio =
+            if (beats.size <= 1) {
+                1.0
+            } else {
+                peakIndex.toDouble() / (beats.size - 1)
+            }
         if (beats.size >= 5 && peakRatio < 0.3) {
             findings.add(
                 Finding(
-                    "early-peak", Severity.INFO,
+                    "early-peak",
+                    Severity.INFO,
                     "Intensity peaks at ${(peakRatio * 100).toInt()}% of the " +
                         "piece; climax usually lands late",
                     beats[peakIndex].sceneNumber,
@@ -466,7 +633,8 @@ object BeatBreakdown {
             if (scene.estimatedSeconds > 45.0) {
                 findings.add(
                     Finding(
-                        "long-scene", Severity.INFO,
+                        "long-scene",
+                        Severity.INFO,
                         "Scene ${scene.sceneNumber} runs " +
                             "${StoryboardMath.formatTimecode(scene.estimatedSeconds)}; " +
                             "consider splitting",
@@ -477,7 +645,8 @@ object BeatBreakdown {
             if (scene.dialogueRatio > 0.92 && scene.beats.size >= 3) {
                 findings.add(
                     Finding(
-                        "talking-heads", Severity.INFO,
+                        "talking-heads",
+                        Severity.INFO,
                         "Scene ${scene.sceneNumber} is " +
                             "${(scene.dialogueRatio * 100).toInt()}% dialogue " +
                             "with little visual action",
@@ -495,49 +664,62 @@ object BeatBreakdown {
         overrides: Map<String, BeatKind>,
     ): ScriptBreakdown {
         if (overrides.isEmpty()) return breakdown
-        val scenes = breakdown.scenes.map { scene ->
-            scene.copy(
-                beats = scene.beats.map { beat ->
-                    val kind = overrides[beat.id]
-                    if (kind == null) beat
-                    else beat.copy(
-                        kind = kind,
-                        intensity = intensityFor(kind, beat.summary, 0.5),
-                    )
-                },
-            )
-        }
+        val scenes =
+            breakdown.scenes.map { scene ->
+                scene.copy(
+                    beats =
+                        scene.beats.map { beat ->
+                            val kind = overrides[beat.id]
+                            if (kind == null) {
+                                beat
+                            } else {
+                                beat.copy(
+                                    kind = kind,
+                                    intensity = intensityFor(kind, beat.summary, 0.5),
+                                )
+                            }
+                        },
+                )
+            }
         return breakdown.copy(scenes = scenes)
     }
 
     /** Merges adjacent beats of a scene by id pairs (editor operation). */
-    fun mergeBeats(scene: SceneBreakdown, firstId: String, secondId: String): SceneBreakdown {
+    fun mergeBeats(
+        scene: SceneBreakdown,
+        firstId: String,
+        secondId: String,
+    ): SceneBreakdown {
         val first = scene.beats.firstOrNull { it.id == firstId } ?: return scene
         val second = scene.beats.firstOrNull { it.id == secondId } ?: return scene
         if (second.indexInScene != first.indexInScene + 1) return scene
-        val merged = first.copy(
-            elementRange = first.elementRange.first..second.elementRange.last,
-            characters = (first.characters + second.characters).distinct(),
-            intensity = max(first.intensity, second.intensity),
-            estimatedSeconds = StoryboardMath.seconds3(
-                first.estimatedSeconds + second.estimatedSeconds,
-            ),
-            summary = summarize(
-                listOf(
-                    ScriptElement(ElementKind.ACTION, first.summary),
-                    ScriptElement(ElementKind.ACTION, second.summary),
-                ),
-            ),
-        )
+        val merged =
+            first.copy(
+                elementRange = first.elementRange.first..second.elementRange.last,
+                characters = (first.characters + second.characters).distinct(),
+                intensity = max(first.intensity, second.intensity),
+                estimatedSeconds =
+                    StoryboardMath.seconds3(
+                        first.estimatedSeconds + second.estimatedSeconds,
+                    ),
+                summary =
+                    summarize(
+                        listOf(
+                            ScriptElement(ElementKind.ACTION, first.summary),
+                            ScriptElement(ElementKind.ACTION, second.summary),
+                        ),
+                    ),
+            )
         val rest = scene.beats.filter { it.id != firstId && it.id != secondId }
-        val reindexed = (listOf(merged) + rest)
-            .sortedBy { it.elementRange.first }
-            .mapIndexed { i, beat ->
-                beat.copy(
-                    indexInScene = i + 1,
-                    id = StoryboardIds.beatId(beat.sceneNumber, i + 1),
-                )
-            }
+        val reindexed =
+            (listOf(merged) + rest)
+                .sortedBy { it.elementRange.first }
+                .mapIndexed { i, beat ->
+                    beat.copy(
+                        indexInScene = i + 1,
+                        id = StoryboardIds.beatId(beat.sceneNumber, i + 1),
+                    )
+                }
         return scene.copy(beats = reindexed)
     }
 
@@ -559,14 +741,16 @@ object BeatBreakdown {
     /** Share of total time per beat kind, descending. */
     fun kindTimeShares(breakdown: ScriptBreakdown): List<Pair<BeatKind, Double>> {
         val total = max(0.001, breakdown.allBeats().sumOf { it.estimatedSeconds })
-        return breakdown.allBeats()
+        return breakdown
+            .allBeats()
             .groupBy { it.kind }
             .map { (kind, beats) ->
-                kind to StoryboardMath.roundTo(
-                    beats.sumOf { it.estimatedSeconds } / total, 4,
-                )
-            }
-            .sortedByDescending { it.second }
+                kind to
+                    StoryboardMath.roundTo(
+                        beats.sumOf { it.estimatedSeconds } / total,
+                        4,
+                    )
+            }.sortedByDescending { it.second }
     }
 
     internal fun clampIntensity(v: Int): Int = min(10, max(0, v))

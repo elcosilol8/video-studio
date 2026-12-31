@@ -9,30 +9,30 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class CasKeyV2Test {
-
     private fun components(
         account: String = "cuenta-a",
         density: Density = Density.X1,
         frameStart: Long = 0,
         frameEnd: Long = 60,
-    ): CasKeyComponents = CasKeyComponents(
-        account = AccountId(account),
-        project = ProjectId("proyecto-1"),
-        kind = ChunkKind.FRAMES,
-        density = density,
-        canvas = Canvas.VERTICAL_1080,
-        frameStart = frameStart,
-        frameEndExclusive = frameEnd,
-        frameRate = FrameRate.FPS_30,
-        colorSpace = ColorSpace.SRGB,
-        alpha = AlphaMode.OPAQUE,
-        presetId = "preset-x",
-        presetVersion = 3,
-        paramsDigest = IdentityDigests.paramsDigest(mapOf("titulo" to "hola", "color" to "rojo")),
-        assetsDigest = IdentityDigests.assetsDigest(listOf(Hashing.sha256Hex("asset1"))),
-        engineVersion = "2.0.0",
-        encoderProfile = "h264-reel-v1",
-    )
+    ): CasKeyComponents =
+        CasKeyComponents(
+            account = AccountId(account),
+            project = ProjectId("proyecto-1"),
+            kind = ChunkKind.FRAMES,
+            density = density,
+            canvas = Canvas.VERTICAL_1080,
+            frameStart = frameStart,
+            frameEndExclusive = frameEnd,
+            frameRate = FrameRate.FPS_30,
+            colorSpace = ColorSpace.SRGB,
+            alpha = AlphaMode.OPAQUE,
+            presetId = "preset-x",
+            presetVersion = 3,
+            paramsDigest = IdentityDigests.paramsDigest(mapOf("titulo" to "hola", "color" to "rojo")),
+            assetsDigest = IdentityDigests.assetsDigest(listOf(Hashing.sha256Hex("asset1"))),
+            engineVersion = "2.0.0",
+            encoderProfile = "h264-reel-v1",
+        )
 
     @Test
     fun accountChangesIdentity() {
@@ -74,12 +74,13 @@ class CasKeyV2Test {
 
     @Test
     fun legacyKeysRejectedNotServed() {
-        val legacyForms = listOf(
-            "cas1:preset-x/abc/0-60",
-            "v1:whatever",
-            Hashing.sha256Hex("bare"),
-            "preset-x/params/0-60",
-        )
+        val legacyForms =
+            listOf(
+                "cas1:preset-x/abc/0-60",
+                "v1:whatever",
+                Hashing.sha256Hex("bare"),
+                "preset-x/params/0-60",
+            )
         for (legacy in legacyForms) {
             val parsed = CasKeyV2.parse(legacy)
             assertFalse(parsed.isOk, "legacy key accepted: $legacy")
@@ -98,23 +99,25 @@ class CasKeyV2Test {
 
     @Test
     fun builderRequiresAccountAndDensity() {
-        val missing = CasKeyBuilder()
-            .project(ProjectId("p1"))
-            .frames(0, 60)
-            .preset("preset-x", 1)
-            .paramsDigest(Hashing.sha256Hex("p"))
-            .engineVersion("2.0.0")
-            .build()
+        val missing =
+            CasKeyBuilder()
+                .project(ProjectId("p1"))
+                .frames(0, 60)
+                .preset("preset-x", 1)
+                .paramsDigest(Hashing.sha256Hex("p"))
+                .engineVersion("2.0.0")
+                .build()
         assertFalse(missing.isOk)
-        val complete = CasKeyBuilder()
-            .account(AccountId("cuenta-a"))
-            .project(ProjectId("p1"))
-            .density(Density.X2)
-            .frames(0, 60)
-            .preset("preset-x", 1)
-            .paramsDigest(Hashing.sha256Hex("p"))
-            .engineVersion("2.0.0")
-            .build()
+        val complete =
+            CasKeyBuilder()
+                .account(AccountId("cuenta-a"))
+                .project(ProjectId("p1"))
+                .density(Density.X2)
+                .frames(0, 60)
+                .preset("preset-x", 1)
+                .paramsDigest(Hashing.sha256Hex("p"))
+                .engineVersion("2.0.0")
+                .build()
         assertTrue(complete.isOk)
     }
 

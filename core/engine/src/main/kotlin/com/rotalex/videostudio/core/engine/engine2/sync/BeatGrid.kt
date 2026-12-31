@@ -19,17 +19,23 @@ data class TempoMap(
         require(beatsPerBar >= 1)
     }
 
-    fun framesPerBeat(frameRate: FrameRate): Rational =
-        frameRate.rate * Rational(60, 1) / bpm
+    fun framesPerBeat(frameRate: FrameRate): Rational = frameRate.rate * Rational(60, 1) / bpm
 
-    fun beatFrame(beatIndex: Long, frameRate: FrameRate): Long =
-        firstBeatFrame + (Rational.of(beatIndex) * framesPerBeat(frameRate)).roundToLong()
+    fun beatFrame(
+        beatIndex: Long,
+        frameRate: FrameRate,
+    ): Long = firstBeatFrame + (Rational.of(beatIndex) * framesPerBeat(frameRate)).roundToLong()
 
-    fun barFrame(barIndex: Long, frameRate: FrameRate): Long =
-        beatFrame(barIndex * beatsPerBar, frameRate)
+    fun barFrame(
+        barIndex: Long,
+        frameRate: FrameRate,
+    ): Long = beatFrame(barIndex * beatsPerBar, frameRate)
 
     /** Nearest beat frame to [frame], and its signed offset. */
-    fun nearestBeat(frame: Long, frameRate: FrameRate): Pair<Long, Long> {
+    fun nearestBeat(
+        frame: Long,
+        frameRate: FrameRate,
+    ): Pair<Long, Long> {
         val fpb = framesPerBeat(frameRate)
         val approxIndex = ((Rational.of(frame - firstBeatFrame)) / fpb).roundToLong()
         var bestFrame = beatFrame(approxIndex, frameRate)
@@ -45,12 +51,17 @@ data class TempoMap(
         return bestFrame to bestOffset
     }
 
-    fun beatsInRange(startFrame: Long, endFrame: Long, frameRate: FrameRate): List<Long> {
+    fun beatsInRange(
+        startFrame: Long,
+        endFrame: Long,
+        frameRate: FrameRate,
+    ): List<Long> {
         val fpb = framesPerBeat(frameRate)
-        val firstIndex = maxOf(
-            0L,
-            ((Rational.of(startFrame - firstBeatFrame)) / fpb).floorToLong() - 1,
-        )
+        val firstIndex =
+            maxOf(
+                0L,
+                ((Rational.of(startFrame - firstBeatFrame)) / fpb).floorToLong() - 1,
+            )
         val beats = mutableListOf<Long>()
         var index = firstIndex
         while (true) {
@@ -63,13 +74,15 @@ data class TempoMap(
     }
 
     companion object {
-        fun ofBpm(bpm: Double, firstBeatFrame: Long, beatsPerBar: Int = 4): TempoMap =
-            TempoMap(Rational.approximate(bpm, 1000), firstBeatFrame, beatsPerBar)
+        fun ofBpm(
+            bpm: Double,
+            firstBeatFrame: Long,
+            beatsPerBar: Int = 4,
+        ): TempoMap = TempoMap(Rational.approximate(bpm, 1000), firstBeatFrame, beatsPerBar)
     }
 }
 
 object BeatPlanner {
-
     data class SnappedCut(
         val originalFrame: Long,
         val snappedFrame: Long,
@@ -111,14 +124,22 @@ object BeatPlanner {
     }
 
     /** Fraction of cuts landing exactly on a beat (alignment score). */
-    fun alignmentScore(cuts: List<Long>, tempo: TempoMap, frameRate: FrameRate): Double {
+    fun alignmentScore(
+        cuts: List<Long>,
+        tempo: TempoMap,
+        frameRate: FrameRate,
+    ): Double {
         if (cuts.isEmpty()) return 1.0
         val onBeat = cuts.count { tempo.nearestBeat(it, frameRate).second == 0L }
         return onBeat.toDouble() / cuts.size
     }
 
     /** Mean absolute offset from the beat, in frames. */
-    fun meanBeatOffset(cuts: List<Long>, tempo: TempoMap, frameRate: FrameRate): Double {
+    fun meanBeatOffset(
+        cuts: List<Long>,
+        tempo: TempoMap,
+        frameRate: FrameRate,
+    ): Double {
         if (cuts.isEmpty()) return 0.0
         return cuts.sumOf { abs(tempo.nearestBeat(it, frameRate).second) }.toDouble() / cuts.size
     }
@@ -127,13 +148,21 @@ object BeatPlanner {
      * Estimate tempo from onset frames: median inter-onset interval,
      * folded into a plausible BPM range by octave adjustment.
      */
-    fun estimateTempo(onsetFrames: List<Long>, frameRate: FrameRate): TempoMap? {
+    fun estimateTempo(
+        onsetFrames: List<Long>,
+        frameRate: FrameRate,
+    ): TempoMap? {
         if (onsetFrames.size < 4) return null
         val sorted = onsetFrames.sorted()
-        val intervals = sorted.zipWithNext().map { (a, b) -> (b - a).toDouble() }
-            .filter { it > 0 }
+        val intervals =
+            sorted
+                .zipWithNext()
+                .map { (a, b) -> (b - a).toDouble() }
+                .filter { it > 0 }
         if (intervals.isEmpty()) return null
-        val medianInterval = com.rotalex.videostudio.core.engine.engine2.core.Stats.median(intervals)
+        val medianInterval =
+            com.rotalex.videostudio.core.engine.engine2.core.Stats
+                .median(intervals)
         var bpm = frameRate.rate.toDouble() * 60.0 / medianInterval
         while (bpm < 60.0) bpm *= 2
         while (bpm > 180.0) bpm /= 2

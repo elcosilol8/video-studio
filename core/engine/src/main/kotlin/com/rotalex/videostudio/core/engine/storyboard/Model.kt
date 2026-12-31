@@ -16,7 +16,10 @@ import kotlin.math.round
 /** Deterministic rounding used at every export / report boundary. */
 object StoryboardMath {
     /** Rounds to [decimals] places, half away from zero, -0.0 normalized. */
-    fun roundTo(value: Double, decimals: Int): Double {
+    fun roundTo(
+        value: Double,
+        decimals: Int,
+    ): Double {
         require(decimals in 0..9) { "decimals out of range: $decimals" }
         var factor = 1.0
         repeat(decimals) { factor *= 10.0 }
@@ -25,36 +28,50 @@ object StoryboardMath {
     }
 
     fun seconds2(value: Double): Double = roundTo(value, 2)
+
     fun seconds3(value: Double): Double = roundTo(value, 3)
 
     /** Clamps [value] into [min]..[max]; NaN maps to [min]. */
-    fun clamp(value: Double, min: Double, max: Double): Double {
+    fun clamp(
+        value: Double,
+        min: Double,
+        max: Double,
+    ): Double {
         require(min <= max) { "min > max" }
         if (value.isNaN()) return min
         return value.coerceIn(min, max)
     }
 
     /** Linear interpolation; [t] is clamped to 0..1. */
-    fun lerp(a: Double, b: Double, t: Double): Double =
-        a + (b - a) * clamp(t, 0.0, 1.0)
+    fun lerp(
+        a: Double,
+        b: Double,
+        t: Double,
+    ): Double = a + (b - a) * clamp(t, 0.0, 1.0)
 
     /** Inverse lerp; returns 0 when the interval is degenerate. */
-    fun inverseLerp(a: Double, b: Double, value: Double): Double {
+    fun inverseLerp(
+        a: Double,
+        b: Double,
+        value: Double,
+    ): Double {
         if (abs(b - a) < 1e-12) return 0.0
         return clamp((value - a) / (b - a), 0.0, 1.0)
     }
 
     /** Mean of [values], 0.0 for an empty list. */
-    fun mean(values: List<Double>): Double =
-        if (values.isEmpty()) 0.0 else values.sum() / values.size
+    fun mean(values: List<Double>): Double = if (values.isEmpty()) 0.0 else values.sum() / values.size
 
     /** Median of [values], 0.0 for an empty list. Input is not mutated. */
     fun median(values: List<Double>): Double {
         if (values.isEmpty()) return 0.0
         val sorted = values.sorted()
         val mid = sorted.size / 2
-        return if (sorted.size % 2 == 1) sorted[mid]
-        else (sorted[mid - 1] + sorted[mid]) / 2.0
+        return if (sorted.size % 2 == 1) {
+            sorted[mid]
+        } else {
+            (sorted[mid - 1] + sorted[mid]) / 2.0
+        }
     }
 
     /** Population standard deviation, 0.0 for fewer than two values. */
@@ -67,11 +84,17 @@ object StoryboardMath {
     }
 
     /** Nearest-rank percentile, [p] in 0..100. */
-    fun percentile(values: List<Double>, p: Double): Double {
+    fun percentile(
+        values: List<Double>,
+        p: Double,
+    ): Double {
         if (values.isEmpty()) return 0.0
         val sorted = values.sorted()
-        val rank = kotlin.math.ceil(clamp(p, 0.0, 100.0) / 100.0 * sorted.size)
-            .toInt().coerceIn(1, sorted.size)
+        val rank =
+            kotlin.math
+                .ceil(clamp(p, 0.0, 100.0) / 100.0 * sorted.size)
+                .toInt()
+                .coerceIn(1, sorted.size)
         return sorted[rank - 1]
     }
 
@@ -84,8 +107,11 @@ object StoryboardMath {
         val m = ((tenths / 600) % 60).toInt()
         val h = (tenths / 36000).toInt()
         val ss = s.toString().padStart(2, '0')
-        return if (h > 0) "$h:${m.toString().padStart(2, '0')}:$ss.$t"
-        else "$m:$ss.$t"
+        return if (h > 0) {
+            "$h:${m.toString().padStart(2, '0')}:$ss.$t"
+        } else {
+            "$m:$ss.$t"
+        }
     }
 
     /** Parses `m:ss`, `m:ss.t` or plain seconds; null when malformed. */
@@ -111,25 +137,32 @@ object StoryboardIds {
 
     fun isValid(id: String): Boolean = id.length in 1..64 && pattern.matches(id)
 
-    fun requireValid(id: String, what: String = "id"): String {
+    fun requireValid(
+        id: String,
+        what: String = "id",
+    ): String {
         require(isValid(id)) { "invalid $what: '$id'" }
         return id
     }
 
     /** Slugifies free text into a valid id, falling back to [fallback]. */
-    fun slugify(text: String, fallback: String = "item"): String {
+    fun slugify(
+        text: String,
+        fallback: String = "item",
+    ): String {
         val sb = StringBuilder()
         var lastDash = true
         for (ch in text.lowercase()) {
-            val c = when (ch) {
-                'á', 'à', 'ä' -> 'a'
-                'é', 'è', 'ë' -> 'e'
-                'í', 'ì', 'ï' -> 'i'
-                'ó', 'ò', 'ö' -> 'o'
-                'ú', 'ù', 'ü' -> 'u'
-                'ñ' -> 'n'
-                else -> ch
-            }
+            val c =
+                when (ch) {
+                    'á', 'à', 'ä' -> 'a'
+                    'é', 'è', 'ë' -> 'e'
+                    'í', 'ì', 'ï' -> 'i'
+                    'ó', 'ò', 'ö' -> 'o'
+                    'ú', 'ù', 'ü' -> 'u'
+                    'ñ' -> 'n'
+                    else -> ch
+                }
             if (c in 'a'..'z' || c in '0'..'9') {
                 sb.append(c)
                 lastDash = false
@@ -138,7 +171,12 @@ object StoryboardIds {
                 lastDash = true
             }
         }
-        val slug = sb.toString().trim('-').take(64).trim('-')
+        val slug =
+            sb
+                .toString()
+                .trim('-')
+                .take(64)
+                .trim('-')
         return if (slug.isEmpty()) fallback else slug
     }
 
@@ -149,13 +187,20 @@ object StoryboardIds {
     }
 
     /** Beat id convention: `sc001-b02`. */
-    fun beatId(sceneNumber: Int, beatIndex: Int): String {
+    fun beatId(
+        sceneNumber: Int,
+        beatIndex: Int,
+    ): String {
         require(beatIndex >= 1) { "beat index must be >= 1" }
         return sceneId(sceneNumber) + "-b" + beatIndex.toString().padStart(2, '0')
     }
 
     /** Shot id convention: `sc001-s03` plus optional letter suffix. */
-    fun shotId(sceneNumber: Int, shotIndex: Int, suffix: String = ""): String {
+    fun shotId(
+        sceneNumber: Int,
+        shotIndex: Int,
+        suffix: String = "",
+    ): String {
         require(shotIndex >= 1) { "shot index must be >= 1" }
         require(suffix.isEmpty() || suffix.all { it in 'A'..'Z' }) {
             "shot suffix must be uppercase letters"
@@ -172,7 +217,9 @@ object StoryboardIds {
 }
 
 /** Interior/exterior marker of a scene heading. */
-enum class SceneHeadingKind(val label: String) {
+enum class SceneHeadingKind(
+    val label: String,
+) {
     INT("INT."),
     EXT("EXT."),
     INT_EXT("INT./EXT."),
@@ -181,7 +228,9 @@ enum class SceneHeadingKind(val label: String) {
 }
 
 /** Time-of-day marker parsed from the tail of a scene heading. */
-enum class TimeOfDay(val label: String) {
+enum class TimeOfDay(
+    val label: String,
+) {
     DAY("DAY"),
     NIGHT("NIGHT"),
     DAWN("DAWN"),
@@ -257,14 +306,14 @@ data class ScriptElement(
 object TextMetrics {
     private val wordRegex = Regex("[\\p{L}\\p{N}]+(?:['’\\-][\\p{L}\\p{N}]+)*")
 
-    fun words(text: String): List<String> =
-        wordRegex.findAll(text).map { it.value }.toList()
+    fun words(text: String): List<String> = wordRegex.findAll(text).map { it.value }.toList()
 
     fun wordCount(text: String): Int = wordRegex.findAll(text).count()
 
     /** Sentences split on terminal punctuation; never returns empty parts. */
     fun sentences(text: String): List<String> =
-        text.split(Regex("(?<=[.!?…])\\s+"))
+        text
+            .split(Regex("(?<=[.!?…])\\s+"))
             .map { it.trim() }
             .filter { it.isNotEmpty() }
 
@@ -321,7 +370,10 @@ object TextMetrics {
     fun isVoiceExtension(extension: String?): Boolean {
         if (extension == null) return false
         val e = extension.replace(".", "").replace(" ", "")
-        return e == "VO" || e == "OS" || e == "OC" || e == "VOS" ||
+        return e == "VO" ||
+            e == "OS" ||
+            e == "OC" ||
+            e == "VOS" ||
             e.startsWith("VOICE")
     }
 }
@@ -368,21 +420,28 @@ data class Scene(
 
     /** All spoken text joined with single spaces (narration source). */
     fun spokenText(): String =
-        elements.filter { it.isSpoken }.joinToString(" ") { it.text.trim() }
-            .replace(Regex("\\s+"), " ").trim()
+        elements
+            .filter { it.isSpoken }
+            .joinToString(" ") { it.text.trim() }
+            .replace(Regex("\\s+"), " ")
+            .trim()
 
     /** All action text joined with single spaces. */
     fun actionText(): String =
-        actionElements.joinToString(" ") { it.text.trim() }
-            .replace(Regex("\\s+"), " ").trim()
+        actionElements
+            .joinToString(" ") { it.text.trim() }
+            .replace(Regex("\\s+"), " ")
+            .trim()
 
     /** Transition closing the scene, when the last element is one. */
     val closingTransition: String?
-        get() = elements.lastOrNull()
-            ?.takeIf { it.kind == ElementKind.TRANSITION }?.text
+        get() =
+            elements
+                .lastOrNull()
+                ?.takeIf { it.kind == ElementKind.TRANSITION }
+                ?.text
 
-    fun withElements(newElements: List<ScriptElement>): Scene =
-        copy(elements = newElements)
+    fun withElements(newElements: List<ScriptElement>): Scene = copy(elements = newElements)
 
     fun renumbered(newNumber: Int): Scene = copy(number = newNumber)
 }
@@ -431,12 +490,13 @@ data class Script(
     }
 
     /** Returns a copy with scenes renumbered 1..n in current order. */
-    fun renumbered(): Script =
-        copy(scenes = scenes.mapIndexed { i, s -> s.renumbered(i + 1) })
+    fun renumbered(): Script = copy(scenes = scenes.mapIndexed { i, s -> s.renumbered(i + 1) })
 }
 
 /** Narrative function of a beat inside a scene or the whole piece. */
-enum class BeatKind(val label: String) {
+enum class BeatKind(
+    val label: String,
+) {
     HOOK("hook"),
     SETUP("setup"),
     INCITING("inciting"),
@@ -479,7 +539,10 @@ data class Beat(
 }
 
 /** Shot scale, widest to tightest. [rank] orders coverage decisions. */
-enum class ShotSize(val label: String, val rank: Int) {
+enum class ShotSize(
+    val label: String,
+    val rank: Int,
+) {
     EXTREME_WIDE("EWS", 0),
     WIDE("WS", 1),
     FULL("FS", 2),
@@ -496,13 +559,14 @@ enum class ShotSize(val label: String, val rank: Int) {
     val isTight: Boolean get() = rank >= 6
 
     companion object {
-        fun fromLabel(label: String): ShotSize? =
-            entries.firstOrNull { it.label == label.uppercase().trim() }
+        fun fromLabel(label: String): ShotSize? = entries.firstOrNull { it.label == label.uppercase().trim() }
     }
 }
 
 /** Camera angle relative to the subject. */
-enum class CameraAngle(val label: String) {
+enum class CameraAngle(
+    val label: String,
+) {
     EYE_LEVEL("eye-level"),
     HIGH("high"),
     LOW("low"),
@@ -515,7 +579,10 @@ enum class CameraAngle(val label: String) {
 }
 
 /** Camera movement during the shot. */
-enum class CameraMovement(val label: String, val setupCost: Double) {
+enum class CameraMovement(
+    val label: String,
+    val setupCost: Double,
+) {
     STATIC("static", 1.0),
     PAN("pan", 1.1),
     TILT("tilt", 1.1),
@@ -541,14 +608,15 @@ enum class ScreenDirection {
     ;
 
     /** Opposite lateral direction, or itself for non-lateral values. */
-    fun opposite(): ScreenDirection = when (this) {
-        LEFT_TO_RIGHT -> RIGHT_TO_LEFT
-        RIGHT_TO_LEFT -> LEFT_TO_RIGHT
-        TOWARD_CAMERA -> AWAY_FROM_CAMERA
-        AWAY_FROM_CAMERA -> TOWARD_CAMERA
-        STATIC -> STATIC
-        UNKNOWN -> UNKNOWN
-    }
+    fun opposite(): ScreenDirection =
+        when (this) {
+            LEFT_TO_RIGHT -> RIGHT_TO_LEFT
+            RIGHT_TO_LEFT -> LEFT_TO_RIGHT
+            TOWARD_CAMERA -> AWAY_FROM_CAMERA
+            AWAY_FROM_CAMERA -> TOWARD_CAMERA
+            STATIC -> STATIC
+            UNKNOWN -> UNKNOWN
+        }
 
     val isLateral: Boolean
         get() = this == LEFT_TO_RIGHT || this == RIGHT_TO_LEFT
@@ -616,18 +684,21 @@ data class Finding(
     }
 
     fun render(): String {
-        val where = when {
-            shotId != null -> "shot $shotId"
-            sceneNumber > 0 && elementIndex >= 0 -> "scene $sceneNumber el $elementIndex"
-            sceneNumber > 0 -> "scene $sceneNumber"
-            else -> "script"
-        }
+        val where =
+            when {
+                shotId != null -> "shot $shotId"
+                sceneNumber > 0 && elementIndex >= 0 -> "scene $sceneNumber el $elementIndex"
+                sceneNumber > 0 -> "scene $sceneNumber"
+                else -> "script"
+            }
         return "[$severity] $code ($where): $message"
     }
 }
 
 /** Aggregate result of a checker run. */
-data class CheckReport(val findings: List<Finding>) {
+data class CheckReport(
+    val findings: List<Finding>,
+) {
     val errors: List<Finding> get() = findings.filter { it.severity == Severity.ERROR }
     val warnings: List<Finding> get() = findings.filter { it.severity == Severity.WARNING }
     val infos: List<Finding> get() = findings.filter { it.severity == Severity.INFO }
@@ -636,22 +707,21 @@ data class CheckReport(val findings: List<Finding>) {
 
     fun byCode(code: String): List<Finding> = findings.filter { it.code == code }
 
-    fun countsByCode(): Map<String, Int> =
-        findings.groupingBy { it.code }.eachCount().toSortedMap()
+    fun countsByCode(): Map<String, Int> = findings.groupingBy { it.code }.eachCount().toSortedMap()
 
     /** Deterministic ordering: severity desc, scene, code, message. */
-    fun sorted(): CheckReport = CheckReport(
-        findings.sortedWith(
-            compareByDescending<Finding> { it.severity.ordinal }
-                .thenBy { it.sceneNumber }
-                .thenBy { it.elementIndex }
-                .thenBy { it.code }
-                .thenBy { it.message },
-        ),
-    )
+    fun sorted(): CheckReport =
+        CheckReport(
+            findings.sortedWith(
+                compareByDescending<Finding> { it.severity.ordinal }
+                    .thenBy { it.sceneNumber }
+                    .thenBy { it.elementIndex }
+                    .thenBy { it.code }
+                    .thenBy { it.message },
+            ),
+        )
 
-    operator fun plus(other: CheckReport): CheckReport =
-        CheckReport(findings + other.findings)
+    operator fun plus(other: CheckReport): CheckReport = CheckReport(findings + other.findings)
 
     companion object {
         val EMPTY = CheckReport(emptyList())
@@ -686,7 +756,10 @@ data class AppearanceState(
 }
 
 /** Aspect ratio as a reduced fraction, e.g. 9:16 for vertical video. */
-data class AspectRatio(val width: Int, val height: Int) {
+data class AspectRatio(
+    val width: Int,
+    val height: Int,
+) {
     init {
         require(width > 0 && height > 0) { "aspect components must be > 0" }
     }
@@ -733,7 +806,10 @@ data class AspectRatio(val width: Int, val height: Int) {
             return AspectRatio(w, h)
         }
 
-        private fun gcd(a: Int, b: Int): Int {
+        private fun gcd(
+            a: Int,
+            b: Int,
+        ): Int {
             var x = abs(a)
             var y = abs(b)
             while (y != 0) {

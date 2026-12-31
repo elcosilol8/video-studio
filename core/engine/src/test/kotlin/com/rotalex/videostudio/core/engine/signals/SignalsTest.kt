@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Test
 import kotlin.math.abs
 
 class SignalsTest {
-
     @Test
     fun `quantity arithmetic enforces units`() {
         val a = Quantity(10.0, SignalUnit.PIXELS)
@@ -84,15 +83,16 @@ class SignalsTest {
 
     @Test
     fun `graph evaluates in dependency order with sharing`() {
-        val graph = SignalGraph(
-            listOf(
-                SourceNode("x", SignalUnit.PIXELS, Signals.constant(10.0, SignalUnit.PIXELS)),
-                SourceNode("y", SignalUnit.PIXELS, Signals.constant(4.0, SignalUnit.PIXELS)),
-                SignalGraphBuilder.add("sum", "x", "y", SignalUnit.PIXELS),
-                SignalGraphBuilder.scale("doubleSum", "sum", 2.0, SignalUnit.PIXELS),
-                SignalGraphBuilder.subtract("diff", "x", "y", SignalUnit.PIXELS),
+        val graph =
+            SignalGraph(
+                listOf(
+                    SourceNode("x", SignalUnit.PIXELS, Signals.constant(10.0, SignalUnit.PIXELS)),
+                    SourceNode("y", SignalUnit.PIXELS, Signals.constant(4.0, SignalUnit.PIXELS)),
+                    SignalGraphBuilder.add("sum", "x", "y", SignalUnit.PIXELS),
+                    SignalGraphBuilder.scale("doubleSum", "sum", 2.0, SignalUnit.PIXELS),
+                    SignalGraphBuilder.subtract("diff", "x", "y", SignalUnit.PIXELS),
+                ),
             )
-        )
         val values = graph.evaluate(0.0)
         assertEquals(14.0, values.getValue("sum").value)
         assertEquals(28.0, values.getValue("doubleSum").value)
@@ -113,7 +113,7 @@ class SignalsTest {
                 listOf(
                     DerivedNode("a", SignalUnit.UNITLESS, listOf("b")) { _, v -> v.getValue("b") },
                     DerivedNode("b", SignalUnit.UNITLESS, listOf("a")) { _, v -> v.getValue("a") },
-                )
+                ),
             )
         }
         assertThrows(IllegalArgumentException::class.java) {
@@ -121,25 +121,26 @@ class SignalsTest {
                 listOf(
                     SourceNode("a", SignalUnit.UNITLESS, Signals.constant(1.0)),
                     SourceNode("a", SignalUnit.UNITLESS, Signals.constant(2.0)),
-                )
+                ),
             )
         }
         assertThrows(IllegalArgumentException::class.java) {
             SignalGraph(
-                listOf(DerivedNode("a", SignalUnit.UNITLESS, listOf("ghost")) { _, _ -> Quantity(0.0) })
+                listOf(DerivedNode("a", SignalUnit.UNITLESS, listOf("ghost")) { _, _ -> Quantity(0.0) }),
             )
         }
     }
 
     @Test
     fun `graph validation flags unit mismatch and unused source`() {
-        val graph = SignalGraph(
-            listOf(
-                SourceNode("used", SignalUnit.PIXELS, Signals.constant(1.0, SignalUnit.DEGREES)),
-                SourceNode("unused", SignalUnit.PIXELS, Signals.constant(1.0, SignalUnit.PIXELS)),
-                SignalGraphBuilder.scale("out", "used", 1.0, SignalUnit.PIXELS),
+        val graph =
+            SignalGraph(
+                listOf(
+                    SourceNode("used", SignalUnit.PIXELS, Signals.constant(1.0, SignalUnit.DEGREES)),
+                    SourceNode("unused", SignalUnit.PIXELS, Signals.constant(1.0, SignalUnit.PIXELS)),
+                    SignalGraphBuilder.scale("out", "used", 1.0, SignalUnit.PIXELS),
+                ),
             )
-        )
         val codes = graph.validate().map { it.code }
         assertTrue("unit-mismatch" in codes)
         assertTrue("unused-source" in codes)
@@ -147,15 +148,17 @@ class SignalsTest {
 
     @Test
     fun `graph editing and fingerprint`() {
-        val base = SignalGraph(
-            listOf(SourceNode("x", SignalUnit.UNITLESS, Signals.constant(1.0)))
-        )
+        val base =
+            SignalGraph(
+                listOf(SourceNode("x", SignalUnit.UNITLESS, Signals.constant(1.0))),
+            )
         val extended = base.withNode(SignalGraphBuilder.scale("y", "x", 3.0, SignalUnit.UNITLESS))
         assertEquals(3.0, extended.evaluateNode("y", 0.0).value)
         assertTrue(base.structureFingerprint() != extended.structureFingerprint())
         assertEquals(
             extended.structureFingerprint(),
-            extended.withNode(SignalGraphBuilder.scale("y", "x", 3.0, SignalUnit.UNITLESS))
+            extended
+                .withNode(SignalGraphBuilder.scale("y", "x", 3.0, SignalUnit.UNITLESS))
                 .structureFingerprint(),
         )
         assertThrows(IllegalArgumentException::class.java) { extended.withoutNode("x") }
@@ -164,16 +167,18 @@ class SignalsTest {
 
     @Test
     fun `expressions evaluate and infer units`() {
-        val expr = Binary(
-            BinaryOp.ADD,
-            Variable("x"),
-            Binary(BinaryOp.MULTIPLY, Literal(2.0), Variable("y")),
-        )
+        val expr =
+            Binary(
+                BinaryOp.ADD,
+                Variable("x"),
+                Binary(BinaryOp.MULTIPLY, Literal(2.0), Variable("y")),
+            )
         val units = mapOf("x" to SignalUnit.PIXELS, "y" to SignalUnit.PIXELS)
         assertEquals(SignalUnit.PIXELS, expr.inferUnit(units))
-        val value = expr.evaluate(
-            mapOf("x" to Quantity(10.0, SignalUnit.PIXELS), "y" to Quantity(3.0, SignalUnit.PIXELS))
-        )
+        val value =
+            expr.evaluate(
+                mapOf("x" to Quantity(10.0, SignalUnit.PIXELS), "y" to Quantity(3.0, SignalUnit.PIXELS)),
+            )
         assertEquals(16.0, value.value)
         assertEquals(setOf("x", "y"), expr.variables())
         assertTrue(expr.render().contains("x"))
@@ -188,9 +193,10 @@ class SignalsTest {
 
     @Test
     fun `expression simplify folds constants and identities`() {
-        val folded = Expressions.simplify(
-            Binary(BinaryOp.ADD, Binary(BinaryOp.MULTIPLY, Literal(2.0), Literal(3.0)), Variable("x"))
-        )
+        val folded =
+            Expressions.simplify(
+                Binary(BinaryOp.ADD, Binary(BinaryOp.MULTIPLY, Literal(2.0), Literal(3.0)), Variable("x")),
+            )
         assertEquals("(6 + x)", folded.render())
         assertEquals("x", Expressions.simplify(Binary(BinaryOp.MULTIPLY, Variable("x"), Literal(1.0))).render())
         assertEquals("0", Expressions.simplify(Binary(BinaryOp.MULTIPLY, Variable("x"), Literal(0.0))).render())
@@ -200,22 +206,24 @@ class SignalsTest {
     @Test
     fun `expression derivative matches numeric derivative`() {
         // f(x) = x^2 + 3x + sin(x degrees)
-        val expr = Binary(
-            BinaryOp.ADD,
-            Binary(BinaryOp.POWER, Variable("x"), Literal(2.0)),
+        val expr =
             Binary(
                 BinaryOp.ADD,
-                Binary(BinaryOp.MULTIPLY, Literal(3.0), Variable("x")),
-                Unary(UnaryFn.SIN, Variable("x")),
-            ),
-        )
+                Binary(BinaryOp.POWER, Variable("x"), Literal(2.0)),
+                Binary(
+                    BinaryOp.ADD,
+                    Binary(BinaryOp.MULTIPLY, Literal(3.0), Variable("x")),
+                    Unary(UnaryFn.SIN, Variable("x")),
+                ),
+            )
         val derivative = Expressions.derivative(expr, "x")
         val at = 2.0
         val analytic = derivative.evaluate(mapOf("x" to Quantity(at))).value
         val h = 1e-6
-        val numeric = (
-            expr.evaluate(mapOf("x" to Quantity(at + h))).value -
-                expr.evaluate(mapOf("x" to Quantity(at - h))).value
+        val numeric =
+            (
+                expr.evaluate(mapOf("x" to Quantity(at + h))).value -
+                    expr.evaluate(mapOf("x" to Quantity(at - h))).value
             ) / (2 * h)
         assertEquals(numeric, analytic, 1e-4)
         // d/dx of constant and other variables is zero.
@@ -251,23 +259,25 @@ class SignalsTest {
 
     @Test
     fun `constraints solve position rotation lookat bounds mirror`() {
-        val initial = mapOf(
-            "leader" to Transform2D(x = 100.0, y = 50.0, rotationDeg = 30.0),
-            "follower" to Transform2D(),
-            "watcher" to Transform2D(x = 0.0, y = 0.0),
-            "clamped" to Transform2D(x = 999.0, y = -50.0),
-            "mirror" to Transform2D(),
-        )
-        val solution = ConstraintSolver.solve(
-            initial,
-            listOf(
-                PositionConstraint("follower", "leader", offsetX = 20.0),
-                RotationConstraint("follower", "leader", offsetDeg = 15.0),
-                LookAtConstraint("watcher", "leader"),
-                BoundsConstraint("clamped", 0.0, 0.0, 200.0, 200.0),
-                MirrorConstraint("mirror", "leader", axisX = 200.0),
-            ),
-        )
+        val initial =
+            mapOf(
+                "leader" to Transform2D(x = 100.0, y = 50.0, rotationDeg = 30.0),
+                "follower" to Transform2D(),
+                "watcher" to Transform2D(x = 0.0, y = 0.0),
+                "clamped" to Transform2D(x = 999.0, y = -50.0),
+                "mirror" to Transform2D(),
+            )
+        val solution =
+            ConstraintSolver.solve(
+                initial,
+                listOf(
+                    PositionConstraint("follower", "leader", offsetX = 20.0),
+                    RotationConstraint("follower", "leader", offsetDeg = 15.0),
+                    LookAtConstraint("watcher", "leader"),
+                    BoundsConstraint("clamped", 0.0, 0.0, 200.0, 200.0),
+                    MirrorConstraint("mirror", "leader", axisX = 200.0),
+                ),
+            )
         assertTrue(solution.converged)
         assertEquals(120.0, solution.transforms.getValue("follower").x, 0.001)
         assertEquals(45.0, solution.transforms.getValue("follower").rotationDeg, 0.001)
@@ -280,19 +290,25 @@ class SignalsTest {
 
     @Test
     fun `distance constraint and two bone ik`() {
-        val solution = ConstraintSolver.solve(
-            mapOf(
-                "anchor" to Transform2D(x = 0.0, y = 0.0),
-                "satellite" to Transform2D(x = 10.0, y = 0.0),
-            ),
-            listOf(DistanceConstraint("satellite", "anchor", distancePx = 100.0)),
-        )
+        val solution =
+            ConstraintSolver.solve(
+                mapOf(
+                    "anchor" to Transform2D(x = 0.0, y = 0.0),
+                    "satellite" to Transform2D(x = 10.0, y = 0.0),
+                ),
+                listOf(DistanceConstraint("satellite", "anchor", distancePx = 100.0)),
+            )
         assertEquals(100.0, solution.transforms.getValue("satellite").x, 0.001)
 
-        val (joint, end) = ConstraintSolver.twoBoneIk(
-            rootX = 0.0, rootY = 0.0, targetX = 100.0, targetY = 0.0,
-            lengthA = 80.0, lengthB = 80.0,
-        )
+        val (joint, end) =
+            ConstraintSolver.twoBoneIk(
+                rootX = 0.0,
+                rootY = 0.0,
+                targetX = 100.0,
+                targetY = 0.0,
+                lengthA = 80.0,
+                lengthB = 80.0,
+            )
         assertEquals(100.0, end.first, 0.001)
         val jointDistance = kotlin.math.hypot(joint.first, joint.second)
         assertEquals(80.0, jointDistance, 0.001)
@@ -303,35 +319,40 @@ class SignalsTest {
 
     @Test
     fun `constraint conflicts are reported`() {
-        val solution = ConstraintSolver.solve(
-            mapOf(
-                "a" to Transform2D(x = 0.0),
-                "b" to Transform2D(x = 100.0),
-                "target" to Transform2D(),
-            ),
-            listOf(
-                PositionConstraint("target", "a"),
-                PositionConstraint("target", "b"),
-            ),
-        )
+        val solution =
+            ConstraintSolver.solve(
+                mapOf(
+                    "a" to Transform2D(x = 0.0),
+                    "b" to Transform2D(x = 100.0),
+                    "target" to Transform2D(),
+                ),
+                listOf(
+                    PositionConstraint("target", "a"),
+                    PositionConstraint("target", "b"),
+                ),
+            )
         assertTrue(solution.conflicts.isNotEmpty())
     }
 
     @Test
     fun `rig evaluates hierarchy controls expressions constraints`() {
-        val rig = Rig(
-            elements = listOf(
-                RigElement("body", Transform2D(x = 100.0, y = 100.0)),
-                RigElement("arm", Transform2D(x = 20.0, y = 0.0), parentId = "body"),
-                RigElement("hand", Transform2D(x = 30.0, y = 0.0), parentId = "arm"),
-            ),
-            controls = listOf(
-                RigControl("wave", SignalUnit.DEGREES, defaultValue = 0.0, minValue = -90.0, maxValue = 90.0)
-            ),
-            expressions = mapOf(
-                "arm" to mapOf("rotation" to Variable("wave")),
-            ),
-        )
+        val rig =
+            Rig(
+                elements =
+                    listOf(
+                        RigElement("body", Transform2D(x = 100.0, y = 100.0)),
+                        RigElement("arm", Transform2D(x = 20.0, y = 0.0), parentId = "body"),
+                        RigElement("hand", Transform2D(x = 30.0, y = 0.0), parentId = "arm"),
+                    ),
+                controls =
+                    listOf(
+                        RigControl("wave", SignalUnit.DEGREES, defaultValue = 0.0, minValue = -90.0, maxValue = 90.0),
+                    ),
+                expressions =
+                    mapOf(
+                        "arm" to mapOf("rotation" to Variable("wave")),
+                    ),
+            )
         val rest = rig.evaluate(0.0)
         assertEquals(150.0, rest.transforms.getValue("hand").x, 0.001)
         val waved = rig.evaluate(0.0, controlValues = mapOf("wave" to 90.0))
@@ -349,17 +370,19 @@ class SignalsTest {
     fun `rig validation catches bad expressions and cycles`() {
         assertThrows(IllegalArgumentException::class.java) {
             Rig(
-                elements = listOf(
-                    RigElement("a", parentId = "b"),
-                    RigElement("b", parentId = "a"),
-                )
+                elements =
+                    listOf(
+                        RigElement("a", parentId = "b"),
+                        RigElement("b", parentId = "a"),
+                    ),
             )
         }
-        val rig = Rig(
-            elements = listOf(RigElement("a")),
-            controls = listOf(RigControl("angle", SignalUnit.DEGREES, 0.0, -90.0, 90.0)),
-            expressions = mapOf("a" to mapOf("x" to Variable("angle"))),
-        )
+        val rig =
+            Rig(
+                elements = listOf(RigElement("a")),
+                controls = listOf(RigControl("angle", SignalUnit.DEGREES, 0.0, -90.0, 90.0)),
+                expressions = mapOf("a" to mapOf("x" to Variable("angle"))),
+            )
         assertTrue(rig.validateExpressions().isNotEmpty())
         assertFalse(rig.evaluate(0.0).transforms.isEmpty())
     }

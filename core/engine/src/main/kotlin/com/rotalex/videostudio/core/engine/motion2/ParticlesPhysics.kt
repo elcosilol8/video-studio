@@ -48,36 +48,47 @@ class ConfettiEngine(
     private val power: Double = 520.0,
     private val lifetime: Double = 2.6,
 ) {
-    init { require(count in 0..2000) { "count 0..2000" } }
+    init {
+        require(count in 0..2000) { "count 0..2000" }
+    }
 
     private data class Piece(
-        val vx: Double, val vy: Double, val drag: Double,
-        val spin: Double, val flutterFreq: Double, val flutterPhase: Double,
-        val swayAmp: Double, val size: Double, val color: Rgba,
-        val shape: ParticleShape, val delay: Double, val wobble: Double,
+        val vx: Double,
+        val vy: Double,
+        val drag: Double,
+        val spin: Double,
+        val flutterFreq: Double,
+        val flutterPhase: Double,
+        val swayAmp: Double,
+        val size: Double,
+        val color: Rgba,
+        val shape: ParticleShape,
+        val delay: Double,
+        val wobble: Double,
     )
 
-    private val pieces: List<Piece> = run {
-        val rng = Rng(seed)
-        List(count) {
-            val angle = launchAngle + (rng.nextDouble() - 0.5) * spreadRadians
-            val speed = power * (0.45 + rng.nextDouble() * 0.85)
-            Piece(
-                vx = cos(angle) * speed,
-                vy = sin(angle) * speed,
-                drag = 0.55 + rng.nextDouble() * 0.9,
-                spin = (rng.nextDouble() - 0.5) * 14.0,
-                flutterFreq = 6.0 + rng.nextDouble() * 9.0,
-                flutterPhase = rng.nextDouble() * TAU,
-                swayAmp = 14.0 + rng.nextDouble() * 30.0,
-                size = 4.0 + rng.nextDouble() * 6.0,
-                color = palette[rng.rangeInt(0, palette.size)],
-                shape = ParticleShape.entries[rng.rangeInt(0, 4)],
-                delay = rng.nextDouble() * 0.12,
-                wobble = rng.nextDouble() * TAU,
-            )
+    private val pieces: List<Piece> =
+        run {
+            val rng = Rng(seed)
+            List(count) {
+                val angle = launchAngle + (rng.nextDouble() - 0.5) * spreadRadians
+                val speed = power * (0.45 + rng.nextDouble() * 0.85)
+                Piece(
+                    vx = cos(angle) * speed,
+                    vy = sin(angle) * speed,
+                    drag = 0.55 + rng.nextDouble() * 0.9,
+                    spin = (rng.nextDouble() - 0.5) * 14.0,
+                    flutterFreq = 6.0 + rng.nextDouble() * 9.0,
+                    flutterPhase = rng.nextDouble() * TAU,
+                    swayAmp = 14.0 + rng.nextDouble() * 30.0,
+                    size = 4.0 + rng.nextDouble() * 6.0,
+                    color = palette[rng.rangeInt(0, palette.size)],
+                    shape = ParticleShape.entries[rng.rangeInt(0, 4)],
+                    delay = rng.nextDouble() * 0.12,
+                    wobble = rng.nextDouble() * TAU,
+                )
+            }
         }
-    }
 
     fun particlesAt(t: Double): List<ParticleState> {
         val out = ArrayList<ParticleState>(count)
@@ -87,11 +98,13 @@ class ConfettiEngine(
             // Analytic solution of v' = -drag*v + g (per axis).
             val k = p.drag
             val decay = exp(-k * local)
-            val x = origin.x + p.vx * (1.0 - decay) / k +
-                sin(p.flutterPhase + local * p.flutterFreq) * p.swayAmp * min(1.0, local)
+            val x =
+                origin.x + p.vx * (1.0 - decay) / k +
+                    sin(p.flutterPhase + local * p.flutterFreq) * p.swayAmp * min(1.0, local)
             val terminalVy = gravity / k
-            val y = origin.y + terminalVy * local +
-                (p.vy - terminalVy) * (1.0 - decay) / k
+            val y =
+                origin.y + terminalVy * local +
+                    (p.vy - terminalVy) * (1.0 - decay) / k
             val vx = p.vx * decay
             val vy = terminalVy + (p.vy - terminalVy) * decay
             val fade = envelope(local / lifetime, 0.04, 0.30)
@@ -119,43 +132,58 @@ class ConfettiEngine(
     }
 }
 
-fun drawParticle(b: FrameBuilder, p: ParticleState) {
+fun drawParticle(
+    b: FrameBuilder,
+    p: ParticleState,
+) {
     val paint = Paint(p.color.scaleAlpha(p.alpha))
     val s = p.size
     when (p.shape) {
         ParticleShape.CIRCLE -> b.circle(p.position, s * 0.5 * p.scale, paint)
-        ParticleShape.RING -> b.circle(
-            p.position, s * 0.55,
-            Paint(p.color.scaleAlpha(p.alpha), strokeWidth = 1.8, filled = false),
-        )
+        ParticleShape.RING ->
+            b.circle(
+                p.position,
+                s * 0.55,
+                Paint(p.color.scaleAlpha(p.alpha), strokeWidth = 1.8, filled = false),
+            )
         ParticleShape.RECT -> {
             val w = s * p.scale
             val h = s * 0.62
-            val corners = listOf(
-                Vec2(-w / 2, -h / 2), Vec2(w / 2, -h / 2),
-                Vec2(w / 2, h / 2), Vec2(-w / 2, h / 2),
-            ).map { p.position + it.rotate(p.rotation) }
+            val corners =
+                listOf(
+                    Vec2(-w / 2, -h / 2),
+                    Vec2(w / 2, -h / 2),
+                    Vec2(w / 2, h / 2),
+                    Vec2(-w / 2, h / 2),
+                ).map { p.position + it.rotate(p.rotation) }
             b.polygon(corners, paint)
         }
         ParticleShape.TRIANGLE -> {
-            val pts = (0 until 3).map {
-                p.position + Vec2.fromPolar(p.rotation + it * TAU / 3.0, s * 0.62 * p.scale)
-            }
+            val pts =
+                (0 until 3).map {
+                    p.position + Vec2.fromPolar(p.rotation + it * TAU / 3.0, s * 0.62 * p.scale)
+                }
             b.polygon(pts, paint)
         }
         ParticleShape.STAR -> {
             val pts = PathMath.star(p.position, s * 0.7 * p.scale, s * 0.32, 5, p.rotation)
             b.polygon(pts, paint)
         }
-        ParticleShape.ELLIPSE -> b.add(
-            DrawCommand.Ellipse(
-                p.position, s * 0.7 * p.scale, s * 0.42 * p.scale, p.rotation, paint,
-            ),
-        )
+        ParticleShape.ELLIPSE ->
+            b.add(
+                DrawCommand.Ellipse(
+                    p.position,
+                    s * 0.7 * p.scale,
+                    s * 0.42 * p.scale,
+                    p.rotation,
+                    paint,
+                ),
+            )
         ParticleShape.LINE -> {
             val dir = Vec2.fromPolar(p.rotation, s * 0.8)
             b.line(
-                p.position - dir, p.position + dir,
+                p.position - dir,
+                p.position + dir,
                 Paint(p.color.scaleAlpha(p.alpha), strokeWidth = 2.2, filled = false),
             )
         }
@@ -169,16 +197,22 @@ fun confettiCannonsFrame(
     seed: Long = 5L,
     countPerCannon: Int = 90,
 ): MotionFrame {
-    val left = ConfettiEngine(
-        origin = Vec2(box.left + 6.0, box.bottom - 10.0),
-        count = countPerCannon, seed = seed,
-        launchAngle = -PI / 3.2, spreadRadians = PI * 0.42,
-    )
-    val right = ConfettiEngine(
-        origin = Vec2(box.right - 6.0, box.bottom - 10.0),
-        count = countPerCannon, seed = seed + 1,
-        launchAngle = -PI + PI / 3.2, spreadRadians = PI * 0.42,
-    )
+    val left =
+        ConfettiEngine(
+            origin = Vec2(box.left + 6.0, box.bottom - 10.0),
+            count = countPerCannon,
+            seed = seed,
+            launchAngle = -PI / 3.2,
+            spreadRadians = PI * 0.42,
+        )
+    val right =
+        ConfettiEngine(
+            origin = Vec2(box.right - 6.0, box.bottom - 10.0),
+            count = countPerCannon,
+            seed = seed + 1,
+            launchAngle = -PI + PI / 3.2,
+            spreadRadians = PI * 0.42,
+        )
     val b = FrameBuilder()
     b.addAll(left.frameAt(t).commands)
     b.addAll(right.frameAt(t).commands)
@@ -196,57 +230,68 @@ class PrecipitationEngine(
     enum class Kind { SNOW, RAIN, EMBERS, PETALS }
 
     private data class Drop(
-        val x0: Double, val phase: Double, val speed: Double,
-        val size: Double, val swayPhase: Double, val swayAmp: Double,
+        val x0: Double,
+        val phase: Double,
+        val speed: Double,
+        val size: Double,
+        val swayPhase: Double,
+        val swayAmp: Double,
     )
 
-    private val drops: List<Drop> = run {
-        val rng = Rng(seed)
-        List(count) {
-            Drop(
-                x0 = rng.nextDouble(),
-                phase = rng.nextDouble(),
-                speed = 0.55 + rng.nextDouble() * 0.9,
-                size = 1.4 + rng.nextDouble() * 3.2,
-                swayPhase = rng.nextDouble() * TAU,
-                swayAmp = 4.0 + rng.nextDouble() * 16.0,
-            )
+    private val drops: List<Drop> =
+        run {
+            val rng = Rng(seed)
+            List(count) {
+                Drop(
+                    x0 = rng.nextDouble(),
+                    phase = rng.nextDouble(),
+                    speed = 0.55 + rng.nextDouble() * 0.9,
+                    size = 1.4 + rng.nextDouble() * 3.2,
+                    swayPhase = rng.nextDouble() * TAU,
+                    swayAmp = 4.0 + rng.nextDouble() * 16.0,
+                )
+            }
         }
-    }
 
     fun particlesAt(t: Double): List<ParticleState> {
-        val baseSpeed = when (kind) {
-            Kind.SNOW -> 46.0
-            Kind.RAIN -> 460.0
-            Kind.EMBERS -> -38.0
-            Kind.PETALS -> 34.0
-        }
+        val baseSpeed =
+            when (kind) {
+                Kind.SNOW -> 46.0
+                Kind.RAIN -> 460.0
+                Kind.EMBERS -> -38.0
+                Kind.PETALS -> 34.0
+            }
         return drops.map { d ->
             val travel = (d.phase + t * baseSpeed * d.speed / max(1.0, box.height))
             val yFrac = wrap01(travel)
             val y = box.top + yFrac * box.height
-            val sway = when (kind) {
-                Kind.RAIN -> 0.0
-                else -> sin(d.swayPhase + t * (0.9 + d.speed)) * d.swayAmp
-            }
+            val sway =
+                when (kind) {
+                    Kind.RAIN -> 0.0
+                    else -> sin(d.swayPhase + t * (0.9 + d.speed)) * d.swayAmp
+                }
             val x = box.left + wrap01(d.x0 + t * wind / max(1.0, box.width)) * box.width + sway
-            val (color, shape, alpha) = when (kind) {
-                Kind.SNOW -> Triple(Rgba.WHITE, ParticleShape.CIRCLE, 0.85)
-                Kind.RAIN -> Triple(Rgba.fromHex("#9AD1F5"), ParticleShape.LINE, 0.5)
-                Kind.EMBERS -> Triple(
-                    Rgba.fromHex("#FF9E3D"), ParticleShape.CIRCLE,
-                    0.55 + 0.45 * sin(t * 7.0 + d.swayPhase * 3.0),
-                )
-                Kind.PETALS -> Triple(Rgba.fromHex("#FFB7C5"), ParticleShape.ELLIPSE, 0.9)
-            }
+            val (color, shape, alpha) =
+                when (kind) {
+                    Kind.SNOW -> Triple(Rgba.WHITE, ParticleShape.CIRCLE, 0.85)
+                    Kind.RAIN -> Triple(Rgba.fromHex("#9AD1F5"), ParticleShape.LINE, 0.5)
+                    Kind.EMBERS ->
+                        Triple(
+                            Rgba.fromHex("#FF9E3D"),
+                            ParticleShape.CIRCLE,
+                            0.55 + 0.45 * sin(t * 7.0 + d.swayPhase * 3.0),
+                        )
+                    Kind.PETALS -> Triple(Rgba.fromHex("#FFB7C5"), ParticleShape.ELLIPSE, 0.9)
+                }
             ParticleState(
                 position = Vec2(x, y),
                 velocity = Vec2(wind, baseSpeed * d.speed),
-                rotation = when (kind) {
-                    Kind.RAIN -> PI / 2.0 + wind / 900.0
-                    Kind.PETALS -> d.swayPhase + t * d.speed * 1.6
-                    else -> 0.0
-                },
+                rotation =
+                    when (kind) {
+                        Kind.RAIN -> PI / 2.0 + wind / 900.0
+                        Kind.PETALS -> d.swayPhase + t * d.speed * 1.6
+                        else -> 0.0
+                    },
                 scale = 1.0,
                 alpha = alpha * envelope(yFrac, 0.03, 0.03),
                 color = color,
@@ -287,40 +332,49 @@ class BouncePileEngine(
     )
 
     private data class Spec(
-        val x: Double, val radius: Double, val dropHeight: Double,
-        val delay: Double, val restitution: Double, val color: Rgba,
-        val restY: Double, val spin: Double,
+        val x: Double,
+        val radius: Double,
+        val dropHeight: Double,
+        val delay: Double,
+        val restitution: Double,
+        val color: Rgba,
+        val restY: Double,
+        val spin: Double,
     )
 
-    private val specs: List<Spec> = run {
-        val rng = Rng(seed)
-        val columns = 7
-        val columnHeights = DoubleArray(columns)
-        List(count) { i ->
-            val radius = 13.0 + rng.nextDouble() * 15.0
-            val col = i % columns
-            val colW = box.width / columns
-            val x = box.left + colW * (col + 0.5) + (rng.nextDouble() - 0.5) * colW * 0.34
-            val restY = box.bottom - columnHeights[col] - radius
-            columnHeights[col] += radius * 1.62
-            Spec(
-                x = x,
-                radius = radius,
-                dropHeight = box.height * (0.55 + rng.nextDouble() * 0.5),
-                delay = i * 0.09 + rng.nextDouble() * 0.05,
-                restitution = 0.42 + rng.nextDouble() * 0.22,
-                color = palette[rng.rangeInt(0, palette.size)],
-                restY = restY,
-                spin = (rng.nextDouble() - 0.5) * 3.0,
-            )
+    private val specs: List<Spec> =
+        run {
+            val rng = Rng(seed)
+            val columns = 7
+            val columnHeights = DoubleArray(columns)
+            List(count) { i ->
+                val radius = 13.0 + rng.nextDouble() * 15.0
+                val col = i % columns
+                val colW = box.width / columns
+                val x = box.left + colW * (col + 0.5) + (rng.nextDouble() - 0.5) * colW * 0.34
+                val restY = box.bottom - columnHeights[col] - radius
+                columnHeights[col] += radius * 1.62
+                Spec(
+                    x = x,
+                    radius = radius,
+                    dropHeight = box.height * (0.55 + rng.nextDouble() * 0.5),
+                    delay = i * 0.09 + rng.nextDouble() * 0.05,
+                    restitution = 0.42 + rng.nextDouble() * 0.22,
+                    color = palette[rng.rangeInt(0, palette.size)],
+                    restY = restY,
+                    spin = (rng.nextDouble() - 0.5) * 3.0,
+                )
+            }
         }
-    }
 
     /**
      * Height above rest position at local time, from the bounce series:
      * fall h, rebound h*e^2, h*e^4, ... each leg parabolic.
      */
-    fun heightAt(specIndex: Int, localT: Double): Pair<Double, Boolean> {
+    fun heightAt(
+        specIndex: Int,
+        localT: Double,
+    ): Pair<Double, Boolean> {
         val s = specs[specIndex]
         if (localT < 0.0) return s.dropHeight to false
         var h = s.dropHeight
@@ -350,29 +404,31 @@ class BouncePileEngine(
         return 0.0 to true
     }
 
-    fun ballsAt(t: Double): List<Ball> = specs.mapIndexed { i, s ->
-        val local = t - s.delay
-        val (height, settled) = heightAt(i, local)
-        // Squash near ground contact, stretch while moving fast.
-        val contact = if (settled) 0.0 else exp(-height / (s.radius * 0.55))
-        val squashY = 1.0 - 0.34 * contact
-        val squashX = 1.0 + 0.26 * contact
-        Ball(
-            center = Vec2(s.x, s.restY - height),
-            radius = s.radius,
-            squashX = squashX,
-            squashY = squashY,
-            color = s.color,
-            rotation = s.spin * max(0.0, local),
-            label = null,
-            settled = settled,
-        )
-    }
+    fun ballsAt(t: Double): List<Ball> =
+        specs.mapIndexed { i, s ->
+            val local = t - s.delay
+            val (height, settled) = heightAt(i, local)
+            // Squash near ground contact, stretch while moving fast.
+            val contact = if (settled) 0.0 else exp(-height / (s.radius * 0.55))
+            val squashY = 1.0 - 0.34 * contact
+            val squashX = 1.0 + 0.26 * contact
+            Ball(
+                center = Vec2(s.x, s.restY - height),
+                radius = s.radius,
+                squashX = squashX,
+                squashY = squashY,
+                color = s.color,
+                rotation = s.spin * max(0.0, local),
+                label = null,
+                settled = settled,
+            )
+        }
 
     fun frameAt(t: Double): MotionFrame {
         val b = FrameBuilder()
         b.line(
-            Vec2(box.left, box.bottom), Vec2(box.right, box.bottom),
+            Vec2(box.left, box.bottom),
+            Vec2(box.right, box.bottom),
             Paint(Rgba(1.0, 1.0, 1.0, 0.4), strokeWidth = 2.0, filled = false),
         )
         for (ball in ballsAt(t)) {
@@ -380,15 +436,19 @@ class BouncePileEngine(
             b.add(
                 DrawCommand.Ellipse(
                     Vec2(ball.center.x, box.bottom - 2.0),
-                    ball.radius * 0.9, ball.radius * 0.18, 0.0,
+                    ball.radius * 0.9,
+                    ball.radius * 0.18,
+                    0.0,
                     Paint(Rgba(0.0, 0.0, 0.0, 0.25)),
                 ),
             )
             b.add(
                 DrawCommand.Ellipse(
                     ball.center,
-                    ball.radius * ball.squashX, ball.radius * ball.squashY,
-                    0.0, Paint(ball.color),
+                    ball.radius * ball.squashX,
+                    ball.radius * ball.squashY,
+                    0.0,
+                    Paint(ball.color),
                 ),
             )
             val shine = ball.center + Vec2(-ball.radius * 0.34, -ball.radius * 0.38)
@@ -419,20 +479,27 @@ fun bouncingBallFrame(
         val pastH = 4.0 * pastPhase * (1.0 - pastPhase)
         val pastY = center.y + drop * (1.0 - pastH)
         b.circle(
-            Vec2(center.x, pastY), radius * (1.0 - i * 0.12),
+            Vec2(center.x, pastY),
+            radius * (1.0 - i * 0.12),
             Paint(color.scaleAlpha(0.16 - i * 0.024)),
         )
     }
     b.add(
         DrawCommand.Ellipse(
-            Vec2(center.x, floorY), radius * (1.15 - height * 0.5), radius * 0.16, 0.0,
+            Vec2(center.x, floorY),
+            radius * (1.15 - height * 0.5),
+            radius * 0.16,
+            0.0,
             Paint(Rgba(0.0, 0.0, 0.0, 0.30 - height * 0.16)),
         ),
     )
     b.add(
         DrawCommand.Ellipse(
-            Vec2(center.x, y), radius * (1.0 + 0.30 * contact),
-            radius * (1.0 - 0.36 * contact), 0.0, Paint(color),
+            Vec2(center.x, y),
+            radius * (1.0 + 0.30 * contact),
+            radius * (1.0 - 0.36 * contact),
+            0.0,
+            Paint(color),
         ),
     )
     return b.build(t, "bouncing-ball")
@@ -452,12 +519,17 @@ class LissajousEngine(
     private val color: Rgba = Rgba.fromHex("#4CC9F0"),
     private val trailFraction: Double = 0.42,
 ) {
-    fun pointAt(u: Double): Vec2 = center + Vec2(
-        sin(freqX * u + phaseShift) * radiusX,
-        sin(freqY * u) * radiusY,
-    )
+    fun pointAt(u: Double): Vec2 =
+        center +
+            Vec2(
+                sin(freqX * u + phaseShift) * radiusX,
+                sin(freqY * u) * radiusY,
+            )
 
-    fun frameAt(t: Double, speed: Double = 0.55): MotionFrame {
+    fun frameAt(
+        t: Double,
+        speed: Double = 0.55,
+    ): MotionFrame {
         val b = FrameBuilder()
         val head = t * speed * TAU
         val trail = trailFraction * TAU
@@ -469,7 +541,8 @@ class LissajousEngine(
             val p = pointAt(u)
             if (prev != null) {
                 b.line(
-                    prev, p,
+                    prev,
+                    p,
                     Paint(color.scaleAlpha(0.05 + 0.95 * f * f), strokeWidth = 1.0 + 2.6 * f, filled = false),
                 )
             }
@@ -501,45 +574,57 @@ class OrbitEngine(
     private val sunColor: Rgba = Rgba.fromHex("#FFC300"),
     private val sunRadius: Double = 17.0,
 ) {
-    data class BodyState(val body: OrbitBody, val position: Vec2, val depth: Double, val scale: Double)
+    data class BodyState(
+        val body: OrbitBody,
+        val position: Vec2,
+        val depth: Double,
+        val scale: Double,
+    )
 
-    fun statesAt(t: Double): List<BodyState> = bodies.map { body ->
-        val angle = body.phase + t / body.periodSeconds * TAU
-        val x = cos(angle) * body.radius
-        val y = sin(angle) * body.radius * tilt
-        val depth = sin(angle) // -1 back, +1 front
-        BodyState(
-            body = body,
-            position = center + Vec2(x, y),
-            depth = depth,
-            scale = 0.78 + 0.30 * (depth * 0.5 + 0.5),
-        )
-    }
+    fun statesAt(t: Double): List<BodyState> =
+        bodies.map { body ->
+            val angle = body.phase + t / body.periodSeconds * TAU
+            val x = cos(angle) * body.radius
+            val y = sin(angle) * body.radius * tilt
+            val depth = sin(angle) // -1 back, +1 front
+            BodyState(
+                body = body,
+                position = center + Vec2(x, y),
+                depth = depth,
+                scale = 0.78 + 0.30 * (depth * 0.5 + 0.5),
+            )
+        }
 
     fun frameAt(t: Double): MotionFrame {
         val b = FrameBuilder()
         for (body in bodies) {
-            val pts = (0..72).map { i ->
-                val a = i / 72.0 * TAU
-                center + Vec2(cos(a) * body.radius, sin(a) * body.radius * tilt)
-            }
+            val pts =
+                (0..72).map { i ->
+                    val a = i / 72.0 * TAU
+                    center + Vec2(cos(a) * body.radius, sin(a) * body.radius * tilt)
+                }
             b.polyline(pts, Paint(Rgba(1.0, 1.0, 1.0, 0.16), 1.1, false), closed = true)
         }
         val states = statesAt(t).sortedBy { it.depth }
+
         // Back bodies first, then sun, then front bodies.
         fun drawBody(s: BodyState) {
             if (s.body.ring) {
                 b.add(
                     DrawCommand.Ellipse(
-                        s.position, s.body.size * 1.9 * s.scale, s.body.size * 0.55 * s.scale,
-                        -0.32, Paint(s.body.color.scaleAlpha(0.65), strokeWidth = 2.4, filled = false),
+                        s.position,
+                        s.body.size * 1.9 * s.scale,
+                        s.body.size * 0.55 * s.scale,
+                        -0.32,
+                        Paint(s.body.color.scaleAlpha(0.65), strokeWidth = 2.4, filled = false),
                     ),
                 )
             }
             b.circle(s.position, s.body.size * s.scale, Paint(s.body.color))
             b.circle(
                 s.position + Vec2(-s.body.size * 0.3, -s.body.size * 0.3) * s.scale,
-                s.body.size * 0.30 * s.scale, Paint(Rgba.WHITE.scaleAlpha(0.5)),
+                s.body.size * 0.30 * s.scale,
+                Paint(Rgba.WHITE.scaleAlpha(0.5)),
             )
         }
         states.filter { it.depth < 0.0 }.forEach(::drawBody)
@@ -561,22 +646,29 @@ class SpirographEngine(
     fun pointAt(theta: Double): Vec2 {
         val r = outerR - innerR
         val ratio = r / innerR
-        return center + Vec2(
-            r * cos(theta) + penOffset * cos(ratio * theta),
-            r * sin(theta) - penOffset * sin(ratio * theta),
-        )
+        return center +
+            Vec2(
+                r * cos(theta) + penOffset * cos(ratio * theta),
+                r * sin(theta) - penOffset * sin(ratio * theta),
+            )
     }
 
     /** Theta needed to close the curve (lcm-ish bound, capped). */
     fun closingTheta(): Double {
-        fun gcd(a: Int, b: Int): Int = if (b == 0) a else gcd(b, a % b)
+        fun gcd(
+            a: Int,
+            b: Int,
+        ): Int = if (b == 0) a else gcd(b, a % b)
         val ro = outerR.toInt().coerceAtLeast(1)
         val ri = innerR.toInt().coerceAtLeast(1)
         val turns = ri / gcd(ro, ri)
         return min(TAU * turns, TAU * 24.0)
     }
 
-    fun frameAt(phase: Double, t: Double): MotionFrame {
+    fun frameAt(
+        phase: Double,
+        t: Double,
+    ): MotionFrame {
         val total = closingTheta()
         val drawn = total * clamp01(phase)
         val samples = max(8, (drawn / TAU * 160).toInt())
@@ -600,56 +692,60 @@ class SpirographEngine(
  */
 object BitmapFont5x7 {
     // Each glyph: 7 rows, 5 bits per row (MSB = leftmost pixel).
-    private val GLYPHS: Map<Char, IntArray> = mapOf(
-        'A' to intArrayOf(0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11),
-        'B' to intArrayOf(0x1E, 0x11, 0x11, 0x1E, 0x11, 0x11, 0x1E),
-        'C' to intArrayOf(0x0E, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0E),
-        'D' to intArrayOf(0x1C, 0x12, 0x11, 0x11, 0x11, 0x12, 0x1C),
-        'E' to intArrayOf(0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F),
-        'F' to intArrayOf(0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x10),
-        'G' to intArrayOf(0x0E, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0F),
-        'H' to intArrayOf(0x11, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11),
-        'I' to intArrayOf(0x0E, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0E),
-        'J' to intArrayOf(0x07, 0x02, 0x02, 0x02, 0x02, 0x12, 0x0C),
-        'K' to intArrayOf(0x11, 0x12, 0x14, 0x18, 0x14, 0x12, 0x11),
-        'L' to intArrayOf(0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1F),
-        'M' to intArrayOf(0x11, 0x1B, 0x15, 0x15, 0x11, 0x11, 0x11),
-        'N' to intArrayOf(0x11, 0x19, 0x15, 0x13, 0x11, 0x11, 0x11),
-        'O' to intArrayOf(0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E),
-        'P' to intArrayOf(0x1E, 0x11, 0x11, 0x1E, 0x10, 0x10, 0x10),
-        'Q' to intArrayOf(0x0E, 0x11, 0x11, 0x11, 0x15, 0x12, 0x0D),
-        'R' to intArrayOf(0x1E, 0x11, 0x11, 0x1E, 0x14, 0x12, 0x11),
-        'S' to intArrayOf(0x0F, 0x10, 0x10, 0x0E, 0x01, 0x01, 0x1E),
-        'T' to intArrayOf(0x1F, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04),
-        'U' to intArrayOf(0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E),
-        'V' to intArrayOf(0x11, 0x11, 0x11, 0x11, 0x11, 0x0A, 0x04),
-        'W' to intArrayOf(0x11, 0x11, 0x11, 0x15, 0x15, 0x1B, 0x11),
-        'X' to intArrayOf(0x11, 0x0A, 0x04, 0x04, 0x04, 0x0A, 0x11),
-        'Y' to intArrayOf(0x11, 0x0A, 0x04, 0x04, 0x04, 0x04, 0x04),
-        'Z' to intArrayOf(0x1F, 0x01, 0x02, 0x04, 0x08, 0x10, 0x1F),
-        '0' to intArrayOf(0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E),
-        '1' to intArrayOf(0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E),
-        '2' to intArrayOf(0x0E, 0x11, 0x01, 0x06, 0x08, 0x10, 0x1F),
-        '3' to intArrayOf(0x0E, 0x11, 0x01, 0x06, 0x01, 0x11, 0x0E),
-        '4' to intArrayOf(0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02),
-        '5' to intArrayOf(0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E),
-        '6' to intArrayOf(0x06, 0x08, 0x10, 0x1E, 0x11, 0x11, 0x0E),
-        '7' to intArrayOf(0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08),
-        '8' to intArrayOf(0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E),
-        '9' to intArrayOf(0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C),
-        '!' to intArrayOf(0x04, 0x04, 0x04, 0x04, 0x04, 0x00, 0x04),
-        '?' to intArrayOf(0x0E, 0x11, 0x01, 0x06, 0x04, 0x00, 0x04),
-        '.' to intArrayOf(0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04),
-        '-' to intArrayOf(0x00, 0x00, 0x00, 0x1F, 0x00, 0x00, 0x00),
-        '+' to intArrayOf(0x00, 0x04, 0x04, 0x1F, 0x04, 0x04, 0x00),
-        '♥' to intArrayOf(0x0A, 0x1F, 0x1F, 0x1F, 0x0E, 0x04, 0x00),
-        '★' to intArrayOf(0x04, 0x04, 0x1F, 0x0E, 0x0A, 0x11, 0x00),
-    )
+    private val GLYPHS: Map<Char, IntArray> =
+        mapOf(
+            'A' to intArrayOf(0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11),
+            'B' to intArrayOf(0x1E, 0x11, 0x11, 0x1E, 0x11, 0x11, 0x1E),
+            'C' to intArrayOf(0x0E, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0E),
+            'D' to intArrayOf(0x1C, 0x12, 0x11, 0x11, 0x11, 0x12, 0x1C),
+            'E' to intArrayOf(0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F),
+            'F' to intArrayOf(0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x10),
+            'G' to intArrayOf(0x0E, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0F),
+            'H' to intArrayOf(0x11, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11),
+            'I' to intArrayOf(0x0E, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0E),
+            'J' to intArrayOf(0x07, 0x02, 0x02, 0x02, 0x02, 0x12, 0x0C),
+            'K' to intArrayOf(0x11, 0x12, 0x14, 0x18, 0x14, 0x12, 0x11),
+            'L' to intArrayOf(0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1F),
+            'M' to intArrayOf(0x11, 0x1B, 0x15, 0x15, 0x11, 0x11, 0x11),
+            'N' to intArrayOf(0x11, 0x19, 0x15, 0x13, 0x11, 0x11, 0x11),
+            'O' to intArrayOf(0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E),
+            'P' to intArrayOf(0x1E, 0x11, 0x11, 0x1E, 0x10, 0x10, 0x10),
+            'Q' to intArrayOf(0x0E, 0x11, 0x11, 0x11, 0x15, 0x12, 0x0D),
+            'R' to intArrayOf(0x1E, 0x11, 0x11, 0x1E, 0x14, 0x12, 0x11),
+            'S' to intArrayOf(0x0F, 0x10, 0x10, 0x0E, 0x01, 0x01, 0x1E),
+            'T' to intArrayOf(0x1F, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04),
+            'U' to intArrayOf(0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E),
+            'V' to intArrayOf(0x11, 0x11, 0x11, 0x11, 0x11, 0x0A, 0x04),
+            'W' to intArrayOf(0x11, 0x11, 0x11, 0x15, 0x15, 0x1B, 0x11),
+            'X' to intArrayOf(0x11, 0x0A, 0x04, 0x04, 0x04, 0x0A, 0x11),
+            'Y' to intArrayOf(0x11, 0x0A, 0x04, 0x04, 0x04, 0x04, 0x04),
+            'Z' to intArrayOf(0x1F, 0x01, 0x02, 0x04, 0x08, 0x10, 0x1F),
+            '0' to intArrayOf(0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E),
+            '1' to intArrayOf(0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E),
+            '2' to intArrayOf(0x0E, 0x11, 0x01, 0x06, 0x08, 0x10, 0x1F),
+            '3' to intArrayOf(0x0E, 0x11, 0x01, 0x06, 0x01, 0x11, 0x0E),
+            '4' to intArrayOf(0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02),
+            '5' to intArrayOf(0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E),
+            '6' to intArrayOf(0x06, 0x08, 0x10, 0x1E, 0x11, 0x11, 0x0E),
+            '7' to intArrayOf(0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08),
+            '8' to intArrayOf(0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E),
+            '9' to intArrayOf(0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C),
+            '!' to intArrayOf(0x04, 0x04, 0x04, 0x04, 0x04, 0x00, 0x04),
+            '?' to intArrayOf(0x0E, 0x11, 0x01, 0x06, 0x04, 0x00, 0x04),
+            '.' to intArrayOf(0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04),
+            '-' to intArrayOf(0x00, 0x00, 0x00, 0x1F, 0x00, 0x00, 0x00),
+            '+' to intArrayOf(0x00, 0x04, 0x04, 0x1F, 0x04, 0x04, 0x00),
+            '♥' to intArrayOf(0x0A, 0x1F, 0x1F, 0x1F, 0x0E, 0x04, 0x00),
+            '★' to intArrayOf(0x04, 0x04, 0x1F, 0x0E, 0x0A, 0x11, 0x00),
+        )
 
     fun supports(ch: Char): Boolean = ch == ' ' || GLYPHS.containsKey(ch.uppercaseChar())
 
     /** Lit pixel centers for [text] laid out in [box], row-major. */
-    fun samplePoints(text: String, box: Rect2): List<Vec2> {
+    fun samplePoints(
+        text: String,
+        box: Rect2,
+    ): List<Vec2> {
         val upper = text.uppercase()
         val cols = max(1, upper.length * 6 - 1)
         val cell = min(box.width / cols, box.height / 7.0)
@@ -676,7 +772,10 @@ object BitmapFont5x7 {
         return out
     }
 
-    fun cellSize(text: String, box: Rect2): Double {
+    fun cellSize(
+        text: String,
+        box: Rect2,
+    ): Double {
         val cols = max(1, text.length * 6 - 1)
         return min(box.width / cols, box.height / 7.0)
     }
@@ -702,68 +801,76 @@ class ParticleTextEngine(
         val color: Rgba,
     )
 
-    private val agents: List<Agent> = run {
-        val targets = BitmapFont5x7.samplePoints(text, box)
-        val rng = Rng(seed)
-        val palette = listOf(color, color.lighten(0.25), Rgba.WHITE)
-        targets.map { target ->
-            val angle = rng.nextDouble() * TAU
-            val dist = max(box.width, box.height) * (0.55 + rng.nextDouble() * 0.7)
-            val start = box.center + Vec2.fromPolar(angle, dist)
-            val endAngle = rng.nextDouble() * TAU
-            Agent(
-                target = target,
-                start = start,
-                end = target + Vec2.fromPolar(endAngle, dist * 0.8) + Vec2(0.0, -40.0),
-                delay = rng.nextDouble() * 0.35,
-                size = 2.2 + rng.nextDouble() * 2.6,
-                swirl = (rng.nextDouble() - 0.5) * 2.4,
-                color = palette[rng.rangeInt(0, palette.size)],
-            )
+    private val agents: List<Agent> =
+        run {
+            val targets = BitmapFont5x7.samplePoints(text, box)
+            val rng = Rng(seed)
+            val palette = listOf(color, color.lighten(0.25), Rgba.WHITE)
+            targets.map { target ->
+                val angle = rng.nextDouble() * TAU
+                val dist = max(box.width, box.height) * (0.55 + rng.nextDouble() * 0.7)
+                val start = box.center + Vec2.fromPolar(angle, dist)
+                val endAngle = rng.nextDouble() * TAU
+                Agent(
+                    target = target,
+                    start = start,
+                    end = target + Vec2.fromPolar(endAngle, dist * 0.8) + Vec2(0.0, -40.0),
+                    delay = rng.nextDouble() * 0.35,
+                    size = 2.2 + rng.nextDouble() * 2.6,
+                    swirl = (rng.nextDouble() - 0.5) * 2.4,
+                    color = palette[rng.rangeInt(0, palette.size)],
+                )
+            }
         }
-    }
     val particleCount: Int get() = agents.size
     val totalDuration: Double get() = assembleSeconds + holdSeconds + disperseSeconds
 
-    fun particlesAt(t: Double): List<ParticleState> = agents.map { a ->
-        val assemble = Easing.OUT_CUBIC.apply(
-            windowProgress(t, a.delay, assembleSeconds),
-        )
-        val disperseStart = a.delay + assembleSeconds + holdSeconds
-        val disperse = Easing.IN_CUBIC.apply(
-            windowProgress(t, disperseStart, disperseSeconds),
-        )
-        var pos = a.start.lerpTo(a.target, assemble)
-        // Spiral approach: rotate the remaining offset while assembling.
-        if (assemble in 0.001..0.999) {
-            val offset = pos - a.target
-            pos = a.target + offset.rotate(a.swirl * (1.0 - assemble))
-        }
-        if (disperse > 0.0) {
-            pos = pos.lerpTo(a.end, disperse)
-        }
-        // Idle shimmer while formed.
-        val formed = assemble >= 1.0 && disperse <= 0.0
-        if (formed) {
-            pos += Vec2(
-                sin(t * 2.1 + a.target.x * 0.05) * 0.7,
-                cos(t * 1.7 + a.target.y * 0.05) * 0.7,
+    fun particlesAt(t: Double): List<ParticleState> =
+        agents.map { a ->
+            val assemble =
+                Easing.OUT_CUBIC.apply(
+                    windowProgress(t, a.delay, assembleSeconds),
+                )
+            val disperseStart = a.delay + assembleSeconds + holdSeconds
+            val disperse =
+                Easing.IN_CUBIC.apply(
+                    windowProgress(t, disperseStart, disperseSeconds),
+                )
+            var pos = a.start.lerpTo(a.target, assemble)
+            // Spiral approach: rotate the remaining offset while assembling.
+            if (assemble in 0.001..0.999) {
+                val offset = pos - a.target
+                pos = a.target + offset.rotate(a.swirl * (1.0 - assemble))
+            }
+            if (disperse > 0.0) {
+                pos = pos.lerpTo(a.end, disperse)
+            }
+            // Idle shimmer while formed.
+            val formed = assemble >= 1.0 && disperse <= 0.0
+            if (formed) {
+                pos +=
+                    Vec2(
+                        sin(t * 2.1 + a.target.x * 0.05) * 0.7,
+                        cos(t * 1.7 + a.target.y * 0.05) * 0.7,
+                    )
+            }
+            ParticleState(
+                position = pos,
+                velocity = Vec2.ZERO,
+                rotation = 0.0,
+                scale = 1.0,
+                alpha = envelope(t / totalDuration, 0.05, 0.18),
+                color = a.color,
+                shape = ParticleShape.CIRCLE,
+                size = a.size * 2.0,
             )
         }
-        ParticleState(
-            position = pos,
-            velocity = Vec2.ZERO,
-            rotation = 0.0,
-            scale = 1.0,
-            alpha = envelope(t / totalDuration, 0.05, 0.18),
-            color = a.color,
-            shape = ParticleShape.CIRCLE,
-            size = a.size * 2.0,
-        )
-    }
 
     /** Fraction of particles within [epsilon] of their target at time t. */
-    fun formedFractionAt(t: Double, epsilon: Double = 3.0): Double {
+    fun formedFractionAt(
+        t: Double,
+        epsilon: Double = 3.0,
+    ): Double {
         if (agents.isEmpty()) return 0.0
         val ps = particlesAt(t)
         val near = ps.indices.count { ps[it].position.distanceTo(agents[it].target) <= epsilon }
@@ -790,7 +897,10 @@ class BoidsEngine(
     private val maxSpeed: Double = 130.0,
     private val perception: Double = 46.0,
 ) {
-    init { require(count in 1..400) { "count 1..400" } }
+    init {
+        require(count in 1..400) { "count 1..400" }
+    }
+
     private val dt = 1.0 / 60.0
     private var cachedStep = -1
     private var cachedPos: List<Vec2> = emptyList()
@@ -799,9 +909,10 @@ class BoidsEngine(
     private fun initial(): Pair<List<Vec2>, List<Vec2>> {
         val rng = Rng(seed)
         val pos = List(count) { rng.pointInRect(box.inset(20.0, 20.0)) }
-        val vel = List(count) {
-            Vec2.fromPolar(rng.nextDouble() * TAU, maxSpeed * (0.5 + rng.nextDouble() * 0.5))
-        }
+        val vel =
+            List(count) {
+                Vec2.fromPolar(rng.nextDouble() * TAU, maxSpeed * (0.5 + rng.nextDouble() * 0.5))
+            }
         return pos to vel
     }
 
@@ -811,14 +922,19 @@ class BoidsEngine(
         var vel: List<Vec2>
         var step: Int
         if (cachedStep in 0..targetStep) {
-            pos = cachedPos; vel = cachedVel; step = cachedStep
+            pos = cachedPos
+            vel = cachedVel
+            step = cachedStep
         } else {
             val init = initial()
-            pos = init.first; vel = init.second; step = 0
+            pos = init.first
+            vel = init.second
+            step = 0
         }
         while (step < targetStep) {
             val next = stepOnce(pos, vel, step * dt)
-            pos = next.first; vel = next.second
+            pos = next.first
+            vel = next.second
             step++
         }
         cachedStep = targetStep
@@ -827,13 +943,18 @@ class BoidsEngine(
         return pos to vel
     }
 
-    private fun stepOnce(pos: List<Vec2>, vel: List<Vec2>, time: Double):
-        Pair<List<Vec2>, List<Vec2>> {
+    private fun stepOnce(
+        pos: List<Vec2>,
+        vel: List<Vec2>,
+        time: Double,
+    ): Pair<List<Vec2>, List<Vec2>> {
         // Attractor wanders on a Lissajous path: flock follows a moving goal.
-        val attractor = box.center + Vec2(
-            sin(time * 0.37) * box.width * 0.30,
-            sin(time * 0.53 + 1.3) * box.height * 0.30,
-        )
+        val attractor =
+            box.center +
+                Vec2(
+                    sin(time * 0.37) * box.width * 0.30,
+                    sin(time * 0.53 + 1.3) * box.height * 0.30,
+                )
         val newVel = ArrayList<Vec2>(count)
         val newPos = ArrayList<Vec2>(count)
         for (i in 0 until count) {
@@ -869,11 +990,12 @@ class BoidsEngine(
             var v = vel[i] + acc * dt
             val speed = v.length()
             val minSpeed = maxSpeed * 0.45
-            v = when {
-                speed > maxSpeed -> v * (maxSpeed / speed)
-                speed < minSpeed && speed > 1e-9 -> v * (minSpeed / speed)
-                else -> v
-            }
+            v =
+                when {
+                    speed > maxSpeed -> v * (maxSpeed / speed)
+                    speed < minSpeed && speed > 1e-9 -> v * (minSpeed / speed)
+                    else -> v
+                }
             newVel.add(v)
             newPos.add(pos[i] + v * dt)
         }
@@ -911,27 +1033,37 @@ class SpringMeshEngine(
     private val pulsePeriod: Double = 2.8,
     private val seed: Long = 3L,
 ) {
-    init { require(cols in 2..40 && rows in 2..60) { "mesh size" } }
+    init {
+        require(cols in 2..40 && rows in 2..60) { "mesh size" }
+    }
 
-    fun nodeAt(col: Int, row: Int, t: Double): Vec2 {
-        val rest = Vec2(
-            box.left + box.width * col / (cols - 1),
-            box.top + box.height * row / (rows - 1),
-        )
+    fun nodeAt(
+        col: Int,
+        row: Int,
+        t: Double,
+    ): Vec2 {
+        val rest =
+            Vec2(
+                box.left + box.width * col / (cols - 1),
+                box.top + box.height * row / (rows - 1),
+            )
         val pulsePhase = wrap01(t / pulsePeriod)
-        val pulseCenter = box.center + Vec2(
-            sin(t * 0.6) * box.width * 0.22,
-            cos(t * 0.43) * box.height * 0.22,
-        )
+        val pulseCenter =
+            box.center +
+                Vec2(
+                    sin(t * 0.6) * box.width * 0.22,
+                    cos(t * 0.43) * box.height * 0.22,
+                )
         val dist = rest.distanceTo(pulseCenter)
         val wavefront = pulsePhase * max(box.width, box.height) * 0.85
         val ring = exp(-((dist - wavefront) * (dist - wavefront)) / 900.0)
         val dir = (rest - pulseCenter).normalized()
         val ripple = sin(dist * 0.09 - t * 5.2) * 2.4 * exp(-dist / 260.0)
-        val idle = Vec2(
-            wiggle(seed + col * 131L + row, t, 0.35) * 1.6,
-            wiggle(seed + row * 197L + col, t, 0.35) * 1.6,
-        )
+        val idle =
+            Vec2(
+                wiggle(seed + col * 131L + row, t, 0.35) * 1.6,
+                wiggle(seed + row * 197L + col, t, 0.35) * 1.6,
+            )
         return rest + dir * (ring * 17.0 + ripple) + idle
     }
 
@@ -961,23 +1093,27 @@ class FireworksEngine(
     private val sparksPerBurst: Int = 64,
 ) {
     private data class Burst(
-        val launchAt: Double, val originX: Double, val apexY: Double,
-        val color: Rgba, val seed: Long,
+        val launchAt: Double,
+        val originX: Double,
+        val apexY: Double,
+        val color: Rgba,
+        val seed: Long,
     )
 
-    private val schedule: List<Burst> = run {
-        val rng = Rng(seed)
-        val palette = ChartStyle().palette
-        List(bursts) { i ->
-            Burst(
-                launchAt = i * 0.85 + rng.nextDouble() * 0.4,
-                originX = box.left + box.width * (0.15 + rng.nextDouble() * 0.7),
-                apexY = box.top + box.height * (0.16 + rng.nextDouble() * 0.34),
-                color = palette[rng.rangeInt(0, palette.size)],
-                seed = seed + i * 101L,
-            )
+    private val schedule: List<Burst> =
+        run {
+            val rng = Rng(seed)
+            val palette = ChartStyle().palette
+            List(bursts) { i ->
+                Burst(
+                    launchAt = i * 0.85 + rng.nextDouble() * 0.4,
+                    originX = box.left + box.width * (0.15 + rng.nextDouble() * 0.7),
+                    apexY = box.top + box.height * (0.16 + rng.nextDouble() * 0.34),
+                    color = palette[rng.rangeInt(0, palette.size)],
+                    seed = seed + i * 101L,
+                )
+            }
         }
-    }
     val totalDuration: Double get() = (schedule.maxOfOrNull { it.launchAt } ?: 0.0) + 2.4
 
     fun frameAt(t: Double): MotionFrame {
@@ -1008,8 +1144,9 @@ class FireworksEngine(
             val rng = Rng(burst.seed)
             val center = Vec2(burst.originX, burst.apexY)
             repeat(sparksPerBurst) { i ->
-                val angle = (i.toDouble() / sparksPerBurst) * TAU +
-                    (rng.nextDouble() - 0.5) * 0.14
+                val angle =
+                    (i.toDouble() / sparksPerBurst) * TAU +
+                        (rng.nextDouble() - 0.5) * 0.14
                 val speed = 88.0 + rng.nextDouble() * 130.0
                 val drag = 0.85
                 val decay = exp(-drag * age)
@@ -1022,8 +1159,9 @@ class FireworksEngine(
                 val prevAge = max(0.0, age - 0.045)
                 val prevDecay = exp(-drag * prevAge)
                 val prevDist = speed * (1.0 - prevDecay) / drag
-                val prev = center + Vec2.fromPolar(angle, prevDist) +
-                    Vec2(0.0, 150.0 * prevAge * prevAge * 0.5)
+                val prev =
+                    center + Vec2.fromPolar(angle, prevDist) +
+                        Vec2(0.0, 150.0 * prevAge * prevAge * 0.5)
                 b.line(prev, pos, Paint(burst.color.scaleAlpha(alpha), 2.0, false))
                 b.circle(pos, 1.9, Paint(Rgba.WHITE.scaleAlpha(alpha * 0.9)))
             }
@@ -1040,38 +1178,46 @@ class BubblesEngine(
     private val color: Rgba = Rgba.fromHex("#9AD1F5"),
 ) {
     private data class Bubble(
-        val x0: Double, val phase: Double, val radius: Double,
-        val speed: Double, val wobblePhase: Double,
+        val x0: Double,
+        val phase: Double,
+        val radius: Double,
+        val speed: Double,
+        val wobblePhase: Double,
     )
 
-    private val bubbles: List<Bubble> = run {
-        val rng = Rng(seed)
-        List(count) {
-            Bubble(
-                x0 = rng.nextDouble(), phase = rng.nextDouble(),
-                radius = 3.0 + rng.nextDouble() * 13.0,
-                speed = 0.5 + rng.nextDouble() * 0.9,
-                wobblePhase = rng.nextDouble() * TAU,
-            )
+    private val bubbles: List<Bubble> =
+        run {
+            val rng = Rng(seed)
+            List(count) {
+                Bubble(
+                    x0 = rng.nextDouble(),
+                    phase = rng.nextDouble(),
+                    radius = 3.0 + rng.nextDouble() * 13.0,
+                    speed = 0.5 + rng.nextDouble() * 0.9,
+                    wobblePhase = rng.nextDouble() * TAU,
+                )
+            }
         }
-    }
 
     fun frameAt(t: Double): MotionFrame {
         val b = FrameBuilder()
         for (bubble in bubbles) {
             val cycle = wrap01(bubble.phase + t * 0.055 * bubble.speed)
             val y = box.bottom - cycle * box.height
-            val x = box.left + bubble.x0 * box.width +
-                sin(bubble.wobblePhase + t * (1.1 + bubble.speed)) * 7.0
+            val x =
+                box.left + bubble.x0 * box.width +
+                    sin(bubble.wobblePhase + t * (1.1 + bubble.speed)) * 7.0
             val grow = 0.75 + cycle * 0.45
             val r = bubble.radius * grow
             val alpha = envelope(cycle, 0.06, 0.10) * 0.75
             b.circle(
-                Vec2(x, y), r,
+                Vec2(x, y),
+                r,
                 Paint(color.scaleAlpha(alpha * 0.35), strokeWidth = 1.6, filled = false),
             )
             b.circle(
-                Vec2(x - r * 0.34, y - r * 0.36), r * 0.20,
+                Vec2(x - r * 0.34, y - r * 0.36),
+                r * 0.20,
                 Paint(Rgba.WHITE.scaleAlpha(alpha)),
             )
         }
@@ -1087,26 +1233,33 @@ class GravityWellEngine(
     private val color: Rgba = Rgba.fromHex("#B388FF"),
 ) {
     private data class Orbiter(
-        val radius: Double, val angularSpeed: Double, val phase: Double,
-        val size: Double, val eccentricity: Double,
+        val radius: Double,
+        val angularSpeed: Double,
+        val phase: Double,
+        val size: Double,
+        val eccentricity: Double,
     )
 
-    private val orbiters: List<Orbiter> = run {
-        val rng = Rng(seed)
-        List(count) {
-            val radius = 26.0 + rng.nextDouble().pow(1.4) * 150.0
-            Orbiter(
-                radius = radius,
-                // Kepler-ish: inner orbits faster.
-                angularSpeed = 26.0 / radius.pow(0.72),
-                phase = rng.nextDouble() * TAU,
-                size = 1.4 + rng.nextDouble() * 2.8,
-                eccentricity = rng.nextDouble() * 0.22,
-            )
+    private val orbiters: List<Orbiter> =
+        run {
+            val rng = Rng(seed)
+            List(count) {
+                val radius = 26.0 + rng.nextDouble().pow(1.4) * 150.0
+                Orbiter(
+                    radius = radius,
+                    // Kepler-ish: inner orbits faster.
+                    angularSpeed = 26.0 / radius.pow(0.72),
+                    phase = rng.nextDouble() * TAU,
+                    size = 1.4 + rng.nextDouble() * 2.8,
+                    eccentricity = rng.nextDouble() * 0.22,
+                )
+            }
         }
-    }
 
-    fun positionOf(index: Int, t: Double): Vec2 {
+    fun positionOf(
+        index: Int,
+        t: Double,
+    ): Vec2 {
         val o = orbiters[index]
         val angle = o.phase + t * o.angularSpeed
         val r = o.radius * (1.0 + o.eccentricity * sin(angle + o.phase))

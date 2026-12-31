@@ -50,20 +50,20 @@ class MotionTimeline(
         }
     }
 
-    private fun transitionAt(index: Int): ClipTransition =
-        transitions.getOrElse(index) { ClipTransition() }
+    private fun transitionAt(index: Int): ClipTransition = transitions.getOrElse(index) { ClipTransition() }
 
     /** Start time of each clip on the timeline. */
-    val clipStarts: List<Double> = run {
-        val starts = ArrayList<Double>()
-        var cursor = 0.0
-        clips.forEachIndexed { i, clip ->
-            starts.add(cursor)
-            cursor += clip.durationSeconds
-            if (i < clips.size - 1) cursor -= transitionAt(i).durationSeconds
+    val clipStarts: List<Double> =
+        run {
+            val starts = ArrayList<Double>()
+            var cursor = 0.0
+            clips.forEachIndexed { i, clip ->
+                starts.add(cursor)
+                cursor += clip.durationSeconds
+                if (i < clips.size - 1) cursor -= transitionAt(i).durationSeconds
+            }
+            starts
         }
-        starts
-    }
 
     val totalDuration: Double =
         clipStarts.last() + clips.last().durationSeconds
@@ -125,7 +125,10 @@ class MotionTimeline(
 }
 
 /** Multiply every command's alpha (crossfade helper). */
-fun fadeCommands(commands: List<DrawCommand>, alpha: Double): List<DrawCommand> {
+fun fadeCommands(
+    commands: List<DrawCommand>,
+    alpha: Double,
+): List<DrawCommand> {
     val f = clamp01(alpha)
     if (f >= 1.0) return commands
     return commands.map { command ->
@@ -153,7 +156,11 @@ data class FrameLayer(
     val center: Vec2 = Vec2(135.0, 240.0),
 )
 
-fun composeLayers(layers: List<FrameLayer>, t: Double, label: String = "layers"): MotionFrame {
+fun composeLayers(
+    layers: List<FrameLayer>,
+    t: Double,
+    label: String = "layers",
+): MotionFrame {
     val b = FrameBuilder()
     for (layer in layers) {
         var commands = layer.frameAt(t).commands
@@ -186,9 +193,13 @@ fun contactSheet(
     val total = cols * rows
     for (i in 0 until total) {
         val t = if (total == 1) 0.0 else durationSeconds * i / (total - 1)
-        val cell = Rect2(
-            box.left + (i % cols) * cellW, box.top + (i / cols) * cellH, cellW, cellH,
-        )
+        val cell =
+            Rect2(
+                box.left + (i % cols) * cellW,
+                box.top + (i / cols) * cellH,
+                cellW,
+                cellH,
+            )
         val scaled = scaleCommands(frameAt(t).commands, sourceBox.center, scale)
         val moved = shiftCommands(scaled, cell.center - sourceBox.center)
         b.clip(cell.corners())
@@ -255,77 +266,84 @@ object SvgExporter {
         return sb.toString()
     }
 
-    private fun commandSvg(command: DrawCommand): String = when (command) {
-        is DrawCommand.Line ->
-            "<line x1=\"${fmt(command.from.x)}\" y1=\"${fmt(command.from.y)}\" " +
-                "x2=\"${fmt(command.to.x)}\" y2=\"${fmt(command.to.y)}\" " +
-                paintAttrs(command.paint, forceStroke = true) + "/>"
-        is DrawCommand.Polyline ->
-            "<polyline points=\"${pointsAttr(command.points)}\" " +
-                paintAttrs(command.paint, forceStroke = true) + "/>"
-        is DrawCommand.Polygon ->
-            "<polygon points=\"${pointsAttr(command.points)}\" " +
-                paintAttrs(command.paint) + "/>"
-        is DrawCommand.Circle ->
-            "<circle cx=\"${fmt(command.center.x)}\" cy=\"${fmt(command.center.y)}\" " +
-                "r=\"${fmt(command.radius)}\" " + paintAttrs(command.paint) + "/>"
-        is DrawCommand.Ellipse -> {
-            val degrees = command.rotation * 180.0 / PI
-            "<ellipse cx=\"${fmt(command.center.x)}\" cy=\"${fmt(command.center.y)}\" " +
-                "rx=\"${fmt(command.radiusX)}\" ry=\"${fmt(command.radiusY)}\" " +
-                "transform=\"rotate(${fmt(degrees)} ${fmt(command.center.x)} " +
-                "${fmt(command.center.y)})\" " + paintAttrs(command.paint) + "/>"
+    private fun commandSvg(command: DrawCommand): String =
+        when (command) {
+            is DrawCommand.Line ->
+                "<line x1=\"${fmt(command.from.x)}\" y1=\"${fmt(command.from.y)}\" " +
+                    "x2=\"${fmt(command.to.x)}\" y2=\"${fmt(command.to.y)}\" " +
+                    paintAttrs(command.paint, forceStroke = true) + "/>"
+            is DrawCommand.Polyline ->
+                "<polyline points=\"${pointsAttr(command.points)}\" " +
+                    paintAttrs(command.paint, forceStroke = true) + "/>"
+            is DrawCommand.Polygon ->
+                "<polygon points=\"${pointsAttr(command.points)}\" " +
+                    paintAttrs(command.paint) + "/>"
+            is DrawCommand.Circle ->
+                "<circle cx=\"${fmt(command.center.x)}\" cy=\"${fmt(command.center.y)}\" " +
+                    "r=\"${fmt(command.radius)}\" " + paintAttrs(command.paint) + "/>"
+            is DrawCommand.Ellipse -> {
+                val degrees = command.rotation * 180.0 / PI
+                "<ellipse cx=\"${fmt(command.center.x)}\" cy=\"${fmt(command.center.y)}\" " +
+                    "rx=\"${fmt(command.radiusX)}\" ry=\"${fmt(command.radiusY)}\" " +
+                    "transform=\"rotate(${fmt(degrees)} ${fmt(command.center.x)} " +
+                    "${fmt(command.center.y)})\" " + paintAttrs(command.paint) + "/>"
+            }
+            is DrawCommand.Arc -> {
+                val start =
+                    Vec2(
+                        command.center.x + cos(command.startAngle) * command.radius,
+                        command.center.y + sin(command.startAngle) * command.radius,
+                    )
+                val endAngle = command.startAngle + command.sweepAngle
+                val end =
+                    Vec2(
+                        command.center.x + cos(endAngle) * command.radius,
+                        command.center.y + sin(endAngle) * command.radius,
+                    )
+                val largeArc = if (abs(command.sweepAngle) > PI) 1 else 0
+                val sweep = if (command.sweepAngle >= 0.0) 1 else 0
+                "<path d=\"M ${fmt(start.x)} ${fmt(start.y)} " +
+                    "A ${fmt(command.radius)} ${fmt(command.radius)} 0 $largeArc $sweep " +
+                    "${fmt(end.x)} ${fmt(end.y)}\" " +
+                    paintAttrs(command.paint, forceStroke = true) + "/>"
+            }
+            is DrawCommand.RectCmd ->
+                "<rect x=\"${fmt(command.rect.left)}\" y=\"${fmt(command.rect.top)}\" " +
+                    "width=\"${fmt(command.rect.width)}\" " +
+                    "height=\"${fmt(command.rect.height)}\" " +
+                    "rx=\"${fmt(command.cornerRadius)}\" " +
+                    paintAttrs(command.paint) + "/>"
+            is DrawCommand.Text -> {
+                val degrees = command.rotation * 180.0 / PI
+                val weight = if (command.bold) "700" else "400"
+                val family = if (command.monospace) "monospace" else "sans-serif"
+                "<text x=\"${fmt(command.origin.x)}\" y=\"${fmt(command.origin.y)}\" " +
+                    "font-size=\"${fmt(command.fontSize)}\" font-weight=\"$weight\" " +
+                    "font-family=\"$family\" fill=\"${hex(command.paint.color)}\" " +
+                    "fill-opacity=\"${fmt(command.paint.color.a)}\" " +
+                    "transform=\"translate(${fmt(command.origin.x)} " +
+                    "${fmt(command.origin.y)}) rotate(${fmt(degrees)}) " +
+                    "scale(${fmt(command.scaleX)} ${fmt(command.scaleY)}) " +
+                    "translate(${fmt(-command.origin.x)} ${fmt(-command.origin.y)})\">" +
+                    escapeXml(command.text) + "</text>"
+            }
+            is DrawCommand.Clip -> ""
+            DrawCommand.Restore -> ""
         }
-        is DrawCommand.Arc -> {
-            val start = Vec2(
-                command.center.x + cos(command.startAngle) * command.radius,
-                command.center.y + sin(command.startAngle) * command.radius,
-            )
-            val endAngle = command.startAngle + command.sweepAngle
-            val end = Vec2(
-                command.center.x + cos(endAngle) * command.radius,
-                command.center.y + sin(endAngle) * command.radius,
-            )
-            val largeArc = if (abs(command.sweepAngle) > PI) 1 else 0
-            val sweep = if (command.sweepAngle >= 0.0) 1 else 0
-            "<path d=\"M ${fmt(start.x)} ${fmt(start.y)} " +
-                "A ${fmt(command.radius)} ${fmt(command.radius)} 0 $largeArc $sweep " +
-                "${fmt(end.x)} ${fmt(end.y)}\" " +
-                paintAttrs(command.paint, forceStroke = true) + "/>"
-        }
-        is DrawCommand.RectCmd ->
-            "<rect x=\"${fmt(command.rect.left)}\" y=\"${fmt(command.rect.top)}\" " +
-                "width=\"${fmt(command.rect.width)}\" " +
-                "height=\"${fmt(command.rect.height)}\" " +
-                "rx=\"${fmt(command.cornerRadius)}\" " +
-                paintAttrs(command.paint) + "/>"
-        is DrawCommand.Text -> {
-            val degrees = command.rotation * 180.0 / PI
-            val weight = if (command.bold) "700" else "400"
-            val family = if (command.monospace) "monospace" else "sans-serif"
-            "<text x=\"${fmt(command.origin.x)}\" y=\"${fmt(command.origin.y)}\" " +
-                "font-size=\"${fmt(command.fontSize)}\" font-weight=\"$weight\" " +
-                "font-family=\"$family\" fill=\"${hex(command.paint.color)}\" " +
-                "fill-opacity=\"${fmt(command.paint.color.a)}\" " +
-                "transform=\"translate(${fmt(command.origin.x)} " +
-                "${fmt(command.origin.y)}) rotate(${fmt(degrees)}) " +
-                "scale(${fmt(command.scaleX)} ${fmt(command.scaleY)}) " +
-                "translate(${fmt(-command.origin.x)} ${fmt(-command.origin.y)})\">" +
-                escapeXml(command.text) + "</text>"
-        }
-        is DrawCommand.Clip -> ""
-        DrawCommand.Restore -> ""
-    }
 
-    private fun paintAttrs(paint: Paint, forceStroke: Boolean = false): String {
+    private fun paintAttrs(
+        paint: Paint,
+        forceStroke: Boolean = false,
+    ): String {
         val color = hex(paint.color)
         val alpha = fmt(paint.color.a)
-        val dash = if (paint.dashOn > 0.0) {
-            " stroke-dasharray=\"${fmt(paint.dashOn)} ${fmt(paint.dashOff)}\"" +
-                " stroke-dashoffset=\"${fmt(paint.dashPhase)}\""
-        } else {
-            ""
-        }
+        val dash =
+            if (paint.dashOn > 0.0) {
+                " stroke-dasharray=\"${fmt(paint.dashOn)} ${fmt(paint.dashOff)}\"" +
+                    " stroke-dashoffset=\"${fmt(paint.dashPhase)}\""
+            } else {
+                ""
+            }
         val cap = if (paint.roundCap) " stroke-linecap=\"round\"" else ""
         return if (paint.filled && !forceStroke) {
             "fill=\"$color\" fill-opacity=\"$alpha\" stroke=\"none\""
@@ -335,12 +353,10 @@ object SvgExporter {
         }
     }
 
-    private fun pointsAttr(points: List<Vec2>): String =
-        points.joinToString(" ") { "${fmt(it.x)},${fmt(it.y)}" }
+    private fun pointsAttr(points: List<Vec2>): String = points.joinToString(" ") { "${fmt(it.x)},${fmt(it.y)}" }
 
     private fun hex(color: Rgba): String {
-        fun channel(c: Double): String =
-            (clamp01(c) * 255.0).roundToInt().toString(16).padStart(2, '0')
+        fun channel(c: Double): String = (clamp01(c) * 255.0).roundToInt().toString(16).padStart(2, '0')
         return "#" + channel(color.r) + channel(color.g) + channel(color.b)
     }
 
@@ -353,18 +369,22 @@ object SvgExporter {
         }
     }
 
-    private fun escapeXml(text: String): String = text
-        .replace("&", "&amp;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-        .replace("\"", "&quot;")
+    private fun escapeXml(text: String): String =
+        text
+            .replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace("\"", "&quot;")
 }
 
 // ---------------------------------------------------------------------------
 // Frame QA: bounds overflow, flash detection, contrast, frozen frames.
 // ---------------------------------------------------------------------------
 
-data class QaIssue(val code: String, val detail: String)
+data class QaIssue(
+    val code: String,
+    val detail: String,
+)
 
 object MotionQa {
     /** Commands whose bounds escape the canvas by more than [tolerance]. */
@@ -375,8 +395,10 @@ object MotionQa {
     ): List<QaIssue> {
         val bounds = frame.bounds() ?: return listOf(QaIssue("empty", "frame has no commands"))
         val issues = ArrayList<QaIssue>()
-        if (bounds.left < box.left - tolerance || bounds.top < box.top - tolerance ||
-            bounds.right > box.right + tolerance || bounds.bottom > box.bottom + tolerance
+        if (bounds.left < box.left - tolerance ||
+            bounds.top < box.top - tolerance ||
+            bounds.right > box.right + tolerance ||
+            bounds.bottom > box.bottom + tolerance
         ) {
             issues.add(
                 QaIssue(
@@ -393,13 +415,14 @@ object MotionQa {
         var weighted = 0.0
         var totalWeight = 0.0
         for (command in frame.commands) {
-            val area = when (command) {
-                is DrawCommand.RectCmd -> command.rect.width * command.rect.height
-                is DrawCommand.Circle -> PI * command.radius * command.radius
-                is DrawCommand.Polygon -> abs(PathMath.polygonArea(command.points))
-                is DrawCommand.Ellipse -> PI * command.radiusX * command.radiusY
-                else -> 0.0
-            }
+            val area =
+                when (command) {
+                    is DrawCommand.RectCmd -> command.rect.width * command.rect.height
+                    is DrawCommand.Circle -> PI * command.radius * command.radius
+                    is DrawCommand.Polygon -> abs(PathMath.polygonArea(command.points))
+                    is DrawCommand.Ellipse -> PI * command.radiusX * command.radiusY
+                    else -> 0.0
+                }
             if (area <= 0.0) continue
             val weight = area * command.paint.color.a
             weighted += command.paint.color.luminance() * weight

@@ -7,9 +7,17 @@ package com.rotalex.videostudio.core.engine.androidapp
  * migration logic, both testable without Android.
  */
 public enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
 public enum class AppLanguage { SYSTEM, ENGLISH, SPANISH, PORTUGUESE }
-public enum class DefaultResolution(val heightPx: Int) {
-    P480(480), P720(720), P1080(1080), P1440(1440), P2160(2160),
+
+public enum class DefaultResolution(
+    val heightPx: Int,
+) {
+    P480(480),
+    P720(720),
+    P1080(1080),
+    P1440(1440),
+    P2160(2160),
 }
 
 public data class AppSettings(
@@ -34,11 +42,12 @@ public data class AppSettings(
     public val onboardingDone: Boolean = false,
     public val lastSeenVersion: String? = null,
 ) {
-    public fun validated(): AppSettings = copy(
-        defaultFps = defaultFps.coerceIn(1, 120),
-        autosaveDebounceMs = autosaveDebounceMs.coerceIn(500, 30_000),
-        cacheLimitBytes = cacheLimitBytes.coerceIn(100 * Bytes.MB, 10 * Bytes.GB),
-    )
+    public fun validated(): AppSettings =
+        copy(
+            defaultFps = defaultFps.coerceIn(1, 120),
+            autosaveDebounceMs = autosaveDebounceMs.coerceIn(500, 30_000),
+            cacheLimitBytes = cacheLimitBytes.coerceIn(100 * Bytes.MB, 10 * Bytes.GB),
+        )
 
     public companion object {
         public const val CURRENT_SCHEMA: Int = 4
@@ -51,7 +60,6 @@ public data class AppSettings(
  * serializer magic.
  */
 public object SettingsCodec {
-
     public fun encode(settings: AppSettings): Map<String, String> {
         val map = LinkedHashMap<String, String>()
         map["schemaVersion"] = settings.schemaVersion.toString()
@@ -88,8 +96,9 @@ public object SettingsCodec {
             map["notif.quietStart"] = quiet.startMinuteOfDay.toString()
             map["notif.quietEnd"] = quiet.endMinuteOfDay.toString()
         }
-        map["notif.channels"] = settings.notificationPreferences.enabledChannels
-            .joinToString(",") { it.name }
+        map["notif.channels"] =
+            settings.notificationPreferences.enabledChannels
+                .joinToString(",") { it.name }
         map["autosaveEnabled"] = settings.autosaveEnabled.toString()
         map["autosaveDebounceMs"] = settings.autosaveDebounceMs.toString()
         map["snapEnabledDefault"] = settings.snapEnabledDefault.toString()
@@ -107,31 +116,47 @@ public object SettingsCodec {
     public fun decode(raw: Map<String, String>): AppSettings {
         val migrated = migrate(raw)
         val defaults = AppSettings()
-        fun bool(key: String, fallback: Boolean): Boolean =
-            migrated[key]?.toBooleanStrictOrNull() ?: fallback
-        fun int(key: String, fallback: Int): Int =
-            migrated[key]?.toIntOrNull() ?: fallback
-        fun long(key: String, fallback: Long): Long =
-            migrated[key]?.toLongOrNull() ?: fallback
-        fun <T : Enum<T>> enumValue(key: String, fallback: T, entries: List<T>): T =
-            entries.firstOrNull { it.name == migrated[key] } ?: fallback
+
+        fun bool(
+            key: String,
+            fallback: Boolean,
+        ): Boolean = migrated[key]?.toBooleanStrictOrNull() ?: fallback
+
+        fun int(
+            key: String,
+            fallback: Int,
+        ): Int = migrated[key]?.toIntOrNull() ?: fallback
+
+        fun long(
+            key: String,
+            fallback: Long,
+        ): Long = migrated[key]?.toLongOrNull() ?: fallback
+
+        fun <T : Enum<T>> enumValue(
+            key: String,
+            fallback: T,
+            entries: List<T>,
+        ): T = entries.firstOrNull { it.name == migrated[key] } ?: fallback
 
         val quietStart = migrated["notif.quietStart"]?.toIntOrNull()
         val quietEnd = migrated["notif.quietEnd"]?.toIntOrNull()
-        val quietHours = if (quietStart != null && quietEnd != null &&
-            quietStart in 0..1439 && quietEnd in 0..1439
-        ) {
-            QuietHours(quietStart, quietEnd)
-        } else {
-            null
-        }
-        val channels = migrated["notif.channels"]
-            ?.split(',')
-            ?.mapNotNull { name ->
-                runCatching { NotificationChannelId.valueOf(name.trim()) }.getOrNull()
+        val quietHours =
+            if (quietStart != null &&
+                quietEnd != null &&
+                quietStart in 0..1439 &&
+                quietEnd in 0..1439
+            ) {
+                QuietHours(quietStart, quietEnd)
+            } else {
+                null
             }
-            ?.toSet()
-            ?: defaults.notificationPreferences.enabledChannels
+        val channels =
+            migrated["notif.channels"]
+                ?.split(',')
+                ?.mapNotNull { name ->
+                    runCatching { NotificationChannelId.valueOf(name.trim()) }.getOrNull()
+                }?.toSet()
+                ?: defaults.notificationPreferences.enabledChannels
 
         return AppSettings(
             schemaVersion = AppSettings.CURRENT_SCHEMA,
@@ -141,38 +166,47 @@ public object SettingsCodec {
             defaultResolution = enumValue("defaultResolution", defaults.defaultResolution, DefaultResolution.entries),
             defaultFps = int("defaultFps", defaults.defaultFps),
             renderTarget = enumValue("renderTarget", defaults.renderTarget, RenderTarget.entries),
-            renderPolicy = RenderPolicy(
-                requireCharging = bool(
-                    "render.requireCharging", defaults.renderPolicy.requireCharging,
+            renderPolicy =
+                RenderPolicy(
+                    requireCharging =
+                        bool(
+                            "render.requireCharging",
+                            defaults.renderPolicy.requireCharging,
+                        ),
+                    minBatteryPercent =
+                        int(
+                            "render.minBatteryPercent",
+                            defaults.renderPolicy.minBatteryPercent,
+                        ).coerceIn(0, 100),
+                    pauseOnThermalSevere =
+                        bool(
+                            "render.pauseOnThermalSevere",
+                            defaults.renderPolicy.pauseOnThermalSevere,
+                        ),
+                    allowOnMeteredUpload =
+                        bool(
+                            "render.allowOnMeteredUpload",
+                            defaults.renderPolicy.allowOnMeteredUpload,
+                        ),
                 ),
-                minBatteryPercent = int(
-                    "render.minBatteryPercent", defaults.renderPolicy.minBatteryPercent,
-                ).coerceIn(0, 100),
-                pauseOnThermalSevere = bool(
-                    "render.pauseOnThermalSevere",
-                    defaults.renderPolicy.pauseOnThermalSevere,
+            networkPreferences =
+                NetworkPreferences(
+                    syncOnMetered = bool("net.syncOnMetered", true),
+                    uploadOnMetered = bool("net.uploadOnMetered", false),
+                    downloadAssetsOnMetered = bool("net.downloadAssetsOnMetered", false),
+                    renderUploadOnMetered = bool("net.renderUploadOnMetered", false),
+                    allowRoaming = bool("net.allowRoaming", false),
+                    dataSaverRespected = bool("net.dataSaverRespected", true),
                 ),
-                allowOnMeteredUpload = bool(
-                    "render.allowOnMeteredUpload",
-                    defaults.renderPolicy.allowOnMeteredUpload,
+            notificationPreferences =
+                NotificationPreferences(
+                    enabledChannels = channels,
+                    quietHours = quietHours,
+                    renderDoneEnabled = bool("notif.renderDone", true),
+                    collaborationEnabled = bool("notif.collaboration", true),
+                    publishingEnabled = bool("notif.publishing", true),
+                    groupRenderNotifications = bool("notif.groupRenders", true),
                 ),
-            ),
-            networkPreferences = NetworkPreferences(
-                syncOnMetered = bool("net.syncOnMetered", true),
-                uploadOnMetered = bool("net.uploadOnMetered", false),
-                downloadAssetsOnMetered = bool("net.downloadAssetsOnMetered", false),
-                renderUploadOnMetered = bool("net.renderUploadOnMetered", false),
-                allowRoaming = bool("net.allowRoaming", false),
-                dataSaverRespected = bool("net.dataSaverRespected", true),
-            ),
-            notificationPreferences = NotificationPreferences(
-                enabledChannels = channels,
-                quietHours = quietHours,
-                renderDoneEnabled = bool("notif.renderDone", true),
-                collaborationEnabled = bool("notif.collaboration", true),
-                publishingEnabled = bool("notif.publishing", true),
-                groupRenderNotifications = bool("notif.groupRenders", true),
-            ),
             autosaveEnabled = bool("autosaveEnabled", defaults.autosaveEnabled),
             autosaveDebounceMs = long("autosaveDebounceMs", defaults.autosaveDebounceMs),
             snapEnabledDefault = bool("snapEnabledDefault", defaults.snapEnabledDefault),
@@ -180,9 +214,11 @@ public object SettingsCodec {
             analyticsEnabled = bool("analyticsEnabled", defaults.analyticsEnabled),
             crashReportsEnabled = bool("crashReportsEnabled", defaults.crashReportsEnabled),
             cacheLimitBytes = long("cacheLimitBytes", defaults.cacheLimitBytes),
-            keepScreenOnWhileRendering = bool(
-                "keepScreenOnWhileRendering", defaults.keepScreenOnWhileRendering,
-            ),
+            keepScreenOnWhileRendering =
+                bool(
+                    "keepScreenOnWhileRendering",
+                    defaults.keepScreenOnWhileRendering,
+                ),
             onboardingDone = bool("onboardingDone", defaults.onboardingDone),
             lastSeenVersion = migrated["lastSeenVersion"],
         ).validated()
@@ -199,15 +235,17 @@ public object SettingsCodec {
         var map = raw.toMutableMap()
         var version = map["schemaVersion"]?.toIntOrNull() ?: 1
         if (version < 2) {
-            map["theme"] = when (map["dark_mode"]) {
-                "true" -> ThemeMode.DARK.name
-                "false" -> ThemeMode.LIGHT.name
-                else -> ThemeMode.SYSTEM.name
-            }
+            map["theme"] =
+                when (map["dark_mode"]) {
+                    "true" -> ThemeMode.DARK.name
+                    "false" -> ThemeMode.LIGHT.name
+                    else -> ThemeMode.SYSTEM.name
+                }
             map.remove("dark_mode")
             val height = map["resolution_height"]?.toIntOrNull()
             map["defaultResolution"] = DefaultResolution.entries
-                .firstOrNull { it.heightPx == height }?.name
+                .firstOrNull { it.heightPx == height }
+                ?.name
                 ?: DefaultResolution.P1080.name
             map.remove("resolution_height")
             version = 2
@@ -251,87 +289,137 @@ public fun settingsRows(
     permission: NotificationPermission,
 ): List<SettingRow> {
     val rows = ArrayList<SettingRow>()
-    rows += SettingRow(
-        "theme", "Theme", settings.theme.name.lowercase(), SettingKind.CHOICE,
-        section = SettingsSectionId.GENERAL,
-    )
-    rows += SettingRow(
-        "language", "Language", settings.language.name.lowercase(), SettingKind.CHOICE,
-        section = SettingsSectionId.GENERAL,
-    )
-    rows += SettingRow(
-        "dynamicColor", "Dynamic color", "Use wallpaper colors", SettingKind.TOGGLE,
-        section = SettingsSectionId.GENERAL,
-    )
-    rows += SettingRow(
-        "defaultResolution", "Default export resolution",
-        "${settings.defaultResolution.heightPx}p" +
-            if (settings.defaultResolution.heightPx > plan.maxResolutionHeight) {
-                " (needs upgrade)"
-            } else {
-                ""
+    rows +=
+        SettingRow(
+            "theme",
+            "Theme",
+            settings.theme.name.lowercase(),
+            SettingKind.CHOICE,
+            section = SettingsSectionId.GENERAL,
+        )
+    rows +=
+        SettingRow(
+            "language",
+            "Language",
+            settings.language.name.lowercase(),
+            SettingKind.CHOICE,
+            section = SettingsSectionId.GENERAL,
+        )
+    rows +=
+        SettingRow(
+            "dynamicColor",
+            "Dynamic color",
+            "Use wallpaper colors",
+            SettingKind.TOGGLE,
+            section = SettingsSectionId.GENERAL,
+        )
+    rows +=
+        SettingRow(
+            "defaultResolution",
+            "Default export resolution",
+            "${settings.defaultResolution.heightPx}p" +
+                if (settings.defaultResolution.heightPx > plan.maxResolutionHeight) {
+                    " (needs upgrade)"
+                } else {
+                    ""
+                },
+            SettingKind.CHOICE,
+            section = SettingsSectionId.RENDER,
+        )
+    rows +=
+        SettingRow(
+            "renderTarget",
+            "Render on",
+            if (settings.renderTarget == RenderTarget.LOCAL_DEVICE) "This device" else "Cloud",
+            SettingKind.CHOICE,
+            section = SettingsSectionId.RENDER,
+        )
+    rows +=
+        SettingRow(
+            "requireCharging",
+            "Only render while charging",
+            "",
+            SettingKind.TOGGLE,
+            section = SettingsSectionId.RENDER,
+        )
+    rows +=
+        SettingRow(
+            "minBattery",
+            "Minimum battery to render",
+            "${settings.renderPolicy.minBatteryPercent}%",
+            SettingKind.SLIDER,
+            enabled = !settings.renderPolicy.requireCharging,
+            section = SettingsSectionId.RENDER,
+        )
+    rows +=
+        SettingRow(
+            "cacheLimit",
+            "Cache limit",
+            Bytes.format(settings.cacheLimitBytes),
+            SettingKind.SLIDER,
+            section = SettingsSectionId.STORAGE,
+        )
+    rows +=
+        SettingRow(
+            "clearCache",
+            "Clear cache",
+            "",
+            SettingKind.ACTION,
+            section = SettingsSectionId.STORAGE,
+        )
+    rows +=
+        SettingRow(
+            "notifications",
+            "Notifications",
+            when (permission) {
+                NotificationPermission.GRANTED, NotificationPermission.NOT_REQUIRED -> "On"
+                NotificationPermission.NOT_ASKED -> "Not asked yet"
+                else -> "Off in system settings"
             },
-        SettingKind.CHOICE,
-        section = SettingsSectionId.RENDER,
-    )
-    rows += SettingRow(
-        "renderTarget", "Render on",
-        if (settings.renderTarget == RenderTarget.LOCAL_DEVICE) "This device" else "Cloud",
-        SettingKind.CHOICE,
-        section = SettingsSectionId.RENDER,
-    )
-    rows += SettingRow(
-        "requireCharging", "Only render while charging", "",
-        SettingKind.TOGGLE, section = SettingsSectionId.RENDER,
-    )
-    rows += SettingRow(
-        "minBattery", "Minimum battery to render",
-        "${settings.renderPolicy.minBatteryPercent}%",
-        SettingKind.SLIDER,
-        enabled = !settings.renderPolicy.requireCharging,
-        section = SettingsSectionId.RENDER,
-    )
-    rows += SettingRow(
-        "cacheLimit", "Cache limit", Bytes.format(settings.cacheLimitBytes),
-        SettingKind.SLIDER, section = SettingsSectionId.STORAGE,
-    )
-    rows += SettingRow(
-        "clearCache", "Clear cache", "", SettingKind.ACTION,
-        section = SettingsSectionId.STORAGE,
-    )
-    rows += SettingRow(
-        "notifications", "Notifications",
-        when (permission) {
-            NotificationPermission.GRANTED, NotificationPermission.NOT_REQUIRED -> "On"
-            NotificationPermission.NOT_ASKED -> "Not asked yet"
-            else -> "Off in system settings"
-        },
-        SettingKind.NAVIGATE,
-        section = SettingsSectionId.NOTIFICATIONS,
-    )
-    rows += SettingRow(
-        "quietHours", "Quiet hours",
-        settings.notificationPreferences.quietHours?.let {
-            "${it.startMinuteOfDay / 60}:00 – ${it.endMinuteOfDay / 60}:00"
-        } ?: "Off",
-        SettingKind.NAVIGATE,
-        section = SettingsSectionId.NOTIFICATIONS,
-    )
-    rows += SettingRow(
-        "syncOnMetered", "Sync on mobile data", "", SettingKind.TOGGLE,
-        section = SettingsSectionId.OFFLINE,
-    )
-    rows += SettingRow(
-        "uploadOnMetered", "Upload on mobile data", "", SettingKind.TOGGLE,
-        section = SettingsSectionId.OFFLINE,
-    )
-    rows += SettingRow(
-        "analytics", "Share usage analytics", "Off by default", SettingKind.TOGGLE,
-        section = SettingsSectionId.GENERAL,
-    )
-    rows += SettingRow(
-        "about", "About", settings.lastSeenVersion ?: "", SettingKind.INFO,
-        section = SettingsSectionId.ABOUT,
-    )
+            SettingKind.NAVIGATE,
+            section = SettingsSectionId.NOTIFICATIONS,
+        )
+    rows +=
+        SettingRow(
+            "quietHours",
+            "Quiet hours",
+            settings.notificationPreferences.quietHours?.let {
+                "${it.startMinuteOfDay / 60}:00 – ${it.endMinuteOfDay / 60}:00"
+            } ?: "Off",
+            SettingKind.NAVIGATE,
+            section = SettingsSectionId.NOTIFICATIONS,
+        )
+    rows +=
+        SettingRow(
+            "syncOnMetered",
+            "Sync on mobile data",
+            "",
+            SettingKind.TOGGLE,
+            section = SettingsSectionId.OFFLINE,
+        )
+    rows +=
+        SettingRow(
+            "uploadOnMetered",
+            "Upload on mobile data",
+            "",
+            SettingKind.TOGGLE,
+            section = SettingsSectionId.OFFLINE,
+        )
+    rows +=
+        SettingRow(
+            "analytics",
+            "Share usage analytics",
+            "Off by default",
+            SettingKind.TOGGLE,
+            section = SettingsSectionId.GENERAL,
+        )
+    rows +=
+        SettingRow(
+            "about",
+            "About",
+            settings.lastSeenVersion ?: "",
+            SettingKind.INFO,
+            section = SettingsSectionId.ABOUT,
+        )
     return rows
 }

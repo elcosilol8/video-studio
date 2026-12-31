@@ -87,59 +87,65 @@ public class DesignChecker(
 
         val declared = runDeclaredRules(design, context, thresholds)
         val hasMeasurements = measurements != null && measurements.snapshots.isNotEmpty()
-        val measured = if (hasMeasurements) {
-            runMeasuredRules(design, measurements, thresholds)
-        } else {
-            // Declared halves of D-11/D-12 still run without snapshots.
-            mapOf(
-                RuleId.D11 to checkCaptions(design, FrameMeasurements.EMPTY, thresholds),
-                RuleId.D12 to checkFrameZero(design, FrameMeasurements.EMPTY, thresholds),
-            )
-        }
+        val measured =
+            if (hasMeasurements) {
+                runMeasuredRules(design, measurements, thresholds)
+            } else {
+                // Declared halves of D-11/D-12 still run without snapshots.
+                mapOf(
+                    RuleId.D11 to checkCaptions(design, FrameMeasurements.EMPTY, thresholds),
+                    RuleId.D12 to checkFrameZero(design, FrameMeasurements.EMPTY, thresholds),
+                )
+            }
 
         val rawByRule = linkedMapOf<RuleId, MutableList<Finding>>()
         RuleId.entries.forEach { rawByRule[it] = mutableListOf() }
         declared.forEach { (rule, findings) -> rawByRule.getValue(rule) += findings }
         measured.forEach { (rule, findings) -> rawByRule.getValue(rule) += findings }
 
-        val waiverOutcome = applyWaivers(
-            findings = rawByRule.values.flatten(),
-            waivers = design.waivers,
-            stalePolicy = config.staleWaiverPolicy,
-        )
+        val waiverOutcome =
+            applyWaivers(
+                findings = rawByRule.values.flatten(),
+                waivers = design.waivers,
+                stalePolicy = config.staleWaiverPolicy,
+            )
         val finalByRule = linkedMapOf<RuleId, MutableList<Finding>>()
         RuleId.entries.forEach { finalByRule[it] = mutableListOf() }
         waiverOutcome.findings.forEach { finalByRule.getValue(it.rule) += it }
         waiverOutcome.metaFindings.forEach { finalByRule.getValue(it.rule) += it }
 
-        val skippedRules = if (hasMeasurements) {
-            emptySet()
-        } else {
-            setOf(RuleId.D10, RuleId.D13)
-        }
-        val ruleResults = RuleId.entries.map { rule ->
-            aggregateRule(
-                rule = rule,
-                findings = finalByRule.getValue(rule),
-                skipped = rule in skippedRules,
-                measuredSummary = measuredSummaryFor(rule, design, measurements, thresholds),
-                thresholdSummary = thresholdSummaryFor(rule, thresholds),
-            )
-        }
+        val skippedRules =
+            if (hasMeasurements) {
+                emptySet()
+            } else {
+                setOf(RuleId.D10, RuleId.D13)
+            }
+        val ruleResults =
+            RuleId.entries.map { rule ->
+                aggregateRule(
+                    rule = rule,
+                    findings = finalByRule.getValue(rule),
+                    skipped = rule in skippedRules,
+                    measuredSummary = measuredSummaryFor(rule, design, measurements, thresholds),
+                    thresholdSummary = thresholdSummaryFor(rule, thresholds),
+                )
+            }
 
         val allFindings = ruleResults.flatMap { it.findings }
-        val score = computeScore(
-            findings = allFindings,
-            rulesChecked = RuleId.entries.size - skippedRules.size,
-            rulesSkipped = skippedRules.size,
-        )
+        val score =
+            computeScore(
+                findings = allFindings,
+                rulesChecked = RuleId.entries.size - skippedRules.size,
+                rulesSkipped = skippedRules.size,
+            )
         val hasFailures = allFindings.any { it.status == FindingStatus.FAIL }
         val hasWarnings = allFindings.any { it.status == FindingStatus.WARN }
-        val exitCode = when {
-            hasFailures -> 1
-            hasWarnings && config.strictWarnings -> 1
-            else -> 0
-        }
+        val exitCode =
+            when {
+                hasFailures -> 1
+                hasWarnings && config.strictWarnings -> 1
+                else -> 0
+            }
         return DesignReport(
             videoId = design.id,
             accountId = design.accountId,
@@ -157,34 +163,50 @@ public class DesignChecker(
         design: VideoDesign,
         measurements: FrameMeasurements?,
         thresholds: DesignThresholds,
-    ): String? = when (rule) {
-        RuleId.D10 -> measurements?.let { worstContrast(it) }?.let { "worst ${formatRatio(it)}" }
-        RuleId.D11 -> design.scenes.mapNotNull { it.captions?.sizePx }.minOrNull()
-            ?.let { "smallest declared caption ${it}px" }
-        RuleId.D12 -> measurements?.firstFrame()?.let {
-            "frame0 hook visible=${it.hookVisible} alpha=${formatDecimal(it.hookAlpha)}"
+    ): String? =
+        when (rule) {
+            RuleId.D10 -> measurements?.let { worstContrast(it) }?.let { "worst ${formatRatio(it)}" }
+            RuleId.D11 ->
+                design.scenes
+                    .mapNotNull { it.captions?.sizePx }
+                    .minOrNull()
+                    ?.let { "smallest declared caption ${it}px" }
+            RuleId.D12 ->
+                measurements?.firstFrame()?.let {
+                    "frame0 hook visible=${it.hookVisible} alpha=${formatDecimal(it.hookAlpha)}"
+                }
+            RuleId.D13 ->
+                measurements?.let {
+                    val longest =
+                        findFrozenRuns(it.effectiveLumaSeries(), thresholds)
+                            .maxOfOrNull { run -> run.durationMs } ?: 0
+                    "longest frozen ${longest}ms, flicker ${findFlickerEvents(it.effectiveLumaSeries(), thresholds).size}"
+                }
+            RuleId.D02 ->
+                design.scenes
+                    .maxOfOrNull { it.effectivePalette(design).accents().size }
+                    ?.let { "max $it accent(s) per scene" }
+            RuleId.D04 ->
+                design.scenes
+                    .maxOfOrNull { it.containers.maxCardDepth() }
+                    ?.let { "max card depth $it" }
+            else -> null
         }
-        RuleId.D13 -> measurements?.let {
-            val longest = findFrozenRuns(it.effectiveLumaSeries(), thresholds)
-                .maxOfOrNull { run -> run.durationMs } ?: 0
-            "longest frozen ${longest}ms, flicker ${findFlickerEvents(it.effectiveLumaSeries(), thresholds).size}"
-        }
-        RuleId.D02 -> design.scenes.maxOfOrNull { it.effectivePalette(design).accents().size }
-            ?.let { "max $it accent(s) per scene" }
-        RuleId.D04 -> design.scenes.maxOfOrNull { it.containers.maxCardDepth() }
-            ?.let { "max card depth $it" }
-        else -> null
-    }
 
-    private fun thresholdSummaryFor(rule: RuleId, thresholds: DesignThresholds): String? =
+    private fun thresholdSummaryFor(
+        rule: RuleId,
+        thresholds: DesignThresholds,
+    ): String? =
         when (rule) {
             RuleId.D02 -> "<= ${thresholds.maxAccentsPerScene} accent"
             RuleId.D04 -> "<= ${thresholds.maxCardDepth} card depth"
             RuleId.D08 -> "<= ${thresholds.maxAuthoredMomentsPerScene} authored moment"
-            RuleId.D09 -> "<= ${thresholds.maxDisplayPhrasesPerScene} display, " +
-                "<= ${thresholds.maxSupportLinesPerScene} support"
-            RuleId.D10 -> ">= ${formatRatio(thresholds.contrastNormal)} " +
-                "(large >= ${formatRatio(thresholds.contrastLarge)})"
+            RuleId.D09 ->
+                "<= ${thresholds.maxDisplayPhrasesPerScene} display, " +
+                    "<= ${thresholds.maxSupportLinesPerScene} support"
+            RuleId.D10 ->
+                ">= ${formatRatio(thresholds.contrastNormal)} " +
+                    "(large >= ${formatRatio(thresholds.contrastLarge)})"
             RuleId.D11 -> ">= ${thresholds.captionMinPx}px in safe zone"
             RuleId.D12 -> "hook alpha >= ${formatDecimal(thresholds.frame0MinHookAlpha)} at 0ms"
             RuleId.D13 -> "frozen <= ${thresholds.frozenMaxMs}ms, no flicker"
@@ -222,7 +244,10 @@ public data class GateResult(
  * ADVISORY ships with declared warnings, FAIL blocks delivery, and
  * CANNOT_CHECK blocks because an unchecked video is not a passed video.
  */
-public fun evaluateGate(report: DesignReport, policy: GatePolicy = GatePolicy.STANDARD): GateResult {
+public fun evaluateGate(
+    report: DesignReport,
+    policy: GatePolicy = GatePolicy.STANDARD,
+): GateResult {
     if (report.exitCode == 2) {
         return GateResult(
             decision = GateDecision.CANNOT_CHECK,
@@ -233,35 +258,42 @@ public fun evaluateGate(report: DesignReport, policy: GatePolicy = GatePolicy.ST
     val failures = report.failures
     val warnings = report.warnings
     return when (policy) {
-        GatePolicy.ADVISORY_ONLY -> GateResult(
-            decision = if (failures.isEmpty() && warnings.isEmpty()) {
-                GateDecision.PASS
-            } else {
-                GateDecision.ADVISORY
-            },
-            reasons = (failures + warnings).map { "${it.rule.code} ${it.location()}: ${it.detail}" },
-            exitCode = 0,
-        )
-        GatePolicy.STRICT -> when {
-            failures.isNotEmpty() || warnings.isNotEmpty() -> GateResult(
-                decision = GateDecision.FAIL,
+        GatePolicy.ADVISORY_ONLY ->
+            GateResult(
+                decision =
+                    if (failures.isEmpty() && warnings.isEmpty()) {
+                        GateDecision.PASS
+                    } else {
+                        GateDecision.ADVISORY
+                    },
                 reasons = (failures + warnings).map { "${it.rule.code} ${it.location()}: ${it.detail}" },
-                exitCode = 1,
-            )
-            else -> GateResult(GateDecision.PASS, listOf("no findings"), 0)
-        }
-        GatePolicy.STANDARD -> when {
-            failures.isNotEmpty() -> GateResult(
-                decision = GateDecision.FAIL,
-                reasons = failures.map { "${it.rule.code} ${it.location()}: ${it.detail}" },
-                exitCode = 1,
-            )
-            warnings.isNotEmpty() -> GateResult(
-                decision = GateDecision.ADVISORY,
-                reasons = warnings.map { "${it.rule.code} ${it.location()}: ${it.detail}" },
                 exitCode = 0,
             )
-            else -> GateResult(GateDecision.PASS, listOf("no findings"), 0)
-        }
+        GatePolicy.STRICT ->
+            when {
+                failures.isNotEmpty() || warnings.isNotEmpty() ->
+                    GateResult(
+                        decision = GateDecision.FAIL,
+                        reasons = (failures + warnings).map { "${it.rule.code} ${it.location()}: ${it.detail}" },
+                        exitCode = 1,
+                    )
+                else -> GateResult(GateDecision.PASS, listOf("no findings"), 0)
+            }
+        GatePolicy.STANDARD ->
+            when {
+                failures.isNotEmpty() ->
+                    GateResult(
+                        decision = GateDecision.FAIL,
+                        reasons = failures.map { "${it.rule.code} ${it.location()}: ${it.detail}" },
+                        exitCode = 1,
+                    )
+                warnings.isNotEmpty() ->
+                    GateResult(
+                        decision = GateDecision.ADVISORY,
+                        reasons = warnings.map { "${it.rule.code} ${it.location()}: ${it.detail}" },
+                        exitCode = 0,
+                    )
+                else -> GateResult(GateDecision.PASS, listOf("no findings"), 0)
+            }
     }
 }

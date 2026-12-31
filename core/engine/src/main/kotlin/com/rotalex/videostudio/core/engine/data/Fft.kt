@@ -10,28 +10,38 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** Complex number for FFT work. */
-data class Complex(val re: Double, val im: Double) {
+data class Complex(
+    val re: Double,
+    val im: Double,
+) {
     /** Sum. */
     operator fun plus(other: Complex): Complex = Complex(re + other.re, im + other.im)
+
     /** Difference. */
     operator fun minus(other: Complex): Complex = Complex(re - other.re, im - other.im)
+
     /** Product. */
-    operator fun times(other: Complex): Complex =
-        Complex(re * other.re - im * other.im, re * other.im + im * other.re)
+    operator fun times(other: Complex): Complex = Complex(re * other.re - im * other.im, re * other.im + im * other.re)
+
     /** Scale. */
     operator fun times(scale: Double): Complex = Complex(re * scale, im * scale)
+
     /** Magnitude. */
     val magnitude: Double get() = sqrt(re * re + im * im)
+
     /** Squared magnitude (cheaper). */
     val magnitudeSq: Double get() = re * re + im * im
+
     /** Phase in radians, -pi..pi. */
     val phase: Double get() = kotlin.math.atan2(im, re)
+
     /** Complex conjugate. */
     fun conjugate(): Complex = Complex(re, -im)
 
     companion object {
         /** Zero. */
         val ZERO: Complex = Complex(0.0, 0.0)
+
         /** e^(i*angle). */
         fun exp(angleRad: Double): Complex = Complex(cos(angleRad), sin(angleRad))
     }
@@ -48,7 +58,6 @@ enum class WindowFunction { RECTANGULAR, HANN, HAMMING, BLACKMAN, BARTLETT }
  * non-power inputs are zero-padded by [magnitudeSpectrum].
  */
 object Fft {
-
     /** True when [n] is a power of two. */
     fun isPowerOfTwo(n: Int): Boolean = n > 0 && (n and (n - 1)) == 0
 
@@ -113,7 +122,11 @@ object Fft {
     }
 
     /** Window coefficient at position [i] of [n]. */
-    fun windowCoefficient(kind: WindowFunction, i: Int, n: Int): Double {
+    fun windowCoefficient(
+        kind: WindowFunction,
+        i: Int,
+        n: Int,
+    ): Double {
         if (n <= 1) return 1.0
         val phase = 2.0 * PI * i / (n - 1)
         return when (kind) {
@@ -126,8 +139,10 @@ object Fft {
     }
 
     /** Applies a window to real samples. */
-    fun applyWindow(samples: DoubleArray, kind: WindowFunction): DoubleArray =
-        DoubleArray(samples.size) { i -> samples[i] * windowCoefficient(kind, i, samples.size) }
+    fun applyWindow(
+        samples: DoubleArray,
+        kind: WindowFunction,
+    ): DoubleArray = DoubleArray(samples.size) { i -> samples[i] * windowCoefficient(kind, i, samples.size) }
 
     /**
      * Magnitude spectrum (single-sided, n/2 bins) of real [samples],
@@ -141,28 +156,36 @@ object Fft {
         if (samples.isEmpty()) return DoubleArray(0)
         val windowed = applyWindow(samples, window)
         val size = nextPowerOfTwo(samples.size)
-        val input = Array(size) { i ->
-            if (i < windowed.size) Complex(windowed[i], 0.0) else Complex.ZERO
-        }
+        val input =
+            Array(size) { i ->
+                if (i < windowed.size) Complex(windowed[i], 0.0) else Complex.ZERO
+            }
         val spectrum = fft(input)
-        val coherentGain = when (window) {
-            WindowFunction.RECTANGULAR -> 1.0
-            WindowFunction.HANN -> 0.5
-            WindowFunction.HAMMING -> 0.54
-            WindowFunction.BLACKMAN -> 0.42
-            WindowFunction.BARTLETT -> 0.5
-        }
+        val coherentGain =
+            when (window) {
+                WindowFunction.RECTANGULAR -> 1.0
+                WindowFunction.HANN -> 0.5
+                WindowFunction.HAMMING -> 0.54
+                WindowFunction.BLACKMAN -> 0.42
+                WindowFunction.BARTLETT -> 0.5
+            }
         val scale = 2.0 / (samples.size * coherentGain)
         return DoubleArray(size / 2) { bin -> spectrum[bin].magnitude * scale }
     }
 
     /** Frequency in Hz of FFT [bin] for [fftSize] at [sampleRateHz]. */
-    fun binFrequency(bin: Int, fftSize: Int, sampleRateHz: Double): Double =
-        bin * sampleRateHz / fftSize
+    fun binFrequency(
+        bin: Int,
+        fftSize: Int,
+        sampleRateHz: Double,
+    ): Double = bin * sampleRateHz / fftSize
 
     /** Bin index nearest to [frequencyHz]. */
-    fun frequencyBin(frequencyHz: Double, fftSize: Int, sampleRateHz: Double): Int =
-        (frequencyHz * fftSize / sampleRateHz).toInt().coerceIn(0, fftSize / 2 - 1)
+    fun frequencyBin(
+        frequencyHz: Double,
+        fftSize: Int,
+        sampleRateHz: Double,
+    ): Int = (frequencyHz * fftSize / sampleRateHz).toInt().coerceIn(0, fftSize / 2 - 1)
 
     /**
      * Aggregates a magnitude spectrum into [bandCount] logarithmically
@@ -197,7 +220,11 @@ object Fft {
     }
 
     /** Spectral centroid (brightness) in Hz. */
-    fun spectralCentroid(spectrum: DoubleArray, fftSize: Int, sampleRateHz: Double): Double {
+    fun spectralCentroid(
+        spectrum: DoubleArray,
+        fftSize: Int,
+        sampleRateHz: Double,
+    ): Double {
         var weighted = 0.0
         var total = 0.0
         for (bin in spectrum.indices) {
@@ -211,7 +238,10 @@ object Fft {
      * Spectral flux between consecutive spectra: sum of positive magnitude
      * increases. The onset-detection workhorse.
      */
-    fun spectralFlux(previous: DoubleArray, current: DoubleArray): Double {
+    fun spectralFlux(
+        previous: DoubleArray,
+        current: DoubleArray,
+    ): Double {
         val size = min(previous.size, current.size)
         var flux = 0.0
         for (i in 0 until size) {
@@ -250,8 +280,10 @@ object Fft {
     }
 
     /** Converts linear magnitude to decibels (floor at [floorDb]). */
-    fun toDecibels(magnitude: Double, floorDb: Double = -96.0): Double =
-        if (magnitude <= 0.0) floorDb else max(floorDb, 20.0 * log10(magnitude))
+    fun toDecibels(
+        magnitude: Double,
+        floorDb: Double = -96.0,
+    ): Double = if (magnitude <= 0.0) floorDb else max(floorDb, 20.0 * log10(magnitude))
 
     /** Converts decibels back to linear magnitude. */
     fun fromDecibels(db: Double): Double = Math.pow(10.0, db / 20.0)

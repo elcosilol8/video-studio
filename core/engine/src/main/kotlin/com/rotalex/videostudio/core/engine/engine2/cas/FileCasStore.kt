@@ -1,9 +1,9 @@
 package com.rotalex.videostudio.core.engine.engine2.cas
 
-import com.rotalex.videostudio.core.engine.engine2.core.CasCorrupt
-import com.rotalex.videostudio.core.engine.engine2.core.CasMiss
 import com.rotalex.videostudio.core.engine.engine2.core.CanonicalReader
 import com.rotalex.videostudio.core.engine.engine2.core.CanonicalWriter
+import com.rotalex.videostudio.core.engine.engine2.core.CasCorrupt
+import com.rotalex.videostudio.core.engine.engine2.core.CasMiss
 import com.rotalex.videostudio.core.engine.engine2.core.Hashing
 import com.rotalex.videostudio.core.engine.engine2.core.LogicalTime
 import com.rotalex.videostudio.core.engine.engine2.core.Outcome
@@ -23,28 +23,36 @@ import java.nio.file.StandardCopyOption
  * Corrupt entries are quarantined (renamed to `.corrupt`) rather than
  * deleted, so an operator can inspect what failed integrity.
  */
-class FileCasStore(private val root: File) : CasStore {
-
+class FileCasStore(
+    private val root: File,
+) : CasStore {
     init {
         root.mkdirs()
         require(root.isDirectory) { "CAS root is not a directory: ${root.path}" }
     }
 
     private fun entryFile(key: CasKeyV2): File = File(root, key.storagePath() + ".bin")
+
     private fun metaFile(key: CasKeyV2): File = File(root, key.storagePath() + ".meta")
 
-    override fun put(key: CasKeyV2, bytes: ByteArray, now: LogicalTime, tags: Set<String>): Outcome<CasPutResult> {
+    override fun put(
+        key: CasKeyV2,
+        bytes: ByteArray,
+        now: LogicalTime,
+        tags: Set<String>,
+    ): Outcome<CasPutResult> {
         val digest = Hashing.sha256Hex(bytes)
         val existing = readMeta(key)
         if (existing != null) {
             if (existing.contentDigest != digest) {
                 return Outcome.err(CasCorrupt(key.shortRef(), existing.contentDigest, digest))
             }
-            val updated = existing.copy(
-                lastAccessAt = now,
-                accessCount = existing.accessCount + 1,
-                tags = existing.tags + tags,
-            )
+            val updated =
+                existing.copy(
+                    lastAccessAt = now,
+                    accessCount = existing.accessCount + 1,
+                    tags = existing.tags + tags,
+                )
             writeMeta(updated)
             return Outcome.ok(CasPutResult(updated, deduplicated = true))
         }
@@ -53,16 +61,26 @@ class FileCasStore(private val root: File) : CasStore {
         val tmp = File(target.parentFile, target.name + ".tmp-" + digest.substring(0, 8))
         tmp.writeBytes(bytes)
         moveAtomic(tmp, target)
-        val meta = CasEntryMeta(
-            key = key, contentDigest = digest, sizeBytes = bytes.size.toLong(),
-            createdAt = now, lastAccessAt = now, accessCount = 0,
-            refCount = 0, pinCount = 0, tags = tags,
-        )
+        val meta =
+            CasEntryMeta(
+                key = key,
+                contentDigest = digest,
+                sizeBytes = bytes.size.toLong(),
+                createdAt = now,
+                lastAccessAt = now,
+                accessCount = 0,
+                refCount = 0,
+                pinCount = 0,
+                tags = tags,
+            )
         writeMeta(meta)
         return Outcome.ok(CasPutResult(meta, deduplicated = false))
     }
 
-    override fun get(key: CasKeyV2, now: LogicalTime): Outcome<ByteArray> {
+    override fun get(
+        key: CasKeyV2,
+        now: LogicalTime,
+    ): Outcome<ByteArray> {
         val meta = readMeta(key) ?: return Outcome.err(CasMiss(key.shortRef()))
         val file = entryFile(key)
         if (!file.isFile) return Outcome.err(CasMiss(key.shortRef()))
@@ -81,6 +99,7 @@ class FileCasStore(private val root: File) : CasStore {
     override fun contains(key: CasKeyV2): Boolean = metaFile(key).isFile && entryFile(key).isFile
 
     override fun acquire(key: CasKeyV2): Outcome<CasEntryMeta> = mutate(key) { it.copy(refCount = it.refCount + 1) }
+
     override fun pin(key: CasKeyV2): Outcome<CasEntryMeta> = mutate(key) { it.copy(pinCount = it.pinCount + 1) }
 
     override fun release(key: CasKeyV2): Outcome<CasEntryMeta> {
@@ -122,12 +141,23 @@ class FileCasStore(private val root: File) : CasStore {
         return CasStats(
             entries = metas.size,
             totalBytes = metas.sumOf { it.sizeBytes },
-            byAccount = metas.groupBy { it.key.components.account.value }
-                .mapValues { (_, v) -> v.sumOf { it.sizeBytes } }.toSortedMap(),
-            byDensityBucket = metas.groupBy { it.key.components.density.bucket() }
-                .mapValues { (_, v) -> v.sumOf { it.sizeBytes } }.toSortedMap(),
-            byKind = metas.groupBy { it.key.components.kind.code }
-                .mapValues { (_, v) -> v.sumOf { it.sizeBytes } }.toSortedMap(),
+            byAccount =
+                metas
+                    .groupBy { it.key.components.account.value }
+                    .mapValues { (_, v) -> v.sumOf { it.sizeBytes } }
+                    .toSortedMap(),
+            byDensityBucket =
+                metas
+                    .groupBy {
+                        it.key.components.density
+                            .bucket()
+                    }.mapValues { (_, v) -> v.sumOf { it.sizeBytes } }
+                    .toSortedMap(),
+            byKind =
+                metas
+                    .groupBy { it.key.components.kind.code }
+                    .mapValues { (_, v) -> v.sumOf { it.sizeBytes } }
+                    .toSortedMap(),
             pinnedEntries = metas.count { it.isPinned },
             referencedEntries = metas.count { it.isReferenced },
         )
@@ -163,8 +193,12 @@ class FileCasStore(private val root: File) : CasStore {
     }
 
     fun quarantined(): List<String> =
-        root.walkTopDown().filter { it.isFile && it.name.endsWith(".corrupt") }
-            .map { it.relativeTo(root).path }.sorted().toList()
+        root
+            .walkTopDown()
+            .filter { it.isFile && it.name.endsWith(".corrupt") }
+            .map { it.relativeTo(root).path }
+            .sorted()
+            .toList()
 
     private fun quarantine(key: CasKeyV2) {
         val bin = entryFile(key)
@@ -175,7 +209,10 @@ class FileCasStore(private val root: File) : CasStore {
         metaFile(key).delete()
     }
 
-    private fun mutate(key: CasKeyV2, change: (CasEntryMeta) -> CasEntryMeta): Outcome<CasEntryMeta> {
+    private fun mutate(
+        key: CasKeyV2,
+        change: (CasEntryMeta) -> CasEntryMeta,
+    ): Outcome<CasEntryMeta> {
         val meta = readMeta(key) ?: return Outcome.err(UnknownEntity("cas_entry", key.shortRef()))
         val updated = change(meta)
         writeMeta(updated)
@@ -199,17 +236,18 @@ class FileCasStore(private val root: File) : CasStore {
         moveAtomic(tmp, file)
     }
 
-    private fun renderMeta(meta: CasEntryMeta): String = CanonicalWriter()
-        .field("key", meta.key.toTransportString())
-        .field("content", meta.contentDigest)
-        .field("size", meta.sizeBytes)
-        .field("created", meta.createdAt.millis)
-        .field("accessed", meta.lastAccessAt.millis)
-        .field("accesses", meta.accessCount)
-        .field("refs", meta.refCount)
-        .field("pins", meta.pinCount)
-        .list("tag", meta.tags.sorted())
-        .build()
+    private fun renderMeta(meta: CasEntryMeta): String =
+        CanonicalWriter()
+            .field("key", meta.key.toTransportString())
+            .field("content", meta.contentDigest)
+            .field("size", meta.sizeBytes)
+            .field("created", meta.createdAt.millis)
+            .field("accessed", meta.lastAccessAt.millis)
+            .field("accesses", meta.accessCount)
+            .field("refs", meta.refCount)
+            .field("pins", meta.pinCount)
+            .list("tag", meta.tags.sorted())
+            .build()
 
     private fun parseMeta(text: String): CasEntryMeta? {
         val parsed = CanonicalReader.parse(text.trim()) ?: return null
@@ -226,12 +264,22 @@ class FileCasStore(private val root: File) : CasStore {
         val tags = (0 until tagCount).mapNotNull { f["tag_$it"] }.toSet()
         if (refs < 0 || pins < 0 || size < 0) return null
         return CasEntryMeta(
-            key, content, size, LogicalTime(created), LogicalTime(accessed),
-            accesses, refs, pins, tags,
+            key,
+            content,
+            size,
+            LogicalTime(created),
+            LogicalTime(accessed),
+            accesses,
+            refs,
+            pins,
+            tags,
         )
     }
 
-    private fun moveAtomic(from: File, to: File) {
+    private fun moveAtomic(
+        from: File,
+        to: File,
+    ) {
         try {
             Files.move(from.toPath(), to.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
         } catch (e: AtomicMoveNotSupportedException) {

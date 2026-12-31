@@ -8,7 +8,9 @@ import kotlin.math.min
  * by index so downstream force accumulation order is deterministic
  * regardless of hash iteration order.
  */
-public class SpatialHash(public val cellSize: Double) {
+public class SpatialHash(
+    public val cellSize: Double,
+) {
     init {
         require(cellSize > 0.0) { "cellSize must be positive" }
     }
@@ -26,7 +28,10 @@ public class SpatialHash(public val cellSize: Double) {
     }
 
     /** Indices within [radius] of [center], sorted ascending. */
-    public fun queryRadius(center: Vec2, radius: Double): List<Int> {
+    public fun queryRadius(
+        center: Vec2,
+        radius: Double,
+    ): List<Int> {
         val result = ArrayList<Int>()
         val minCx = cellOf(center.x - radius)
         val maxCx = cellOf(center.x + radius)
@@ -48,7 +53,11 @@ public class SpatialHash(public val cellSize: Double) {
     }
 
     /** Nearest index to [center] within [maxRadius], excluding [exclude]. */
-    public fun nearest(center: Vec2, maxRadius: Double, exclude: Int = -1): Int? {
+    public fun nearest(
+        center: Vec2,
+        maxRadius: Double,
+        exclude: Int = -1,
+    ): Int? {
         var best: Int? = null
         var bestDistSq = maxRadius * maxRadius
         for (index in queryRadius(center, maxRadius)) {
@@ -67,7 +76,10 @@ public class SpatialHash(public val cellSize: Double) {
 
     private fun cellOf(value: Double): Int = kotlin.math.floor(value / cellSize).toInt()
 
-    private fun key(cx: Int, cy: Int): Long = SeededRng.hash2(cx, cy)
+    private fun key(
+        cx: Int,
+        cy: Int,
+    ): Long = SeededRng.hash2(cx, cy)
 }
 
 /** Weights and radii for the classic three boid rules plus extras. */
@@ -108,14 +120,21 @@ public class BoidFlock(
     public val count: Int get() = positions.size
 
     /** Adds a boid; returns its index. */
-    public fun add(position: Vec2, velocity: Vec2): Int {
+    public fun add(
+        position: Vec2,
+        velocity: Vec2,
+    ): Int {
         positions.add(position)
         velocities.add(velocity)
         return positions.size - 1
     }
 
     /** Spawns [count] boids in a box with random headings in speed range. */
-    public fun spawn(count: Int, min: Vec2, max: Vec2) {
+    public fun spawn(
+        count: Int,
+        min: Vec2,
+        max: Vec2,
+    ) {
         repeat(count) {
             val position = rng.nextInBox(min, max)
             val speed = rng.nextDouble(params.minSpeed, params.maxSpeed)
@@ -150,8 +169,11 @@ public class BoidFlock(
 
     /** Mean speed. */
     public fun meanSpeed(): Double =
-        if (velocities.isEmpty()) 0.0
-        else velocities.sumOf { it.length } / velocities.size
+        if (velocities.isEmpty()) {
+            0.0
+        } else {
+            velocities.sumOf { it.length } / velocities.size
+        }
 
     /** Polarization in [0, 1]: 1 = perfectly aligned flock. */
     public fun polarization(): Double {
@@ -181,21 +203,29 @@ public class BoidFlock(
         for (i in positions.indices) {
             accelerations.add(
                 steering(
-                    i, goal, goalWeight, obstacle, obstacleMargin,
-                    boundsMin, boundsMax, field, timeSeconds,
+                    i,
+                    goal,
+                    goalWeight,
+                    obstacle,
+                    obstacleMargin,
+                    boundsMin,
+                    boundsMax,
+                    field,
+                    timeSeconds,
                 ),
             )
         }
         for (i in positions.indices) {
             var velocity = velocities[i] + accelerations[i] * dt
             val speed = velocity.length
-            velocity = when {
-                speed > params.maxSpeed -> velocity * (params.maxSpeed / speed)
-                speed < params.minSpeed && speed > 1e-9 ->
-                    velocity * (params.minSpeed / speed)
-                speed <= 1e-9 -> rng.nextUnitVec2() * params.minSpeed
-                else -> velocity
-            }
+            velocity =
+                when {
+                    speed > params.maxSpeed -> velocity * (params.maxSpeed / speed)
+                    speed < params.minSpeed && speed > 1e-9 ->
+                        velocity * (params.minSpeed / speed)
+                    speed <= 1e-9 -> rng.nextUnitVec2() * params.minSpeed
+                    else -> velocity
+                }
             velocities[i] = velocity
             positions[i] += velocity * dt
         }
@@ -214,8 +244,10 @@ public class BoidFlock(
     ): Vec2 {
         val position = positions[index]
         val velocity = velocities[index]
-        val neighbors = hash.queryRadius(position, params.perceptionRadius)
-            .filter { it != index }
+        val neighbors =
+            hash
+                .queryRadius(position, params.perceptionRadius)
+                .filter { it != index }
 
         var separation = Vec2.ZERO
         var alignmentSum = Vec2.ZERO
@@ -234,11 +266,13 @@ public class BoidFlock(
 
         var force = Vec2.ZERO
         if (counted > 0) {
-            val alignment = (alignmentSum / counted.toDouble())
-                .normalized() * params.maxSpeed - velocity
+            val alignment =
+                (alignmentSum / counted.toDouble())
+                    .normalized() * params.maxSpeed - velocity
             val cohesionCenter = cohesionSum / counted.toDouble()
-            val cohesion = (cohesionCenter - position)
-                .normalized() * params.maxSpeed - velocity
+            val cohesion =
+                (cohesionCenter - position)
+                    .normalized() * params.maxSpeed - velocity
             force += separation.normalized() * params.maxForce * params.separationWeight
             force += alignment.clampLength(params.maxForce) * params.alignmentWeight
             force += cohesion.clampLength(params.maxForce) * params.cohesionWeight
@@ -264,7 +298,11 @@ public class BoidFlock(
         return force.clampLength(params.maxForce * 4.0)
     }
 
-    private fun boundsForce(position: Vec2, minBound: Vec2, maxBound: Vec2): Vec2 {
+    private fun boundsForce(
+        position: Vec2,
+        minBound: Vec2,
+        maxBound: Vec2,
+    ): Vec2 {
         val margin = params.perceptionRadius
         var force = Vec2.ZERO
         if (position.x < minBound.x + margin) {
@@ -283,8 +321,7 @@ public class BoidFlock(
     }
 
     /** Snapshot for checkpoints. */
-    public fun snapshot(): Pair<List<Vec2>, List<Vec2>> =
-        positions.toList() to velocities.toList()
+    public fun snapshot(): Pair<List<Vec2>, List<Vec2>> = positions.toList() to velocities.toList()
 
     /** Restores a snapshot (count must match). */
     public fun restore(snapshot: Pair<List<Vec2>, List<Vec2>>) {

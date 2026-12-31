@@ -62,7 +62,9 @@ public fun extractTokens(
 }
 
 private fun kebab(name: String): String =
-    name.trim().lowercase()
+    name
+        .trim()
+        .lowercase()
         .replace(Regex("[^a-z0-9]+"), "-")
         .trim('-')
         .ifEmpty { "token" }
@@ -70,7 +72,12 @@ private fun kebab(name: String): String =
 private fun extractColorTokens(design: VideoDesign): List<DesignToken> {
     val seen = mutableListOf<Pair<String, RgbColor>>()
     val tokens = mutableListOf<DesignToken>()
-    fun consider(name: String, color: RgbColor, category: String) {
+
+    fun consider(
+        name: String,
+        color: RgbColor,
+        category: String,
+    ) {
         val duplicate = seen.firstOrNull { it.second.distanceTo(color) <= 4.0 }
         if (duplicate != null) return
         val tokenName = "color-${kebab(name)}"
@@ -98,18 +105,19 @@ private fun extractColorTokens(design: VideoDesign): List<DesignToken> {
 
 private fun extractTypographyTokens(design: VideoDesign): List<DesignToken> {
     val typography = design.typography
-    val tokens = mutableListOf(
-        DesignToken("font-display", "typography", typography.displayFont),
-        DesignToken("font-body", "typography", typography.bodyFont),
-        DesignToken("font-mono", "typography", typography.monoFont),
-        DesignToken("type-display-size", "typography", "${typography.displaySizePx}px"),
-        DesignToken("type-support-size", "typography", "${typography.supportSizePx}px"),
-        DesignToken("type-caption-size", "typography", "${typography.captionSizePx}px"),
-        DesignToken("type-display-weight", "typography", typography.displayWeight.toString()),
-        DesignToken("type-body-weight", "typography", typography.bodyWeight.toString()),
-        DesignToken("type-line-height", "typography", formatDecimal(typography.lineHeightRatio)),
-        DesignToken("type-display-tracking", "typography", "${typography.displayTrackingEm}em"),
-    )
+    val tokens =
+        mutableListOf(
+            DesignToken("font-display", "typography", typography.displayFont),
+            DesignToken("font-body", "typography", typography.bodyFont),
+            DesignToken("font-mono", "typography", typography.monoFont),
+            DesignToken("type-display-size", "typography", "${typography.displaySizePx}px"),
+            DesignToken("type-support-size", "typography", "${typography.supportSizePx}px"),
+            DesignToken("type-caption-size", "typography", "${typography.captionSizePx}px"),
+            DesignToken("type-display-weight", "typography", typography.displayWeight.toString()),
+            DesignToken("type-body-weight", "typography", typography.bodyWeight.toString()),
+            DesignToken("type-line-height", "typography", formatDecimal(typography.lineHeightRatio)),
+            DesignToken("type-display-tracking", "typography", "${typography.displayTrackingEm}em"),
+        )
     val scale = typeScale(typography.captionSizePx)
     scale.forEachIndexed { index, size ->
         tokens += DesignToken("type-scale-$index", "typography/scale", "${size}px")
@@ -167,11 +175,12 @@ private fun extractMotionTokens(design: VideoDesign): List<DesignToken> {
         tokens += DesignToken("motion-duration-$index", "motion", "${duration}ms")
     }
     easings.forEach { kind ->
-        tokens += DesignToken(
-            "motion-easing-${kind.name.lowercase().replace('_', '-')}",
-            "motion",
-            kind.name.lowercase().replace('_', '-'),
-        )
+        tokens +=
+            DesignToken(
+                "motion-easing-${kind.name.lowercase().replace('_', '-')}",
+                "motion",
+                kind.name.lowercase().replace('_', '-'),
+            )
     }
     tokens += DesignToken("motion-authored-moments", "motion", "1")
     return tokens
@@ -193,15 +202,16 @@ private fun extractCaptionTokens(design: VideoDesign): List<DesignToken> {
 
 /** JSON export: provenance plus tokens grouped by category. */
 public fun tokensToJson(tokens: DesignTokens): JsonValue.Obj {
-    fun group(list: List<DesignToken>): JsonValue.Arr = jsonArray(
-        list.map { token ->
-            jsonObject(
-                "name" to token.name.json(),
-                "category" to token.category.json(),
-                "value" to token.value.json(),
-            )
-        },
-    )
+    fun group(list: List<DesignToken>): JsonValue.Arr =
+        jsonArray(
+            list.map { token ->
+                jsonObject(
+                    "name" to token.name.json(),
+                    "category" to token.category.json(),
+                    "value" to token.value.json(),
+                )
+            },
+        )
     return jsonObject(
         "sourceVideo" to tokens.sourceVideoId.json(),
         "account" to tokens.accountId.json(),
@@ -216,24 +226,32 @@ public fun tokensToJson(tokens: DesignTokens): JsonValue.Obj {
 }
 
 /** CSS custom properties export, one `--token: value;` per line. */
-public fun renderTokensCss(tokens: DesignTokens): String = buildString {
-    appendLine("/* design tokens from ${tokens.sourceVideoId} (${tokens.accountId})" +
-        (tokens.sourceScore?.let { ", score $it" } ?: "") + " */")
-    appendLine(":root {")
-    for (token in tokens.all) {
-        appendLine("  --${token.name}: ${token.value};")
-    }
-    appendLine("}")
-}.trimEnd()
+public fun renderTokensCss(tokens: DesignTokens): String =
+    buildString {
+        appendLine(
+            "/* design tokens from ${tokens.sourceVideoId} (${tokens.accountId})" +
+                (tokens.sourceScore?.let { ", score $it" } ?: "") + " */",
+        )
+        appendLine(":root {")
+        for (token in tokens.all) {
+            appendLine("  --${token.name}: ${token.value};")
+        }
+        appendLine("}")
+    }.trimEnd()
 
 /**
  * Kotlin export: a constants object the next preset can compile against.
  * Values stay strings so the file is valid without knowing token types.
  */
-public fun renderTokensKotlin(tokens: DesignTokens, objectName: String = "DesignTokens"): String =
+public fun renderTokensKotlin(
+    tokens: DesignTokens,
+    objectName: String = "DesignTokens",
+): String =
     buildString {
-        appendLine("// Design tokens extracted from ${tokens.sourceVideoId} (${tokens.accountId})" +
-            (tokens.sourceScore?.let { ", score $it" } ?: "") + ".")
+        appendLine(
+            "// Design tokens extracted from ${tokens.sourceVideoId} (${tokens.accountId})" +
+                (tokens.sourceScore?.let { ", score $it" } ?: "") + ".",
+        )
         appendLine("public object $objectName {")
         var currentCategory: String? = null
         for (token in tokens.all) {
@@ -253,9 +271,11 @@ public fun renderTokensKotlin(tokens: DesignTokens, objectName: String = "Design
  * Builds a DESIGN.md-ready [DesignContext] from extracted tokens, closing
  * the loop: an approved design becomes the account's declared system.
  */
-public fun contextFromTokens(tokens: DesignTokens, bans: Set<DesignBan> = emptySet()): DesignContext {
-    fun colorToken(name: String): RgbColor? =
-        tokens.tokenNamed(name)?.value?.let { RgbColor.parseOrNull(it) }
+public fun contextFromTokens(
+    tokens: DesignTokens,
+    bans: Set<DesignBan> = emptySet(),
+): DesignContext {
+    fun colorToken(name: String): RgbColor? = tokens.tokenNamed(name)?.value?.let { RgbColor.parseOrNull(it) }
     return DesignContext(
         background = colorToken("color-background"),
         ink = colorToken("color-ink"),
@@ -264,7 +284,11 @@ public fun contextFromTokens(tokens: DesignTokens, bans: Set<DesignBan> = emptyS
         bodyFont = tokens.tokenNamed("font-body")?.value,
         monoFont = tokens.tokenNamed("font-mono")?.value,
         bans = bans,
-        captionMinPxOverride = tokens.tokenNamed("caption-size")?.value
-            ?.removeSuffix("px")?.toIntOrNull(),
+        captionMinPxOverride =
+            tokens
+                .tokenNamed("caption-size")
+                ?.value
+                ?.removeSuffix("px")
+                ?.toIntOrNull(),
     )
 }

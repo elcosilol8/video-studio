@@ -13,8 +13,18 @@ class TokenNotificationsTest {
         val store = TokenStore()
         val issued = store.issue("acc_1", "agent_1", "grant_1", "laptop agent", now)
         assertTrue(TokenStore.looksLikeToken(issued.plaintext))
-        assertFalse(issued.record.toJson().canonical().contains(issued.plaintext))
-        assertFalse(issued.record.toJson().canonical().contains(issued.record.tokenHash))
+        assertFalse(
+            issued.record
+                .toJson()
+                .canonical()
+                .contains(issued.plaintext),
+        )
+        assertFalse(
+            issued.record
+                .toJson()
+                .canonical()
+                .contains(issued.record.tokenHash),
+        )
         val verified = store.verify(issued.plaintext, now + 1_000)
         assertTrue(verified.isOk)
         assertEquals(1L, verified.valueOrNull()!!.useCount)
@@ -23,10 +33,15 @@ class TokenNotificationsTest {
     @Test
     fun `invalid revoked and expired tokens share one error`() {
         val store = TokenStore()
-        val issued = store.issue(
-            "acc_1", "agent_1", "grant_1", "temp", now,
-            expiresAtMs = now + 10_000,
-        )
+        val issued =
+            store.issue(
+                "acc_1",
+                "agent_1",
+                "grant_1",
+                "temp",
+                now,
+                expiresAtMs = now + 10_000,
+            )
         val wrong = store.verify("vsf_" + "a".repeat(32) + "_000000", now)
         val expired = store.verify(issued.plaintext, now + 20_000)
         store.revoke(issued.record.id, now)
@@ -69,37 +84,54 @@ class TokenNotificationsTest {
     fun `notification hub routes by account and subscription`() {
         val executor = OperationExecutor()
         val seed = executor.state.seedDemo(now)
-        val grantA = Grant.forRole(
-            "g_a", seed.accountId, "agent_1", PrincipalKind.AI_AGENT,
-            Role.VIEWER, issuedAtMs = now - 1,
-        )
-        val grantB = Grant.forRole(
-            "g_b", "acc_other", "agent_2", PrincipalKind.AI_AGENT,
-            Role.VIEWER, issuedAtMs = now - 1,
-        )
-        val sessionA = McpSession("ses_a", grantA, now).apply {
-            stateReadyForTest(now)
-            subscribe("videostudio://videos/${seed.videoId}")
-        }
+        val grantA =
+            Grant.forRole(
+                "g_a",
+                seed.accountId,
+                "agent_1",
+                PrincipalKind.AI_AGENT,
+                Role.VIEWER,
+                issuedAtMs = now - 1,
+            )
+        val grantB =
+            Grant.forRole(
+                "g_b",
+                "acc_other",
+                "agent_2",
+                PrincipalKind.AI_AGENT,
+                Role.VIEWER,
+                issuedAtMs = now - 1,
+            )
+        val sessionA =
+            McpSession("ses_a", grantA, now).apply {
+                stateReadyForTest(now)
+                subscribe("videostudio://videos/${seed.videoId}")
+            }
         val sessionB = McpSession("ses_b", grantB, now).apply { stateReadyForTest(now) }
         val hub = NotificationHub()
-        val delivered = hub.publish(
-            FactoryNotification.resourceUpdated(
-                seed.accountId, "videostudio://videos/${seed.videoId}", now,
-            ),
-            listOf(sessionA, sessionB),
-        )
+        val delivered =
+            hub.publish(
+                FactoryNotification.resourceUpdated(
+                    seed.accountId,
+                    "videostudio://videos/${seed.videoId}",
+                    now,
+                ),
+                listOf(sessionA, sessionB),
+            )
         assertEquals(1, delivered)
         assertEquals(1, hub.drain("ses_a").size)
         assertEquals(0, hub.drain("ses_b").size)
 
         // Unsubscribed resource updates are not delivered.
-        val delivered2 = hub.publish(
-            FactoryNotification.resourceUpdated(
-                seed.accountId, "videostudio://videos/vid_other", now,
-            ),
-            listOf(sessionA),
-        )
+        val delivered2 =
+            hub.publish(
+                FactoryNotification.resourceUpdated(
+                    seed.accountId,
+                    "videostudio://videos/vid_other",
+                    now,
+                ),
+                listOf(sessionA),
+            )
         assertEquals(0, delivered2)
     }
 
@@ -112,11 +144,16 @@ class TokenNotificationsTest {
             )
         }
         // Full of droppable progress; a critical event makes room.
-        val accepted = queue.offer(
-            FactoryNotification.approvalDecided(
-                "acc_1", "apr_1", ApprovalStatus.APPROVED, "videos.delete", now,
-            ),
-        )
+        val accepted =
+            queue.offer(
+                FactoryNotification.approvalDecided(
+                    "acc_1",
+                    "apr_1",
+                    ApprovalStatus.APPROVED,
+                    "videos.delete",
+                    now,
+                ),
+            )
         assertTrue(accepted)
         assertEquals(1L, queue.droppedDroppable)
         assertEquals(0L, queue.droppedCritical)

@@ -4,7 +4,6 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class TemplatesEscalationTest {
-
     @Test fun `checklist templates per kind`() {
         val reel = ChecklistTemplates.forKind(VideoKind.REEL).map { it.id }
         assertTrue("hook" in reel && "captions" in reel && "audio" in reel)
@@ -26,11 +25,15 @@ class TemplatesEscalationTest {
     }
 
     @Test fun `sla policies`() {
-        val cr = ChangeRequest(
-            id = ChangeRequestId("cr"), videoId = Fixtures.video, title = "t",
-            severity = Severity.BLOCKER, reporterId = Fixtures.reviewer,
-            createdAtMicros = Fixtures.T0
-        )
+        val cr =
+            ChangeRequest(
+                id = ChangeRequestId("cr"),
+                videoId = Fixtures.video,
+                title = "t",
+                severity = Severity.BLOCKER,
+                reporterId = Fixtures.reviewer,
+                createdAtMicros = Fixtures.T0,
+            )
         assertFalse(SlaPolicy.standard.isBreached(cr, Fixtures.T0 + TimeUnits.hours(7)))
         assertTrue(SlaPolicy.strict.isBreached(cr, Fixtures.T0 + TimeUnits.hours(3)))
         assertFalse(SlaPolicy.relaxed.isBreached(cr, Fixtures.T0 + TimeUnits.hours(20)))
@@ -55,27 +58,48 @@ class TemplatesEscalationTest {
         assertEquals(EscalationLevel.REMIND, action!!.level)
         assertEquals(2, action.notifyUsers.size)
         // Cooldown suppresses repeat reminders.
-        assertNull(EscalationEngine.forRound(round, policy, halfway, Fixtures.owner,
-            lastReminderAtMicros = halfway - TimeUnits.hours(1)))
+        assertNull(
+            EscalationEngine.forRound(
+                round,
+                policy,
+                halfway,
+                Fixtures.owner,
+                lastReminderAtMicros = halfway - TimeUnits.hours(1),
+            ),
+        )
         // Early: nothing.
         assertNull(EscalationEngine.forRound(round, policy, Fixtures.T0 + TimeUnits.hours(1)))
         // Overdue past owner threshold escalates to owner.
-        val late = EscalationEngine.forRound(
-            round, policy, Fixtures.T0 + TimeUnits.hours(14), Fixtures.owner)
+        val late =
+            EscalationEngine.forRound(
+                round,
+                policy,
+                Fixtures.T0 + TimeUnits.hours(14),
+                Fixtures.owner,
+            )
         assertEquals(EscalationLevel.ESCALATE_OWNER, late!!.level)
         assertTrue(Fixtures.owner in late.notifyUsers)
     }
 
     @Test fun `blocker change requests escalate earlier`() {
         val policy = EscalationPolicy()
-        val blocker = ChangeRequest(
-            id = ChangeRequestId("b"), videoId = Fixtures.video, title = "boom",
-            severity = Severity.BLOCKER, reporterId = Fixtures.reviewer,
-            assigneeId = Fixtures.editor, createdAtMicros = Fixtures.T0
-        )
+        val blocker =
+            ChangeRequest(
+                id = ChangeRequestId("b"),
+                videoId = Fixtures.video,
+                title = "boom",
+                severity = Severity.BLOCKER,
+                reporterId = Fixtures.reviewer,
+                assigneeId = Fixtures.editor,
+                createdAtMicros = Fixtures.T0,
+            )
         // 40% of 8h SLA: normal would be NONE, blocker adjustment pushes to REMIND.
-        val action = EscalationEngine.forChangeRequest(
-            blocker, policy, Fixtures.T0 + TimeUnits.hours(3) + TimeUnits.minutes(12))
+        val action =
+            EscalationEngine.forChangeRequest(
+                blocker,
+                policy,
+                Fixtures.T0 + TimeUnits.hours(3) + TimeUnits.minutes(12),
+            )
         assertNotNull(action)
         assertEquals(EscalationLevel.REMIND, action!!.level)
     }
@@ -84,14 +108,23 @@ class TemplatesEscalationTest {
         val policy = EscalationPolicy()
         val round = Fixtures.round(deadline = Fixtures.T0 + TimeUnits.hours(10))
         val stale = Fixtures.thread(id = "stale", createdAt = Fixtures.T0 - TimeUnits.days(20))
-        val actions = EscalationEngine.sweep(
-            listOf(round), emptyList(), listOf(stale), policy,
-            Fixtures.T0 + TimeUnits.hours(14), Fixtures.owner
-        )
+        val actions =
+            EscalationEngine.sweep(
+                listOf(round),
+                emptyList(),
+                listOf(stale),
+                policy,
+                Fixtures.T0 + TimeUnits.hours(14),
+                Fixtures.owner,
+            )
         assertTrue(actions.isNotEmpty())
         assertEquals(EscalationLevel.ESCALATE_OWNER, actions.first().level)
-        val notifications = EscalationEngine.toNotifications(
-            actions, Fixtures.T0, SequentialIdGenerator())
+        val notifications =
+            EscalationEngine.toNotifications(
+                actions,
+                Fixtures.T0,
+                SequentialIdGenerator(),
+            )
         assertTrue(notifications.any { it.priority == Priority.URGENT })
     }
 
@@ -100,19 +133,29 @@ class TemplatesEscalationTest {
         val round = Fixtures.round(deadline = Fixtures.T0 + TimeUnits.hours(10))
         val next = EscalationEngine.nextEscalationAt(listOf(round), policy, Fixtures.T0)
         assertEquals(Fixtures.T0 + TimeUnits.hours(5), next)
-        assertNull(EscalationEngine.nextEscalationAt(
-            listOf(round), policy, Fixtures.T0 + TimeUnits.days(30)))
+        assertNull(
+            EscalationEngine.nextEscalationAt(
+                listOf(round),
+                policy,
+                Fixtures.T0 + TimeUnits.days(30),
+            ),
+        )
     }
 
     // -- access control ---------------------------------------------------------
 
     @Test fun `share link lifecycle`() {
         val store = ShareLinkStore()
-        val created = store.create(
-            Fixtures.video, Fixtures.owner, ShareScope.COMMENT, Fixtures.T0,
-            tokenEntropy = "0123456789abcdef-entropy",
-            expiresAtMicros = Fixtures.T0 + TimeUnits.days(7), maxUses = 2
-        )
+        val created =
+            store.create(
+                Fixtures.video,
+                Fixtures.owner,
+                ShareScope.COMMENT,
+                Fixtures.T0,
+                tokenEntropy = "0123456789abcdef-entropy",
+                expiresAtMicros = Fixtures.T0 + TimeUnits.days(7),
+                maxUses = 2,
+            )
         assertFalse(created.link.tokenHash.contains(created.rawToken))
         val redeemed = store.redeem(created.rawToken, Fixtures.T0 + 1)
         assertTrue(redeemed.isOk)
@@ -121,8 +164,14 @@ class TemplatesEscalationTest {
         // Use limit reached.
         assertTrue(store.redeem(created.rawToken, Fixtures.T0 + 3) is Outcome.Err)
         // Wrong token.
-        val other = store.create(Fixtures.video, Fixtures.owner, ShareScope.VIEW,
-            Fixtures.T0, tokenEntropy = "fedcba9876543210-entropy")
+        val other =
+            store.create(
+                Fixtures.video,
+                Fixtures.owner,
+                ShareScope.VIEW,
+                Fixtures.T0,
+                tokenEntropy = "fedcba9876543210-entropy",
+            )
         assertTrue(store.redeem(other.link.id + ".wrong", Fixtures.T0) is Outcome.Err)
         // Expiry and revocation.
         assertTrue(store.redeem(other.rawToken, Fixtures.T0 + TimeUnits.days(30)).isOk)
@@ -132,8 +181,15 @@ class TemplatesEscalationTest {
     }
 
     @Test fun `access resolution picks strongest and honours mute`() {
-        val link = ShareLink("l1", Fixtures.video, "hash", ShareScope.EDIT,
-            Fixtures.owner, Fixtures.T0)
+        val link =
+            ShareLink(
+                "l1",
+                Fixtures.video,
+                "hash",
+                ShareScope.EDIT,
+                Fixtures.owner,
+                Fixtures.T0,
+            )
         val viewer = Participant(Fixtures.reviewer, "R", Role.VIEWER)
         assertEquals(Role.EDITOR, AccessResolver.resolve(viewer, link)!!.role)
         val muted = viewer.copy(role = Role.EDITOR, muted = true)

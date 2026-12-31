@@ -13,24 +13,41 @@ import com.rotalex.videostudio.core.engine.segments.FrameRate
 public sealed interface AudioPlan {
     /** No audio stream. */
     public data object None : AudioPlan
+
     /** AAC encode at a fixed bitrate from a second input. */
-    public data class Aac(public val bitsPerSecond: Long, public val sampleRate: Int = 48000, public val channels: Int = 2) : AudioPlan {
+    public data class Aac(
+        public val bitsPerSecond: Long,
+        public val sampleRate: Int = 48000,
+        public val channels: Int = 2,
+    ) : AudioPlan {
         init {
             require(bitsPerSecond > 0L) { "audio bitrate must be positive" }
             require(sampleRate > 0 && channels in 1..8) { "bad audio format" }
         }
     }
+
     /** Stream-copy audio (segment concat / remux). */
     public data object Copy : AudioPlan
+
     /** ffmpeg audio arguments for input index [audioInputIndex]. */
-    public fun ffmpegArguments(audioInputIndex: Int): List<String> = when (this) {
-        None -> listOf("-an")
-        Copy -> listOf("-map", "$audioInputIndex:a?", "-c:a", "copy")
-        is Aac -> listOf(
-            "-map", "$audioInputIndex:a", "-c:a", "aac",
-            "-b:a", bitsPerSecond.toString(), "-ar", sampleRate.toString(), "-ac", channels.toString(),
-        )
-    }
+    public fun ffmpegArguments(audioInputIndex: Int): List<String> =
+        when (this) {
+            None -> listOf("-an")
+            Copy -> listOf("-map", "$audioInputIndex:a?", "-c:a", "copy")
+            is Aac ->
+                listOf(
+                    "-map",
+                    "$audioInputIndex:a",
+                    "-c:a",
+                    "aac",
+                    "-b:a",
+                    bitsPerSecond.toString(),
+                    "-ar",
+                    sampleRate.toString(),
+                    "-ac",
+                    channels.toString(),
+                )
+        }
 }
 
 /** A complete ffmpeg invocation as data. */
@@ -43,10 +60,12 @@ public data class FfmpegCommand(
         require(arguments.isNotEmpty() && arguments.first() == "ffmpeg") { "command must start with ffmpeg" }
         require(outputName.isNotBlank()) { "outputName required" }
     }
+
     /** Display form with conservative quoting; execution uses [arguments]. */
-    public fun displayString(): String = arguments.joinToString(" ") { arg ->
-        if (arg.any { it.isWhitespace() || it == '\'' || it == '"' }) "'" + arg.replace("'", "'\\''") + "'" else arg
-    }
+    public fun displayString(): String =
+        arguments.joinToString(" ") { arg ->
+            if (arg.any { it.isWhitespace() || it == '\'' || it == '"' }) "'" + arg.replace("'", "'\\''") + "'" else arg
+        }
 }
 
 /** Command builders for the pipe, PNG and segment paths. */
@@ -72,17 +91,27 @@ public object FfmpegCommands {
         args.addAll(pipe.ffmpegInputArguments())
         var audioIndex = -1
         if (audio !is AudioPlan.None && audioInputPath != null) {
-            args.add("-i"); args.add(audioInputPath)
+            args.add("-i")
+            args.add(audioInputPath)
             audioIndex = 1
         }
-        args.add("-map"); args.add("0:v")
+        args.add("-map")
+        args.add("0:v")
         args.addAll(profile.ffmpegArguments())
         args.addAll(color.ffmpegArguments())
-        if (threads > 0) { args.add("-threads"); args.add(threads.toString()) }
-        if (audioIndex >= 0) args.addAll(audio.ffmpegArguments(audioIndex))
-        else if (audio is AudioPlan.None) args.add("-an")
-        args.add("-frames:v"); args.add(pipe.totalFrames.toString())
-        args.add("-movflags"); args.add("+faststart")
+        if (threads > 0) {
+            args.add("-threads")
+            args.add(threads.toString())
+        }
+        if (audioIndex >= 0) {
+            args.addAll(audio.ffmpegArguments(audioIndex))
+        } else if (audio is AudioPlan.None) {
+            args.add("-an")
+        }
+        args.add("-frames:v")
+        args.add(pipe.totalFrames.toString())
+        args.add("-movflags")
+        args.add("+faststart")
         args.add(outputName)
         return FfmpegCommand(args, stdinIsRawVideo = true, outputName = outputName)
     }
@@ -99,19 +128,27 @@ public object FfmpegCommands {
     ): FfmpegCommand {
         require(framePattern.isNotBlank()) { "framePattern required" }
         val args = base()
-        args.add("-framerate"); args.add(frameRate.numerator.toString() + "/" + frameRate.denominator)
-        args.add("-i"); args.add(framePattern)
+        args.add("-framerate")
+        args.add(frameRate.numerator.toString() + "/" + frameRate.denominator)
+        args.add("-i")
+        args.add(framePattern)
         var audioIndex = -1
         if (audio !is AudioPlan.None && audioInputPath != null) {
-            args.add("-i"); args.add(audioInputPath)
+            args.add("-i")
+            args.add(audioInputPath)
             audioIndex = 1
         }
-        args.add("-map"); args.add("0:v")
+        args.add("-map")
+        args.add("0:v")
         args.addAll(profile.ffmpegArguments())
         args.addAll(color.ffmpegArguments())
-        if (audioIndex >= 0) args.addAll(audio.ffmpegArguments(audioIndex))
-        else if (audio is AudioPlan.None) args.add("-an")
-        args.add("-movflags"); args.add("+faststart")
+        if (audioIndex >= 0) {
+            args.addAll(audio.ffmpegArguments(audioIndex))
+        } else if (audio is AudioPlan.None) {
+            args.add("-an")
+        }
+        args.add("-movflags")
+        args.add("+faststart")
         args.add(outputName)
         return FfmpegCommand(args, stdinIsRawVideo = false, outputName = outputName)
     }
@@ -128,11 +165,19 @@ public object FfmpegCommands {
     public fun probeArguments(path: String): List<String> {
         require(path.isNotBlank()) { "path required" }
         return listOf(
-            "ffprobe", "-hide_banner", "-v", "error",
-            "-select_streams", "v:0",
-            "-show_entries", "stream=codec_name,profile,level,width,height,pix_fmt,r_frame_rate,color_primaries,color_transfer,color_space,color_range,nb_frames",
-            "-show_entries", "format=duration,size",
-            "-of", "json", path,
+            "ffprobe",
+            "-hide_banner",
+            "-v",
+            "error",
+            "-select_streams",
+            "v:0",
+            "-show_entries",
+            "stream=codec_name,profile,level,width,height,pix_fmt,r_frame_rate,color_primaries,color_transfer,color_space,color_range,nb_frames",
+            "-show_entries",
+            "format=duration,size",
+            "-of",
+            "json",
+            path,
         )
     }
 
@@ -140,10 +185,19 @@ public object FfmpegCommands {
     public fun firstPacketProbeArguments(path: String): List<String> {
         require(path.isNotBlank()) { "path required" }
         return listOf(
-            "ffprobe", "-hide_banner", "-v", "error",
-            "-select_streams", "v:0", "-read_intervals", "%+#1",
-            "-show_entries", "packet=flags,pts_time",
-            "-of", "csv=p=0", path,
+            "ffprobe",
+            "-hide_banner",
+            "-v",
+            "error",
+            "-select_streams",
+            "v:0",
+            "-read_intervals",
+            "%+#1",
+            "-show_entries",
+            "packet=flags,pts_time",
+            "-of",
+            "csv=p=0",
+            path,
         )
     }
 }

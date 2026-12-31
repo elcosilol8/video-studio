@@ -4,7 +4,6 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class JsonTest {
-
     @Test fun `parsea valores basicos`() {
         assertEquals(JsonValue.Null, JsonParser.parse("null"))
         assertEquals(JsonValue.Bool(true), JsonParser.parse(" true "))
@@ -34,11 +33,27 @@ class JsonTest {
     }
 
     @Test fun `rechaza json invalido`() {
-        val invalid = listOf(
-            "", "{", "[1,]", "{'a':1}", "{\"a\":1,}", "01", "1.", ".5",
-            "NaN", "Infinity", "+1", "\"sin cerrar", "{\"a\" 1}",
-            "[1 2]", "tru", "nul", "{\"a\":1} extra", "\"\\x\"",
-        )
+        val invalid =
+            listOf(
+                "",
+                "{",
+                "[1,]",
+                "{'a':1}",
+                "{\"a\":1,}",
+                "01",
+                "1.",
+                ".5",
+                "NaN",
+                "Infinity",
+                "+1",
+                "\"sin cerrar",
+                "{\"a\" 1}",
+                "[1 2]",
+                "tru",
+                "nul",
+                "{\"a\":1} extra",
+                "\"\\x\"",
+            )
         for (src in invalid) {
             assertThrows(JsonParseException::class.java, { JsonParser.parse(src) }, src)
         }
@@ -51,9 +66,10 @@ class JsonTest {
     }
 
     @Test fun `error con linea y columna`() {
-        val e = assertThrows(JsonParseException::class.java) {
-            JsonParser.parse("{\n  \"a\": tru\n}")
-        }
+        val e =
+            assertThrows(JsonParseException::class.java) {
+                JsonParser.parse("{\n  \"a\": tru\n}")
+            }
         assertEquals(2, e.line)
         assertTrue(e.column >= 3)
     }
@@ -65,10 +81,11 @@ class JsonTest {
     }
 
     @Test fun `escritor canonico ordena claves`() {
-        val v = JsonValue.obj(
-            "b" to JsonValue.num(1),
-            "a" to JsonValue.arr(listOf(JsonValue.bool(true), JsonValue.Null)),
-        )
+        val v =
+            JsonValue.obj(
+                "b" to JsonValue.num(1),
+                "a" to JsonValue.arr(listOf(JsonValue.bool(true), JsonValue.Null)),
+            )
         assertEquals("""{"a":[true,null],"b":1}""", v.canonical())
         assertEquals("""{"b":1,"a":[true,null]}""", JsonWriter.write(v))
     }

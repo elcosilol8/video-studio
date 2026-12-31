@@ -30,20 +30,28 @@ public interface TransferFunction {
     public fun decode(signal: Double): Double
 
     /** Per-component encode of an RGB triplet. */
-    public fun encodeRgb(linear: Vec3): Vec3 = Vec3(
-        encode(linear.x), encode(linear.y), encode(linear.z),
-    )
+    public fun encodeRgb(linear: Vec3): Vec3 =
+        Vec3(
+            encode(linear.x),
+            encode(linear.y),
+            encode(linear.z),
+        )
 
     /** Per-component decode of an RGB triplet. */
-    public fun decodeRgb(signal: Vec3): Vec3 = Vec3(
-        decode(signal.x), decode(signal.y), decode(signal.z),
-    )
+    public fun decodeRgb(signal: Vec3): Vec3 =
+        Vec3(
+            decode(signal.x),
+            decode(signal.y),
+            decode(signal.z),
+        )
 }
 
 /** Identity (linear light passes through). */
 public object LinearTransfer : TransferFunction {
     override val name: String = "linear"
+
     override fun encode(linear: Double): Double = linear
+
     override fun decode(signal: Double): Double = signal
 }
 
@@ -57,11 +65,9 @@ public class GammaTransfer(
 
     override val name: String = "gamma $gamma"
 
-    override fun encode(linear: Double): Double =
-        signedPow(linear, 1.0 / gamma)
+    override fun encode(linear: Double): Double = signedPow(linear, 1.0 / gamma)
 
-    override fun decode(signal: Double): Double =
-        signedPow(signal, gamma)
+    override fun decode(signal: Double): Double = signedPow(signal, gamma)
 }
 
 /** sRGB piecewise transfer (IEC 61966-2-1). */
@@ -71,22 +77,24 @@ public object SrgbTransfer : TransferFunction {
     override fun encode(linear: Double): Double {
         val sign = if (linear < 0) -1.0 else 1.0
         val v = abs(linear)
-        val encoded = if (v <= 0.0031308) {
-            12.92 * v
-        } else {
-            1.055 * v.pow(1.0 / 2.4) - 0.055
-        }
+        val encoded =
+            if (v <= 0.0031308) {
+                12.92 * v
+            } else {
+                1.055 * v.pow(1.0 / 2.4) - 0.055
+            }
         return sign * encoded
     }
 
     override fun decode(signal: Double): Double {
         val sign = if (signal < 0) -1.0 else 1.0
         val v = abs(signal)
-        val linear = if (v <= 0.04045) {
-            v / 12.92
-        } else {
-            ((v + 0.055) / 1.055).pow(2.4)
-        }
+        val linear =
+            if (v <= 0.04045) {
+                v / 12.92
+            } else {
+                ((v + 0.055) / 1.055).pow(2.4)
+            }
         return sign * linear
     }
 }
@@ -104,26 +112,27 @@ public object Rec709Transfer : TransferFunction {
     override fun encode(linear: Double): Double {
         val sign = if (linear < 0) -1.0 else 1.0
         val v = abs(linear)
-        val encoded = if (v < 0.018) {
-            4.5 * v
-        } else {
-            1.099 * v.pow(0.45) - 0.099
-        }
+        val encoded =
+            if (v < 0.018) {
+                4.5 * v
+            } else {
+                1.099 * v.pow(0.45) - 0.099
+            }
         return sign * encoded
     }
 
-    override fun decode(signal: Double): Double =
-        signedPow(signal, DISPLAY_GAMMA)
+    override fun decode(signal: Double): Double = signedPow(signal, DISPLAY_GAMMA)
 
     /** Exact inverse of the 709 OETF (for round-trip work). */
     public fun decodeOetfInverse(signal: Double): Double {
         val sign = if (signal < 0) -1.0 else 1.0
         val v = abs(signal)
-        val linear = if (v < 0.081) {
-            v / 4.5
-        } else {
-            ((v + 0.099) / 1.099).pow(1.0 / 0.45)
-        }
+        val linear =
+            if (v < 0.081) {
+                v / 4.5
+            } else {
+                ((v + 0.099) / 1.099).pow(1.0 / 0.45)
+            }
         return sign * linear
     }
 }
@@ -132,11 +141,9 @@ public object Rec709Transfer : TransferFunction {
 public object Rec2020Transfer : TransferFunction {
     override val name: String = "Rec.2020"
 
-    override fun encode(linear: Double): Double =
-        Rec709Transfer.encode(linear)
+    override fun encode(linear: Double): Double = Rec709Transfer.encode(linear)
 
-    override fun decode(signal: Double): Double =
-        Rec709Transfer.decode(signal)
+    override fun decode(signal: Double): Double = Rec709Transfer.decode(signal)
 
     /** 12-bit alpha/beta variant encode. */
     public fun encode12Bit(linear: Double): Double {
@@ -144,11 +151,12 @@ public object Rec2020Transfer : TransferFunction {
         val beta = 0.0181
         val sign = if (linear < 0) -1.0 else 1.0
         val v = abs(linear)
-        val encoded = if (v < beta) {
-            4.5 * v
-        } else {
-            alpha * v.pow(0.45) - (alpha - 1.0)
-        }
+        val encoded =
+            if (v < beta) {
+                4.5 * v
+            } else {
+                alpha * v.pow(0.45) - (alpha - 1.0)
+            }
         return sign * encoded
     }
 }
@@ -189,12 +197,10 @@ public object PqTransfer : TransferFunction {
     }
 
     /** Encodes absolute luminance in cd/m2 to a PQ signal 0..1. */
-    public fun encodeNits(nits: Double): Double =
-        encode(nits / MAX_NITS)
+    public fun encodeNits(nits: Double): Double = encode(nits / MAX_NITS)
 
     /** Decodes a PQ signal to absolute luminance in cd/m2. */
-    public fun decodeToNits(signal: Double): Double =
-        decode(signal) * MAX_NITS
+    public fun decodeToNits(signal: Double): Double = decode(signal) * MAX_NITS
 
     /** Signal value for SDR reference white (203 cd/m2, BT.2408). */
     public fun sdrReferenceWhiteSignal(): Double = encodeNits(203.0)
@@ -216,22 +222,24 @@ public object HlgTransfer : TransferFunction {
     override fun encode(linear: Double): Double {
         val sign = if (linear < 0) -1.0 else 1.0
         val e = abs(linear)
-        val encoded = if (e <= 1.0 / 12.0) {
-            sqrt(3.0 * e)
-        } else {
-            A * ln(12.0 * e - B) + cValue
-        }
+        val encoded =
+            if (e <= 1.0 / 12.0) {
+                sqrt(3.0 * e)
+            } else {
+                A * ln(12.0 * e - B) + cValue
+            }
         return sign * encoded
     }
 
     override fun decode(signal: Double): Double {
         val sign = if (signal < 0) -1.0 else 1.0
         val v = abs(signal)
-        val linear = if (v <= 0.5) {
-            v * v / 3.0
-        } else {
-            (kotlin.math.exp((v - cValue) / A) + B) / 12.0
-        }
+        val linear =
+            if (v <= 0.5) {
+                v * v / 3.0
+            } else {
+                (kotlin.math.exp((v - cValue) / A) + B) / 12.0
+            }
         return sign * linear
     }
 
@@ -244,16 +252,16 @@ public object HlgTransfer : TransferFunction {
         displayPeakNits: Double = 1000.0,
     ): Vec3 {
         val gamma = hlgGamma(displayPeakNits)
-        val ys = 0.2627 * sceneLinear.x + 0.6780 * sceneLinear.y +
-            0.0593 * sceneLinear.z
+        val ys =
+            0.2627 * sceneLinear.x + 0.6780 * sceneLinear.y +
+                0.0593 * sceneLinear.z
         if (ys <= 0.0) return sceneLinear
         val scale = displayPeakNits * ys.pow(gamma - 1.0)
         return sceneLinear * scale
     }
 
     /** HLG system gamma for a display peak luminance. */
-    public fun hlgGamma(displayPeakNits: Double): Double =
-        1.2 + 0.42 * (ln(displayPeakNits / 1000.0) / ln(10.0))
+    public fun hlgGamma(displayPeakNits: Double): Double = 1.2 + 0.42 * (ln(displayPeakNits / 1000.0) / ln(10.0))
 
     /** Inverse OOTF: display linear (nits-scaled) -> scene linear. */
     public fun hlgInverseOotf(
@@ -261,8 +269,11 @@ public object HlgTransfer : TransferFunction {
         displayPeakNits: Double = 1000.0,
     ): Vec3 {
         val gamma = hlgGamma(displayPeakNits)
-        val yd = (0.2627 * displayLinear.x + 0.6780 * displayLinear.y +
-            0.0593 * displayLinear.z) / displayPeakNits
+        val yd =
+            (
+                0.2627 * displayLinear.x + 0.6780 * displayLinear.y +
+                    0.0593 * displayLinear.z
+            ) / displayPeakNits
         if (yd <= 0.0) return displayLinear / displayPeakNits
         val scale = 1.0 / (displayPeakNits * yd.pow((gamma - 1.0) / gamma))
         return displayLinear * scale
@@ -290,13 +301,18 @@ public class LogTransfer(
 
 /** Registry of built-in transfer functions by common names. */
 public object TransferFunctions {
-
     /** All built-in transfer functions. */
-    public fun all(): List<TransferFunction> = listOf(
-        LinearTransfer, SrgbTransfer, Rec709Transfer,
-        Rec2020Transfer, PqTransfer, HlgTransfer,
-        GammaTransfer(2.2), GammaTransfer(2.4),
-    )
+    public fun all(): List<TransferFunction> =
+        listOf(
+            LinearTransfer,
+            SrgbTransfer,
+            Rec709Transfer,
+            Rec2020Transfer,
+            PqTransfer,
+            HlgTransfer,
+            GammaTransfer(2.2),
+            GammaTransfer(2.4),
+        )
 
     /** Lookup by name/alias (case-insensitive), or null. */
     public fun byName(name: String): TransferFunction? =
@@ -339,8 +355,10 @@ public fun convertSignal(
 }
 
 /** Exposure adjustment in stops on linear RGB. */
-public fun applyExposureStops(linear: Vec3, stops: Double): Vec3 =
-    linear * 2.0.pow(stops)
+public fun applyExposureStops(
+    linear: Vec3,
+    stops: Double,
+): Vec3 = linear * 2.0.pow(stops)
 
 /** Converts stops to a linear multiplier. */
 public fun stopsToMultiplier(stops: Double): Double = 2.0.pow(stops)

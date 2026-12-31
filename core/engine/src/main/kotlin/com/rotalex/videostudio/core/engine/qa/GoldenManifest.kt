@@ -42,17 +42,21 @@ public data class GoldenEntry(
         }
     }
 
-    public fun tolerance(): GoldenTolerance = when (toleranceName) {
-        "exact" -> GoldenTolerance.EXACT
-        "raster-jitter" -> GoldenTolerance.RASTER_JITTER
-        "perceptual" -> GoldenTolerance.PERCEPTUAL
-        else -> GoldenTolerance.EXACT
-    }
+    public fun tolerance(): GoldenTolerance =
+        when (toleranceName) {
+            "exact" -> GoldenTolerance.EXACT
+            "raster-jitter" -> GoldenTolerance.RASTER_JITTER
+            "perceptual" -> GoldenTolerance.PERCEPTUAL
+            else -> GoldenTolerance.EXACT
+        }
 
     public fun isStaleFor(currentEngineVersion: String): Boolean =
         state == GoldenState.STALE ||
-            (state == GoldenState.APPROVED && engineVersion.isNotEmpty() &&
-                engineVersion != currentEngineVersion)
+            (
+                state == GoldenState.APPROVED &&
+                    engineVersion.isNotEmpty() &&
+                    engineVersion != currentEngineVersion
+            )
 }
 
 public data class GoldenAuditEvent(
@@ -65,32 +69,54 @@ public data class GoldenAuditEvent(
     val note: String = "",
 )
 
-public class GoldenManifest(public val suiteName: String) {
+public class GoldenManifest(
+    public val suiteName: String,
+) {
     private val entries = LinkedHashMap<String, GoldenEntry>()
     private val audit = mutableListOf<GoldenAuditEvent>()
 
     public fun entries(): List<GoldenEntry> = entries.values.sortedBy { it.id }
+
     public fun entry(id: String): GoldenEntry? = entries[id]
+
     public fun auditTrail(): List<GoldenAuditEvent> = audit.toList()
+
     public val size: Int get() = entries.size
 
-    public fun propose(entry: GoldenEntry, actor: String, atEpochMs: Long) {
+    public fun propose(
+        entry: GoldenEntry,
+        actor: String,
+        atEpochMs: Long,
+    ) {
         require(entry.state == GoldenState.PROPOSED) { "new entries enter as PROPOSED" }
         val previous = entries.put(entry.id, entry)
-        audit += GoldenAuditEvent(
-            entry.id, if (previous == null) "propose" else "repropose", actor, atEpochMs,
-            previous?.sha256 ?: "", entry.sha256,
-        )
+        audit +=
+            GoldenAuditEvent(
+                entry.id,
+                if (previous == null) "propose" else "repropose",
+                actor,
+                atEpochMs,
+                previous?.sha256 ?: "",
+                entry.sha256,
+            )
     }
 
-    public fun approve(id: String, actor: String, atEpochMs: Long, note: String = ""): GoldenEntry {
+    public fun approve(
+        id: String,
+        actor: String,
+        atEpochMs: Long,
+        note: String = "",
+    ): GoldenEntry {
         val current = requireNotNull(entries[id]) { "unknown golden '$id'" }
         require(current.state == GoldenState.PROPOSED || current.state == GoldenState.STALE) {
             "cannot approve golden '$id' from state ${current.state}"
         }
-        val approved = current.copy(
-            state = GoldenState.APPROVED, approvedBy = actor, approvedAtEpochMs = atEpochMs,
-        )
+        val approved =
+            current.copy(
+                state = GoldenState.APPROVED,
+                approvedBy = actor,
+                approvedAtEpochMs = atEpochMs,
+            )
         entries[id] = approved
         audit += GoldenAuditEvent(id, "approve", actor, atEpochMs, current.sha256, current.sha256, note)
         return approved
@@ -117,25 +143,36 @@ public class GoldenManifest(public val suiteName: String) {
             "promotion of '$id' blocked: perceptual distance $distance > $maxPhashDistance " +
                 "(pass force=true after human review)"
         }
-        val promoted = current.copy(
-            sha256 = newSha256,
-            perceptualHash = newPerceptualHash,
-            state = GoldenState.APPROVED,
-            approvedBy = actor,
-            approvedAtEpochMs = atEpochMs,
-        )
+        val promoted =
+            current.copy(
+                sha256 = newSha256,
+                perceptualHash = newPerceptualHash,
+                state = GoldenState.APPROVED,
+                approvedBy = actor,
+                approvedAtEpochMs = atEpochMs,
+            )
         entries[id] = promoted
         audit += GoldenAuditEvent(id, "promote", actor, atEpochMs, current.sha256, newSha256, note)
         return promoted
     }
 
-    public fun markStale(id: String, actor: String, atEpochMs: Long, reason: String) {
+    public fun markStale(
+        id: String,
+        actor: String,
+        atEpochMs: Long,
+        reason: String,
+    ) {
         val current = requireNotNull(entries[id]) { "unknown golden '$id'" }
         entries[id] = current.copy(state = GoldenState.STALE)
         audit += GoldenAuditEvent(id, "stale", actor, atEpochMs, current.sha256, current.sha256, reason)
     }
 
-    public fun retire(id: String, actor: String, atEpochMs: Long, reason: String) {
+    public fun retire(
+        id: String,
+        actor: String,
+        atEpochMs: Long,
+        reason: String,
+    ) {
         val current = requireNotNull(entries[id]) { "unknown golden '$id'" }
         entries[id] = current.copy(state = GoldenState.RETIRED)
         audit += GoldenAuditEvent(id, "retire", actor, atEpochMs, current.sha256, current.sha256, reason)
@@ -148,11 +185,13 @@ public class GoldenManifest(public val suiteName: String) {
         }
 
     public fun byTag(tag: String): List<GoldenEntry> = entries().filter { tag in it.tags }
+
     public fun byPreset(presetId: String): List<GoldenEntry> = entries().filter { it.presetId == presetId }
 
     /** Duplicate-content detection: same bytes under two ids is corpus rot. */
     public fun duplicateContent(): Map<String, List<String>> =
-        entries.values.groupBy { it.sha256 }
+        entries.values
+            .groupBy { it.sha256 }
             .filterValues { it.size > 1 }
             .mapValues { (_, v) -> v.map { it.id }.sorted() }
 
@@ -218,28 +257,37 @@ public class GoldenManifest(public val suiteName: String) {
         }
 
         private fun fields(line: String): Map<String, String> =
-            line.split(' ').drop(1).mapNotNull { token ->
-                val eq = token.indexOf('=')
-                if (eq <= 0) null else token.substring(0, eq) to token.substring(eq + 1)
-            }.toMap()
+            line
+                .split(' ')
+                .drop(1)
+                .mapNotNull { token ->
+                    val eq = token.indexOf('=')
+                    if (eq <= 0) null else token.substring(0, eq) to token.substring(eq + 1)
+                }.toMap()
 
-        private fun parseEntry(line: String, lineNo: Int): GoldenEntry {
+        private fun parseEntry(
+            line: String,
+            lineNo: Int,
+        ): GoldenEntry {
             val f = fields(line)
-            fun required(key: String): String =
-                f[key] ?: throw IllegalArgumentException("manifest line $lineNo: missing '$key'")
+
+            fun required(key: String): String = f[key] ?: throw IllegalArgumentException("manifest line $lineNo: missing '$key'")
             return GoldenEntry(
                 id = required("id"),
                 file = required("file"),
-                width = required("w").toIntOrNull()
-                    ?: throw IllegalArgumentException("manifest line $lineNo: bad w"),
-                height = required("h").toIntOrNull()
-                    ?: throw IllegalArgumentException("manifest line $lineNo: bad h"),
+                width =
+                    required("w").toIntOrNull()
+                        ?: throw IllegalArgumentException("manifest line $lineNo: bad w"),
+                height =
+                    required("h").toIntOrNull()
+                        ?: throw IllegalArgumentException("manifest line $lineNo: bad h"),
                 sha256 = required("sha256"),
                 perceptualHash = f["phash"]?.let { java.lang.Long.parseUnsignedLong(it, 16) } ?: 0L,
-                state = f["state"]?.let {
-                    GoldenState.entries.firstOrNull { s -> s.name.equals(it, ignoreCase = true) }
-                        ?: throw IllegalArgumentException("manifest line $lineNo: bad state '$it'")
-                } ?: GoldenState.PROPOSED,
+                state =
+                    f["state"]?.let {
+                        GoldenState.entries.firstOrNull { s -> s.name.equals(it, ignoreCase = true) }
+                            ?: throw IllegalArgumentException("manifest line $lineNo: bad state '$it'")
+                    } ?: GoldenState.PROPOSED,
                 approvedBy = f["approved-by"] ?: "",
                 approvedAtEpochMs = f["approved-at"]?.toLongOrNull() ?: 0L,
                 engineVersion = f["engine"] ?: "",
@@ -249,16 +297,20 @@ public class GoldenManifest(public val suiteName: String) {
             )
         }
 
-        private fun parseAudit(line: String, lineNo: Int): GoldenAuditEvent {
+        private fun parseAudit(
+            line: String,
+            lineNo: Int,
+        ): GoldenAuditEvent {
             val f = fields(line)
-            fun required(key: String): String =
-                f[key] ?: throw IllegalArgumentException("manifest line $lineNo: missing '$key'")
+
+            fun required(key: String): String = f[key] ?: throw IllegalArgumentException("manifest line $lineNo: missing '$key'")
             return GoldenAuditEvent(
                 entryId = required("entry"),
                 action = required("action"),
                 actor = required("actor"),
-                atEpochMs = required("at").toLongOrNull()
-                    ?: throw IllegalArgumentException("manifest line $lineNo: bad at"),
+                atEpochMs =
+                    required("at").toLongOrNull()
+                        ?: throw IllegalArgumentException("manifest line $lineNo: bad at"),
                 previousSha256 = f["prev"] ?: "",
                 newSha256 = f["new"] ?: "",
                 note = (f["note"] ?: "").replace('_', ' '),
@@ -278,27 +330,36 @@ public data class ManifestDiff(
     public val isEmpty: Boolean
         get() = added.isEmpty() && removed.isEmpty() && contentChanged.isEmpty() && stateChanged.isEmpty()
 
-    public fun render(): String = buildString {
-        appendLine("added: ${added.joinToString(", ").ifEmpty { "-" }}")
-        appendLine("removed: ${removed.joinToString(", ").ifEmpty { "-" }}")
-        appendLine("content-changed: ${contentChanged.joinToString(", ").ifEmpty { "-" }}")
-        appendLine("state-changed: ${stateChanged.joinToString(", ").ifEmpty { "-" }}")
-        append("unchanged: $unchanged")
-    }
+    public fun render(): String =
+        buildString {
+            appendLine("added: ${added.joinToString(", ").ifEmpty { "-" }}")
+            appendLine("removed: ${removed.joinToString(", ").ifEmpty { "-" }}")
+            appendLine("content-changed: ${contentChanged.joinToString(", ").ifEmpty { "-" }}")
+            appendLine("state-changed: ${stateChanged.joinToString(", ").ifEmpty { "-" }}")
+            append("unchanged: $unchanged")
+        }
 }
 
-public fun diffManifests(before: GoldenManifest, after: GoldenManifest): ManifestDiff {
+public fun diffManifests(
+    before: GoldenManifest,
+    after: GoldenManifest,
+): ManifestDiff {
     val beforeById = before.entries().associateBy { it.id }
     val afterById = after.entries().associateBy { it.id }
     val added = (afterById.keys - beforeById.keys).sorted()
     val removed = (beforeById.keys - afterById.keys).sorted()
     val common = beforeById.keys intersect afterById.keys
     val contentChanged = common.filter { beforeById[it]!!.sha256 != afterById[it]!!.sha256 }.sorted()
-    val stateChanged = common.filter {
-        beforeById[it]!!.state != afterById[it]!!.state && it !in contentChanged
-    }.sorted()
+    val stateChanged =
+        common
+            .filter {
+                beforeById[it]!!.state != afterById[it]!!.state && it !in contentChanged
+            }.sorted()
     return ManifestDiff(
-        added, removed, contentChanged, stateChanged,
+        added,
+        removed,
+        contentChanged,
+        stateChanged,
         unchanged = common.size - contentChanged.size - stateChanged.size,
     )
 }
@@ -309,13 +370,17 @@ public fun diffManifests(before: GoldenManifest, after: GoldenManifest): Manifes
  * caller supplies the golden pixels.
  */
 public object GoldenVerifier {
-    public fun verifyBytes(entry: GoldenEntry, renderedBytes: ByteArray): CheckResult {
+    public fun verifyBytes(
+        entry: GoldenEntry,
+        renderedBytes: ByteArray,
+    ): CheckResult {
         val actualSha = ContentHash.sha256Hex(renderedBytes)
         return if (actualSha == entry.sha256) {
             CheckResult.pass("golden:${entry.id}", "golden ${entry.id} byte identity")
         } else {
             CheckResult.fail(
-                "golden:${entry.id}", "golden ${entry.id} byte identity",
+                "golden:${entry.id}",
+                "golden ${entry.id} byte identity",
                 "sha256 mismatch: expected ${entry.sha256.take(12)}…, got ${actualSha.take(12)}…",
                 Severity.HIGH,
                 evidence = mapOf("expectedSha256" to entry.sha256, "actualSha256" to actualSha),
@@ -330,14 +395,18 @@ public object GoldenVerifier {
     ): CheckResult {
         if (actual.width != entry.width || actual.height != entry.height) {
             return CheckResult.fail(
-                "golden:${entry.id}", "golden ${entry.id}",
+                "golden:${entry.id}",
+                "golden ${entry.id}",
                 "render size ${actual.width}x${actual.height} != manifest ${entry.width}x${entry.height}",
                 Severity.HIGH,
             )
         }
         if (entry.state != GoldenState.APPROVED) {
             return CheckResult(
-                "golden:${entry.id}", "golden ${entry.id}", QaVerdict.WARN, Severity.MEDIUM,
+                "golden:${entry.id}",
+                "golden ${entry.id}",
+                QaVerdict.WARN,
+                Severity.MEDIUM,
                 "golden is ${entry.state}, not APPROVED; comparison is advisory",
             )
         }

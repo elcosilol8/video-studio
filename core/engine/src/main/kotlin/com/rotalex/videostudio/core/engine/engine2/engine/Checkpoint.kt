@@ -38,8 +38,12 @@ data class Checkpoint(
         get() = FrameRange.totalLength(completedChunks.values.toList())
 
     val progress: Double
-        get() = if (totalRange.length == 0L) 1.0
-        else completedFrames.toDouble() / totalRange.length.toDouble()
+        get() =
+            if (totalRange.length == 0L) {
+                1.0
+            } else {
+                completedFrames.toDouble() / totalRange.length.toDouble()
+            }
 
     fun remainingRanges(): List<FrameRange> {
         val done = FrameRange.coalesce(completedChunks.values.toList())
@@ -56,18 +60,22 @@ data class Checkpoint(
 
     val isComplete: Boolean get() = remainingRanges().isEmpty()
 
-    fun withChunk(digest: String, range: FrameRange, now: LogicalTime): Checkpoint =
-        copy(completedChunks = completedChunks + (digest to range), updatedAt = now)
+    fun withChunk(
+        digest: String,
+        range: FrameRange,
+        now: LogicalTime,
+    ): Checkpoint = copy(completedChunks = completedChunks + (digest to range), updatedAt = now)
 
     fun encode(): String {
-        val w = CanonicalWriter()
-            .field("label", jobLabel)
-            .field("account", account.value)
-            .field("project", project.value)
-            .field("template", templateDigest)
-            .field("range", "${totalRange.start}-${totalRange.endExclusive}")
-            .field("created", createdAt.millis)
-            .field("updated", updatedAt.millis)
+        val w =
+            CanonicalWriter()
+                .field("label", jobLabel)
+                .field("account", account.value)
+                .field("project", project.value)
+                .field("template", templateDigest)
+                .field("range", "${totalRange.start}-${totalRange.endExclusive}")
+                .field("created", createdAt.millis)
+                .field("updated", updatedAt.millis)
         val sorted = completedChunks.entries.sortedBy { it.key }
         w.field("chunks_n", sorted.size)
         sorted.forEachIndexed { i, (digest, range) ->
@@ -106,16 +114,25 @@ data class Checkpoint(
             }
             if (end <= start) return null
             return Checkpoint(
-                label, account, project, template, FrameRange(start, end),
-                chunks, LogicalTime(created), LogicalTime(updated),
+                label,
+                account,
+                project,
+                template,
+                FrameRange(start, end),
+                chunks,
+                LogicalTime(created),
+                LogicalTime(updated),
             )
         }
     }
 }
 
 enum class ResumeDecision {
-    RESUME, START_FRESH_NO_CHECKPOINT, REJECT_IDENTITY_CHANGED,
-    REJECT_CORRUPT, ALREADY_COMPLETE,
+    RESUME,
+    START_FRESH_NO_CHECKPOINT,
+    REJECT_IDENTITY_CHANGED,
+    REJECT_CORRUPT,
+    ALREADY_COMPLETE,
 }
 
 data class ResumePlan(
@@ -140,31 +157,41 @@ object ResumePlanner {
         if (checkpointText == null) {
             return ResumePlan(
                 ResumeDecision.START_FRESH_NO_CHECKPOINT,
-                listOf(totalRange), 0, "no checkpoint found",
+                listOf(totalRange),
+                0,
+                "no checkpoint found",
             )
         }
-        val checkpoint = Checkpoint.decode(checkpointText)
-            ?: return ResumePlan(
-                ResumeDecision.REJECT_CORRUPT,
-                listOf(totalRange), 0, "checkpoint failed integrity check; starting fresh",
-            )
+        val checkpoint =
+            Checkpoint.decode(checkpointText)
+                ?: return ResumePlan(
+                    ResumeDecision.REJECT_CORRUPT,
+                    listOf(totalRange),
+                    0,
+                    "checkpoint failed integrity check; starting fresh",
+                )
         if (checkpoint.templateDigest != expectedTemplateDigest) {
             return ResumePlan(
                 ResumeDecision.REJECT_IDENTITY_CHANGED,
-                listOf(totalRange), 0,
+                listOf(totalRange),
+                0,
                 "render identity changed since checkpoint; old chunks are a different render",
             )
         }
         if (checkpoint.totalRange != totalRange) {
             return ResumePlan(
                 ResumeDecision.REJECT_IDENTITY_CHANGED,
-                listOf(totalRange), 0, "frame range changed since checkpoint",
+                listOf(totalRange),
+                0,
+                "frame range changed since checkpoint",
             )
         }
         if (checkpoint.isComplete) {
             return ResumePlan(
                 ResumeDecision.ALREADY_COMPLETE,
-                emptyList(), checkpoint.completedFrames, "checkpoint proves render complete",
+                emptyList(),
+                checkpoint.completedFrames,
+                "checkpoint proves render complete",
             )
         }
         return ResumePlan(
@@ -189,22 +216,34 @@ data class EngineEvent(
     val detail: Map<String, String>,
 ) {
     fun canonical(): String {
-        val w = CanonicalWriter()
-            .field("seq", sequence).field("at", at.millis)
-            .field("kind", kind).field("subject", subject)
+        val w =
+            CanonicalWriter()
+                .field("seq", sequence)
+                .field("at", at.millis)
+                .field("kind", kind)
+                .field("subject", subject)
         detail.toSortedMap().forEach { (k, v) -> w.field("d_" + k, v) }
         return w.build()
     }
 }
 
-class EventLog(private val maxEvents: Int = 100_000) {
-    init { require(maxEvents > 0) }
+class EventLog(
+    private val maxEvents: Int = 100_000,
+) {
+    init {
+        require(maxEvents > 0)
+    }
 
     private val events = ArrayDeque<EngineEvent>()
     private var sequence: Long = 0
     private var dropped: Long = 0
 
-    fun append(at: LogicalTime, kind: String, subject: String, detail: Map<String, String> = emptyMap()): EngineEvent {
+    fun append(
+        at: LogicalTime,
+        kind: String,
+        subject: String,
+        detail: Map<String, String> = emptyMap(),
+    ): EngineEvent {
         sequence++
         val event = EngineEvent(sequence, at, kind, subject, detail)
         events.addLast(event)
@@ -216,16 +255,22 @@ class EventLog(private val maxEvents: Int = 100_000) {
     }
 
     fun all(): List<EngineEvent> = events.toList()
+
     fun byKind(kind: String): List<EngineEvent> = events.filter { it.kind == kind }
+
     fun bySubject(subject: String): List<EngineEvent> = events.filter { it.subject == subject }
+
     fun since(sequence: Long): List<EngineEvent> = events.filter { it.sequence > sequence }
+
     fun droppedCount(): Long = dropped
+
     fun lastSequence(): Long = sequence
 
-    fun render(maxEventsToShow: Int = 100): String = buildString {
-        appendLine("events total=$sequence retained=${events.size} dropped=$dropped")
-        events.takeLast(maxEventsToShow).forEach { event ->
-            appendLine("  #${event.sequence} at=${event.at.millis} ${event.kind} ${event.subject} ${event.detail}")
+    fun render(maxEventsToShow: Int = 100): String =
+        buildString {
+            appendLine("events total=$sequence retained=${events.size} dropped=$dropped")
+            events.takeLast(maxEventsToShow).forEach { event ->
+                appendLine("  #${event.sequence} at=${event.at.millis} ${event.kind} ${event.subject} ${event.detail}")
+            }
         }
-    }
 }

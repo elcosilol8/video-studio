@@ -24,7 +24,11 @@ public data class FrameSummary(
     val contentHash: Long,
 ) {
     public companion object {
-        public fun of(index: Int, timeMs: Long, frame: ArgbFrame): FrameSummary {
+        public fun of(
+            index: Int,
+            timeMs: Long,
+            frame: ArgbFrame,
+        ): FrameSummary {
             var min = 255
             var max = 0
             var acc = 0L
@@ -36,8 +40,13 @@ public data class FrameSummary(
                 acc += l
             }
             return FrameSummary(
-                index, timeMs, acc.toDouble() / pixels.size, min, max,
-                PerceptualHash.dHash(frame), ContentHash.fnv1a64(pixels),
+                index,
+                timeMs,
+                acc.toDouble() / pixels.size,
+                min,
+                max,
+                PerceptualHash.dHash(frame),
+                ContentHash.fnv1a64(pixels),
             )
         }
     }
@@ -54,9 +63,11 @@ public data class SequenceIssue(
 }
 
 public object FrameSequenceQa {
-
     /** Runs of bit-identical frames longer than [minRun] (frozen render). */
-    public fun frozenRuns(frames: List<FrameSummary>, minRun: Int = 15): List<SequenceIssue> {
+    public fun frozenRuns(
+        frames: List<FrameSummary>,
+        minRun: Int = 15,
+    ): List<SequenceIssue> {
         require(minRun >= 2) { "minRun must be >= 2" }
         val issues = mutableListOf<SequenceIssue>()
         var runStart = 0
@@ -65,10 +76,14 @@ public object FrameSequenceQa {
             if (!continues) {
                 val length = i - runStart
                 if (length >= minRun) {
-                    issues += SequenceIssue(
-                        "frozen", frames[runStart].index, frames[i - 1].index, Severity.HIGH,
-                        "$length identical frames (${frames[i - 1].timeMs - frames[runStart].timeMs}ms)",
-                    )
+                    issues +=
+                        SequenceIssue(
+                            "frozen",
+                            frames[runStart].index,
+                            frames[i - 1].index,
+                            Severity.HIGH,
+                            "$length identical frames (${frames[i - 1].timeMs - frames[runStart].timeMs}ms)",
+                        )
                 }
                 runStart = i
             }
@@ -84,26 +99,38 @@ public object FrameSequenceQa {
         minRun: Int = 3,
     ): List<SequenceIssue> {
         val issues = mutableListOf<SequenceIssue>()
-        fun scan(kind: String, predicate: (FrameSummary) -> Boolean) {
+
+        fun scan(
+            kind: String,
+            predicate: (FrameSummary) -> Boolean,
+        ) {
             var start = -1
             for (i in frames.indices) {
                 if (predicate(frames[i])) {
                     if (start < 0) start = i
                 } else {
                     if (start >= 0 && i - start >= minRun) {
-                        issues += SequenceIssue(
-                            kind, frames[start].index, frames[i - 1].index, Severity.MEDIUM,
-                            "${i - start} frames, mean luma ${QaMath.formatFixed(frames[start].meanLuma, 1)}",
-                        )
+                        issues +=
+                            SequenceIssue(
+                                kind,
+                                frames[start].index,
+                                frames[i - 1].index,
+                                Severity.MEDIUM,
+                                "${i - start} frames, mean luma ${QaMath.formatFixed(frames[start].meanLuma, 1)}",
+                            )
                     }
                     start = -1
                 }
             }
             if (start >= 0 && frames.size - start >= minRun) {
-                issues += SequenceIssue(
-                    kind, frames[start].index, frames.last().index, Severity.MEDIUM,
-                    "${frames.size - start} frames at sequence end",
-                )
+                issues +=
+                    SequenceIssue(
+                        kind,
+                        frames[start].index,
+                        frames.last().index,
+                        Severity.MEDIUM,
+                        "${frames.size - start} frames at sequence end",
+                    )
             }
         }
         scan("black") { it.meanLuma <= blackThreshold }
@@ -115,47 +142,68 @@ public object FrameSequenceQa {
      * Flicker: mean-luma oscillation with period 2 (A,B,A,B…) above
      * [amplitude]. Alternating-sign deltas distinguish flicker from a ramp.
      */
-    public fun flicker(frames: List<FrameSummary>, amplitude: Double = 6.0, minOscillations: Int = 4): List<SequenceIssue> {
+    public fun flicker(
+        frames: List<FrameSummary>,
+        amplitude: Double = 6.0,
+        minOscillations: Int = 4,
+    ): List<SequenceIssue> {
         if (frames.size < 4) return emptyList()
         val deltas = DoubleArray(frames.size - 1) { frames[it + 1].meanLuma - frames[it].meanLuma }
         val issues = mutableListOf<SequenceIssue>()
         var runStart = 0
         var oscillations = 0
         for (i in 1 until deltas.size) {
-            val alternating = deltas[i] * deltas[i - 1] < 0 &&
-                abs(deltas[i]) >= amplitude && abs(deltas[i - 1]) >= amplitude
+            val alternating =
+                deltas[i] * deltas[i - 1] < 0 &&
+                    abs(deltas[i]) >= amplitude &&
+                    abs(deltas[i - 1]) >= amplitude
             if (alternating) {
                 oscillations++
             } else {
                 if (oscillations >= minOscillations) {
-                    issues += SequenceIssue(
-                        "flicker", frames[runStart].index, frames[i].index, Severity.HIGH,
-                        "$oscillations luma oscillations >= $amplitude",
-                    )
+                    issues +=
+                        SequenceIssue(
+                            "flicker",
+                            frames[runStart].index,
+                            frames[i].index,
+                            Severity.HIGH,
+                            "$oscillations luma oscillations >= $amplitude",
+                        )
                 }
                 runStart = i
                 oscillations = 0
             }
         }
         if (oscillations >= minOscillations) {
-            issues += SequenceIssue(
-                "flicker", frames[runStart].index, frames.last().index, Severity.HIGH,
-                "$oscillations luma oscillations >= $amplitude",
-            )
+            issues +=
+                SequenceIssue(
+                    "flicker",
+                    frames[runStart].index,
+                    frames.last().index,
+                    Severity.HIGH,
+                    "$oscillations luma oscillations >= $amplitude",
+                )
         }
         return issues
     }
 
     /** Hard cuts: perceptual-hash jump beyond [hashDistance] between neighbours. */
-    public fun hardCuts(frames: List<FrameSummary>, hashDistance: Int = 28): List<SequenceIssue> {
+    public fun hardCuts(
+        frames: List<FrameSummary>,
+        hashDistance: Int = 28,
+    ): List<SequenceIssue> {
         val issues = mutableListOf<SequenceIssue>()
         for (i in 1 until frames.size) {
             val d = PerceptualHash.hammingDistance(frames[i - 1].perceptualHash, frames[i].perceptualHash)
             if (d >= hashDistance) {
-                issues += SequenceIssue(
-                    "cut", frames[i].index, frames[i].index, Severity.INFO,
-                    "perceptual distance $d from previous frame",
-                )
+                issues +=
+                    SequenceIssue(
+                        "cut",
+                        frames[i].index,
+                        frames[i].index,
+                        Severity.INFO,
+                        "perceptual distance $d from previous frame",
+                    )
             }
         }
         return issues
@@ -182,7 +230,11 @@ public object FrameSequenceQa {
     }
 
     /** Stutter: motion that alternates between ~0 and a spike (dropped-frame pattern). */
-    public fun stutter(frames: List<ArgbFrame>, stillThreshold: Double = 0.05, spikeThreshold: Double = 2.0): List<SequenceIssue> {
+    public fun stutter(
+        frames: List<ArgbFrame>,
+        stillThreshold: Double = 0.05,
+        spikeThreshold: Double = 2.0,
+    ): List<SequenceIssue> {
         val motion = motionMagnitudes(frames)
         val issues = mutableListOf<SequenceIssue>()
         var i = 0
@@ -191,14 +243,19 @@ public object FrameSequenceQa {
                 var end = i + 1
                 while (end + 1 < motion.size &&
                     motion[end + 1] <= stillThreshold &&
-                    end + 2 < motion.size && motion[end + 2] >= spikeThreshold
+                    end + 2 < motion.size &&
+                    motion[end + 2] >= spikeThreshold
                 ) {
                     end += 2
                 }
-                issues += SequenceIssue(
-                    "stutter", i, end + 1, Severity.MEDIUM,
-                    "still/spike motion alternation over ${end + 2 - i} frames",
-                )
+                issues +=
+                    SequenceIssue(
+                        "stutter",
+                        i,
+                        end + 1,
+                        Severity.MEDIUM,
+                        "still/spike motion alternation over ${end + 2 - i} frames",
+                    )
                 i = end + 2
             } else {
                 i++
@@ -211,13 +268,18 @@ public object FrameSequenceQa {
      * Letterbox/pillarbox detection: rows/columns at the edges whose luma
      * variance is ~0 and mean is near black. Returns the content rect.
      */
-    public fun contentRect(frame: ArgbFrame, blackThreshold: Int = 16): PixelRect {
+    public fun contentRect(
+        frame: ArgbFrame,
+        blackThreshold: Int = 16,
+    ): PixelRect {
         val w = frame.width
         val h = frame.height
+
         fun rowIsBlack(y: Int): Boolean {
             for (x in 0 until w) if (frame.lumaAt(x, y) > blackThreshold) return false
             return true
         }
+
         fun colIsBlack(x: Int): Boolean {
             for (y in 0 until h) if (frame.lumaAt(x, y) > blackThreshold) return false
             return true
@@ -235,11 +297,15 @@ public object FrameSequenceQa {
     }
 
     /** Loop-seam quality: last frame should flow into the first for looped Reels. */
-    public fun loopSeam(frames: List<ArgbFrame>, tolerance: GoldenTolerance = GoldenTolerance.PERCEPTUAL): CheckResult {
+    public fun loopSeam(
+        frames: List<ArgbFrame>,
+        tolerance: GoldenTolerance = GoldenTolerance.PERCEPTUAL,
+    ): CheckResult {
         require(frames.size >= 2) { "need at least 2 frames" }
         val diff = GoldenCompare.compare(frames.first(), frames.last(), tolerance)
         return CheckResult(
-            "loop-seam", "loop seam (last -> first)",
+            "loop-seam",
+            "loop seam (last -> first)",
             if (diff.verdict == QaVerdict.PASS) QaVerdict.PASS else QaVerdict.WARN,
             Severity.MEDIUM,
             if (diff.verdict == QaVerdict.PASS) "" else "visible loop jump: ${diff.reasons.joinToString("; ")}",
@@ -251,7 +317,10 @@ public object FrameSequenceQa {
     }
 
     /** First frame must be complete (frame-0 rule): not blank, not a fade-in start. */
-    public fun firstFrameComplete(frame: ArgbFrame, minDistinctColors: Int = 8): CheckResult {
+    public fun firstFrameComplete(
+        frame: ArgbFrame,
+        minDistinctColors: Int = 8,
+    ): CheckResult {
         val distinct = frame.distinctColors(cap = minDistinctColors + 1)
         val mean = frame.meanLuma()
         val problems = mutableListOf<String>()
@@ -260,37 +329,52 @@ public object FrameSequenceQa {
         if (mean >= 251.0) problems += "mean luma ${QaMath.formatFixed(mean, 1)} (near white)"
         return if (problems.isEmpty()) {
             CheckResult.pass(
-                "frame0-complete", "frame 0 complete",
+                "frame0-complete",
+                "frame 0 complete",
                 listOf(Measurement("distinctColors", distinct.toDouble()), Measurement("meanLuma", mean)),
             )
         } else {
             CheckResult.fail(
-                "frame0-complete", "frame 0 complete",
-                problems.joinToString("; "), Severity.HIGH,
+                "frame0-complete",
+                "frame 0 complete",
+                problems.joinToString("; "),
+                Severity.HIGH,
             )
         }
     }
 
     /** Aggregates sequence issues into one check result. */
-    public fun sequenceCheck(id: String, title: String, frames: List<FrameSummary>): CheckResult {
+    public fun sequenceCheck(
+        id: String,
+        title: String,
+        frames: List<FrameSummary>,
+    ): CheckResult {
         val issues = frozenRuns(frames) + blankRuns(frames) + flicker(frames)
         val worst = issues.maxByOrNull { it.severity.ordinal }
-        val measurements = listOf(
-            Measurement("framesChecked", frames.size.toDouble()),
-            Measurement("issueCount", issues.size.toDouble(), "", "== 0", issues.isEmpty()),
-        )
+        val measurements =
+            listOf(
+                Measurement("framesChecked", frames.size.toDouble()),
+                Measurement("issueCount", issues.size.toDouble(), "", "== 0", issues.isEmpty()),
+            )
         return when {
             issues.isEmpty() -> CheckResult.pass(id, title, measurements)
-            worst != null && worst.severity.atLeast(Severity.HIGH) -> CheckResult.fail(
-                id, title,
-                issues.joinToString("; ") { "${it.kind}@${it.startFrame}-${it.endFrame}: ${it.detail}" },
-                worst.severity, measurements,
-            )
-            else -> CheckResult(
-                id, title, QaVerdict.WARN, worst?.severity ?: Severity.LOW,
-                issues.joinToString("; ") { "${it.kind}@${it.startFrame}-${it.endFrame}" },
-                measurements,
-            )
+            worst != null && worst.severity.atLeast(Severity.HIGH) ->
+                CheckResult.fail(
+                    id,
+                    title,
+                    issues.joinToString("; ") { "${it.kind}@${it.startFrame}-${it.endFrame}: ${it.detail}" },
+                    worst.severity,
+                    measurements,
+                )
+            else ->
+                CheckResult(
+                    id,
+                    title,
+                    QaVerdict.WARN,
+                    worst?.severity ?: Severity.LOW,
+                    issues.joinToString("; ") { "${it.kind}@${it.startFrame}-${it.endFrame}" },
+                    measurements,
+                )
         }
     }
 }
@@ -312,7 +396,10 @@ public data class SafeZoneSpec(
         require(leftFraction + rightFraction < 1.0) { "horizontal safe zone is empty" }
     }
 
-    public fun safeRect(frameWidth: Int, frameHeight: Int): PixelRect {
+    public fun safeRect(
+        frameWidth: Int,
+        frameHeight: Int,
+    ): PixelRect {
         val left = (frameWidth * leftFraction).toInt()
         val right = frameWidth - (frameWidth * rightFraction).toInt()
         val top = (frameHeight * topFraction).toInt()
@@ -323,8 +410,10 @@ public data class SafeZoneSpec(
     public companion object {
         /** Instagram Reels occlusion approximation (caption + action rail). */
         public val REELS: SafeZoneSpec = SafeZoneSpec(0.08, 0.22, 0.04, 0.16)
+
         /** YouTube Shorts approximation. */
         public val SHORTS: SafeZoneSpec = SafeZoneSpec(0.06, 0.18, 0.04, 0.14)
+
         /** TikTok approximation (heavier bottom band). */
         public val TIKTOK: SafeZoneSpec = SafeZoneSpec(0.08, 0.26, 0.04, 0.16)
     }
@@ -338,13 +427,17 @@ public object SafeZoneQa {
         spec: SafeZoneSpec = SafeZoneSpec.REELS,
     ): CheckResult {
         val safe = spec.safeRect(frameWidth, frameHeight)
-        val inside = content.x >= safe.x && content.y >= safe.y &&
-            content.right <= safe.right && content.bottom <= safe.bottom
+        val inside =
+            content.x >= safe.x &&
+                content.y >= safe.y &&
+                content.right <= safe.right &&
+                content.bottom <= safe.bottom
         return if (inside) {
             CheckResult.pass("safe-zone", "content inside safe zone")
         } else {
             CheckResult.fail(
-                "safe-zone", "content inside safe zone",
+                "safe-zone",
+                "content inside safe zone",
                 "content ${content.x},${content.y},${content.width}x${content.height} escapes " +
                     "safe rect ${safe.x},${safe.y},${safe.width}x${safe.height}",
                 Severity.MEDIUM,
@@ -356,8 +449,12 @@ public object SafeZoneQa {
      * Edge-density in occluded bands: strong gradients there usually mean
      * text/artwork the platform UI will cover. Returns density 0..1 per band.
      */
-    public fun occludedBandEdgeDensity(frame: ArgbFrame, spec: SafeZoneSpec = SafeZoneSpec.REELS): Map<String, Double> {
+    public fun occludedBandEdgeDensity(
+        frame: ArgbFrame,
+        spec: SafeZoneSpec = SafeZoneSpec.REELS,
+    ): Map<String, Double> {
         val safe = spec.safeRect(frame.width, frame.height)
+
         fun density(rect: PixelRect): Double {
             val r = rect.intersect(PixelRect.fullFrame(frame.width, frame.height))
             if (r.width < 2 || r.height < 1) return 0.0
@@ -393,7 +490,10 @@ public object ContrastQa {
             0.0722 * linear(ArgbFrame.blueOf(argb))
     }
 
-    public fun contrastRatio(foregroundArgb: Int, backgroundArgb: Int): Double {
+    public fun contrastRatio(
+        foregroundArgb: Int,
+        backgroundArgb: Int,
+    ): Double {
         val lf = relativeLuminance(foregroundArgb)
         val lb = relativeLuminance(backgroundArgb)
         val lighter = maxOf(lf, lb)
@@ -421,32 +521,43 @@ public object ContrastQa {
         for (y in r.y until r.bottom) for (x in r.x until r.right) lumas[i++] = frame.lumaAt(x, y).toDouble()
         val darkBg = QaMath.percentile(lumas, 10.0).toInt().coerceIn(0, 255)
         val lightBg = QaMath.percentile(lumas, 90.0).toInt().coerceIn(0, 255)
+
         fun gray(v: Int): Int = ArgbFrame.packArgb(255, v, v, v)
         val ratioDark = contrastRatio(captionArgb, gray(darkBg))
         val ratioLight = contrastRatio(captionArgb, gray(lightBg))
         val worst = minOf(ratioDark, ratioLight)
         val effectiveMin = if (hasOutline) minRatio * 0.7 else minRatio
-        val measurements = listOf(
-            Measurement("contrastVsDarkBg", ratioDark, ":1"),
-            Measurement("contrastVsLightBg", ratioLight, ":1"),
-            Measurement("worstContrast", worst, ":1", ">= $effectiveMin", worst >= effectiveMin),
-        )
+        val measurements =
+            listOf(
+                Measurement("contrastVsDarkBg", ratioDark, ":1"),
+                Measurement("contrastVsLightBg", ratioLight, ":1"),
+                Measurement("worstContrast", worst, ":1", ">= $effectiveMin", worst >= effectiveMin),
+            )
         return if (worst >= effectiveMin) {
             CheckResult.pass("caption-contrast", "caption contrast", measurements)
         } else {
             CheckResult.fail(
-                "caption-contrast", "caption contrast",
+                "caption-contrast",
+                "caption contrast",
                 "worst contrast ${QaMath.formatFixed(worst, 2)}:1 < $effectiveMin:1 " +
                     "(bg luma range $darkBg..$lightBg)",
-                Severity.HIGH, measurements,
+                Severity.HIGH,
+                measurements,
             )
         }
     }
 
     /** Alpha-composites [fg] over [bg]; used to judge translucent caption plates. */
-    public fun compositeOver(fgArgb: Int, bgArgb: Int): Int {
+    public fun compositeOver(
+        fgArgb: Int,
+        bgArgb: Int,
+    ): Int {
         val a = ArgbFrame.alphaOf(fgArgb) / 255.0
-        fun mix(f: Int, b: Int): Int = (f * a + b * (1 - a)).toInt().coerceIn(0, 255)
+
+        fun mix(
+            f: Int,
+            b: Int,
+        ): Int = (f * a + b * (1 - a)).toInt().coerceIn(0, 255)
         return ArgbFrame.packArgb(
             255,
             mix(ArgbFrame.redOf(fgArgb), ArgbFrame.redOf(bgArgb)),
@@ -465,9 +576,10 @@ public object SharpnessQa {
         var n = 0L
         for (y in 1 until frame.height - 1) {
             for (x in 1 until frame.width - 1) {
-                val lap = 4.0 * frame.lumaAt(x, y) -
-                    frame.lumaAt(x - 1, y) - frame.lumaAt(x + 1, y) -
-                    frame.lumaAt(x, y - 1) - frame.lumaAt(x, y + 1)
+                val lap =
+                    4.0 * frame.lumaAt(x, y) -
+                        frame.lumaAt(x - 1, y) - frame.lumaAt(x + 1, y) -
+                        frame.lumaAt(x, y - 1) - frame.lumaAt(x, y + 1)
                 acc += lap
                 accSq += lap * lap
                 n++
@@ -477,18 +589,28 @@ public object SharpnessQa {
         return accSq / n - mean * mean
     }
 
-    public fun sharpnessCheck(frame: ArgbFrame, minVariance: Double): CheckResult {
+    public fun sharpnessCheck(
+        frame: ArgbFrame,
+        minVariance: Double,
+    ): CheckResult {
         val variance = laplacianVariance(frame)
-        val measurement = Measurement(
-            "laplacianVariance", variance, "", ">= $minVariance", variance >= minVariance,
-        )
+        val measurement =
+            Measurement(
+                "laplacianVariance",
+                variance,
+                "",
+                ">= $minVariance",
+                variance >= minVariance,
+            )
         return if (variance >= minVariance) {
             CheckResult.pass("sharpness", "frame sharpness", listOf(measurement))
         } else {
             CheckResult.fail(
-                "sharpness", "frame sharpness",
+                "sharpness",
+                "frame sharpness",
                 "laplacian variance ${QaMath.formatFixed(variance, 1)} < $minVariance (blurry or upscaled)",
-                Severity.MEDIUM, listOf(measurement),
+                Severity.MEDIUM,
+                listOf(measurement),
             )
         }
     }

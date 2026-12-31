@@ -5,20 +5,36 @@ import org.junit.jupiter.api.Test
 
 class EmailTemplatesTest {
     @Test fun resetEmail() {
-        val email = EmailTemplates.passwordReset("ana@example.com", "Ana",
-            "https://app.example/reset?token=abc", locale = "es")
+        val email =
+            EmailTemplates.passwordReset(
+                "ana@example.com",
+                "Ana",
+                "https://app.example/reset?token=abc",
+                locale = "es",
+            )
         assertTrue(email.subject.contains("contraseña"))
         assertTrue(email.textBody.contains("https://app.example/reset?token=abc"))
         assertTrue(email.htmlBody.contains("Restablecer contraseña"))
         assertTrue(EmailTemplates.validate(email).isEmpty())
-        val en = EmailTemplates.passwordReset("ana@example.com", "Ana",
-            "https://app.example/reset", locale = "en")
+        val en =
+            EmailTemplates.passwordReset(
+                "ana@example.com",
+                "Ana",
+                "https://app.example/reset",
+                locale = "en",
+            )
         assertTrue(en.subject.contains("Reset"))
     }
+
     @Test fun escapingAndValidation() {
-        val email = EmailTemplates.invite("b@example.com",
-            "<script>alert(1)</script>", "Estudio", "editor",
-            "https://app.example/accept")
+        val email =
+            EmailTemplates.invite(
+                "b@example.com",
+                "<script>alert(1)</script>",
+                "Estudio",
+                "editor",
+                "https://app.example/accept",
+            )
         assertFalse(email.htmlBody.contains("<script>alert"))
         assertTrue(email.htmlBody.contains("&lt;script&gt;"))
         assertTrue(EmailTemplates.isSafeUrl("https://app.example"))
@@ -26,22 +42,37 @@ class EmailTemplatesTest {
         val bad = email.copy(subject = "Hola\nBcc: x@y.z")
         assertTrue(EmailTemplates.validate(bad).any { it.contains("injection") })
     }
+
     @Test fun allTemplatesValid() {
-        val emails = listOf(
-            EmailTemplates.welcome("a@b.co", "Ana", "https://app.example"),
-            EmailTemplates.renderDone("a@b.co", "Reel", "https://app.example/v/1", 45_000),
-            EmailTemplates.renderFailed("a@b.co", "Reel", "https://app.example/e/1"),
-            EmailTemplates.quotaWarning("a@b.co", "minutos de render", 90,
-                "https://app.example/billing"),
-            EmailTemplates.invite("a@b.co", "Ana", "Estudio", "viewer",
-                "https://app.example/accept", locale = "en"),
-        )
+        val emails =
+            listOf(
+                EmailTemplates.welcome("a@b.co", "Ana", "https://app.example"),
+                EmailTemplates.renderDone("a@b.co", "Reel", "https://app.example/v/1", 45_000),
+                EmailTemplates.renderFailed("a@b.co", "Reel", "https://app.example/e/1"),
+                EmailTemplates.quotaWarning(
+                    "a@b.co",
+                    "minutos de render",
+                    90,
+                    "https://app.example/billing",
+                ),
+                EmailTemplates.invite(
+                    "a@b.co",
+                    "Ana",
+                    "Estudio",
+                    "viewer",
+                    "https://app.example/accept",
+                    locale = "en",
+                ),
+            )
         for (email in emails) {
-            assertTrue(EmailTemplates.validate(email).isEmpty(),
-                "${email.subject}: ${EmailTemplates.validate(email)}")
+            assertTrue(
+                EmailTemplates.validate(email).isEmpty(),
+                "${email.subject}: ${EmailTemplates.validate(email)}",
+            )
             assertTrue(email.textBody.isNotBlank())
         }
     }
+
     @Test fun outboxRetries() {
         val outbox = EmailQueue.Outbox()
         val email = EmailTemplates.welcome("a@b.co", "Ana", "https://app.example")

@@ -34,15 +34,23 @@ data class VideoCollection(
             "duplicate position in collection"
         }
     }
+
     val size: Int get() = items.size
+
     fun orderedItems(): List<CollectionItem> = items.sortedBy { it.position }
+
     fun videoIds(): List<String> = orderedItems().map { it.videoId }
+
     fun contains(videoId: String): Boolean = items.any { it.videoId == videoId }
 
     private fun renumber(items: List<CollectionItem>): List<CollectionItem> =
         items.mapIndexed { index, item -> item.copy(position = index) }
 
-    fun add(videoId: String, nowEpochSec: Long, atPosition: Int? = null): VideoCollection {
+    fun add(
+        videoId: String,
+        nowEpochSec: Long,
+        atPosition: Int? = null,
+    ): VideoCollection {
         require(!contains(videoId)) { "video already in collection" }
         val ordered = orderedItems().toMutableList()
         val item = CollectionItem(videoId, ordered.size, nowEpochSec)
@@ -53,18 +61,29 @@ data class VideoCollection(
             ordered.add(atPosition, item)
         }
         return copy(
-            items = renumber(ordered), updatedAtEpochSec = nowEpochSec,
+            items = renumber(ordered),
+            updatedAtEpochSec = nowEpochSec,
             revision = revision.next(),
         )
     }
-    fun remove(videoId: String, nowEpochSec: Long): VideoCollection {
+
+    fun remove(
+        videoId: String,
+        nowEpochSec: Long,
+    ): VideoCollection {
         require(contains(videoId)) { "video not in collection" }
         return copy(
             items = renumber(orderedItems().filter { it.videoId != videoId }),
-            updatedAtEpochSec = nowEpochSec, revision = revision.next(),
+            updatedAtEpochSec = nowEpochSec,
+            revision = revision.next(),
         )
     }
-    fun move(videoId: String, toPosition: Int, nowEpochSec: Long): VideoCollection {
+
+    fun move(
+        videoId: String,
+        toPosition: Int,
+        nowEpochSec: Long,
+    ): VideoCollection {
         val ordered = orderedItems().toMutableList()
         val from = ordered.indexOfFirst { it.videoId == videoId }
         require(from >= 0) { "video not in collection" }
@@ -72,52 +91,73 @@ data class VideoCollection(
         val item = ordered.removeAt(from)
         ordered.add(toPosition, item)
         return copy(
-            items = renumber(ordered), updatedAtEpochSec = nowEpochSec,
+            items = renumber(ordered),
+            updatedAtEpochSec = nowEpochSec,
             revision = revision.next(),
         )
     }
-    fun reorder(videoIds: List<String>, nowEpochSec: Long): VideoCollection {
+
+    fun reorder(
+        videoIds: List<String>,
+        nowEpochSec: Long,
+    ): VideoCollection {
         require(videoIds.toSet() == videoIds().toSet() && videoIds.size == size) {
             "reorder must list every video exactly once"
         }
         val byId = items.associateBy { it.videoId }
         return copy(
-            items = videoIds.mapIndexed { index, videoId ->
-                byId.getValue(videoId).copy(position = index)
-            },
-            updatedAtEpochSec = nowEpochSec, revision = revision.next(),
+            items =
+                videoIds.mapIndexed { index, videoId ->
+                    byId.getValue(videoId).copy(position = index)
+                },
+            updatedAtEpochSec = nowEpochSec,
+            revision = revision.next(),
         )
     }
-    fun shuffle(seed: Long, nowEpochSec: Long): VideoCollection {
+
+    fun shuffle(
+        seed: Long,
+        nowEpochSec: Long,
+    ): VideoCollection {
         val shuffled = SeededRandom(seed).shuffled(videoIds())
         return reorder(shuffled, nowEpochSec)
     }
+
     fun nextAfter(videoId: String): String? {
         val ordered = videoIds()
         val index = ordered.indexOf(videoId)
         return if (index in 0 until ordered.lastIndex) ordered[index + 1] else null
     }
+
     fun previousBefore(videoId: String): String? {
         val ordered = videoIds()
         val index = ordered.indexOf(videoId)
         return if (index > 0) ordered[index - 1] else null
     }
+
     fun progress(watchedVideoIds: Set<String>): Double =
-        if (size == 0) 0.0
-        else videoIds().count { it in watchedVideoIds }.toDouble() / size
-    fun totalDurationMs(videosById: Map<String, CatalogVideo>): Long =
-        videoIds().sumOf { videosById[it]?.spec?.durationMs ?: 0L }
+        if (size == 0) {
+            0.0
+        } else {
+            videoIds().count { it in watchedVideoIds }.toDouble() / size
+        }
+
+    fun totalDurationMs(videosById: Map<String, CatalogVideo>): Long = videoIds().sumOf { videosById[it]?.spec?.durationMs ?: 0L }
 }
 
 /** Series scheduling: episode N publishes on a cadence from a start date. */
 object SeriesScheduler {
     data class EpisodeSlot(
-        val videoId: String, val episodeNumber: Int, val publishAtEpochSec: Long,
+        val videoId: String,
+        val episodeNumber: Int,
+        val publishAtEpochSec: Long,
     )
 
     fun schedule(
-        collection: VideoCollection, firstPublishAtEpochSec: Long,
-        cadenceDays: Int, skipWeekends: Boolean = false,
+        collection: VideoCollection,
+        firstPublishAtEpochSec: Long,
+        cadenceDays: Int,
+        skipWeekends: Boolean = false,
     ): List<EpisodeSlot> {
         require(cadenceDays >= 1) { "cadence must be at least daily" }
         val slots = mutableListOf<EpisodeSlot>()
@@ -139,11 +179,13 @@ object SeriesScheduler {
     }
 
     fun conflicts(
-        slots: List<EpisodeSlot>, existingPublishTimes: List<Long>,
+        slots: List<EpisodeSlot>,
+        existingPublishTimes: List<Long>,
         minGapSec: Long = 3_600,
-    ): List<EpisodeSlot> = slots.filter { slot ->
-        existingPublishTimes.any {
-            kotlin.math.abs(it - slot.publishAtEpochSec) < minGapSec
+    ): List<EpisodeSlot> =
+        slots.filter { slot ->
+            existingPublishTimes.any {
+                kotlin.math.abs(it - slot.publishAtEpochSec) < minGapSec
+            }
         }
-    }
 }

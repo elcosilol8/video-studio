@@ -31,16 +31,16 @@ public data class ClusterTiming(
     public val durationMs: Long get() = endMs - startMs
 
     /** True when [timeMs] falls inside this cluster's span. */
-    public fun contains(timeMs: Long): Boolean =
-        timeMs in startMs until max(endMs, startMs + 1)
+    public fun contains(timeMs: Long): Boolean = timeMs in startMs until max(endMs, startMs + 1)
 
     /** Linear progress 0..1 of this cluster at [timeMs]. */
-    public fun progressAt(timeMs: Long): Double = when {
-        timeMs <= startMs -> 0.0
-        timeMs >= endMs -> 1.0
-        durationMs == 0L -> 1.0
-        else -> (timeMs - startMs).toDouble() / durationMs.toDouble()
-    }
+    public fun progressAt(timeMs: Long): Double =
+        when {
+            timeMs <= startMs -> 0.0
+            timeMs >= endMs -> 1.0
+            durationMs == 0L -> 1.0
+            else -> (timeMs - startMs).toDouble() / durationMs.toDouble()
+        }
 }
 
 /** A word with its media-clock span, as produced by forced alignment. */
@@ -72,11 +72,18 @@ public enum class ClusterDistribution {
 
 /** Easing applied to the highlight sweep inside a cluster. */
 public enum class SweepEasing {
-    LINEAR, EASE_IN, EASE_OUT, EASE_IN_OUT, STEP,
+    LINEAR,
+    EASE_IN,
+    EASE_OUT,
+    EASE_IN_OUT,
+    STEP,
 }
 
 /** Applies [easing] to a linear 0..1 progress value. */
-public fun applySweepEasing(easing: SweepEasing, t: Double): Double {
+public fun applySweepEasing(
+    easing: SweepEasing,
+    t: Double,
+): Double {
     val x = t.coerceIn(0.0, 1.0)
     return when (easing) {
         SweepEasing.LINEAR -> x
@@ -92,13 +99,15 @@ public fun applySweepEasing(easing: SweepEasing, t: Double): Double {
 public fun clusterSpeechWeight(clusterText: String): Double {
     if (clusterText.isBlank()) return 0.35
     val first = clusterText[0].lowercaseChar()
-    var weight = when (first) {
-        'a', 'e', 'i', 'o', 'u', 'á', 'é', 'í', 'ó', 'ú', 'à', 'è',
-        'ì', 'ò', 'ù', 'ä', 'ë', 'ï', 'ö', 'ü', 'â', 'ê', 'î', 'ô',
-        'û', 'ã', 'õ', 'y' -> 1.35
-        'm', 'n', 'l', 'r', 's', 'z', 'f', 'v', 'j', 'h' -> 0.95
-        else -> 0.80
-    }
+    var weight =
+        when (first) {
+            'a', 'e', 'i', 'o', 'u', 'á', 'é', 'í', 'ó', 'ú', 'à', 'è',
+            'ì', 'ò', 'ù', 'ä', 'ë', 'ï', 'ö', 'ü', 'â', 'ê', 'î', 'ô',
+            'û', 'ã', 'õ', 'y',
+            -> 1.35
+            'm', 'n', 'l', 'r', 's', 'z', 'f', 'v', 'j', 'h' -> 0.95
+            else -> 0.80
+        }
     // Extra code points (marks, ZWJ parts) add a little hold time.
     val extra = clusterText.codePointCount(0, clusterText.length) - 1
     weight += 0.12 * extra
@@ -150,7 +159,9 @@ public class KaraokeTrack(
             if (clusters[mid].startMs <= timeMs) {
                 result = mid
                 lo = mid + 1
-            } else hi = mid - 1
+            } else {
+                hi = mid - 1
+            }
         }
         return result
     }
@@ -184,16 +195,13 @@ public class KaraokeTrack(
         }
 
     /** Clusters fully sung at [timeMs] (end <= time). */
-    public fun completedClustersAt(timeMs: Long): Int =
-        clusters.count { it.endMs <= timeMs }
+    public fun completedClustersAt(timeMs: Long): Int = clusters.count { it.endMs <= timeMs }
 
     /** True when [timeMs] is inside the track span. */
-    public fun isActiveAt(timeMs: Long): Boolean =
-        clusters.isNotEmpty() && timeMs in startMs until endMs
+    public fun isActiveAt(timeMs: Long): Boolean = clusters.isNotEmpty() && timeMs in startMs until endMs
 
     /** Clusters belonging to word [wordIndex]. */
-    public fun clustersOfWord(wordIndex: Int): List<ClusterTiming> =
-        clusters.filter { it.wordIndex == wordIndex }
+    public fun clustersOfWord(wordIndex: Int): List<ClusterTiming> = clusters.filter { it.wordIndex == wordIndex }
 
     /**
      * Span of word [wordIndex] as (startMs, endMs), or null if absent.
@@ -210,21 +218,25 @@ public class KaraokeTrack(
      * Returns a copy shifted by [offsetMs] (e.g. caption delay), keeping
      * easing and relative timings.
      */
-    public fun shifted(offsetMs: Long): KaraokeTrack = KaraokeTrack(
-        clusters.map {
-            it.copy(startMs = it.startMs + offsetMs, endMs = it.endMs + offsetMs)
-        },
-        easing,
-    )
+    public fun shifted(offsetMs: Long): KaraokeTrack =
+        KaraokeTrack(
+            clusters.map {
+                it.copy(startMs = it.startMs + offsetMs, endMs = it.endMs + offsetMs)
+            },
+            easing,
+        )
 
     /**
      * Returns a copy time-scaled around [anchorMs] by [factor]
      * (2.0 = twice as slow). Rounding is half-up and deterministic.
      */
-    public fun scaled(factor: Double, anchorMs: Long = startMs): KaraokeTrack {
+    public fun scaled(
+        factor: Double,
+        anchorMs: Long = startMs,
+    ): KaraokeTrack {
         require(factor > 0.0) { "factor must be positive" }
-        fun map(t: Long): Long =
-            anchorMs + Math.round((t - anchorMs) * factor)
+
+        fun map(t: Long): Long = anchorMs + Math.round((t - anchorMs) * factor)
         return KaraokeTrack(
             clusters.map { it.copy(startMs = map(it.startMs), endMs = map(it.endMs)) },
             easing,
@@ -237,10 +249,14 @@ public class KaraokeTrack(
      */
     public fun madeContiguous(): KaraokeTrack {
         if (clusters.size < 2) return this
-        val fixed = clusters.mapIndexed { i, c ->
-            if (i == clusters.lastIndex) c
-            else c.copy(endMs = max(c.startMs, clusters[i + 1].startMs))
-        }
+        val fixed =
+            clusters.mapIndexed { i, c ->
+                if (i == clusters.lastIndex) {
+                    c
+                } else {
+                    c.copy(endMs = max(c.startMs, clusters[i + 1].startMs))
+                }
+            }
         return KaraokeTrack(fixed, easing)
     }
 
@@ -282,15 +298,16 @@ public class KaraokeTrack(
             var clusterIndex = 0
             words.forEachIndexed { wi, word ->
                 val parts = GraphemeSegmenter.segment(word.word)
-                val weights = parts.map { part ->
-                    when (distribution) {
-                        ClusterDistribution.EQUAL -> 1.0
-                        ClusterDistribution.WEIGHTED ->
-                            clusterSpeechWeight(part.text)
-                        ClusterDistribution.PER_CODE_POINT ->
-                            part.codePointCount.toDouble()
+                val weights =
+                    parts.map { part ->
+                        when (distribution) {
+                            ClusterDistribution.EQUAL -> 1.0
+                            ClusterDistribution.WEIGHTED ->
+                                clusterSpeechWeight(part.text)
+                            ClusterDistribution.PER_CODE_POINT ->
+                                part.codePointCount.toDouble()
+                        }
                     }
-                }
                 val totalWeight = weights.sum().coerceAtLeast(1e-9)
                 var cursor = word.startMs.toDouble()
                 parts.forEachIndexed { pi, part ->
@@ -298,25 +315,27 @@ public class KaraokeTrack(
                     val span = word.durationMs * weights[pi] / totalWeight
                     val start = Math.round(cursor)
                     val end = if (isLast) word.endMs else Math.round(cursor + span)
-                    out += ClusterTiming(
-                        clusterIndex = clusterIndex++,
-                        text = part.text,
-                        startMs = start,
-                        endMs = max(start, end),
-                        wordIndex = wi,
-                    )
+                    out +=
+                        ClusterTiming(
+                            clusterIndex = clusterIndex++,
+                            text = part.text,
+                            startMs = start,
+                            endMs = max(start, end),
+                            wordIndex = wi,
+                        )
                     cursor += span
                 }
                 if (joinWithSpaces && wi < words.lastIndex) {
                     val gapStart = word.endMs
                     val gapEnd = max(gapStart, words[wi + 1].startMs)
-                    out += ClusterTiming(
-                        clusterIndex = clusterIndex++,
-                        text = " ",
-                        startMs = gapStart,
-                        endMs = gapEnd,
-                        wordIndex = wi,
-                    )
+                    out +=
+                        ClusterTiming(
+                            clusterIndex = clusterIndex++,
+                            text = " ",
+                            startMs = gapStart,
+                            endMs = gapEnd,
+                            wordIndex = wi,
+                        )
                 }
             }
             return KaraokeTrack(out, easing)
@@ -343,15 +362,20 @@ public class KaraokeTrack(
             parts.forEachIndexed { i, part ->
                 val span = (endMs - startMs) * weights[i] / total
                 val start = Math.round(cursor)
-                val end = if (i == parts.lastIndex) endMs
-                else Math.round(cursor + span)
-                out += ClusterTiming(
-                    clusterIndex = i,
-                    text = part.text,
-                    startMs = start,
-                    endMs = max(start, end),
-                    wordIndex = wordIndex,
-                )
+                val end =
+                    if (i == parts.lastIndex) {
+                        endMs
+                    } else {
+                        Math.round(cursor + span)
+                    }
+                out +=
+                    ClusterTiming(
+                        clusterIndex = i,
+                        text = part.text,
+                        startMs = start,
+                        endMs = max(start, end),
+                        wordIndex = wordIndex,
+                    )
                 if (part.isWhitespace) wordIndex++
                 cursor += span
             }
@@ -369,17 +393,19 @@ public class KaraokeTrack(
                 "spans (${spans.size}) must match clusters (${parts.size})"
             }
             var wordIndex = 0
-            val out = parts.mapIndexed { i, part ->
-                val timing = ClusterTiming(
-                    clusterIndex = i,
-                    text = part.text,
-                    startMs = spans[i].first,
-                    endMs = spans[i].second,
-                    wordIndex = wordIndex,
-                )
-                if (part.isWhitespace) wordIndex++
-                timing
-            }
+            val out =
+                parts.mapIndexed { i, part ->
+                    val timing =
+                        ClusterTiming(
+                            clusterIndex = i,
+                            text = part.text,
+                            startMs = spans[i].first,
+                            endMs = spans[i].second,
+                            wordIndex = wordIndex,
+                        )
+                    if (part.isWhitespace) wordIndex++
+                    timing
+                }
             return KaraokeTrack(out, easing)
         }
     }
@@ -409,8 +435,7 @@ public class KaraokeTimeline(
     }
 
     /** Next line starting after [timeMs], or null. */
-    public fun nextLineAfter(timeMs: Long): KaraokeTrack? =
-        lines.firstOrNull { it.startMs > timeMs }
+    public fun nextLineAfter(timeMs: Long): KaraokeTrack? = lines.firstOrNull { it.startMs > timeMs }
 
     /** Total covered time (sum of line spans) in milliseconds. */
     public val coveredMs: Long get() = lines.sumOf { it.durationMs }
@@ -427,16 +452,16 @@ public class KaraokeTimeline(
     }
 
     /** Longest gap between lines, or 0 when lines abut/overlap. */
-    public fun longestGapMs(): Long =
-        gaps().maxOfOrNull { it.second - it.first } ?: 0L
+    public fun longestGapMs(): Long = gaps().maxOfOrNull { it.second - it.first } ?: 0L
 
     /** Lines overlapping [fromMs]..[toMs]. */
-    public fun linesInRange(fromMs: Long, toMs: Long): List<KaraokeTrack> =
-        lines.filter { it.endMs > fromMs && it.startMs < toMs }
+    public fun linesInRange(
+        fromMs: Long,
+        toMs: Long,
+    ): List<KaraokeTrack> = lines.filter { it.endMs > fromMs && it.startMs < toMs }
 
     /** Copy with every line shifted by [offsetMs]. */
-    public fun shifted(offsetMs: Long): KaraokeTimeline =
-        KaraokeTimeline(lines.map { it.shifted(offsetMs) })
+    public fun shifted(offsetMs: Long): KaraokeTimeline = KaraokeTimeline(lines.map { it.shifted(offsetMs) })
 
     public companion object {
         /** Timeline from word timings grouped into lines of [wordsPerLine]. */
@@ -457,5 +482,4 @@ public class KaraokeTimeline(
 }
 
 /** Clamps a sweep fraction so the highlight never overshoots the line. */
-public fun clampSweep(fraction: Double): Double =
-    min(1.0, max(0.0, fraction))
+public fun clampSweep(fraction: Double): Double = min(1.0, max(0.0, fraction))

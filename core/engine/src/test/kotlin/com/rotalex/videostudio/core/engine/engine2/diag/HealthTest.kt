@@ -1,11 +1,11 @@
 package com.rotalex.videostudio.core.engine.engine2.diag
 
 import com.rotalex.videostudio.core.engine.engine2.cas.AccountId
+import com.rotalex.videostudio.core.engine.engine2.cas.AlphaMode
 import com.rotalex.videostudio.core.engine.engine2.cas.Canvas
 import com.rotalex.videostudio.core.engine.engine2.cas.CasKeyComponents
 import com.rotalex.videostudio.core.engine.engine2.cas.CasKeyV2
 import com.rotalex.videostudio.core.engine.engine2.cas.ChunkKind
-import com.rotalex.videostudio.core.engine.engine2.cas.AlphaMode
 import com.rotalex.videostudio.core.engine.engine2.cas.ColorSpace
 import com.rotalex.videostudio.core.engine.engine2.cas.Density
 import com.rotalex.videostudio.core.engine.engine2.cas.FrameRate
@@ -27,15 +27,27 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class HealthTest {
-
-    private fun key(): CasKeyV2 = CasKeyV2(
-        CasKeyComponents(
-            AccountId("cuenta-a"), ProjectId("p1"), ChunkKind.FRAMES, Density.X1,
-            Canvas.VERTICAL_1080, 0, 60, FrameRate.FPS_30, ColorSpace.SRGB,
-            AlphaMode.OPAQUE, "preset-x", 1, Hashing.sha256Hex("p"),
-            Hashing.sha256Hex("a"), "2.0.0", "h264-reel-v1",
+    private fun key(): CasKeyV2 =
+        CasKeyV2(
+            CasKeyComponents(
+                AccountId("cuenta-a"),
+                ProjectId("p1"),
+                ChunkKind.FRAMES,
+                Density.X1,
+                Canvas.VERTICAL_1080,
+                0,
+                60,
+                FrameRate.FPS_30,
+                ColorSpace.SRGB,
+                AlphaMode.OPAQUE,
+                "preset-x",
+                1,
+                Hashing.sha256Hex("p"),
+                Hashing.sha256Hex("a"),
+                "2.0.0",
+                "h264-reel-v1",
+            ),
         )
-    )
 
     @Test
     fun healthyEngineReport() {
@@ -47,16 +59,17 @@ class HealthTest {
         val gate = LegacyGate()
         val kernels = KernelRegistry()
         kernels.register(KernelSpec("blur", 1, "blur", 100, 100, 1800))
-        val report = EngineDiagnostics.check(
-            now = LogicalTime(1000),
-            casStats = store.stats(),
-            casByteBudget = 1_000_000,
-            scheduler = scheduler,
-            ledger = ledger,
-            encodePool = pool,
-            legacyGate = gate,
-            kernelRegistry = kernels,
-        )
+        val report =
+            EngineDiagnostics.check(
+                now = LogicalTime(1000),
+                casStats = store.stats(),
+                casByteBudget = 1_000_000,
+                scheduler = scheduler,
+                ledger = ledger,
+                encodePool = pool,
+                legacyGate = gate,
+                kernelRegistry = kernels,
+            )
         assertTrue(report.healthy, report.render())
         assertTrue(report.render().contains("cas_within_budget"))
     }
@@ -68,16 +81,17 @@ class HealthTest {
         val ledger = ReservationLedger(ResourceVector(4, 8_000_000_000, 2))
         val gate = LegacyGate()
         gate.admit("cas1:viejo", "producer-x", LogicalTime(0))
-        val report = EngineDiagnostics.check(
-            now = LogicalTime(1000),
-            casStats = store.stats(),
-            casByteBudget = 50,
-            scheduler = Scheduler(ledger, FairnessTracker()),
-            ledger = ledger,
-            encodePool = EncodePool(EncodePoolConfig.DEFAULT),
-            legacyGate = gate,
-            kernelRegistry = KernelRegistry(),
-        )
+        val report =
+            EngineDiagnostics.check(
+                now = LogicalTime(1000),
+                casStats = store.stats(),
+                casByteBudget = 50,
+                scheduler = Scheduler(ledger, FairnessTracker()),
+                ledger = ledger,
+                encodePool = EncodePool(EncodePoolConfig.DEFAULT),
+                legacyGate = gate,
+                kernelRegistry = KernelRegistry(),
+            )
         assertFalse(report.healthy)
         val failed = report.invariants.filter { !it.ok }.map { it.name }
         assertTrue("cas_within_budget" in failed)

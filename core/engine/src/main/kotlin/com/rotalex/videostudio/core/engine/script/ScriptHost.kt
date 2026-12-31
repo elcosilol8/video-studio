@@ -33,26 +33,28 @@ public data class ScriptLimits(
 
     public companion object {
         /** Tight limits for untrusted / model-generated scripts. */
-        public fun strict(): ScriptLimits = ScriptLimits(
-            maxSteps = 200_000,
-            maxCallDepth = 64,
-            maxDrawCommands = 5_000,
-            maxArraySize = 8_192,
-            maxStringChars = 8_192,
-            maxObjectKeys = 512,
-            maxAllocatedValues = 400_000,
-        )
+        public fun strict(): ScriptLimits =
+            ScriptLimits(
+                maxSteps = 200_000,
+                maxCallDepth = 64,
+                maxDrawCommands = 5_000,
+                maxArraySize = 8_192,
+                maxStringChars = 8_192,
+                maxObjectKeys = 512,
+                maxAllocatedValues = 400_000,
+            )
 
         /** Generous limits for first-party preset scripts. */
-        public fun relaxed(): ScriptLimits = ScriptLimits(
-            maxSteps = 20_000_000,
-            maxCallDepth = 256,
-            maxDrawCommands = 100_000,
-            maxArraySize = 262_144,
-            maxStringChars = 262_144,
-            maxObjectKeys = 16_384,
-            maxAllocatedValues = 40_000_000,
-        )
+        public fun relaxed(): ScriptLimits =
+            ScriptLimits(
+                maxSteps = 20_000_000,
+                maxCallDepth = 256,
+                maxDrawCommands = 100_000,
+                maxArraySize = 262_144,
+                maxStringChars = 262_144,
+                maxObjectKeys = 16_384,
+                maxAllocatedValues = 40_000_000,
+            )
     }
 }
 
@@ -61,7 +63,9 @@ public data class ScriptLimits(
  * index) so scrubbing to a frame reproduces it exactly, and parallel frame
  * rendering needs no shared state.
  */
-public class SeededRng(seed: Long) {
+public class SeededRng(
+    seed: Long,
+) {
     private var state: Long = if (seed == 0L) GOLDEN else seed
 
     /** Next raw 64-bit value. */
@@ -75,17 +79,22 @@ public class SeededRng(seed: Long) {
     }
 
     /** Next double in [0, 1) with 53 bits of precision. */
-    public fun nextDouble(): Double =
-        (nextLong() ushr 11).toDouble() / (1L shl 53).toDouble()
+    public fun nextDouble(): Double = (nextLong() ushr 11).toDouble() / (1L shl 53).toDouble()
 
     /** Next double in [min, max). */
-    public fun nextRange(min: Double, max: Double): Double {
+    public fun nextRange(
+        min: Double,
+        max: Double,
+    ): Double {
         require(max > min) { "max must exceed min" }
         return min + nextDouble() * (max - min)
     }
 
     /** Next int in [min, max] inclusive. */
-    public fun nextInt(min: Int, max: Int): Int {
+    public fun nextInt(
+        min: Int,
+        max: Int,
+    ): Int {
         require(max >= min) { "max must be at least min" }
         val span = (max.toLong() - min.toLong() + 1)
         return (min + (nextDouble() * span).toLong().coerceAtMost(span - 1)).toInt()
@@ -123,7 +132,10 @@ public class SeededRng(seed: Long) {
          * Derives the per-frame seed from the script seed and frame index.
          * SplitMix64 finalizer: adjacent frames get decorrelated streams.
          */
-        public fun frameSeed(scriptSeed: Long, frameIndex: Long): Long {
+        public fun frameSeed(
+            scriptSeed: Long,
+            frameIndex: Long,
+        ): Long {
             var z = scriptSeed + frameIndex * GOLDEN
             z = (z xor (z ushr 30)) * -4658895280553007687L
             z = (z xor (z ushr 27)) * -7723592293110705685L
@@ -138,7 +150,11 @@ public class SeededRng(seed: Long) {
  * and seed; no state, no tables to initialize.
  */
 public object ScriptNoise {
-    private fun hash(seed: Long, x: Long, y: Long): Double {
+    private fun hash(
+        seed: Long,
+        x: Long,
+        y: Long,
+    ): Double {
         var h = seed
         h = h xor (x * -7046029254386353131L)
         h = h xor (y * -4658895280553007687L)
@@ -151,7 +167,10 @@ public object ScriptNoise {
     private fun smooth(t: Double): Double = t * t * (3.0 - 2.0 * t)
 
     /** 1D noise in [0, 1). */
-    public fun noise1(seed: Long, x: Double): Double {
+    public fun noise1(
+        seed: Long,
+        x: Double,
+    ): Double {
         val xi = Math.floor(x)
         val frac = x - xi
         val a = hash(seed, xi.toLong(), 0)
@@ -160,7 +179,11 @@ public object ScriptNoise {
     }
 
     /** 2D noise in [0, 1). */
-    public fun noise2(seed: Long, x: Double, y: Double): Double {
+    public fun noise2(
+        seed: Long,
+        x: Double,
+        y: Double,
+    ): Double {
         val xi = Math.floor(x)
         val yi = Math.floor(y)
         val xf = x - xi
@@ -168,13 +191,19 @@ public object ScriptNoise {
         val x0 = xi.toLong()
         val y0 = yi.toLong()
         val top = hash(seed, x0, y0) + (hash(seed, x0 + 1, y0) - hash(seed, x0, y0)) * smooth(xf)
-        val bottom = hash(seed, x0, y0 + 1) +
-            (hash(seed, x0 + 1, y0 + 1) - hash(seed, x0, y0 + 1)) * smooth(xf)
+        val bottom =
+            hash(seed, x0, y0 + 1) +
+                (hash(seed, x0 + 1, y0 + 1) - hash(seed, x0, y0 + 1)) * smooth(xf)
         return top + (bottom - top) * smooth(yf)
     }
 
     /** Fractal Brownian motion over [noise2]; [octaves] is clamped to 1..8. */
-    public fun fbm2(seed: Long, x: Double, y: Double, octaves: Int): Double {
+    public fun fbm2(
+        seed: Long,
+        x: Double,
+        y: Double,
+        octaves: Int,
+    ): Double {
         val count = octaves.coerceIn(1, 8)
         var amplitude = 0.5
         var frequency = 1.0
@@ -224,21 +253,31 @@ public sealed interface ScriptValue {
     public data object Null : ScriptValue
 
     /** Boolean value. */
-    public data class Bool(public val value: Boolean) : ScriptValue
+    public data class Bool(
+        public val value: Boolean,
+    ) : ScriptValue
 
     /** Numeric value (all numbers are doubles, like JS). */
-    public data class Num(public val value: Double) : ScriptValue
+    public data class Num(
+        public val value: Double,
+    ) : ScriptValue
 
     /** String value. */
-    public data class Str(public val value: String) : ScriptValue
+    public data class Str(
+        public val value: String,
+    ) : ScriptValue
 
     /** Mutable array; identity matters for aliasing, equality is by reference. */
-    public class Arr(public val items: MutableList<ScriptValue>) : ScriptValue {
+    public class Arr(
+        public val items: MutableList<ScriptValue>,
+    ) : ScriptValue {
         override fun toString(): String = "array(${items.size})"
     }
 
     /** Mutable string-keyed object; insertion ordered. */
-    public class Obj(public val fields: LinkedHashMap<String, ScriptValue>) : ScriptValue {
+    public class Obj(
+        public val fields: LinkedHashMap<String, ScriptValue>,
+    ) : ScriptValue {
         override fun toString(): String = "object(${fields.keys})"
     }
 
@@ -252,55 +291,60 @@ public sealed interface ScriptValue {
     }
 
     /** JS-style truthiness: false, null, 0, NaN, and "" are falsy. */
-    public fun truthy(): Boolean = when (this) {
-        Null -> false
-        is Bool -> value
-        is Num -> value != 0.0 && !value.isNaN()
-        is Str -> value.isNotEmpty()
-        is Arr, is Obj, is Callable -> true
-    }
+    public fun truthy(): Boolean =
+        when (this) {
+            Null -> false
+            is Bool -> value
+            is Num -> value != 0.0 && !value.isNaN()
+            is Str -> value.isNotEmpty()
+            is Arr, is Obj, is Callable -> true
+        }
 
     /** Short type name for error messages. */
     public val typeName: String
-        get() = when (this) {
-            Null -> "null"
-            is Bool -> "boolean"
-            is Num -> "number"
-            is Str -> "string"
-            is Arr -> "array"
-            is Obj -> "object"
-            is Callable -> "function"
-        }
+        get() =
+            when (this) {
+                Null -> "null"
+                is Bool -> "boolean"
+                is Num -> "number"
+                is Str -> "string"
+                is Arr -> "array"
+                is Obj -> "object"
+                is Callable -> "function"
+            }
 
     /** Display form used by string concatenation and `str()`. */
-    public fun display(): String = when (this) {
-        Null -> "null"
-        is Bool -> value.toString()
-        is Num -> formatScriptNumber(value)
-        is Str -> value
-        is Arr -> items.joinToString(",", "[", "]") { it.display() }
-        is Obj -> fields.entries.joinToString(",", "{", "}") { "${it.key}:${it.value.display()}" }
-        is Callable -> "function ${displayName}()"
-    }
+    public fun display(): String =
+        when (this) {
+            Null -> "null"
+            is Bool -> value.toString()
+            is Num -> formatScriptNumber(value)
+            is Str -> value
+            is Arr -> items.joinToString(",", "[", "]") { it.display() }
+            is Obj -> fields.entries.joinToString(",", "{", "}") { "${it.key}:${it.value.display()}" }
+            is Callable -> "function $displayName()"
+        }
 
     /** Numeric coercion; null when the value has no numeric reading. */
-    public fun asNumberOrNull(): Double? = when (this) {
-        is Num -> value
-        is Bool -> if (value) 1.0 else 0.0
-        is Str -> value.trim().toDoubleOrNull()
-        Null -> 0.0
-        is Arr, is Obj, is Callable -> null
-    }
+    public fun asNumberOrNull(): Double? =
+        when (this) {
+            is Num -> value
+            is Bool -> if (value) 1.0 else 0.0
+            is Str -> value.trim().toDoubleOrNull()
+            Null -> 0.0
+            is Arr, is Obj, is Callable -> null
+        }
 }
 
 /** JS-like number formatting: integral values without `.0`, no exponent for moderate sizes. */
-public fun formatScriptNumber(value: Double): String = when {
-    value.isNaN() -> "NaN"
-    value == Double.POSITIVE_INFINITY -> "Infinity"
-    value == Double.NEGATIVE_INFINITY -> "-Infinity"
-    value == Math.floor(value) && Math.abs(value) < 1e15 -> value.toLong().toString()
-    else -> value.toString()
-}
+public fun formatScriptNumber(value: Double): String =
+    when {
+        value.isNaN() -> "NaN"
+        value == Double.POSITIVE_INFINITY -> "Infinity"
+        value == Double.NEGATIVE_INFINITY -> "-Infinity"
+        value == Math.floor(value) && Math.abs(value) < 1e15 -> value.toLong().toString()
+        else -> value.toString()
+    }
 
 /** Result of running a script for one frame. */
 public data class ScriptRunResult(
@@ -399,28 +443,89 @@ public data class QuickJsCapabilities(
 
 /** Names of every global the host injects into a script. Single source of truth. */
 public object ScriptGlobals {
-    public val NAMES: List<String> = listOf(
-        // Frame context
-        "width", "height", "time", "frame", "fps", "duration", "progress", "params",
-        // Constants
-        "PI", "TAU",
-        // Drawing
-        "clear", "rect", "strokeRect", "circle", "strokeCircle", "ellipse",
-        "line", "polygon", "polyline", "arc", "text",
-        "save", "restore", "translate", "rotate", "scale", "setAlpha", "clipRect",
-        // Color
-        "rgb", "rgba", "hexColor", "lerpColor",
-        // Math
-        "sin", "cos", "tan", "asin", "acos", "atan2", "sqrt", "abs", "floor",
-        "ceil", "round", "min", "max", "pow", "exp", "ln", "clamp", "lerp",
-        "mapRange", "smoothstep", "sign", "fract",
-        // Random / noise (seeded)
-        "rand", "randRange", "randInt", "noise1", "noise2", "fbm2",
-        // Easing
-        "easeIn", "easeOut", "easeInOut", "easeOutBack", "easeOutElastic",
-        // Utility
-        "len", "push", "keys", "str", "num", "typeOf", "log",
-    )
+    public val NAMES: List<String> =
+        listOf(
+            // Frame context
+            "width",
+            "height",
+            "time",
+            "frame",
+            "fps",
+            "duration",
+            "progress",
+            "params",
+            // Constants
+            "PI",
+            "TAU",
+            // Drawing
+            "clear",
+            "rect",
+            "strokeRect",
+            "circle",
+            "strokeCircle",
+            "ellipse",
+            "line",
+            "polygon",
+            "polyline",
+            "arc",
+            "text",
+            "save",
+            "restore",
+            "translate",
+            "rotate",
+            "scale",
+            "setAlpha",
+            "clipRect",
+            // Color
+            "rgb",
+            "rgba",
+            "hexColor",
+            "lerpColor",
+            // Math
+            "sin",
+            "cos",
+            "tan",
+            "asin",
+            "acos",
+            "atan2",
+            "sqrt",
+            "abs",
+            "floor",
+            "ceil",
+            "round",
+            "min",
+            "max",
+            "pow",
+            "exp",
+            "ln",
+            "clamp",
+            "lerp",
+            "mapRange",
+            "smoothstep",
+            "sign",
+            "fract",
+            // Random / noise (seeded)
+            "rand",
+            "randRange",
+            "randInt",
+            "noise1",
+            "noise2",
+            "fbm2",
+            // Easing
+            "easeIn",
+            "easeOut",
+            "easeInOut",
+            "easeOutBack",
+            "easeOutElastic",
+            // Utility
+            "len",
+            "push",
+            "keys",
+            "str",
+            "num",
+            "typeOf",
+            "log",
+        )
 
     /** True when [name] is a host global (scripts may shadow it locally, not redeclare at top level). */
     public fun isGlobal(name: String): Boolean = name in NAMES

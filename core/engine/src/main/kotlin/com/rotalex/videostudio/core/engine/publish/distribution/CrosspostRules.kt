@@ -43,54 +43,61 @@ object CrosspostChecker {
     ): List<CrosspostIssue> {
         val issues = mutableListOf<CrosspostIssue>()
         if (plan.jobs.size > policy.maxPlatformsPerRelease) {
-            issues += CrosspostIssue(
-                "crosspost.too_many_platforms",
-                "${plan.jobs.size} platforms exceeds the ${policy.maxPlatformsPerRelease} cap",
-                blocker = true,
-            )
+            issues +=
+                CrosspostIssue(
+                    "crosspost.too_many_platforms",
+                    "${plan.jobs.size} platforms exceeds the ${policy.maxPlatformsPerRelease} cap",
+                    blocker = true,
+                )
         }
         val sorted = plan.jobs.sortedBy { it.scheduledEpochSecond }
         for ((previous, next) in sorted.zipWithNext()) {
             val gapMinutes = (next.scheduledEpochSecond - previous.scheduledEpochSecond) / 60
             if (gapMinutes < policy.minStaggerMinutes) {
-                issues += CrosspostIssue(
-                    "crosspost.stagger",
-                    "${previous.target.platform.id} and ${next.target.platform.id} are " +
-                        "${gapMinutes}m apart (minimum ${policy.minStaggerMinutes}m)",
-                    blocker = false,
-                )
+                issues +=
+                    CrosspostIssue(
+                        "crosspost.stagger",
+                        "${previous.target.platform.id} and ${next.target.platform.id} are " +
+                            "${gapMinutes}m apart (minimum ${policy.minStaggerMinutes}m)",
+                        blocker = false,
+                    )
             }
         }
         if (policy.requireCaptionAdaptation) {
             val digests = plan.jobs.map { textDigest(it.caption.text) }
             if (digests.size > 1 && digests.distinct().size == 1) {
-                val limitsDiffer = plan.jobs
-                    .map { PlatformProfiles.of(it.target.platform).captionLimitGraphemes }
-                    .distinct().size > 1
+                val limitsDiffer =
+                    plan.jobs
+                        .map { PlatformProfiles.of(it.target.platform).captionLimitGraphemes }
+                        .distinct()
+                        .size > 1
                 if (limitsDiffer) {
-                    issues += CrosspostIssue(
-                        "crosspost.identical_captions",
-                        "identical caption on platforms with different limits; adapt per platform",
-                        blocker = false,
-                    )
+                    issues +=
+                        CrosspostIssue(
+                            "crosspost.identical_captions",
+                            "identical caption on platforms with different limits; adapt per platform",
+                            blocker = false,
+                        )
                 }
             }
         }
         val windowStart = nowEpochSecond - policy.duplicateWindowDays * 86400L
         for (job in plan.jobs) {
-            val duplicate = recentPublishes.firstOrNull { recent ->
-                recent.platform == job.target.platform &&
-                    recent.accountId == job.target.accountId &&
-                    recent.videoId == job.videoId &&
-                    recent.publishedEpochSecond >= windowStart
-            }
+            val duplicate =
+                recentPublishes.firstOrNull { recent ->
+                    recent.platform == job.target.platform &&
+                        recent.accountId == job.target.accountId &&
+                        recent.videoId == job.videoId &&
+                        recent.publishedEpochSecond >= windowStart
+                }
             if (duplicate != null) {
-                issues += CrosspostIssue(
-                    "crosspost.duplicate",
-                    "${job.videoId} already published on ${job.target.platform.id} " +
-                        "within ${policy.duplicateWindowDays} days",
-                    blocker = true,
-                )
+                issues +=
+                    CrosspostIssue(
+                        "crosspost.duplicate",
+                        "${job.videoId} already published on ${job.target.platform.id} " +
+                            "within ${policy.duplicateWindowDays} days",
+                        blocker = true,
+                    )
             }
         }
         return issues
@@ -105,9 +112,10 @@ object CrosspostChecker {
         firstEpochSecond: Long,
         policy: CrosspostPolicy,
     ): Map<Platform, Long> =
-        platformsInOrder.mapIndexed { index, platform ->
-            platform to firstEpochSecond + index * policy.minStaggerMinutes * 60L
-        }.toMap()
+        platformsInOrder
+            .mapIndexed { index, platform ->
+                platform to firstEpochSecond + index * policy.minStaggerMinutes * 60L
+            }.toMap()
 }
 
 data class RecentPublish(

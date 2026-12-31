@@ -7,8 +7,15 @@ package com.rotalex.videostudio.core.engine.assets2
  */
 
 enum class ReferenceKind {
-    PROJECT_TIMELINE, RENDER_OUTPUT, TEMPLATE, PRESET, DERIVED_FROM,
-    THUMBNAIL_OF, CAPTION_FOR, AUDIO_FOR, EMBEDDED_IN
+    PROJECT_TIMELINE,
+    RENDER_OUTPUT,
+    TEMPLATE,
+    PRESET,
+    DERIVED_FROM,
+    THUMBNAIL_OF,
+    CAPTION_FOR,
+    AUDIO_FOR,
+    EMBEDDED_IN,
 }
 
 /** One directed reference: [fromId] (project/render/asset) uses [assetId]. */
@@ -18,7 +25,7 @@ data class AssetReference(
     val assetId: AssetId,
     val kind: ReferenceKind,
     val createdAtMs: Long,
-    val detail: String = ""
+    val detail: String = "",
 )
 
 class UsageGraph {
@@ -54,11 +61,9 @@ class UsageGraph {
         return removed.size
     }
 
-    fun referencesTo(assetId: AssetId): List<AssetReference> =
-        byAsset[assetId]?.toList() ?: emptyList()
+    fun referencesTo(assetId: AssetId): List<AssetReference> = byAsset[assetId]?.toList() ?: emptyList()
 
-    fun referencesFrom(fromId: String): List<AssetReference> =
-        bySource[fromId]?.toList() ?: emptyList()
+    fun referencesFrom(fromId: String): List<AssetReference> = bySource[fromId]?.toList() ?: emptyList()
 
     fun referenceCountOf(assetId: AssetId): Int = byAsset[assetId]?.size ?: 0
 
@@ -68,23 +73,26 @@ class UsageGraph {
     fun projectsUsing(assetId: AssetId): Set<String> =
         referencesTo(assetId)
             .filter { it.kind == ReferenceKind.PROJECT_TIMELINE }
-            .map { it.fromId }.toSet()
+            .map { it.fromId }
+            .toSet()
 
     /** Assets used by one project/render, de-duplicated. */
-    fun assetsUsedBy(fromId: String): Set<AssetId> =
-        referencesFrom(fromId).map { it.assetId }.toSet()
+    fun assetsUsedBy(fromId: String): Set<AssetId> = referencesFrom(fromId).map { it.assetId }.toSet()
 
     /** Most referenced assets, for "popular media" views. */
     fun mostUsed(limit: Int = 20): List<Pair<AssetId, Int>> =
-        byAsset.entries.map { it.key to it.value.size }
+        byAsset.entries
+            .map { it.key to it.value.size }
             .sortedWith(compareByDescending<Pair<AssetId, Int>> { it.second }.thenBy { it.first.value })
             .take(limit)
 
     /** Assets with no references at all (candidates for review, not auto-delete). */
     fun orphans(catalog: AssetCatalog): List<AssetRecord> =
-        catalog.all().filter {
-            !isReferenced(it.id) && it.status == AssetStatus.ACTIVE && it.isOriginal
-        }.sortedBy { it.lastAccessedAtMs }
+        catalog
+            .all()
+            .filter {
+                !isReferenced(it.id) && it.status == AssetStatus.ACTIVE && it.isOriginal
+            }.sortedBy { it.lastAccessedAtMs }
 
     companion object {
         /**
@@ -97,21 +105,25 @@ class UsageGraph {
                 for (projectId in asset.projectIds) {
                     graph.add(
                         AssetReference(
-                            fromId = projectId, fromKind = "project",
-                            assetId = asset.id, kind = ReferenceKind.PROJECT_TIMELINE,
-                            createdAtMs = asset.createdAtMs
-                        )
+                            fromId = projectId,
+                            fromKind = "project",
+                            assetId = asset.id,
+                            kind = ReferenceKind.PROJECT_TIMELINE,
+                            createdAtMs = asset.createdAtMs,
+                        ),
                     )
                 }
                 val parentId = asset.parentId
                 if (parentId != null) {
                     graph.add(
                         AssetReference(
-                            fromId = asset.id.value, fromKind = "asset",
-                            assetId = parentId, kind = ReferenceKind.DERIVED_FROM,
+                            fromId = asset.id.value,
+                            fromKind = "asset",
+                            assetId = parentId,
+                            kind = ReferenceKind.DERIVED_FROM,
                             createdAtMs = asset.createdAtMs,
-                            detail = asset.role.name
-                        )
+                            detail = asset.role.name,
+                        ),
                     )
                 }
             }
@@ -128,24 +140,27 @@ data class DeletionImpact(
     val projectsAffected: Set<String>,
     val bytesFreed: Long,
     val safeToDelete: Boolean,
-    val reasons: List<String>
+    val reasons: List<String>,
 )
 
 object ImpactAnalysis {
-
     fun deletionImpact(
         asset: AssetRecord,
         catalog: AssetCatalog,
-        graph: UsageGraph
+        graph: UsageGraph,
     ): DeletionImpact {
         val reasons = ArrayList<String>()
         val references = graph.referencesTo(asset.id)
-        val blocking = references.filter {
-            it.kind in setOf(
-                ReferenceKind.PROJECT_TIMELINE, ReferenceKind.TEMPLATE,
-                ReferenceKind.PRESET, ReferenceKind.EMBEDDED_IN
-            )
-        }
+        val blocking =
+            references.filter {
+                it.kind in
+                    setOf(
+                        ReferenceKind.PROJECT_TIMELINE,
+                        ReferenceKind.TEMPLATE,
+                        ReferenceKind.PRESET,
+                        ReferenceKind.EMBEDDED_IN,
+                    )
+            }
         val derived = catalog.childrenOf(asset.id).map { it.id }
         val projects = graph.projectsUsing(asset.id) + asset.projectIds
         if (asset.legalHold) reasons.add("under legal hold")
@@ -161,7 +176,7 @@ object ImpactAnalysis {
             projectsAffected = projects,
             bytesFreed = asset.sizeBytes,
             safeToDelete = safe,
-            reasons = reasons
+            reasons = reasons,
         )
     }
 
@@ -169,7 +184,10 @@ object ImpactAnalysis {
      * Transitive dependents of an asset through derived-from edges
      * (variants of variants), breadth-first, cycle-safe.
      */
-    fun transitiveDependents(rootId: AssetId, catalog: AssetCatalog): List<AssetId> {
+    fun transitiveDependents(
+        rootId: AssetId,
+        catalog: AssetCatalog,
+    ): List<AssetId> {
         val result = ArrayList<AssetId>()
         val seen = HashSet<AssetId>()
         val queue = ArrayDeque<AssetId>()
@@ -188,7 +206,10 @@ object ImpactAnalysis {
     }
 
     /** Total bytes of an asset plus everything derived from it. */
-    fun subtreeBytes(rootId: AssetId, catalog: AssetCatalog): Long {
+    fun subtreeBytes(
+        rootId: AssetId,
+        catalog: AssetCatalog,
+    ): Long {
         val root = catalog.get(rootId) ?: return 0L
         val dependents = transitiveDependents(rootId, catalog)
         return root.sizeBytes + dependents.sumOf { catalog.get(it)?.sizeBytes ?: 0L }
@@ -262,7 +283,7 @@ object ImpactAnalysis {
         if (ordered.size != assets.size) {
             return AssetResult.err(
                 AssetErrorCode.CORRUPT_DATA,
-                "lineage cycle prevents topological order"
+                "lineage cycle prevents topological order",
             )
         }
         return AssetResult.ok(ordered)
@@ -274,31 +295,38 @@ data class ProjectUsage(
     val projectId: String,
     val assetCount: Int,
     val totalBytes: Long,
-    val byKind: Map<MediaKind, Int>
+    val byKind: Map<MediaKind, Int>,
 )
 
 object ProjectAccounting {
-
-    fun usageByProject(catalog: AssetCatalog, graph: UsageGraph): List<ProjectUsage> {
+    fun usageByProject(
+        catalog: AssetCatalog,
+        graph: UsageGraph,
+    ): List<ProjectUsage> {
         val projectIds = catalog.all().flatMap { it.projectIds }.toSet()
-        return projectIds.map { projectId ->
-            val assets = graph.assetsUsedBy(projectId)
-                .mapNotNull { catalog.get(it) }
-                .ifEmpty {
-                    catalog.all().filter { projectId in it.projectIds }
-                }
-            ProjectUsage(
-                projectId = projectId,
-                assetCount = assets.size,
-                totalBytes = assets.sumOf { it.sizeBytes },
-                byKind = assets.groupingBy { it.kind }.eachCount()
-            )
-        }.sortedByDescending { it.totalBytes }
+        return projectIds
+            .map { projectId ->
+                val assets =
+                    graph
+                        .assetsUsedBy(projectId)
+                        .mapNotNull { catalog.get(it) }
+                        .ifEmpty {
+                            catalog.all().filter { projectId in it.projectIds }
+                        }
+                ProjectUsage(
+                    projectId = projectId,
+                    assetCount = assets.size,
+                    totalBytes = assets.sumOf { it.sizeBytes },
+                    byKind = assets.groupingBy { it.kind }.eachCount(),
+                )
+            }.sortedByDescending { it.totalBytes }
     }
 
     /** Assets shared by more than one project (dedup wins). */
     fun sharedAssets(catalog: AssetCatalog): List<Pair<AssetRecord, Int>> =
-        catalog.all().filter { it.projectIds.size > 1 }
+        catalog
+            .all()
+            .filter { it.projectIds.size > 1 }
             .map { it to it.projectIds.size }
             .sortedByDescending { it.second }
 }

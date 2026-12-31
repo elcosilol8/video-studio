@@ -9,11 +9,26 @@ package com.rotalex.videostudio.core.engine.engine2.core
  */
 
 sealed interface JsonValue {
-    data class Obj(val fields: Map<String, JsonValue>) : JsonValue
-    data class Arr(val items: List<JsonValue>) : JsonValue
-    data class Str(val value: String) : JsonValue
-    data class Num(val value: Double) : JsonValue
-    data class Bool(val value: Boolean) : JsonValue
+    data class Obj(
+        val fields: Map<String, JsonValue>,
+    ) : JsonValue
+
+    data class Arr(
+        val items: List<JsonValue>,
+    ) : JsonValue
+
+    data class Str(
+        val value: String,
+    ) : JsonValue
+
+    data class Num(
+        val value: Double,
+    ) : JsonValue
+
+    data class Bool(
+        val value: Boolean,
+    ) : JsonValue
+
     data object Null : JsonValue
 
     fun render(indent: Int = 0): String {
@@ -21,22 +36,28 @@ sealed interface JsonValue {
         val childPad = "  ".repeat(indent + 1)
         return when (this) {
             is Obj -> {
-                if (fields.isEmpty()) "{}"
-                else fields.toSortedMap().entries.joinToString(
-                    separator = ",\n",
-                    prefix = "{\n",
-                    postfix = "\n$pad}",
-                ) { (key, value) ->
-                    "$childPad${quote(key)}: ${value.render(indent + 1)}"
+                if (fields.isEmpty()) {
+                    "{}"
+                } else {
+                    fields.toSortedMap().entries.joinToString(
+                        separator = ",\n",
+                        prefix = "{\n",
+                        postfix = "\n$pad}",
+                    ) { (key, value) ->
+                        "$childPad${quote(key)}: ${value.render(indent + 1)}"
+                    }
                 }
             }
             is Arr -> {
-                if (items.isEmpty()) "[]"
-                else items.joinToString(
-                    separator = ",\n",
-                    prefix = "[\n",
-                    postfix = "\n$pad]",
-                ) { "$childPad${it.render(indent + 1)}" }
+                if (items.isEmpty()) {
+                    "[]"
+                } else {
+                    items.joinToString(
+                        separator = ",\n",
+                        prefix = "[\n",
+                        postfix = "\n$pad]",
+                    ) { "$childPad${it.render(indent + 1)}" }
+                }
             }
             is Str -> quote(value)
             is Num -> renderNumber(value)
@@ -45,38 +66,42 @@ sealed interface JsonValue {
         }
     }
 
-    fun renderCompact(): String = when (this) {
-        is Obj -> fields.toSortedMap().entries.joinToString(",", "{", "}") {
-            "${quote(it.key)}:${it.value.renderCompact()}"
+    fun renderCompact(): String =
+        when (this) {
+            is Obj ->
+                fields.toSortedMap().entries.joinToString(",", "{", "}") {
+                    "${quote(it.key)}:${it.value.renderCompact()}"
+                }
+            is Arr -> items.joinToString(",", "[", "]") { it.renderCompact() }
+            is Str -> quote(value)
+            is Num -> renderNumber(value)
+            is Bool -> value.toString()
+            Null -> "null"
         }
-        is Arr -> items.joinToString(",", "[", "]") { it.renderCompact() }
-        is Str -> quote(value)
-        is Num -> renderNumber(value)
-        is Bool -> value.toString()
-        Null -> "null"
-    }
 
     companion object {
-        fun quote(text: String): String = buildString {
-            append('"')
-            for (char in text) {
-                when (char) {
-                    '"' -> append("\\\"")
-                    '\\' -> append("\\\\")
-                    '\n' -> append("\\n")
-                    '\r' -> append("\\r")
-                    '\t' -> append("\\t")
-                    '\b' -> append("\\b")
-                    '' -> append("\\f")
-                    else -> if (char < ' ') {
-                        append("\\u%04x".format(char.code))
-                    } else {
-                        append(char)
+        fun quote(text: String): String =
+            buildString {
+                append('"')
+                for (char in text) {
+                    when (char) {
+                        '"' -> append("\\\"")
+                        '\\' -> append("\\\\")
+                        '\n' -> append("\\n")
+                        '\r' -> append("\\r")
+                        '\t' -> append("\\t")
+                        '\b' -> append("\\b")
+                        '' -> append("\\f")
+                        else ->
+                            if (char < ' ') {
+                                append("\\u%04x".format(char.code))
+                            } else {
+                                append(char)
+                            }
                     }
                 }
+                append('"')
             }
-            append('"')
-        }
 
         fun renderNumber(value: Double): String {
             require(value.isFinite()) { "JSON cannot represent non-finite numbers" }
@@ -90,10 +115,15 @@ sealed interface JsonValue {
         }
 
         fun obj(vararg fields: Pair<String, JsonValue>): Obj = Obj(mapOf(*fields))
+
         fun arr(items: List<JsonValue>): Arr = Arr(items)
+
         fun str(value: String): Str = Str(value)
+
         fun num(value: Long): Num = Num(value.toDouble())
+
         fun num(value: Double): Num = Num(value)
+
         fun bool(value: Boolean): Bool = Bool(value)
     }
 }
@@ -107,7 +137,9 @@ object JsonParser {
         return if (parser.atEnd()) value else null
     }
 
-    private class Parser(private val text: String) {
+    private class Parser(
+        private val text: String,
+    ) {
         private var pos: Int = 0
 
         fun atEnd(): Boolean = pos >= text.length
@@ -130,7 +162,10 @@ object JsonParser {
             }
         }
 
-        private fun parseLiteral(literal: String, value: JsonValue): JsonValue? {
+        private fun parseLiteral(
+            literal: String,
+            value: JsonValue,
+        ): JsonValue? {
             if (!text.startsWith(literal, pos)) return null
             pos += literal.length
             return value

@@ -21,6 +21,7 @@ public data class AudioFormat(
         require(codec.isNotBlank()) { "codec required" }
         require(primingSamples >= 0) { "primingSamples must not be negative" }
     }
+
     /** Samples per AAC frame (1024) or Opus frame; priming default follows AAC. */
     public val samplesPerFrame: Int get() = if (codec == "aac") 1024 else 960
 }
@@ -36,14 +37,17 @@ public data class LoudnessTarget(
         require(truePeakDbtp in -9.0..0.0) { "truePeakDbtp out of range" }
         require(loudnessRangeLu >= 0.0) { "loudnessRangeLu must not be negative" }
     }
+
     /** ffmpeg loudnorm filter argument as data. */
-    public fun loudnormFilter(): String =
-        "loudnorm=I=" + integratedLufs + ":TP=" + truePeakDbtp + ":LRA=" + loudnessRangeLu
+    public fun loudnormFilter(): String = "loudnorm=I=" + integratedLufs + ":TP=" + truePeakDbtp + ":LRA=" + loudnessRangeLu
+
     public companion object {
         /** Social-video default: -14 LUFS integrated. */
         public val SOCIAL: LoudnessTarget = LoudnessTarget(-14.0, -1.0, 11.0)
+
         /** Broadcast default: -23 LUFS integrated. */
         public val BROADCAST: LoudnessTarget = LoudnessTarget(-23.0, -1.0, 7.0)
+
         /** Podcast default: -16 LUFS integrated. */
         public val PODCAST: LoudnessTarget = LoudnessTarget(-16.0, -1.0, 11.0)
     }
@@ -61,6 +65,7 @@ public data class AudioSegmentRange(
         require(startSample >= 0L && endSampleExclusive >= startSample) { "bad sample range" }
         require(primingToTrimSamples >= 0) { "primingToTrimSamples must not be negative" }
     }
+
     /** Sample count in this segment. */
     public val sampleCount: Long get() = endSampleExclusive - startSample
 }
@@ -72,7 +77,11 @@ public object AudioSegmentPlan {
      * rounded to nearest sample. Consecutive segments share the boundary
      * sample index, so ranges tile without drift at any frame rate.
      */
-    public fun sampleAtFrame(frame: Long, frameRate: FrameRate, sampleRate: Int): Long {
+    public fun sampleAtFrame(
+        frame: Long,
+        frameRate: FrameRate,
+        sampleRate: Int,
+    ): Long {
         require(frame >= 0L && sampleRate > 0) { "invalid sampleAtFrame inputs" }
         val numerator = frame * sampleRate.toLong() * frameRate.denominator
         val denominator = frameRate.numerator.toLong()
@@ -80,7 +89,10 @@ public object AudioSegmentPlan {
     }
 
     /** Audio ranges tiling a whole segment plan. */
-    public fun rangesFor(plan: SegmentPlan, format: AudioFormat): List<AudioSegmentRange> =
+    public fun rangesFor(
+        plan: SegmentPlan,
+        format: AudioFormat,
+    ): List<AudioSegmentRange> =
         plan.segments.map { segment ->
             AudioSegmentRange(
                 segmentIndex = segment.index,
@@ -91,29 +103,40 @@ public object AudioSegmentPlan {
         }
 
     /** Total samples for the plan; equals the last segment end. */
-    public fun totalSamples(plan: SegmentPlan, format: AudioFormat): Long =
-        sampleAtFrame(plan.totalFrames, plan.frameRate, format.sampleRate)
+    public fun totalSamples(
+        plan: SegmentPlan,
+        format: AudioFormat,
+    ): Long = sampleAtFrame(plan.totalFrames, plan.frameRate, format.sampleRate)
 
     /**
      * Drift between audio end and video end in samples. By construction
      * this is at most half a sample of rounding; anything larger means a
      * bug upstream, and this function exists to catch it in tests.
      */
-    public fun endDriftSamples(plan: SegmentPlan, format: AudioFormat): Long {
+    public fun endDriftSamples(
+        plan: SegmentPlan,
+        format: AudioFormat,
+    ): Long {
         val ranges = rangesFor(plan, format)
         if (ranges.isEmpty()) return 0L
-        val ideal = plan.totalFrames.toDouble() * format.sampleRate *
-            plan.frameRate.denominator / plan.frameRate.numerator
+        val ideal =
+            plan.totalFrames.toDouble() * format.sampleRate *
+                plan.frameRate.denominator / plan.frameRate.numerator
         return ranges.last().endSampleExclusive - ideal.toLong()
     }
 
     /** ffmpeg audio trim arguments for one segment range, as data. */
-    public fun trimArguments(range: AudioSegmentRange, format: AudioFormat): List<String> {
+    public fun trimArguments(
+        range: AudioSegmentRange,
+        format: AudioFormat,
+    ): List<String> {
         val startSeconds = range.startSample.toDouble() / format.sampleRate
         val durationSeconds = range.sampleCount.toDouble() / format.sampleRate
         return listOf(
-            "-ss", String.format(java.util.Locale.US, "%.6f", startSeconds),
-            "-t", String.format(java.util.Locale.US, "%.6f", durationSeconds),
+            "-ss",
+            String.format(java.util.Locale.US, "%.6f", startSeconds),
+            "-t",
+            String.format(java.util.Locale.US, "%.6f", durationSeconds),
         )
     }
 }

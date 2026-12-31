@@ -22,11 +22,12 @@ object ImageSampler {
         y: Double,
         quality: FilterQuality,
         tileMode: TileMode = TileMode.Clamp,
-    ): ArgbColor = when (quality) {
-        FilterQuality.None -> sampleNearest(image, x, y, tileMode)
-        FilterQuality.Low -> sampleBilinear(image, x, y, tileMode)
-        FilterQuality.Medium, FilterQuality.High -> sampleBicubic(image, x, y, tileMode)
-    }
+    ): ArgbColor =
+        when (quality) {
+            FilterQuality.None -> sampleNearest(image, x, y, tileMode)
+            FilterQuality.Low -> sampleBilinear(image, x, y, tileMode)
+            FilterQuality.Medium, FilterQuality.High -> sampleBicubic(image, x, y, tileMode)
+        }
 
     /** Nearest-neighbor sample. */
     fun sampleNearest(
@@ -72,7 +73,10 @@ object ImageSampler {
         val fx = x - x0
         val fy = y - y0
         // Premultiplied accumulation.
-        var a = 0.0; var r = 0.0; var g = 0.0; var b = 0.0
+        var a = 0.0
+        var r = 0.0
+        var g = 0.0
+        var b = 0.0
         for (j in -1..2) {
             val wy = catmullRomWeight(fy - j)
             for (i in -1..2) {
@@ -100,37 +104,52 @@ object ImageSampler {
         }
     }
 
-    private fun pixelAt(image: PixelBuffer, x: Int, y: Int, tileMode: TileMode): ArgbColor {
+    private fun pixelAt(
+        image: PixelBuffer,
+        x: Int,
+        y: Int,
+        tileMode: TileMode,
+    ): ArgbColor {
         val ix = mapIndex(x, image.width, tileMode) ?: return ArgbColor.TRANSPARENT
         val iy = mapIndex(y, image.height, tileMode) ?: return ArgbColor.TRANSPARENT
         return ArgbColor(image.pixels[iy * image.width + ix])
     }
 
-    private fun mapIndex(index: Int, size: Int, tileMode: TileMode): Int? = when (tileMode) {
-        TileMode.Clamp -> index.coerceIn(0, size - 1)
-        TileMode.Repeat -> ((index % size) + size) % size
-        TileMode.Mirror -> {
-            if (size == 1) {
-                0
-            } else {
-                val period = 2 * size - 2
-                var m = ((index % period) + period) % period
-                if (m >= size) m = period - m
-                m
+    private fun mapIndex(
+        index: Int,
+        size: Int,
+        tileMode: TileMode,
+    ): Int? =
+        when (tileMode) {
+            TileMode.Clamp -> index.coerceIn(0, size - 1)
+            TileMode.Repeat -> ((index % size) + size) % size
+            TileMode.Mirror -> {
+                if (size == 1) {
+                    0
+                } else {
+                    val period = 2 * size - 2
+                    var m = ((index % period) + period) % period
+                    if (m >= size) m = period - m
+                    m
+                }
             }
+            TileMode.Decal -> if (index in 0 until size) index else null
         }
-        TileMode.Decal -> if (index in 0 until size) index else null
-    }
 
-    private fun lerpPremul(a: ArgbColor, b: ArgbColor, t: Double): ArgbColor =
-        a.lerpPremultiplied(b, t)
+    private fun lerpPremul(
+        a: ArgbColor,
+        b: ArgbColor,
+        t: Double,
+    ): ArgbColor = a.lerpPremultiplied(b, t)
 }
 
 /**
  * Mipmap chain for minification: level 0 is the source, each next level is a
  * 2x2 box average. Sampling picks the level by [lod] and trilinear-blends.
  */
-class MipChain(val levels: List<PixelBuffer>) {
+class MipChain(
+    val levels: List<PixelBuffer>,
+) {
     init {
         require(levels.isNotEmpty()) { "mip chain needs at least the base level" }
     }
@@ -145,11 +164,17 @@ class MipChain(val levels: List<PixelBuffer>) {
      * Trilinear sample at base-image coordinates with level of detail [lod]
      * (0 = base, 1 = half size, ...), clamped to the chain.
      */
-    fun sample(x: Double, y: Double, lod: Double, tileMode: TileMode = TileMode.Clamp): ArgbColor {
+    fun sample(
+        x: Double,
+        y: Double,
+        lod: Double,
+        tileMode: TileMode = TileMode.Clamp,
+    ): ArgbColor {
         val clampedLod = lod.coerceIn(0.0, (levels.size - 1).toDouble())
         val level0 = floor(clampedLod).toInt()
         val level1 = min(level0 + 1, levels.size - 1)
         val frac = clampedLod - level0
+
         fun sampleLevel(level: Int): ArgbColor {
             val scale = 1.0 / (1 shl level)
             return ImageSampler.sampleBilinear(
@@ -166,7 +191,10 @@ class MipChain(val levels: List<PixelBuffer>) {
 
     companion object {
         /** Builds a chain down to 1x1 (or [maxLevels]). */
-        fun build(image: PixelBuffer, maxLevels: Int = 16): MipChain {
+        fun build(
+            image: PixelBuffer,
+            maxLevels: Int = 16,
+        ): MipChain {
             val levels = mutableListOf(image)
             var current = image
             while (levels.size < maxLevels && (current.width > 1 || current.height > 1)) {
@@ -175,7 +203,10 @@ class MipChain(val levels: List<PixelBuffer>) {
                 val next = PixelBuffer(nextW, nextH)
                 for (y in 0 until nextH) {
                     for (x in 0 until nextW) {
-                        var a = 0.0; var r = 0.0; var g = 0.0; var b = 0.0
+                        var a = 0.0
+                        var r = 0.0
+                        var g = 0.0
+                        var b = 0.0
                         var count = 0
                         for (dy in 0..1) {
                             for (dx in 0..1) {
@@ -183,16 +214,23 @@ class MipChain(val levels: List<PixelBuffer>) {
                                 val sy = min(current.height - 1, y * 2 + dy)
                                 val c = ArgbColor(current.pixels[sy * current.width + sx])
                                 val af = c.alphaF()
-                                a += af; r += c.redF() * af; g += c.greenF() * af; b += c.blueF() * af
+                                a += af
+                                r += c.redF() * af
+                                g += c.greenF() * af
+                                b += c.blueF() * af
                                 count++
                             }
                         }
-                        a /= count; r /= count; g /= count; b /= count
-                        next.pixels[y * nextW + x] = if (a <= 0.0) {
-                            0
-                        } else {
-                            ArgbColor.fromFloats(r / a, g / a, b / a, a).argb
-                        }
+                        a /= count
+                        r /= count
+                        g /= count
+                        b /= count
+                        next.pixels[y * nextW + x] =
+                            if (a <= 0.0) {
+                                0
+                            } else {
+                                ArgbColor.fromFloats(r / a, g / a, b / a, a).argb
+                            }
                     }
                 }
                 levels.add(next)
@@ -213,14 +251,20 @@ class MipChain(val levels: List<PixelBuffer>) {
  * 4x5 color matrix (row-major, last column is offset in 0..1 space):
  * out = M * [r, g, b, a, 1]. Applied in straight space, clamped.
  */
-class ColorMatrix(val values: DoubleArray) {
+class ColorMatrix(
+    val values: DoubleArray,
+) {
     init {
         require(values.size == 20) { "color matrix needs 20 values, got ${values.size}" }
     }
 
     /** Applies the matrix to one color. */
     fun apply(color: ArgbColor): ArgbColor {
-        val r = color.redF(); val g = color.greenF(); val b = color.blueF(); val a = color.alphaF()
+        val r = color.redF()
+        val g = color.greenF()
+        val b = color.blueF()
+        val a = color.alphaF()
+
         fun row(i: Int): Double =
             values[i * 5] * r + values[i * 5 + 1] * g + values[i * 5 + 2] * b +
                 values[i * 5 + 3] * a + values[i * 5 + 4]
@@ -258,21 +302,37 @@ class ColorMatrix(val values: DoubleArray) {
         return values.indices.all { abs(values[it] - identity.values[it]) < epsilon }
     }
 
-    override fun equals(other: Any?): Boolean =
-        other is ColorMatrix && values.contentEquals(other.values)
+    override fun equals(other: Any?): Boolean = other is ColorMatrix && values.contentEquals(other.values)
 
     override fun hashCode(): Int = values.contentHashCode()
 
     companion object {
         /** Identity matrix. */
-        fun identity(): ColorMatrix = ColorMatrix(
-            doubleArrayOf(
-                1.0, 0.0, 0.0, 0.0, 0.0,
-                0.0, 1.0, 0.0, 0.0, 0.0,
-                0.0, 0.0, 1.0, 0.0, 0.0,
-                0.0, 0.0, 0.0, 1.0, 0.0,
-            ),
-        )
+        fun identity(): ColorMatrix =
+            ColorMatrix(
+                doubleArrayOf(
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                ),
+            )
 
         /** Saturation scale: 0 = grayscale, 1 = identity, >1 oversaturates. */
         fun saturation(amount: Double): ColorMatrix {
@@ -282,10 +342,26 @@ class ColorMatrix(val values: DoubleArray) {
             val b = 0.0722 * inv
             return ColorMatrix(
                 doubleArrayOf(
-                    r + amount, g, b, 0.0, 0.0,
-                    r, g + amount, b, 0.0, 0.0,
-                    r, g, b + amount, 0.0, 0.0,
-                    0.0, 0.0, 0.0, 1.0, 0.0,
+                    r + amount,
+                    g,
+                    b,
+                    0.0,
+                    0.0,
+                    r,
+                    g + amount,
+                    b,
+                    0.0,
+                    0.0,
+                    r,
+                    g,
+                    b + amount,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
                 ),
             )
         }
@@ -294,34 +370,87 @@ class ColorMatrix(val values: DoubleArray) {
         fun grayscale(): ColorMatrix = saturation(0.0)
 
         /** Sepia tone. */
-        fun sepia(): ColorMatrix = ColorMatrix(
-            doubleArrayOf(
-                0.393, 0.769, 0.189, 0.0, 0.0,
-                0.349, 0.686, 0.168, 0.0, 0.0,
-                0.272, 0.534, 0.131, 0.0, 0.0,
-                0.0, 0.0, 0.0, 1.0, 0.0,
-            ),
-        )
+        fun sepia(): ColorMatrix =
+            ColorMatrix(
+                doubleArrayOf(
+                    0.393,
+                    0.769,
+                    0.189,
+                    0.0,
+                    0.0,
+                    0.349,
+                    0.686,
+                    0.168,
+                    0.0,
+                    0.0,
+                    0.272,
+                    0.534,
+                    0.131,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                ),
+            )
 
         /** RGB inversion, alpha kept. */
-        fun invert(): ColorMatrix = ColorMatrix(
-            doubleArrayOf(
-                -1.0, 0.0, 0.0, 0.0, 1.0,
-                0.0, -1.0, 0.0, 0.0, 1.0,
-                0.0, 0.0, -1.0, 0.0, 1.0,
-                0.0, 0.0, 0.0, 1.0, 0.0,
-            ),
-        )
+        fun invert(): ColorMatrix =
+            ColorMatrix(
+                doubleArrayOf(
+                    -1.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    -1.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    -1.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                ),
+            )
 
         /** Brightness offset (-1..1) and contrast scale around 0.5. */
-        fun brightnessContrast(brightness: Double, contrast: Double): ColorMatrix {
+        fun brightnessContrast(
+            brightness: Double,
+            contrast: Double,
+        ): ColorMatrix {
             val offset = brightness + 0.5 * (1.0 - contrast)
             return ColorMatrix(
                 doubleArrayOf(
-                    contrast, 0.0, 0.0, 0.0, offset,
-                    0.0, contrast, 0.0, 0.0, offset,
-                    0.0, 0.0, contrast, 0.0, offset,
-                    0.0, 0.0, 0.0, 1.0, 0.0,
+                    contrast,
+                    0.0,
+                    0.0,
+                    0.0,
+                    offset,
+                    0.0,
+                    contrast,
+                    0.0,
+                    0.0,
+                    offset,
+                    0.0,
+                    0.0,
+                    contrast,
+                    0.0,
+                    offset,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
                 ),
             )
         }
@@ -336,33 +465,65 @@ class ColorMatrix(val values: DoubleArray) {
                     0.213 + cosA * 0.787 - sinA * 0.213,
                     0.715 - cosA * 0.715 - sinA * 0.715,
                     0.072 - cosA * 0.072 + sinA * 0.928,
-                    0.0, 0.0,
+                    0.0,
+                    0.0,
                     0.213 - cosA * 0.213 + sinA * 0.143,
                     0.715 + cosA * 0.285 + sinA * 0.140,
                     0.072 - cosA * 0.072 - sinA * 0.283,
-                    0.0, 0.0,
+                    0.0,
+                    0.0,
                     0.213 - cosA * 0.213 - sinA * 0.787,
                     0.715 - cosA * 0.715 + sinA * 0.715,
                     0.072 + cosA * 0.928 + sinA * 0.072,
-                    0.0, 0.0,
-                    0.0, 0.0, 0.0, 1.0, 0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
                 ),
             )
         }
 
         /** Alpha scale. */
-        fun alphaScale(factor: Double): ColorMatrix = ColorMatrix(
-            doubleArrayOf(
-                1.0, 0.0, 0.0, 0.0, 0.0,
-                0.0, 1.0, 0.0, 0.0, 0.0,
-                0.0, 0.0, 1.0, 0.0, 0.0,
-                0.0, 0.0, 0.0, factor, 0.0,
-                0.0, 0.0, 0.0, 0.0, 1.0,
-            ),
-        )
+        fun alphaScale(factor: Double): ColorMatrix =
+            ColorMatrix(
+                doubleArrayOf(
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    factor,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0,
+                ),
+            )
 
         /** Channel swap helper: builds a permutation matrix from channel indices. */
-        fun channelPermutation(r: Int, g: Int, b: Int): ColorMatrix {
+        fun channelPermutation(
+            r: Int,
+            g: Int,
+            b: Int,
+        ): ColorMatrix {
             val values = DoubleArray(20)
             val sources = intArrayOf(r, g, b)
             for (row in 0 until 3) {

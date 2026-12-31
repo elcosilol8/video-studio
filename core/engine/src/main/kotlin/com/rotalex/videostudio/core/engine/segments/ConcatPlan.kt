@@ -35,6 +35,7 @@ public data class SegmentStreamParameters(
         require(timebaseNumerator > 0 && timebaseDenominator > 0) { "timebase must be positive" }
         require(audioSampleRate >= 0 && audioChannels >= 0) { "audio parameters must not be negative" }
     }
+
     /** Fields that differ from [other], named for error reporting. */
     public fun differences(other: SegmentStreamParameters): List<String> {
         val diffs = mutableListOf<String>()
@@ -75,13 +76,29 @@ public data class ConcatInput(
 /** A concat precondition violation, precise enough to act on. */
 public sealed interface ConcatProblem {
     /** Segment [segmentIndex] does not start with a keyframe. */
-    public data class MissingKeyframe(public val segmentIndex: Int) : ConcatProblem
+    public data class MissingKeyframe(
+        public val segmentIndex: Int,
+    ) : ConcatProblem
+
     /** Segment [segmentIndex] stream parameters differ in [fields]. */
-    public data class ParameterMismatch(public val segmentIndex: Int, public val fields: List<String>) : ConcatProblem
+    public data class ParameterMismatch(
+        public val segmentIndex: Int,
+        public val fields: List<String>,
+    ) : ConcatProblem
+
     /** Timeline gap/overlap before segment [segmentIndex]. */
-    public data class TimelineDiscontinuity(public val segmentIndex: Int, public val expectedStart: Long, public val actualStart: Long) : ConcatProblem
+    public data class TimelineDiscontinuity(
+        public val segmentIndex: Int,
+        public val expectedStart: Long,
+        public val actualStart: Long,
+    ) : ConcatProblem
+
     /** Segment [segmentIndex] is not GOP-aligned at its start. */
-    public data class NotGopAligned(public val segmentIndex: Int, public val startFrame: Long) : ConcatProblem
+    public data class NotGopAligned(
+        public val segmentIndex: Int,
+        public val startFrame: Long,
+    ) : ConcatProblem
+
     /** No inputs at all. */
     public data object EmptyPlan : ConcatProblem
 }
@@ -97,12 +114,16 @@ public data class ConcatPlan(
         require(outputName.isNotBlank()) { "outputName required" }
         require(gopSize > 0) { "gopSize must be positive" }
     }
+
     /** Total output frames. */
     public val totalFrames: Long get() = inputs.sumOf { it.range.frameCount }
+
     /** Total bytes copied by the stream-copy mux. */
     public val totalBytes: Long get() = inputs.sumOf { it.byteSize }
+
     /** Output duration in microseconds. */
     public val durationMicros: Long get() = frameRate.microsForFrames(totalFrames)
+
     /** All precondition violations; empty means stream copy is legal. */
     public fun validate(): List<ConcatProblem> {
         if (inputs.isEmpty()) return listOf(ConcatProblem.EmptyPlan)
@@ -126,8 +147,10 @@ public data class ConcatPlan(
         }
         return problems
     }
+
     /** True when [validate] finds nothing. */
     public fun isValid(): Boolean = validate().isEmpty()
+
     /**
      * ffmpeg concat-demuxer list file content. Paths come from [pathFor] so
      * the caller controls CAS layout; single quotes are escaped per ffmpeg
@@ -141,17 +164,32 @@ public data class ConcatPlan(
         }
         return sb.toString()
     }
+
     /**
      * ffmpeg argument vector (data, not a shell string): concat demuxer in,
      * stream copy out, faststart for progressive playback.
      */
-    public fun ffmpegArguments(concatListPath: String): List<String> = listOf(
-        "ffmpeg", "-hide_banner", "-nostdin", "-y",
-        "-f", "concat", "-safe", "0", "-i", concatListPath,
-        "-map", "0", "-c", "copy",
-        "-movflags", "+faststart",
-        outputName,
-    )
+    public fun ffmpegArguments(concatListPath: String): List<String> =
+        listOf(
+            "ffmpeg",
+            "-hide_banner",
+            "-nostdin",
+            "-y",
+            "-f",
+            "concat",
+            "-safe",
+            "0",
+            "-i",
+            concatListPath,
+            "-map",
+            "0",
+            "-c",
+            "copy",
+            "-movflags",
+            "+faststart",
+            outputName,
+        )
+
     /** Estimated mux wall time at [copyBytesPerSecond] sustained throughput. */
     public fun estimatedMuxMillis(copyBytesPerSecond: Long): Long {
         require(copyBytesPerSecond > 0L) { "throughput must be positive" }
@@ -175,9 +213,10 @@ public object ConcatPlans {
         require(manifest.isComplete()) {
             "manifest incomplete: missing segments ${manifest.missingEntries().map { it.segmentIndex }}"
         }
-        val inputs = manifest.entries.map { entry ->
-            ConcatInput(entry.segmentIndex, entry.key, entry.range, entry.byteSize, keyframeFor(entry), parametersFor(entry))
-        }
+        val inputs =
+            manifest.entries.map { entry ->
+                ConcatInput(entry.segmentIndex, entry.key, entry.range, entry.byteSize, keyframeFor(entry), parametersFor(entry))
+            }
         return ConcatPlan(inputs, outputName, manifest.gopSize, manifest.frameRate)
     }
 }

@@ -12,8 +12,13 @@ import kotlin.math.*
  * al espacio del hueso en la pose actual, ponderado por peso normalizado.
  */
 
-data class Influence(val bone: String, val weight: Double) {
-    init { require(weight >= 0) { "peso de skinning negativo: $weight" } }
+data class Influence(
+    val bone: String,
+    val weight: Double,
+) {
+    init {
+        require(weight >= 0) { "peso de skinning negativo: $weight" }
+    }
 }
 
 data class Vertex(
@@ -21,10 +26,15 @@ data class Vertex(
     val influences: List<Influence>,
     val z: Double = 0.0,
 ) {
-    init { require(influences.isNotEmpty()) { "vértice sin influencias" } }
+    init {
+        require(influences.isNotEmpty()) { "vértice sin influencias" }
+    }
 }
 
-class Mesh(val vertices: List<Vertex>, val triangles: List<IntArray> = emptyList()) {
+class Mesh(
+    val vertices: List<Vertex>,
+    val triangles: List<IntArray> = emptyList(),
+) {
     init {
         for (t in triangles) {
             require(t.size == 3 && t.all { it in vertices.indices }) { "triángulo inválido" }
@@ -33,9 +43,15 @@ class Mesh(val vertices: List<Vertex>, val triangles: List<IntArray> = emptyList
 }
 
 /** Transformación rígida 2D: rotación + traslación. */
-data class Rigid(val angle: Double, val offset: Vec2) {
+data class Rigid(
+    val angle: Double,
+    val offset: Vec2,
+) {
     fun apply(p: Vec2): Vec2 = p.rotate(angle) + offset
-    companion object { val IDENTITY = Rigid(0.0, Vec2.ZERO) }
+
+    companion object {
+        val IDENTITY = Rigid(0.0, Vec2.ZERO)
+    }
 }
 
 /**
@@ -56,15 +72,19 @@ fun Rig.skinTransforms(pose: Pose): Map<String, Rigid> {
 }
 
 /** Deforma la malla con LBS. Pesos se normalizan por vértice. */
-fun Rig.skin(mesh: Mesh, pose: Pose): List<Vec2> {
+fun Rig.skin(
+    mesh: Mesh,
+    pose: Pose,
+): List<Vec2> {
     val transforms = skinTransforms(pose)
     return mesh.vertices.map { v ->
         val total = v.influences.sumOf { it.weight }
         require(total > 0) { "vértice con pesos que suman 0" }
         var acc = Vec2.ZERO
         for (inf in v.influences) {
-            val t = transforms[inf.bone]
-                ?: throw IllegalArgumentException("influencia a hueso inexistente: ${inf.bone}")
+            val t =
+                transforms[inf.bone]
+                    ?: throw IllegalArgumentException("influencia a hueso inexistente: ${inf.bone}")
             acc += t.apply(v.rest) * (inf.weight / total)
         }
         acc
@@ -76,7 +96,10 @@ fun Rig.skin(mesh: Mesh, pose: Pose): List<Vec2> {
  * Se aplica ANTES del skinning (en espacio de reposo) o sobre puntos ya
  * deformados con [applyKeyformsToPoints].
  */
-data class Keyform(val name: String, val deltas: List<Vec2>)
+data class Keyform(
+    val name: String,
+    val deltas: List<Vec2>,
+)
 
 fun applyKeyforms(
     restPoints: List<Vec2>,
@@ -100,15 +123,17 @@ fun applyKeyforms(
 
 /** Pipeline completo: keyforms en reposo -> LBS a la pose. */
 fun Rig.deform(
-    mesh: Mesh, pose: Pose,
+    mesh: Mesh,
+    pose: Pose,
     keyforms: List<Keyform> = emptyList(),
     keyformWeights: Map<String, Double> = emptyMap(),
 ): List<Vec2> {
     val shaped = applyKeyforms(mesh.vertices.map { it.rest }, keyforms, keyformWeights)
-    val shapedMesh = Mesh(
-        mesh.vertices.mapIndexed { i, v -> v.copy(rest = shaped[i]) },
-        mesh.triangles,
-    )
+    val shapedMesh =
+        Mesh(
+            mesh.vertices.mapIndexed { i, v -> v.copy(rest = shaped[i]) },
+            mesh.triangles,
+        )
     return skin(shapedMesh, pose)
 }
 
@@ -138,8 +163,13 @@ class FfdLattice(
         val v = ((p.y - origin.y) / size.y).coerceIn(0.0, 1.0) * (rows - 1)
         val c0 = floor(u).toInt().coerceAtMost(cols - 2)
         val r0 = floor(v).toInt().coerceAtMost(rows - 2)
-        val fu = u - c0; val fv = v - r0
-        fun d(c: Int, r: Int) = displacements[r * cols + c]
+        val fu = u - c0
+        val fv = v - r0
+
+        fun d(
+            c: Int,
+            r: Int,
+        ) = displacements[r * cols + c]
         val top = d(c0, r0).lerp(d(c0 + 1, r0), fu)
         val bottom = d(c0, r0 + 1).lerp(d(c0 + 1, r0 + 1), fu)
         return p + top.lerp(bottom, fv)
@@ -152,7 +182,12 @@ class FfdLattice(
  * Squash & stretch alrededor de un ancla, conservando área:
  * sx = amount, sy = 1/amount. amount>1 estira en X y aplasta en Y.
  */
-fun squashStretch(points: List<Vec2>, anchor: Vec2, amount: Double, angle: Double = 0.0): List<Vec2> {
+fun squashStretch(
+    points: List<Vec2>,
+    anchor: Vec2,
+    amount: Double,
+    angle: Double = 0.0,
+): List<Vec2> {
     require(amount > 0) { "amount debe ser positivo: $amount" }
     return points.map { p ->
         val local = (p - anchor).rotate(-angle)
@@ -165,12 +200,19 @@ fun squashStretch(points: List<Vec2>, anchor: Vec2, amount: Double, angle: Doubl
  * Parallax 2.5D: desplaza un punto según su z y el movimiento de cámara.
  * z=0 plano focal (sin desplazamiento), z>0 cerca (se mueve más, en contra).
  */
-fun parallax(p: Vec2, z: Double, cameraDelta: Vec2, focal: Double = 10.0): Vec2 {
+fun parallax(
+    p: Vec2,
+    z: Double,
+    cameraDelta: Vec2,
+    focal: Double = 10.0,
+): Vec2 {
     require(focal > 0) { "focal debe ser positivo" }
     val factor = z / (focal + z)
     return p - cameraDelta * factor
 }
 
 /** Orden de dibujo 2.5D: z ascendente (lejos primero). Estable. */
-fun <T> drawOrder(items: List<T>, zOf: (T) -> Double): List<T> =
-    items.sortedBy(zOf)
+fun <T> drawOrder(
+    items: List<T>,
+    zOf: (T) -> Double,
+): List<T> = items.sortedBy(zOf)

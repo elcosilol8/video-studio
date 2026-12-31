@@ -22,19 +22,19 @@ public data class TraceContext(
     }
 
     /** W3C `traceparent` header value: `00-<traceId>-<spanId>-<flags>`. */
-    public fun toTraceparent(): String =
-        "00-$traceId-$spanId-${if (sampled) "01" else "00"}"
+    public fun toTraceparent(): String = "00-$traceId-$spanId-${if (sampled) "01" else "00"}"
 
-    public fun child(newSpanId: String): TraceContext =
-        TraceContext(traceId, newSpanId, sampled, parentSpanId = spanId)
+    public fun child(newSpanId: String): TraceContext = TraceContext(traceId, newSpanId, sampled, parentSpanId = spanId)
 
     public companion object {
         public fun isValidTraceId(raw: String): Boolean =
-            raw.length == 32 && raw.all { it in '0'..'9' || it in 'a'..'f' } &&
+            raw.length == 32 &&
+                raw.all { it in '0'..'9' || it in 'a'..'f' } &&
                 raw.any { it != '0' }
 
         public fun isValidSpanId(raw: String): Boolean =
-            raw.length == 16 && raw.all { it in '0'..'9' || it in 'a'..'f' } &&
+            raw.length == 16 &&
+                raw.all { it in '0'..'9' || it in 'a'..'f' } &&
                 raw.any { it != '0' }
 
         /** Parses a `traceparent` header; null on anything malformed. */
@@ -52,8 +52,10 @@ public data class TraceContext(
         /** Deterministic ids from a seed (tests, replayable renders). */
         public fun seeded(seed: Long): TraceContext {
             val rng = SplitMix64(seed)
-            val traceId = "%016x%016x".format(rng.nextLong(), rng.nextLong())
-                .replace(Regex("^0+$"), "00000000000000000000000000000001")
+            val traceId =
+                "%016x%016x"
+                    .format(rng.nextLong(), rng.nextLong())
+                    .replace(Regex("^0+$"), "00000000000000000000000000000001")
             var spanId = "%016x".format(rng.nextLong())
             if (spanId.all { it == '0' }) spanId = "0000000000000001"
             return TraceContext(traceId, spanId, sampled = true)
@@ -68,6 +70,7 @@ public data class TraceContext(
 }
 
 public enum class SpanKind { INTERNAL, SERVER, CLIENT, PRODUCER, CONSUMER }
+
 public enum class SpanStatus { UNSET, OK, ERROR }
 
 public data class SpanEvent(
@@ -94,41 +97,47 @@ public data class Span(
     public val finished: Boolean get() = endEpochMs > 0L
     public val durationMs: Long get() = if (finished) maxOf(0L, endEpochMs - startEpochMs) else 0L
 
-    public fun finish(endEpochMs: Long, status: SpanStatus = SpanStatus.OK, message: String = ""): Span =
-        copy(endEpochMs = maxOf(endEpochMs, startEpochMs), status = status, statusMessage = message)
+    public fun finish(
+        endEpochMs: Long,
+        status: SpanStatus = SpanStatus.OK,
+        message: String = "",
+    ): Span = copy(endEpochMs = maxOf(endEpochMs, startEpochMs), status = status, statusMessage = message)
 
-    public fun withAttribute(key: String, value: LogValue): Span =
-        copy(attributes = attributes + (key to value))
+    public fun withAttribute(
+        key: String,
+        value: LogValue,
+    ): Span = copy(attributes = attributes + (key to value))
 
     public fun withEvent(event: SpanEvent): Span = copy(events = events + event)
 
     /** One-line JSON export (OTLP-shaped subset, stable key order). */
-    public fun toJsonLine(): String = buildString {
-        append("{\"traceId\":").append(JsonEscape.quoted(traceId))
-        append(",\"spanId\":").append(JsonEscape.quoted(spanId))
-        if (parentSpanId.isNotEmpty()) {
-            append(",\"parentSpanId\":").append(JsonEscape.quoted(parentSpanId))
-        }
-        append(",\"name\":").append(JsonEscape.quoted(name))
-        append(",\"kind\":").append(JsonEscape.quoted(kind.name))
-        append(",\"service\":").append(JsonEscape.quoted(serviceName))
-        append(",\"startMs\":").append(startEpochMs)
-        append(",\"endMs\":").append(endEpochMs)
-        append(",\"durationMs\":").append(durationMs)
-        append(",\"status\":").append(JsonEscape.quoted(status.name))
-        if (statusMessage.isNotEmpty()) {
-            append(",\"statusMessage\":").append(JsonEscape.quoted(statusMessage))
-        }
-        if (attributes.isNotEmpty()) {
-            append(",\"attributes\":{")
-            attributes.toSortedMap().entries.forEachIndexed { index, (key, value) ->
-                if (index > 0) append(',')
-                append(JsonEscape.quoted(key)).append(':').append(value.renderJson())
+    public fun toJsonLine(): String =
+        buildString {
+            append("{\"traceId\":").append(JsonEscape.quoted(traceId))
+            append(",\"spanId\":").append(JsonEscape.quoted(spanId))
+            if (parentSpanId.isNotEmpty()) {
+                append(",\"parentSpanId\":").append(JsonEscape.quoted(parentSpanId))
+            }
+            append(",\"name\":").append(JsonEscape.quoted(name))
+            append(",\"kind\":").append(JsonEscape.quoted(kind.name))
+            append(",\"service\":").append(JsonEscape.quoted(serviceName))
+            append(",\"startMs\":").append(startEpochMs)
+            append(",\"endMs\":").append(endEpochMs)
+            append(",\"durationMs\":").append(durationMs)
+            append(",\"status\":").append(JsonEscape.quoted(status.name))
+            if (statusMessage.isNotEmpty()) {
+                append(",\"statusMessage\":").append(JsonEscape.quoted(statusMessage))
+            }
+            if (attributes.isNotEmpty()) {
+                append(",\"attributes\":{")
+                attributes.toSortedMap().entries.forEachIndexed { index, (key, value) ->
+                    if (index > 0) append(',')
+                    append(JsonEscape.quoted(key)).append(':').append(value.renderJson())
+                }
+                append('}')
             }
             append('}')
         }
-        append('}')
-    }
 }
 
 /**
@@ -143,23 +152,36 @@ public class Tracer(
 ) {
     private val finishedSpans = mutableListOf<Span>()
 
-    public fun startRoot(name: String, startEpochMs: Long, seed: Long? = null): Span {
-        val context = if (seed != null) {
-            TraceContext.seeded(seed)
-        } else {
-            val traceId = "%016x%016x".format(idRng.nextLong(), idRng.nextLong())
-            TraceContext(
-                if (traceId.all { it == '0' }) "00000000000000000000000000000001" else traceId,
-                TraceContext.newSpanId(idRng),
-            )
-        }
+    public fun startRoot(
+        name: String,
+        startEpochMs: Long,
+        seed: Long? = null,
+    ): Span {
+        val context =
+            if (seed != null) {
+                TraceContext.seeded(seed)
+            } else {
+                val traceId = "%016x%016x".format(idRng.nextLong(), idRng.nextLong())
+                TraceContext(
+                    if (traceId.all { it == '0' }) "00000000000000000000000000000001" else traceId,
+                    TraceContext.newSpanId(idRng),
+                )
+            }
         return Span(context, name, SpanKind.INTERNAL, startEpochMs, serviceName = serviceName)
     }
 
-    public fun startChild(parent: Span, name: String, startEpochMs: Long, kind: SpanKind = SpanKind.INTERNAL): Span =
+    public fun startChild(
+        parent: Span,
+        name: String,
+        startEpochMs: Long,
+        kind: SpanKind = SpanKind.INTERNAL,
+    ): Span =
         Span(
             parent.context.child(TraceContext.newSpanId(idRng)),
-            name, kind, startEpochMs, serviceName = serviceName,
+            name,
+            kind,
+            startEpochMs,
+            serviceName = serviceName,
         )
 
     public fun startFromRemote(
@@ -167,12 +189,21 @@ public class Tracer(
         name: String,
         startEpochMs: Long,
         kind: SpanKind = SpanKind.SERVER,
-    ): Span = Span(
-        remote.child(TraceContext.newSpanId(idRng)),
-        name, kind, startEpochMs, serviceName = serviceName,
-    )
+    ): Span =
+        Span(
+            remote.child(TraceContext.newSpanId(idRng)),
+            name,
+            kind,
+            startEpochMs,
+            serviceName = serviceName,
+        )
 
-    public fun finish(span: Span, endEpochMs: Long, status: SpanStatus = SpanStatus.OK, message: String = ""): Span {
+    public fun finish(
+        span: Span,
+        endEpochMs: Long,
+        status: SpanStatus = SpanStatus.OK,
+        message: String = "",
+    ): Span {
         val finished = span.finish(endEpochMs, status, message)
         finishedSpans += finished
         sink(finished)
@@ -199,6 +230,7 @@ public class Tracer(
     }
 
     public fun finished(): List<Span> = finishedSpans.toList()
+
     public fun clear() {
         finishedSpans.clear()
     }
@@ -231,13 +263,18 @@ public object TraceAnalysis {
                 childrenOf.getOrPut(parent) { mutableListOf() } += span
             }
         }
-        fun build(span: Span, depth: Int): SpanNode = SpanNode(
-            span,
-            (childrenOf[span.spanId] ?: emptyList())
-                .sortedWith(compareBy<Span> { it.startEpochMs }.thenBy { it.spanId })
-                .map { build(it, depth + 1) },
-            depth,
-        )
+
+        fun build(
+            span: Span,
+            depth: Int,
+        ): SpanNode =
+            SpanNode(
+                span,
+                (childrenOf[span.spanId] ?: emptyList())
+                    .sortedWith(compareBy<Span> { it.startEpochMs }.thenBy { it.spanId })
+                    .map { build(it, depth + 1) },
+                depth,
+            )
         return roots
             .sortedWith(compareBy<Span> { it.startEpochMs }.thenBy { it.spanId })
             .map { build(it, 0) }
@@ -278,11 +315,13 @@ public object TraceAnalysis {
             .sortedWith(compareByDescending<Pair<String, Long>> { it.second }.thenBy { it.first })
     }
 
-    public fun errorSpans(spans: List<Span>): List<Span> =
-        spans.filter { it.status == SpanStatus.ERROR }
+    public fun errorSpans(spans: List<Span>): List<Span> = spans.filter { it.status == SpanStatus.ERROR }
 
     /** ASCII waterfall for terminal diagnostics. */
-    public fun waterfall(spans: List<Span>, width: Int = 60): String {
+    public fun waterfall(
+        spans: List<Span>,
+        width: Int = 60,
+    ): String {
         require(width >= 10) { "width too small" }
         if (spans.isEmpty()) return "(empty trace)"
         val start = spans.minOf { it.startEpochMs }
@@ -332,7 +371,9 @@ public object TraceAnalysis {
 }
 
 /** Bounded span store grouped by trace, with tail-based retention of errors. */
-public class SpanStore(private val maxTraces: Int = 200) {
+public class SpanStore(
+    private val maxTraces: Int = 200,
+) {
     init {
         require(maxTraces > 0) { "maxTraces must be positive" }
     }
@@ -345,17 +386,22 @@ public class SpanStore(private val maxTraces: Int = 200) {
         list += span
         while (traces.size > maxTraces) {
             // Evict the oldest trace without errors first; errors are evidence.
-            val victim = traces.entries.firstOrNull { (_, spans) ->
-                spans.none { it.status == SpanStatus.ERROR }
-            }?.key ?: traces.keys.first()
+            val victim =
+                traces.entries
+                    .firstOrNull { (_, spans) ->
+                        spans.none { it.status == SpanStatus.ERROR }
+                    }?.key ?: traces.keys.first()
             traces.remove(victim)
             evictedTraces++
         }
     }
 
     public fun trace(traceId: String): List<Span> = traces[traceId]?.toList() ?: emptyList()
+
     public fun traceIds(): List<String> = traces.keys.toList()
+
     public fun evicted(): Long = evictedTraces
+
     public val traceCount: Int get() = traces.size
     public val spanCount: Int get() = traces.values.sumOf { it.size }
 

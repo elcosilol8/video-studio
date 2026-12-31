@@ -30,7 +30,9 @@ public object RedMetricsCalculator {
         require(toEpochMs > fromEpochMs) { "empty window" }
         val inWindow = spans.filter { it.startEpochMs in fromEpochMs..toEpochMs && it.finished }
         val windowSeconds = (toEpochMs - fromEpochMs) / 1000.0
-        return inWindow.groupBy { it.name }.entries
+        return inWindow
+            .groupBy { it.name }
+            .entries
             .sortedBy { it.key }
             .map { (operation, operationSpans) ->
                 val durations = operationSpans.map { it.durationMs.toDouble() }.toDoubleArray()
@@ -50,7 +52,10 @@ public object RedMetricsCalculator {
     }
 
     /** Error budget burn implied by RED metrics against an SLO target. */
-    public fun burnRate(metrics: RedMetrics, targetFraction: Double): Double {
+    public fun burnRate(
+        metrics: RedMetrics,
+        targetFraction: Double,
+    ): Double {
         require(targetFraction in 0.0..1.0 && targetFraction < 1.0) { "bad target" }
         val allowed = 1.0 - targetFraction
         return if (allowed <= 0.0) 0.0 else metrics.errorRate / allowed
@@ -62,23 +67,28 @@ public object RedMetricsCalculator {
         maxErrorRate: Double = 0.01,
         maxP95DurationMs: Double = 30_000.0,
         minRequests: Int = 10,
-    ): List<RedMetrics> = metrics
-        .filter { it.requests >= minRequests }
-        .filter { it.errorRate > maxErrorRate || it.p95DurationMs > maxP95DurationMs }
-        .sortedWith(
-            compareByDescending<RedMetrics> { it.errorRate }
-                .thenByDescending { it.p95DurationMs },
-        )
+    ): List<RedMetrics> =
+        metrics
+            .filter { it.requests >= minRequests }
+            .filter { it.errorRate > maxErrorRate || it.p95DurationMs > maxP95DurationMs }
+            .sortedWith(
+                compareByDescending<RedMetrics> { it.errorRate }
+                    .thenByDescending { it.p95DurationMs },
+            )
 
     /** Feeds RED metrics into a registry (counters + histogram) for scraping. */
-    public fun publishTo(metrics: List<RedMetrics>, registry: MetricsRegistry) {
+    public fun publishTo(
+        metrics: List<RedMetrics>,
+        registry: MetricsRegistry,
+    ) {
         val requests = registry.counter("operation_requests_total", "requests by operation")
         val errors = registry.counter("operation_errors_total", "errors by operation")
-        val duration = registry.histogram(
-            "operation_duration_ms",
-            "operation duration",
-            Histogram.FRAME_MS_BUCKETS + doubleArrayOf(500.0, 1000.0, 5000.0, 30000.0),
-        )
+        val duration =
+            registry.histogram(
+                "operation_duration_ms",
+                "operation duration",
+                Histogram.FRAME_MS_BUCKETS + doubleArrayOf(500.0, 1000.0, 5000.0, 30000.0),
+            )
         for (metric in metrics) {
             val labels = labelsOf("operation" to metric.operation)
             requests.inc(labels, metric.requests.toDouble())
@@ -90,12 +100,13 @@ public object RedMetricsCalculator {
     /** Log-derived error rate per logger (when spans are unavailable). */
     public fun errorRatesFromLogs(records: List<LogRecord>): List<Pair<String, Double>> {
         if (records.isEmpty()) return emptyList()
-        return records.groupBy { it.logger }.entries
+        return records
+            .groupBy { it.logger }
+            .entries
             .map { (logger, loggerRecords) ->
                 val errors = loggerRecords.count { it.level.atLeast(LogLevel.ERROR) }
                 logger to errors.toDouble() / loggerRecords.size
-            }
-            .sortedWith(compareByDescending<Pair<String, Double>> { it.second }.thenBy { it.first })
+            }.sortedWith(compareByDescending<Pair<String, Double>> { it.second }.thenBy { it.first })
     }
 }
 
@@ -135,16 +146,18 @@ public object SweepQa {
     ): SweepReport {
         require(cells.isNotEmpty()) { "sweep has no cells" }
         val problems = mutableListOf<String>()
-        val blankCells = cells
-            .filter { it.frame.meanLuma() <= 4.0 || it.frame.meanLuma() >= 251.0 }
-            .map { it.cellId }
+        val blankCells =
+            cells
+                .filter { it.frame.meanLuma() <= 4.0 || it.frame.meanLuma() >= 251.0 }
+                .map { it.cellId }
         if (blankCells.isNotEmpty()) {
             problems += "${blankCells.size} blank cells"
         }
         val byHash = cells.groupBy { it.renderHash }
-        val duplicateCells = byHash.values
-            .filter { it.size > 1 }
-            .map { group -> group.map { it.cellId }.sorted() }
+        val duplicateCells =
+            byHash.values
+                .filter { it.size > 1 }
+                .map { group -> group.map { it.cellId }.sorted() }
         val distinctFraction = byHash.size.toDouble() / cells.size
         if (distinctFraction < minDistinctFraction) {
             problems += "only ${byHash.size}/${cells.size} distinct renders " +
@@ -161,8 +174,10 @@ public object SweepQa {
         for (parameter in parameterNames.sorted()) {
             val values = cells.mapNotNull { it.parameters[parameter] }.toSet()
             if (values.size < 2) continue
-            val hashesByValue = cells.groupBy { it.parameters[parameter] }
-                .mapValues { (_, group) -> group.map { it.renderHash }.toSet() }
+            val hashesByValue =
+                cells
+                    .groupBy { it.parameters[parameter] }
+                    .mapValues { (_, group) -> group.map { it.renderHash }.toSet() }
             val allSame = hashesByValue.values.all { it == hashesByValue.values.first() }
             if (allSame && byHash.size == 1) {
                 problems += "parameter '$parameter' never changes the render"
@@ -180,18 +195,20 @@ public object SweepQa {
         )
     }
 
-    public fun toCheckResult(report: SweepReport): CheckResult = CheckResult(
-        id = "sweep:${report.presetId}",
-        title = "parameter sweep ${report.presetId}",
-        verdict = report.verdict,
-        severity = if (report.verdict == QaVerdict.FAIL) Severity.HIGH else Severity.INFO,
-        message = report.problems.joinToString("; "),
-        measurements = listOf(
-            Measurement("cells", report.cells.toDouble()),
-            Measurement("distinctRenders", report.distinctRenders.toDouble()),
-            Measurement("blankCells", report.blankCells.size.toDouble(), "", "== 0", report.blankCells.isEmpty()),
-        ),
-    )
+    public fun toCheckResult(report: SweepReport): CheckResult =
+        CheckResult(
+            id = "sweep:${report.presetId}",
+            title = "parameter sweep ${report.presetId}",
+            verdict = report.verdict,
+            severity = if (report.verdict == QaVerdict.FAIL) Severity.HIGH else Severity.INFO,
+            message = report.problems.joinToString("; "),
+            measurements =
+                listOf(
+                    Measurement("cells", report.cells.toDouble()),
+                    Measurement("distinctRenders", report.distinctRenders.toDouble()),
+                    Measurement("blankCells", report.blankCells.size.toDouble(), "", "== 0", report.blankCells.isEmpty()),
+                ),
+        )
 
     /**
      * Cartesian grid of parameter values, capped: grids explode, so the cap
@@ -225,9 +242,10 @@ public object SweepQa {
         var attempts = 0
         while (seen.size < sampleCount && attempts < sampleCount * 50) {
             attempts++
-            val cell = parameters.toSortedMap().mapValues { (_, values) ->
-                values[rng.nextInt(values.size)]
-            }
+            val cell =
+                parameters.toSortedMap().mapValues { (_, values) ->
+                    values[rng.nextInt(values.size)]
+                }
             seen += cell
         }
         return seen.toList()

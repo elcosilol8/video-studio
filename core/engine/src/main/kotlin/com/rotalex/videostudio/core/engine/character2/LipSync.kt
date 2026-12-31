@@ -15,6 +15,7 @@ public data class PhonemeEvent(
         require(endSeconds >= startSeconds) { "phoneme end before start" }
         require(startSeconds.isFinite() && endSeconds.isFinite()) { "times must be finite" }
     }
+
     public val duration: Double get() = endSeconds - startSeconds
     public val center: Double get() = (startSeconds + endSeconds) / 2.0
 }
@@ -30,6 +31,7 @@ public data class VisemeEvent(
         require(endSeconds >= startSeconds) { "viseme end before start" }
         require(strength in 0.0..1.5) { "strength out of range" }
     }
+
     public val duration: Double get() = endSeconds - startSeconds
     public val center: Double get() = (startSeconds + endSeconds) / 2.0
 }
@@ -93,17 +95,22 @@ public class LipSyncTimeline(
     }
 
     /** Mouth shape parameters at [timeSeconds]. */
-    public fun mouthAt(timeSeconds: Double): MouthShape =
-        MouthShape.fromWeights(weightsAt(timeSeconds))
+    public fun mouthAt(timeSeconds: Double): MouthShape = MouthShape.fromWeights(weightsAt(timeSeconds))
 
     /**
      * Dominance of [event] at [time]: 1 inside the event (with minimum
      * hold), raised-cosine falloff across the spread window outside.
      */
-    public fun dominance(event: VisemeEvent, timeSeconds: Double): Double {
-        val anticipation = if (event.viseme == Viseme.BMP) {
-            settings.closureAnticipationSeconds
-        } else 0.0
+    public fun dominance(
+        event: VisemeEvent,
+        timeSeconds: Double,
+    ): Double {
+        val anticipation =
+            if (event.viseme == Viseme.BMP) {
+                settings.closureAnticipationSeconds
+            } else {
+                0.0
+            }
         val start = event.startSeconds - anticipation
         val end = max(event.endSeconds, start + settings.minimumHoldSeconds)
         if (timeSeconds in start..end) return 1.0
@@ -116,19 +123,22 @@ public class LipSyncTimeline(
     }
 
     /** Events overlapping [startSeconds, endSeconds]. */
-    public fun eventsInRange(startSeconds: Double, endSeconds: Double): List<VisemeEvent> =
-        events.filter { it.endSeconds >= startSeconds && it.startSeconds <= endSeconds }
+    public fun eventsInRange(
+        startSeconds: Double,
+        endSeconds: Double,
+    ): List<VisemeEvent> = events.filter { it.endSeconds >= startSeconds && it.startSeconds <= endSeconds }
 
     /** Timeline shifted by [offsetSeconds] (audio start alignment). */
-    public fun shifted(offsetSeconds: Double): LipSyncTimeline = LipSyncTimeline(
-        events.map {
-            it.copy(
-                startSeconds = it.startSeconds + offsetSeconds,
-                endSeconds = it.endSeconds + offsetSeconds,
-            )
-        },
-        settings,
-    )
+    public fun shifted(offsetSeconds: Double): LipSyncTimeline =
+        LipSyncTimeline(
+            events.map {
+                it.copy(
+                    startSeconds = it.startSeconds + offsetSeconds,
+                    endSeconds = it.endSeconds + offsetSeconds,
+                )
+            },
+            settings,
+        )
 
     /** Timeline time-scaled (voice speed change). */
     public fun scaled(factor: Double): LipSyncTimeline {
@@ -152,17 +162,19 @@ public object LipSyncBuilder {
         phonemes: List<PhonemeEvent>,
         settings: CoarticulationSettings = CoarticulationSettings(),
     ): LipSyncTimeline {
-        val events = phonemes.map { phoneme ->
-            val viseme = PhonemeMap.fromArpabet(phoneme.phoneme) ?: Viseme.REST
-            // Vowels articulate stronger; short consonants weaker.
-            val strength = when {
-                viseme == Viseme.BMP -> 1.2
-                PhonemeMap.isVowelArpabet(phoneme.phoneme) -> 1.0
-                phoneme.duration < 0.04 -> 0.7
-                else -> 0.9
+        val events =
+            phonemes.map { phoneme ->
+                val viseme = PhonemeMap.fromArpabet(phoneme.phoneme) ?: Viseme.REST
+                // Vowels articulate stronger; short consonants weaker.
+                val strength =
+                    when {
+                        viseme == Viseme.BMP -> 1.2
+                        PhonemeMap.isVowelArpabet(phoneme.phoneme) -> 1.0
+                        phoneme.duration < 0.04 -> 0.7
+                        else -> 0.9
+                    }
+                VisemeEvent(viseme, phoneme.startSeconds, phoneme.endSeconds, strength)
             }
-            VisemeEvent(viseme, phoneme.startSeconds, phoneme.endSeconds, strength)
-        }
         return LipSyncTimeline(mergeAdjacent(events), settings)
     }
 
@@ -171,12 +183,14 @@ public object LipSyncBuilder {
         phonemes: List<PhonemeEvent>,
         settings: CoarticulationSettings = CoarticulationSettings(),
     ): LipSyncTimeline {
-        val events = phonemes.map { phoneme ->
-            VisemeEvent(
-                PhonemeMap.fromIpa(phoneme.phoneme) ?: Viseme.REST,
-                phoneme.startSeconds, phoneme.endSeconds,
-            )
-        }
+        val events =
+            phonemes.map { phoneme ->
+                VisemeEvent(
+                    PhonemeMap.fromIpa(phoneme.phoneme) ?: Viseme.REST,
+                    phoneme.startSeconds,
+                    phoneme.endSeconds,
+                )
+            }
         return LipSyncTimeline(mergeAdjacent(events), settings)
     }
 
@@ -193,12 +207,14 @@ public object LipSyncBuilder {
         require(durationSeconds > 0.0) { "duration must be positive" }
         val visemes = SpanishGraphemeMap.toVisemes(text)
         if (visemes.isEmpty()) return LipSyncTimeline(emptyList(), settings)
-        fun weightOf(viseme: Viseme): Double = when (viseme) {
-            Viseme.REST -> 1.6
-            Viseme.AA, Viseme.AE, Viseme.EH, Viseme.EE, Viseme.OH, Viseme.OO -> 1.25
-            Viseme.BMP -> 0.75
-            else -> 0.9
-        }
+
+        fun weightOf(viseme: Viseme): Double =
+            when (viseme) {
+                Viseme.REST -> 1.6
+                Viseme.AA, Viseme.AE, Viseme.EH, Viseme.EE, Viseme.OH, Viseme.OO -> 1.25
+                Viseme.BMP -> 0.75
+                else -> 0.9
+            }
         val totalWeight = visemes.sumOf { weightOf(it) }
         val events = ArrayList<VisemeEvent>()
         var cursor = 0.0
@@ -216,13 +232,15 @@ public object LipSyncBuilder {
         val merged = ArrayList<VisemeEvent>()
         for (event in events.sortedBy { it.startSeconds }) {
             val last = merged.lastOrNull()
-            if (last != null && last.viseme == event.viseme &&
+            if (last != null &&
+                last.viseme == event.viseme &&
                 event.startSeconds <= last.endSeconds + 0.02
             ) {
-                merged[merged.size - 1] = last.copy(
-                    endSeconds = max(last.endSeconds, event.endSeconds),
-                    strength = max(last.strength, event.strength),
-                )
+                merged[merged.size - 1] =
+                    last.copy(
+                        endSeconds = max(last.endSeconds, event.endSeconds),
+                        strength = max(last.strength, event.strength),
+                    )
             } else {
                 merged.add(event)
             }
@@ -284,7 +302,9 @@ public class AmplitudeLipSync(
     public companion object {
         /** RMS envelope of mono samples, one value per video frame. */
         public fun envelopeFromSamples(
-            samples: FloatArray, sampleRate: Int, frameRate: Double,
+            samples: FloatArray,
+            sampleRate: Int,
+            frameRate: Double,
         ): DoubleArray {
             require(sampleRate > 0 && frameRate > 0) { "rates must be positive" }
             val samplesPerFrame = (sampleRate / frameRate).toInt().coerceAtLeast(1)
@@ -307,7 +327,10 @@ public class AmplitudeLipSync(
  */
 public object LipSyncQuality {
     /** Maximum jaw-open change per second sampled at [sampleRate] Hz. */
-    public fun maxJawVelocity(timeline: LipSyncTimeline, sampleRate: Double = 120.0): Double {
+    public fun maxJawVelocity(
+        timeline: LipSyncTimeline,
+        sampleRate: Double = 120.0,
+    ): Double {
         val duration = timeline.durationSeconds
         if (duration <= 0.0) return 0.0
         var previous = timeline.mouthAt(0.0).jawOpen
@@ -325,13 +348,15 @@ public object LipSyncQuality {
 
     /** Fraction of BMP events where lip press exceeds [threshold]. */
     public fun closureHitRate(
-        timeline: LipSyncTimeline, threshold: Double = 0.7,
+        timeline: LipSyncTimeline,
+        threshold: Double = 0.7,
     ): Double {
         val closures = timeline.events.filter { it.viseme == Viseme.BMP }
         if (closures.isEmpty()) return 1.0
-        val hits = closures.count { event ->
-            timeline.mouthAt(event.center).lipPress >= threshold
-        }
+        val hits =
+            closures.count { event ->
+                timeline.mouthAt(event.center).lipPress >= threshold
+            }
         return hits.toDouble() / closures.size
     }
 }

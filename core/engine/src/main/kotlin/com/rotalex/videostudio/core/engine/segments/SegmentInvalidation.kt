@@ -14,16 +14,21 @@ package com.rotalex.videostudio.core.engine.segments
 public enum class ChangeScope {
     /** Only segments overlapping the range (local scene/preset edit). */
     LOCAL,
+
     /** Overlapping segments and everything after (insert/delete/retime). */
     FROM_RANGE_ONWARD,
+
     /** Whole timeline (canvas, global style, frame rate, codec profile). */
     GLOBAL,
+
     /** No video segment (audio, captions, metadata, publishing fields). */
     NONE,
 }
 
 /** Kinds of edit the editor can report, with their default scope. */
-public enum class ChangeKind(public val defaultScope: ChangeScope) {
+public enum class ChangeKind(
+    public val defaultScope: ChangeScope,
+) {
     SCENE_CONTENT(ChangeScope.LOCAL),
     SCENE_PRESET(ChangeScope.LOCAL),
     TEXT_CONTENT(ChangeScope.LOCAL),
@@ -60,8 +65,10 @@ public data class InvalidationResult(
 ) {
     /** True when nothing must be re-encoded. */
     public val isNoOp: Boolean get() = invalidatedIndexes.isEmpty()
+
     /** True when every segment must be re-encoded. */
     public fun isFullRebuild(segmentCount: Int): Boolean = invalidatedIndexes.size == segmentCount && segmentCount > 0
+
     /** Fraction of segments kept, in [0,1]. */
     public fun keptFraction(segmentCount: Int): Double =
         if (segmentCount == 0) 1.0 else keptIndexes.size.toDouble() / segmentCount.toDouble()
@@ -74,9 +81,16 @@ public object SegmentInvalidation {
      * Transition changes also invalidate the following segment, because a
      * transition blends frames from both sides of its boundary.
      */
-    public fun invalidate(plan: SegmentPlan, changes: List<TimelineChange>): InvalidationResult {
+    public fun invalidate(
+        plan: SegmentPlan,
+        changes: List<TimelineChange>,
+    ): InvalidationResult {
         val reasons = mutableMapOf<Int, MutableList<ChangeKind>>()
-        fun mark(index: Int, kind: ChangeKind) {
+
+        fun mark(
+            index: Int,
+            kind: ChangeKind,
+        ) {
             if (index in plan.segments.indices) reasons.getOrPut(index) { mutableListOf() }.add(kind)
         }
         for (change in changes) {
@@ -101,7 +115,11 @@ public object SegmentInvalidation {
             }
         }
         val invalidated = reasons.keys.toSortedSet()
-        val kept = plan.segments.map { it.index }.filter { it !in invalidated }.toSortedSet()
+        val kept =
+            plan.segments
+                .map { it.index }
+                .filter { it !in invalidated }
+                .toSortedSet()
         return InvalidationResult(invalidated, kept, reasons.mapValues { it.value.toList() })
     }
 
@@ -117,10 +135,11 @@ public object SegmentInvalidation {
         kind: ChangeKind = ChangeKind.SCENE_CONTENT,
     ): InvalidationResult {
         require(guardFrames >= 0L) { "guardFrames must not be negative" }
-        val expanded = FrameRange(
-            maxOf(0L, range.startFrame - guardFrames),
-            minOf(plan.totalFrames, range.endFrameExclusive + guardFrames),
-        )
+        val expanded =
+            FrameRange(
+                maxOf(0L, range.startFrame - guardFrames),
+                minOf(plan.totalFrames, range.endFrameExclusive + guardFrames),
+            )
         return invalidate(plan, listOf(TimelineChange(kind, expanded)))
     }
 
@@ -133,8 +152,10 @@ public object SegmentInvalidation {
         result: InvalidationResult,
         newKeysByIndex: Map<Int, CasKey>,
         casContains: (CasKey) -> Boolean,
-    ): Set<Int> = result.invalidatedIndexes.filter { index ->
-        val key = newKeysByIndex[index]
-        key == null || !casContains(key)
-    }.toSortedSet()
+    ): Set<Int> =
+        result.invalidatedIndexes
+            .filter { index ->
+                val key = newKeysByIndex[index]
+                key == null || !casContains(key)
+            }.toSortedSet()
 }

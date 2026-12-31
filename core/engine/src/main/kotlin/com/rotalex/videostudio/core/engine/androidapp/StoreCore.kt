@@ -19,14 +19,24 @@ public data class Reduction<S, E>(
 )
 
 public fun interface Reducer<S, I, E> {
-    public fun reduce(state: S, intent: I): Reduction<S, E>
+    public fun reduce(
+        state: S,
+        intent: I,
+    ): Reduction<S, E>
 }
 
 /** Middleware may observe, transform or swallow intents before reduction. */
 public interface Middleware<S, I, E> {
-    public fun before(state: S, intent: I): I? = intent
-    public fun after(previous: S, intent: I, reduction: Reduction<S, E>): Reduction<S, E> =
-        reduction
+    public fun before(
+        state: S,
+        intent: I,
+    ): I? = intent
+
+    public fun after(
+        previous: S,
+        intent: I,
+        reduction: Reduction<S, E>,
+    ): Reduction<S, E> = reduction
 }
 
 /**
@@ -115,8 +125,13 @@ public class IntentLogMiddleware<S, I, E>(
     private val capacity: Int = 200,
 ) : Middleware<S, I, E> {
     private val entries = ArrayDeque<String>()
+
     public fun entries(): List<String> = entries.toList()
-    override fun before(state: S, intent: I): I {
+
+    override fun before(
+        state: S,
+        intent: I,
+    ): I {
         entries.addLast(nameOf(intent))
         while (entries.size > capacity) entries.removeFirst()
         return intent
@@ -130,7 +145,11 @@ public class ThrottleMiddleware<S, I, E>(
     private val nowMs: () -> EpochMs,
 ) : Middleware<S, I, E> {
     private val lastSeen = HashMap<String, EpochMs>()
-    override fun before(state: S, intent: I): I? {
+
+    override fun before(
+        state: S,
+        intent: I,
+    ): I? {
         val key = keyOf(intent) ?: return intent
         val now = nowMs()
         val last = lastSeen[key]

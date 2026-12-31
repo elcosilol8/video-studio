@@ -14,11 +14,15 @@ class ProjectsVideosTest {
     fun `project lifecycle and tags`() {
         val world = TestFixtures.World()
         val created = world.createAccount()
-        val project = world.catalogService.createProject(
-            created.account.id, created.owner.id, "Serie Procrastinación",
-            ProjectKind.SOCIAL_SERIES, tags = setOf("Educación", "hábitos"),
-            nowEpochSec = now,
-        )
+        val project =
+            world.catalogService.createProject(
+                created.account.id,
+                created.owner.id,
+                "Serie Procrastinación",
+                ProjectKind.SOCIAL_SERIES,
+                tags = setOf("Educación", "hábitos"),
+                nowEpochSec = now,
+            )
         assertEquals("serie-procrastinacion", project.slug)
         assertEquals(setOf("educacion", "habitos"), project.tags)
         val active = project.transitionTo(ProjectStatus.ACTIVE, now + 10)
@@ -38,16 +42,21 @@ class ProjectsVideosTest {
         val created = world.createAccount(PlanTier.FREE)
         repeat(3) { index ->
             world.catalogService.createProject(
-                created.account.id, created.owner.id, "Proyecto $index",
+                created.account.id,
+                created.owner.id,
+                "Proyecto $index",
                 nowEpochSec = now,
             )
         }
-        val error = assertThrows(FactoryException::class.java) {
-            world.catalogService.createProject(
-                created.account.id, created.owner.id, "Cuarto",
-                nowEpochSec = now,
-            )
-        }
+        val error =
+            assertThrows(FactoryException::class.java) {
+                world.catalogService.createProject(
+                    created.account.id,
+                    created.owner.id,
+                    "Cuarto",
+                    nowEpochSec = now,
+                )
+            }
         assertEquals(FactoryErrorCode.QUOTA_EXCEEDED, error.code)
     }
 
@@ -55,13 +64,19 @@ class ProjectsVideosTest {
     fun `viewer cannot create project`() {
         val world = TestFixtures.World()
         val created = world.createAccount()
-        val viewer = world.addMember(
-            created.account.id, created.owner.id, "viewer@example.com",
-            Role.VIEWER,
-        )
+        val viewer =
+            world.addMember(
+                created.account.id,
+                created.owner.id,
+                "viewer@example.com",
+                Role.VIEWER,
+            )
         assertThrows(FactoryException::class.java) {
             world.catalogService.createProject(
-                created.account.id, viewer.userId, "Nope", nowEpochSec = now,
+                created.account.id,
+                viewer.userId,
+                "Nope",
+                nowEpochSec = now,
             )
         }
     }
@@ -69,9 +84,16 @@ class ProjectsVideosTest {
     @Test
     fun `folder tree moves and cycle guard`() {
         val ids = IdFactory(21L)
-        fun folder(name: String, parentId: String?) = Folder(
-            id = ids.next(IdKind.FOLDER), accountId = "acc_test",
-            name = name, parentId = parentId, createdAtEpochSec = now,
+
+        fun folder(
+            name: String,
+            parentId: String?,
+        ) = Folder(
+            id = ids.next(IdKind.FOLDER),
+            accountId = "acc_test",
+            name = name,
+            parentId = parentId,
+            createdAtEpochSec = now,
         )
         val root = folder("Root", null)
         val child = folder("Child", root.id)
@@ -95,14 +117,17 @@ class ProjectsVideosTest {
             setOf("uno", "dos", "tres"),
             TagRules.parseList("uno, dos; tres"),
         )
-        val suggestions = TagRules.suggest(
-            "educasion", setOf("educacion", "deporte"),
-        )
+        val suggestions =
+            TagRules.suggest(
+                "educasion",
+                setOf("educacion", "deporte"),
+            )
         assertEquals(listOf("educacion"), suggestions)
-        val related = TagRules.relatedTags(
-            "educacion",
-            listOf(setOf("educacion", "habitos"), setOf("educacion", "ciencia")),
-        )
+        val related =
+            TagRules.relatedTags(
+                "educacion",
+                listOf(setOf("educacion", "habitos"), setOf("educacion", "ciencia")),
+            )
         assertTrue(related.containsAll(listOf("habitos", "ciencia")))
     }
 
@@ -110,17 +135,26 @@ class ProjectsVideosTest {
     fun `video creation creates initial version and counts`() {
         val world = TestFixtures.World()
         val created = world.createAccount()
-        val project = world.catalogService.createProject(
-            created.account.id, created.owner.id, "Serie", nowEpochSec = now,
-        )
-        val (video, version) = world.catalogService.createVideo(
-            created.account.id, created.owner.id, project.id,
-            "Por qué procrastinás", nowEpochSec = now,
-        )
+        val project =
+            world.catalogService.createProject(
+                created.account.id,
+                created.owner.id,
+                "Serie",
+                nowEpochSec = now,
+            )
+        val (video, version) =
+            world.catalogService.createVideo(
+                created.account.id,
+                created.owner.id,
+                project.id,
+                "Por qué procrastinás",
+                nowEpochSec = now,
+            )
         assertEquals(1, version.number)
         assertEquals(version.id, video.currentVersionId)
         assertEquals(
-            1, world.catalog.projectOrThrow(project.id).videoCount,
+            1,
+            world.catalog.projectOrThrow(project.id).videoCount,
         )
         val engine = world.accountService.quotaEngine(created.account)
         assertEquals(1L, engine.used(QuotaDimension.VIDEOS_PER_MONTH, now))
@@ -130,27 +164,45 @@ class ProjectsVideosTest {
     fun `video status flow and scheduling`() {
         val world = TestFixtures.World()
         val created = world.createAccount()
-        val project = world.catalogService.createProject(
-            created.account.id, created.owner.id, "Serie", nowEpochSec = now,
-        )
-        val (video, _) = world.catalogService.createVideo(
-            created.account.id, created.owner.id, project.id, "Video",
-            nowEpochSec = now,
-        )
+        val project =
+            world.catalogService.createProject(
+                created.account.id,
+                created.owner.id,
+                "Serie",
+                nowEpochSec = now,
+            )
+        val (video, _) =
+            world.catalogService.createVideo(
+                created.account.id,
+                created.owner.id,
+                project.id,
+                "Video",
+                nowEpochSec = now,
+            )
         assertThrows(FactoryException::class.java) {
             world.catalogService.transitionVideo(
-                created.account.id, created.owner.id, video.id,
-                VideoStatus.PUBLISHED, now,
+                created.account.id,
+                created.owner.id,
+                video.id,
+                VideoStatus.PUBLISHED,
+                now,
             )
         }
         world.catalogService.transitionVideo(
-            created.account.id, created.owner.id, video.id,
-            VideoStatus.RENDERING, now,
+            created.account.id,
+            created.owner.id,
+            video.id,
+            VideoStatus.RENDERING,
+            now,
         )
-        val ready = world.catalogService.transitionVideo(
-            created.account.id, created.owner.id, video.id,
-            VideoStatus.READY, now,
-        )
+        val ready =
+            world.catalogService.transitionVideo(
+                created.account.id,
+                created.owner.id,
+                video.id,
+                VideoStatus.READY,
+                now,
+            )
         val scheduled = ready.schedule(now + 3600, now)
         assertEquals(VideoStatus.SCHEDULED, scheduled.status)
         assertThrows(IllegalArgumentException::class.java) {
@@ -162,17 +214,28 @@ class ProjectsVideosTest {
     fun `caption problems detected`() {
         val world = TestFixtures.World()
         val created = world.createAccount()
-        val project = world.catalogService.createProject(
-            created.account.id, created.owner.id, "Serie", nowEpochSec = now,
-        )
-        val (video, _) = world.catalogService.createVideo(
-            created.account.id, created.owner.id, project.id, "Video",
-            nowEpochSec = now,
-        )
+        val project =
+            world.catalogService.createProject(
+                created.account.id,
+                created.owner.id,
+                "Serie",
+                nowEpochSec = now,
+            )
+        val (video, _) =
+            world.catalogService.createVideo(
+                created.account.id,
+                created.owner.id,
+                project.id,
+                "Video",
+                nowEpochSec = now,
+            )
         assertTrue(video.captionProblems().contains("caption is empty"))
-        val withCaption = video.withCaption(
-            "Texto", listOf("#habitos", "#habitos"), now,
-        )
+        val withCaption =
+            video.withCaption(
+                "Texto",
+                listOf("#habitos", "#habitos"),
+                now,
+            )
         assertTrue(
             withCaption.captionProblems().any { it.contains("duplicate") },
         )
@@ -182,10 +245,12 @@ class ProjectsVideosTest {
     @Test
     fun `aspect ratios and spec math`() {
         assertEquals(
-            AspectRatio.VERTICAL_9_16, AspectRatio.fromLabel("9:16"),
+            AspectRatio.VERTICAL_9_16,
+            AspectRatio.fromLabel("9:16"),
         )
         assertEquals(
-            AspectRatio.LANDSCAPE_16_9, AspectRatio.closest(1920, 1080),
+            AspectRatio.LANDSCAPE_16_9,
+            AspectRatio.closest(1920, 1080),
         )
         assertTrue(AspectRatio.VERTICAL_9_16.isVertical())
         val spec = VideoSpec(durationMs = 45_000, fps = 30)
@@ -201,30 +266,45 @@ class ProjectsVideosTest {
         val reel = RenditionPresets.byName("instagram-reel-1080")!!
         assertEquals(AspectRatio.VERTICAL_9_16, reel.aspectRatio)
         assertTrue(reel.estimatedBytes(45.0) > 0)
-        val compatible = RenditionPresets.compatible(
-            45.0, AspectRatio.VERTICAL_9_16,
-        )
+        val compatible =
+            RenditionPresets.compatible(
+                45.0,
+                AspectRatio.VERTICAL_9_16,
+            )
         assertTrue(compatible.any { it.name == "instagram-reel-1080" })
         assertFalse(compatible.any { it.name == "whatsapp-status" })
-        val problems = RenditionPresets.validateAgainst(
-            reel, VideoSpec(durationMs = 120_000),
-        )
+        val problems =
+            RenditionPresets.validateAgainst(
+                reel,
+                VideoSpec(durationMs = 120_000),
+            )
         assertTrue(problems.any { it.contains("duration") })
     }
 
     @Test
     fun `asset dedup and attribution`() {
         val ids = IdFactory(31L)
-        fun asset(name: String, checksum: String, size: Long) = CatalogAsset(
-            id = ids.next(IdKind.ASSET), accountId = "acc_test", name = name,
-            kind = AssetKind.IMAGE, mimeType = "image/png", sizeBytes = size,
-            checksum = checksum, createdAtEpochSec = now,
+
+        fun asset(
+            name: String,
+            checksum: String,
+            size: Long,
+        ) = CatalogAsset(
+            id = ids.next(IdKind.ASSET),
+            accountId = "acc_test",
+            name = name,
+            kind = AssetKind.IMAGE,
+            mimeType = "image/png",
+            sizeBytes = size,
+            checksum = checksum,
+            createdAtEpochSec = now,
         )
-        val assets = listOf(
-            asset("a.png", "hash1", 1000),
-            asset("b.png", "hash1", 1000),
-            asset("c.png", "hash2", 500),
-        )
+        val assets =
+            listOf(
+                asset("a.png", "hash1", 1000),
+                asset("b.png", "hash1", 1000),
+                asset("c.png", "hash2", 500),
+            )
         assertEquals(1, AssetRules.duplicates(assets).size)
         assertEquals(1000L, AssetRules.reclaimableBytes(assets))
         assertEquals("image/png", AssetRules.mimeForFileName("foto.PNG"))

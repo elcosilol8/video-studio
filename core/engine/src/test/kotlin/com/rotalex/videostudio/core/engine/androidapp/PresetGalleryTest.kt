@@ -6,31 +6,33 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class PresetGalleryTest {
-
     private fun preset(
         id: String,
         family: String = "kinetic",
         popularity: Int = 0,
         requiredPlan: PlanTier = PlanTier.FREE,
         tags: List<String> = emptyList(),
-    ): PresetSummary = PresetSummary(
-        id = id,
-        name = "Preset $id",
-        family = family,
-        tags = tags,
-        popularity = popularity,
-        requiredPlan = requiredPlan,
-        addedAtMs = Fixtures.NOW,
-    )
+    ): PresetSummary =
+        PresetSummary(
+            id = id,
+            name = "Preset $id",
+            family = family,
+            tags = tags,
+            popularity = popularity,
+            requiredPlan = requiredPlan,
+            addedAtMs = Fixtures.NOW,
+        )
 
-    private val catalogue = PresetCatalogue(
-        presets = listOf(
-            preset("p1", popularity = 10, tags = listOf("title")),
-            preset("p2", popularity = 50),
-            preset("p3", family = "data", popularity = 30, requiredPlan = PlanTier.PRO),
-            preset("p4", family = "data", popularity = 5),
-        ),
-    )
+    private val catalogue =
+        PresetCatalogue(
+            presets =
+                listOf(
+                    preset("p1", popularity = 10, tags = listOf("title")),
+                    preset("p2", popularity = 50),
+                    preset("p3", family = "data", popularity = 30, requiredPlan = PlanTier.PRO),
+                    preset("p4", family = "data", popularity = 5),
+                ),
+        )
 
     @Test
     fun `families sections and sorting`() {
@@ -49,9 +51,12 @@ class PresetGalleryTest {
 
     @Test
     fun `plan gating in search and application`() {
-        val available = catalogue.search(
-            "", plan = PlanTier.FREE, onlyAvailable = true,
-        )
+        val available =
+            catalogue.search(
+                "",
+                plan = PlanTier.FREE,
+                onlyAvailable = true,
+            )
         assertFalse(available.any { it.id == "p3" })
         val proPreset = catalogue.byId("p3")!!
         assertTrue(
@@ -83,29 +88,44 @@ class PresetGalleryTest {
         assertTrue(
             planPresetApplication(vertical, Fixtures.video(), PlanTier.PRO, 999_999).isErr,
         )
-        val application = planPresetApplication(
-            vertical, Fixtures.video(), PlanTier.PRO, insertAtMs = 1_000,
-        ).valueOrNull()!!
+        val application =
+            planPresetApplication(
+                vertical,
+                Fixtures.video(),
+                PlanTier.PRO,
+                insertAtMs = 1_000,
+            ).valueOrNull()!!
         assertEquals(1_000, application.insertAtMs)
     }
 
     @Test
     fun `template clone respects plan quota and title uniqueness`() {
-        val template = ProjectTemplate(
-            id = "t1", name = "Podcast clips", description = "",
-            category = "social", videoCount = 3,
-        )
+        val template =
+            ProjectTemplate(
+                id = "t1",
+                name = "Podcast clips",
+                description = "",
+                category = "social",
+                videoCount = 3,
+            )
         assertEquals(
             "Podcast clips (2)",
             planTemplateClone(
-                template, PlanTier.FREE, quota = null,
+                template,
+                PlanTier.FREE,
+                quota = null,
                 existingTitles = listOf("Podcast clips"),
             ).valueOrNull(),
         )
-        val fullQuota = QuotaSnapshot(
-            PlanTier.FREE, projectCount = 3, renderMinutesUsed = 0,
-            storageUsedBytes = 0, memberCount = 1, periodEndsAtMs = Fixtures.NOW,
-        )
+        val fullQuota =
+            QuotaSnapshot(
+                PlanTier.FREE,
+                projectCount = 3,
+                renderMinutesUsed = 0,
+                storageUsedBytes = 0,
+                memberCount = 1,
+                periodEndsAtMs = Fixtures.NOW,
+            )
         assertTrue(
             planTemplateClone(template, PlanTier.FREE, fullQuota, emptyList()).isErr,
         )

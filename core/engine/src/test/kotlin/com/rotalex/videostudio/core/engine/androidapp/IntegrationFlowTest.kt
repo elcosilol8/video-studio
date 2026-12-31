@@ -10,17 +10,19 @@ import org.junit.jupiter.api.Test
  * same way the Android shell will drive it.
  */
 class IntegrationFlowTest {
-
     private fun signedInStore(): Store<AppState, AppIntent, AppEffect> {
-        val initial = AppState(
-            nav = NavState.initial(signedIn = false, onboardingDone = true),
-            onboardingDone = true,
-        )
+        val initial =
+            AppState(
+                nav = NavState.initial(signedIn = false, onboardingDone = true),
+                onboardingDone = true,
+            )
         val store = createAppStore(initial, nowMs = { Fixtures.NOW })
         store.dispatch(
             AppIntent.SessionChanged(
                 SessionEvent.SignInSucceeded(
-                    Fixtures.account(), Fixtures.tokens(), Fixtures.NOW,
+                    Fixtures.account(),
+                    Fixtures.tokens(),
+                    Fixtures.NOW,
                 ),
             ),
         )
@@ -34,7 +36,8 @@ class IntegrationFlowTest {
         // Go offline and edit: mutation queues, banner shows.
         store.dispatch(
             AppIntent.ConnectivityChanged(
-                ConnectivityState.Offline(Fixtures.NOW), Fixtures.NOW,
+                ConnectivityState.Offline(Fixtures.NOW),
+                Fixtures.NOW,
             ),
         )
         store.dispatch(
@@ -55,11 +58,13 @@ class IntegrationFlowTest {
             ),
         )
         assertEquals(SyncPhase.PUSHING, store.state.sync.phase)
-        val pushEffect = store.drainEffects()
-            .filterIsInstance<AppEffect.SyncEffectOut>()
-            .map { it.effect }
-            .filterIsInstance<SyncEffect.PushBatch>()
-            .first()
+        val pushEffect =
+            store
+                .drainEffects()
+                .filterIsInstance<AppEffect.SyncEffectOut>()
+                .map { it.effect }
+                .filterIsInstance<SyncEffect.PushBatch>()
+                .first()
         assertEquals(1, pushEffect.mutations.size)
 
         // Server acks, pull completes: fully synced.
@@ -83,10 +88,11 @@ class IntegrationFlowTest {
 
     @Test
     fun `deep link to editor while signed out resumes after sign in`() {
-        val initial = AppState(
-            nav = NavState.initial(signedIn = false, onboardingDone = true),
-            onboardingDone = true,
-        )
+        val initial =
+            AppState(
+                nav = NavState.initial(signedIn = false, onboardingDone = true),
+                onboardingDone = true,
+            )
         val store = createAppStore(initial, nowMs = { Fixtures.NOW })
         store.dispatch(
             AppIntent.DeepLinkReceived(
@@ -97,7 +103,9 @@ class IntegrationFlowTest {
         store.dispatch(
             AppIntent.SessionChanged(
                 SessionEvent.SignInSucceeded(
-                    Fixtures.account(), Fixtures.tokens(), Fixtures.NOW,
+                    Fixtures.account(),
+                    Fixtures.tokens(),
+                    Fixtures.NOW,
                 ),
             ),
         )
@@ -119,15 +127,17 @@ class IntegrationFlowTest {
         assertEquals(1, store.state.badgeFor(Tab.RENDERS))
 
         // Constraints allow it on Wi-Fi + charging.
-        val conditions = DeviceConditions(
-            batteryPercent = 80,
-            charging = true,
-            freeStorageBytes = 20 * Bytes.GB,
-            connectivity = ConnectivityState.Online(Transport.WIFI, metered = false),
-        )
-        val startable = store.state.renderQueue.startableJobs(
-            RenderConstraints(conditions),
-        )
+        val conditions =
+            DeviceConditions(
+                batteryPercent = 80,
+                charging = true,
+                freeStorageBytes = 20 * Bytes.GB,
+                connectivity = ConnectivityState.Online(Transport.WIFI, metered = false),
+            )
+        val startable =
+            store.state.renderQueue.startableJobs(
+                RenderConstraints(conditions),
+            )
         assertEquals(listOf(Fixtures.jobId), startable.map { it.id })
 
         // Run it to completion through the store.
@@ -137,7 +147,9 @@ class IntegrationFlowTest {
         store.dispatch(
             AppIntent.RenderIntent(
                 RenderIntent.PhaseChanged(
-                    Fixtures.jobId, RenderPhase.RENDERING_FRAMES, Fixtures.NOW,
+                    Fixtures.jobId,
+                    RenderPhase.RENDERING_FRAMES,
+                    Fixtures.NOW,
                 ),
             ),
         )
@@ -146,31 +158,38 @@ class IntegrationFlowTest {
                 RenderIntent.FramesProgress(Fixtures.jobId, 1_800, 1_800),
             ),
         )
-        val completionEffects = run {
-            store.drainEffects()
-            store.dispatch(
-                AppIntent.RenderIntent(
-                    RenderIntent.JobCompleted(
-                        Fixtures.jobId, "file:///out.mp4", 40 * Bytes.MB,
-                        Fixtures.NOW + 90_000,
+        val completionEffects =
+            run {
+                store.drainEffects()
+                store.dispatch(
+                    AppIntent.RenderIntent(
+                        RenderIntent.JobCompleted(
+                            Fixtures.jobId,
+                            "file:///out.mp4",
+                            40 * Bytes.MB,
+                            Fixtures.NOW + 90_000,
+                        ),
                     ),
-                ),
-            )
-            store.drainEffects()
-        }
+                )
+                store.drainEffects()
+            }
         assertEquals(0, store.state.badgeFor(Tab.RENDERS))
-        val notify = completionEffects
-            .filterIsInstance<AppEffect.RenderEffectOut>()
-            .map { it.effect }
-            .filterIsInstance<RenderEffect.NotifyCompleted>()
-            .first()
+        val notify =
+            completionEffects
+                .filterIsInstance<AppEffect.RenderEffectOut>()
+                .map { it.effect }
+                .filterIsInstance<RenderEffect.NotifyCompleted>()
+                .first()
         // The shell turns that into a notification through the policy.
         val spec = NotificationFactory.renderCompleted(notify.job, Fixtures.NOW)
         store.dispatch(
             AppIntent.NotificationIntent(
                 NotificationIntent.Post(
-                    spec, minuteOfDay = 12 * 60, appInForeground = false,
-                    nowMs = Fixtures.NOW + 91_000, accountId = Fixtures.accountId,
+                    spec,
+                    minuteOfDay = 12 * 60,
+                    appInForeground = false,
+                    nowMs = Fixtures.NOW + 91_000,
+                    accountId = Fixtures.accountId,
                 ),
             ),
         )
@@ -219,40 +238,52 @@ class IntegrationFlowTest {
 
         // Capture saved state, then simulate a fresh process.
         val saved = captureSavedState(store.state, null, "", 0, Fixtures.NOW)
-        val outcome = restoreSavedState(
-            SavedStateCodec.encode(saved),
-            Fixtures.NOW + 5_000,
-            Fixtures.signedInState(),
-            onboardingDone = true,
-        ) as RestoreOutcome.Restored
+        val outcome =
+            restoreSavedState(
+                SavedStateCodec.encode(saved),
+                Fixtures.NOW + 5_000,
+                Fixtures.signedInState(),
+                onboardingDone = true,
+            ) as RestoreOutcome.Restored
         assertTrue(outcome.nav.current is Destination.ProjectDetail)
 
         // Render + sync recovery intents requeue interrupted work.
         var renderQueue = store.state.renderQueue
-        renderQueue = RenderReducer.reduce(
-            renderQueue, RenderIntent.ProcessRecovered(Fixtures.NOW + 5_000),
-        ).state
+        renderQueue =
+            RenderReducer
+                .reduce(
+                    renderQueue,
+                    RenderIntent.ProcessRecovered(Fixtures.NOW + 5_000),
+                ).state
         assertEquals(RenderPhase.QUEUED, renderQueue.job(Fixtures.jobId)!!.phase)
 
         var sync = store.state.sync
-        sync = SyncReducer.reduce(
-            sync, SyncIntent.ProcessRecovered(Fixtures.NOW + 5_000),
-        ).state
+        sync =
+            SyncReducer
+                .reduce(
+                    sync,
+                    SyncIntent.ProcessRecovered(Fixtures.NOW + 5_000),
+                ).state
         assertEquals(1, sync.outbox.pendingCount)
     }
 
     @Test
     fun `publish flow validates then schedules`() {
-        val draft = PublishDraft(
-            videoId = Fixtures.videoId,
-            platform = PublishPlatform.INSTAGRAM_REELS,
-            caption = "Nuevo video #kotlin",
-            hashtags = listOf("android"),
-            scheduledAtMs = Fixtures.NOW + 3_600_000,
-        )
-        val validation = validatePublishDraft(
-            draft, Fixtures.video(), Fixtures.NOW, AccountRole.OWNER,
-        )
+        val draft =
+            PublishDraft(
+                videoId = Fixtures.videoId,
+                platform = PublishPlatform.INSTAGRAM_REELS,
+                caption = "Nuevo video #kotlin",
+                hashtags = listOf("android"),
+                scheduledAtMs = Fixtures.NOW + 3_600_000,
+            )
+        val validation =
+            validatePublishDraft(
+                draft,
+                Fixtures.video(),
+                Fixtures.NOW,
+                AccountRole.OWNER,
+            )
         assertTrue(validation.canPublish)
         val post = ScheduledPost("post-1", draft)
         assertTrue(dueScheduledPosts(listOf(post), Fixtures.NOW).isEmpty())
@@ -261,13 +292,14 @@ class IntegrationFlowTest {
             dueScheduledPosts(listOf(post), Fixtures.NOW + 3_600_000),
         )
         // WorkManager spec for the scheduled publish carries the delay.
-        val spec = WorkRequestSpec(
-            uniqueName = "publish-post-1",
-            workerKind = WorkerKind.ASSET_UPLOAD,
-            input = mapOf("postId" to "post-1"),
-            requiresNetwork = NetworkRequirement.CONNECTED,
-            initialDelayMs = 3_600_000,
-        )
+        val spec =
+            WorkRequestSpec(
+                uniqueName = "publish-post-1",
+                workerKind = WorkerKind.ASSET_UPLOAD,
+                input = mapOf("postId" to "post-1"),
+                requiresNetwork = NetworkRequirement.CONNECTED,
+                initialDelayMs = 3_600_000,
+            )
         val scheduler = FakeWorkScheduler()
         scheduler.enqueueUnique(spec, UniqueWorkPolicy.KEEP)
         assertTrue(scheduler.scheduledNames().contains("publish-post-1"))
@@ -276,26 +308,30 @@ class IntegrationFlowTest {
     @Test
     fun `editor autosave then render then share`() {
         val reducer = EditorReducer(autosaveEnabled = true)
-        var editor = EditorSessionState(
-            projectId = Fixtures.projectId,
-            videoId = Fixtures.videoId,
-            durationMs = 45_000,
-        )
-        editor = reducer.reduce(
-            editor,
-            EditorIntent.DocumentChanged(1, 45_000, Fixtures.NOW),
-        ).state
+        var editor =
+            EditorSessionState(
+                projectId = Fixtures.projectId,
+                videoId = Fixtures.videoId,
+                durationMs = 45_000,
+            )
+        editor =
+            reducer
+                .reduce(
+                    editor,
+                    EditorIntent.DocumentChanged(1, 45_000, Fixtures.NOW),
+                ).state
         assertTrue(editor.isDirty)
         editor = reducer.reduce(editor, EditorIntent.SaveStarted).state
         editor = reducer.reduce(editor, EditorIntent.SaveSucceeded(1)).state
         assertFalse(editor.isDirty)
 
-        val share = SharePayload(
-            videoId = Fixtures.videoId,
-            title = "Launch teaser",
-            fileUri = "content://media/render-1",
-            linkUrl = DeepLinks.build(Destination.VideoPlayer(Fixtures.videoId)),
-        )
+        val share =
+            SharePayload(
+                videoId = Fixtures.videoId,
+                title = "Launch teaser",
+                fileUri = "content://media/render-1",
+                linkUrl = DeepLinks.build(Destination.VideoPlayer(Fixtures.videoId)),
+            )
         assertTrue(share.availableTargets().contains(ShareTarget.SYSTEM_SHARE))
         assertTrue(share.availableTargets().contains(ShareTarget.COPY_LINK))
         assertTrue(share.linkUrl!!.startsWith("https://videostudio.app/v/"))

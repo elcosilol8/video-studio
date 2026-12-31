@@ -4,7 +4,6 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class TimeModelTest {
-
     @Test fun `frame rate conversions round trip`() {
         val rate = FrameRate.FPS_29_97
         assertEquals(30, rate.nominalFps)
@@ -77,7 +76,7 @@ class TimeModelTest {
         assertEquals(range to null, range.splitAt(31))
         assertEquals(
             listOf(FrameRange(10, 14), FrameRange(21, 30)),
-            range.subtract(FrameRange(15, 20))
+            range.subtract(FrameRange(15, 20)),
         )
         assertEquals(emptyList<FrameRange>(), range.subtract(FrameRange(0, 100)))
         assertEquals(listOf(range), range.subtract(FrameRange(40, 50)))
@@ -107,12 +106,13 @@ class TimeModelTest {
     }
 
     @Test fun `anchor ordering puts global last`() {
-        val anchors = listOf(
-            Anchor.GlobalAnchor,
-            Anchor.FrameAnchor(50),
-            Anchor.RangeAnchor(FrameRange(10, 20)),
-            Anchor.FrameAnchor(10)
-        )
+        val anchors =
+            listOf(
+                Anchor.GlobalAnchor,
+                Anchor.FrameAnchor(50),
+                Anchor.RangeAnchor(FrameRange(10, 20)),
+                Anchor.FrameAnchor(10),
+            )
         val sorted = anchors.sortedWith(AnchorOrdering)
         assertEquals(Anchor.FrameAnchor(10), sorted[0])
         assertEquals(Anchor.GlobalAnchor, sorted.last())
@@ -151,7 +151,8 @@ class TimeModelTest {
         assertEquals(StableHash.hex("editor"), StableHash.hex("editor"))
         assertNotEquals(StableHash.hex("editor"), StableHash.hex("reviewer"))
         assertTrue(StableHash.bucket("x", 12) in 0..11)
-        val a = SeededRandom(42); val b = SeededRandom(42)
+        val a = SeededRandom(42)
+        val b = SeededRandom(42)
         assertEquals((1..10).map { a.nextInt(1000) }, (1..10).map { b.nextInt(1000) })
         val shuffled = SeededRandom(7).shuffled(listOf("a", "b", "c", "d"))
         assertEquals(setOf("a", "b", "c", "d"), shuffled.toSet())
