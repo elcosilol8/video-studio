@@ -1,0 +1,219 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            command: ./gradlew build
+          - os: windows-latest
+            command: .\gradlew.bat build --max-workers=2
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Clear Kotlin node tooling cache
+        if: runner.os == 'Windows'
+        shell: bash
+        run: rm -rf "$USERPROFILE/.kotlin/kotlin-npm-tooling"
+
+      - name: Install Android SDK 37
+        shell: bash
+        run: |
+          ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
+          case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) ROOT_BASH="$(cygpath -u "$ROOT")" ;; *) ROOT_BASH="$ROOT" ;; esac
+          if [ -f "$ROOT_BASH/platforms/android-37/android.jar" ]; then
+            echo "Android SDK 37 already present at $ROOT"
+            exit 0
+          fi
+          echo "Android SDK 37 missing at $ROOT; installing explicitly"
+          case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) PKG=win ;; *) PKG=linux ;; esac
+          TOOLS="$RUNNER_TEMP/cmdline-tools-pkg"
+          mkdir -p "$TOOLS"
+          curl -fL -o "$RUNNER_TEMP/cmdtools.zip" "https://dl.google.com/android/repository/commandlinetools-${PKG}_latest.zip"
+          (cd "$TOOLS" && jar xf "$RUNNER_TEMP/cmdtools.zip")
+          SM="$TOOLS/cmdline-tools/bin/sdkmanager"
+          case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) SM="$SM.bat" ;; esac
+          yes | "$SM" --sdk_root="$ROOT" --licenses >/dev/null 2>&1 || true
+          "$SM" --sdk_root="$ROOT" "platforms;android-37" "build-tools;37.0.0" \
+            || "$SM" --sdk_root="$ROOT" --channel=3 "platforms;android-37" "build-tools;37.0.0" || true
+          if [ -f "$ROOT_BASH/platforms/android-37/android.jar" ]; then
+            echo "Android SDK 37 installed at $ROOT"
+          else
+            echo "::warning::platforms;android-37 not listed by sdkmanager; AGP will auto-download it during the build (proven in the foundation unit)"
+          fi
+      - name: Make wrapper executable
+        if: runner.os != 'Windows'
+        run: chmod +x gradlew
+      - name: Verify next-version script
+        shell: bash
+        run: bash scripts/next-version-test.sh
+      - name: Build
+        run: ${{ matrix.command }}
+      - name: Verify coverage (Kover soft bounds)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          ./gradlew koverVerify
+          ./gradlew koverXmlReport
+          find . -path '*/reports/kover/*' -type f | head -n 50
+      - name: Upload Kover reports
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: kover-reports
+          if-no-files-found: warn
+          path: |
+            **/build/reports/kover/**
+      - name: Build Android release (minified)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          ./gradlew :androidApp:assembleRelease
+          ls -lh androidApp/build/outputs/apk/release/
+          test -n "$(ls androidApp/build/outputs/apk/release/*.apk 2>/dev/null)"
+          test -f androidApp/build/outputs/mapping/release/mapping.txt
+      - name: Verify committed yarn.lock matches the Wasm workspace
+        shell: bash
+        run: |
+          test -f yarn.lock
+          diff -q yarn.lock build/wasm/yarn.lock && echo "yarn.lock reproducible: committed == wasm workspace"
+      - name: Verify web distribution
+        shell: bash
+        run: |
+          DIST=studio/web/build/dist/js/productionExecutable
+          test -f "$DIST/studio.js"
+          test -f "$DIST/index.html"
+          test -f "$DIST/style.css"
+          test -f "$DIST/engines/manifest.json"
+          test -f "$DIST/engines/cuelib/engine/cue-engine.js"
+          test -f "$DIST/engines/cuelib/cards/impact-open.js"
+          test -f "$DIST/engines/cuelib/assets/fonts.css"
+          test -f "$DIST/engines/m3kit/m3kit.js"
+          test -f "$DIST/engines/m3kit/vendor/mcu.iife.js"
+          test -f "$DIST/engines/captionkit/captionkit.js"
+          test -f "$DIST/engines/posterkit/posterkit.js"
+          test -f "$DIST/engines/guionstyles/guionstyles.js"
+          ls -la "$DIST"
+          ls -la "$DIST/engines"
+          test -f webApp/build/dist/js/productionExecutable/index.html
+          test -f webApp/build/dist/js/productionExecutable/webApp.js
+          test -f webApp/build/dist/wasmJs/productionExecutable/index.html
+          test -f webApp/build/dist/wasmJs/productionExecutable/webApp.js
+          ls -la webApp/build/dist/js/productionExecutable
+          ls -la webApp/build/dist/wasmJs/productionExecutable
+      - name: Dump test reports on failure
+        if: failure()
+        shell: bash
+        run: find . -path "*/test-results/test/*.xml" -exec cat {} +
+
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Cache fast-compose 0.3.0
+        id: cache-fast-compose
+        uses: actions/cache@v4
+        with:
+          path: tools/fast-compose
+          key: fast-compose-0.3.0-linux-x64-ed1ddfec55f7531a1c52c5e2a5155f2e26b8aeb38597949d95557f42b6561db2-v2
+      - name: Download fast-compose 0.3.0 (sha256 pinned)
+        if: steps.cache-fast-compose.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          ZIP=/tmp/fast-compose-0.3.0-linux-x64.zip
+          curl -fL -o "$ZIP" https://github.com/fast-compose/compose-cli/releases/download/v0.3.0/fast-compose-0.3.0-linux-x64.zip
+          echo "ed1ddfec55f7531a1c52c5e2a5155f2e26b8aeb38597949d95557f42b6561db2  $ZIP" | sha256sum -c -
+          rm -rf /tmp/fast-compose-extract && mkdir -p /tmp/fast-compose-extract
+          unzip -q "$ZIP" -d /tmp/fast-compose-extract
+          BIN_DIR="$(find /tmp/fast-compose-extract -type d -name bin | head -n 1)"
+          test -n "$BIN_DIR"
+          APP_DIR="$(dirname "$BIN_DIR")"
+          mkdir -p tools/fast-compose
+          cp -a "$APP_DIR/." tools/fast-compose/
+          chmod +x tools/fast-compose/bin/fast-compose
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+      - name: Verify fast-compose, ffmpeg and ffprobe
+        run: |
+          chmod +x tools/fast-compose/bin/fast-compose
+          tools/fast-compose/bin/fast-compose version
+          which ffmpeg ffprobe
+          ffmpeg -version | head -n 1
+      - name: Run real render acceptance
+        env:
+          FAST_COMPOSE_BIN: ${{ github.workspace }}/tools/fast-compose/bin/fast-compose
+        run: |
+          chmod +x gradlew
+          ./gradlew :core:engine:test --tests "*RealRenderAcceptanceTest*" || { cat core/engine/build/test-results/test/*.xml; exit 1; }
+          ./gradlew -PincludeSpike=true :spike:cmp-render:jvmTest --tests "*GeneratedChunkRenderTest*" || { cat spike/cmp-render/build/test-results/jvmTest/*.xml; exit 1; }
+      - name: Run card golden gate
+        env:
+          FAST_COMPOSE_BIN: ${{ github.workspace }}/tools/fast-compose/bin/fast-compose
+        run: |
+          ./gradlew :render:cards:jvmTest --tests "*CardGoldenTest*" || { cat render/cards/build/test-results/jvmTest/*.xml; exit 1; }
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build CLI distribution and webApp
+        run: |
+          chmod +x gradlew
+          ./gradlew :cli:installDist :webApp:wasmJsBrowserDistribution
+          ls webApp/build/dist/wasmJs/productionExecutable
+      - name: Start studio server
+        run: |
+          nohup cli/build/install/cli/bin/cli serve --port 18080 --token parity-token --web-assets webApp/build/dist/wasmJs/productionExecutable > "$RUNNER_TEMP/studio-server.log" 2>&1 &
+          for i in $(seq 1 60); do
+            curl -fs http://127.0.0.1:18080/api/health && break
+            sleep 2
+          done
+          curl -fs http://127.0.0.1:18080/api/health
+          cat "$RUNNER_TEMP/studio-server.log"
+      - name: Install Playwright
+        working-directory: parity
+        run: |
+          npm install
+          npx playwright install --with-deps chromium
+      - name: Run parity checks
+        working-directory: parity
+        run: npx playwright test
+      - name: Upload parity artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: parity-artifacts
+          if-no-files-found: ignore
+          path: |
+            parity/test-results
+            parity/playwright-report
+            ${{ runner.temp }}/studio-server.log

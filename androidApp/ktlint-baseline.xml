@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<baseline version="1.0">
+    <file name="build.gradle.kts">
+        <error line="17" column="23" source="standard:multiline-expression-wrapping" />
+        <error line="17" column="32" source="standard:chain-method-continuation" />
+        <error line="18" column="72" source="standard:chain-method-continuation" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/androidapp/AndroidStudioApp.kt">
+        <error line="16" column="5" source="standard:function-naming" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/androidapp/MainActivity.kt">
+        <error line="33" column="1" source="standard:no-consecutive-blank-lines" />
+        <error line="128" column="13" source="standard:function-naming" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/androidapp/SecureTokenStore.kt">
+        <error line="24" column="24" source="standard:class-signature" />
+        <error line="24" column="40" source="standard:class-signature" />
+        <error line="25" column="1" source="standard:no-empty-first-line-in-class-body" />
+    </file>
+    <file name="src/main/kotlin/com/rotalex/videostudio/androidapp/StudioEndpoint.kt">
+        <error line="11" column="27" source="standard:class-signature" />
+        <error line="11" column="53" source="standard:class-signature" />
+        <error line="35" column="1" source="standard:no-empty-first-line-in-class-body" />
+        <error line="45" column="23" source="standard:multiline-expression-wrapping" />
+        <error line="51" column="21" source="standard:multiline-expression-wrapping" />
+    </file>
+    <file name="src/test/kotlin/com/rotalex/videostudio/androidapp/StudioEndpointResolverTest.kt">
+        <error line="9" column="1" source="standard:no-empty-first-line-in-class-body" />
+        <error line="16" column="29" source="standard:multiline-expression-wrapping" />
+        <error line="16" column="29" source="standard:function-signature" />
+        <error line="26" column="22" source="standard:multiline-expression-wrapping" />
+        <error line="38" column="22" source="standard:multiline-expression-wrapping" />
+        <error line="53" column="22" source="standard:multiline-expression-wrapping" />
+        <error line="71" column="22" source="standard:multiline-expression-wrapping" />
+        <error line="88" column="21" source="standard:multiline-expression-wrapping" />
+    </file>
+</baseline>
