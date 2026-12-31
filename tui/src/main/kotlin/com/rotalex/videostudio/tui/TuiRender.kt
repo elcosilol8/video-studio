@@ -6,9 +6,8 @@ import java.util.Locale
 /**
  * The shared line rendering of a snapshot.
  *
- * The plain fallback renders exactly these lines; the interactive
- * Mosaic dashboard renders the same snapshot through [panelRows], so
- * the two surfaces never diverge in content.
+ * The plain fallback renders exactly these lines; the interactive Mosaic
+ * dashboard renders the same snapshot through [panelRows].
  */
 fun tuiLines(snapshot: TuiSnapshot): List<String> = buildList {
     add("Video Studio — TUI")
@@ -110,7 +109,10 @@ fun printTuiPlain(snapshot: TuiSnapshot, terminal: Terminal = Terminal()) {
 }
 
 /** The plain lines with the placeholder banner when [mode] is placeholder. */
-fun tuiLines(snapshot: TuiSnapshot, mode: TuiMode): List<String> {
+fun tuiLines(
+    snapshot: TuiSnapshot,
+    mode: TuiMode,
+): List<String> {
     val lines = tuiLines(snapshot)
     return if (mode is TuiMode.Placeholder) {
         listOf(lines.first(), "PLACEHOLDER — example data, actions disabled: ${mode.reason}") +
@@ -121,10 +123,16 @@ fun tuiLines(snapshot: TuiSnapshot, mode: TuiMode): List<String> {
 }
 
 /** The plain rendering with the placeholder banner when needed. */
-fun renderTuiPlain(snapshot: TuiSnapshot, mode: TuiMode): String =
-    tuiLines(snapshot, mode).joinToString("\n")
+fun renderTuiPlain(
+    snapshot: TuiSnapshot,
+    mode: TuiMode,
+): String = tuiLines(snapshot, mode).joinToString("\n")
 
 /** Prints the plain rendering, with the placeholder banner when needed. */
-fun printTuiPlain(snapshot: TuiSnapshot, mode: TuiMode, terminal: Terminal = Terminal()) {
+fun printTuiPlain(
+    snapshot: TuiSnapshot,
+    mode: TuiMode,
+    terminal: Terminal = Terminal(),
+) {
     terminal.println(renderTuiPlain(snapshot, mode))
 }
