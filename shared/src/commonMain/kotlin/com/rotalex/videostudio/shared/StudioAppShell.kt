@@ -40,15 +40,6 @@ import androidx.compose.ui.unit.dp
 
 private const val DRAWER_WIDTH_DP: Int = 264
 
-internal fun StudioSection.glyph(): String =
-    when (this) {
-        StudioSection.Projects -> "▦"
-        StudioSection.Editor -> "▶"
-        StudioSection.Jobs -> "☰"
-        StudioSection.Settings -> "⚙"
-        StudioSection.About -> "ⓘ"
-    }
-
 /**
  * The redesigned, adaptive app shell shared by Android, desktop
  * and web. Navigation chrome follows the window class (bottom
@@ -191,7 +182,7 @@ private fun ShellBottomBar(state: StudioAppState) {
             NavigationBarItem(
                 selected = state.section == target,
                 onClick = { state.section = target },
-                icon = { Text(target.glyph()) },
+                icon = { Text(target.glyph) },
                 label = { Text(target.label, maxLines = 1) },
                 modifier =
                     Modifier
@@ -210,7 +201,7 @@ private fun ShellRail(state: StudioAppState) {
             NavigationRailItem(
                 selected = state.section == target,
                 onClick = { state.section = target },
-                icon = { Text(target.glyph()) },
+                icon = { Text(target.glyph) },
                 label = { Text(target.label, maxLines = 1) },
                 modifier =
                     Modifier
@@ -258,7 +249,7 @@ private fun DrawerItem(
     state: StudioAppState,
     target: StudioSection,
 ) {
-    val label = target.glyph() + "  " + target.label
+    val label = target.glyph + "  " + target.label
     val itemModifier =
         Modifier
             .fillMaxWidth()

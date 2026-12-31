@@ -41,11 +41,11 @@ object StudioSampleData {
             account = "estoico_diario",
             cues =
                 listOf(
-                    cue("hook", "text/keyword-pop", "DEJÁ DE POSTERGAR", 0, 89),
-                    cue("problema", "narrative/definition-card", "No es falta de tiempo", 90, 209),
-                    cue("giro", "text/keyword-pop", "Es falta de un primer paso", 210, 359),
-                    cue("accion", "narrative/definition-card", "Dos minutos. Ahora.", 360, 479),
-                    cue("cta", "host/follow-cta", "Seguime para el día 2", 480, 599),
+                    cue("hook", "text/keyword-pop", "DEJÁ DE POSTERGAR", start = 0, end = 89),
+                    cue("problema", "narrative/definition-card", "No es falta de tiempo", start = 90, end = 209),
+                    cue("giro", "text/keyword-pop", "Es falta de un primer paso", start = 210, end = 359),
+                    cue("accion", "narrative/definition-card", "Dos minutos. Ahora.", start = 360, end = 479),
+                    cue("cta", "host/follow-cta", "Seguime para el día 2", start = 480, end = 599),
                 ),
         )
 
@@ -59,9 +59,9 @@ object StudioSampleData {
                 account = "riqueza_mental",
                 cues =
                     listOf(
-                        cue("hook", "text/keyword-pop", "EL 92% PIERDE", 0, 59),
-                        cue("dato", "narrative/definition-card", "No es capacidad", 60, 179),
-                        cue("cta", "host/follow-cta", "Guardalo", 180, 299),
+                        cue("hook", "text/keyword-pop", "EL 92% PIERDE", start = 0, end = 59),
+                        cue("dato", "narrative/definition-card", "No es capacidad", start = 60, end = 179),
+                        cue("cta", "host/follow-cta", "Guardalo", start = 180, end = 299),
                     ),
             ),
             StudioProject(
@@ -70,8 +70,8 @@ object StudioSampleData {
                 account = "estoico_diario",
                 cues =
                     listOf(
-                        cue("hook", "text/keyword-pop", "UNA PÁGINA", 0, 89),
-                        cue("regla", "narrative/definition-card", "Nunca cero", 90, 269),
+                        cue("hook", "text/keyword-pop", "UNA PÁGINA", start = 0, end = 89),
+                        cue("regla", "narrative/definition-card", "Nunca cero", start = 90, end = 269),
                     ),
             ),
             StudioProject(
@@ -80,8 +80,8 @@ object StudioSampleData {
                 account = "riqueza_mental",
                 cues =
                     listOf(
-                        cue("hook", "text/keyword-pop", "EN 1969…", 0, 119),
-                        cue("cierre", "host/follow-cta", "Parte 2 mañana", 120, 299),
+                        cue("hook", "text/keyword-pop", "EN 1969…", start = 0, end = 119),
+                        cue("cierre", "host/follow-cta", "Parte 2 mañana", start = 120, end = 299),
                     ),
             ),
         )

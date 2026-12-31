@@ -78,23 +78,8 @@ private fun ConnectionCard(state: StudioAppState) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.padding(16.dp),
         ) {
-            Text(
-                "Conexión al servidor",
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(
-                state.phase.statusLabel() + " · " + state.connection.serverUrl,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            OutlinedTextField(
-                value = serverDraft,
-                onValueChange = { serverDraft = it },
-                label = { Text("URL del servidor") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().testTag("server-url"),
-            )
+            ConnectionHeader(state)
+            ServerUrlField(serverDraft) { serverDraft = it }
             TokenField(tokenDraft, showToken, { tokenDraft = it }) { showToken = !showToken }
             ConnectionActions(
                 testing = testing,
@@ -137,6 +122,34 @@ private fun ConnectionCard(state: StudioAppState) {
             )
         }
     }
+}
+
+@Composable
+private fun ServerUrlField(
+    serverUrl: String,
+    onChange: (String) -> Unit,
+) {
+    OutlinedTextField(
+        value = serverUrl,
+        onValueChange = onChange,
+        label = { Text("URL del servidor") },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth().testTag("server-url"),
+    )
+}
+
+@Composable
+private fun ConnectionHeader(state: StudioAppState) {
+    Text(
+        "Conexión al servidor",
+        style = MaterialTheme.typography.titleLarge,
+        modifier = Modifier.semantics { heading() },
+    )
+    Text(
+        state.phase.statusLabel() + " · " + state.connection.serverUrl,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable
@@ -286,30 +299,35 @@ internal fun AboutSection(state: StudioAppState) {
                 )
             }
         }
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(16.dp),
-            ) {
-                Text(
-                    "Sin servidor",
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.semantics { heading() },
-                )
-                Text(
-                    "La app abre igual y se puede recorrer completa con datos de " +
-                        "ejemplo marcados. Guardar, crear, eliminar, cancelar y " +
-                        "renderizar requieren el servidor y quedan deshabilitados " +
-                        "con el motivo visible hasta conectar en Ajustes. Las " +
-                        "ediciones de ejemplo son locales y se descartan.",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                if (!state.phase.serverActionsEnabled) {
-                    Button(
-                        onClick = { state.section = StudioSection.Settings },
-                        modifier = Modifier.testTag("about-connect"),
-                    ) { Text("Conectar servidor") }
-                }
+        OfflineCard(state)
+    }
+}
+
+@Composable
+private fun OfflineCard(state: StudioAppState) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(16.dp),
+        ) {
+            Text(
+                "Sin servidor",
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(
+                "La app abre igual y se puede recorrer completa con datos de " +
+                    "ejemplo marcados. Guardar, crear, eliminar, cancelar y " +
+                    "renderizar requieren el servidor y quedan deshabilitados " +
+                    "con el motivo visible hasta conectar en Ajustes. Las " +
+                    "ediciones de ejemplo son locales y se descartan.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            if (!state.phase.serverActionsEnabled) {
+                Button(
+                    onClick = { state.section = StudioSection.Settings },
+                    modifier = Modifier.testTag("about-connect"),
+                ) { Text("Conectar servidor") }
             }
         }
     }

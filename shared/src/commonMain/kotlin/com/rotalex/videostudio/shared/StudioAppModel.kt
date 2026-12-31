@@ -4,12 +4,13 @@ package com.rotalex.videostudio.shared
 enum class StudioSection(
     val label: String,
     val description: String,
+    val glyph: String,
 ) {
-    Projects("Proyectos", "Proyectos del servidor o de ejemplo"),
-    Editor("Editor", "Editor de cues, timeline y preview 9:16"),
-    Jobs("Jobs", "Trabajos de render y su progreso"),
-    Settings("Ajustes", "Conexión al servidor y apariencia"),
-    About("Acerca de", "Información de la app y del servidor"),
+    Projects("Proyectos", "Proyectos del servidor o de ejemplo", "▦"),
+    Editor("Editor", "Editor de cues, timeline y preview 9:16", "▶"),
+    Jobs("Jobs", "Trabajos de render y su progreso", "☰"),
+    Settings("Ajustes", "Conexión al servidor y apariencia", "⚙"),
+    About("Acerca de", "Información de la app y del servidor", "ⓘ"),
 }
 
 /** Adaptive window classes driving the shell navigation chrome. */
