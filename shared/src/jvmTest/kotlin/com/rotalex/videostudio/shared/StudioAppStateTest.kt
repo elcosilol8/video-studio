@@ -8,7 +8,6 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -145,10 +144,10 @@ class StudioAppStateTest {
         }
 }
 
-private suspend fun awaitPhase(state: StudioAppState) {
+private fun awaitPhase(state: StudioAppState) {
     var waited = 0
     while (state.phase is StudioConnectionPhase.Checking && waited < 200) {
-        delay(25)
+        Thread.sleep(25)
         waited++
     }
 }
