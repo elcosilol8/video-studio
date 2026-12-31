@@ -22,17 +22,25 @@ import java.nio.file.Path
  * manual entry. Served as `/config.js` and loaded before
  * `webApp.js`; never cached.
  */
-internal fun studioWebConfigJs(apiBase: String, token: String?): String {
-    val tokenField = if (token.isNullOrEmpty()) {
-        ""
-    } else {
-        ",\"token\":\"${escapeJsString(token)}\""
-    }
+internal fun studioWebConfigJs(
+    apiBase: String,
+    token: String?,
+): String {
+    val tokenField =
+        if (token.isNullOrEmpty()) {
+            ""
+        } else {
+            ",\"token\":\"${escapeJsString(token)}\""
+        }
     return "window.__STUDIO_CONFIG__={\"apiBase\":\"${escapeJsString(apiBase)}\"$tokenField};"
 }
 
 private fun escapeJsString(value: String): String =
-    value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r")
+    value
+        .replace("\\", "\\\\")
+        .replace("\"", "\\\"")
+        .replace("\n", "\\n")
+        .replace("\r", "\\r")
 
 /**
  * Injects the `config.js` script tag into the bundle shell
@@ -95,7 +103,11 @@ internal fun Application.registerStudioWebRoutes(
             }
         }
         get("/{path...}") {
-            val relative = call.parameters.getAll("path")?.joinToString("/").orEmpty()
+            val relative =
+                call.parameters
+                    .getAll("path")
+                    ?.joinToString("/")
+                    .orEmpty()
             val root = assetsDir.toAbsolutePath().normalize()
             val target = root.resolve(relative).normalize()
             val index = assetsDir.resolve("index.html")

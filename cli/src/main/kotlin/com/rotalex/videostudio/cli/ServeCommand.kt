@@ -30,7 +30,9 @@ import kotlinx.coroutines.runBlocking
  * Release; without any bundle the API still runs and the root
  * answers JSON 404.
  */
-open class ServeCommand(name: String = "serve") : CliktCommand(name = name) {
+open class ServeCommand(
+    name: String = "serve",
+) : CliktCommand(name = name) {
     override fun help(context: Context): String = "Serve the studio backend."
 
     private val port by option("--port").int().default(StudioServer.DEFAULT_PORT)
@@ -45,7 +47,9 @@ open class ServeCommand(name: String = "serve") : CliktCommand(name = name) {
     private val tunnel by option("--tunnel").help("Cloudflare tunnel mode: quick or named.")
     private val tunnelName by option("--tunnel-name").help("Name of the named Cloudflare tunnel.")
     private val webAssets by option("--web-assets").path().help("Web shell assets directory.")
-    private val webPort by option("--web-port").int().default(StudioServer.DEFAULT_WEB_PORT)
+    private val webPort by option("--web-port")
+        .int()
+        .default(StudioServer.DEFAULT_WEB_PORT)
         .help("Port of the web server started alongside the backend API.")
     private val colab by option("--colab").flag()
 
@@ -75,13 +79,14 @@ open class ServeCommand(name: String = "serve") : CliktCommand(name = name) {
         }
         val workspaceRoot = Workspace.detect().root
         val projectsDir = workspaceRoot.resolve("projects")
-        val host = if (tunnel != null) {
-            StudioServer.DEFAULT_HOST
-        } else if (public) {
-            "0.0.0.0"
-        } else {
-            StudioServer.DEFAULT_HOST
-        }
+        val host =
+            if (tunnel != null) {
+                StudioServer.DEFAULT_HOST
+            } else if (public) {
+                "0.0.0.0"
+            } else {
+                StudioServer.DEFAULT_HOST
+            }
         val generated = token == null
         val resolvedToken = token ?: generateStudioToken()
         echo(
@@ -97,34 +102,37 @@ open class ServeCommand(name: String = "serve") : CliktCommand(name = name) {
             echo("studio token: $resolvedToken")
         }
         val localAssets = webAssets ?: StudioAssets.findAssets(workspaceRoot)
-        val assetsDir = try {
-            runBlocking {
-                WebAppDelivery.create(AppVersion.VERSION).ensureInstalled(localAssets)
+        val assetsDir =
+            try {
+                runBlocking {
+                    WebAppDelivery.create(AppVersion.VERSION).ensureInstalled(localAssets)
+                }
+            } catch (error: Exception) {
+                echo("studio web unavailable: ${error.message}")
+                null
             }
-        } catch (error: Exception) {
-            echo("studio web unavailable: ${error.message}")
-            null
-        }
         if (assetsDir != null) {
             echo("studio web: $assetsDir")
         }
-        val tunnelRunner = tunnel?.let { mode ->
-            try {
-                val runner = CloudflareTunnel(ProcessTunnelLauncher(), workspaceRoot)
-                val info = runner.start(mode, port, tunnelName) { url ->
-                    echo("studio tunnel: $url")
-                    echo("warning: this URL is public; the studio token is required and rotates every session")
+        val tunnelRunner =
+            tunnel?.let { mode ->
+                try {
+                    val runner = CloudflareTunnel(ProcessTunnelLauncher(), workspaceRoot)
+                    val info =
+                        runner.start(mode, port, tunnelName) { url ->
+                            echo("studio tunnel: $url")
+                            echo("warning: this URL is public; the studio token is required and rotates every session")
+                        }
+                    if (info.url == null) {
+                        echo("studio tunnel: started without a detected URL (mode=$mode)")
+                    }
+                    Runtime.getRuntime().addShutdownHook(Thread { runner.close() })
+                    runner
+                } catch (error: Exception) {
+                    echo("studio tunnel unavailable: ${error.message}")
+                    null
                 }
-                if (info.url == null) {
-                    echo("studio tunnel: started without a detected URL (mode=$mode)")
-                }
-                Runtime.getRuntime().addShutdownHook(Thread { runner.close() })
-                runner
-            } catch (error: Exception) {
-                echo("studio tunnel unavailable: ${error.message}")
-                null
             }
-        }
         try {
             StudioServer(
                 workspaceRoot = workspaceRoot,
