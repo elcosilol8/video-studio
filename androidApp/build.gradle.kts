@@ -68,6 +68,14 @@ dependencies {
 // in docs/lint-coverage.md), minus a 2-point margin.
 kover {
     reports {
+        filters {
+            excludes {
+                // Compose UI is verified by rendering/screenshots, not JVM
+                // unit tests; the floor below covers the logic classes.
+                annotatedBy("androidx.compose.runtime.Composable")
+                classes("com.rotalex.videostudio.androidapp.MainActivity*")
+            }
+        }
         verify {
             rule {
                 bound {
