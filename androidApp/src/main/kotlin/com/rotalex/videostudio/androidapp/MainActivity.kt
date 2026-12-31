@@ -95,16 +95,7 @@ class MainActivity : ComponentActivity() {
         var resolution by mutableStateOf(resolve())
         var showConfig by mutableStateOf(resolution is EndpointResolution.Missing)
         setContent {
-            val dark = isSystemInDarkTheme()
-            val scheme =
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    val context = this@MainActivity
-                    if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-                } else if (dark) {
-                    StudioDarkColorScheme
-                } else {
-                    StudioLightColorScheme
-                }
+            val scheme = studioColorScheme()
             MaterialTheme(colorScheme = scheme) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     val current = resolution
@@ -132,6 +123,20 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    @Composable
+    private fun studioColorScheme() =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (isSystemInDarkTheme()) {
+                dynamicDarkColorScheme(this@MainActivity)
+            } else {
+                dynamicLightColorScheme(this@MainActivity)
+            }
+        } else if (isSystemInDarkTheme()) {
+            StudioDarkColorScheme
+        } else {
+            StudioLightColorScheme
+        }
 
     private companion object {
         const val PREFS_NAME = "studio-endpoint"
@@ -242,21 +247,11 @@ private fun EndpointConfigScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(modifier = Modifier.height(24.dp))
-        OutlinedTextField(
-            value = baseUrl,
-            onValueChange = { baseUrl = it },
-            label = { Text("URL del API server") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        OutlinedTextField(
-            value = token,
-            onValueChange = { token = it },
-            label = { Text("Token de acceso") },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            modifier = Modifier.fillMaxWidth(),
+        ConfigFields(
+            baseUrl = baseUrl,
+            token = token,
+            onBaseUrlChange = { baseUrl = it },
+            onTokenChange = { token = it },
         )
         status?.let { message ->
             Spacer(modifier = Modifier.height(16.dp))
@@ -316,5 +311,33 @@ private fun ConfigActions(
                 Text("Cancelar")
             }
         }
+    }
+}
+
+/** Server URL and token inputs, one aligned column. */
+@Composable
+private fun ConfigFields(
+    baseUrl: String,
+    token: String,
+    onBaseUrlChange: (String) -> Unit,
+    onTokenChange: (String) -> Unit,
+) {
+    Column {
+        OutlinedTextField(
+            value = baseUrl,
+            onValueChange = onBaseUrlChange,
+            label = { Text("URL del API server") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        OutlinedTextField(
+            value = token,
+            onValueChange = onTokenChange,
+            label = { Text("Token de acceso") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
