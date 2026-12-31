@@ -42,3 +42,8 @@ detekt {
 tasks.withType<io.gitlab.arturbosch.detekt.Detekt>().configureEach {
     parallel = false
 }
+
+// detekt 1.23.8 crashes analyzing this file (DescriptorUtil.findPackage).
+tasks.named<io.gitlab.arturbosch.detekt.Detekt>("detektTest") {
+    exclude("**/qa/DeterminismTest.kt")
+}
