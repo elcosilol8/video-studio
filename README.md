@@ -699,7 +699,7 @@ limit violations exit with code `1`.
 | `androidApp` | Android CMP client |
 | `webApp` | Web CMP client (JS + Wasm) |
 | `remote` | Remote execution: Colab CLI transport, job runners, job records |
-| `tui` | Isolated terminal UI (Mosaic dashboard, Mordant fallback) |
+| `tui` | Interactive terminal UI (Mosaic keyboard dashboard: Board/Jobs/Accounts/Actions/Alerts panels, live refresh, placeholder mode without a workspace; Mordant plain fallback) |
 | `spike:cmp-render` | fast-compose feasibility spike (excluded from the default build; opt-in, see `spike/cmp-render/README.md`) |
 
 ## Language policy
