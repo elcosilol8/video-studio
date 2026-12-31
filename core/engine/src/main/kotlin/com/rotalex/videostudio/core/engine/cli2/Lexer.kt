@@ -130,7 +130,7 @@ object ShellLexer {
                                         ?: throw LexException("trailing backslash", i)
                                 if (next == '\n') {
                                     i += 2
-                                } // line continuation
+                                }
                                 else {
                                     sb.append(next)
                                     i += 2
