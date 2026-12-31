@@ -236,16 +236,7 @@ private fun EndpointConfigScreen(
             .verticalScroll(rememberScrollState())
             .padding(24.dp),
     ) {
-        Text("Video Studio", style = MaterialTheme.typography.headlineMedium)
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            "La app consume el API server de video-studio. Ingresá su dirección " +
-                "y el token de acceso (el de serve --token). En el celular, " +
-                "127.0.0.1 es el propio celular: para tu máquina usá su IP local, " +
-                "por ejemplo http://192.168.1.10:8080.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        ConfigHeader()
         Spacer(modifier = Modifier.height(24.dp))
         ConfigFields(
             baseUrl = baseUrl,
@@ -341,6 +332,23 @@ private fun ConfigFields(
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+/** Configuration title and explanation. */
+@Composable
+private fun ConfigHeader() {
+    Column {
+        Text("Video Studio", style = MaterialTheme.typography.headlineMedium)
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            "La app consume el API server de video-studio. Ingresá su dirección " +
+                "y el token de acceso (el de serve --token). En el celular, " +
+                "127.0.0.1 es el propio celular: para tu máquina usá su IP local, " +
+                "por ejemplo http://192.168.1.10:8080.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
