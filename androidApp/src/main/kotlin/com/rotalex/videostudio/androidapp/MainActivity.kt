@@ -254,8 +254,11 @@ private fun EndpointConfigScreen(
             onTokenChange = { token = it },
         )
         status?.let { message ->
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(message, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                message,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(top = 16.dp),
+            )
         }
         Spacer(modifier = Modifier.height(24.dp))
         ConfigActions(

@@ -7,11 +7,16 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.js.Js
 import kotlinx.browser.window
 
+@JsFun("() => window.__STUDIO_CONFIG__ ? window.__STUDIO_CONFIG__.apiBase : null")
+private external fun studioConfigApiBase(): String?
+
+@JsFun("() => window.__STUDIO_CONFIG__ ? window.__STUDIO_CONFIG__.token : null")
+private external fun studioConfigToken(): String?
+
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
-    val config = window.asDynamic().__STUDIO_CONFIG__
-    val apiBase = (config?.apiBase as? String) ?: ""
-    val configToken = config?.token as? String
+    val apiBase = studioConfigApiBase() ?: ""
+    val configToken = studioConfigToken()
     val client =
         StudioApiClient(
             baseUrl = apiBase,
