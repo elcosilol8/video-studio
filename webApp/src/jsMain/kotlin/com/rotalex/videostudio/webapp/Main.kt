@@ -20,7 +20,11 @@ fun main() {
         configure = { isA11YEnabled = true },
     ) {
         StudioTheme {
-            WebStudioApp(apiClient = client)
+            WebStudioApp(
+                apiClient = client,
+                initialToken = window.localStorage.getItem("studio.token") ?: "",
+                onSaveToken = { token -> window.localStorage.setItem("studio.token", token) },
+            )
         }
     }
 }

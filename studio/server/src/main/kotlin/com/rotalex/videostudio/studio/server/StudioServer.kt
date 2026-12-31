@@ -57,11 +57,25 @@ private fun tokenMatches(expected: String, provided: String?): Boolean =
     )
 
 /**
+ * The studio token presented by a request: the `X-Studio-Token`
+ * header the web client sends, or `Authorization: Bearer <token>`
+ * for curl and generic HTTP clients. Both carry the same
+ * `--token` value; surrounding whitespace is ignored so a token
+ * pasted with a trailing newline still authenticates.
+ */
+internal fun ApplicationCall.presentedStudioToken(): String? {
+    request.headers[STUDIO_TOKEN_HEADER]?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
+    val authorization = request.headers[HttpHeaders.Authorization]?.trim() ?: return null
+    if (!authorization.startsWith("Bearer ", ignoreCase = true)) return null
+    return authorization.substring(7).trim().takeIf { it.isNotEmpty() }
+}
+
+/**
  * Constant-time studio token guard shared by every protected route
  * group, including the accounts API.
  */
 internal suspend fun ApplicationCall.checkStudioToken(authToken: String?, json: Json): Boolean {
-    if (authToken != null && !tokenMatches(authToken, request.headers[STUDIO_TOKEN_HEADER])) {
+    if (authToken != null && !tokenMatches(authToken, presentedStudioToken())) {
         respondText(
             json.encodeToString(ApiError("unauthorized")),
             ContentType.Application.Json,
@@ -488,17 +502,11 @@ private fun Application.registerStudioRoutesImpl(
         }
 
         get("/api/projects") {
-            if (authToken != null && !tokenMatches(authToken, call.request.headers[STUDIO_TOKEN_HEADER])) {
-                call.respondText(json.encodeToString(ApiError("unauthorized")), ContentType.Application.Json, HttpStatusCode.Unauthorized)
-                return@get
-            }
+            if (!call.requireStudioToken()) return@get
             call.respondText(json.encodeToString(store.list()), ContentType.Application.Json)
         }
         post("/api/projects") {
-            if (authToken != null && !tokenMatches(authToken, call.request.headers[STUDIO_TOKEN_HEADER])) {
-                call.respondText(json.encodeToString(ApiError("unauthorized")), ContentType.Application.Json, HttpStatusCode.Unauthorized)
-                return@post
-            }
+            if (!call.requireStudioToken()) return@post
             try {
                 val draft = json.decodeFromString<StudioProjectDraft>(call.receiveTextLimited(MAX_JSON_BODY_BYTES) ?: return@post)
                 call.respondText(json.encodeToString(store.create(draft)), ContentType.Application.Json, HttpStatusCode.Created)
@@ -507,10 +515,7 @@ private fun Application.registerStudioRoutesImpl(
             }
         }
         get("/api/projects/{id}") {
-            if (authToken != null && !tokenMatches(authToken, call.request.headers[STUDIO_TOKEN_HEADER])) {
-                call.respondText(json.encodeToString(ApiError("unauthorized")), ContentType.Application.Json, HttpStatusCode.Unauthorized)
-                return@get
-            }
+            if (!call.requireStudioToken()) return@get
             val id = call.parameters["id"].orEmpty()
             try {
                 val project = store.get(id)
@@ -524,10 +529,7 @@ private fun Application.registerStudioRoutesImpl(
             }
         }
         put("/api/projects/{id}") {
-            if (authToken != null && !tokenMatches(authToken, call.request.headers[STUDIO_TOKEN_HEADER])) {
-                call.respondText(json.encodeToString(ApiError("unauthorized")), ContentType.Application.Json, HttpStatusCode.Unauthorized)
-                return@put
-            }
+            if (!call.requireStudioToken()) return@put
             val id = call.parameters["id"].orEmpty()
             try {
                 val body = json.decodeFromString<StudioProject>(call.receiveTextLimited(MAX_JSON_BODY_BYTES) ?: return@put)
@@ -537,10 +539,7 @@ private fun Application.registerStudioRoutesImpl(
             }
         }
         delete("/api/projects/{id}") {
-            if (authToken != null && !tokenMatches(authToken, call.request.headers[STUDIO_TOKEN_HEADER])) {
-                call.respondText(json.encodeToString(ApiError("unauthorized")), ContentType.Application.Json, HttpStatusCode.Unauthorized)
-                return@delete
-            }
+            if (!call.requireStudioToken()) return@delete
             val id = call.parameters["id"].orEmpty()
             try {
                 if (store.delete(id)) {

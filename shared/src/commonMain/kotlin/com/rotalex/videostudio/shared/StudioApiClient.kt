@@ -144,7 +144,7 @@ class StudioApiClient(
     private fun url(path: String): String = baseUrl.trimEnd('/') + path
 
     private fun io.ktor.client.request.HttpRequestBuilder.authenticate() {
-        tokenProvider()?.let { header(STUDIO_TOKEN_HEADER, it) }
+        tokenProvider()?.trim()?.takeIf { it.isNotEmpty() }?.let { header(STUDIO_TOKEN_HEADER, it) }
     }
 
     private suspend fun HttpResponse.successText(): String {

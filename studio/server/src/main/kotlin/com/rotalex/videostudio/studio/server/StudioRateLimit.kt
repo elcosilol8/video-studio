@@ -263,7 +263,7 @@ internal suspend fun decideStudioRateLimit(
             .substringBefore("?")
     val exempt = isRateLimitExempt(call.request.local.method.value, call.request.local.uri)
     val clientIp = clientIpFor(call, config.trustProxy)
-    val presented = call.request.headers[STUDIO_TOKEN_HEADER]
+    val presented = call.presentedStudioToken()
     val validToken = authToken != null && presented != null && tokenMatchesShared(authToken, presented)
     val decision =
         when {

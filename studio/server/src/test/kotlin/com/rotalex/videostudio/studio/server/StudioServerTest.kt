@@ -89,6 +89,18 @@ class StudioServerTest {
             client.get("/api/projects") { header("X-Studio-Token", "s3cret-token") }.status,
         )
         assertEquals(
+            HttpStatusCode.OK,
+            client.get("/api/projects") { header("Authorization", "Bearer s3cret-token") }.status,
+        )
+        assertEquals(
+            HttpStatusCode.Unauthorized,
+            client.get("/api/projects") { header("Authorization", "Bearer wrong") }.status,
+        )
+        assertEquals(
+            HttpStatusCode.Unauthorized,
+            client.get("/api/projects") { header("Authorization", "s3cret-token") }.status,
+        )
+        assertEquals(
             HttpStatusCode.Unauthorized,
             client.delete("/api/projects/demo").status,
         )
