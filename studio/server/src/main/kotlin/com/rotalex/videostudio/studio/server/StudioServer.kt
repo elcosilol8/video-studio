@@ -138,7 +138,7 @@ internal suspend fun ApplicationCall.receiveBytesLimited(maxBytes: Int): ByteArr
 }
 
 /** Text variant of [receiveBytesLimited]. */
-internal suspend fun ApplicationCall.receiveTextLimited(limit: Int): String? = receiveBytesLimited(limit)?.decodeToString()
+internal suspend fun ApplicationCall.receiveTextLimited(limit: Int) = receiveBytesLimited(limit)?.decodeToString()
 
 /**
  * Fail-closed bind guard: binding beyond loopback requires a
