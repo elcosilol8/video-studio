@@ -32,3 +32,9 @@ kover {
         }
     }
 }
+
+// detekt parallel analysis crashes on this module's test source set
+// (psi access after project disposal in DeterminismTest).
+detekt {
+    parallel = false
+}
