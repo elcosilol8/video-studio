@@ -15,7 +15,6 @@ import com.jakewharton.mosaic.ui.Column
 import com.jakewharton.mosaic.ui.Row
 import com.jakewharton.mosaic.ui.Text
 import com.jakewharton.mosaic.ui.TextStyle
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -50,7 +49,7 @@ fun TuiApp(config: TuiAppConfig) {
     fun refreshNow() {
         scope.launch {
             val loaded =
-                withContext(Dispatchers.IO) {
+                withContext(config.ioDispatcher) {
                     runCatching { config.snapshotProvider() }
                 }
             state =
@@ -66,7 +65,7 @@ fun TuiApp(config: TuiAppConfig) {
     fun executeNow(effect: TuiEffect.Execute) {
         scope.launch {
             val result =
-                withContext(Dispatchers.IO) {
+                withContext(config.ioDispatcher) {
                     runCatching { config.actionExecutor(effect.actionId, effect.jobId) }
                         .getOrElse { error ->
                             TuiActionResult(

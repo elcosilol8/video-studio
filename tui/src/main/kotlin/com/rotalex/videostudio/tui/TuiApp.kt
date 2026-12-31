@@ -1,6 +1,8 @@
 package com.rotalex.videostudio.tui
 
 import com.jakewharton.mosaic.runMosaicMain
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlin.system.exitProcess
 
 private const val DEFAULT_REFRESH_INTERVAL_MS = 5_000L
@@ -18,6 +20,7 @@ data class TuiAppConfig(
     val snapshotProvider: () -> TuiSource,
     val actionExecutor: (actionId: String, jobId: String?) -> TuiActionResult,
     val refreshIntervalMs: Long = DEFAULT_REFRESH_INTERVAL_MS,
+    val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     val onExit: () -> Unit = { exitProcess(0) },
 )
 

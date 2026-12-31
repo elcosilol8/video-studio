@@ -146,7 +146,7 @@ fun jobRows(snapshot: TuiSnapshot): List<TuiRow> {
         return listOf(TuiRow("(no jobs recorded)", TuiRowKind.Muted))
     }
     return snapshot.jobs.map { job ->
-        val session = job.session?.let { "  session=$it" } ?: ""
+        val session = job.session?.let { "  session=$it" }.orEmpty()
         TuiRow(
             text = "${job.id}  ${job.state}  ${job.target}$session",
             kind =
