@@ -3127,6 +3127,7 @@
         <error line="226" column="69" source="standard:if-else-wrapping" />
         <error line="231" column="59" source="standard:if-else-wrapping" />
         <error line="108" column="20" source="standard:if-else-wrapping" />
+        <error line="133" column="35" source="standard:no-consecutive-comments" />
     </file>
     <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/cli2/Parser.kt">
         <error line="42" column="35" source="standard:if-else-wrapping" />
@@ -3241,6 +3242,7 @@
     <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/distributed/Coordinator.kt">
         <error line="15" column="1" source="standard:no-consecutive-comments" />
         <error line="12" column="7" source="standard:no-consecutive-comments" />
+        <error line="14" column="1" source="standard:no-consecutive-comments" />
     </file>
     <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/distributed/FailureRecovery.kt">
         <error line="10" column="1" source="standard:no-consecutive-comments" />
@@ -3361,6 +3363,7 @@
     <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/i18n/VoiceScript.kt">
         <error line="15" column="1" source="standard:no-consecutive-comments" />
         <error line="12" column="52" source="standard:no-consecutive-comments" />
+        <error line="14" column="1" source="standard:no-consecutive-comments" />
     </file>
     <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/i18n/WebVttFormat.kt">
         <error line="13" column="1" source="standard:no-consecutive-comments" />
@@ -3380,6 +3383,7 @@
     <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/libs/AdapterExtras.kt">
         <error line="21" column="1" source="standard:no-consecutive-comments" />
         <error line="18" column="45" source="standard:no-consecutive-comments" />
+        <error line="20" column="1" source="standard:no-consecutive-comments" />
     </file>
     <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/libs/FontAdapter.kt">
         <error line="25" column="1" source="standard:no-consecutive-comments" />
@@ -3418,6 +3422,16 @@
         <error line="256" column="57" source="standard:max-line-length" />
         <error line="295" column="53" source="standard:max-line-length" />
         <error line="332" column="76" source="standard:max-line-length" />
+        <error line="54" column="141" source="standard:max-line-length" />
+        <error line="86" column="141" source="standard:max-line-length" />
+        <error line="118" column="141" source="standard:max-line-length" />
+        <error line="158" column="141" source="standard:max-line-length" />
+        <error line="182" column="141" source="standard:max-line-length" />
+        <error line="222" column="141" source="standard:max-line-length" />
+        <error line="247" column="141" source="standard:max-line-length" />
+        <error line="272" column="141" source="standard:max-line-length" />
+        <error line="307" column="141" source="standard:max-line-length" />
+        <error line="340" column="141" source="standard:max-line-length" />
     </file>
     <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/libs/LibsCore.kt">
         <error line="25" column="1" source="standard:no-consecutive-comments" />
@@ -3478,6 +3492,7 @@
     <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/motion2/AudioAnalysis.kt">
         <error line="24" column="1" source="standard:no-consecutive-comments" />
         <error line="21" column="4" source="standard:no-consecutive-comments" />
+        <error line="21" column="1" source="standard:no-consecutive-comments" />
     </file>
     <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/motion2/DeepeningAudioMath.kt">
         <error line="20" column="1" source="standard:no-consecutive-comments" />
@@ -3497,6 +3512,7 @@
     <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/motion2/StickFigure.kt">
         <error line="20" column="1" source="standard:no-consecutive-comments" />
         <error line="17" column="33" source="standard:no-consecutive-comments" />
+        <error line="18" column="1" source="standard:no-consecutive-comments" />
     </file>
     <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/motion2/SurfaceEffects.kt">
         <error line="18" column="1" source="standard:no-consecutive-comments" />
@@ -3521,6 +3537,7 @@
     <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/platform/CharacterRig.kt">
         <error line="28" column="1" source="standard:no-consecutive-comments" />
         <error line="26" column="52" source="standard:no-consecutive-comments" />
+        <error line="27" column="1" source="standard:no-consecutive-comments" />
     </file>
     <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/platform/Composition.kt">
         <error line="17" column="1" source="standard:no-consecutive-comments" />
@@ -3665,6 +3682,7 @@
     <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/script/ScriptEvaluator.kt">
         <error line="33" column="1" source="standard:no-consecutive-comments" />
         <error line="30" column="23" source="standard:no-consecutive-comments" />
+        <error line="31" column="1" source="standard:no-consecutive-comments" />
     </file>
     <file name="src/main/kotlin/com/rotalex/videostudio/core/engine/script/ScriptHost.kt">
         <error line="14" column="1" source="standard:no-consecutive-comments" />
