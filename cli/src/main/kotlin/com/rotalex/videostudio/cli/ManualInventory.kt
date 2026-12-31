@@ -193,7 +193,7 @@ object ManualInventory {
             "serve" to "Serve the studio API server (clients connect to it).",
             "web" to "Serve the web client (Compose Wasm); --with-server also starts the API.",
             "studio serve" to "Serve the studio API server (studio group).",
-            "tui" to "Terminal dashboard (Mosaic, with Mordant fallback).",
+            "tui" to "Interactive terminal dashboard (Mosaic keyboard UI, Mordant fallback, placeholder without workspace).",
             "recipe build" to "Build a recipe by slug or --all; --gate exits 1 on conflicts.",
             "recipe show" to "Show the stored recipe; --gate exits 1 if incomplete.",
             "recipe list" to "List stored recipes; --gate exits 1 when none are stored.",
