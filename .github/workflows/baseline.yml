@@ -16,7 +16,7 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew :core:engine:tasks --all | grep -i baseline || true
-          ./gradlew :core:engine:detektBaselineMain :core:engine:detektBaselineTest :core:engine:detektBaseline || true
+          ./gradlew :core:engine:detektBaselineTest || true
           find core/engine/config -type f | sort
       - uses: actions/upload-artifact@v4
         with:
