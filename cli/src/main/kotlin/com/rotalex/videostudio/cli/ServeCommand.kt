@@ -140,14 +140,7 @@ open class ServeCommand(
         }
         val workspaceRoot = Workspace.detect().root
         val projectsDir = workspaceRoot.resolve("projects")
-        val host =
-            if (tunnel != null) {
-                StudioServer.DEFAULT_HOST
-            } else if (public) {
-                "0.0.0.0"
-            } else {
-                StudioServer.DEFAULT_HOST
-            }
+        val host = resolveServeHost(public = public, tunnel = tunnel != null)
         val resolved =
             if (tokenFile != null) {
                 StudioTokenStore(tokenFile!!).resolve(token ?: System.getenv("VIDEO_STUDIO_TOKEN"), rotateToken)
@@ -156,6 +149,9 @@ open class ServeCommand(
             }
         val resolvedToken = resolved.token
         echo("studio: http://127.0.0.1:$port (API + web, one process)")
+        if (public && tunnel == null) {
+            echo("studio LAN: http://<this-machine-ip>:$port (Wi-Fi devices; token required, not injected)")
+        }
         echo("studio API: http://127.0.0.1:$port/api (projects: $projectsDir, concurrency: $concurrency)")
         echo("studio token: $resolvedToken")
         echo(
@@ -222,3 +218,19 @@ open class ServeCommand(
 class StudioServeCommand : ServeCommand("serve") {
     override fun help(context: Context): String = "Serve the studio: API + web client, one port (studio group)."
 }
+
+/**
+ * Distribution bind decision: local loopback by default,
+ * `--public` binds the LAN (0.0.0.0) for Wi-Fi devices with
+ * the token, and `--tunnel` keeps loopback behind Cloudflare.
+ * There is no VPS mode.
+ */
+internal fun resolveServeHost(
+    public: Boolean,
+    tunnel: Boolean,
+): String =
+    when {
+        tunnel -> StudioServer.DEFAULT_HOST
+        public -> "0.0.0.0"
+        else -> StudioServer.DEFAULT_HOST
+    }

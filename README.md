@@ -404,6 +404,15 @@ the environment (Docker).
 | Web client only (dev) | `video-studio web` | `http://127.0.0.1:8081`, connects to `--api-url` |
 | Android / desktop clients | app settings | server URL + same token, persisted on device |
 
+Distribution modes (no VPS):
+
+| Mode | Command | Reach |
+|---|---|---|
+| Local (default) | `video-studio serve` | `127.0.0.1:8080`, this machine only |
+| LAN / Wi-Fi | `video-studio serve --public` | `0.0.0.0:8080`; other devices use `http://<machine-ip>:8080` + token (never injected on LAN) |
+| Internet | `video-studio serve --tunnel quick` | Cloudflare tunnel URL + token; server stays on loopback |
+| Docker | `docker compose up --build` | `127.0.0.1:8080` on the host |
+
 Docker (single image, one compose service, localhost only):
 
 ```bash
