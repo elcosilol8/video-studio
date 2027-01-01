@@ -689,29 +689,30 @@ class RenderVideoService(
     }
 
     /** Runs the final encode on the scheduler ENCODE pool, never the caller thread. */
-    private fun encodeOnEncodePool(block: () -> com.rotalex.videostudio.core.domain.FfmpegResult) =
-        ChunkScheduler(
-            config =
-                ChunkSchedulerConfig(
-                    maxParallel = 1,
-                    ioParallel = 1,
-                    encodeParallel = 1,
-                    budgetBytes = Long.MAX_VALUE / 4,
-                    bytesPerFrame = 1,
-                    splitThresholdMs = Long.MAX_VALUE,
-                    minSplitFrames = CanonicalPartition.GOP_FRAMES,
-                ),
-            isCancelled = { isRenderCancelled() },
-        ).run(
-            listOf(
-                ScheduledUnit(
-                    id = "encode",
-                    chunk = FrameChunk(index = 0, startFrame = 0, frameCount = 1),
-                    pool = ChunkPool.ENCODE,
-                ) { block() },
-            ),
-            onAssembled = {},
-        ).single().value ?: error("encode pool produced no result")
+    private fun encodeOnEncodePool(
+        block: () -> com.rotalex.videostudio.core.domain.FfmpegResult,
+    ): com.rotalex.videostudio.core.domain.FfmpegResult {
+        val config =
+            ChunkSchedulerConfig(
+                maxParallel = 1,
+                ioParallel = 1,
+                encodeParallel = 1,
+                budgetBytes = Long.MAX_VALUE / 4,
+                bytesPerFrame = 1,
+                splitThresholdMs = Long.MAX_VALUE,
+                minSplitFrames = CanonicalPartition.GOP_FRAMES,
+            )
+        val unit =
+            ScheduledUnit(
+                id = "encode",
+                chunk = FrameChunk(index = 0, startFrame = 0, frameCount = 1),
+                pool = ChunkPool.ENCODE,
+            ) { block() }
+        val outcomes =
+            ChunkScheduler(config = config, isCancelled = { isRenderCancelled() })
+                .run(listOf(unit), onAssembled = {})
+        return outcomes.single().value ?: error("encode pool produced no result")
+    }
 
     /**
      * Complete resume-key factors per chunk (strict-engine Phase
