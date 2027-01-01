@@ -130,15 +130,7 @@ class SegmentEncodeService(
         frameCount: Int,
         draft: Boolean,
     ): Boolean {
-        val manifestFile = manifestPath(file)
-        val manifest =
-            if (Files.isRegularFile(file) && Files.isRegularFile(manifestFile)) {
-                runCatching {
-                    json.decodeFromString<SegmentManifest>(Files.readString(manifestFile))
-                }.getOrNull()
-            } else {
-                null
-            } ?: return false
+        val manifest = loadManifest(file) ?: return false
         val bytes = Files.readAllBytes(file)
         val identityMatches =
             manifest.key == key && manifest.startFrame == startFrame && manifest.frameCount == frameCount
@@ -147,6 +139,18 @@ class SegmentEncodeService(
                 manifest.bytes == bytes.size.toLong() &&
                 manifest.sha256 == sha256Hex(bytes)
         return identityMatches && contentMatches
+    }
+
+    private fun loadManifest(file: Path): SegmentManifest? {
+        val manifestFile = manifestPath(file)
+        val present = Files.isRegularFile(file) && Files.isRegularFile(manifestFile)
+        return if (present) {
+            runCatching {
+                json.decodeFromString<SegmentManifest>(Files.readString(manifestFile))
+            }.getOrNull()
+        } else {
+            null
+        }
     }
 
     private fun writeManifest(
