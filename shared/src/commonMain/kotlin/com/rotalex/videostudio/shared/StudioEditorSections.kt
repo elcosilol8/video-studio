@@ -1,5 +1,6 @@
 package com.rotalex.videostudio.shared
-import androidx.compose.foundation.background
+
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -7,68 +8,41 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun EditorSectionContent(holder: EditorShellState, showProjectStrip: Boolean) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-    ) {
-        if (showProjectStrip) {
-            ProjectStrip(holder)
-        }
-        ZoomedStagePreview(
-            state = holder.state,
-            themeAccount = holder.themeAccount,
-            themeRoles = holder.themeRoles,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                "Playhead frame ${holder.state.playheadFrame}",
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.testTag("playhead-label"),
-            )
-            OutlinedButton(onClick = { holder.state = holder.state.zoomOut() }) { Text("Zoom −") }
-            Text("${(holder.state.zoom * PERCENT_FACTOR).toInt()}%")
-            OutlinedButton(onClick = { holder.state = holder.state.zoomIn() }) { Text("Zoom +") }
-        }
-        StudioTimeline(
-            state = holder.state,
-            onStateChange = { holder.state = it },
-            modifier = Modifier.fillMaxWidth().testTag("timeline"),
-        )
-    }
-}
-
-
+/**
+ * Cue list as Material list items: the selected cue carries the
+ * secondary-container indicator, tap selects and seeks.
+ */
 @Composable
 internal fun CuesSectionContent(holder: EditorShellState) {
     Column(
@@ -82,34 +56,49 @@ internal fun CuesSectionContent(holder: EditorShellState) {
         Text("Cues", style = MaterialTheme.typography.titleMedium)
         holder.state.project?.cues.orEmpty().forEach { cue ->
             val selected = cue.beatId == holder.state.selectedBeatId
-            val onSelect = {
-                holder.state = holder.state.selectCue(cue.beatId).setPlayhead(cue.startFrame)
-            }
-            if (selected) {
-                Button(
-                    onClick = onSelect,
-                    modifier = Modifier.fillMaxWidth().testTag("cue-${cue.beatId}"),
-                ) { Text("${cue.beatId}: ${cue.onText}") }
-            } else {
-                OutlinedButton(
-                    onClick = onSelect,
-                    modifier = Modifier.fillMaxWidth().testTag("cue-${cue.beatId}"),
-                ) { Text("${cue.beatId}: ${cue.onText}") }
-            }
+            ListItem(
+                headlineContent = { Text(cue.onText) },
+                supportingContent = { Text(cue.beatId) },
+                leadingContent = {
+                    Icon(
+                        StudioIcons.PlayArrow,
+                        contentDescription = null,
+                        tint = if (selected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
+                },
+                colors = ListItemDefaults.colors(
+                    containerColor = if (selected) {
+                        MaterialTheme.colorScheme.secondaryContainer
+                    } else {
+                        Color.Transparent
+                    },
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        holder.state = holder.state.selectCue(cue.beatId)
+                            .setPlayhead(cue.startFrame)
+                    }
+                    .testTag("cue-${cue.beatId}"),
+            )
         }
         Spacer(modifier = Modifier.height(8.dp))
         CueEditorContent(holder)
     }
 }
 
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun CueEditorContent(holder: EditorShellState) {
-    CueTextEditor(holder)
-    CueActionRows(holder)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        CueTextEditor(holder)
+        CueActionRows(holder)
+    }
 }
-
 
 @Composable
 internal fun CueTextEditor(holder: EditorShellState) {
@@ -128,9 +117,12 @@ internal fun CueTextEditor(holder: EditorShellState) {
         },
         enabled = selectedCue != null && holder.draft != selectedCue.onText,
         modifier = Modifier.testTag("apply-text"),
-    ) { Text("Apply text") }
+    ) {
+        Icon(StudioIcons.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(modifier = Modifier.size(8.dp))
+        Text("Apply text")
+    }
 }
-
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -172,14 +164,18 @@ internal fun CueActionRows(holder: EditorShellState) {
         ) { Text(if (selectedCue?.onScreen == null) "Show cue" else "Hide cue") }
         OutlinedButton(
             onClick = {
-                holder.state.selectedBeatId?.let { beatId -> holder.state = holder.state.duplicateCue(beatId) }
+                holder.state.selectedBeatId?.let { beatId ->
+                    holder.state = holder.state.duplicateCue(beatId)
+                }
             },
             enabled = selectedCue != null,
             modifier = Modifier.testTag("duplicate-cue"),
         ) { Text("Duplicate") }
         OutlinedButton(
             onClick = {
-                holder.state.selectedBeatId?.let { beatId -> holder.state = holder.state.deleteCue(beatId) }
+                holder.state.selectedBeatId?.let { beatId ->
+                    holder.state = holder.state.deleteCue(beatId)
+                }
             },
             enabled = selectedCue != null,
             modifier = Modifier.testTag("delete-cue"),
@@ -187,115 +183,66 @@ internal fun CueActionRows(holder: EditorShellState) {
     }
 }
 
-
+/**
+ * Style fields with genuine Material selection controls:
+ * single-choice segmented buttons for the platform safe zones
+ * and a switch list item for the soundtrack band.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ProjectsSectionContent(holder: EditorShellState) {
+internal fun StyleFields(
+    holder: EditorShellState,
+    modifier: Modifier = Modifier,
+) {
     Column(
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp)
-            .widthIn(max = CONTENT_MAX_WIDTH_DP.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = modifier.fillMaxWidth(),
     ) {
-        Text("Projects", style = MaterialTheme.typography.titleMedium)
-        if (holder.projects.isEmpty()) {
-            Text(
-                "No projects yet",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        holder.projects.forEach { project ->
-            OutlinedButton(
-                onClick = { holder.loadProject(project, holder.scope) },
-                modifier = Modifier.fillMaxWidth().testTag("project-${project.id}"),
-            ) { Text(project.name) }
-        }
-        Spacer(modifier = Modifier.height(16.dp))
-        Text("Recipes", style = MaterialTheme.typography.titleMedium)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            holder.accounts.forEach { account ->
-                val recipe = account.recipe
-                OutlinedButton(
-                    onClick = { holder.state = holder.state.applyRecipe(recipe) },
-                    enabled = holder.state.project != null,
-                ) { Text(recipe.name) }
+        Text("Platform", style = MaterialTheme.typography.titleMedium)
+        val platforms = listOf(
+            "off" to "Off",
+            "tiktok" to "TikTok",
+            "reels" to "Reels",
+            "shorts" to "Shorts",
+        )
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            platforms.forEachIndexed { index, (value, label) ->
+                SegmentedButton(
+                    selected = holder.state.platform == value,
+                    onClick = { holder.state = holder.state.setPlatform(value) },
+                    shape = SegmentedButtonDefaults.itemShape(
+                        index = index,
+                        count = platforms.size,
+                    ),
+                    modifier = Modifier.testTag("platform-$value"),
+                ) { Text(label) }
             }
         }
-        Text(
-            "Theme: " + (holder.state.themeAccount ?: "default"),
-            style = MaterialTheme.typography.bodySmall,
+        HorizontalDivider()
+        Text("Soundtrack", style = MaterialTheme.typography.titleMedium)
+        ListItem(
+            headlineContent = { Text("Band") },
+            supportingContent = {
+                Text(
+                    "style=" + holder.state.bandStyle +
+                        " · gain " + holder.state.bandGainDb + " dB" +
+                        " · duck " + holder.state.bandDuckDb + " dB" +
+                        " · sfx " + holder.state.bandSfxDb + " dB",
+                )
+            },
+            trailingContent = {
+                Switch(
+                    checked = holder.state.bandEnabled,
+                    onCheckedChange = { holder.state = holder.state.toggleBand(it) },
+                    modifier = Modifier.testTag("band-toggle"),
+                )
+            },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         )
     }
 }
 
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun StyleSectionContent(
-    holder: EditorShellState,
-    modifier: Modifier = Modifier,
-    scrollable: Boolean = true,
-) {
-    var columnModifier = modifier
-    if (scrollable) {
-        columnModifier = columnModifier.verticalScroll(rememberScrollState())
-    }
-    Column(
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = columnModifier
-            .padding(16.dp)
-            .widthIn(max = CONTENT_MAX_WIDTH_DP.dp),
-    ) {
-        StyleFields(holder)
-    }
-}
-
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun StyleFields(holder: EditorShellState) {
-    Text("Platform", style = MaterialTheme.typography.titleMedium)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(
-            onClick = { holder.state = holder.state.setPlatform("off") },
-            modifier = Modifier.testTag("platform-off"),
-        ) { Text("Off") }
-        OutlinedButton(
-            onClick = { holder.state = holder.state.setPlatform("tiktok") },
-            modifier = Modifier.testTag("platform-tiktok"),
-        ) { Text("TikTok") }
-        OutlinedButton(
-            onClick = { holder.state = holder.state.setPlatform("reels") },
-            modifier = Modifier.testTag("platform-reels"),
-        ) { Text("Reels") }
-        OutlinedButton(
-            onClick = { holder.state = holder.state.setPlatform("shorts") },
-            modifier = Modifier.testTag("platform-shorts"),
-        ) { Text("Shorts") }
-    }
-    Spacer(modifier = Modifier.height(8.dp))
-    Text("Soundtrack", style = MaterialTheme.typography.titleMedium)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        OutlinedButton(
-            onClick = { holder.state = holder.state.toggleBand(!holder.state.bandEnabled) },
-            modifier = Modifier.testTag("band-toggle"),
-        ) { Text(if (holder.state.bandEnabled) "Band on" else "Band off") }
-        Text("style=" + holder.state.bandStyle)
-    }
-    Text(
-        "gain " + holder.state.bandGainDb + " dB · duck " + holder.state.bandDuckDb +
-            " dB · sfx " + holder.state.bandSfxDb + " dB",
-        style = MaterialTheme.typography.bodySmall,
-    )
-}
-
-
+/** Project switcher as filter chips in a scrolling row. */
 @Composable
 internal fun ProjectStrip(holder: EditorShellState) {
     if (holder.projects.isNotEmpty()) {
@@ -310,41 +257,72 @@ internal fun ProjectStrip(holder: EditorShellState) {
                 .horizontalScroll(rememberScrollState()),
         ) {
             holder.projects.forEach { project ->
-                OutlinedButton(onClick = { holder.loadProject(project, holder.scope) }) {
-                    Text(project.name)
-                }
+                val selected = holder.state.project?.id == project.id
+                FilterChip(
+                    selected = selected,
+                    onClick = { holder.loadProject(project, holder.scope) },
+                    label = { Text(project.name) },
+                    leadingIcon = if (selected) {
+                        {
+                            Icon(
+                                StudioIcons.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                )
             }
         }
     }
 }
 
+/** Selected cue editor inside a real Material card. */
 @Composable
 internal fun SelectedCueCard(holder: EditorShellState) {
     val cue = holder.selectedCue
-    Column(
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .padding(12.dp),
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        Text(
-            "Selected cue" + (cue?.beatId?.let { " · $it" } ?: ""),
-            style = MaterialTheme.typography.labelSmall,
-        )
-        if (cue != null) {
-            Text(
-                cue.onText,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 2,
-            )
-        } else {
-            Text(
-                "No cue selected",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        Column(
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(16.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    StudioIcons.PlayArrow,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp),
+                )
+                Text(
+                    "Selected cue" + (cue?.beatId?.let { " · $it" } ?: ""),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            if (cue != null) {
+                Text(
+                    cue.onText,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                )
+            } else {
+                Text(
+                    "No cue selected",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            CueEditorContent(holder)
         }
-        CueEditorContent(holder)
     }
 }

@@ -3,7 +3,6 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.ComposeViewport
 import com.rotalex.videostudio.shared.StudioApiClient
 import com.rotalex.videostudio.shared.StudioConnection
-import com.rotalex.videostudio.shared.StudioTheme
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.js.Js
 import kotlinx.browser.window
@@ -35,21 +34,19 @@ fun main() {
         viewportContainerId = "composeApplication",
         configure = { isA11YEnabled = true },
     ) {
-        StudioTheme {
-            WebStudioApp(
-                initialConnection = initial,
-                onSaveConnection = { connection ->
-                    window.localStorage.setItem("studio.apiBase", connection.serverUrl)
-                    window.localStorage.setItem("studio.token", connection.token ?: "")
-                },
-                clientFactory = { connection ->
-                    StudioApiClient(
-                        baseUrl = connection.serverUrl,
-                        tokenProvider = { connection.token },
-                        client = HttpClient(Js),
-                    )
-                },
-            )
-        }
+        WebStudioApp(
+            initialConnection = initial,
+            onSaveConnection = { connection ->
+                window.localStorage.setItem("studio.apiBase", connection.serverUrl)
+                window.localStorage.setItem("studio.token", connection.token ?: "")
+            },
+            clientFactory = { connection ->
+                StudioApiClient(
+                    baseUrl = connection.serverUrl,
+                    tokenProvider = { connection.token },
+                    client = HttpClient(Js),
+                )
+            },
+        )
     }
 }

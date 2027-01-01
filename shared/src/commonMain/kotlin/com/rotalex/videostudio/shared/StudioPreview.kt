@@ -15,6 +15,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -122,7 +124,12 @@ fun StudioPreview(
         modifier =
             modifier
                 .size(STAGE_DESIGN_WIDTH_DP.dp, STAGE_DESIGN_HEIGHT_DP.dp)
-                .border(1.dp, MaterialTheme.colorScheme.outline)
+                .clip(RoundedCornerShape(12.dp))
+                .border(
+                    1.dp,
+                    MaterialTheme.colorScheme.outlineVariant,
+                    RoundedCornerShape(12.dp),
+                )
                 .background(Color.White),
     ) {
         Box(
@@ -190,7 +197,7 @@ fun ZoomedStagePreview(
  */
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.SafeZonesOverlay(platform: String, zones: SafeZones) {
-    val blocked = Color.Red.copy(alpha = 0.25f)
+    val blocked = MaterialTheme.colorScheme.error.copy(alpha = 0.25f)
     Canvas(modifier = Modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height

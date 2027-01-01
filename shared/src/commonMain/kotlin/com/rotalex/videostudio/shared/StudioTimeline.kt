@@ -249,6 +249,7 @@ fun StudioTimeline(
     val primary = MaterialTheme.colorScheme.primary
     val primaryContainer = MaterialTheme.colorScheme.primaryContainer
     val surfaceVariant = MaterialTheme.colorScheme.surfaceVariant
+    val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
     val outline = MaterialTheme.colorScheme.outline
     val errorColor = MaterialTheme.colorScheme.error
 
@@ -319,19 +320,28 @@ fun StudioTimeline(
         ) {
             val barTop = size.height * 0.25f
             val barHeight = size.height * 0.5f
+            val corner = androidx.compose.ui.geometry.CornerRadius(barHeight / 3f)
+            drawRoundRect(
+                color = trackColor,
+                topLeft = Offset(0f, barTop),
+                size = Size(size.width, barHeight),
+                cornerRadius = corner,
+            )
             cues.forEach { cue ->
                 val x = cue.startFrame * pxPerFrame
                 val w = ((cue.endFrame - cue.startFrame + 1) * pxPerFrame).coerceAtLeast(4f)
                 val selected = cue.beatId == state.selectedBeatId
-                drawRect(
+                drawRoundRect(
                     color = if (selected) primaryContainer else surfaceVariant,
                     topLeft = Offset(x, barTop),
                     size = Size(w, barHeight),
+                    cornerRadius = corner,
                 )
-                drawRect(
+                drawRoundRect(
                     color = if (selected) primary else outline,
                     topLeft = Offset(x, barTop),
                     size = Size(w, barHeight),
+                    cornerRadius = corner,
                     style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f),
                 )
             }

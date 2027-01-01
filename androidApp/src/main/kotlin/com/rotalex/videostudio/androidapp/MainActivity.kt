@@ -2,12 +2,12 @@ package com.rotalex.videostudio.androidapp
 
 import android.content.Context
 import android.content.pm.ApplicationInfo
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,13 +15,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -39,8 +45,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.rotalex.videostudio.shared.parsePairingCode
-import com.rotalex.videostudio.shared.StudioDarkColorScheme
-import com.rotalex.videostudio.shared.StudioLightColorScheme
+import com.rotalex.videostudio.shared.StudioIcons
+import com.rotalex.videostudio.shared.StudioTheme
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -56,7 +62,7 @@ private const val PROBE_TIMEOUT_MS: Int = 5000
 /**
  * Android entry point. The app is a client of the studio API
  * server: configuration (server URL + access token) is always
- * reachable from the top bar, persists on device (URL in
+ * reachable from the top app bar overflow menu, persists on device (URL in
  * private preferences, token encrypted in [SecureTokenStore]),
  * and can be tested against the server before saving. Debug
  * intent extras still seed stored configuration.
@@ -99,8 +105,7 @@ class MainActivity : ComponentActivity() {
         var resolution by mutableStateOf(resolve())
         var showConfig by mutableStateOf(resolution is EndpointResolution.Missing)
         setContent {
-            val scheme = studioColorScheme()
-            MaterialTheme(colorScheme = scheme) {
+            StudioTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     val current = resolution
                     if (showConfig || current is EndpointResolution.Missing) {
@@ -128,19 +133,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    @Composable
-    private fun studioColorScheme() =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            if (isSystemInDarkTheme()) {
-                dynamicDarkColorScheme(this@MainActivity)
-            } else {
-                dynamicLightColorScheme(this@MainActivity)
-            }
-        } else if (isSystemInDarkTheme()) {
-            StudioDarkColorScheme
-        } else {
-            StudioLightColorScheme
-        }
 
     private companion object {
         const val PREFS_NAME = "studio-endpoint"
@@ -205,9 +197,11 @@ private fun getStatus(
 }
 
 /**
- * Server configuration: one primary action (save), connection
- * test as secondary, clear status line. Values persist only
- * on this device; the token is stored encrypted.
+ * Connection-first gate: nothing of the studio shows until the
+ * server answers. One primary action (connect, which probes
+ * first), connection test as secondary, status on a tonal
+ * surface. Values persist only on this device; the token is
+ * stored encrypted.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -225,47 +219,58 @@ private fun EndpointConfigScreen(
     var testing by remember { mutableStateOf(false) }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Configuración") }) },
+        topBar = {
+            TopAppBar(
+                title = { Text("Conectar") },
+                navigationIcon = {
+                    if (canCancel) {
+                        IconButton(onClick = onCancel) {
+                            Icon(StudioIcons.ArrowBack, contentDescription = "Volver")
+                        }
+                    }
+                },
+            )
+        },
     ) { innerPadding ->
-    Column(modifier = configColumnModifier(innerPadding)) {
-        ConfigHeader()
-        Spacer(modifier = Modifier.height(24.dp))
-        ConfigFields(
-            baseUrl = baseUrl,
-            token = token,
-            onBaseUrlChange = { baseUrl = it },
-            onTokenChange = { token = it },
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        PairingField(pairing) { value, parsed ->
-            pairing = value
-            if (parsed != null) {
-                baseUrl = parsed.serverUrl
-                token = parsed.token.orEmpty()
-                status = "Código de emparejamiento leído. Tocá Conectar."
-            }
-        }
-        status?.let { message ->
-            Text(message, modifier = Modifier.padding(top = 16.dp))
-        }
-        Spacer(modifier = Modifier.height(24.dp))
-        ConfigActions(
-            testing = testing,
-            canCancel = canCancel,
-            onCancel = onCancel,
-            onSaveClick = {
-                probe(baseUrl, token, { status = it }, { testing = it }) { url, value ->
-                    onSave(url, value)
+        Column(modifier = configColumnModifier(innerPadding)) {
+            ConfigHeader()
+            Spacer(modifier = Modifier.height(24.dp))
+            ConfigFields(
+                baseUrl = baseUrl,
+                token = token,
+                onBaseUrlChange = { baseUrl = it },
+                onTokenChange = { token = it },
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            PairingCard(pairing) { value, parsed ->
+                pairing = value
+                if (parsed != null) {
+                    baseUrl = parsed.serverUrl
+                    token = parsed.token.orEmpty()
+                    status = "Código de emparejamiento leído. Tocá Conectar."
                 }
-            },
-            onTestClick = {
-                probe(baseUrl, token, { status = it }, { testing = it }, null)
-            },
-        )
-    }
+            }
+            status?.let { message ->
+                Spacer(modifier = Modifier.height(16.dp))
+                ConfigStatus(message, testing)
+            }
+            Spacer(modifier = Modifier.height(24.dp))
+            ConfigActions(
+                testing = testing,
+                canCancel = canCancel,
+                onCancel = onCancel,
+                onSaveClick = {
+                    probe(baseUrl, token, { status = it }, { testing = it }) { url, value ->
+                        onSave(url, value)
+                    }
+                },
+                onTestClick = {
+                    probe(baseUrl, token, { status = it }, { testing = it }, null)
+                },
+            )
+        }
     }
 }
-
 
 /** Insets-aware scroll column for the connect gate. */
 @Composable
@@ -276,7 +281,7 @@ private fun configColumnModifier(innerPadding: androidx.compose.foundation.layou
         .consumeWindowInsets(innerPadding)
         .imePadding()
         .verticalScroll(rememberScrollState())
-        .padding(24.dp)
+        .padding(horizontal = 24.dp, vertical = 16.dp)
 
 /** Probes the server; only a successful probe may enter the app. */
 private fun probe(
@@ -304,19 +309,72 @@ private fun probe(
     }
 }
 
-/** Pairing link input: fills server and token when a link is pasted. */
+/** Status line on a tonal surface, with progress while probing. */
 @Composable
-private fun PairingField(
+private fun ConfigStatus(message: String, testing: Boolean) {
+    val failed = !testing && !message.startsWith("Conexión correcta") &&
+        !message.startsWith("Código")
+    Surface(
+        color = if (failed) {
+            MaterialTheme.colorScheme.errorContainer
+        } else {
+            MaterialTheme.colorScheme.secondaryContainer
+        },
+        contentColor = if (failed) {
+            MaterialTheme.colorScheme.onErrorContainer
+        } else {
+            MaterialTheme.colorScheme.onSecondaryContainer
+        },
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(16.dp),
+        ) {
+            if (testing) {
+                CircularProgressIndicator(modifier = Modifier.size(20.dp))
+            }
+            Text(message, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+/** Pairing link input inside its own tonal card. */
+@Composable
+private fun PairingCard(
     value: String,
     onChange: (String, com.rotalex.videostudio.shared.StudioConnection?) -> Unit,
 ) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = { onChange(it, parsePairingCode(it)) },
-        label = { Text("Código de emparejamiento (QR/manual)") },
-        singleLine = true,
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        ),
         modifier = Modifier.fillMaxWidth(),
-    )
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(16.dp),
+        ) {
+            Text("Emparejar", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Pegá el código que imprime video-studio serve y se completan " +
+                    "la URL y el token.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedTextField(
+                value = value,
+                onValueChange = { onChange(it, parsePairingCode(it)) },
+                label = { Text("Código de emparejamiento") },
+                leadingIcon = {
+                    Icon(StudioIcons.QrCode, contentDescription = null)
+                },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
 }
 
 /** Configuration actions: one primary, test secondary, cancel tertiary. */
@@ -329,15 +387,33 @@ private fun ConfigActions(
     onTestClick: () -> Unit,
 ) {
     Column {
-        Button(onClick = onSaveClick, modifier = Modifier.fillMaxWidth()) {
-            Text("Conectar")
+        Button(
+            onClick = onSaveClick,
+            enabled = !testing,
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+        ) {
+            Icon(
+                StudioIcons.Link,
+                contentDescription = null,
+                modifier = Modifier.size(ButtonDefaults.IconSize),
+            )
+            Spacer(modifier = Modifier.size(ButtonDefaults.IconSpacing))
+            Text(if (testing) "Conectando…" else "Conectar")
         }
         Spacer(modifier = Modifier.height(12.dp))
         OutlinedButton(
             onClick = onTestClick,
             enabled = !testing,
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text(if (testing) "Probando…" else "Probar conexión") }
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+        ) {
+            Icon(
+                StudioIcons.Refresh,
+                contentDescription = null,
+                modifier = Modifier.size(ButtonDefaults.IconSize),
+            )
+            Spacer(modifier = Modifier.size(ButtonDefaults.IconSpacing))
+            Text(if (testing) "Probando…" else "Probar conexión")
+        }
         if (canCancel) {
             Spacer(modifier = Modifier.height(8.dp))
             TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
@@ -347,7 +423,7 @@ private fun ConfigActions(
     }
 }
 
-/** Server URL and token inputs, one aligned column. */
+/** Server URL and token inputs with leading icons and support text. */
 @Composable
 private fun ConfigFields(
     baseUrl: String,
@@ -360,6 +436,10 @@ private fun ConfigFields(
             value = baseUrl,
             onValueChange = onBaseUrlChange,
             label = { Text("URL del API server") },
+            supportingText = {
+                Text("En el celular usá la IP local de tu máquina, no 127.0.0.1")
+            },
+            leadingIcon = { Icon(StudioIcons.Link, contentDescription = null) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -368,6 +448,8 @@ private fun ConfigFields(
             value = token,
             onValueChange = onTokenChange,
             label = { Text("Token de acceso") },
+            supportingText = { Text("El que imprime video-studio serve al arrancar") },
+            leadingIcon = { Icon(StudioIcons.Lock, contentDescription = null) },
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             modifier = Modifier.fillMaxWidth(),
@@ -375,17 +457,30 @@ private fun ConfigFields(
     }
 }
 
-/** Configuration title and explanation. */
+/** Connection title with the studio mark and explanation. */
 @Composable
 private fun ConfigHeader() {
-    Column {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.size(56.dp),
+        ) {
+            Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                Icon(
+                    StudioIcons.PlayArrow,
+                    contentDescription = null,
+                    modifier = Modifier.size(28.dp),
+                )
+            }
+        }
         Text("Video Studio", style = MaterialTheme.typography.headlineMedium)
-        Spacer(modifier = Modifier.height(8.dp))
         Text(
             "La app consume el API server de video-studio. Ingresá su dirección " +
-                "y el token de acceso que imprime video-studio serve. En el celular, " +
-                "127.0.0.1 es el propio celular: para tu máquina usá su IP local, " +
-                "por ejemplo http://192.168.1.10:8080; un servidor público va con su URL https.",
+                "y el token de acceso que imprime video-studio serve. Por ejemplo " +
+                "http://192.168.1.10:8080 en tu Wi-Fi; un servidor público va con " +
+                "su URL https.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

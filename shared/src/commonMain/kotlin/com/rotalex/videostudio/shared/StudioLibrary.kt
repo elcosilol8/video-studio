@@ -3,25 +3,41 @@
 package com.rotalex.videostudio.shared
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SearchBar
+import androidx.compose.material3.SearchBarDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,6 +47,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -71,47 +89,111 @@ internal fun accountIdError(id: String): String? = when {
     else -> null
 }
 
-@Composable
-internal fun LibraryHeader(
-    title: String,
-    subtitle: String,
-    actionLabel: String,
-    onAction: () -> Unit,
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.headlineSmall)
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Button(onClick = onAction) { Text(actionLabel) }
-    }
-}
-
+/** Material search bar filtering the library in place. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SearchField(
     query: String,
     label: String,
     onQueryChange: (String) -> Unit,
 ) {
-    OutlinedTextField(
-        value = query,
-        onValueChange = onQueryChange,
-        label = { Text(label) },
-        singleLine = true,
+    SearchBar(
+        inputField = {
+            SearchBarDefaults.InputField(
+                query = query,
+                onQueryChange = onQueryChange,
+                onSearch = {},
+                expanded = false,
+                onExpandedChange = {},
+                placeholder = { Text(label) },
+                leadingIcon = { Icon(StudioIcons.Search, contentDescription = null) },
+                trailingIcon = if (query.isNotEmpty()) {
+                    {
+                        IconButton(onClick = { onQueryChange("") }) {
+                            Icon(StudioIcons.Close, contentDescription = "Limpiar búsqueda")
+                        }
+                    }
+                } else {
+                    null
+                },
+            )
+        },
+        expanded = false,
+        onExpandedChange = {},
         modifier = Modifier.fillMaxWidth().testTag("library-search"),
-    )
+    ) {}
+}
+
+/** Tonal avatar disc for library list items. */
+@Composable
+internal fun LibraryAvatar(icon: ImageVector) {
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        modifier = Modifier.size(40.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+/** Per-item overflow menu: edit and delete, nothing else. */
+@Composable
+internal fun ItemOverflowMenu(
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(StudioIcons.MoreVert, contentDescription = "Más opciones")
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text("Editar") },
+                leadingIcon = { Icon(StudioIcons.Edit, contentDescription = null) },
+                onClick = {
+                    expanded = false
+                    onEdit()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text("Eliminar") },
+                leadingIcon = { Icon(StudioIcons.Delete, contentDescription = null) },
+                onClick = {
+                    expanded = false
+                    onDelete()
+                },
+            )
+        }
+    }
+}
+
+/** Account section header above its grouped projects. */
+@Composable
+internal fun AccountSectionHeader(label: String, count: Int) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+    ) {
+        LibraryAvatar(StudioIcons.Person)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.titleMedium)
+            Text(
+                if (count == 1) "1 proyecto" else "$count proyectos",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
 }
 
 @Composable
 internal fun EmptyLibraryCard(
+    icon: ImageVector,
     title: String,
     body: String,
     actionLabel: String,
@@ -127,13 +209,18 @@ internal fun EmptyLibraryCard(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.padding(20.dp),
         ) {
+            LibraryAvatar(icon)
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(
                 body,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Button(onClick = onAction) { Text(actionLabel) }
+            Button(onClick = onAction) {
+                Icon(StudioIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.size(8.dp))
+                Text(actionLabel)
+            }
         }
     }
 }
@@ -147,10 +234,13 @@ internal fun ConfirmDeleteDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        icon = { Icon(StudioIcons.Delete, contentDescription = null) },
         title = { Text(title) },
         text = { Text(body) },
         confirmButton = {
-            Button(onClick = onConfirm) { Text("Eliminar") }
+            TextButton(onClick = onConfirm) {
+                Text("Eliminar", color = MaterialTheme.colorScheme.error)
+            }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Cancelar") }
@@ -158,54 +248,105 @@ internal fun ConfirmDeleteDialog(
     )
 }
 
+/**
+ * Projects destination: search bar, elevated project cards
+ * (tap opens the editor, overflow edits/deletes) and the
+ * extended FAB as the single create action.
+ */
 @Composable
-internal fun ProjectsLibrary(holder: EditorShellState, onOpenEditor: () -> Unit) {
+internal fun ProjectsLibrary(
+    holder: EditorShellState,
+    openCreateOnStart: Boolean = false,
+    onOpenEditor: () -> Unit,
+) {
     var query by remember { mutableStateOf("") }
-    var creating by remember { mutableStateOf(false) }
+    var creating by remember { mutableStateOf(openCreateOnStart) }
     var editing by remember { mutableStateOf<StudioProject?>(null) }
     var deleting by remember { mutableStateOf<StudioProject?>(null) }
     val visible = filterProjects(holder.projects, query)
-    Column(
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp)
-            .widthIn(max = CONTENT_MAX_WIDTH_DP.dp),
-    ) {
-        LibraryHeader(
-            title = "Proyectos",
-            subtitle = "${holder.projects.size} en el servidor",
-            actionLabel = "Nuevo proyecto",
-            onAction = { creating = true },
-        )
-        SearchField(query, "Buscar por nombre, cuenta o id") { query = it }
-        if (holder.loading) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                CircularProgressIndicator()
-                Text("Consultando el servidor…")
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 16.dp,
+                bottom = 96.dp,
+            ),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxSize()
+                .widthIn(max = CONTENT_MAX_WIDTH_DP.dp),
+        ) {
+            item {
+                SearchField(query, "Buscar por nombre, cuenta o id") { query = it }
+            }
+            if (holder.loading) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        Text(
+                            "Consultando el servidor…",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+            if (!holder.loading && visible.isEmpty()) {
+                item {
+                    EmptyLibraryCard(
+                        icon = StudioIcons.Folder,
+                        title = if (holder.projects.isEmpty()) {
+                            "Todavía no hay proyectos"
+                        } else {
+                            "Sin resultados"
+                        },
+                        body = "Creá el primero acá: se guarda en el servidor " +
+                            "y queda listo para editar.",
+                        actionLabel = "Crear proyecto",
+                        onAction = { creating = true },
+                    )
+                }
+            }
+            // Clean sections grouped by account: one section
+            // header per account, its projects under it. No
+            // extra toolbar or header row above the search bar.
+            val grouped = visible.groupBy { it.account }.entries
+                .sortedBy { (accountId, _) ->
+                    holder.accounts.firstOrNull { it.id == accountId }?.label
+                        ?: accountId
+                }
+            grouped.forEach { (accountId, accountProjects) ->
+                item(key = "section-$accountId") {
+                    AccountSectionHeader(
+                        label = holder.accounts
+                            .firstOrNull { it.id == accountId }?.label ?: accountId,
+                        count = accountProjects.size,
+                    )
+                }
+                items(accountProjects, key = { it.id }) { project ->
+                    ProjectCard(
+                        project = project,
+                        onOpen = {
+                            holder.loadProject(project, holder.scope)
+                            onOpenEditor()
+                        },
+                        onEdit = { editing = project },
+                        onDelete = { deleting = project },
+                    )
+                }
             }
         }
-        if (!holder.loading && visible.isEmpty()) {
-            EmptyLibraryCard(
-                title = if (holder.projects.isEmpty()) "Todavía no hay proyectos" else "Sin resultados",
-                body = "Creá el primero acá: se guarda en el servidor y queda listo para editar.",
-                actionLabel = "Crear proyecto",
-                onAction = { creating = true },
-            )
-        }
-        visible.forEach { project ->
-            ProjectCard(
-                project = project,
-                onOpen = {
-                    holder.loadProject(project, holder.scope)
-                    onOpenEditor()
-                },
-                onEdit = { editing = project },
-                onDelete = { deleting = project },
-            )
-        }
-        Spacer(modifier = Modifier.height(72.dp))
+        ExtendedFloatingActionButton(
+            onClick = { creating = true },
+            icon = { Icon(StudioIcons.Add, contentDescription = null) },
+            text = { Text("Nuevo proyecto") },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(16.dp)
+                .testTag("create-project"),
+        )
     }
     if (creating) {
         ProjectFormDialog(
@@ -253,28 +394,30 @@ private fun ProjectCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth().testTag("project-${project.id}")) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier.padding(16.dp),
-        ) {
-            Text(
-                project.name,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                "Cuenta ${project.account} · ${project.cues.size} cues · ${project.id}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onOpen) { Text("Abrir") }
-                OutlinedButton(onClick = onEdit) { Text("Editar") }
-                TextButton(onClick = onDelete) { Text("Eliminar") }
-            }
-        }
+    ElevatedCard(
+        onClick = onOpen,
+        modifier = Modifier.fillMaxWidth().testTag("project-${project.id}"),
+    ) {
+        ListItem(
+            headlineContent = {
+                Text(
+                    project.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
+            supportingContent = {
+                Text(
+                    "${project.cues.size} cues · ${project.id}",
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
+            leadingContent = { LibraryAvatar(StudioIcons.Folder) },
+            trailingContent = { ItemOverflowMenu(onEdit = onEdit, onDelete = onDelete) },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        )
     }
 }
 
@@ -292,6 +435,7 @@ private fun ProjectFormDialog(
     val valid = name.isNotBlank() && account.isNotBlank()
     AlertDialog(
         onDismissRequest = onDismiss,
+        icon = { Icon(StudioIcons.Folder, contentDescription = null) },
         title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -317,13 +461,24 @@ private fun ProjectFormDialog(
                             selected = account == item.id,
                             onClick = { account = item.id },
                             label = { Text("${item.label} (${item.id})") },
+                            leadingIcon = if (account == item.id) {
+                                {
+                                    Icon(
+                                        StudioIcons.Check,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            } else {
+                                null
+                            },
                         )
                     }
                 }
             }
         },
         confirmButton = {
-            Button(
+            TextButton(
                 onClick = { onSubmit(name.trim(), account.trim()) },
                 enabled = valid,
             ) { Text("Guardar") }
@@ -332,6 +487,10 @@ private fun ProjectFormDialog(
     )
 }
 
+/**
+ * Accounts destination: same Material library pattern as
+ * projects — search bar, cards with overflow, extended FAB.
+ */
 @Composable
 internal fun AccountsLibrary(holder: EditorShellState) {
     var query by remember { mutableStateOf("") }
@@ -339,43 +498,67 @@ internal fun AccountsLibrary(holder: EditorShellState) {
     var editing by remember { mutableStateOf<Account?>(null) }
     var deleting by remember { mutableStateOf<Account?>(null) }
     val visible = filterAccounts(holder.accounts, query)
-    Column(
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp)
-            .widthIn(max = CONTENT_MAX_WIDTH_DP.dp),
-    ) {
-        LibraryHeader(
-            title = "Cuentas",
-            subtitle = "${holder.accounts.size} en el servidor",
-            actionLabel = "Nueva cuenta",
-            onAction = { creating = true },
-        )
-        SearchField(query, "Buscar por nombre, id o seed") { query = it }
-        if (holder.loading) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                CircularProgressIndicator()
-                Text("Consultando el servidor…")
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 16.dp,
+                bottom = 96.dp,
+            ),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxSize()
+                .widthIn(max = CONTENT_MAX_WIDTH_DP.dp),
+        ) {
+            item {
+                SearchField(query, "Buscar por nombre, id o seed") { query = it }
+            }
+            if (holder.loading) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        Text(
+                            "Consultando el servidor…",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+            if (!holder.loading && visible.isEmpty()) {
+                item {
+                    EmptyLibraryCard(
+                        icon = StudioIcons.Person,
+                        title = if (holder.accounts.isEmpty()) {
+                            "Todavía no hay cuentas"
+                        } else {
+                            "Sin resultados"
+                        },
+                        body = "Una cuenta define seed, variante y voz para sus proyectos.",
+                        actionLabel = "Crear cuenta",
+                        onAction = { creating = true },
+                    )
+                }
+            }
+            items(visible, key = { it.id }) { account ->
+                AccountCard(
+                    account = account,
+                    onEdit = { editing = account },
+                    onDelete = { deleting = account },
+                )
             }
         }
-        if (!holder.loading && visible.isEmpty()) {
-            EmptyLibraryCard(
-                title = if (holder.accounts.isEmpty()) "Todavía no hay cuentas" else "Sin resultados",
-                body = "Una cuenta define seed, variante y voz para sus proyectos.",
-                actionLabel = "Crear cuenta",
-                onAction = { creating = true },
-            )
-        }
-        visible.forEach { account ->
-            AccountCard(
-                account = account,
-                onEdit = { editing = account },
-                onDelete = { deleting = account },
-            )
-        }
-        Spacer(modifier = Modifier.height(72.dp))
+        ExtendedFloatingActionButton(
+            onClick = { creating = true },
+            icon = { Icon(StudioIcons.Add, contentDescription = null) },
+            text = { Text("Nueva cuenta") },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(16.dp)
+                .testTag("create-account"),
+        )
     }
     if (creating) {
         AccountFormDialog(
@@ -418,27 +601,39 @@ private fun AccountCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth().testTag("account-${account.id}")) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier.padding(16.dp),
-        ) {
-            Text(account.label, style = MaterialTheme.typography.titleMedium)
-            Text(
-                "${account.id} · seed ${account.seed} · ${account.variant} · voz ${account.voiceId}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                "Estado: ${account.status.name.lowercase()} · receta ${account.recipe.name}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onEdit) { Text("Editar") }
-                TextButton(onClick = onDelete) { Text("Eliminar") }
-            }
-        }
+    ElevatedCard(
+        onClick = onEdit,
+        modifier = Modifier.fillMaxWidth().testTag("account-${account.id}"),
+    ) {
+        ListItem(
+            headlineContent = {
+                Text(
+                    account.label,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
+            supportingContent = {
+                Column {
+                    Text(
+                        "${account.id} · seed ${account.seed} · ${account.variant} · " +
+                            "voz ${account.voiceId}",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        "Estado: ${account.status.name.lowercase()} · " +
+                            "receta ${account.recipe.name}",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            },
+            leadingContent = { LibraryAvatar(StudioIcons.Person) },
+            trailingContent = { ItemOverflowMenu(onEdit = onEdit, onDelete = onDelete) },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        )
     }
 }
 
@@ -469,6 +664,7 @@ private fun AccountFormDialog(
         variant.isNotBlank() && voiceId.isNotBlank()
     AlertDialog(
         onDismissRequest = onDismiss,
+        icon = { Icon(StudioIcons.Person, contentDescription = null) },
         title = { Text(title) },
         text = {
             Column(
@@ -477,7 +673,11 @@ private fun AccountFormDialog(
             ) {
                 AccountTextField(id, "Id", initial == null) { id = it }
                 idError?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error)
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
                 }
                 AccountTextField(label, "Nombre visible", true) { label = it }
                 AccountTextField(seed, "Seed de color", true) { seed = it }
@@ -490,13 +690,24 @@ private fun AccountFormDialog(
                             selected = status == item,
                             onClick = { status = item },
                             label = { Text(item.name.lowercase()) },
+                            leadingIcon = if (status == item) {
+                                {
+                                    Icon(
+                                        StudioIcons.Check,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            } else {
+                                null
+                            },
                         )
                     }
                 }
             }
         },
         confirmButton = {
-            Button(
+            TextButton(
                 onClick = {
                     onSubmit(
                         AccountForm(

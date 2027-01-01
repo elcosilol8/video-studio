@@ -1,22 +1,33 @@
 package com.rotalex.videostudio.webapp
 
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -24,15 +35,19 @@ import com.rotalex.videostudio.shared.StudioApiClient
 import com.rotalex.videostudio.shared.StudioConnection
 import com.rotalex.videostudio.shared.StudioConnectionValidation
 import com.rotalex.videostudio.shared.StudioEditorShell
+import com.rotalex.videostudio.shared.StudioEditorShellConfig
+import com.rotalex.videostudio.shared.StudioIcons
+import com.rotalex.videostudio.shared.StudioTheme
 import com.rotalex.videostudio.shared.validateStudioConnection
 
 /**
  * Browser studio shell: the shared adaptive editor (see
- * StudioEditorShell) as a client of a separate API server.
- * The connection bar is the web client's settings: server URL
- * (local `video-studio serve` by default, or a public server)
- * and access token, persisted through [onSaveConnection]
- * (localStorage on the web); saving remounts the shell with a
+ * StudioEditorShell) as a client of a separate API server,
+ * wrapped in the designed [StudioTheme] like every client.
+ * Connection settings open from the shell top app bar overflow
+ * menu (MoreVert → Ajustes → Cambiar servidor y token) as a
+ * full screen; saving persists through [onSaveConnection]
+ * (localStorage on the web) and remounts the shell with a
  * client for the new coordinates. A public server origin must
  * also be the `--api-url` the page was launched with, because
  * the page CSP only allows connecting there and to loopback.
@@ -44,68 +59,125 @@ fun WebStudioApp(
     clientFactory: (StudioConnection) -> StudioApiClient,
 ) {
     var connection by remember { mutableStateOf(initialConnection.normalized()) }
-    var error by remember { mutableStateOf<String?>(null) }
-    Column(modifier = Modifier.fillMaxSize()) {
-        WebConnectionBar(
-            initial = connection,
-            status = error ?: "Connected to ${connection.serverUrl}",
-            onConnect = { saved ->
-                error = null
-                connection = saved
-                onSaveConnection(saved)
-            },
-            onError = { error = it },
-        )
-        Box(modifier = Modifier.weight(1f)) {
-            key(connection) {
-                val client = remember(connection) { clientFactory(connection) }
-                StudioEditorShell(apiClient = client)
+    var showConnection by remember { mutableStateOf(false) }
+    StudioTheme {
+        Surface(modifier = Modifier.fillMaxSize()) {
+            if (showConnection) {
+                WebConnectionSettings(
+                    initial = connection,
+                    onBack = { showConnection = false },
+                    onConnect = { saved ->
+                        connection = saved
+                        onSaveConnection(saved)
+                        showConnection = false
+                    },
+                )
+            } else {
+                key(connection) {
+                    val client = remember(connection) { clientFactory(connection) }
+                    StudioEditorShell(
+                        apiClient = client,
+                        config = StudioEditorShellConfig(
+                            serverLabel = connection.serverUrl,
+                            onOpenSettings = { showConnection = true },
+                        ),
+                    )
+                }
             }
         }
     }
 }
 
-/** Connection settings bar: server URL, token, connect. */
+/** Connection settings as a full Material screen with back navigation. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun WebConnectionBar(
+private fun WebConnectionSettings(
     initial: StudioConnection,
-    status: String,
+    onBack: () -> Unit,
     onConnect: (StudioConnection) -> Unit,
-    onError: (String) -> Unit,
 ) {
     var serverDraft by remember(initial) { mutableStateOf(initial.serverUrl) }
     var tokenDraft by remember(initial) { mutableStateOf(initial.token ?: "") }
-    Surface(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = serverDraft,
-                    onValueChange = { serverDraft = it },
-                    label = { Text("Server URL") },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                )
-                OutlinedTextField(
-                    value = tokenDraft,
-                    onValueChange = { tokenDraft = it },
-                    label = { Text("Access token") },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier.weight(1f).padding(start = 12.dp),
-                )
-                Button(
-                    onClick = {
-                        when (val validation = validateStudioConnection(serverDraft, tokenDraft)) {
-                            is StudioConnectionValidation.Valid -> onConnect(validation.connection)
-                            is StudioConnectionValidation.Invalid -> onError(validation.message)
-                        }
-                    },
-                    modifier = Modifier.padding(start = 12.dp),
+    var error by remember { mutableStateOf<String?>(null) }
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Servidor y token") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(StudioIcons.ArrowBack, contentDescription = "Volver")
+                    }
+                },
+            )
+        },
+    ) { innerPadding ->
+        Column(
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 16.dp),
+        ) {
+            Text(
+                "Conectar al API server",
+                style = MaterialTheme.typography.headlineSmall,
+            )
+            Text(
+                "Servidor local con video-studio serve o público con su URL " +
+                    "https. El token es el que imprime serve al arrancar.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedTextField(
+                value = serverDraft,
+                onValueChange = { serverDraft = it },
+                label = { Text("URL del API server") },
+                leadingIcon = { Icon(StudioIcons.Link, contentDescription = null) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = tokenDraft,
+                onValueChange = { tokenDraft = it },
+                label = { Text("Token de acceso") },
+                leadingIcon = { Icon(StudioIcons.Lock, contentDescription = null) },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            error?.let { message ->
+                Surface(
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("Connect")
+                    Text(
+                        message,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(16.dp),
+                    )
                 }
             }
-            Text(status, modifier = Modifier.padding(top = 4.dp))
+            Button(
+                onClick = {
+                    when (val validation = validateStudioConnection(serverDraft, tokenDraft)) {
+                        is StudioConnectionValidation.Valid -> onConnect(validation.connection)
+                        is StudioConnectionValidation.Invalid -> error = validation.message
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+            ) {
+                Icon(
+                    StudioIcons.Link,
+                    contentDescription = null,
+                    modifier = Modifier.size(ButtonDefaults.IconSize),
+                )
+                Spacer(modifier = Modifier.size(ButtonDefaults.IconSpacing))
+                Text("Guardar y conectar")
+            }
         }
     }
 }

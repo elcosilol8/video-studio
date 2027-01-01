@@ -2,6 +2,7 @@
 
 package com.rotalex.videostudio.shared
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -13,20 +14,32 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.PermanentDrawerSheet
+import androidx.compose.material3.PermanentNavigationDrawer
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -40,6 +53,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -54,22 +68,29 @@ import kotlinx.coroutines.launch
 
 private const val COMPACT_MAX_WIDTH_DP: Int = 600
 private const val EXPANDED_MIN_WIDTH_DP: Int = 1100
-private const val SIDE_NAV_WIDTH_DP: Int = 200
-private const val WIDE_SIDE_NAV_WIDTH_DP: Int = 240
+private const val DRAWER_WIDTH_DP: Int = 280
 private const val SUPPORT_PANE_WIDTH_DP: Int = 340
 private const val STAGE_PANE_WEIGHT: Float = 1.15f
 internal const val CONTENT_MAX_WIDTH_DP: Int = 720
 internal const val PREVIEW_MAX_WIDTH_DP: Int = 400
 internal const val PERCENT_FACTOR: Int = 100
 
-internal enum class EditorSection(val label: String, val glyph: String) {
-    Projects("Proyectos", "▦"),
-    Accounts("Cuentas", "◎"),
-    Editor("Editor", "▶"),
-    Settings("Ajustes", "⚙"),
+/**
+ * Primary destinations. Settings is deliberately not one of
+ * them: it lives in the top app bar overflow menu.
+ */
+internal enum class EditorSection(val label: String, val icon: ImageVector) {
+    Projects("Proyectos", StudioIcons.Folder),
+    Accounts("Cuentas", StudioIcons.Person),
+    Editor("Editor", StudioIcons.PlayArrow),
 }
 
-/** Optional knobs for [StudioEditorShell] beyond the API client. */
+/**
+ * Optional knobs for [StudioEditorShell] beyond the API client.
+ * The `initial*`/`openCreateProject` seeds exist for previews
+ * and headless render tests; production clients leave them at
+ * their defaults and load everything from the server.
+ */
 data class StudioEditorShellConfig(
     val initialState: StudioState = StudioState(),
     val loadOnStart: Boolean = true,
@@ -77,6 +98,11 @@ data class StudioEditorShellConfig(
     val localThemeRoles: ((String) -> Map<String, String>)? = null,
     val serverLabel: String? = null,
     val onOpenSettings: (() -> Unit)? = null,
+    val initialProjects: List<StudioProject> = emptyList(),
+    val initialAccounts: List<Account> = emptyList(),
+    val initialSectionName: String? = null,
+    val initialShowSettings: Boolean = false,
+    val openCreateProject: Boolean = false,
 )
 
 internal class EditorShellState(
@@ -85,8 +111,8 @@ internal class EditorShellState(
     val scope: CoroutineScope,
 ) {
     var state by mutableStateOf(config.initialState)
-    var projects by mutableStateOf<List<StudioProject>>(emptyList())
-    var accounts by mutableStateOf<List<Account>>(emptyList())
+    var projects by mutableStateOf(config.initialProjects)
+    var accounts by mutableStateOf(config.initialAccounts)
     var bundled by mutableStateOf(config.bundledAccounts)
     var themeRoles by mutableStateOf<Map<String, String>>(emptyMap())
     var errorText by mutableStateOf<String?>(null)
@@ -215,19 +241,21 @@ internal class EditorShellState(
 }
 
 /**
- * The canvas-first adaptive studio editor (design variant A,
- * chosen from the 2026-12 design gallery): the 9:16 stage stays
- * visible in every section and width class, with transport and
- * the timeline anchored under it — editing never scrolls the
- * preview away. One state/API wiring, laid out by available
- * width:
+ * The canvas-first adaptive studio editor: the 9:16 stage stays
+ * visible in the Editor destination at every width class, with
+ * transport and the timeline anchored under it — editing never
+ * scrolls the preview away. One state/API wiring, laid out by
+ * available width with genuine Material 3 navigation:
  *
- * - compact (< 600dp): bottom navigation bar; the Editor tab is
- *   project strip + stage + transport + timeline + selected cue.
- * - medium (600–1099dp): side navigation (200dp); stage column
- *   beside a scrollable support panel (cue, platform, band).
- * - expanded (>= 1100dp): wide side navigation (240dp), stage
+ * - compact (< 600dp): [NavigationBar]; the Editor destination
+ *   is project strip + stage + transport + timeline + cue.
+ * - medium (600–1099dp): [NavigationRail]; stage column beside
+ *   a scrollable support panel (cue, platform, band).
+ * - expanded (>= 1100dp): [PermanentNavigationDrawer], stage
  *   column, support panel always visible (340dp).
+ *
+ * Settings is not a destination: the top app bar overflow menu
+ * (MoreVert) opens it, with back navigation returning here.
  *
  * Theme roles come from the API by default; desktop passes
  * [StudioEditorShellConfig.localThemeRoles] to resolve them from
@@ -268,9 +296,24 @@ fun StudioEditorShell(
         holder.draft = holder.selectedCue?.onText.orEmpty()
     }
 
-    var section by remember { mutableStateOf(EditorSection.Projects) }
+    var section by remember {
+        mutableStateOf(
+            EditorSection.entries.firstOrNull { it.name == config.initialSectionName }
+                ?: EditorSection.Projects,
+        )
+    }
+    var showSettings by remember { mutableStateOf(config.initialShowSettings) }
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        ShellLayout(holder, config, scope, section, maxWidth) { section = it }
+        ShellLayout(
+            holder = holder,
+            config = config,
+            scope = scope,
+            section = section,
+            showSettings = showSettings,
+            maxWidth = maxWidth,
+            onSelect = { section = it },
+            onShowSettings = { showSettings = it },
+        )
     }
 }
 
@@ -281,21 +324,36 @@ private fun ShellLayout(
     config: StudioEditorShellConfig,
     scope: CoroutineScope,
     section: EditorSection,
+    showSettings: Boolean,
     maxWidth: Dp,
     onSelect: (EditorSection) -> Unit,
+    onShowSettings: (Boolean) -> Unit,
 ) {
     val compact = maxWidth < COMPACT_MAX_WIDTH_DP.dp
     Scaffold(
         modifier = Modifier.fillMaxSize(),
-        topBar = { ShellTopBar(holder, scope) },
+        topBar = {
+            ShellTopBar(
+                holder = holder,
+                scope = scope,
+                showSettings = showSettings,
+                onBack = { onShowSettings(false) },
+                onOpenSettings = { onShowSettings(true) },
+            )
+        },
         bottomBar = {
-            if (compact) {
+            if (compact && !showSettings) {
                 NavigationBar {
                     EditorSection.entries.forEach { target ->
                         NavigationBarItem(
                             selected = section == target,
                             onClick = { onSelect(target) },
-                            icon = { Text(target.glyph) },
+                            icon = {
+                                Icon(
+                                    imageVector = target.icon,
+                                    contentDescription = target.label,
+                                )
+                            },
                             label = { Text(target.label) },
                             modifier = Modifier.testTag("nav-${target.name}"),
                         )
@@ -310,8 +368,9 @@ private fun ShellLayout(
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding),
         ) {
-            ConnectionBanner(holder, config)
+            ConnectionBanner(holder)
             when {
+                showSettings -> SettingsSectionContent(holder, config, Modifier.weight(1f))
                 maxWidth >= EXPANDED_MIN_WIDTH_DP.dp ->
                     ExpandedLayout(holder, config, section, onSelect, Modifier.weight(1f))
                 maxWidth >= COMPACT_MAX_WIDTH_DP.dp ->
@@ -322,161 +381,235 @@ private fun ShellLayout(
     }
 }
 
+/**
+ * Connection feedback as a Material banner surface: error
+ * container for failures, secondary container for notices,
+ * with retry and dismiss as the only actions. Settings stays
+ * reachable from the top app bar overflow, never from here.
+ */
 @Composable
-private fun ConnectionBanner(
-    holder: EditorShellState,
-    config: StudioEditorShellConfig,
-) {
+private fun ConnectionBanner(holder: EditorShellState) {
     val message = holder.errorText
     val notice = holder.noticeText
     if (message == null && notice == null) return
-    Card(
+    Surface(
+        color = if (message != null) {
+            MaterialTheme.colorScheme.errorContainer
+        } else {
+            MaterialTheme.colorScheme.secondaryContainer
+        },
+        contentColor = if (message != null) {
+            MaterialTheme.colorScheme.onErrorContainer
+        } else {
+            MaterialTheme.colorScheme.onSecondaryContainer
+        },
+        shape = MaterialTheme.shapes.large,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         ) {
             Text(
                 message ?: notice.orEmpty(),
-                color = if (message != null) {
-                    MaterialTheme.colorScheme.error
-                } else {
-                    MaterialTheme.colorScheme.primary
-                },
+                style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f),
             )
             if (message != null) {
-                OutlinedButton(onClick = { holder.refresh() }) { Text("Reintentar") }
-                config.onOpenSettings?.let { open ->
-                    Button(onClick = open) { Text("Ajustes") }
-                }
+                TextButton(onClick = { holder.refresh() }) { Text("Reintentar") }
             }
-            TextButton(onClick = {
+            IconButton(onClick = {
                 holder.errorText = null
                 holder.noticeText = null
-            }) { Text("Cerrar") }
+            }) {
+                Icon(StudioIcons.Close, contentDescription = "Cerrar aviso")
+            }
         }
     }
 }
 
+/**
+ * The one top app bar — the only toolbar in the app: project
+ * identity, save only while dirty, and everything else
+ * (refresh, settings) inside the MoreVert overflow menu. No
+ * server link, URL or status line sits on top.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ShellTopBar(holder: EditorShellState, scope: CoroutineScope) {
+private fun ShellTopBar(
+    holder: EditorShellState,
+    scope: CoroutineScope,
+    showSettings: Boolean,
+    onBack: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
     TopAppBar(
         title = {
             Column {
                 Text(
-                    text = holder.state.project?.name ?: "Video Studio",
+                    text = if (showSettings) {
+                        "Ajustes"
+                    } else {
+                        holder.state.project?.name ?: "Video Studio"
+                    },
+                    style = MaterialTheme.typography.titleLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.testTag("app-title"),
                 )
-                Text(
-                    when (holder.connected) {
-                        true -> "Conectado al servidor"
-                        false -> "Sin conexión con el servidor"
-                        null -> "Consultando el servidor…"
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            }
+        },
+        navigationIcon = {
+            if (showSettings) {
+                IconButton(onClick = onBack) {
+                    Icon(StudioIcons.ArrowBack, contentDescription = "Volver")
+                }
             }
         },
         actions = {
-            TextButton(onClick = { holder.refresh() }) { Text("Actualizar") }
-            if (holder.state.project != null && holder.state.dirty) {
-                Button(
+            if (!showSettings && holder.state.project != null && holder.state.dirty) {
+                FilledTonalButton(
                     onClick = {
                         scope.launch { holder.state = holder.autosave.flushNow(holder.state) }
                     },
                     modifier = Modifier.testTag("save"),
-                ) { Text("Guardar") }
+                ) {
+                    Icon(
+                        StudioIcons.Check,
+                        contentDescription = null,
+                        modifier = Modifier.size(ButtonDefaults.IconSize),
+                    )
+                    Spacer(modifier = Modifier.size(ButtonDefaults.IconSpacing))
+                    Text("Guardar")
+                }
+            }
+            Box {
+                IconButton(
+                    onClick = { menuExpanded = true },
+                    modifier = Modifier.testTag("overflow-menu"),
+                ) {
+                    Icon(StudioIcons.MoreVert, contentDescription = "Más opciones")
+                }
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false },
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Ajustes") },
+                        leadingIcon = {
+                            Icon(StudioIcons.Settings, contentDescription = null)
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onOpenSettings()
+                        },
+                        modifier = Modifier.testTag("menu-settings"),
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Actualizar") },
+                        leadingIcon = {
+                            Icon(StudioIcons.Refresh, contentDescription = null)
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            holder.refresh()
+                        },
+                    )
+                }
             }
         },
     )
 }
 
+/** Medium widths: the Material navigation rail. */
 @Composable
-private fun SideNav(
+private fun StudioNavigationRail(
     current: EditorSection,
     onSelect: (EditorSection) -> Unit,
-    wide: Boolean = false,
 ) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier
-            .width(if (wide) WIDE_SIDE_NAV_WIDTH_DP.dp else SIDE_NAV_WIDTH_DP.dp)
-            .fillMaxHeight()
-            .padding(12.dp),
-    ) {
-        Text(
-            "Video Studio",
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(bottom = 8.dp),
-        )
+    NavigationRail {
+        Spacer(modifier = Modifier.height(12.dp))
         EditorSection.entries.forEach { target ->
-            val label = "${target.glyph}  ${target.label}"
-            if (current == target) {
-                FilledTonalButton(
-                    onClick = { onSelect(target) },
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text(label) }
-            } else {
-                OutlinedButton(
-                    onClick = { onSelect(target) },
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text(label) }
-            }
+            NavigationRailItem(
+                selected = current == target,
+                onClick = { onSelect(target) },
+                icon = { Icon(target.icon, contentDescription = target.label) },
+                label = { Text(target.label) },
+                modifier = Modifier.testTag("nav-${target.name}"),
+            )
         }
     }
 }
 
+/**
+ * Settings destination, reached only from the top app bar
+ * overflow menu: connection identity and actions as Material
+ * list items, then the style fields.
+ */
 @Composable
 internal fun SettingsSectionContent(
     holder: EditorShellState,
     config: StudioEditorShellConfig,
+    modifier: Modifier = Modifier,
 ) {
     Column(
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp)
+            .padding(vertical = 8.dp)
             .widthIn(max = CONTENT_MAX_WIDTH_DP.dp),
     ) {
-        Text("Ajustes", style = MaterialTheme.typography.headlineSmall)
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(16.dp),
-            ) {
-                Text("Conexión", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    config.serverLabel ?: "Servidor configurado en esta app",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+        Text(
+            "Conexión",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+        ListItem(
+            headlineContent = {
+                Text(config.serverLabel ?: "Servidor configurado en esta app")
+            },
+            supportingContent = {
                 Text(
                     when (holder.connected) {
-                        true -> "Estado: conectado"
-                        false -> "Estado: sin conexión"
-                        null -> "Estado: consultando…"
+                        true -> "Conectado"
+                        false -> "Sin conexión"
+                        null -> "Consultando…"
                     },
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { holder.refresh() }) { Text("Probar y actualizar") }
-                    config.onOpenSettings?.let { open ->
-                        OutlinedButton(onClick = open) { Text("Cambiar servidor y token") }
-                    }
-                }
-            }
+            },
+            leadingContent = {
+                Icon(StudioIcons.Link, contentDescription = null)
+            },
+        )
+        ListItem(
+            headlineContent = { Text("Probar y actualizar") },
+            leadingContent = {
+                Icon(StudioIcons.Refresh, contentDescription = null)
+            },
+            modifier = Modifier.clickable { holder.refresh() },
+        )
+        config.onOpenSettings?.let { open ->
+            ListItem(
+                headlineContent = { Text("Cambiar servidor y token") },
+                supportingContent = { Text("Dirección del API server y token de acceso") },
+                leadingContent = {
+                    Icon(StudioIcons.Settings, contentDescription = null)
+                },
+                modifier = Modifier.clickable { open() },
+            )
         }
-        StyleSectionContent(holder, scrollable = false)
-        Spacer(modifier = Modifier.height(72.dp))
+        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+        Text(
+            "Estilo",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+        StyleFields(holder, modifier = Modifier.padding(horizontal = 16.dp))
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
@@ -514,15 +647,18 @@ private fun CompactLayout(
                     .padding(horizontal = 16.dp),
             ) {
                 SelectedCueCard(holder)
+                Spacer(modifier = Modifier.height(16.dp))
             }
         }
     } else {
         Box(modifier = modifier.fillMaxSize()) {
             when (section) {
                 EditorSection.Editor -> Unit
-                EditorSection.Projects -> ProjectsLibrary(holder) { onSelect(EditorSection.Editor) }
+                EditorSection.Projects -> ProjectsLibrary(
+                    holder,
+                    openCreateOnStart = config.openCreateProject,
+                ) { onSelect(EditorSection.Editor) }
                 EditorSection.Accounts -> AccountsLibrary(holder)
-                EditorSection.Settings -> SettingsSectionContent(holder, config)
             }
         }
     }
@@ -537,23 +673,12 @@ private fun MediumLayout(
     modifier: Modifier = Modifier,
 ) {
     Row(modifier = modifier) {
-        SideNav(section, onSelect)
-        VerticalDivider()
-        when (section) {
-            EditorSection.Editor -> TwoPaneLayout(holder, Modifier.weight(1f))
-            EditorSection.Projects -> Box(modifier = Modifier.weight(1f)) {
-                ProjectsLibrary(holder) { onSelect(EditorSection.Editor) }
-            }
-            EditorSection.Accounts -> Box(modifier = Modifier.weight(1f)) {
-                AccountsLibrary(holder)
-            }
-            EditorSection.Settings -> Box(modifier = Modifier.weight(1f)) {
-                SettingsSectionContent(holder, config)
-            }
-        }
+        StudioNavigationRail(section, onSelect)
+        SectionContent(holder, config, section, onSelect, Modifier.weight(1f))
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ExpandedLayout(
     holder: EditorShellState,
@@ -562,20 +687,51 @@ private fun ExpandedLayout(
     onSelect: (EditorSection) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(modifier = modifier) {
-        SideNav(section, onSelect, wide = true)
-        VerticalDivider()
+    PermanentNavigationDrawer(
+        modifier = modifier,
+        drawerContent = {
+            PermanentDrawerSheet(modifier = Modifier.width(DRAWER_WIDTH_DP.dp)) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    "Video Studio",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 28.dp, vertical = 8.dp),
+                )
+                EditorSection.entries.forEach { target ->
+                    NavigationDrawerItem(
+                        label = { Text(target.label) },
+                        selected = section == target,
+                        onClick = { onSelect(target) },
+                        icon = { Icon(target.icon, contentDescription = target.label) },
+                        modifier = Modifier
+                            .padding(horizontal = 12.dp)
+                            .testTag("nav-${target.name}"),
+                    )
+                }
+            }
+        },
+    ) {
+        SectionContent(holder, config, section, onSelect, Modifier.fillMaxSize())
+    }
+}
+
+@Composable
+private fun SectionContent(
+    holder: EditorShellState,
+    config: StudioEditorShellConfig,
+    section: EditorSection,
+    onSelect: (EditorSection) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier) {
         when (section) {
-            EditorSection.Editor -> TwoPaneLayout(holder, Modifier.weight(1f))
-            EditorSection.Projects -> Box(modifier = Modifier.weight(1f)) {
-                ProjectsLibrary(holder) { onSelect(EditorSection.Editor) }
-            }
-            EditorSection.Accounts -> Box(modifier = Modifier.weight(1f)) {
-                AccountsLibrary(holder)
-            }
-            EditorSection.Settings -> Box(modifier = Modifier.weight(1f)) {
-                SettingsSectionContent(holder, config)
-            }
+            EditorSection.Editor -> TwoPaneLayout(holder, Modifier.fillMaxSize())
+            EditorSection.Projects -> ProjectsLibrary(
+                holder,
+                openCreateOnStart = config.openCreateProject,
+            ) { onSelect(EditorSection.Editor) }
+            EditorSection.Accounts -> AccountsLibrary(holder)
         }
     }
 }
@@ -595,12 +751,8 @@ private fun StageColumn(holder: EditorShellState, modifier: Modifier = Modifier)
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = modifier.padding(16.dp),
     ) {
-        ZoomedStagePreview(
-            state = holder.state,
-            themeAccount = holder.themeAccount,
-            themeRoles = holder.themeRoles,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        ProjectStrip(holder)
+        StageSurface(holder)
         TransportRow(holder)
         StudioTimeline(
             state = holder.state,
@@ -612,28 +764,55 @@ private fun StageColumn(holder: EditorShellState, modifier: Modifier = Modifier)
 
 @Composable
 private fun StageOnly(holder: EditorShellState) {
-    ZoomedStagePreview(
-        state = holder.state,
-        themeAccount = holder.themeAccount,
-        themeRoles = holder.themeRoles,
-        modifier = Modifier.fillMaxWidth(),
-    )
+    StageSurface(holder)
 }
 
+/** The 9:16 stage framed by a tonal Material surface. */
+@Composable
+private fun StageSurface(holder: EditorShellState) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        ZoomedStagePreview(
+            state = holder.state,
+            themeAccount = holder.themeAccount,
+            themeRoles = holder.themeRoles,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+        )
+    }
+}
+
+/** Playhead position and zoom as Material icon actions. */
 @Composable
 private fun TransportRow(holder: EditorShellState) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        Text(
-            "Playhead frame ${holder.state.playheadFrame}",
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.testTag("playhead-label"),
+        Icon(
+            StudioIcons.PlayArrow,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
         )
-        OutlinedButton(onClick = { holder.state = holder.state.zoomOut() }) { Text("Zoom −") }
-        Text("${(holder.state.zoom * PERCENT_FACTOR).toInt()}%")
-        OutlinedButton(onClick = { holder.state = holder.state.zoomIn() }) { Text("Zoom +") }
+        Text(
+            "Frame ${holder.state.playheadFrame}",
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.weight(1f).testTag("playhead-label"),
+        )
+        FilledTonalIconButton(onClick = { holder.state = holder.state.zoomOut() }) {
+            Icon(StudioIcons.Remove, contentDescription = "Alejar")
+        }
+        Text(
+            "${(holder.state.zoom * PERCENT_FACTOR).toInt()}%",
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.width(48.dp),
+        )
+        FilledTonalIconButton(onClick = { holder.state = holder.state.zoomIn() }) {
+            Icon(StudioIcons.Add, contentDescription = "Acercar")
+        }
     }
 }
 
