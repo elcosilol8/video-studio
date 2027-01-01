@@ -192,7 +192,7 @@ internal fun probeStudioServer(
         }
         when (val projects = getStatus("$root/api/projects", token)) {
             HTTP_OK -> "Conexión correcta: el servidor aceptó el token."
-            HTTP_UNAUTHORIZED -> "Unauthorized: el servidor rechazó el token. Usá el token que imprime video-studio serve (es el mismo entre reinicios)."
+            HTTP_UNAUTHORIZED -> "Unauthorized: token rechazado. Usá el que imprime video-studio serve."
             else -> "El servidor respondió $projects en /api/projects."
         }
     } catch (error: IOException) {
