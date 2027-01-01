@@ -574,8 +574,8 @@ class RenderVideoService(
                         ioParallel = seams.ioParallelChunks(),
                         budgetBytes = seams.inFlightBudgetBytes(),
                         bytesPerFrame = initialBytesPerFrame(width, height, framesDir, resumable, chunks),
-                        splitThresholdMs = seams.splitThresholdMs(),
-                        minSplitFrames = seams.minSplitFrames(),
+                        splitThresholdMs = Long.MAX_VALUE,
+                        minSplitFrames = CanonicalPartition.GOP_FRAMES,
                     ),
                 isCancelled = { isRenderCancelled() },
             )

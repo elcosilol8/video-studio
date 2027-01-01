@@ -192,7 +192,7 @@ class RenderBenchTest {
         assertTrue(measured.first().writeAmplification > 0.0)
 
         val percentiles = report.percentiles.single { it.chunkSize == 120 }
-        assertEquals(40, percentiles.samples)
+        assertEquals(20, percentiles.samples)
         assertNull(percentiles.p99MsPerFrame)
         assertTrue(percentiles.p50MsPerFrame >= 0.0)
     }

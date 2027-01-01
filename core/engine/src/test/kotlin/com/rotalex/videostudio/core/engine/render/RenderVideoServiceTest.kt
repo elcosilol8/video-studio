@@ -318,44 +318,26 @@ class RenderVideoServiceTest {
         val (narrationWav, duration) = narration()
         val stub = ScriptedRunner(pngCount = 120, probeJson = probeJson(duration))
         val packageDir = temp.resolve("pkg")
-        val chunkDir = packageDir.resolve("frames").resolve("chunk-000")
-        Files.createDirectories(chunkDir)
-        val roles =
-            ThemeTokensLoader.paletteRoles(
-                ThemeTokensLoader().loadBundled("riqueza_mental"),
+        val request =
+            RenderVideoRequest(
+                script = script(),
+                slug = "concept-drop-mental",
+                narrationWav = narrationWav,
+                packageDir = packageDir,
+                chunkSize = 120,
+                resume = true,
             )
-        val expected =
-            FramesGenerator().generate(
-                plan = FramePlanner().plan(script(), slug = "concept-drop-mental"),
-                chunk =
-                    com.rotalex.videostudio.core.domain.FrameChunk(
-                        index = 0,
-                        startFrame = 0,
-                        frameCount = 120,
-                    ),
-                account = "riqueza_mental",
-                themeAccount = "riqueza_mental",
-                themeRoles = roles,
-            )
-        Files.writeString(chunkDir.resolve("Frames.kt"), expected)
-        repeat(120) { index ->
-            Files.write(chunkDir.resolve("frame-%03d.png".format(index)), pngBytes(1080, 1920))
-        }
+        service(stub).renderVideo(request)
+        val rendersAfterFirst = stub.commands.count { it.getOrNull(1) == "render" }
+        assertEquals(1, rendersAfterFirst)
 
-        val outcome =
-            service(stub).renderVideo(
-                RenderVideoRequest(
-                    script = script(),
-                    slug = "concept-drop-mental",
-                    narrationWav = narrationWav,
-                    packageDir = packageDir,
-                    chunkSize = 120,
-                    resume = true,
-                ),
-            )
+        val outcome = service(stub).renderVideo(request)
 
         assertEquals(120, outcome.assembled.size)
-        assertEquals(0, stub.commands.count { it.getOrNull(1) == "render" })
+        assertEquals(
+            rendersAfterFirst,
+            stub.commands.count { it.getOrNull(1) == "render" },
+        )
         assertTrue(outcome.qa.gate, "${outcome.qa.items}")
     }
 
