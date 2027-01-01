@@ -29,40 +29,40 @@ fun probeTuiConnection(
     timeoutMs: Int = PROBE_TIMEOUT_MS,
 ): TuiConnection {
     val root = serverUrl.trim().trimEnd('/')
-    if (!root.startsWith("http://") && !root.startsWith("https://")) {
-        return TuiConnection(
-            serverUrl = root,
-            token = token,
-            connected = false,
-            message = "Server address must start with http:// or https://",
+    return if (!root.startsWith("http://") && !root.startsWith("https://")) {
+        disconnected(
+            root,
+            token,
+            "Server address must start with http:// or https://",
         )
+    } else {
+        probeEndpoints(root, token, timeoutMs)
     }
+}
+
+private fun probeEndpoints(
+    root: String,
+    token: String?,
+    timeoutMs: Int,
+): TuiConnection {
     val health = getStatus("$root/api/health", token, timeoutMs)
-    if (health == null || health <= 0) {
-        return TuiConnection(
-            serverUrl = root,
-            token = token,
-            connected = false,
-            message = "Server unreachable. Start it with: video-studio serve",
-        )
+    return when {
+        health == null || health <= 0 ->
+            disconnected(root, token, UNREACHABLE_MESSAGE)
+        health !in HTTP_SUCCESS ->
+            disconnected(root, token, "Server answered HTTP $health on /api/health")
+        else -> projectsResult(root, token, timeoutMs)
     }
-    if (health !in HTTP_SUCCESS) {
-        return TuiConnection(
-            serverUrl = root,
-            token = token,
-            connected = false,
-            message = "Server answered HTTP $health on /api/health",
-        )
-    }
-    val projectsStatus = getStatus("$root/api/projects", token, timeoutMs)
-    return when (val projects = projectsStatus?.takeIf { it > 0 }) {
-        null ->
-            TuiConnection(
-                serverUrl = root,
-                token = token,
-                connected = false,
-                message = "Server unreachable. Start it with: video-studio serve",
-            )
+}
+
+private fun projectsResult(
+    root: String,
+    token: String?,
+    timeoutMs: Int,
+): TuiConnection {
+    val projects = getStatus("$root/api/projects", token, timeoutMs)?.takeIf { it > 0 }
+    return when (projects) {
+        null -> disconnected(root, token, UNREACHABLE_MESSAGE)
         in HTTP_SUCCESS ->
             TuiConnection(
                 serverUrl = root,
@@ -71,21 +71,31 @@ fun probeTuiConnection(
                 message = "Connected",
             )
         HTTP_UNAUTHORIZED, HTTP_FORBIDDEN ->
-            TuiConnection(
-                serverUrl = root,
-                token = token,
-                connected = false,
-                message = "Token rejected. Press c and enter the token printed by serve.",
+            disconnected(
+                root,
+                token,
+                "Token rejected. Press c and enter the token printed by serve.",
             )
         else ->
-            TuiConnection(
-                serverUrl = root,
-                token = token,
-                connected = false,
-                message = "Server answered HTTP $projects on /api/projects",
+            disconnected(
+                root,
+                token,
+                "Server answered HTTP $projects on /api/projects",
             )
     }
 }
+
+private fun disconnected(
+    root: String,
+    token: String?,
+    message: String,
+): TuiConnection =
+    TuiConnection(
+        serverUrl = root,
+        token = token,
+        connected = false,
+        message = message,
+    )
 
 private fun getStatus(
     url: String,
@@ -109,7 +119,11 @@ private fun getStatus(
         null
     }
 
-private val HTTP_SUCCESS = 200..299
+private const val UNREACHABLE_MESSAGE: String =
+    "Server unreachable. Start it with: video-studio serve"
+private const val HTTP_OK: Int = 200
+private const val HTTP_SUCCESS_MAX: Int = 299
+private val HTTP_SUCCESS = HTTP_OK..HTTP_SUCCESS_MAX
 private const val HTTP_UNAUTHORIZED: Int = 401
 private const val HTTP_FORBIDDEN: Int = 403
 private const val PROBE_TIMEOUT_MS: Int = 2_000

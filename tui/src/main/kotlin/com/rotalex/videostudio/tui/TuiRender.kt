@@ -120,14 +120,20 @@ fun tuiInteractiveLines(
     snapshot: TuiSnapshot,
     state: TuiUiState,
     connection: TuiConnection?,
-): List<String> {
-    if (state.editing != null) {
-        return editLines(state)
+): List<String> =
+    when {
+        state.editing != null -> editLines(state)
+        connection != null && !connection.connected ->
+            placeholderLines(state, connection)
+        else -> dashboardLines(snapshot, state, connection)
     }
-    if (connection != null && !connection.connected) {
-        return placeholderLines(state, connection)
-    }
-    return buildList {
+
+private fun dashboardLines(
+    snapshot: TuiSnapshot,
+    state: TuiUiState,
+    connection: TuiConnection?,
+): List<String> =
+    buildList {
         add("Video Studio — TUI")
         add(
             if (connection == null) {
@@ -160,7 +166,6 @@ fun tuiInteractiveLines(
         add("")
         add("↑/↓ move · Tab section · Enter open/run · r refresh · c server · ? help · q quit")
     }
-}
 
 private fun placeholderLines(
     state: TuiUiState,

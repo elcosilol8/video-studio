@@ -37,12 +37,12 @@ fun TuiInteractiveScreen(
     snapshot: TuiSnapshot,
     state: TuiUiState,
     connection: TuiConnection?,
-    onKey: (key: String, ctrl: Boolean, shift: Boolean) -> Unit,
+    onKey: (event: TuiKeyEvent) -> Unit,
 ) {
     Column(
         modifier =
             Modifier.onKeyEvent { event ->
-                onKey(event.key, event.ctrl, event.shift)
+                onKey(TuiKeyEvent(event.key, event.ctrl, event.shift))
                 true
             },
     ) {
@@ -69,73 +69,118 @@ fun runTuiMosaic(
 ) {
     runMosaicMain {
         LaunchedEffect(Unit) { awaitCancellation() }
-        var snapshot by remember { mutableStateOf(initialSnapshot) }
-        var connection by remember { mutableStateOf(initialConnection) }
-        var state by remember {
-            mutableStateOf(
-                TuiUiState(
-                    serverDraft = initialConnection?.serverUrl.orEmpty(),
-                    tokenDraft = initialConnection?.token.orEmpty(),
-                ),
-            )
-        }
-        TuiInteractiveScreen(
-            snapshot = snapshot,
-            state = state,
-            connection = connection,
-            onKey = { key, ctrl, shift ->
-                val result =
-                    handleTuiKey(
-                        state = state,
-                        snapshot = snapshot,
-                        connected = connection?.connected ?: true,
-                        key = key,
-                        ctrl = ctrl,
-                        shift = shift,
-                    )
-                state = result.state
-                when (val effect = result.effect) {
-                    TuiEffect.None -> Unit
-                    TuiEffect.Quit -> exitProcess(0)
-                    TuiEffect.Refresh -> {
-                        connection?.let { current ->
-                            connection = onReconnect(current.serverUrl, current.token)
-                        }
-                        snapshot = onRefresh()
-                        state =
-                            state.copy(
-                                status =
-                                    connection?.takeIf { !it.connected }?.message
-                                        ?: "Refreshed",
-                            )
-                    }
-                    is TuiEffect.Activate -> {
-                        val outcome = onActivate(effect.actionId, effect.jobId)
-                        snapshot = onRefresh()
-                        state =
-                            state.copy(
-                                status = outcome.message,
-                                detail = outcome.detail.takeIf { it.isNotBlank() },
-                            )
-                    }
-                    is TuiEffect.Reconnect -> {
-                        val probed = onReconnect(effect.serverUrl, effect.token)
-                        connection = probed
-                        if (probed.connected) {
-                            snapshot = onRefresh()
-                        }
-                        state =
-                            state.copy(
-                                status = probed.message,
-                                serverDraft = probed.serverUrl,
-                                tokenDraft = probed.token.orEmpty(),
-                            )
-                    }
-                }
-            },
+        TuiMosaicHost(
+            initialSnapshot = initialSnapshot,
+            initialConnection = initialConnection,
+            onRefresh = onRefresh,
+            onActivate = onActivate,
+            onReconnect = onReconnect,
         )
     }
 }
+
+@Composable
+private fun TuiMosaicHost(
+    initialSnapshot: TuiSnapshot,
+    initialConnection: TuiConnection?,
+    onRefresh: () -> TuiSnapshot,
+    onActivate: (actionId: String, jobId: String?) -> TuiActionResult,
+    onReconnect: (serverUrl: String, token: String?) -> TuiConnection,
+) {
+    var snapshot by remember { mutableStateOf(initialSnapshot) }
+    var connection by remember { mutableStateOf(initialConnection) }
+    var state by remember {
+        mutableStateOf(
+            TuiUiState(
+                serverDraft = initialConnection?.serverUrl.orEmpty(),
+                tokenDraft = initialConnection?.token.orEmpty(),
+            ),
+        )
+    }
+    TuiInteractiveScreen(
+        snapshot = snapshot,
+        state = state,
+        connection = connection,
+        onKey = { event ->
+            val result =
+                handleTuiKey(
+                    state = state,
+                    snapshot = snapshot,
+                    connected = connection?.connected ?: true,
+                    event = event,
+                )
+            val applied =
+                applyTuiEffect(
+                    host = TuiHostState(snapshot, connection, result.state),
+                    effect = result.effect,
+                    onRefresh = onRefresh,
+                    onActivate = onActivate,
+                    onReconnect = onReconnect,
+                )
+            snapshot = applied.snapshot
+            connection = applied.connection
+            state = applied.state
+        },
+    )
+}
+
+/** Host-held values an effect can replace after a key press. */
+private data class TuiHostState(
+    val snapshot: TuiSnapshot,
+    val connection: TuiConnection?,
+    val state: TuiUiState,
+)
+
+private fun applyTuiEffect(
+    host: TuiHostState,
+    effect: TuiEffect,
+    onRefresh: () -> TuiSnapshot,
+    onActivate: (actionId: String, jobId: String?) -> TuiActionResult,
+    onReconnect: (serverUrl: String, token: String?) -> TuiConnection,
+): TuiHostState =
+    when (effect) {
+        TuiEffect.None -> host
+        TuiEffect.Quit -> exitProcess(0)
+        TuiEffect.Refresh -> {
+            val probed =
+                host.connection?.let { current ->
+                    onReconnect(current.serverUrl, current.token)
+                }
+            host.copy(
+                snapshot = onRefresh(),
+                connection = probed,
+                state =
+                    host.state.copy(
+                        status =
+                            probed?.takeIf { !it.connected }?.message ?: "Refreshed",
+                    ),
+            )
+        }
+        is TuiEffect.Activate -> {
+            val outcome = onActivate(effect.actionId, effect.jobId)
+            host.copy(
+                snapshot = onRefresh(),
+                state =
+                    host.state.copy(
+                        status = outcome.message,
+                        detail = outcome.detail.takeIf { it.isNotBlank() },
+                    ),
+            )
+        }
+        is TuiEffect.Reconnect -> {
+            val probed = onReconnect(effect.serverUrl, effect.token)
+            host.copy(
+                snapshot = if (probed.connected) onRefresh() else host.snapshot,
+                connection = probed,
+                state =
+                    host.state.copy(
+                        status = probed.message,
+                        serverDraft = probed.serverUrl,
+                        tokenDraft = probed.token.orEmpty(),
+                    ),
+            )
+        }
+    }
 
 /** Runs the interactive TUI in local-workspace mode. */
 fun runTuiMosaic(snapshot: TuiSnapshot) {

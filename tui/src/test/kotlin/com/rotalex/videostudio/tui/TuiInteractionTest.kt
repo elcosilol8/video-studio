@@ -49,7 +49,8 @@ class TuiInteractionTest {
         connected: Boolean = true,
         ctrl: Boolean = false,
         shift: Boolean = false,
-    ): TuiKeyResult = handleTuiKey(state, snapshot(), connected, key, ctrl, shift)
+    ): TuiKeyResult =
+        handleTuiKey(state, snapshot(), connected, TuiKeyEvent(key, ctrl, shift))
 
     @Test
     fun `arrows and vim keys move a clamped cursor`() {

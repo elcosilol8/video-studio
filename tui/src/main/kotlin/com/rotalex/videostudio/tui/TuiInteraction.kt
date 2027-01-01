@@ -64,6 +64,18 @@ data class TuiKeyResult(
     val effect: TuiEffect = TuiEffect.None,
 )
 
+/**
+ * One key press as reported by the terminal host. [key] uses
+ * the Mosaic key names (`ArrowDown`, `Enter`, `Escape`,
+ * `Tab`, single characters, ...); [ctrl] and [shift] are the
+ * modifiers held during the press.
+ */
+data class TuiKeyEvent(
+    val key: String,
+    val ctrl: Boolean = false,
+    val shift: Boolean = false,
+)
+
 /** Selectable row count of [section] for [snapshot]. */
 fun tuiRowCount(
     snapshot: TuiSnapshot,
@@ -77,49 +89,47 @@ fun tuiRowCount(
     }
 
 /**
- * Applies one key to the TUI state. [key] uses the Mosaic key
- * names (`ArrowDown`, `Enter`, `Escape`, `Tab`, single
- * characters, ...). When [connected] is false the dashboard
- * is replaced by the full connection placeholder: only quit,
- * retry, help, and manual server/token editing respond.
+ * Applies one key to the TUI state. When [connected] is
+ * false the dashboard is replaced by the full connection
+ * placeholder: only quit, retry, help, and manual
+ * server/token editing respond.
  */
 fun handleTuiKey(
     state: TuiUiState,
     snapshot: TuiSnapshot,
     connected: Boolean,
+    event: TuiKeyEvent,
+): TuiKeyResult =
+    when {
+        event.ctrl && (event.key == "c" || event.key == "C") ->
+            TuiKeyResult(state, TuiEffect.Quit)
+        state.editing != null -> handleEditKey(state, event.key)
+        state.showHelp ->
+            when (event.key) {
+                "Escape", "?", "q" -> TuiKeyResult(state.copy(showHelp = false))
+                else -> TuiKeyResult(state)
+            }
+        !connected -> handleDisconnectedKey(state, event.key)
+        else -> handleDashboardKey(state, snapshot, event)
+    }
+
+private fun handleDisconnectedKey(
+    state: TuiUiState,
     key: String,
-    ctrl: Boolean = false,
-    shift: Boolean = false,
-): TuiKeyResult {
-    if (ctrl && (key == "c" || key == "C")) {
-        return TuiKeyResult(state, TuiEffect.Quit)
+): TuiKeyResult =
+    when (key) {
+        "q", "Escape" -> TuiKeyResult(state, TuiEffect.Quit)
+        "r" -> TuiKeyResult(state.copy(status = "Retrying…"), TuiEffect.Refresh)
+        "c" ->
+            TuiKeyResult(
+                state.copy(editing = TuiEditField.Server, status = null),
+            )
+        "?" -> TuiKeyResult(state.copy(showHelp = true))
+        else ->
+            TuiKeyResult(
+                state.copy(status = "Not connected — r retry · c change server · q quit"),
+            )
     }
-    if (state.editing != null) {
-        return handleEditKey(state, key)
-    }
-    if (state.showHelp) {
-        return when (key) {
-            "Escape", "?", "q" -> TuiKeyResult(state.copy(showHelp = false))
-            else -> TuiKeyResult(state)
-        }
-    }
-    if (!connected) {
-        return when (key) {
-            "q", "Escape" -> TuiKeyResult(state, TuiEffect.Quit)
-            "r" -> TuiKeyResult(state.copy(status = "Retrying…"), TuiEffect.Refresh)
-            "c" ->
-                TuiKeyResult(
-                    state.copy(editing = TuiEditField.Server, status = null),
-                )
-            "?" -> TuiKeyResult(state.copy(showHelp = true))
-            else ->
-                TuiKeyResult(
-                    state.copy(status = "Not connected — r retry · c change server · q quit"),
-                )
-        }
-    }
-    return handleDashboardKey(state, snapshot, key, shift)
-}
 
 private fun handleEditKey(
     state: TuiUiState,
@@ -179,38 +189,54 @@ private fun handleEditKey(
 private fun handleDashboardKey(
     state: TuiUiState,
     snapshot: TuiSnapshot,
-    key: String,
-    shift: Boolean,
+    event: TuiKeyEvent,
 ): TuiKeyResult {
-    sectionTarget(state.section, key, shift)?.let { target ->
+    sectionTarget(state.section, event.key, event.shift)?.let { target ->
         return TuiKeyResult(state.copy(section = target, selected = 0, detail = null))
     }
+    return movementResult(state, snapshot, event.key)
+        ?: commandResult(state, snapshot, event.key)
+}
+
+private fun movementResult(
+    state: TuiUiState,
+    snapshot: TuiSnapshot,
+    key: String,
+): TuiKeyResult? {
     val rows = tuiRowCount(snapshot, state.section)
-    fun move(delta: Int): TuiKeyResult {
-        val target =
-            if (rows == 0) {
-                0
-            } else {
-                (state.selected + delta).coerceIn(0, rows - 1)
-            }
-        return TuiKeyResult(state.copy(selected = target, detail = null))
-    }
-    return when (key) {
+    val delta =
+        when (key) {
+            "ArrowDown", "j" -> 1
+            "ArrowUp", "k" -> -1
+            "PageDown" -> PAGE_STEP
+            "PageUp" -> -PAGE_STEP
+            "Home", "g" -> -rows
+            "End", "G" -> rows
+            else -> return null
+        }
+    val target =
+        if (rows == 0) {
+            0
+        } else {
+            (state.selected + delta).coerceIn(0, rows - 1)
+        }
+    return TuiKeyResult(state.copy(selected = target, detail = null))
+}
+
+private fun commandResult(
+    state: TuiUiState,
+    snapshot: TuiSnapshot,
+    key: String,
+): TuiKeyResult =
+    when (key) {
         "q" -> TuiKeyResult(state, TuiEffect.Quit)
         "r" -> TuiKeyResult(state.copy(status = "Refreshing…"), TuiEffect.Refresh)
         "?" -> TuiKeyResult(state.copy(showHelp = true))
         "Escape" -> TuiKeyResult(state.copy(detail = null, status = null))
         "c" -> TuiKeyResult(state.copy(editing = TuiEditField.Server, status = null))
-        "ArrowDown", "j" -> move(1)
-        "ArrowUp", "k" -> move(-1)
-        "PageDown" -> move(PAGE_STEP)
-        "PageUp" -> move(-PAGE_STEP)
-        "Home", "g" -> move(-rows)
-        "End", "G" -> move(rows)
         "Enter" -> activate(state, snapshot)
         else -> TuiKeyResult(state)
     }
-}
 
 private fun sectionTarget(
     current: TuiSection,
@@ -234,43 +260,8 @@ private fun activate(
     snapshot: TuiSnapshot,
 ): TuiKeyResult =
     when (state.section) {
-        TuiSection.Actions -> {
-            val action = snapshot.actions.getOrNull(state.selected)
-            when {
-                action == null ->
-                    TuiKeyResult(state.copy(status = "No action selected"))
-                !action.enabled ->
-                    TuiKeyResult(
-                        state.copy(status = "${action.label} is unavailable: ${action.detail}"),
-                    )
-                else ->
-                    TuiKeyResult(
-                        state.copy(status = "Running ${action.label}…"),
-                        TuiEffect.Activate(
-                            actionId = action.id,
-                            jobId =
-                                if (action.id == "open-job" || action.id == "cancel-job") {
-                                    snapshot.jobs.firstOrNull {
-                                        it.state.lowercase() !in TERMINAL_JOB_STATES
-                                    }?.id ?: snapshot.jobs.firstOrNull()?.id
-                                } else {
-                                    null
-                                },
-                        ),
-                    )
-            }
-        }
-        TuiSection.Jobs -> {
-            val job = snapshot.jobs.getOrNull(state.selected)
-            if (job == null) {
-                TuiKeyResult(state.copy(status = "No job selected"))
-            } else {
-                TuiKeyResult(
-                    state.copy(status = "Opening job ${job.id}…"),
-                    TuiEffect.Activate(actionId = "open-job", jobId = job.id),
-                )
-            }
-        }
+        TuiSection.Actions -> activateAction(state, snapshot)
+        TuiSection.Jobs -> activateJob(state, snapshot)
         TuiSection.Accounts -> {
             val account = snapshot.accounts.getOrNull(state.selected)
             if (account == null) {
@@ -293,6 +284,51 @@ private fun activate(
                 ),
             )
     }
+
+private fun activateAction(
+    state: TuiUiState,
+    snapshot: TuiSnapshot,
+): TuiKeyResult {
+    val action = snapshot.actions.getOrNull(state.selected)
+    return when {
+        action == null ->
+            TuiKeyResult(state.copy(status = "No action selected"))
+        !action.enabled ->
+            TuiKeyResult(
+                state.copy(status = "${action.label} is unavailable: ${action.detail}"),
+            )
+        else ->
+            TuiKeyResult(
+                state.copy(status = "Running ${action.label}…"),
+                TuiEffect.Activate(
+                    actionId = action.id,
+                    jobId =
+                        if (action.id == "open-job" || action.id == "cancel-job") {
+                            snapshot.jobs.firstOrNull {
+                                it.state.lowercase() !in TERMINAL_JOB_STATES
+                            }?.id ?: snapshot.jobs.firstOrNull()?.id
+                        } else {
+                            null
+                        },
+                ),
+            )
+    }
+}
+
+private fun activateJob(
+    state: TuiUiState,
+    snapshot: TuiSnapshot,
+): TuiKeyResult {
+    val job = snapshot.jobs.getOrNull(state.selected)
+    return if (job == null) {
+        TuiKeyResult(state.copy(status = "No job selected"))
+    } else {
+        TuiKeyResult(
+            state.copy(status = "Opening job ${job.id}…"),
+            TuiEffect.Activate(actionId = "open-job", jobId = job.id),
+        )
+    }
+}
 
 private val TERMINAL_JOB_STATES = setOf("done", "failed", "cancelled", "canceled")
 private const val PAGE_STEP: Int = 5
