@@ -27,9 +27,6 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -184,7 +181,7 @@ internal fun CueActionRows(holder: EditorShellState) {
 
 /**
  * Style fields with genuine Material selection controls:
- * single-choice segmented buttons for the platform safe zones
+ * single-choice filter chips for the platform safe zones
  * and a switch list item for the soundtrack band.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -204,17 +201,25 @@ internal fun StyleFields(
             "reels" to "Reels",
             "shorts" to "Shorts",
         )
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            platforms.forEachIndexed { index, (value, label) ->
-                SegmentedButton(
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            platforms.forEach { (value, label) ->
+                FilterChip(
                     selected = holder.state.platform == value,
                     onClick = { holder.state = holder.state.setPlatform(value) },
-                    shape = SegmentedButtonDefaults.itemShape(
-                        index = index,
-                        count = platforms.size,
-                    ),
+                    label = { Text(label, maxLines = 1) },
+                    leadingIcon = if (holder.state.platform == value) {
+                        {
+                            Icon(
+                                StudioIcons.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    } else {
+                        null
+                    },
                     modifier = Modifier.testTag("platform-$value"),
-                ) { Text(label) }
+                )
             }
         }
         HorizontalDivider()
