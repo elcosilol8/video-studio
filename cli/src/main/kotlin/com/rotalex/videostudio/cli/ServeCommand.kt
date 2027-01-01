@@ -273,7 +273,9 @@ internal fun serveAccessLine(
 internal fun lanAddress(): String? {
     val addresses =
         runCatching {
-            java.net.NetworkInterface.getNetworkInterfaces().toList()
+            java.net.NetworkInterface
+                .getNetworkInterfaces()
+                .toList()
                 .filter { it.isUp && !it.isLoopback }
                 .flatMap { it.inetAddresses.toList() }
                 .filterIsInstance<java.net.Inet4Address>()

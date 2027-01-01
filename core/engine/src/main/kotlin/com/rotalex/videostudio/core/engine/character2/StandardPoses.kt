@@ -33,7 +33,7 @@ public object StandardPoses {
             CharacterSlot(SLOT_ARM_R, drawOrder = 70),
         )
 
-    private fun pose(
+    private fun buildPose(
         id: String,
         vararg slots: Pair<String, SlotPose>,
     ): CharacterPose = CharacterPose(id, mapOf(*slots))
@@ -48,67 +48,67 @@ public object StandardPoses {
 
     private val poses: Map<String, CharacterPose> =
         listOf(
-            pose("pose_idle"),
-            pose(
+            buildPose("pose_idle"),
+            buildPose(
                 "pose_idle_look",
                 SLOT_HEAD to slot(dx = 14.0, rotation = 7.0),
                 SLOT_TORSO to slot(rotation = 2.0),
             ),
-            pose(
+            buildPose(
                 "pose_talk",
                 SLOT_HEAD to slot(dy = -6.0, rotation = -3.0),
                 SLOT_ARM_R to slot(dx = 26.0, dy = -34.0, rotation = -38.0),
                 SLOT_ARM_L to slot(dx = -10.0, dy = -12.0, rotation = 14.0),
                 SLOT_TORSO to slot(rotation = -2.0),
             ),
-            pose(
+            buildPose(
                 "pose_talk_excited",
                 SLOT_HEAD to slot(dy = -14.0, rotation = 4.0),
                 SLOT_ARM_R to slot(dx = 44.0, dy = -86.0, rotation = -72.0),
                 SLOT_ARM_L to slot(dx = -44.0, dy = -80.0, rotation = 66.0),
                 SLOT_TORSO to slot(dy = -8.0, scaleY = 1.03),
             ),
-            pose(
+            buildPose(
                 "pose_listen",
                 SLOT_HEAD to slot(dx = 10.0, rotation = 9.0),
                 SLOT_ARM_L to slot(dx = 18.0, dy = -20.0, rotation = 24.0),
                 SLOT_ARM_R to slot(dx = -18.0, dy = -20.0, rotation = -24.0),
             ),
-            pose(
+            buildPose(
                 "pose_think",
                 SLOT_HEAD to slot(dy = 10.0, rotation = 13.0),
                 SLOT_ARM_R to slot(dx = -30.0, dy = -92.0, rotation = -118.0),
                 SLOT_TORSO to slot(rotation = 4.0),
             ),
-            pose(
+            buildPose(
                 "pose_react",
                 SLOT_HEAD to slot(dx = -16.0, dy = -10.0, rotation = -11.0),
                 SLOT_ARM_R to slot(dx = 38.0, dy = -60.0, rotation = -58.0),
                 SLOT_ARM_L to slot(dx = -38.0, dy = -60.0, rotation = 58.0),
                 SLOT_TORSO to slot(rotation = -5.0),
             ),
-            pose(
+            buildPose(
                 "pose_laugh",
                 SLOT_HEAD to slot(dy = -16.0, rotation = -9.0),
                 SLOT_TORSO to slot(dy = -6.0, rotation = 3.0, scaleY = 0.98),
                 SLOT_ARM_R to slot(dx = 20.0, dy = -26.0, rotation = -30.0),
                 SLOT_ARM_L to slot(dx = -20.0, dy = -26.0, rotation = 30.0),
             ),
-            pose(
+            buildPose(
                 "pose_surprise",
                 SLOT_HEAD to slot(dy = -20.0, scaleX = 1.04, scaleY = 1.04),
                 SLOT_ARM_R to slot(dx = 52.0, dy = -110.0, rotation = -96.0),
                 SLOT_ARM_L to slot(dx = -52.0, dy = -110.0, rotation = 96.0),
                 SLOT_TORSO to slot(dy = -10.0, scaleY = 1.04),
             ),
-            pose(
+            buildPose(
                 "pose_sad",
                 SLOT_HEAD to slot(dy = 26.0, rotation = 6.0),
                 SLOT_TORSO to slot(dy = 14.0, rotation = 5.0, scaleY = 0.96),
                 SLOT_ARM_R to slot(dy = 18.0, rotation = -6.0),
                 SLOT_ARM_L to slot(dy = 18.0, rotation = 6.0),
             ),
-            pose(
+            buildPose(
                 "pose_celebrate",
                 SLOT_HEAD to slot(dy = -22.0, rotation = -6.0),
                 SLOT_ARM_R to slot(dx = 40.0, dy = -150.0, rotation = -140.0),
@@ -116,39 +116,39 @@ public object StandardPoses {
                 SLOT_TORSO to slot(dy = -16.0, scaleY = 1.05),
                 SLOT_LEG_R to slot(dx = 16.0, dy = -10.0, rotation = -12.0),
             ),
-            pose(
+            buildPose(
                 "pose_point",
                 SLOT_HEAD to slot(dx = 12.0, rotation = -4.0),
                 SLOT_ARM_R to slot(dx = 78.0, dy = -52.0, rotation = -84.0),
                 SLOT_TORSO to slot(rotation = -6.0),
             ),
-            pose(
+            buildPose(
                 "pose_wave",
                 SLOT_HEAD to slot(rotation = 8.0),
                 SLOT_ARM_R to slot(dx = 34.0, dy = -138.0, rotation = -152.0),
                 SLOT_TORSO to slot(rotation = 3.0),
             ),
-            pose(
+            buildPose(
                 "pose_work",
                 SLOT_HEAD to slot(dy = 16.0, rotation = 4.0),
                 SLOT_ARM_R to slot(dx = 34.0, dy = -44.0, rotation = -52.0),
                 SLOT_ARM_L to slot(dx = -34.0, dy = -44.0, rotation = 52.0),
                 SLOT_TORSO to slot(dy = 10.0, rotation = 3.0),
             ),
-            pose(
+            buildPose(
                 "pose_wait",
                 SLOT_HEAD to slot(dx = -12.0, rotation = -8.0),
                 SLOT_ARM_L to slot(dx = 22.0, dy = -16.0, rotation = 30.0),
                 SLOT_LEG_R to slot(dx = 14.0, rotation = -8.0),
             ),
-            pose(
+            buildPose(
                 "pose_sleep",
                 SLOT_HEAD to slot(dx = 18.0, dy = 20.0, rotation = 17.0),
                 SLOT_TORSO to slot(dy = 16.0, rotation = 7.0, scaleY = 0.97),
                 SLOT_ARM_R to slot(dy = 22.0),
                 SLOT_ARM_L to slot(dy = 22.0),
             ),
-            pose(
+            buildPose(
                 "pose_walk",
                 SLOT_HEAD to slot(dy = -4.0, rotation = -3.0),
                 SLOT_ARM_R to slot(dx = -24.0, dy = -18.0, rotation = 26.0),
@@ -157,7 +157,7 @@ public object StandardPoses {
                 SLOT_LEG_L to slot(dx = -34.0, dy = 6.0, rotation = 20.0),
                 SLOT_TORSO to slot(rotation = -4.0),
             ),
-            pose(
+            buildPose(
                 "pose_sit",
                 SLOT_HEAD to slot(dy = 6.0, rotation = 3.0),
                 SLOT_HIPS to slot(dy = 34.0),
@@ -171,39 +171,39 @@ public object StandardPoses {
 
     private val gestures: Map<String, CharacterPose> =
         listOf(
-            pose(
+            buildPose(
                 "gesture_hand_wave",
                 SLOT_ARM_R to slot(dx = 30.0, dy = -120.0, rotation = -128.0),
             ),
-            pose(
+            buildPose(
                 "gesture_nod",
                 SLOT_HEAD to slot(dy = 14.0, rotation = 5.0),
             ),
-            pose(
+            buildPose(
                 "gesture_nod_small",
                 SLOT_HEAD to slot(dy = 7.0, rotation = 3.0),
             ),
-            pose(
+            buildPose(
                 "gesture_open_palm",
                 SLOT_ARM_R to slot(dx = 52.0, dy = -58.0, rotation = -64.0),
                 SLOT_ARM_L to slot(dx = -52.0, dy = -58.0, rotation = 64.0),
             ),
-            pose(
+            buildPose(
                 "gesture_both_hands",
                 SLOT_ARM_R to slot(dx = 48.0, dy = -104.0, rotation = -88.0),
                 SLOT_ARM_L to slot(dx = -48.0, dy = -104.0, rotation = 88.0),
             ),
-            pose(
+            buildPose(
                 "gesture_point_up",
                 SLOT_ARM_R to slot(dx = 26.0, dy = -140.0, rotation = -162.0),
                 SLOT_HEAD to slot(dy = -8.0, rotation = -7.0),
             ),
-            pose(
+            buildPose(
                 "gesture_check_watch",
                 SLOT_ARM_L to slot(dx = 28.0, dy = -66.0, rotation = 96.0),
                 SLOT_HEAD to slot(dx = -10.0, dy = 14.0, rotation = -12.0),
             ),
-            pose(
+            buildPose(
                 "gesture_foot_tap",
                 SLOT_LEG_R to slot(dx = 10.0, dy = -14.0, rotation = -18.0),
             ),

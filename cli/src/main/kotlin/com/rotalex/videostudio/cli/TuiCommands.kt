@@ -50,8 +50,14 @@ class TuiCommand : CliktCommand(name = "tui") {
         .help("Studio API server the TUI connects to (default http://127.0.0.1:8080).")
     private val token by option("--token")
         .help("Studio token (default: VIDEO_STUDIO_TOKEN, then the persistent serve token).")
-    private val local by option("--local").flag()
+    private val local by option("--local")
+        .flag()
         .help("Local workspace dashboard without connecting to a server.")
+    private val prettyJson =
+        Json {
+            prettyPrint = true
+            encodeDefaults = true
+        }
 
     override fun run() {
         val workspace = Workspace.detect()
@@ -75,13 +81,11 @@ class TuiCommand : CliktCommand(name = "tui") {
         store: FileAccountStore,
         requestedAction: String,
     ) {
-        val result = actionExecutor(workspace, payload, store)
-            .execute(requestedAction, job)
+        val result =
+            actionExecutor(workspace, payload, store)
+                .execute(requestedAction, job)
         if (json) {
-            echo(
-                Json { prettyPrint = true; encodeDefaults = true }
-                    .encodeToString(result),
-            )
+            echo(prettyJson.encodeToString(result))
         } else {
             echo(result.message)
             if (result.detail.isNotBlank()) echo(result.detail)
@@ -96,10 +100,7 @@ class TuiCommand : CliktCommand(name = "tui") {
     ) {
         val snapshot = snapshotService(workspace, payload, store).snapshot()
         when {
-            json -> echo(
-                Json { prettyPrint = true; encodeDefaults = true }
-                    .encodeToString(snapshot),
-            )
+            json -> echo(prettyJson.encodeToString(snapshot))
             noTui || System.console() == null -> {
                 if (!noTui) {
                     echo("(non-interactive terminal — plain rendering)")
