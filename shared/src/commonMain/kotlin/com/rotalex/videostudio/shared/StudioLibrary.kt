@@ -20,7 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -28,7 +27,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -223,7 +222,7 @@ internal fun EmptyLibraryCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Button(onClick = onAction) {
+            FilledTonalButton(onClick = onAction) {
                 Icon(StudioIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.size(8.dp))
                 Text(actionLabel)
@@ -541,25 +540,13 @@ private fun ProjectFormDialog(
                     )
                 } else {
                     Text("Cuenta", style = MaterialTheme.typography.labelLarge)
-                    accounts.forEach { item ->
-                        FilterChip(
-                            selected = account == item.id,
-                            onClick = { account = item.id },
-                            label = { Text(item.label, maxLines = 1) },
-                            leadingIcon =
-                                if (account == item.id) {
-                                    {
-                                        Icon(
-                                            StudioIcons.Check,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                    }
-                                } else {
-                                    null
-                                },
-                        )
-                    }
+                    SingleSelectChipRow(
+                        options = accounts,
+                        selected = accounts.firstOrNull { it.id == account },
+                        label = { it.label },
+                        onSelect = { account = it.id },
+                        testTag = { "account-${it.id}" },
+                    )
                 }
             }
         },
@@ -844,27 +831,12 @@ private fun AccountStatusChips(
     onSelect: (AccountStatus) -> Unit,
 ) {
     Text("Estado", style = MaterialTheme.typography.labelLarge)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        AccountStatus.entries.forEach { item ->
-            FilterChip(
-                selected = status == item,
-                onClick = { onSelect(item) },
-                label = { Text(accountStatusLabel(item)) },
-                leadingIcon =
-                    if (status == item) {
-                        {
-                            Icon(
-                                StudioIcons.Check,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    } else {
-                        null
-                    },
-            )
-        }
-    }
+    SingleSelectChipRow(
+        options = AccountStatus.entries,
+        selected = status,
+        label = { accountStatusLabel(it) },
+        onSelect = onSelect,
+    )
 }
 
 @Composable

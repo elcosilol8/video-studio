@@ -1,7 +1,6 @@
 package com.rotalex.videostudio.shared
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -16,10 +15,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -111,7 +109,7 @@ internal fun CueTextEditor(holder: EditorShellState) {
         label = { Text("Texto en pantalla") },
         modifier = Modifier.fillMaxWidth().testTag("cue-text"),
     )
-    Button(
+    FilledTonalButton(
         onClick = {
             holder.state.selectedBeatId?.let { beatId ->
                 holder.state = holder.state.editCueText(beatId, holder.draft)
@@ -229,8 +227,7 @@ internal fun StyleFields(
     }
 }
 
-/** Platform safe-zone choices as single-choice filter chips. */
-@OptIn(ExperimentalLayoutApi::class)
+/** Platform safe-zone choices as a single-select chip row. */
 @Composable
 private fun PlatformChips(holder: EditorShellState) {
     Text("Plataforma", style = MaterialTheme.typography.titleMedium)
@@ -241,66 +238,25 @@ private fun PlatformChips(holder: EditorShellState) {
             "reels" to "Reels",
             "shorts" to "Shorts",
         )
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        platforms.forEach { (value, label) ->
-            FilterChip(
-                selected = holder.state.platform == value,
-                onClick = { holder.state = holder.state.setPlatform(value) },
-                label = { Text(label, maxLines = 1) },
-                leadingIcon =
-                    if (holder.state.platform == value) {
-                        {
-                            Icon(
-                                StudioIcons.Check,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    } else {
-                        null
-                    },
-                modifier = Modifier.testTag("platform-$value"),
-            )
-        }
-    }
+    SingleSelectChipRow(
+        options = platforms,
+        selected = platforms.firstOrNull { it.first == holder.state.platform },
+        label = { it.second },
+        onSelect = { holder.state = holder.state.setPlatform(it.first) },
+        testTag = { "platform-${it.first}" },
+    )
 }
 
-/** Project switcher as filter chips in a scrolling row. */
+/** Project switcher as a single-select chip row. */
 @Composable
 internal fun ProjectStrip(holder: EditorShellState) {
     if (holder.projects.isNotEmpty()) {
-        // Row (not LazyRow): a lazy container inside the editor's
-        // verticalScroll column receives infinite height and
-        // crashes measure - the same nested-scroll class of bug
-        // as the preview cards. Project counts are small.
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-        ) {
-            holder.projects.forEach { project ->
-                val selected = holder.state.project?.id == project.id
-                FilterChip(
-                    selected = selected,
-                    onClick = { holder.loadProject(project, holder.scope) },
-                    label = { Text(project.name) },
-                    leadingIcon =
-                        if (selected) {
-                            {
-                                Icon(
-                                    StudioIcons.Check,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        } else {
-                            null
-                        },
-                )
-            }
-        }
+        SingleSelectChipRow(
+            options = holder.projects,
+            selected = holder.projects.firstOrNull { it.id == holder.state.project?.id },
+            label = { it.name },
+            onSelect = { holder.loadProject(it, holder.scope) },
+        )
     }
 }
 

@@ -11,9 +11,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -103,7 +103,7 @@ private fun WebConnectionSettings(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Servidor y token") },
+                title = { Text("Video Studio") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(StudioIcons.ArrowBack, contentDescription = "Volver")
@@ -130,7 +130,7 @@ private fun WebConnectionSettings(
                 onTokenChange = { tokenDraft = it },
             )
             error?.let { message -> WebConnectionError(message) }
-            Button(
+            FilledTonalButton(
                 onClick = {
                     when (val validation = validateStudioConnection(serverDraft, tokenDraft)) {
                         is StudioConnectionValidation.Valid -> onConnect(validation.connection)

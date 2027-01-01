@@ -60,6 +60,13 @@ class DesktopAppRenderTest {
                 voiceId = "helio",
             ),
             Account(
+                id = "hazlo_ahora",
+                label = "Hazlo Ahora",
+                seed = "#B45309",
+                variant = "dark",
+                voiceId = "helio",
+            ),
+            Account(
                 id = "estoico_diario",
                 label = "Estoico Diario",
                 seed = "#0F766E",

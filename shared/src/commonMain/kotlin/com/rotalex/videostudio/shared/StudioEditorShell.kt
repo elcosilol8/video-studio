@@ -350,7 +350,6 @@ private fun ShellLayout(
     holder: EditorShellState,
     config: StudioEditorShellConfig,
     scope: CoroutineScope,
-    section: EditorSection,
     showSettings: Boolean,
     maxWidth: Dp,
     onSelect: (EditorSection) -> Unit,
@@ -363,7 +362,6 @@ private fun ShellLayout(
             ShellTopBar(
                 holder = holder,
                 scope = scope,
-                section = section,
                 showSettings = showSettings,
                 onBack = { onShowSettings(false) },
                 onOpenSettings = { onShowSettings(true) },
@@ -462,7 +460,9 @@ private fun ConnectionBanner(holder: EditorShellState) {
 
 /**
  * The one top app bar — the only toolbar in the app: project
- * identity, save only while dirty, and everything else
+ * identity ("Video Studio" on every destination; the
+ * navigation item already says where you are), save only
+ * while dirty, and everything else
  * (refresh, settings) inside the MoreVert overflow menu. No
  * server link, URL or status line sits on top.
  */
@@ -472,7 +472,6 @@ private fun ConnectionBanner(holder: EditorShellState) {
 private fun ShellTopBar(
     holder: EditorShellState,
     scope: CoroutineScope,
-    section: EditorSection,
     showSettings: Boolean,
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -480,7 +479,7 @@ private fun ShellTopBar(
     TopAppBar(
         title = {
             Text(
-                text = if (showSettings) "Ajustes" else section.label,
+                text = "Video Studio",
                 style = MaterialTheme.typography.titleLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -674,7 +673,6 @@ internal fun SettingsSectionContent(
 private fun CompactLayout(
     holder: EditorShellState,
     config: StudioEditorShellConfig,
-    section: EditorSection,
     onSelect: (EditorSection) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -727,7 +725,6 @@ private fun CompactLayout(
 private fun MediumLayout(
     holder: EditorShellState,
     config: StudioEditorShellConfig,
-    section: EditorSection,
     onSelect: (EditorSection) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -742,7 +739,6 @@ private fun MediumLayout(
 private fun ExpandedLayout(
     holder: EditorShellState,
     config: StudioEditorShellConfig,
-    section: EditorSection,
     onSelect: (EditorSection) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -780,7 +776,6 @@ private fun ExpandedLayout(
 private fun SectionContent(
     holder: EditorShellState,
     config: StudioEditorShellConfig,
-    section: EditorSection,
     onSelect: (EditorSection) -> Unit,
     modifier: Modifier = Modifier,
 ) {

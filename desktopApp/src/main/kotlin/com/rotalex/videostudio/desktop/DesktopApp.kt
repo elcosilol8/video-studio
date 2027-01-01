@@ -11,10 +11,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -84,6 +84,7 @@ fun DesktopStudioApp(
         mutableStateOf(StudioConnection(baseUrl, token).normalized())
     }
     var showConnection by remember { mutableStateOf(initialShowConnection) }
+    var connectionFromSettings by remember { mutableStateOf(false) }
     val theme: @Composable (@Composable () -> Unit) -> Unit = { content ->
         if (darkTheme == null) {
             StudioTheme(content = content)
@@ -96,7 +97,12 @@ fun DesktopStudioApp(
             if (showConnection) {
                 DesktopConnectionSettings(
                     initial = connection,
-                    onBack = { showConnection = false },
+                    onBack =
+                        if (connectionFromSettings) {
+                            { showConnection = false }
+                        } else {
+                            null
+                        },
                     onSave = { saved ->
                         connection = saved
                         connectionStore?.save(saved)
@@ -115,7 +121,10 @@ fun DesktopStudioApp(
                         initialSectionName = initialSectionName,
                         initialShowSettings = initialShowSettings,
                         openCreateProject = openCreateProject,
-                        onOpenSettings = { showConnection = true },
+                        onOpenSettings = {
+                            connectionFromSettings = true
+                            showConnection = true
+                        },
                     )
                 }
             }
@@ -177,7 +186,7 @@ private fun DesktopEditor(
 @Composable
 private fun DesktopConnectionSettings(
     initial: StudioConnection,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     onSave: (StudioConnection) -> Unit,
     ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
@@ -236,12 +245,14 @@ private fun DesktopConnectionSettings(
 /** Connection screen top app bar with back navigation. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ConnectionTopBar(onBack: () -> Unit) {
+private fun ConnectionTopBar(onBack: (() -> Unit)?) {
     TopAppBar(
-        title = { Text("Servidor y token") },
+        title = { Text("Video Studio") },
         navigationIcon = {
-            IconButton(onClick = onBack) {
-                Icon(StudioIcons.ArrowBack, contentDescription = "Volver")
+            if (onBack != null) {
+                IconButton(onClick = onBack) {
+                    Icon(StudioIcons.ArrowBack, contentDescription = "Volver")
+                }
             }
         },
     )
@@ -321,7 +332,7 @@ private fun ConnectionActions(
     onSaveClick: () -> Unit,
     onProbeClick: () -> Unit,
 ) {
-    Button(
+    FilledTonalButton(
         onClick = onSaveClick,
         modifier = Modifier.fillMaxWidth().height(48.dp),
     ) {
