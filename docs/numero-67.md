@@ -71,3 +71,36 @@ following, min-duration anti-flicker, guards, emotion drift, brow
 mapping, auto-blocking on stage, overlap resolution, speaker/listener
 resolution, gaze targets, draw order, framing, dialogue validation,
 lip-sync feeding the mouth, pose blending/clips/gesture overlay.
+
+## Wiring completion (64-67)
+
+The character packages were previously unreachable from the engine: no
+imports outside `character/` + `character2/`, the DSL `character` kind had
+no node function, behaviour pose ids resolved to nothing, and acting was
+monotonic-only (not seek-pure). Completed in the character packages:
+
+- `Seekable.kt`: `SeekableBehavior` / `SeekableDirector` — deterministic
+  replay at a fixed quantum, so any frame order/chunking renders identical
+  acting. `character/SeekableAnimator.kt` does the same for rig clips;
+  `CharacterEvaluator` accepts a pure `poseSource`.
+- `StandardPoses.kt`: every pose/gesture id `StandardBehaviors` emits
+  resolves to slot transforms; `WALKING`/`SITTING` gained standard states
+  (previously unreachable situations) plus `pose_walk`/`pose_sit`.
+- `CharacterRaster.kt`: skin parts (vector / PNG-alpha / video-alpha via
+  `CharacterPixelSource`) composited with placement x pose x attachment x
+  pivot transforms, bilinear premultiplied sampling, tint/palette/opacity,
+  missing-pixel reporting.
+- `CharacterSceneNode.kt`: `characterKindNodeFn` executes the DSL kind
+  from node params (rig/expression/clip/seed), `multiCharacterNodeFn`
+  renders a cast, `dispatchNodeFn` routes pull evaluation by kind and
+  fails loudly on unregistered kinds.
+- `CharacterDsl.kt`: declarative cast/skins/dialogue DSL producing an
+  immutable spec with a fresh-director factory for seek-pure rendering.
+- `CharacterPresets.kt`: `character_talking_head`, `character_wave_intro`,
+  `character_two_shot_dialogue` preset contracts registered into the
+  strict engine's `PresetRegistry`, with validated-params -> node-params
+  translation.
+
+Tests: `CharacterWiringTest.kt`, `SeekableAnimatorTest.kt` (seek purity in
+any order, situation/pose coverage, raster compositing, video-alpha seek,
+node execution from params, pull-graph CAS caching, preset validation).

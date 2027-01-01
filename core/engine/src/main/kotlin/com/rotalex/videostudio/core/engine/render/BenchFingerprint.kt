@@ -142,3 +142,104 @@ object ProcessTreeMemory {
     private const val SAMPLE_INTERVAL_MS: Long = 50
     private const val KB_TO_BYTES: Long = 1024
 }
+
+/**
+ * Engine-side completion of the Phase 2 fingerprint. The domain
+ * DTO records cpu/ram/swap-total/kernel/jdk/fast-compose hash/
+ * ffmpeg *version line*, which leaves real comparability holes:
+ * two machines (or two builds) can share that fingerprint while
+ * differing in core count, ffmpeg binary, card sources, fonts,
+ * engine version or JVM vendor — and a baseline compared across
+ * any of those is not a regression verdict. This record carries
+ * the missing factors, a stable [digest], and an explicit
+ * [comparabilityDiff]; the bench protocol string embeds the
+ * digest so every report names the full environment it ran in.
+ */
+data class ExtendedBenchFingerprint(
+    val base: BenchFingerprint,
+    val cores: Int,
+    val ffmpegSha256: String?,
+    val cardSourcesSha256: String?,
+    val fontsSha256: String,
+    val engineVersion: String,
+    val javaVendor: String,
+    val javaVmName: String,
+    val swapFreeBytes: Long,
+) {
+    /** Canonical factor lines, fixed order; the digest input. */
+    fun canonicalLines(): List<String> =
+        listOf(
+            "cpu=${base.cpuModel}",
+            "cores=$cores",
+            "ram=${base.ramBytes}",
+            "swapTotal=${base.swapBytes}",
+            "filesystem=${base.filesystem}",
+            "kernel=${base.kernel}",
+            "jdk=${base.jdkVersion}",
+            "javaVendor=$javaVendor",
+            "javaVm=$javaVmName",
+            "fastCompose=${base.fastComposeSha256 ?: "missing"}",
+            "ffmpegVersion=${base.ffmpegVersion}",
+            "ffmpeg=${ffmpegSha256 ?: "missing"}",
+            "cards=${cardSourcesSha256 ?: "missing"}",
+            "fonts=$fontsSha256",
+            "engine=$engineVersion",
+            "encoderThreads=${base.encoderThreads}",
+            "maxHeap=${base.maxHeapBytes}",
+            "os=${base.osName}/${base.osArch}",
+        )
+
+    fun digest(): String = sha256Hex(canonicalLines().joinToString("\n").encodeToByteArray())
+
+    /**
+     * Factors that must match before two baselines may be
+     * compared. Swap-free and heap are runtime state, not
+     * identity, so they are recorded but not compared.
+     */
+    fun comparabilityDiff(other: ExtendedBenchFingerprint): List<String> {
+        val mine = canonicalLines().associate { it.substringBefore('=') to it.substringAfter('=') }
+        val theirs = other.canonicalLines().associate { it.substringBefore('=') to it.substringAfter('=') }
+        return mine.keys
+            .filter { key -> mine[key] != theirs[key] }
+            .map { key -> "$key: ${mine[key]} vs ${theirs[key]}" }
+    }
+
+    fun comparableWith(other: ExtendedBenchFingerprint): Boolean = comparabilityDiff(other).isEmpty()
+}
+
+/** Collects the [ExtendedBenchFingerprint] around a base fingerprint. */
+object ExtendedBenchFingerprintCollector {
+    fun collect(
+        base: BenchFingerprint,
+        ffmpegBin: Path?,
+        fontDirs: List<Path>,
+        cardSourcesSha256: String? = CardSources.contentHash(),
+        engineVersion: String = ChunkCacheVersions.ENGINE,
+    ): ExtendedBenchFingerprint =
+        ExtendedBenchFingerprint(
+            base = base,
+            cores = Runtime.getRuntime().availableProcessors(),
+            ffmpegSha256 =
+                if (ffmpegBin != null && Files.isRegularFile(ffmpegBin)) {
+                    sha256Hex(Files.readAllBytes(ffmpegBin))
+                } else {
+                    null
+                },
+            cardSourcesSha256 = cardSourcesSha256,
+            fontsSha256 = ChunkResumeStore.fontsSha256(fontDirs),
+            engineVersion = engineVersion,
+            javaVendor = System.getProperty("java.vendor") ?: "unknown",
+            javaVmName = System.getProperty("java.vm.name") ?: "unknown",
+            swapFreeBytes = swapFreeBytes(),
+        )
+
+    private fun swapFreeBytes(): Long {
+        val meminfo = Path.of("/proc/meminfo")
+        if (!Files.isRegularFile(meminfo)) return 0L
+        val line =
+            Files.readString(meminfo).lineSequence()
+                .firstOrNull { it.startsWith("SwapFree:") } ?: return 0L
+        val kb = line.split(Regex("\\s+")).getOrNull(1)?.toLongOrNull() ?: 0L
+        return kb * 1024L
+    }
+}

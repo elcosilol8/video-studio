@@ -36,7 +36,9 @@ class WebCommand : CliktCommand(name = "web") {
         .int()
         .default(StudioServer.DEFAULT_WEB_PORT)
         .help("Port of the web client.")
-    private val public by option("--lan", "--public").flag()
+    private val lan by option("--lan", "--public")
+        .flag()
+        .help("Bind the LAN (Wi-Fi, token required); --public is a deprecated alias.")
     private val apiUrl by option("--api-url")
         .help("API server the web client connects to (default http://127.0.0.1:8080).")
     private val token by option("--token")
@@ -55,7 +57,7 @@ class WebCommand : CliktCommand(name = "web") {
     override fun run() {
         val resolvedApiUrl = validate()
         val workspaceRoot = Workspace.detect().root
-        val host = if (public) "0.0.0.0" else StudioServer.DEFAULT_HOST
+        val host = if (lan) "0.0.0.0" else StudioServer.DEFAULT_HOST
         val assetsDir = ensureWebAssets(workspaceRoot, webAssets) { echo(it) }
         if (assetsDir == null) {
             configError(
@@ -67,6 +69,13 @@ class WebCommand : CliktCommand(name = "web") {
             runWithServer(workspaceRoot, host, assetsDir)
         } else {
             echo("studio web client: http://127.0.0.1:$port (API server: $resolvedApiUrl)")
+            echo(serveAccessLine(lan = lan, tunnel = false))
+            if (lan) {
+                echo(
+                    "studio LAN: http://${lanAddress() ?: "<this-machine-ip>"}:$port " +
+                        "(Wi-Fi devices; token entered manually, not injected)",
+                )
+            }
             echo("start the API server separately with: video-studio serve")
             StudioWebServer(
                 assetsDir = assetsDir,
@@ -111,7 +120,20 @@ class WebCommand : CliktCommand(name = "web") {
     ) {
         val resolved = StudioTokenStore().resolve(token)
         echo("studio: http://127.0.0.1:$port (API + web, one process)")
+        echo(serveAccessLine(lan = lan, tunnel = false))
+        val lanHost = if (lan) lanAddress() else null
+        if (lan) {
+            echo(
+                "studio LAN: http://${lanHost ?: "<this-machine-ip>"}:$port " +
+                    "(Wi-Fi devices; token required, not injected)",
+            )
+        }
         echo("studio token: ${resolved.token}")
+        val pairingBase =
+            if (lanHost != null) "http://$lanHost:$port" else "http://127.0.0.1:$port"
+        val pairingUrl = java.net.URLEncoder.encode(pairingBase, "UTF-8")
+        val pairingToken = java.net.URLEncoder.encode(resolved.token, "UTF-8")
+        echo("studio pairing: videostudio://connect?url=$pairingUrl&token=$pairingToken")
         StudioServer(
             workspaceRoot = workspaceRoot,
             port = port,

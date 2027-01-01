@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -36,6 +37,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.PermanentDrawerSheet
 import androidx.compose.material3.PermanentNavigationDrawer
 import androidx.compose.material3.Scaffold
@@ -55,6 +57,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -89,6 +92,31 @@ internal enum class EditorSection(
     Accounts("Cuentas", StudioIcons.Person),
     Editor("Editor", StudioIcons.PlayArrow),
 }
+
+/**
+ * What the shell may show for a connection state. Clients
+ * connect first: while the first load is in flight, or after
+ * it failed, the whole content area is the connection
+ * placeholder — never a half-empty studio. Seeded previews
+ * and render tests (`loadOnStart = false`) show content.
+ */
+internal enum class ShellGate {
+    Content,
+    Connecting,
+    Disconnected,
+}
+
+/** Resolves the [ShellGate] for one connection state. */
+internal fun shellGate(
+    connected: Boolean?,
+    loadOnStart: Boolean,
+): ShellGate =
+    when {
+        !loadOnStart -> ShellGate.Content
+        connected == true -> ShellGate.Content
+        connected == false -> ShellGate.Disconnected
+        else -> ShellGate.Connecting
+    }
 
 /**
  * Optional knobs for [StudioEditorShell] beyond the API client.
@@ -357,6 +385,7 @@ private fun ShellLayout(
     onShowSettings: (Boolean) -> Unit,
 ) {
     val compact = maxWidth < COMPACT_MAX_WIDTH_DP.dp
+    val gate = shellGate(holder.connected, config.loadOnStart)
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
@@ -369,7 +398,7 @@ private fun ShellLayout(
             )
         },
         bottomBar = {
-            if (compact && !showSettings) {
+            if (compact && !showSettings && gate == ShellGate.Content) {
                 NavigationBar {
                     EditorSection.entries.forEach { target ->
                         NavigationBarItem(
@@ -396,14 +425,94 @@ private fun ShellLayout(
                     .padding(innerPadding)
                     .consumeWindowInsets(innerPadding),
         ) {
-            ConnectionBanner(holder)
+            if (gate == ShellGate.Content) {
+                ConnectionBanner(holder)
+            }
             when {
+                gate != ShellGate.Content ->
+                    ConnectionPlaceholder(holder, config, gate, Modifier.weight(1f))
                 showSettings -> SettingsSectionContent(holder, config, Modifier.weight(1f))
                 maxWidth >= EXPANDED_MIN_WIDTH_DP.dp ->
                     ExpandedLayout(holder, config, section, onSelect, Modifier.weight(1f))
                 maxWidth >= COMPACT_MAX_WIDTH_DP.dp ->
                     MediumLayout(holder, config, section, onSelect, Modifier.weight(1f))
                 else -> CompactLayout(holder, config, section, onSelect, Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/**
+ * Full connection placeholder: the only content while
+ * connecting or disconnected, with retry as the primary
+ * action and manual server/token settings as secondary.
+ * The top app bar stays; navigation and studio content do
+ * not show until the server answers.
+ */
+@Composable
+private fun ConnectionPlaceholder(
+    holder: EditorShellState,
+    config: StudioEditorShellConfig,
+    gate: ShellGate,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier =
+            modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 16.dp),
+    ) {
+        if (gate == ShellGate.Connecting) {
+            CircularProgressIndicator()
+        } else {
+            Icon(
+                StudioIcons.Link,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(40.dp),
+            )
+        }
+        Text(
+            if (gate == ShellGate.Connecting) "Conectando…" else "Sin conexión",
+            style = MaterialTheme.typography.headlineSmall,
+        )
+        Text(
+            holder.errorText
+                ?: config.serverLabel
+                ?: "Consultando el servidor…",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.widthIn(max = CONTENT_MAX_WIDTH_DP.dp),
+        )
+        if (gate == ShellGate.Disconnected) {
+            FilledTonalButton(
+                onClick = { holder.refresh() },
+                modifier = Modifier.widthIn(min = 220.dp).height(48.dp),
+            ) {
+                Icon(
+                    StudioIcons.Refresh,
+                    contentDescription = null,
+                    modifier = Modifier.size(ButtonDefaults.IconSize),
+                )
+                Spacer(modifier = Modifier.size(ButtonDefaults.IconSpacing))
+                Text("Reintentar")
+            }
+            config.onOpenSettings?.let { open ->
+                OutlinedButton(
+                    onClick = open,
+                    modifier = Modifier.widthIn(min = 220.dp).height(48.dp),
+                ) {
+                    Icon(
+                        StudioIcons.Settings,
+                        contentDescription = null,
+                        modifier = Modifier.size(ButtonDefaults.IconSize),
+                    )
+                    Spacer(modifier = Modifier.size(ButtonDefaults.IconSpacing))
+                    Text("Cambiar servidor y token")
+                }
             }
         }
     }
@@ -624,7 +733,7 @@ private fun SettingsConnectionItems(
         leadingContent = {
             Icon(StudioIcons.Refresh, contentDescription = null)
         },
-        modifier = Modifier.clickable { holder.refresh() },
+        modifier = Modifier.clickable(role = Role.Button) { holder.refresh() },
     )
     config.onOpenSettings?.let { open ->
         ListItem(
@@ -633,7 +742,7 @@ private fun SettingsConnectionItems(
             leadingContent = {
                 Icon(StudioIcons.Settings, contentDescription = null)
             },
-            modifier = Modifier.clickable { open() },
+            modifier = Modifier.clickable(role = Role.Button) { open() },
         )
     }
 }

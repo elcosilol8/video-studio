@@ -497,6 +497,22 @@ public object StandardBehaviors {
                 loopSeconds = 2.2,
                 energy = 0.9,
             ),
+            BehaviorState(
+                "walking",
+                Situation.WALKING,
+                "pose_walk",
+                loopSeconds = 0.9,
+                energy = 1.2,
+                priority = 2,
+            ),
+            BehaviorState(
+                "sitting",
+                Situation.SITTING,
+                "pose_sit",
+                gestureIds = listOf("gesture_nod_small"),
+                loopSeconds = 3.4,
+                energy = 0.5,
+            ),
         )
 
     /** Fully-connected transitions (any state can reach any situation). */

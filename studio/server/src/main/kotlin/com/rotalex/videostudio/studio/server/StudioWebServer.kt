@@ -67,10 +67,10 @@ internal fun injectStudioConfigScript(indexHtml: String): String =
  * bundle, separate from the API server. `video-studio web`
  * runs only this; `--with-server` additionally runs the API in
  * the same execution. The page CSP allows connecting to the
- * configured backend origin and to loopback servers the user
- * may point the client at from settings; a public backend is
- * configured at launch (`web --api-url https://...`) so it is
- * the origin baked into the CSP.
+ * configured backend origin, to loopback servers, and to any
+ * https server the user points the client at from settings
+ * (for example a Cloudflare tunnel); the token still gates
+ * every API call.
  */
 internal fun Application.registerStudioWebRoutes(
     assetsDir: Path,
@@ -85,7 +85,7 @@ internal fun Application.registerStudioWebRoutes(
                 "style-src 'self' 'unsafe-inline'; " +
                 "img-src 'self' data: blob:; " +
                 "font-src 'self' data:; " +
-                "connect-src 'self' $apiBase http://127.0.0.1:* http://localhost:*; " +
+                "connect-src 'self' $apiBase https: http://127.0.0.1:* http://localhost:*; " +
                 "object-src 'none'; " +
                 "base-uri 'self'; " +
                 "frame-ancestors 'none'",

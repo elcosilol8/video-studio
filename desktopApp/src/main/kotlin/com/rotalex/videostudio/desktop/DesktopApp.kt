@@ -46,6 +46,7 @@ import com.rotalex.videostudio.shared.StudioIcons
 import com.rotalex.videostudio.shared.StudioState
 import com.rotalex.videostudio.shared.StudioTheme
 import com.rotalex.videostudio.shared.createStudioApiClient
+import com.rotalex.videostudio.shared.parsePairingCode
 import com.rotalex.videostudio.shared.validateStudioConnection
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -180,7 +181,9 @@ private fun DesktopEditor(
 /**
  * Connection settings as a full Material screen: scaffold with
  * back navigation, server URL + token fields with leading
- * icons, probe as secondary, save-and-connect as primary.
+ * icons, pairing-code paste, probe as secondary, and
+ * save-and-connect as primary — which probes first and only
+ * enters the studio when the server answers, like Android.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -192,6 +195,7 @@ private fun DesktopConnectionSettings(
 ) {
     var serverDraft by remember(initial) { mutableStateOf(initial.serverUrl) }
     var tokenDraft by remember(initial) { mutableStateOf(initial.token.orEmpty()) }
+    var pairingDraft by remember { mutableStateOf("") }
     var status by remember { mutableStateOf<String?>(null) }
     var probing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -213,12 +217,42 @@ private fun DesktopConnectionSettings(
                 onServerChange = { serverDraft = it },
                 onTokenChange = { tokenDraft = it },
             )
+            OutlinedTextField(
+                value = pairingDraft,
+                onValueChange = { value ->
+                    pairingDraft = value
+                    parsePairingCode(value)?.let { parsed ->
+                        serverDraft = parsed.serverUrl
+                        tokenDraft = parsed.token.orEmpty()
+                        status = "Código de emparejamiento leído. Tocá Guardar y conectar."
+                    }
+                },
+                label = { Text("Código de emparejamiento") },
+                supportingText = { Text("Pegá el código que imprime video-studio serve.") },
+                leadingIcon = { Icon(StudioIcons.Link, contentDescription = null) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
             status?.let { message -> ConnectionStatus(message, probing) }
             ConnectionActions(
                 probing = probing,
                 onSaveClick = {
                     when (val validation = validateStudioConnection(serverDraft, tokenDraft)) {
-                        is StudioConnectionValidation.Valid -> onSave(validation.connection)
+                        is StudioConnectionValidation.Valid ->
+                            scope.launch {
+                                probing = true
+                                status = "Conectando…"
+                                val result =
+                                    withContext(ioDispatcher) {
+                                        probeStudioServer(validation.connection)
+                                    }
+                                probing = false
+                                if (result.startsWith("Conexión correcta")) {
+                                    onSave(validation.connection)
+                                } else {
+                                    status = result
+                                }
+                            }
                         is StudioConnectionValidation.Invalid -> status = validation.message
                     }
                 },
@@ -334,6 +368,7 @@ private fun ConnectionActions(
 ) {
     FilledTonalButton(
         onClick = onSaveClick,
+        enabled = !probing,
         modifier = Modifier.fillMaxWidth().height(48.dp),
     ) {
         Icon(

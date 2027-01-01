@@ -114,7 +114,13 @@ class RenderBench(
     },
     private val commandRunner: CommandRunner = ProcessCommandRunner(FFMPEG_VERSION_TIMEOUT_S),
     private val fingerprintProvider: ((Path?, Path?) -> BenchFingerprint)? = null,
+    /** Swap counters seam (Phase 4): null readings declare swap unknown. */
+    private val swapCounters: () -> SwapDelta? = { SwapActivitySampler.counters() },
+    private val fontDirs: List<Path> = defaultRenderFontDirs(),
 ) {
+    /** Swap delta per executed run, in run order; null = counters unavailable. */
+    private val swapDeltas = mutableListOf<SwapDelta?>()
+    private var extendedFingerprint: ExtendedBenchFingerprint? = null
     fun run(config: RenderBenchConfig): RenderBenchReport {
         val service = serviceProvider(config)
         val fastComposeBin = service.fastComposeBinary()
@@ -126,7 +132,10 @@ class RenderBench(
         val fingerprint =
             fingerprintProvider?.invoke(fastComposeBin, ffmpeg)
                 ?: BenchFingerprintCollector.collect(fastComposeBin, ffmpeg, commandRunner, config.workDir)
+        extendedFingerprint =
+            ExtendedBenchFingerprintCollector.collect(fingerprint, ffmpeg, fontDirs)
         Files.createDirectories(config.workDir)
+        swapDeltas.clear()
         val runs = config.fixtures.flatMap { fixture -> runFixture(service, config, fixture) }
         return RenderBenchReport(
             fingerprint = fingerprint,
@@ -134,7 +143,10 @@ class RenderBench(
             density = config.density,
             runs = runs,
             percentiles = computePercentiles(runs),
-            correct = isCorrect(runs),
+            // A swap-contaminated measured run invalidates the
+            // bench exactly like a correctness mismatch: its
+            // timings measured the swap file, not the engine.
+            correct = isCorrect(runs) && !swapContaminated(runs),
         )
     }
 
@@ -143,8 +155,17 @@ class RenderBench(
             config.fixtures.joinToString(",") { fixture ->
                 "${fixture.id}:${config.chunkSizes(fixture.id).joinToString("/")}"
             }
+        val envDigest = extendedFingerprint?.digest()?.take(16) ?: "unknown"
+        val swapNote =
+            when {
+                swapDeltas.any { it == null } -> "swap=unknown"
+                swapDeltas.any { it?.contaminated == true } ->
+                    "swap=contaminated(in=${swapDeltas.sumOf { it?.swapInPages ?: 0L }}," +
+                        "out=${swapDeltas.sumOf { it?.swapOutPages ?: 0L }})"
+                else -> "swap=clean"
+            }
         return "warmup=1/fixture; repetitions=W5/W15:5,W45:3; ABBA chunk order; " +
-            "chunkSizes=$sizes; density=${config.density}"
+            "chunkSizes=$sizes; density=${config.density}; env=$envDigest; $swapNote"
     }
 
     private fun runFixture(
@@ -168,6 +189,7 @@ class RenderBench(
         val suffix = if (spec.warmup) "warmup" else "r${spec.repetition}"
         val packageDir = config.workDir.resolve("${fixture.id}-c${spec.chunkSize}-$suffix")
         var outcome: RenderVideoOutcome? = null
+        val swapBefore = swapCounters()
         val startNs = ticker()
         val peakRss =
             rssPeakDuring {
@@ -185,6 +207,7 @@ class RenderBench(
                     )
             }
         val wallMs = (ticker() - startNs) / NANOS_PER_MS
+        swapDeltas += SwapActivitySampler.delta(swapBefore, swapCounters())
         val result = outcome ?: error("render produced no outcome")
         val instrumentation =
             result.qa.instrumentation ?: error("render produced no instrumentation")
@@ -248,6 +271,10 @@ class RenderBench(
             .values
             .all { configRuns -> configRuns.map { it.correctnessHash }.distinct().size == 1 }
     }
+
+    /** True when any measured (non-warmup) run swapped during its interval. */
+    private fun swapContaminated(runs: List<RenderBenchRun>): Boolean =
+        runs.zip(swapDeltas).any { (run, delta) -> !run.warmup && delta?.contaminated == true }
 
     private fun computePercentiles(runs: List<RenderBenchRun>): List<BenchPercentiles> {
         val measured = runs.filter { !it.warmup }

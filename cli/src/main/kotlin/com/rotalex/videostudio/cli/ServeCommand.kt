@@ -152,20 +152,19 @@ open class ServeCommand(
             }
         val resolvedToken = resolved.token
         echo("studio: http://127.0.0.1:$port (API + web, one process)")
-        echo(
-            "access: " +
-                when {
-                    tunnel != null -> "anyone with the tunnel link (token required)"
-                    lan -> "devices on your Wi-Fi network (token required)"
-                    else -> "only this machine"
-                },
-        )
+        echo(serveAccessLine(lan = lan, tunnel = tunnel != null))
+        val lanHost = if (lan && tunnel == null) lanAddress() else null
         if (lan && tunnel == null) {
-            echo("studio LAN: http://<this-machine-ip>:$port (Wi-Fi devices; token required, not injected)")
+            echo(
+                "studio LAN: http://${lanHost ?: "<this-machine-ip>"}:$port " +
+                    "(Wi-Fi devices; token required, not injected)",
+            )
         }
         echo("studio API: http://127.0.0.1:$port/api (projects: $projectsDir, concurrency: $concurrency)")
         echo("studio token: $resolvedToken")
-        val pairingUrl = java.net.URLEncoder.encode("http://127.0.0.1:$port", "UTF-8")
+        val pairingBase =
+            if (lanHost != null) "http://$lanHost:$port" else "http://127.0.0.1:$port"
+        val pairingUrl = java.net.URLEncoder.encode(pairingBase, "UTF-8")
         val pairingToken = java.net.URLEncoder.encode(resolvedToken, "UTF-8")
         echo("studio pairing: videostudio://connect?url=$pairingUrl&token=$pairingToken")
         echo(
@@ -186,6 +185,12 @@ open class ServeCommand(
                         runner.start(mode, port, tunnelName) { url ->
                             echo("studio tunnel: $url")
                             echo("warning: public URL; studio token required (--rotate-token replaces it)")
+                            val tunnelPairingUrl =
+                                java.net.URLEncoder.encode(url, "UTF-8")
+                            echo(
+                                "studio pairing: videostudio://connect" +
+                                    "?url=$tunnelPairingUrl&token=$pairingToken",
+                            )
                         }
                     if (info.url == null) {
                         echo("studio tunnel: started without a detected URL (mode=$mode)")
@@ -246,4 +251,41 @@ internal fun resolveServeHost(
         tunnel -> StudioServer.DEFAULT_HOST
         public -> "0.0.0.0"
         else -> StudioServer.DEFAULT_HOST
+    }
+
+/**
+ * Who can reach the server, printed at startup for every
+ * serve shape: local by default, Wi-Fi devices with `--lan`,
+ * anyone with the link with `--tunnel`.
+ */
+internal fun serveAccessLine(
+    lan: Boolean,
+    tunnel: Boolean,
+): String =
+    "access: " +
+        when {
+            tunnel -> "anyone with the tunnel link (token required)"
+            lan -> "devices on your Wi-Fi network (token required)"
+            else -> "only this machine"
+        }
+
+/** First private IPv4 address of this machine, for LAN pairing. */
+internal fun lanAddress(): String? {
+    val addresses =
+        runCatching {
+            java.net.NetworkInterface.getNetworkInterfaces().toList()
+                .filter { it.isUp && !it.isLoopback }
+                .flatMap { it.inetAddresses.toList() }
+                .filterIsInstance<java.net.Inet4Address>()
+                .mapNotNull { it.hostAddress }
+        }.getOrDefault(emptyList())
+    return pickLanAddress(addresses)
+}
+
+/** Picks the first private (RFC 1918) IPv4 address, if any. */
+internal fun pickLanAddress(addresses: List<String>): String? =
+    addresses.firstOrNull { address ->
+        address.startsWith("192.168.") ||
+            address.startsWith("10.") ||
+            Regex("^172\\.(1[6-9]|2\\d|3[01])\\.").containsMatchIn(address)
     }

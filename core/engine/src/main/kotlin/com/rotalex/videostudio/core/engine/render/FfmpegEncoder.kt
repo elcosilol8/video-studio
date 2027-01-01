@@ -74,6 +74,101 @@ class FfmpegEncoder(
         return FfmpegResult(command = command, output = output.toString(), executed = true)
     }
 
+    /**
+     * Encodes one frame range as a video-only segment (Phase 4
+     * encode pool): same codec parameters as [encode], starting
+     * at [startFrame] (`-start_number`) for [frameCount] frames.
+     * Segment boundaries are keyframes by construction (first
+     * frame of a segment), so segments concat by stream copy.
+     */
+    fun encodeSegment(
+        framesDir: Path,
+        startFrame: Int,
+        frameCount: Int,
+        output: Path,
+    ): FfmpegResult {
+        require(Files.isDirectory(framesDir)) { "Frames directory not found: $framesDir" }
+        require(frameCount > 0) { "segment frame count must be positive: $frameCount" }
+        val command = listOf(
+            (resolvedBinary ?: Path.of("ffmpeg")).toString(),
+            "-y",
+            "-framerate", "30",
+            "-start_number", startFrame.toString(),
+            "-i", framesDir.resolve("%05d.png").toString(),
+            "-frames:v", frameCount.toString(),
+            "-c:v", "libx264",
+            "-preset", preset,
+            "-crf", crf.toString(),
+            "-pix_fmt", "yuv420p",
+            "-g", "60",
+            "-an",
+            output.toString(),
+        )
+        return runChecked(command, output, "ffmpeg segment encode")
+    }
+
+    /**
+     * Concatenates video-only [segments] by stream copy and
+     * muxes the narration as AAC (Phase 4 encode pool). No
+     * `-shortest`, same contract as [encode].
+     */
+    fun concatSegments(
+        segments: List<Path>,
+        narrationWav: Path,
+        output: Path,
+    ): FfmpegResult {
+        require(segments.isNotEmpty()) { "concat needs at least one segment" }
+        require(Files.isRegularFile(narrationWav)) { "Narration file not found: $narrationWav" }
+        val listFile = output.resolveSibling(output.fileName.toString() + ".concat.txt")
+        Files.writeString(
+            listFile,
+            segments.joinToString("\n") { segment ->
+                "file '${segment.toAbsolutePath().toString().replace("'", "'\\''")}'"
+            } + "\n",
+        )
+        try {
+            val command = listOf(
+                (resolvedBinary ?: Path.of("ffmpeg")).toString(),
+                "-y",
+                "-f", "concat",
+                "-safe", "0",
+                "-i", listFile.toString(),
+                "-i", narrationWav.toString(),
+                "-c:v", "copy",
+                "-c:a", "aac",
+                "-b:a", "192k",
+                "-ar", "48000",
+                "-movflags", "+faststart",
+                output.toString(),
+            )
+            return runChecked(command, output, "ffmpeg concat")
+        } finally {
+            runCatching { Files.deleteIfExists(listFile) }
+        }
+    }
+
+    private fun runChecked(
+        command: List<String>,
+        output: Path,
+        label: String,
+    ): FfmpegResult {
+        resolvedBinary
+            ?: throw IllegalStateException("ffmpeg binary not found on PATH or FFMPEG_BIN")
+        val outcome = commandRunner.run(command)
+        if (outcome.exitCode != 0) {
+            val detail = outcome.stderr.ifBlank { outcome.stdout }.trim()
+            throw IllegalStateException(
+                "$label failed (exit ${outcome.exitCode}): ${detail.take(200)}",
+            )
+        }
+        if (!Files.isRegularFile(output)) {
+            throw IllegalStateException(
+                "$label reported success but output is missing: $output",
+            )
+        }
+        return FfmpegResult(command = command, output = output.toString(), executed = true)
+    }
+
     private companion object {
         fun locateDefaultBinary(): Path? = BinaryLocator.locate(
             "ffmpeg",

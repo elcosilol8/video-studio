@@ -71,6 +71,8 @@ data class RenderSeams(
     val splitThresholdMs: () -> Long = { DEFAULT_SPLIT_THRESHOLD_MS },
     val minSplitFrames: () -> Int = { MIN_SPLIT_FRAMES },
     val cancellationRequested: () -> Boolean = { false },
+    /** Encode-pool workers (Phase 4); segmented encode engages on long videos. */
+    val encodeWorkers: () -> Int = { DEFAULT_ENCODE_WORKERS },
 )
 
 private data class StageTimings(
@@ -290,7 +292,14 @@ class RenderVideoService(
 
             val output = req.packageDir.resolve("render.mp4")
             val ffmpegStart = System.nanoTime()
-            val encode = encoder.encode(framesDir, req.narrationWav, output)
+            val encodeWorkers = seams.encodeWorkers()
+            val encode =
+                if (SegmentedEncodePool.planSegments(plan.totalFrames, encodeWorkers).size > 1) {
+                    SegmentedEncodePool(encoder, encodeWorkers)
+                        .encode(framesDir, req.narrationWav, output, plan.totalFrames)
+                } else {
+                    encoder.encode(framesDir, req.narrationWav, output)
+                }
             val ffmpegMs = elapsedMs(ffmpegStart)
 
             val qaStart = System.nanoTime()
@@ -343,7 +352,10 @@ class RenderVideoService(
                 warnings = validationWarnings,
             )
         } finally {
-            Files.deleteIfExists(lockPath)
+            // Housekeeping (expired pins, orphan blobs, stale
+            // staging) after every render; never deletes chunks.
+            runCatching { contentCache?.collectGarbage() }
+            acquisition.close()
         }
     }
 
@@ -366,6 +378,10 @@ class RenderVideoService(
         val inputs =
             ChunkKeyInputs(
                 irSha256 = irSha,
+                account = context.account,
+                themeAccount = context.themeAccount,
+                density = req.density,
+                size = req.size,
                 themeSha256 = context.themeSha,
                 cardSourcesSha256 = factors.cardSourcesSha256,
                 binarySha256 = factors.binarySha256,
@@ -548,9 +564,27 @@ class RenderVideoService(
                 isCancelled = { isRenderCancelled() },
             )
         val units =
-            chunks.map { chunk ->
-                val dirName = String.format(Locale.ROOT, "chunk-%03d", chunk.index)
-                val pool = if (chunk.index in resumable) ChunkPool.IO else ChunkPool.RENDER
+            deterministicPreSplit(chunks, seams.maxParallelChunks()).map { chunk ->
+                val plainName = String.format(Locale.ROOT, "chunk-%03d", chunk.index)
+                // Pre-split halves share the parent index; their
+                // unit id carries the frame range so directories,
+                // scheduler order and resume identity stay unique.
+                // Only an unsplit chunk may reuse resume metadata.
+                val original = chunks.firstOrNull { it.index == chunk.index }
+                val dirName =
+                    if (original != null && original.startFrame == chunk.startFrame &&
+                        original.frameCount == chunk.frameCount
+                    ) {
+                        plainName
+                    } else {
+                        plainName + "-s" + chunk.startFrame
+                    }
+                val pool =
+                    if (dirName == plainName && chunk.index in resumable) {
+                        ChunkPool.IO
+                    } else {
+                        ChunkPool.RENDER
+                    }
                 ScheduledUnit(id = dirName, chunk = chunk, pool = pool) { unit ->
                     val unitDir = framesDir.resolve(unit.id)
                     if (unit.id == dirName && unit.chunk.index in resumable) {
@@ -616,8 +650,9 @@ class RenderVideoService(
     /**
      * Chunks reusable on resume: complete key factors match and
      * every recorded PNG still hashes correctly at the expected
-     * dimensions (legacy directories without metadata fall back
-     * to Frames.kt equality + count + dimensions). Checked
+     * dimensions. Legacy directories without metadata are never
+     * reusable (weak identity: card/binary/font provenance and
+     * PNG wholeness are unknowable). Checked
      * before sources are rewritten; the assembler revalidates.
      */
     private fun resumableChunks(
@@ -770,11 +805,18 @@ private const val AUDIO_TOLERANCE_S: Double = 0.2
 private const val DEFAULT_IN_FLIGHT_BUDGET_BYTES: Long = 4L * 1024 * 1024 * 1024
 
 /**
- * Splitting is opt-in (Phase 4 measurement): Phase 2 proved pixel hashes differ
- * across chunk partitions, so adaptive splitting — which changes the partition —
- * must not run by default if identical hashes across parallelism levels are required.
+ * Timing-based splitting stays opt-in: Phase 2 proved pixel
+ * hashes differ across chunk partitions, so a wall-clock split
+ * decision would make output pixels depend on machine load.
+ * The Phase 4 deviation (splitting never ran in production) is
+ * fixed deterministically instead: [deterministicPreSplit]
+ * adapts the partition to the worker count as a pure function
+ * of the plan, so the same plan always renders the same
+ * partition. Raising this seam re-enables timing splits for
+ * experiments that accept partition-dependent hashes.
  */
 private const val DEFAULT_SPLIT_THRESHOLD_MS: Long = Long.MAX_VALUE
+private const val DEFAULT_ENCODE_WORKERS: Int = 4
 private const val DEFAULT_MAX_PARALLEL_CHUNKS: Int = 4
 private const val INTERMEDIATE_FACTOR: Long = 2
 private const val MIN_SPLIT_FRAMES: Int = 60
@@ -786,10 +828,14 @@ private fun elapsedMs(startNs: Long): Long = (System.nanoTime() - startNs) / NAN
 private fun formatSeconds(value: Double): String = String.format(Locale.ROOT, "%.3fs", value)
 
 /**
- * Declared font directories for the resume key: `FAST_COMPOSE_FONTS`
- * when set, plus the user font dirs. Empty/absent dirs hash as
- * `none` — system fonts are not scanned wholesale (Phase 6 pins
- * bundled fonts instead).
+ * Font directories whose contents form the resume/CAS font
+ * identity. Declared dirs alone were a silent-reuse hole: a
+ * system font update changed pixels while the key stayed
+ * `none`. The identity now covers every directory fontconfig
+ * resolves by default — `FAST_COMPOSE_FONTS`, user dirs, XDG
+ * data dirs and the system font dirs — filtered to those that
+ * exist at hash time. Bundled/pinned fonts (Phase 6) will
+ * narrow this again.
  */
 internal fun defaultRenderFontDirs(): List<Path> {
     val dirs = mutableListOf<Path>()
@@ -801,8 +847,58 @@ internal fun defaultRenderFontDirs(): List<Path> {
     if (home != null) {
         dirs.add(Path.of(home, ".fonts"))
         dirs.add(Path.of(home, ".local", "share", "fonts"))
+        dirs.add(Path.of(home, "Library", "Fonts"))
     }
-    return dirs
+    System
+        .getenv("XDG_DATA_HOME")
+        ?.takeIf { it.isNotBlank() }
+        ?.let { dirs.add(Path.of(it, "fonts")) }
+    val xdgDataDirs =
+        System.getenv("XDG_DATA_DIRS")?.takeIf { it.isNotBlank() }
+            ?: "/usr/local/share:/usr/share"
+    for (dataDir in xdgDataDirs.split(":")) {
+        if (dataDir.isNotBlank()) dirs.add(Path.of(dataDir, "fonts"))
+    }
+    dirs.add(Path.of("/usr/share/fonts"))
+    dirs.add(Path.of("/usr/local/share/fonts"))
+    dirs.add(Path.of("/Library/Fonts"))
+    dirs.add(Path.of("/System/Library/Fonts"))
+    return dirs.distinct()
+}
+
+/**
+ * Deterministic adaptive splitting (Phase 4 deviation fix):
+ * when the plan yields fewer chunks than twice the worker
+ * count, the largest chunks split in half (never below
+ * [MIN_SPLIT_FRAMES]) until the pool has enough units or no
+ * chunk can split further. Pure function of (chunks, workers):
+ * the partition — and therefore the pixels — never depends on
+ * wall-clock timing. Split halves keep the parent index; unit
+ * identity is the directory name derived from frame range.
+ */
+internal fun deterministicPreSplit(
+    chunks: List<FrameChunk>,
+    workers: Int,
+): List<FrameChunk> {
+    val target = (workers.coerceAtLeast(1) * 2).coerceAtLeast(chunks.size)
+    var result = chunks
+    while (result.size < target) {
+        val candidate =
+            result
+                .filter { it.frameCount >= 2 * MIN_SPLIT_FRAMES }
+                .maxByOrNull { it.frameCount }
+                ?: break
+        val firstCount = candidate.frameCount / 2
+        val first = candidate.copy(frameCount = firstCount)
+        val second =
+            candidate.copy(
+                startFrame = candidate.startFrame + firstCount,
+                frameCount = candidate.frameCount - firstCount,
+            )
+        val index = result.indexOf(candidate)
+        result = result.subList(0, index) + first + second + result.subList(index + 1, result.size)
+    }
+    return result
 }
 
 /**

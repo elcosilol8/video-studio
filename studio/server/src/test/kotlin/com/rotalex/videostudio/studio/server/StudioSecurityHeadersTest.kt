@@ -40,6 +40,10 @@ class StudioSecurityHeadersTest {
             assertTrue(csp.contains("default-src 'self'"), "CSP missing on $path: $csp")
             assertTrue(csp.contains("object-src 'none'"), "CSP missing on $path: $csp")
             assertTrue(csp.contains("connect-src 'self'"), "CSP missing on $path: $csp")
+            assertTrue(
+                csp.contains("https:") && csp.contains("http://127.0.0.1:*"),
+                "CSP must allow manual https/loopback servers on $path: $csp",
+            )
             assertTrue(csp.contains("'wasm-unsafe-eval'"), "CSP wasm allowance missing on $path: $csp")
         }
 

@@ -36,19 +36,52 @@ data class ChunkIrFrame(
 )
 
 /**
+ * One cue (consecutive same-beat run) as the renderer sees it:
+ * the unit exit-crossfade, adjacent-card timing and continuity
+ * actually consult. Bounds are the plan's original cue bounds.
+ */
+@Serializable
+data class ChunkIrCue(
+    val beatId: String,
+    val onScreen: String?,
+    val onText: String,
+    val stack: List<String>,
+    val cardParams: Map<String, CardParamValue>,
+    val cueStartFrame: Int,
+    val cueEndFrame: Int,
+    val continuityKey: String?,
+)
+
+/** Full extent of one continuity group touching the chunk. */
+@Serializable
+data class ChunkIrContinuityGroup(
+    val key: String,
+    val groupStartFrame: Int,
+    val groupEndFrame: Int,
+)
+
+/**
  * Canonical IR of one chunk range: the frames it renders plus
- * the adjacent prev/next cue descriptors the renderer consults
- * for continuity and exit crossfade (the generated sources embed
- * the full-scene cue list, so neighbouring cue content is a real
- * pixel input at the edges).
+ * every cue whose content can change those frames' pixels.
+ *
+ * Context is cue-granular, not the old ±1 frame: exit crossfade
+ * draws the *previous cue* under the current one, so a chunk
+ * starting mid-cue still depends on the cue before it (the
+ * frame at `start-1` is the same cue and hid that dependency —
+ * editing the previous cue sub-invalidated the chunk). Timing
+ * likewise exposes previous/next card ids, and continuity phase
+ * spans the whole same-key group. [contextCues] therefore holds
+ * the cue before the first overlapping cue and the cue after
+ * the last overlapping cue; [continuityGroups] holds each
+ * touching group's full bounds.
  */
 @Serializable
 data class ChunkIr(
     val startFrame: Int,
     val endExclusive: Int,
     val frames: List<ChunkIrFrame>,
-    val prevCue: ChunkIrFrame?,
-    val nextCue: ChunkIrFrame?,
+    val contextCues: List<ChunkIrCue>,
+    val continuityGroups: List<ChunkIrContinuityGroup>,
 )
 
 object ChunkIrBuilder {
@@ -69,13 +102,86 @@ object ChunkIrBuilder {
                 cueEndFrame = frame.cueEndFrame,
                 continuityKey = frame.continuityKey,
             )
+
+        val cues = cueRuns(plan.frames)
+        val firstCue = cues.indexOfFirst { it.last().index >= chunk.startFrame }
+        val lastCue = cues.indexOfLast { it.first().index < endExclusive }
+        val contextCues =
+            if (firstCue < 0 || lastCue < firstCue) {
+                emptyList()
+            } else {
+                listOfNotNull(cues.getOrNull(firstCue - 1), cues.getOrNull(lastCue + 1))
+                    .map { run -> cueOf(run) }
+            }
+        val continuityGroups =
+            if (firstCue < 0 || lastCue < firstCue) {
+                emptyList()
+            } else {
+                continuityGroupsOf(cues, firstCue, lastCue)
+            }
         return ChunkIr(
             startFrame = chunk.startFrame,
             endExclusive = endExclusive,
             frames = plan.frames.filter { it.index in chunk.startFrame until endExclusive }.map { spec(it) },
-            prevCue = plan.frames.firstOrNull { it.index == chunk.startFrame - 1 }?.let { spec(it) },
-            nextCue = plan.frames.firstOrNull { it.index == endExclusive }?.let { spec(it) },
+            contextCues = contextCues,
+            continuityGroups = continuityGroups,
         )
+    }
+
+    /** Consecutive same-beat runs, grouped exactly as the generated sources group cues. */
+    private fun cueRuns(frames: List<FrameSpec>): List<List<FrameSpec>> {
+        val runs = mutableListOf<List<FrameSpec>>()
+        for (frame in frames) {
+            val lastRun = runs.lastOrNull()
+            val startsNewRun =
+                lastRun == null ||
+                    lastRun.last().beatId != frame.beatId ||
+                    lastRun.last().cueStartFrame != frame.cueStartFrame
+            if (startsNewRun) {
+                runs += listOf(frame)
+            } else if (lastRun != null) {
+                runs[runs.lastIndex] = lastRun + frame
+            }
+        }
+        return runs
+    }
+
+    private fun cueOf(run: List<FrameSpec>): ChunkIrCue {
+        val first = run.first()
+        return ChunkIrCue(
+            beatId = first.beatId,
+            onScreen = first.onScreen,
+            onText = first.onText,
+            stack = first.stack,
+            cardParams = first.cardParams.toSortedMap(),
+            cueStartFrame = if (first.cueStartFrame >= 0) first.cueStartFrame else first.index,
+            cueEndFrame = if (first.cueEndFrame >= 0) first.cueEndFrame else run.last().index,
+            continuityKey = first.continuityKey,
+        )
+    }
+
+    private fun continuityGroupsOf(
+        cues: List<List<FrameSpec>>,
+        firstCue: Int,
+        lastCue: Int,
+    ): List<ChunkIrContinuityGroup> {
+        val groups = mutableListOf<ChunkIrContinuityGroup>()
+        for (index in firstCue..lastCue) {
+            val key = cues[index].first().continuityKey ?: continue
+            if (groups.any { it.key == key }) continue
+            var first = index
+            while (first > 0 && cues[first - 1].first().continuityKey == key) first--
+            var last = index
+            while (last < cues.lastIndex && cues[last + 1].first().continuityKey == key) last++
+            if (first == last) continue
+            groups +=
+                ChunkIrContinuityGroup(
+                    key = key,
+                    groupStartFrame = cueOf(cues[first]).cueStartFrame,
+                    groupEndFrame = cueOf(cues[last]).cueEndFrame,
+                )
+        }
+        return groups
     }
 
     fun sha256(ir: ChunkIr): String {
@@ -96,6 +202,17 @@ object ChunkIrBuilder {
  */
 data class ChunkKeyInputs(
     val irSha256: String,
+    /** Account embedded in the generated scene; cards may branch on it. */
+    val account: String = "",
+    /** Theme account (palette source), distinct from [themeSha256] roles. */
+    val themeAccount: String = "",
+    /**
+     * Density and dp size separately from pixel geometry:
+     * 270x480@4 and 540x960@2 share pixels but lay out at
+     * different dp, so they must not share a cache entry.
+     */
+    val density: Int = 0,
+    val size: String = "",
     val themeSha256: String,
     val cardSourcesSha256: String,
     val binarySha256: String,
@@ -130,6 +247,8 @@ internal fun chunkManifest(
         binarySha256 = factors.binarySha256,
         fontsSha256 = factors.fontsSha256,
         encoderConfig = inputs.encoderConfig,
+        account = inputs.account,
+        themeAccount = inputs.themeAccount,
         pngs = pngs,
     )
 
@@ -137,8 +256,12 @@ object ChunkKeys {
     fun compute(inputs: ChunkKeyInputs): String {
         val lines =
             listOf(
-                "v1",
+                "v2",
                 "ir=${inputs.irSha256}",
+                "account=${inputs.account}",
+                "themeAccount=${inputs.themeAccount}",
+                "density=${inputs.density}",
+                "size=${inputs.size}",
                 "theme=${inputs.themeSha256}",
                 "cards=${inputs.cardSourcesSha256}",
                 "binary=${inputs.binarySha256}",
@@ -171,6 +294,8 @@ data class ChunkCacheManifest(
     val binarySha256: String,
     val fontsSha256: String,
     val encoderConfig: String? = null,
+    val account: String = "",
+    val themeAccount: String = "",
     val pngs: List<ResumePngEntry>,
 ) {
     companion object {
@@ -193,6 +318,9 @@ data class ChunkCacheManifest(
 class ChunkContentCache(
     private val root: Path,
     private val quotaBytes: Long = DEFAULT_QUOTA_BYTES,
+    private val pinTtlMs: Long = DEFAULT_PIN_TTL_MS,
+    private val nowMs: () -> Long = { System.currentTimeMillis() },
+    private val pinPid: () -> Long = { ProcessHandle.current().pid() },
 ) {
     private val json =
         Json {
@@ -277,16 +405,49 @@ class ChunkContentCache(
         return true
     }
 
+    /**
+     * Pins [key] against eviction/gc. The pin file records
+     * `pid=… started=…` and expires after the pin TTL: a render
+     * that crashes without unpinning must not protect its chunk
+     * from eviction forever (the old empty marker did exactly
+     * that). Re-pinning refreshes the timestamp.
+     */
     fun pin(key: String) {
         Files.createDirectories(root.resolve(PINS_DIR))
-        runCatching { Files.createFile(pinPath(key)) }
+        runCatching {
+            Files.writeString(pinPath(key), "pid=${pinPid()} started=${nowMs()}\n")
+        }
     }
 
     fun unpin(key: String) {
         Files.deleteIfExists(pinPath(key))
     }
 
-    fun isPinned(key: String): Boolean = Files.isRegularFile(pinPath(key))
+    /** True only for a live pin; an expired pin is removed and reported unpinned. */
+    fun isPinned(key: String): Boolean {
+        val pin = pinPath(key)
+        if (!Files.isRegularFile(pin)) return false
+        if (pinAgeMs(pin) <= pinTtlMs) return true
+        runCatching { Files.deleteIfExists(pin) }
+        return false
+    }
+
+    private fun pinAgeMs(pin: Path): Long {
+        val started =
+            runCatching { Files.readString(pin) }
+                .getOrNull()
+                ?.split(Regex("\\s+"))
+                ?.firstNotNullOfOrNull { token ->
+                    token.removePrefix("started=").toLongOrNull()
+                        .takeIf { token.startsWith("started=") }
+                }
+        // Legacy empty pins carry no timestamp: their mtime is
+        // the only age evidence, so they expire on the same TTL.
+        val sinceMs =
+            started
+                ?: runCatching { Files.getLastModifiedTime(pin).toMillis() }.getOrDefault(nowMs())
+        return (nowMs() - sinceMs).coerceAtLeast(0L)
+    }
 
     /** Deletes every unpinned chunk not in [liveKeys], then blobs no surviving manifest references. */
     fun gc(liveKeys: Set<String>) {
@@ -294,6 +455,39 @@ class ChunkContentCache(
             if (key !in liveKeys && !isPinned(key)) deleteChunk(key)
         }
         collectOrphanBlobs()
+    }
+
+    /**
+     * Housekeeping safe to run after every render (wired in
+     * `RenderVideoService`): drops expired pins, stale staging
+     * dirs and orphan blobs. Unlike [gc] it never deletes a
+     * chunk another package may still hit — full collection
+     * stays an explicit [gc] decision with a known live set.
+     * Returns the number of orphan blobs collected.
+     */
+    fun collectGarbage(): Int {
+        val pinsDir = root.resolve(PINS_DIR)
+        if (Files.isDirectory(pinsDir)) {
+            Files.list(pinsDir).use { stream ->
+                stream
+                    .filter { Files.isRegularFile(it) }
+                    .forEach { isPinned(it.fileName.toString()) }
+            }
+        }
+        val tmpDir = root.resolve(TMP_DIR)
+        if (Files.isDirectory(tmpDir)) {
+            Files.list(tmpDir).use { stream ->
+                stream
+                    .filter { Files.isDirectory(it) }
+                    .filter { dir ->
+                        val modified =
+                            runCatching { Files.getLastModifiedTime(dir).toMillis() }
+                                .getOrDefault(nowMs())
+                        nowMs() - modified > pinTtlMs
+                    }.forEach { deleteRecursively(it) }
+            }
+        }
+        return collectOrphanBlobs()
     }
 
     fun totalBytes(): Long = treeSize(root.resolve(BLOBS_DIR)) + treeSize(root.resolve(CHUNKS_DIR))
@@ -360,16 +554,20 @@ class ChunkContentCache(
         return runCatching { Files.getLastModifiedTime(file).toMillis() }.getOrDefault(0L)
     }
 
-    private fun collectOrphanBlobs() {
+    private fun collectOrphanBlobs(): Int {
         val referenced = chunkKeys().flatMap { key -> readManifest(key)?.pngs.orEmpty().map { it.sha256 } }.toSet()
         val blobsDir = root.resolve(BLOBS_DIR)
-        if (!Files.isDirectory(blobsDir)) return
+        if (!Files.isDirectory(blobsDir)) return 0
+        var collected = 0
         Files.walk(blobsDir).use { stream ->
             stream
                 .filter { Files.isRegularFile(it) }
                 .filter { it.fileName.toString() !in referenced }
-                .forEach { Files.deleteIfExists(it) }
+                .forEach {
+                    if (Files.deleteIfExists(it)) collected++
+                }
         }
+        return collected
     }
 
     private fun deleteChunk(key: String) {
@@ -428,6 +626,8 @@ class ChunkContentCache(
 
     companion object {
         const val DEFAULT_QUOTA_BYTES: Long = 2L * 1024 * 1024 * 1024
+        /** Pins (and staging dirs) older than this are crash residue, not live work. */
+        const val DEFAULT_PIN_TTL_MS: Long = 24L * 60L * 60L * 1000L
         private const val MAX_EVICTION_ROUNDS: Int = 1000
         private const val BLOBS_DIR: String = "blobs"
         private const val CHUNKS_DIR: String = "chunks"

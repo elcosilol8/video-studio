@@ -34,9 +34,15 @@ class CharacterEvaluator(
     private val lookAtTarget: Vec2? = null,
     private val breathsPerMinute: Double = 13.0,
     private val idleDepth: Double = 0.02,
+    /**
+     * Pure pose source (e.g. [SeekableAnimator.sample]). When present it
+     * wins over [animator], whose imperative goTo history is not seekable;
+     * with it, [evaluate] is a pure function of t in any call order.
+     */
+    private val poseSource: ((Double) -> Pose)? = null,
 ) {
     fun evaluate(t: Double): CharacterFrame {
-        var pose = animator?.sample(t) ?: basePose
+        var pose = poseSource?.invoke(t) ?: animator?.sample(t) ?: basePose
         pose = applyLayers(pose, layers)
 
         val idle = idleAt(t, breathsPerMinute, idleDepth)
