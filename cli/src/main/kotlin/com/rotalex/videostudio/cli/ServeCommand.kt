@@ -16,8 +16,8 @@ import com.rotalex.videostudio.studio.server.DEFAULT_MAX_QUEUED_JOBS
 import com.rotalex.videostudio.studio.server.ProcessTunnelLauncher
 import com.rotalex.videostudio.studio.server.RateLimitConfig
 import com.rotalex.videostudio.studio.server.StudioServer
-import com.rotalex.videostudio.studio.server.WebAppDelivery
 import com.rotalex.videostudio.studio.server.StudioTokenStore
+import com.rotalex.videostudio.studio.server.WebAppDelivery
 import kotlinx.coroutines.runBlocking
 import java.nio.file.Path
 
@@ -73,7 +73,8 @@ open class ServeCommand(
 
     private val port by option("--port").int().default(StudioServer.DEFAULT_PORT)
     private val token by option("--token")
-    private val lan by option("--lan", "--public").flag()
+    private val lan by option("--lan", "--public")
+        .flag()
         .help("Bind the LAN (Wi-Fi, token required); --public is a deprecated alias.")
     private val concurrency by option("--concurrency").int().default(1)
     private val maxQueuedJobs by option("--max-queued-jobs").int().default(DEFAULT_MAX_QUEUED_JOBS)
@@ -95,7 +96,8 @@ open class ServeCommand(
     private val rotateToken by option("--rotate-token")
         .flag()
         .help("Replace the stored studio token with a new one.")
-    private val tokenFile by option("--token-file").path()
+    private val tokenFile by option("--token-file")
+        .path()
         .help("Studio token file (default: user config directory).")
     private val webAssets by option("--web-assets").path().help("Web client assets directory.")
     private val webPort by option("--web-port")

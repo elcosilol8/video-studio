@@ -12,8 +12,8 @@ import com.github.ajalt.clikt.parameters.types.path
 import com.rotalex.videostudio.core.data.Workspace
 import com.rotalex.videostudio.studio.server.DEFAULT_MAX_QUEUED_JOBS
 import com.rotalex.videostudio.studio.server.StudioServer
-import com.rotalex.videostudio.studio.server.StudioWebServer
 import com.rotalex.videostudio.studio.server.StudioTokenStore
+import com.rotalex.videostudio.studio.server.StudioWebServer
 
 /**
  * `web` — the web client only: serves the Compose Wasm bundle
