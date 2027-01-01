@@ -350,6 +350,7 @@ private fun ShellLayout(
     holder: EditorShellState,
     config: StudioEditorShellConfig,
     scope: CoroutineScope,
+    section: EditorSection,
     showSettings: Boolean,
     maxWidth: Dp,
     onSelect: (EditorSection) -> Unit,
@@ -673,6 +674,7 @@ internal fun SettingsSectionContent(
 private fun CompactLayout(
     holder: EditorShellState,
     config: StudioEditorShellConfig,
+    section: EditorSection,
     onSelect: (EditorSection) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -725,6 +727,7 @@ private fun CompactLayout(
 private fun MediumLayout(
     holder: EditorShellState,
     config: StudioEditorShellConfig,
+    section: EditorSection,
     onSelect: (EditorSection) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -739,6 +742,7 @@ private fun MediumLayout(
 private fun ExpandedLayout(
     holder: EditorShellState,
     config: StudioEditorShellConfig,
+    section: EditorSection,
     onSelect: (EditorSection) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -776,6 +780,7 @@ private fun ExpandedLayout(
 private fun SectionContent(
     holder: EditorShellState,
     config: StudioEditorShellConfig,
+    section: EditorSection,
     onSelect: (EditorSection) -> Unit,
     modifier: Modifier = Modifier,
 ) {
