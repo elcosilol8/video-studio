@@ -381,24 +381,20 @@ private fun ShellTopBar(holder: EditorShellState, scope: CoroutineScope) {
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         },
         actions = {
             TextButton(onClick = { holder.refresh() }) { Text("Actualizar") }
-            if (holder.state.project != null) {
-                TextButton(
-                    onClick = { holder.state = holder.state.undo() },
-                    enabled = holder.state.undoStack.isNotEmpty(),
-                    modifier = Modifier.testTag("undo"),
-                ) { Text("Deshacer") }
+            if (holder.state.project != null && holder.state.dirty) {
                 Button(
                     onClick = {
                         scope.launch { holder.state = holder.autosave.flushNow(holder.state) }
                     },
-                    enabled = holder.state.dirty,
                     modifier = Modifier.testTag("save"),
-                ) { Text(if (holder.state.dirty) "Guardar" else "Guardado") }
+                ) { Text("Guardar") }
             }
         },
     )
