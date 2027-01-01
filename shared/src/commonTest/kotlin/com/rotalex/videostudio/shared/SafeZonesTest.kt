@@ -1,13 +1,12 @@
 package com.rotalex.videostudio.shared
 
 import com.rotalex.videostudio.core.domain.StudioProject
+import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.test.Test
 
 class SafeZonesTest {
-
     @Test
     fun platformZonesMatchLegacyPercentages() {
         val tiktok = PLATFORM_ZONES.getValue("tiktok")
@@ -45,7 +44,8 @@ class SafeZonesTest {
 
         assertTrue(label.contains("TikTok"), label)
         assertTrue(label.contains("130"), label)
-        assertTrue(label.contains("483"), label) // 25.2% of 1920 truncated; legacy stage measured 484px at its own height
+        // 25.2% of 1920 truncated; legacy stage measured 484px at its own height
+        assertTrue(label.contains("483"), label)
         assertTrue(label.contains("140"), label)
     }
 

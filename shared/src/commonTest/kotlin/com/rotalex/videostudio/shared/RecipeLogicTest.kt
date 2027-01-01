@@ -5,14 +5,17 @@ import com.rotalex.videostudio.core.domain.Retiming
 import com.rotalex.videostudio.core.domain.SceneCue
 import com.rotalex.videostudio.core.domain.Stacking
 import com.rotalex.videostudio.core.domain.StudioProject
+import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.test.Test
 
 class RecipeLogicTest {
-
-    private fun cue(beatId: String, start: Int, end: Int) = SceneCue(
+    private fun cue(
+        beatId: String,
+        start: Int,
+        end: Int,
+    ) = SceneCue(
         beatId = beatId,
         onScreen = "text/keyword-pop",
         onText = beatId,
@@ -20,17 +23,19 @@ class RecipeLogicTest {
         endFrame = end,
     )
 
-    private val cues = listOf(
-        cue("hook", 0, 29),
-        cue("dato", 30, 89),
-        cue("cta", 90, 119),
-    )
+    private val cues =
+        listOf(
+            cue("hook", 0, 29),
+            cue("dato", 30, 89),
+            cue("cta", 90, 119),
+        )
 
-    private val recipe = Recipe(
-        name = "riqueza_mental",
-        retiming = Retiming(gapS = 0.5, hookPlusS = 0.6, ctaPlusS = 0.9),
-        stacking = listOf(Stacking(target = "dato", card = "host/follow-cta")),
-    )
+    private val recipe =
+        Recipe(
+            name = "riqueza_mental",
+            retiming = Retiming(gapS = 0.5, hookPlusS = 0.6, ctaPlusS = 0.9),
+            stacking = listOf(Stacking(target = "dato", card = "host/follow-cta")),
+        )
 
     @Test
     fun applyRecipeRetimesWithGapHookAndCtaRipple() {
@@ -46,12 +51,14 @@ class RecipeLogicTest {
 
     @Test
     fun applyRecipeWildcardStacksAllAndDedupes() {
-        val gilt = recipe.copy(
-            stacking = listOf(
-                Stacking(target = "*", card = "text/kicker"),
-                Stacking(target = "dato", card = "text/kicker"),
-            ),
-        )
+        val gilt =
+            recipe.copy(
+                stacking =
+                    listOf(
+                        Stacking(target = "*", card = "text/kicker"),
+                        Stacking(target = "dato", card = "text/kicker"),
+                    ),
+            )
 
         val out = applyRecipeFrames(cues, gilt)
 
@@ -72,32 +79,46 @@ class RecipeLogicTest {
 
     @Test
     fun applyRecipeIsOneUndoableEditAndSetsThemeAccount() {
-        val project = StudioProject(
-            id = "demo",
-            name = "Demo",
-            account = "riqueza_mental",
-            cues = cues,
-        )
+        val project =
+            StudioProject(
+                id = "demo",
+                name = "Demo",
+                account = "riqueza_mental",
+                cues = cues,
+            )
         val loaded = StudioState().load(project)
         assertEquals("riqueza_mental", loaded.themeAccount)
 
         val applied = loaded.applyRecipe(recipe)
         assertEquals(1, applied.undoStack.size)
-        assertEquals(138, applied.project?.cues?.get(2)?.startFrame)
+        assertEquals(
+            138,
+            applied.project
+                ?.cues
+                ?.get(2)
+                ?.startFrame,
+        )
         assertTrue(applied.dirty)
 
         val undone = applied.undo()
-        assertEquals(90, undone.project?.cues?.get(2)?.startFrame)
+        assertEquals(
+            90,
+            undone.project
+                ?.cues
+                ?.get(2)
+                ?.startFrame,
+        )
     }
 
     @Test
     fun setThemeAccountIsUndoableAndLoadResetsIt() {
-        val project = StudioProject(
-            id = "demo",
-            name = "Demo",
-            account = "riqueza_mental",
-            cues = cues,
-        )
+        val project =
+            StudioProject(
+                id = "demo",
+                name = "Demo",
+                account = "riqueza_mental",
+                cues = cues,
+            )
         val themed = StudioState().load(project).setThemeAccount("estoico_diario")
 
         assertEquals("estoico_diario", themed.themeAccount)

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -82,12 +83,13 @@ internal fun filterAccounts(
     }
 }
 
-internal fun accountIdError(id: String): String? = when {
-    id.isBlank() -> "El identificador es obligatorio."
-    !id.all { it.isLowerCase() || it.isDigit() || it == '_' || it == '-' } ->
-        "Usá minúsculas, números, guión o guión bajo."
-    else -> null
-}
+internal fun accountIdError(id: String): String? =
+    when {
+        id.isBlank() -> "El identificador es obligatorio."
+        !id.all { it.isLowerCase() || it.isDigit() || it == '_' || it == '-' } ->
+            "Usá minúsculas, números, guión o guión bajo."
+        else -> null
+    }
 
 /** Material search bar filtering the library in place. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -107,15 +109,16 @@ internal fun SearchField(
                 onExpandedChange = {},
                 placeholder = { Text(label) },
                 leadingIcon = { Icon(StudioIcons.Search, contentDescription = null) },
-                trailingIcon = if (query.isNotEmpty()) {
-                    {
-                        IconButton(onClick = { onQueryChange("") }) {
-                            Icon(StudioIcons.Close, contentDescription = "Limpiar búsqueda")
+                trailingIcon =
+                    if (query.isNotEmpty()) {
+                        {
+                            IconButton(onClick = { onQueryChange("") }) {
+                                Icon(StudioIcons.Close, contentDescription = "Limpiar búsqueda")
+                            }
                         }
-                    }
-                } else {
-                    null
-                },
+                    } else {
+                        null
+                    },
             )
         },
         expanded = false,
@@ -173,7 +176,10 @@ internal fun ItemOverflowMenu(
 
 /** Account section header above its grouped projects. */
 @Composable
-internal fun AccountSectionHeader(label: String, count: Int) {
+internal fun AccountSectionHeader(
+    label: String,
+    count: Int,
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -200,9 +206,10 @@ internal fun EmptyLibraryCard(
     onAction: () -> Unit,
 ) {
     Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        colors =
+            CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            ),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
@@ -263,100 +270,177 @@ internal fun ProjectsLibrary(
     var creating by remember { mutableStateOf(openCreateOnStart) }
     var editing by remember { mutableStateOf<StudioProject?>(null) }
     var deleting by remember { mutableStateOf<StudioProject?>(null) }
-    val visible = filterProjects(holder.projects, query)
     Box(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(
+        ProjectsList(
+            modifier = Modifier.align(Alignment.TopCenter),
+            holder = holder,
+            query = query,
+            onQueryChange = { query = it },
+            onCreate = { creating = true },
+            onOpenEditor = onOpenEditor,
+            onEdit = { editing = it },
+            onDelete = { deleting = it },
+        )
+        ExtendedFloatingActionButton(
+            onClick = { creating = true },
+            icon = { Icon(StudioIcons.Add, contentDescription = null) },
+            text = { Text("Nuevo proyecto") },
+            modifier =
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(16.dp)
+                    .testTag("create-project"),
+        )
+    }
+    ProjectDialogs(
+        holder = holder,
+        creating = creating,
+        editing = editing,
+        deleting = deleting,
+        onDismissCreate = { creating = false },
+        onDismissEdit = { editing = null },
+        onDismissDelete = { deleting = null },
+    )
+}
+
+/** Search bar, loading/empty states and account-grouped projects. */
+@Suppress("LongParameterList")
+@Composable
+private fun ProjectsList(
+    modifier: Modifier,
+    holder: EditorShellState,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onCreate: () -> Unit,
+    onOpenEditor: () -> Unit,
+    onEdit: (StudioProject) -> Unit,
+    onDelete: (StudioProject) -> Unit,
+) {
+    val visible = filterProjects(holder.projects, query)
+    LazyColumn(
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding =
+            PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
                 top = 16.dp,
                 bottom = 96.dp,
             ),
-            modifier = Modifier
-                .align(Alignment.TopCenter)
+        modifier =
+            modifier
                 .fillMaxSize()
                 .widthIn(max = CONTENT_MAX_WIDTH_DP.dp),
-        ) {
+    ) {
+        item {
+            SearchField(query, "Buscar proyectos", onQueryChange)
+        }
+        if (holder.loading) {
+            item { LibraryLoadingItem() }
+        }
+        if (!holder.loading && visible.isEmpty()) {
             item {
-                SearchField(query, "Buscar proyectos") { query = it }
-            }
-            if (holder.loading) {
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                        Text(
-                            "Consultando el servidor…",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-            if (!holder.loading && visible.isEmpty()) {
-                item {
-                    EmptyLibraryCard(
-                        icon = StudioIcons.Folder,
-                        title = if (holder.projects.isEmpty()) {
+                EmptyLibraryCard(
+                    icon = StudioIcons.Folder,
+                    title =
+                        if (holder.projects.isEmpty()) {
                             "Todavía no hay proyectos"
                         } else {
                             "Sin resultados"
                         },
-                        body = "Creá el primero acá: se guarda en el servidor " +
+                    body =
+                        "Creá el primero acá: se guarda en el servidor " +
                             "y queda listo para editar.",
-                        actionLabel = "Crear proyecto",
-                        onAction = { creating = true },
-                    )
-                }
-            }
-            // Clean sections grouped by account: one section
-            // header per account, its projects under it. No
-            // extra toolbar or header row above the search bar.
-            val grouped = visible.groupBy { it.account }.entries
-                .sortedBy { (accountId, _) ->
-                    holder.accounts.firstOrNull { it.id == accountId }?.label
-                        ?: accountId
-                }
-            grouped.forEach { (accountId, accountProjects) ->
-                item(key = "section-$accountId") {
-                    AccountSectionHeader(
-                        label = holder.accounts
-                            .firstOrNull { it.id == accountId }?.label ?: accountId,
-                        count = accountProjects.size,
-                    )
-                }
-                items(accountProjects, key = { it.id }) { project ->
-                    ProjectCard(
-                        project = project,
-                        onOpen = {
-                            holder.loadProject(project, holder.scope)
-                            onOpenEditor()
-                        },
-                        onEdit = { editing = project },
-                        onDelete = { deleting = project },
-                    )
-                }
+                    actionLabel = "Crear proyecto",
+                    onAction = onCreate,
+                )
             }
         }
-        ExtendedFloatingActionButton(
-            onClick = { creating = true },
-            icon = { Icon(StudioIcons.Add, contentDescription = null) },
-            text = { Text("Nuevo proyecto") },
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(16.dp)
-                .testTag("create-project"),
+        projectSections(holder, visible, onOpenEditor, onEdit, onDelete)
+    }
+}
+
+/** Loading progress with its caption, shared by both libraries. */
+@Composable
+internal fun LibraryLoadingItem() {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        Text(
+            "Consultando el servidor…",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+/**
+ * Clean sections grouped by account: one section header per
+ * account, its projects under it. No extra toolbar or header
+ * row above the search bar.
+ */
+private fun LazyListScope.projectSections(
+    holder: EditorShellState,
+    visible: List<StudioProject>,
+    onOpenEditor: () -> Unit,
+    onEdit: (StudioProject) -> Unit,
+    onDelete: (StudioProject) -> Unit,
+) {
+    val grouped =
+        visible
+            .groupBy { it.account }
+            .entries
+            .sortedBy { (accountId, _) ->
+                holder.accounts.firstOrNull { it.id == accountId }?.label
+                    ?: accountId
+            }
+    grouped.forEach { (accountId, accountProjects) ->
+        item(key = "section-$accountId") {
+            AccountSectionHeader(
+                label =
+                    holder.accounts
+                        .firstOrNull { it.id == accountId }
+                        ?.label ?: accountId,
+                count = accountProjects.size,
+            )
+        }
+        items(accountProjects, key = { it.id }) { project ->
+            ProjectCard(
+                project = project,
+                onOpen = {
+                    holder.loadProject(project, holder.scope)
+                    onOpenEditor()
+                },
+                onEdit = { onEdit(project) },
+                onDelete = { onDelete(project) },
+            )
+        }
+    }
+}
+
+/** Create, edit and delete dialogs for the projects library. */
+@Suppress("LongParameterList")
+@Composable
+private fun ProjectDialogs(
+    holder: EditorShellState,
+    creating: Boolean,
+    editing: StudioProject?,
+    deleting: StudioProject?,
+    onDismissCreate: () -> Unit,
+    onDismissEdit: () -> Unit,
+    onDismissDelete: () -> Unit,
+) {
     if (creating) {
         ProjectFormDialog(
             title = "Nuevo proyecto",
             initialName = "",
-            initialAccount = holder.accounts.firstOrNull()?.id.orEmpty(),
+            initialAccount =
+                holder.accounts
+                    .firstOrNull()
+                    ?.id
+                    .orEmpty(),
             accounts = holder.accounts,
-            onDismiss = { creating = false },
+            onDismiss = onDismissCreate,
             onSubmit = { name, account ->
-                creating = false
+                onDismissCreate()
                 holder.createProject(name, account)
             },
         )
@@ -367,9 +451,9 @@ internal fun ProjectsLibrary(
             initialName = project.name,
             initialAccount = project.account,
             accounts = holder.accounts,
-            onDismiss = { editing = null },
+            onDismiss = onDismissEdit,
             onSubmit = { name, account ->
-                editing = null
+                onDismissEdit()
                 holder.updateProject(project, name, account)
             },
         )
@@ -378,9 +462,9 @@ internal fun ProjectsLibrary(
         ConfirmDeleteDialog(
             title = "Eliminar proyecto",
             body = "Se elimina “${project.name}” del servidor. No se puede deshacer.",
-            onDismiss = { deleting = null },
+            onDismiss = onDismissDelete,
             onConfirm = {
-                deleting = null
+                onDismissDelete()
                 holder.deleteProject(project)
             },
         )
@@ -421,6 +505,7 @@ private fun ProjectCard(
     }
 }
 
+@Suppress("LongParameterList")
 @Composable
 private fun ProjectFormDialog(
     title: String,
@@ -461,17 +546,18 @@ private fun ProjectFormDialog(
                             selected = account == item.id,
                             onClick = { account = item.id },
                             label = { Text(item.label, maxLines = 1) },
-                            leadingIcon = if (account == item.id) {
-                                {
-                                    Icon(
-                                        StudioIcons.Check,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
-                            } else {
-                                null
-                            },
+                            leadingIcon =
+                                if (account == item.id) {
+                                    {
+                                        Icon(
+                                            StudioIcons.Check,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                } else {
+                                    null
+                                },
                         )
                     }
                 }
@@ -497,76 +583,116 @@ internal fun AccountsLibrary(holder: EditorShellState) {
     var creating by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Account?>(null) }
     var deleting by remember { mutableStateOf<Account?>(null) }
-    val visible = filterAccounts(holder.accounts, query)
     Box(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(
+        AccountsList(
+            modifier = Modifier.align(Alignment.TopCenter),
+            holder = holder,
+            query = query,
+            onQueryChange = { query = it },
+            onCreate = { creating = true },
+            onEdit = { editing = it },
+            onDelete = { deleting = it },
+        )
+        ExtendedFloatingActionButton(
+            onClick = { creating = true },
+            icon = { Icon(StudioIcons.Add, contentDescription = null) },
+            text = { Text("Nueva cuenta") },
+            modifier =
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(16.dp)
+                    .testTag("create-account"),
+        )
+    }
+    AccountDialogs(
+        holder = holder,
+        creating = creating,
+        editing = editing,
+        deleting = deleting,
+        onDismissCreate = { creating = false },
+        onDismissEdit = { editing = null },
+        onDismissDelete = { deleting = null },
+    )
+}
+
+/** Search bar, loading/empty states and the account cards. */
+@Suppress("LongParameterList")
+@Composable
+private fun AccountsList(
+    modifier: Modifier,
+    holder: EditorShellState,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onCreate: () -> Unit,
+    onEdit: (Account) -> Unit,
+    onDelete: (Account) -> Unit,
+) {
+    val visible = filterAccounts(holder.accounts, query)
+    LazyColumn(
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding =
+            PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
                 top = 16.dp,
                 bottom = 96.dp,
             ),
-            modifier = Modifier
-                .align(Alignment.TopCenter)
+        modifier =
+            modifier
                 .fillMaxSize()
                 .widthIn(max = CONTENT_MAX_WIDTH_DP.dp),
-        ) {
+    ) {
+        item {
+            SearchField(query, "Buscar cuentas", onQueryChange)
+        }
+        if (holder.loading) {
+            item { LibraryLoadingItem() }
+        }
+        if (!holder.loading && visible.isEmpty()) {
             item {
-                SearchField(query, "Buscar cuentas") { query = it }
-            }
-            if (holder.loading) {
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                        Text(
-                            "Consultando el servidor…",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-            if (!holder.loading && visible.isEmpty()) {
-                item {
-                    EmptyLibraryCard(
-                        icon = StudioIcons.Person,
-                        title = if (holder.accounts.isEmpty()) {
+                EmptyLibraryCard(
+                    icon = StudioIcons.Person,
+                    title =
+                        if (holder.accounts.isEmpty()) {
                             "Todavía no hay cuentas"
                         } else {
                             "Sin resultados"
                         },
-                        body = "Una cuenta define el color, la variante y la voz de sus proyectos.",
-                        actionLabel = "Crear cuenta",
-                        onAction = { creating = true },
-                    )
-                }
-            }
-            items(visible, key = { it.id }) { account ->
-                AccountCard(
-                    account = account,
-                    onEdit = { editing = account },
-                    onDelete = { deleting = account },
+                    body = "Una cuenta define el color, la variante y la voz de sus proyectos.",
+                    actionLabel = "Crear cuenta",
+                    onAction = onCreate,
                 )
             }
         }
-        ExtendedFloatingActionButton(
-            onClick = { creating = true },
-            icon = { Icon(StudioIcons.Add, contentDescription = null) },
-            text = { Text("Nueva cuenta") },
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(16.dp)
-                .testTag("create-account"),
-        )
+        items(visible, key = { it.id }) { account ->
+            AccountCard(
+                account = account,
+                onEdit = { onEdit(account) },
+                onDelete = { onDelete(account) },
+            )
+        }
     }
+}
+
+/** Create, edit and delete dialogs for the accounts library. */
+@Suppress("LongParameterList")
+@Composable
+private fun AccountDialogs(
+    holder: EditorShellState,
+    creating: Boolean,
+    editing: Account?,
+    deleting: Account?,
+    onDismissCreate: () -> Unit,
+    onDismissEdit: () -> Unit,
+    onDismissDelete: () -> Unit,
+) {
     if (creating) {
         AccountFormDialog(
             title = "Nueva cuenta",
             initial = null,
-            onDismiss = { creating = false },
+            onDismiss = onDismissCreate,
             onSubmit = { form ->
-                creating = false
+                onDismissCreate()
                 holder.createAccount(form)
             },
         )
@@ -575,9 +701,9 @@ internal fun AccountsLibrary(holder: EditorShellState) {
         AccountFormDialog(
             title = "Editar cuenta",
             initial = account,
-            onDismiss = { editing = null },
+            onDismiss = onDismissEdit,
             onSubmit = { form ->
-                editing = null
+                onDismissEdit()
                 holder.updateAccount(account, form)
             },
         )
@@ -586,9 +712,9 @@ internal fun AccountsLibrary(holder: EditorShellState) {
         ConfirmDeleteDialog(
             title = "Eliminar cuenta",
             body = "Se elimina “${account.label}” del servidor. No se puede deshacer.",
-            onDismiss = { deleting = null },
+            onDismiss = onDismissDelete,
             onConfirm = {
-                deleting = null
+                onDismissDelete()
                 holder.deleteAccount(account)
             },
         )
@@ -630,11 +756,12 @@ private fun AccountCard(
 }
 
 /** Account status as the Spanish label shown in the library. */
-internal fun accountStatusLabel(status: AccountStatus): String = when (status) {
-    AccountStatus.ACTIVE -> "Activa"
-    AccountStatus.PAUSED -> "Pausada"
-    AccountStatus.ARCHIVED -> "Archivada"
-}
+internal fun accountStatusLabel(status: AccountStatus): String =
+    when (status) {
+        AccountStatus.ACTIVE -> "Activa"
+        AccountStatus.PAUSED -> "Pausada"
+        AccountStatus.ARCHIVED -> "Archivada"
+    }
 
 internal data class AccountForm(
     val id: String,
@@ -659,8 +786,12 @@ private fun AccountFormDialog(
     var voiceId by remember { mutableStateOf(initial?.voiceId ?: "helio") }
     var status by remember { mutableStateOf(initial?.status ?: AccountStatus.ACTIVE) }
     val idError = accountIdError(id)
-    val valid = idError == null && label.isNotBlank() && seed.isNotBlank() &&
-        variant.isNotBlank() && voiceId.isNotBlank()
+    val valid =
+        idError == null &&
+            label.isNotBlank() &&
+            seed.isNotBlank() &&
+            variant.isNotBlank() &&
+            voiceId.isNotBlank()
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(StudioIcons.Person, contentDescription = null) },
@@ -682,27 +813,260 @@ private fun AccountFormDialog(
                 AccountTextField(seed, "Color base", true) { seed = it }
                 AccountTextField(variant, "Variante", true) { variant = it }
                 AccountTextField(voiceId, "Voz", true) { voiceId = it }
-                Text("Estado", style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AccountStatus.entries.forEach { item ->
-                        FilterChip(
-                            selected = status == item,
-                            onClick = { status = item },
-                            label = { Text(accountStatusLabel(item)) },
-                            leadingIcon = if (status == item) {
-                                {
-                                    Icon(
-                                        StudioIcons.Check,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
-                            } else {
-                                null
-                            },
-                        )
-                    }
+                AccountStatusChips(status) { status = it }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSubmit(name.trim(), account.trim()) },
+                enabled = valid,
+            ) { Text("Guardar") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    )
+}
+
+/**
+ * Accounts destination: same Material library pattern as
+ * projects — search bar, cards with overflow, extended FAB.
+ */
+@Composable
+internal fun AccountsLibrary(holder: EditorShellState) {
+    var query by remember { mutableStateOf("") }
+    var creating by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<Account?>(null) }
+    var deleting by remember { mutableStateOf<Account?>(null) }
+    Box(modifier = Modifier.fillMaxSize()) {
+        AccountsList(
+            modifier = Modifier.align(Alignment.TopCenter),
+            holder = holder,
+            query = query,
+            onQueryChange = { query = it },
+            onCreate = { creating = true },
+            onEdit = { editing = it },
+            onDelete = { deleting = it },
+        )
+        ExtendedFloatingActionButton(
+            onClick = { creating = true },
+            icon = { Icon(StudioIcons.Add, contentDescription = null) },
+            text = { Text("Nueva cuenta") },
+            modifier =
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(16.dp)
+                    .testTag("create-account"),
+        )
+    }
+    AccountDialogs(
+        holder = holder,
+        creating = creating,
+        editing = editing,
+        deleting = deleting,
+        onDismissCreate = { creating = false },
+        onDismissEdit = { editing = null },
+        onDismissDelete = { deleting = null },
+    )
+}
+
+/** Search bar, loading/empty states and the account cards. */
+@Suppress("LongParameterList")
+@Composable
+private fun AccountsList(
+    modifier: Modifier,
+    holder: EditorShellState,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onCreate: () -> Unit,
+    onEdit: (Account) -> Unit,
+    onDelete: (Account) -> Unit,
+) {
+    val visible = filterAccounts(holder.accounts, query)
+    LazyColumn(
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding =
+            PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 16.dp,
+                bottom = 96.dp,
+            ),
+        modifier =
+            modifier
+                .fillMaxSize()
+                .widthIn(max = CONTENT_MAX_WIDTH_DP.dp),
+    ) {
+        item {
+            SearchField(query, "Buscar cuentas", onQueryChange)
+        }
+        if (holder.loading) {
+            item { LibraryLoadingItem() }
+        }
+        if (!holder.loading && visible.isEmpty()) {
+            item {
+                EmptyLibraryCard(
+                    icon = StudioIcons.Person,
+                    title =
+                        if (holder.accounts.isEmpty()) {
+                            "Todavía no hay cuentas"
+                        } else {
+                            "Sin resultados"
+                        },
+                    body = "Una cuenta define el color, la variante y la voz de sus proyectos.",
+                    actionLabel = "Crear cuenta",
+                    onAction = onCreate,
+                )
+            }
+        }
+        items(visible, key = { it.id }) { account ->
+            AccountCard(
+                account = account,
+                onEdit = { onEdit(account) },
+                onDelete = { onDelete(account) },
+            )
+        }
+    }
+}
+
+/** Create, edit and delete dialogs for the accounts library. */
+@Suppress("LongParameterList")
+@Composable
+private fun AccountDialogs(
+    holder: EditorShellState,
+    creating: Boolean,
+    editing: Account?,
+    deleting: Account?,
+    onDismissCreate: () -> Unit,
+    onDismissEdit: () -> Unit,
+    onDismissDelete: () -> Unit,
+) {
+    if (creating) {
+        AccountFormDialog(
+            title = "Nueva cuenta",
+            initial = null,
+            onDismiss = onDismissCreate,
+            onSubmit = { form ->
+                onDismissCreate()
+                holder.createAccount(form)
+            },
+        )
+    }
+    editing?.let { account ->
+        AccountFormDialog(
+            title = "Editar cuenta",
+            initial = account,
+            onDismiss = onDismissEdit,
+            onSubmit = { form ->
+                onDismissEdit()
+                holder.updateAccount(account, form)
+            },
+        )
+    }
+    deleting?.let { account ->
+        ConfirmDeleteDialog(
+            title = "Eliminar cuenta",
+            body = "Se elimina “${account.label}” del servidor. No se puede deshacer.",
+            onDismiss = onDismissDelete,
+            onConfirm = {
+                onDismissDelete()
+                holder.deleteAccount(account)
+            },
+        )
+    }
+}
+
+@Composable
+private fun AccountCard(
+    account: Account,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    ElevatedCard(
+        onClick = onEdit,
+        modifier = Modifier.fillMaxWidth().testTag("account-${account.id}"),
+    ) {
+        ListItem(
+            headlineContent = {
+                Text(
+                    account.label,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
+            supportingContent = {
+                Text(
+                    accountStatusLabel(account.status) + " · Voz " +
+                        account.voiceId.replaceFirstChar { it.uppercase() },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
+            leadingContent = { LibraryAvatar(StudioIcons.Person) },
+            trailingContent = { ItemOverflowMenu(onEdit = onEdit, onDelete = onDelete) },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        )
+    }
+}
+
+/** Account status as the Spanish label shown in the library. */
+internal fun accountStatusLabel(status: AccountStatus): String =
+    when (status) {
+        AccountStatus.ACTIVE -> "Activa"
+        AccountStatus.PAUSED -> "Pausada"
+        AccountStatus.ARCHIVED -> "Archivada"
+    }
+
+internal data class AccountForm(
+    val id: String,
+    val label: String,
+    val seed: String,
+    val variant: String,
+    val voiceId: String,
+    val status: AccountStatus,
+)
+
+@Composable
+private fun AccountFormDialog(
+    title: String,
+    initial: Account?,
+    onDismiss: () -> Unit,
+    onSubmit: (AccountForm) -> Unit,
+) {
+    var id by remember { mutableStateOf(initial?.id.orEmpty()) }
+    var label by remember { mutableStateOf(initial?.label.orEmpty()) }
+    var seed by remember { mutableStateOf(initial?.seed.orEmpty()) }
+    var variant by remember { mutableStateOf(initial?.variant ?: "dark") }
+    var voiceId by remember { mutableStateOf(initial?.voiceId ?: "helio") }
+    var status by remember { mutableStateOf(initial?.status ?: AccountStatus.ACTIVE) }
+    val idError = accountIdError(id)
+    val valid =
+        idError == null &&
+            label.isNotBlank() &&
+            seed.isNotBlank() &&
+            variant.isNotBlank() &&
+            voiceId.isNotBlank()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(StudioIcons.Person, contentDescription = null) },
+        title = { Text(title) },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+            ) {
+                AccountTextField(id, "Identificador", initial == null) { id = it }
+                idError?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
                 }
+                AccountTextField(label, "Nombre visible", true) { label = it }
+                AccountTextField(seed, "Color base", true) { seed = it }
+                AccountTextField(variant, "Variante", true) { variant = it }
+                AccountTextField(voiceId, "Voz", true) { voiceId = it }
+                AccountStatusChips(status) { status = it }
             }
         },
         confirmButton = {
@@ -724,6 +1088,36 @@ private fun AccountFormDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
     )
+}
+
+/** Account status choices as single-choice filter chips. */
+@Composable
+private fun AccountStatusChips(
+    status: AccountStatus,
+    onSelect: (AccountStatus) -> Unit,
+) {
+    Text("Estado", style = MaterialTheme.typography.labelLarge)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        AccountStatus.entries.forEach { item ->
+            FilterChip(
+                selected = status == item,
+                onClick = { onSelect(item) },
+                label = { Text(accountStatusLabel(item)) },
+                leadingIcon =
+                    if (status == item) {
+                        {
+                            Icon(
+                                StudioIcons.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    } else {
+                        null
+                    },
+            )
+        }
+    }
 }
 
 @Composable

@@ -21,8 +21,9 @@ import javax.crypto.spec.GCMParameterSpec
  * URL \u2014 the API client sends it as the `X-Studio-Token` header.
  * No third-party dependency: Keystore + JCA are platform APIs.
  */
-class SecureTokenStore(context: Context) {
-
+class SecureTokenStore(
+    context: Context,
+) {
     private val file = File(context.applicationContext.filesDir, TOKEN_FILE)
 
     fun save(token: String?) {

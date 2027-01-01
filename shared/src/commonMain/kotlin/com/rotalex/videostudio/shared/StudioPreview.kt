@@ -4,18 +4,17 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
@@ -27,8 +26,8 @@ import androidx.compose.ui.unit.dp
 import com.rotalex.videostudio.core.domain.ThemeTokens
 import com.rotalex.videostudio.render.CardRegistry
 import com.rotalex.videostudio.render.Scene
-import com.rotalex.videostudio.render.SceneCue as RenderSceneCue
 import com.rotalex.videostudio.render.SceneRenderer
+import com.rotalex.videostudio.render.SceneCue as RenderSceneCue
 
 private const val STAGE_DESIGN_WIDTH_DP: Float = 270f
 private const val STAGE_DESIGN_HEIGHT_DP: Float = 480f
@@ -48,24 +47,28 @@ internal fun stageHeightDp(zoom: Float): Float = STAGE_DESIGN_HEIGHT_DP * zoom.c
  * canonical order (mirrors `FramesGenerator.PALETTE_ROLES` in
  * `:core:engine`, which stays JVM-only).
  */
-val PaletteRoles: List<String> = listOf(
-    "surface",
-    "on-surface",
-    "on-surface-variant",
-    "primary",
-    "on-primary",
-    "surface-container-high",
-)
+val PaletteRoles: List<String> =
+    listOf(
+        "surface",
+        "on-surface",
+        "on-surface-variant",
+        "primary",
+        "on-primary",
+        "surface-container-high",
+    )
 
 /** Dark-scheme palette subset of a token pack, in canonical order. */
 fun paletteRolesFromTokens(tokens: ThemeTokens): Map<String, String> =
-    PaletteRoles.mapNotNull { role ->
-        tokens.color(role, dark = true)?.let { role to it }
-    }.toMap()
+    PaletteRoles
+        .mapNotNull { role ->
+            tokens.color(role, dark = true)?.let { role to it }
+        }.toMap()
 
 /** Resolves the bundled theme account for a project account id. */
-fun themeAccountFor(account: String?, bundled: List<String>): String =
-    if (account != null && account in bundled) account else bundled.first()
+fun themeAccountFor(
+    account: String?,
+    bundled: List<String>,
+): String = if (account != null && account in bundled) account else bundled.first()
 
 /**
  * Maps shared editor state to the cards `Scene` the native
@@ -83,16 +86,17 @@ fun sceneFromState(
         account = project?.account.orEmpty(),
         themeAccount = themeAccount,
         themeRoles = themeRoles,
-        cues = project?.cues.orEmpty().map { cue ->
-            RenderSceneCue(
-                beatId = cue.beatId,
-                onScreen = cue.onScreen,
-                onText = cue.onText,
-                stack = cue.stack,
-                startFrame = cue.startFrame,
-                endFrame = cue.endFrame,
-            )
-        },
+        cues =
+            project?.cues.orEmpty().map { cue ->
+                RenderSceneCue(
+                    beatId = cue.beatId,
+                    onScreen = cue.onScreen,
+                    onText = cue.onText,
+                    stack = cue.stack,
+                    startFrame = cue.startFrame,
+                    endFrame = cue.endFrame,
+                )
+            },
     )
 }
 
@@ -129,8 +133,7 @@ fun StudioPreview(
                     1.dp,
                     MaterialTheme.colorScheme.outlineVariant,
                     RoundedCornerShape(12.dp),
-                )
-                .background(Color.White),
+                ).background(Color.White),
     ) {
         Box(
             modifier =
@@ -196,7 +199,10 @@ fun ZoomedStagePreview(
  * the card and never intercepts input.
  */
 @Composable
-private fun androidx.compose.foundation.layout.BoxScope.SafeZonesOverlay(platform: String, zones: SafeZones) {
+private fun androidx.compose.foundation.layout.BoxScope.SafeZonesOverlay(
+    platform: String,
+    zones: SafeZones,
+) {
     val blocked = MaterialTheme.colorScheme.error.copy(alpha = 0.25f)
     Canvas(modifier = Modifier.fillMaxSize()) {
         val w = size.width
@@ -230,8 +236,9 @@ private fun androidx.compose.foundation.layout.BoxScope.SafeZonesOverlay(platfor
         text = safeZonesLabel(platform, widthPx = 1080, heightPx = 1920),
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.error,
-        modifier = Modifier
-            .align(Alignment.BottomStart)
-            .padding(4.dp),
+        modifier =
+            Modifier
+                .align(Alignment.BottomStart)
+                .padding(4.dp),
     )
 }

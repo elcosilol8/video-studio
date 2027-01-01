@@ -2,13 +2,13 @@ package com.rotalex.videostudio.webapp
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -77,10 +77,11 @@ fun WebStudioApp(
                     val client = remember(connection) { clientFactory(connection) }
                     StudioEditorShell(
                         apiClient = client,
-                        config = StudioEditorShellConfig(
-                            serverLabel = connection.serverUrl,
-                            onOpenSettings = { showConnection = true },
-                        ),
+                        config =
+                            StudioEditorShellConfig(
+                                serverLabel = connection.serverUrl,
+                                onOpenSettings = { showConnection = true },
+                            ),
                     )
                 }
             }
@@ -113,54 +114,22 @@ private fun WebConnectionSettings(
     ) { innerPadding ->
         Column(
             verticalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .consumeWindowInsets(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 16.dp),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .consumeWindowInsets(innerPadding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp, vertical = 16.dp),
         ) {
-            Text(
-                "Conectar al servidor",
-                style = MaterialTheme.typography.headlineSmall,
+            WebConnectionHeader()
+            WebConnectionFields(
+                serverDraft = serverDraft,
+                tokenDraft = tokenDraft,
+                onServerChange = { serverDraft = it },
+                onTokenChange = { tokenDraft = it },
             )
-            Text(
-                "Servidor local con video-studio serve o público con su " +
-                    "dirección https. El token es el que imprime el servidor al arrancar.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            OutlinedTextField(
-                value = serverDraft,
-                onValueChange = { serverDraft = it },
-                label = { Text("Dirección del servidor") },
-                leadingIcon = { Icon(StudioIcons.Link, contentDescription = null) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = tokenDraft,
-                onValueChange = { tokenDraft = it },
-                label = { Text("Token de acceso") },
-                leadingIcon = { Icon(StudioIcons.Lock, contentDescription = null) },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            error?.let { message ->
-                Surface(
-                    color = MaterialTheme.colorScheme.errorContainer,
-                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                    shape = MaterialTheme.shapes.large,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        message,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(16.dp),
-                    )
-                }
-            }
+            error?.let { message -> WebConnectionError(message) }
             Button(
                 onClick = {
                     when (val validation = validateStudioConnection(serverDraft, tokenDraft)) {
@@ -179,5 +148,64 @@ private fun WebConnectionSettings(
                 Text("Guardar y conectar")
             }
         }
+    }
+}
+
+/** Connection title and explanation. */
+@Composable
+private fun WebConnectionHeader() {
+    Text(
+        "Conectar al servidor",
+        style = MaterialTheme.typography.headlineSmall,
+    )
+    Text(
+        "Servidor local con video-studio serve o público con su " +
+            "dirección https. El token es el que imprime el servidor al arrancar.",
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** Server address and token inputs with leading icons. */
+@Composable
+private fun WebConnectionFields(
+    serverDraft: String,
+    tokenDraft: String,
+    onServerChange: (String) -> Unit,
+    onTokenChange: (String) -> Unit,
+) {
+    OutlinedTextField(
+        value = serverDraft,
+        onValueChange = onServerChange,
+        label = { Text("Dirección del servidor") },
+        leadingIcon = { Icon(StudioIcons.Link, contentDescription = null) },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    OutlinedTextField(
+        value = tokenDraft,
+        onValueChange = onTokenChange,
+        label = { Text("Token de acceso") },
+        leadingIcon = { Icon(StudioIcons.Lock, contentDescription = null) },
+        singleLine = true,
+        visualTransformation = PasswordVisualTransformation(),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+/** Validation error on an error-container surface. */
+@Composable
+private fun WebConnectionError(message: String) {
+    Surface(
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(
+            message,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(16.dp),
+        )
     }
 }

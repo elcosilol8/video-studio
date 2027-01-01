@@ -5,28 +5,27 @@ import com.rotalex.videostudio.core.domain.AccountBundle
 import com.rotalex.videostudio.core.domain.StudioProject
 import com.rotalex.videostudio.core.domain.StudioProjectDraft
 import com.rotalex.videostudio.core.domain.StyleBible
+import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
-import io.ktor.client.HttpClient
 import io.ktor.client.request.HttpRequestData
-import io.ktor.http.content.TextContent
-import io.ktor.http.headersOf
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
+import io.ktor.http.headersOf
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.test.Test
-import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 
 class StudioApiClientTest {
-
     private val jsonHeaders = headersOf(HttpHeaders.ContentType, "application/json")
 
     private fun clientReturning(
@@ -35,12 +34,13 @@ class StudioApiClientTest {
         token: String? = "s3cret",
         captured: MutableList<HttpRequestData>? = null,
     ): StudioApiClient {
-        val engine = MockEngine.create {
-            addHandler { request ->
-                captured?.add(request)
-                respond(body, status, jsonHeaders)
+        val engine =
+            MockEngine.create {
+                addHandler { request ->
+                    captured?.add(request)
+                    respond(body, status, jsonHeaders)
+                }
             }
-        }
         return StudioApiClient(
             baseUrl = "http://studio.test",
             tokenProvider = { token },
@@ -49,109 +49,123 @@ class StudioApiClientTest {
     }
 
     @Test
-    fun healthReflectsStatus() = runBlocking {
-        val ok = clientReturning(HttpStatusCode.OK, "{}")
-        val down = clientReturning(HttpStatusCode.NotFound, "{}")
+    fun healthReflectsStatus() =
+        runBlocking {
+            val ok = clientReturning(HttpStatusCode.OK, "{}")
+            val down = clientReturning(HttpStatusCode.NotFound, "{}")
 
-        assertTrue(ok.health())
-        assertFalse(down.health())
-    }
-
-    @Test
-    fun listProjectsParsesAndSendsToken() = runBlocking {
-        val captured = mutableListOf<HttpRequestData>()
-        val client = clientReturning(
-            status = HttpStatusCode.OK,
-            body = """[{"id":"demo","name":"Demo","account":"riqueza_mental","cues":[]}]""",
-            captured = captured,
-        )
-
-        val projects = client.listProjects()
-
-        assertEquals(listOf(StudioProject(id = "demo", name = "Demo", account = "riqueza_mental")), projects)
-        assertEquals("s3cret", captured.single().headers["X-Studio-Token"])
-    }
+            assertTrue(ok.health())
+            assertFalse(down.health())
+        }
 
     @Test
-    fun createProjectPostsTheDraft() = runBlocking {
-        val captured = mutableListOf<HttpRequestData>()
-        val client = clientReturning(
-            status = HttpStatusCode.Created,
-            body = """{"id":"demo","name":"Demo","account":"riqueza_mental","cues":[]}""",
-            captured = captured,
-        )
+    fun listProjectsParsesAndSendsToken() =
+        runBlocking {
+            val captured = mutableListOf<HttpRequestData>()
+            val client =
+                clientReturning(
+                    status = HttpStatusCode.OK,
+                    body = """[{"id":"demo","name":"Demo","account":"riqueza_mental","cues":[]}]""",
+                    captured = captured,
+                )
 
-        val created = client.createProject(StudioProjectDraft(name = "Demo", account = "riqueza_mental"))
+            val projects = client.listProjects()
 
-        val request = captured.single()
-        assertEquals(HttpMethod.Post, request.method)
-        val sentText = (request.body as? TextContent)?.text.orEmpty()
-        assertTrue(sentText.contains("\"account\":\"riqueza_mental\""), "body: $sentText")
-        assertEquals("demo", created.id)
-    }
-
-    @Test
-    fun getProjectMaps404ToNullAndSaveUsesPut() = runBlocking {
-        val missing = clientReturning(HttpStatusCode.NotFound, """{"error":"missing"}""")
-        assertNull(missing.getProject("nope"))
-
-        val captured = mutableListOf<HttpRequestData>()
-        val saving = clientReturning(
-            status = HttpStatusCode.OK,
-            body = """{"id":"demo","name":"Demo 2","account":"riqueza_mental","cues":[]}""",
-            captured = captured,
-        )
-        val saved = saving.saveProject(StudioProject(id = "demo", name = "Demo 2", account = "riqueza_mental"))
-        assertEquals(HttpMethod.Put, captured.single().method)
-        assertEquals("Demo 2", saved.name)
-    }
+            assertEquals(listOf(StudioProject(id = "demo", name = "Demo", account = "riqueza_mental")), projects)
+            assertEquals("s3cret", captured.single().headers["X-Studio-Token"])
+        }
 
     @Test
-    fun deleteMaps204ToTrueAnd404ToFalse() = runBlocking {
-        val deleted = clientReturning(HttpStatusCode.NoContent, "")
-        val missing = clientReturning(HttpStatusCode.NotFound, """{"error":"missing"}""")
+    fun createProjectPostsTheDraft() =
+        runBlocking {
+            val captured = mutableListOf<HttpRequestData>()
+            val client =
+                clientReturning(
+                    status = HttpStatusCode.Created,
+                    body = """{"id":"demo","name":"Demo","account":"riqueza_mental","cues":[]}""",
+                    captured = captured,
+                )
 
-        assertTrue(deleted.deleteProject("demo"))
-        assertFalse(missing.deleteProject("demo"))
-    }
+            val created = client.createProject(StudioProjectDraft(name = "Demo", account = "riqueza_mental"))
 
-    @Test
-    fun nonSuccessResponsesThrowWithStatusAndBody() = runBlocking {
-        val client = clientReturning(HttpStatusCode.InternalServerError, """{"error":"boom"}""")
-
-        val error = assertFailsWith<StudioApiException> { client.listProjects() }
-        assertEquals(500, error.status)
-        assertTrue(error.body.contains("boom"), "body: ${error.body}")
-    }
-
-    @Test
-    fun themeTokensMaps200And404() = runBlocking {
-        val tokens = com.rotalex.videostudio.core.domain.ThemeTokens(
-            meta = com.rotalex.videostudio.core.domain.ThemeMeta(
-                account = "riqueza_mental",
-                seed = "#112233",
-                variant = "neutral",
-            ),
-            light = mapOf("primary" to "#111111"),
-            dark = mapOf("primary" to "#EEEEEE"),
-        )
-        val body = Json { encodeDefaults = true }.encodeToString(tokens)
-        val found = clientReturning(HttpStatusCode.OK, body)
-        val missing = clientReturning(HttpStatusCode.NotFound, """{"error":"unknown"}""")
-
-        assertEquals(tokens, found.themeTokens("riqueza_mental"))
-        assertNull(missing.themeTokens("nope"))
-    }
+            val request = captured.single()
+            assertEquals(HttpMethod.Post, request.method)
+            val sentText = (request.body as? TextContent)?.text.orEmpty()
+            assertTrue(sentText.contains("\"account\":\"riqueza_mental\""), "body: $sentText")
+            assertEquals("demo", created.id)
+        }
 
     @Test
-    fun listThemeAccountsParsesTheBundledList() = runBlocking {
-        val client = clientReturning(
-            HttpStatusCode.OK,
-            """{"accounts":["estoico_diario","riqueza_mental"]}""",
-        )
+    fun getProjectMaps404ToNullAndSaveUsesPut() =
+        runBlocking {
+            val missing = clientReturning(HttpStatusCode.NotFound, """{"error":"missing"}""")
+            assertNull(missing.getProject("nope"))
 
-        assertEquals(listOf("estoico_diario", "riqueza_mental"), client.listThemeAccounts())
-    }
+            val captured = mutableListOf<HttpRequestData>()
+            val saving =
+                clientReturning(
+                    status = HttpStatusCode.OK,
+                    body = """{"id":"demo","name":"Demo 2","account":"riqueza_mental","cues":[]}""",
+                    captured = captured,
+                )
+            val saved = saving.saveProject(StudioProject(id = "demo", name = "Demo 2", account = "riqueza_mental"))
+            assertEquals(HttpMethod.Put, captured.single().method)
+            assertEquals("Demo 2", saved.name)
+        }
+
+    @Test
+    fun deleteMaps204ToTrueAnd404ToFalse() =
+        runBlocking {
+            val deleted = clientReturning(HttpStatusCode.NoContent, "")
+            val missing = clientReturning(HttpStatusCode.NotFound, """{"error":"missing"}""")
+
+            assertTrue(deleted.deleteProject("demo"))
+            assertFalse(missing.deleteProject("demo"))
+        }
+
+    @Test
+    fun nonSuccessResponsesThrowWithStatusAndBody() =
+        runBlocking {
+            val client = clientReturning(HttpStatusCode.InternalServerError, """{"error":"boom"}""")
+
+            val error = assertFailsWith<StudioApiException> { client.listProjects() }
+            assertEquals(500, error.status)
+            assertTrue(error.body.contains("boom"), "body: ${error.body}")
+        }
+
+    @Test
+    fun themeTokensMaps200And404() =
+        runBlocking {
+            val tokens =
+                com.rotalex.videostudio.core.domain.ThemeTokens(
+                    meta =
+                        com.rotalex.videostudio.core.domain.ThemeMeta(
+                            account = "riqueza_mental",
+                            seed = "#112233",
+                            variant = "neutral",
+                        ),
+                    light = mapOf("primary" to "#111111"),
+                    dark = mapOf("primary" to "#EEEEEE"),
+                )
+            val body = Json { encodeDefaults = true }.encodeToString(tokens)
+            val found = clientReturning(HttpStatusCode.OK, body)
+            val missing = clientReturning(HttpStatusCode.NotFound, """{"error":"unknown"}""")
+
+            assertEquals(tokens, found.themeTokens("riqueza_mental"))
+            assertNull(missing.themeTokens("nope"))
+        }
+
+    @Test
+    fun listThemeAccountsParsesTheBundledList() =
+        runBlocking {
+            val client =
+                clientReturning(
+                    HttpStatusCode.OK,
+                    """{"accounts":["estoico_diario","riqueza_mental"]}""",
+                )
+
+            assertEquals(listOf("estoico_diario", "riqueza_mental"), client.listThemeAccounts())
+        }
 
     @Test
     fun listJobsSendsStatusAndLimitQuery() =
@@ -205,49 +219,67 @@ class StudioApiClientTest {
         }
 
     @Test
-    fun listAccountsParsesBundledAccounts() = runBlocking {
-        val account = Account(
-            id = "demo",
-            label = "Demo",
-            seed = "#112233",
-            variant = "neutral",
-            voiceId = "em_alex",
-        )
-        val body = Json { encodeDefaults = true }.encodeToString(
-            ListSerializer(Account.serializer()),
-            listOf(account),
-        )
-        val client = clientReturning(HttpStatusCode.OK, body)
+    fun listAccountsParsesBundledAccounts() =
+        runBlocking {
+            val account =
+                Account(
+                    id = "demo",
+                    label = "Demo",
+                    seed = "#112233",
+                    variant = "neutral",
+                    voiceId = "em_alex",
+                )
+            val body =
+                Json { encodeDefaults = true }.encodeToString(
+                    ListSerializer(Account.serializer()),
+                    listOf(account),
+                )
+            val client = clientReturning(HttpStatusCode.OK, body)
 
-        assertEquals(listOf(account), client.listAccounts())
-    }
+            assertEquals(listOf(account), client.listAccounts())
+        }
 
     @Test
-    fun accountCrudUsesBundleEndpoints() = runBlocking {
-        val bundle = AccountBundle(
-            account = Account(
-                id = "demo",
-                label = "Demo",
-                seed = "#112233",
-                variant = "dark",
-                voiceId = "helio",
-            ),
-            bible = StyleBible(account = "demo", name = "Demo"),
-        )
-        val body = Json { encodeDefaults = true }.encodeToString(bundle)
-        val captured = mutableListOf<HttpRequestData>()
-        val client = clientReturning(HttpStatusCode.Created, body, captured = captured)
+    fun accountCrudUsesBundleEndpoints() =
+        runBlocking {
+            val bundle =
+                AccountBundle(
+                    account =
+                        Account(
+                            id = "demo",
+                            label = "Demo",
+                            seed = "#112233",
+                            variant = "dark",
+                            voiceId = "helio",
+                        ),
+                    bible = StyleBible(account = "demo", name = "Demo"),
+                )
+            val body = Json { encodeDefaults = true }.encodeToString(bundle)
+            val captured = mutableListOf<HttpRequestData>()
+            val client = clientReturning(HttpStatusCode.Created, body, captured = captured)
 
-        assertEquals(bundle, client.createAccount(bundle))
-        assertEquals(HttpMethod.Post, captured.single().method)
-        assertTrue(captured.single().url.toString().endsWith("/api/accounts"))
+            assertEquals(bundle, client.createAccount(bundle))
+            assertEquals(HttpMethod.Post, captured.single().method)
+            assertTrue(
+                captured
+                    .single()
+                    .url
+                    .toString()
+                    .endsWith("/api/accounts"),
+            )
 
-        val updating = clientReturning(HttpStatusCode.OK, body, captured = captured)
-        assertEquals(bundle, updating.updateAccount(bundle))
-        assertEquals(HttpMethod.Put, captured.last().method)
-        assertTrue(captured.last().url.toString().endsWith("/api/accounts/demo"))
+            val updating = clientReturning(HttpStatusCode.OK, body, captured = captured)
+            assertEquals(bundle, updating.updateAccount(bundle))
+            assertEquals(HttpMethod.Put, captured.last().method)
+            assertTrue(
+                captured
+                    .last()
+                    .url
+                    .toString()
+                    .endsWith("/api/accounts/demo"),
+            )
 
-        assertTrue(clientReturning(HttpStatusCode.NoContent, "").deleteAccount("demo"))
-        assertNull(clientReturning(HttpStatusCode.NotFound, "{}").getAccount("nope"))
-    }
+            assertTrue(clientReturning(HttpStatusCode.NoContent, "").deleteAccount("demo"))
+            assertNull(clientReturning(HttpStatusCode.NotFound, "{}").getAccount("nope"))
+        }
 }

@@ -3,18 +3,13 @@ package com.rotalex.videostudio.shared
 import com.rotalex.videostudio.core.domain.Band
 import com.rotalex.videostudio.core.domain.SceneCue
 import kotlin.math.abs
-import kotlin.math.exp
-import kotlin.math.pow
-import kotlin.math.sin
-import kotlin.math.tanh
+import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlin.test.Test
 
 class BandMixdownTest {
-
     @Test
     fun threeStylesAreDeterministicDistinctAndNormalized() {
         val percusion = generateBandLoop(42, "percusion")
@@ -84,11 +79,12 @@ class BandMixdownTest {
 
     @Test
     fun sfxTargetsResolveFirstLastAndPrefix() {
-        val cues = listOf(
-            SceneCue("hook", "text/keyword-pop", "H", emptyList(), 0, 29),
-            SceneCue("dato-info", "text/keyword-pop", "D", emptyList(), 30, 89),
-            SceneCue("cta-final", "host/follow-cta", "C", emptyList(), 90, 119),
-        )
+        val cues =
+            listOf(
+                SceneCue("hook", "text/keyword-pop", "H", emptyList(), 0, 29),
+                SceneCue("dato-info", "text/keyword-pop", "D", emptyList(), 30, 89),
+                SceneCue("cta-final", "host/follow-cta", "C", emptyList(), 90, 119),
+            )
 
         val events = sfxEventsFor(cues, listOf("primer", "dato", "ultimo")) { frame -> frame * 800 }
 

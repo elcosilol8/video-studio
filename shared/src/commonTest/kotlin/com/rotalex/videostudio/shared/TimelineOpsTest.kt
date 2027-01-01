@@ -2,14 +2,18 @@ package com.rotalex.videostudio.shared
 
 import com.rotalex.videostudio.core.domain.SceneCue
 import com.rotalex.videostudio.core.domain.StudioProject
+import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.test.Test
 
 class TimelineOpsTest {
-
-    private fun cue(beatId: String, start: Int, end: Int, text: String = beatId) = SceneCue(
+    private fun cue(
+        beatId: String,
+        start: Int,
+        end: Int,
+        text: String = beatId,
+    ) = SceneCue(
         beatId = beatId,
         onScreen = "text/keyword-pop",
         onText = text,
@@ -17,10 +21,11 @@ class TimelineOpsTest {
         endFrame = end,
     )
 
-    private val cues = listOf(
-        cue("a", 0, 59),
-        cue("b", 60, 119),
-    )
+    private val cues =
+        listOf(
+            cue("a", 0, 59),
+            cue("b", 60, 119),
+        )
 
     @Test
     fun stackAndUnstackCards() {
@@ -76,20 +81,32 @@ class TimelineOpsTest {
 
     @Test
     fun stateOpsAreUndoableAndManageSelection() {
-        val project = StudioProject(
-            id = "demo",
-            name = "Demo",
-            account = "riqueza_mental",
-            cues = cues,
-        )
+        val project =
+            StudioProject(
+                id = "demo",
+                name = "Demo",
+                account = "riqueza_mental",
+                cues = cues,
+            )
         val loaded = StudioState().load(project).selectCue("b")
 
         val stacked = loaded.stackCard("b", "host/follow-cta")
-        assertEquals(listOf("host/follow-cta"), stacked.project?.cues?.get(1)?.stack)
+        assertEquals(
+            listOf("host/follow-cta"),
+            stacked.project
+                ?.cues
+                ?.get(1)
+                ?.stack,
+        )
         assertTrue(stacked.dirty)
 
         val hidden = stacked.hideCue("b")
-        assertNull(hidden.project?.cues?.get(1)?.onScreen)
+        assertNull(
+            hidden.project
+                ?.cues
+                ?.get(1)
+                ?.onScreen,
+        )
 
         val duplicated = hidden.duplicateCue("b")
         assertEquals("b-copy", duplicated.selectedBeatId)

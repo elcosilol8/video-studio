@@ -10,8 +10,9 @@ import io.ktor.client.engine.cio.CIO
 fun createStudioApiClient(
     baseUrl: String,
     tokenProvider: () -> String? = { null },
-): StudioApiClient = StudioApiClient(
-    baseUrl = baseUrl,
-    tokenProvider = tokenProvider,
-    client = HttpClient(CIO),
-)
+): StudioApiClient =
+    StudioApiClient(
+        baseUrl = baseUrl,
+        tokenProvider = tokenProvider,
+        client = HttpClient(CIO),
+    )

@@ -4,14 +4,12 @@ import com.rotalex.videostudio.core.domain.Band
 import com.rotalex.videostudio.core.domain.StudioProject
 import kotlin.math.abs
 import kotlin.math.pow
-import kotlin.test.assertContentEquals
+import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlin.test.Test
 
 class SoundtrackBandTest {
-
     @Test
     fun loopIsDeterministicAndSeedSensitive() {
         val a = generateBandLoop(seed = 42, style = "percusion")
@@ -62,20 +60,22 @@ class SoundtrackBandTest {
 
     @Test
     fun toggleAndSetBandAreUndoableEdits() {
-        val project = StudioProject(
-            id = "demo",
-            name = "Demo",
-            account = "riqueza_mental",
-            cues = listOf(
-                com.rotalex.videostudio.core.domain.SceneCue(
-                    beatId = "a",
-                    onScreen = "text/keyword-pop",
-                    onText = "A",
-                    startFrame = 0,
-                    endFrame = 59,
-                ),
-            ),
-        )
+        val project =
+            StudioProject(
+                id = "demo",
+                name = "Demo",
+                account = "riqueza_mental",
+                cues =
+                    listOf(
+                        com.rotalex.videostudio.core.domain.SceneCue(
+                            beatId = "a",
+                            onScreen = "text/keyword-pop",
+                            onText = "A",
+                            startFrame = 0,
+                            endFrame = 59,
+                        ),
+                    ),
+            )
         val loaded = StudioState().load(project)
         assertFalse(loaded.bandEnabled)
 

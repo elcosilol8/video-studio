@@ -31,12 +31,19 @@ enum class TimelineHit {
     ResizeEnd,
 }
 
+private const val CORNER_DIVISOR: Float = 3f
+
 /** The first cue containing [frame], or null outside every cue. */
-fun cueAtFrame(cues: List<SceneCue>, frame: Int): SceneCue? =
-    cues.firstOrNull { frame in it.startFrame..it.endFrame }
+fun cueAtFrame(
+    cues: List<SceneCue>,
+    frame: Int,
+): SceneCue? = cues.firstOrNull { frame in it.startFrame..it.endFrame }
 
 /** Converts an x pixel offset to a frame index (clamped at 0). */
-fun frameAtX(xPx: Float, pxPerFrame: Float): Int {
+fun frameAtX(
+    xPx: Float,
+    pxPerFrame: Float,
+): Int {
     if (pxPerFrame <= 0f) return 0
     return (xPx / pxPerFrame).toInt().coerceAtLeast(0)
 }
@@ -56,11 +63,12 @@ fun hitTestTimeline(
     val cue = cueAtFrame(cues, frameAtX(xPx, pxPerFrame)) ?: return null to TimelineHit.None
     val startPx = cue.startFrame * pxPerFrame
     val endPx = (cue.endFrame + 1) * pxPerFrame
-    val hit = when {
-        abs(xPx - startPx) <= edgeTolerancePx -> TimelineHit.ResizeStart
-        abs(xPx - endPx) <= edgeTolerancePx -> TimelineHit.ResizeEnd
-        else -> TimelineHit.Move
-    }
+    val hit =
+        when {
+            abs(xPx - startPx) <= edgeTolerancePx -> TimelineHit.ResizeStart
+            abs(xPx - endPx) <= edgeTolerancePx -> TimelineHit.ResizeEnd
+            else -> TimelineHit.Move
+        }
     return cue to hit
 }
 
@@ -69,24 +77,29 @@ fun hitTestTimeline(
  * previous cue's end; every following cue ripples by the same
  * delta so sequential beats never overlap.
  */
-fun moveCueFrames(cues: List<SceneCue>, beatId: String, newStart: Int): List<SceneCue> {
+fun moveCueFrames(
+    cues: List<SceneCue>,
+    beatId: String,
+    newStart: Int,
+): List<SceneCue> {
     val sorted = cues.sortedBy { it.startFrame }
     val index = sorted.indexOfFirst { it.beatId == beatId }
-    if (index < 0) return cues
-    val cue = sorted[index]
+    val cue = sorted.getOrNull(index)
     val minStart = (sorted.getOrNull(index - 1)?.endFrame ?: -1) + 1
-    val clamped = maxOf(newStart, minStart)
-    val delta = clamped - cue.startFrame
-    if (delta == 0) return cues
-    return cues.map { existing ->
-        val position = sorted.indexOfFirst { it.beatId == existing.beatId }
-        if (position >= index) {
-            existing.copy(
-                startFrame = existing.startFrame + delta,
-                endFrame = existing.endFrame + delta,
-            )
-        } else {
-            existing
+    val delta = if (cue == null) 0 else maxOf(newStart, minStart) - cue.startFrame
+    return if (cue == null || delta == 0) {
+        cues
+    } else {
+        cues.map { existing ->
+            val position = sorted.indexOfFirst { it.beatId == existing.beatId }
+            if (position >= index) {
+                existing.copy(
+                    startFrame = existing.startFrame + delta,
+                    endFrame = existing.endFrame + delta,
+                )
+            } else {
+                existing
+            }
         }
     }
 }
@@ -115,10 +128,11 @@ fun resizeCueFrames(
         val position = sorted.indexOfFirst { it.beatId == existing.beatId }
         when {
             existing.beatId == beatId -> existing.copy(startFrame = start, endFrame = end)
-            position > index -> existing.copy(
-                startFrame = existing.startFrame + deltaEnd,
-                endFrame = existing.endFrame + deltaEnd,
-            )
+            position > index ->
+                existing.copy(
+                    startFrame = existing.startFrame + deltaEnd,
+                    endFrame = existing.endFrame + deltaEnd,
+                )
             else -> existing
         }
     }
@@ -128,16 +142,25 @@ fun resizeCueFrames(
  * Adds [card] to the end of one cue's stack. Blank cards and
  * unknown beats are no-ops; duplicates are allowed.
  */
-fun stackCardFrames(cues: List<SceneCue>, beatId: String, card: String): List<SceneCue> {
-    if (card.isBlank()) return cues
-    if (cues.none { it.beatId == beatId }) return cues
-    return cues.map { cue ->
-        if (cue.beatId == beatId) cue.copy(stack = cue.stack + card) else cue
+fun stackCardFrames(
+    cues: List<SceneCue>,
+    beatId: String,
+    card: String,
+): List<SceneCue> =
+    if (card.isBlank() || cues.none { it.beatId == beatId }) {
+        cues
+    } else {
+        cues.map { cue ->
+            if (cue.beatId == beatId) cue.copy(stack = cue.stack + card) else cue
+        }
     }
-}
 
 /** Removes the first matching stack entry from one cue. */
-fun unstackCardFrames(cues: List<SceneCue>, beatId: String, card: String): List<SceneCue> {
+fun unstackCardFrames(
+    cues: List<SceneCue>,
+    beatId: String,
+    card: String,
+): List<SceneCue> {
     if (cues.none { it.beatId == beatId }) return cues
     return cues.map { cue ->
         if (cue.beatId == beatId) {
@@ -158,22 +181,26 @@ fun setCueVisibleFrames(
     beatId: String,
     visible: Boolean,
     restoreScreen: String = "text/keyword-pop",
-): List<SceneCue> = cues.map { cue ->
-    if (cue.beatId != beatId) {
-        cue
-    } else if (visible) {
-        cue.copy(onScreen = cue.onScreen ?: restoreScreen)
-    } else {
-        cue.copy(onScreen = null)
+): List<SceneCue> =
+    cues.map { cue ->
+        if (cue.beatId != beatId) {
+            cue
+        } else if (visible) {
+            cue.copy(onScreen = cue.onScreen ?: restoreScreen)
+        } else {
+            cue.copy(onScreen = null)
+        }
     }
-}
 
 /**
  * Duplicates one cue right after itself with a unique
  * `<beatId>-copy` id; following cues ripple by the copied
  * duration so the timeline stays packed.
  */
-fun duplicateCueFrames(cues: List<SceneCue>, beatId: String): List<SceneCue> {
+fun duplicateCueFrames(
+    cues: List<SceneCue>,
+    beatId: String,
+): List<SceneCue> {
     val sorted = cues.sortedBy { it.startFrame }
     val index = sorted.indexOfFirst { it.beatId == beatId }
     if (index < 0) return cues
@@ -186,28 +213,33 @@ fun duplicateCueFrames(cues: List<SceneCue>, beatId: String): List<SceneCue> {
         candidate = "$beatId-copy-$suffix"
         suffix++
     }
-    val copy = source.copy(
-        beatId = candidate,
-        startFrame = source.endFrame + 1,
-        endFrame = source.endFrame + duration,
-    )
+    val copy =
+        source.copy(
+            beatId = candidate,
+            startFrame = source.endFrame + 1,
+            endFrame = source.endFrame + duration,
+        )
     return cues.flatMap { cue ->
         val position = sorted.indexOfFirst { it.beatId == cue.beatId }
         when {
             cue.beatId == beatId -> listOf(cue, copy)
-            position > index -> listOf(
-                cue.copy(
-                    startFrame = cue.startFrame + duration,
-                    endFrame = cue.endFrame + duration,
-                ),
-            )
+            position > index ->
+                listOf(
+                    cue.copy(
+                        startFrame = cue.startFrame + duration,
+                        endFrame = cue.endFrame + duration,
+                    ),
+                )
             else -> listOf(cue)
         }
     }
 }
 
 /** Deletes one cue; following cues shift back by its duration. */
-fun deleteCueFrames(cues: List<SceneCue>, beatId: String): List<SceneCue> {
+fun deleteCueFrames(
+    cues: List<SceneCue>,
+    beatId: String,
+): List<SceneCue> {
     val sorted = cues.sortedBy { it.startFrame }
     val index = sorted.indexOfFirst { it.beatId == beatId }
     if (index < 0) return cues
@@ -237,7 +269,11 @@ fun StudioTimeline(
     onStateChange: (StudioState) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val cues = state.project?.cues.orEmpty().sortedBy { it.startFrame }
+    val cues =
+        state.project
+            ?.cues
+            .orEmpty()
+            .sortedBy { it.startFrame }
     val totalFrames = maxOf(cues.maxOfOrNull { it.endFrame } ?: 0, state.playheadFrame) + 1
     val currentState by rememberUpdatedState(state)
     var dragBase by remember { mutableStateOf(state) }
@@ -254,73 +290,83 @@ fun StudioTimeline(
     val errorColor = MaterialTheme.colorScheme.error
 
     BoxWithConstraints(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(72.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .height(72.dp),
     ) {
         val widthPx = with(LocalDensity.current) { maxWidth.toPx() }
         val pxPerFrame = if (totalFrames > 0) widthPx / totalFrames else 1f
         Canvas(
-            modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(cues, totalFrames) {
-                    val edgeTolerancePx = 10.dp.toPx()
-                    detectDragGestures(
-                        onDragStart = { offset ->
-                            dragBase = currentState
-                            dragStartX = offset.x
-                            dragMoved = false
-                            val (cue, hit) = hitTestTimeline(cues, offset.x, pxPerFrame, edgeTolerancePx)
-                            dragBeatId = cue?.beatId
-                            dragMode = hit
-                        },
-                        onDrag = { change, _ ->
-                            change.consume()
-                            if (abs(change.position.x - dragStartX) > 4f) {
-                                dragMoved = true
-                            }
-                            val beatId = dragBeatId
-                            if (beatId != null && dragMoved) {
-                                val targetFrame = frameAtX(change.position.x, pxPerFrame)
-                                val startFrameAtDrag = frameAtX(dragStartX, pxPerFrame)
-                                val base = dragBase
-                                val updated = when (dragMode) {
-                                    TimelineHit.Move -> {
-                                        val cue = base.project?.cues?.firstOrNull { it.beatId == beatId }
-                                        if (cue != null) {
-                                            base.moveCue(beatId, cue.startFrame + (targetFrame - startFrameAtDrag))
-                                        } else {
-                                            base
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .pointerInput(cues, totalFrames) {
+                        val edgeTolerancePx = 10.dp.toPx()
+                        detectDragGestures(
+                            onDragStart = { offset ->
+                                dragBase = currentState
+                                dragStartX = offset.x
+                                dragMoved = false
+                                val (cue, hit) = hitTestTimeline(cues, offset.x, pxPerFrame, edgeTolerancePx)
+                                dragBeatId = cue?.beatId
+                                dragMode = hit
+                            },
+                            onDrag = { change, _ ->
+                                change.consume()
+                                if (abs(change.position.x - dragStartX) > 4f) {
+                                    dragMoved = true
+                                }
+                                val beatId = dragBeatId
+                                if (beatId != null && dragMoved) {
+                                    val targetFrame = frameAtX(change.position.x, pxPerFrame)
+                                    val startFrameAtDrag = frameAtX(dragStartX, pxPerFrame)
+                                    val base = dragBase
+                                    val updated =
+                                        when (dragMode) {
+                                            TimelineHit.Move -> {
+                                                val cue = base.project?.cues?.firstOrNull { it.beatId == beatId }
+                                                if (cue != null) {
+                                                    base.moveCue(
+                                                        beatId,
+                                                        cue.startFrame +
+                                                            (targetFrame - startFrameAtDrag),
+                                                    )
+                                                } else {
+                                                    base
+                                                }
+                                            }
+                                            TimelineHit.ResizeStart -> base.resizeCue(beatId, newStart = targetFrame)
+                                            TimelineHit.ResizeEnd -> base.resizeCue(beatId, newEnd = targetFrame)
+                                            TimelineHit.None -> base
                                         }
-                                    }
-                                    TimelineHit.ResizeStart -> base.resizeCue(beatId, newStart = targetFrame)
-                                    TimelineHit.ResizeEnd -> base.resizeCue(beatId, newEnd = targetFrame)
-                                    TimelineHit.None -> base
+                                    onStateChange(updated)
                                 }
-                                onStateChange(updated)
-                            }
-                        },
-                        onDragEnd = {
-                            if (!dragMoved) {
-                                val frame = frameAtX(dragStartX, pxPerFrame)
-                                val base = dragBase
-                                val cue = base.project?.cues?.firstOrNull {
-                                    frame in it.startFrame..it.endFrame
+                            },
+                            onDragEnd = {
+                                if (!dragMoved) {
+                                    val frame = frameAtX(dragStartX, pxPerFrame)
+                                    val base = dragBase
+                                    val cue =
+                                        base.project?.cues?.firstOrNull {
+                                            frame in it.startFrame..it.endFrame
+                                        }
+                                    onStateChange(
+                                        (if (cue != null) base.selectCue(cue.beatId) else base)
+                                            .setPlayhead(frame),
+                                    )
                                 }
-                                onStateChange(
-                                    (if (cue != null) base.selectCue(cue.beatId) else base)
-                                        .setPlayhead(frame),
-                                )
-                            }
-                            dragMode = TimelineHit.None
-                            dragBeatId = null
-                        },
-                    )
-                },
+                                dragMode = TimelineHit.None
+                                dragBeatId = null
+                            },
+                        )
+                    },
         ) {
             val barTop = size.height * 0.25f
             val barHeight = size.height * 0.5f
-            val corner = androidx.compose.ui.geometry.CornerRadius(barHeight / 3f)
+            val corner =
+                androidx.compose.ui.geometry
+                    .CornerRadius(barHeight / CORNER_DIVISOR)
             drawRoundRect(
                 color = trackColor,
                 topLeft = Offset(0f, barTop),
@@ -342,7 +388,9 @@ fun StudioTimeline(
                     topLeft = Offset(x, barTop),
                     size = Size(w, barHeight),
                     cornerRadius = corner,
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f),
+                    style =
+                        androidx.compose.ui.graphics.drawscope
+                            .Stroke(width = 2f),
                 )
             }
             val playheadX = state.playheadFrame * pxPerFrame

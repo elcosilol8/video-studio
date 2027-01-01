@@ -2,14 +2,18 @@ package com.rotalex.videostudio.shared
 
 import com.rotalex.videostudio.core.domain.SceneCue
 import com.rotalex.videostudio.core.domain.StudioProject
+import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.test.Test
 
 class TimelineLogicTest {
-
-    private fun cue(beatId: String, start: Int, end: Int, text: String = beatId) = SceneCue(
+    private fun cue(
+        beatId: String,
+        start: Int,
+        end: Int,
+        text: String = beatId,
+    ) = SceneCue(
         beatId = beatId,
         onScreen = "text/keyword-pop",
         onText = text,
@@ -17,11 +21,12 @@ class TimelineLogicTest {
         endFrame = end,
     )
 
-    private val cues = listOf(
-        cue("a", 0, 59),
-        cue("b", 60, 119),
-        cue("c", 120, 179),
-    )
+    private val cues =
+        listOf(
+            cue("a", 0, 59),
+            cue("b", 60, 119),
+            cue("c", 120, 179),
+        )
 
     @Test
     fun cueAtFrameFindsContainingCue() {
@@ -86,22 +91,41 @@ class TimelineLogicTest {
 
     @Test
     fun stateOpsMoveResizeAndUndo() {
-        val project = StudioProject(
-            id = "demo",
-            name = "Demo",
-            account = "riqueza_mental",
-            cues = cues,
-        )
+        val project =
+            StudioProject(
+                id = "demo",
+                name = "Demo",
+                account = "riqueza_mental",
+                cues = cues,
+            )
         val loaded = StudioState().load(project)
 
         val moved = loaded.moveCue("b", 70)
-        assertEquals(70, moved.project?.cues?.get(1)?.startFrame)
+        assertEquals(
+            70,
+            moved.project
+                ?.cues
+                ?.get(1)
+                ?.startFrame,
+        )
         assertTrue(moved.dirty)
 
         val resized = moved.resizeCue("a", newEnd = 30)
-        assertEquals(30, resized.project?.cues?.first()?.endFrame)
+        assertEquals(
+            30,
+            resized.project
+                ?.cues
+                ?.first()
+                ?.endFrame,
+        )
 
         val undone = resized.undo()
-        assertEquals(59, undone.project?.cues?.first()?.endFrame)
+        assertEquals(
+            59,
+            undone.project
+                ?.cues
+                ?.first()
+                ?.endFrame,
+        )
     }
 }

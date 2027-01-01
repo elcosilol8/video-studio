@@ -8,7 +8,9 @@ data class EndpointConfig(
 )
 
 sealed interface EndpointResolution {
-    data class Configured(val config: EndpointConfig) : EndpointResolution
+    data class Configured(
+        val config: EndpointConfig,
+    ) : EndpointResolution
 
     /** No endpoint is configured; the UI must say so instead of
      * silently connecting anywhere. */
@@ -32,7 +34,6 @@ const val DEBUG_DEFAULT_BASE_URL: String = "http://10.0.2.2:8080"
  * emulator.
  */
 object StudioEndpointResolver {
-
     fun resolve(
         isDebuggable: Boolean,
         storedBaseUrl: String?,
@@ -42,18 +43,20 @@ object StudioEndpointResolver {
     ): EndpointResolution {
         val stored = storedBaseUrl?.trim()?.takeIf { it.isNotEmpty() }
         val fromIntent = intentBaseUrl?.trim()?.takeIf { it.isNotEmpty() }
-        val baseUrl = stored
-            ?: if (isDebuggable) {
-                fromIntent ?: DEBUG_DEFAULT_BASE_URL
-            } else {
-                return EndpointResolution.Missing
-            }
-        val token = storedToken?.trim()?.takeIf { it.isNotEmpty() }
-            ?: if (isDebuggable) {
-                intentToken?.trim()?.takeIf { it.isNotEmpty() }
-            } else {
-                null
-            }
+        val baseUrl =
+            stored
+                ?: if (isDebuggable) {
+                    fromIntent ?: DEBUG_DEFAULT_BASE_URL
+                } else {
+                    return EndpointResolution.Missing
+                }
+        val token =
+            storedToken?.trim()?.takeIf { it.isNotEmpty() }
+                ?: if (isDebuggable) {
+                    intentToken?.trim()?.takeIf { it.isNotEmpty() }
+                } else {
+                    null
+                }
         return EndpointResolution.Configured(
             EndpointConfig(baseUrl = baseUrl.trimEnd('/'), token = token),
         )

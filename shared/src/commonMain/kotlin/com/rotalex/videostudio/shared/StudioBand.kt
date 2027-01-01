@@ -13,7 +13,10 @@ import kotlin.math.tanh
 val BAND_STYLES: List<String> = listOf("percusion", "pad", "piano")
 
 /** Stable seed for an account/style loop (FNV-1a over `<account>|<style>`). */
-fun loopSeedFor(account: String, style: String): Int {
+fun loopSeedFor(
+    account: String,
+    style: String,
+): Int {
     var hash = 2_166_136_261u
     for (char in "$account|$style") {
         hash = hash xor char.code.toUInt()
@@ -31,7 +34,9 @@ fun duckGainLinear(band: Band): Double = 10.0.pow(band.duckDb / 20)
 /** Linear gain for SFX one-shots. */
 fun sfxGainLinear(band: Band): Double = 10.0.pow(band.sfxDb / 20)
 
-private class BandRng(seed: Int) {
+private class BandRng(
+    seed: Int,
+) {
     // Mulberry-style PRNG matching the legacy bandaPrng shape.
     private var state: Int = seed
 
@@ -44,7 +49,10 @@ private class BandRng(seed: Int) {
     }
 }
 
-private fun normalizePeak(samples: DoubleArray, peakTarget: Double): ShortArray {
+private fun normalizePeak(
+    samples: DoubleArray,
+    peakTarget: Double,
+): ShortArray {
     var peak = 0.0
     for (v in samples) {
         val a = abs(v)
@@ -52,7 +60,8 @@ private fun normalizePeak(samples: DoubleArray, peakTarget: Double): ShortArray 
     }
     val scale = if (peak > 1e-9) peakTarget / peak else 1.0
     return ShortArray(samples.size) { i ->
-        (samples[i] * scale * Short.MAX_VALUE).toInt()
+        (samples[i] * scale * Short.MAX_VALUE)
+            .toInt()
             .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
             .toShort()
     }
@@ -82,7 +91,12 @@ fun generateBandLoop(
     return normalizePeak(samples, 0.85)
 }
 
-private fun synthPercusion(samples: DoubleArray, rng: BandRng, rate: Int, durationS: Double) {
+private fun synthPercusion(
+    samples: DoubleArray,
+    rng: BandRng,
+    rate: Int,
+    durationS: Double,
+) {
     val beat = 60.0 / 150.0
     var b = 0
     while (b * beat < durationS) {
@@ -126,23 +140,30 @@ private fun synthPercusion(samples: DoubleArray, rng: BandRng, rate: Int, durati
     }
 }
 
-private fun synthPad(samples: DoubleArray, rng: BandRng, rate: Int, durationS: Double) {
+private fun synthPad(
+    samples: DoubleArray,
+    rng: BandRng,
+    rate: Int,
+    durationS: Double,
+) {
     val chordA = listOf(110.0, 164.81, 220.0, 277.18)
     val chordB = listOf(98.0, 146.83, 196.0, 246.94)
     for (i in samples.indices) {
         val t = i.toDouble() / rate
         if (t >= durationS) break
         var v = 0.0
-        val wA = when {
-            t < 3.5 -> 1.0
-            t < 4.5 -> 1.0 - (t - 3.5)
-            else -> 0.0
-        }
-        val wB = when {
-            t < 3.5 -> 0.0
-            t < 4.5 -> t - 3.5
-            else -> 1.0
-        }
+        val wA =
+            when {
+                t < 3.5 -> 1.0
+                t < 4.5 -> 1.0 - (t - 3.5)
+                else -> 0.0
+            }
+        val wB =
+            when {
+                t < 3.5 -> 0.0
+                t < 4.5 -> t - 3.5
+                else -> 1.0
+            }
         if (wA > 0.0) {
             var va = 0.0
             for (f in chordA) {
@@ -167,11 +188,17 @@ private fun synthPad(samples: DoubleArray, rng: BandRng, rate: Int, durationS: D
     }
 }
 
-private fun synthPiano(samples: DoubleArray, rng: BandRng, rate: Int, durationS: Double) {
-    val chords = listOf(
-        listOf(349.23, 440.0, 523.25, 659.25),
-        listOf(392.0, 493.88, 587.33, 783.99),
-    )
+private fun synthPiano(
+    samples: DoubleArray,
+    rng: BandRng,
+    rate: Int,
+    durationS: Double,
+) {
+    val chords =
+        listOf(
+            listOf(349.23, 440.0, 523.25, 659.25),
+            listOf(392.0, 493.88, 587.33, 783.99),
+        )
     val step = 60.0 / 120.0 / 2 // sixteenth at 120 BPM = 0.25s
     var s = 0
     while (s * step < durationS) {
@@ -180,16 +207,7 @@ private fun synthPiano(samples: DoubleArray, rng: BandRng, rate: Int, durationS:
             val freq = chord[(rng.nextFloat() * chord.size).toInt().coerceAtMost(chord.lastIndex)]
             val vel = 0.55 + rng.nextFloat() * 0.35
             val offset = (s * step * rate).toInt()
-            val len = (rate * 0.9).toInt()
-            for (i in 0 until len) {
-                val pos = offset + i
-                if (pos >= samples.size) break
-                val t = i.toDouble() / rate
-                val env = minOf(1.0, t / 0.004) * exp(-t / 0.42)
-                samples[pos] += (sin(2.0 * PI * freq * t) * 0.62 +
-                    sin(2.0 * PI * freq * 2.0 * t) * 0.26 +
-                    sin(2.0 * PI * freq * 3.0 * t) * 0.09) * env * vel * 0.5
-            }
+            renderPianoNote(samples, rate, offset, freq, vel)
         }
         s++
     }
@@ -200,12 +218,35 @@ private fun synthPiano(samples: DoubleArray, rng: BandRng, rate: Int, durationS:
     }
 }
 
-/** Synthesized SFX one-shot kind for a beat id (legacy T7 mapping). */
-fun sfxKindForBeat(beatId: String): String = when {
-    beatId.startsWith("hook") || beatId == "primer" -> "impact"
-    beatId.startsWith("cta") || beatId == "ultimo" -> "shimmer"
-    else -> "tick"
+/** One piano note: three harmonics under an exponential envelope. */
+private fun renderPianoNote(
+    samples: DoubleArray,
+    rate: Int,
+    offset: Int,
+    freq: Double,
+    vel: Double,
+) {
+    val len = (rate * 0.9).toInt()
+    for (i in 0 until len) {
+        val pos = offset + i
+        if (pos >= samples.size) break
+        val t = i.toDouble() / rate
+        val env = minOf(1.0, t / 0.004) * exp(-t / 0.42)
+        samples[pos] += (
+            sin(2.0 * PI * freq * t) * 0.62 +
+                sin(2.0 * PI * freq * 2.0 * t) * 0.26 +
+                sin(2.0 * PI * freq * 3.0 * t) * 0.09
+        ) * env * vel * 0.5
+    }
 }
+
+/** Synthesized SFX one-shot kind for a beat id (legacy T7 mapping). */
+fun sfxKindForBeat(beatId: String): String =
+    when {
+        beatId.startsWith("hook") || beatId == "primer" -> "impact"
+        beatId.startsWith("cta") || beatId == "ultimo" -> "shimmer"
+        else -> "tick"
+    }
 
 /**
  * Synthesizes one SFX (mono PCM16, peak-normalized to 0.9):
@@ -213,30 +254,35 @@ fun sfxKindForBeat(beatId: String): String = when {
  * transient, `shimmer` (cta, 0.5s) is a rising tremolo tone,
  * `tick` (others, 0.09s) is a short 1750 Hz ping.
  */
-fun generateSfx(kind: String, sampleRate: Int = 24_000): ShortArray {
-    val durationS = when (kind) {
-        "impact" -> 0.6
-        "shimmer" -> 0.5
-        else -> 0.09
-    }
+fun generateSfx(
+    kind: String,
+    sampleRate: Int = 24_000,
+): ShortArray {
+    val durationS =
+        when (kind) {
+            "impact" -> 0.6
+            "shimmer" -> 0.5
+            else -> 0.09
+        }
     val total = (sampleRate * durationS).toInt().coerceAtLeast(1)
     val samples = DoubleArray(total)
     val rng = BandRng(loopSeedFor("sfx", kind))
     for (i in 0 until total) {
         val t = i.toDouble() / sampleRate
-        samples[i] = when (kind) {
-            "impact" -> {
-                val phase = 2.0 * PI * (46.0 * t + 92.0 * 0.05 * (1.0 - exp(-t / 0.05)))
-                sin(phase) * exp(-t / 0.15) * 0.9 +
-                    (rng.nextFloat() * 2.0 - 1.0) * if (t < 0.006) 0.5 else 0.0
+        samples[i] =
+            when (kind) {
+                "impact" -> {
+                    val phase = 2.0 * PI * (46.0 * t + 92.0 * 0.05 * (1.0 - exp(-t / 0.05)))
+                    sin(phase) * exp(-t / 0.15) * 0.9 +
+                        (rng.nextFloat() * 2.0 - 1.0) * if (t < 0.006) 0.5 else 0.0
+                }
+                "shimmer" -> {
+                    val f = 520.0 + 1040.0 * (t / durationS)
+                    sin(2.0 * PI * f * t) * exp(-t / 0.2) *
+                        (0.55 + 0.45 * sin(2.0 * PI * 11.0 * t)) * 0.8
+                }
+                else -> sin(2.0 * PI * 1750.0 * t) * exp(-t / 0.014) * 0.8
             }
-            "shimmer" -> {
-                val f = 520.0 + 1040.0 * (t / durationS)
-                sin(2.0 * PI * f * t) * exp(-t / 0.2) *
-                    (0.55 + 0.45 * sin(2.0 * PI * 11.0 * t)) * 0.8
-            }
-            else -> sin(2.0 * PI * 1750.0 * t) * exp(-t / 0.014) * 0.8
-        }
     }
     return normalizePeak(samples, 0.9)
 }
@@ -256,11 +302,12 @@ fun sfxEventsFor(
     val sorted = cues.sortedBy { it.startFrame }
     val events = linkedMapOf<Int, String>()
     for (entry in entries) {
-        val cue = when (entry) {
-            "primer" -> sorted.first()
-            "ultimo" -> sorted.last()
-            else -> sorted.firstOrNull { it.beatId == entry || it.beatId.startsWith("$entry-") }
-        } ?: continue
+        val cue =
+            when (entry) {
+                "primer" -> sorted.first()
+                "ultimo" -> sorted.last()
+                else -> sorted.firstOrNull { it.beatId == entry || it.beatId.startsWith("$entry-") }
+            } ?: continue
         events[frameToSample(cue.startFrame)] = sfxKindForBeat(cue.beatId)
     }
     return events.entries.map { it.key to it.value }.sortedBy { it.first }
@@ -304,7 +351,8 @@ fun mixBandWithVoice(
     }
     val scale = if (peak > 1.0) 1.0 / peak else 1.0
     return ShortArray(out.size) { i ->
-        (out[i] * scale * Short.MAX_VALUE).toInt()
+        (out[i] * scale * Short.MAX_VALUE)
+            .toInt()
             .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
             .toShort()
     }

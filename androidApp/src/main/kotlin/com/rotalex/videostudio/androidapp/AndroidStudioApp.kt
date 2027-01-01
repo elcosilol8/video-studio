@@ -2,9 +2,9 @@ package com.rotalex.videostudio.androidapp
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import com.rotalex.videostudio.shared.createStudioApiClient
 import com.rotalex.videostudio.shared.StudioEditorShell
 import com.rotalex.videostudio.shared.StudioEditorShellConfig
+import com.rotalex.videostudio.shared.createStudioApiClient
 
 /**
  * Android studio shell: the shared adaptive editor (see
@@ -25,9 +25,10 @@ fun AndroidStudioApp(
         }
     StudioEditorShell(
         apiClient = client,
-        config = StudioEditorShellConfig(
-            serverLabel = baseUrl,
-            onOpenSettings = onOpenSettings,
-        ),
+        config =
+            StudioEditorShellConfig(
+                serverLabel = baseUrl,
+                onOpenSettings = onOpenSettings,
+            ),
     )
 }

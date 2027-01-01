@@ -6,12 +6,12 @@ import com.rotalex.videostudio.core.domain.Account
 import com.rotalex.videostudio.core.domain.SceneCue
 import com.rotalex.videostudio.core.domain.StudioProject
 import com.rotalex.videostudio.shared.StudioState
+import org.jetbrains.skia.EncodedImageFormat
+import org.junit.jupiter.api.Test
 import java.io.ByteArrayInputStream
 import java.io.File
 import javax.imageio.ImageIO
 import kotlin.test.assertTrue
-import org.jetbrains.skia.EncodedImageFormat
-import org.junit.jupiter.api.Test
 
 /**
  * Headless renders of the Material 3 studio shell. Every scene
@@ -21,54 +21,59 @@ import org.junit.jupiter.api.Test
  * (overflow destination), dark theme and the expanded drawer.
  */
 class DesktopAppRenderTest {
-
-    private fun demoProject(id: String, name: String, account: String) = StudioProject(
+    private fun demoProject(
+        id: String,
+        name: String,
+        account: String,
+    ) = StudioProject(
         id = id,
         name = name,
         account = account,
-        cues = listOf(
-            SceneCue(
-                beatId = "definicion",
-                onScreen = "narrative/definition-card",
-                onText = "EL 92",
-                startFrame = 0,
-                endFrame = 59,
+        cues =
+            listOf(
+                SceneCue(
+                    beatId = "definicion",
+                    onScreen = "narrative/definition-card",
+                    onText = "EL 92",
+                    startFrame = 0,
+                    endFrame = 59,
+                ),
+                SceneCue(
+                    beatId = "porque",
+                    onScreen = "text/keyword-pop",
+                    onText = "NO ES CAPACIDAD",
+                    startFrame = 60,
+                    endFrame = 119,
+                ),
             ),
-            SceneCue(
-                beatId = "porque",
-                onScreen = "text/keyword-pop",
-                onText = "NO ES CAPACIDAD",
-                startFrame = 60,
-                endFrame = 119,
+    )
+
+    private fun loadedState(): StudioState = StudioState().load(demoProject("demo", "Demo", "riqueza_mental"))
+
+    private fun seedAccounts() =
+        listOf(
+            Account(
+                id = "riqueza_mental",
+                label = "Riqueza Mental",
+                seed = "#7C3AED",
+                variant = "dark",
+                voiceId = "helio",
             ),
-        ),
-    )
+            Account(
+                id = "estoico_diario",
+                label = "Estoico Diario",
+                seed = "#0F766E",
+                variant = "dark",
+                voiceId = "helio",
+            ),
+        )
 
-    private fun loadedState(): StudioState =
-        StudioState().load(demoProject("demo", "Demo", "riqueza_mental"))
-
-    private fun seedAccounts() = listOf(
-        Account(
-            id = "riqueza_mental",
-            label = "Riqueza Mental",
-            seed = "#7C3AED",
-            variant = "dark",
-            voiceId = "helio",
-        ),
-        Account(
-            id = "estoico_diario",
-            label = "Estoico Diario",
-            seed = "#0F766E",
-            variant = "dark",
-            voiceId = "helio",
-        ),
-    )
-
-    private fun seedProjects() = listOf(
-        demoProject("demo", "Demo", "riqueza_mental"),
-        demoProject("habitos", "Hábitos que sí duran", "riqueza_mental"),
-        demoProject("estoico-1", "Lo que controlás", "estoico_diario"),
-    )
+    private fun seedProjects() =
+        listOf(
+            demoProject("demo", "Demo", "riqueza_mental"),
+            demoProject("habitos", "Hábitos que sí duran", "riqueza_mental"),
+            demoProject("estoico-1", "Lo que controlás", "estoico_diario"),
+        )
 
     @Test
     fun `desktop app renders headlessly with a loaded project`() {

@@ -26,79 +26,81 @@ import androidx.compose.ui.unit.sp
  * are used verbatim — never hand-picked pairs, and no client
  * substitutes dynamic color for this designed identity.
  */
-val StudioLightColorScheme: ColorScheme = lightColorScheme(
-    primary = Color(0xFF732EE4),
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFEADDFF),
-    onPrimaryContainer = Color(0xFF25005A),
-    secondary = Color(0xFF635B70),
-    onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFE9DEF8),
-    onSecondaryContainer = Color(0xFF1E182B),
-    tertiary = Color(0xFF7E525E),
-    onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFFFD9E1),
-    onTertiaryContainer = Color(0xFF31101B),
-    error = Color(0xFFBA1A1A),
-    onError = Color(0xFFFFFFFF),
-    errorContainer = Color(0xFFFFDAD6),
-    onErrorContainer = Color(0xFF410002),
-    background = Color(0xFFFFFBFF),
-    onBackground = Color(0xFF1D1B1E),
-    surface = Color(0xFFFFFBFF),
-    onSurface = Color(0xFF1D1B1E),
-    surfaceVariant = Color(0xFFE7E0EB),
-    onSurfaceVariant = Color(0xFF49454E),
-    surfaceDim = Color(0xFFDED8E0),
-    surfaceBright = Color(0xFFFEF7FF),
-    surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF8F1FA),
-    surfaceContainer = Color(0xFFF2ECF4),
-    surfaceContainerHigh = Color(0xFFECE6EE),
-    surfaceContainerHighest = Color(0xFFE7E0E8),
-    outline = Color(0xFF7A757F),
-    outlineVariant = Color(0xFFCBC4CF),
-    inverseSurface = Color(0xFF323033),
-    inverseOnSurface = Color(0xFFF5EFF4),
-    inversePrimary = Color(0xFFD2BBFF),
-)
+val StudioLightColorScheme: ColorScheme =
+    lightColorScheme(
+        primary = Color(0xFF732EE4),
+        onPrimary = Color(0xFFFFFFFF),
+        primaryContainer = Color(0xFFEADDFF),
+        onPrimaryContainer = Color(0xFF25005A),
+        secondary = Color(0xFF635B70),
+        onSecondary = Color(0xFFFFFFFF),
+        secondaryContainer = Color(0xFFE9DEF8),
+        onSecondaryContainer = Color(0xFF1E182B),
+        tertiary = Color(0xFF7E525E),
+        onTertiary = Color(0xFFFFFFFF),
+        tertiaryContainer = Color(0xFFFFD9E1),
+        onTertiaryContainer = Color(0xFF31101B),
+        error = Color(0xFFBA1A1A),
+        onError = Color(0xFFFFFFFF),
+        errorContainer = Color(0xFFFFDAD6),
+        onErrorContainer = Color(0xFF410002),
+        background = Color(0xFFFFFBFF),
+        onBackground = Color(0xFF1D1B1E),
+        surface = Color(0xFFFFFBFF),
+        onSurface = Color(0xFF1D1B1E),
+        surfaceVariant = Color(0xFFE7E0EB),
+        onSurfaceVariant = Color(0xFF49454E),
+        surfaceDim = Color(0xFFDED8E0),
+        surfaceBright = Color(0xFFFEF7FF),
+        surfaceContainerLowest = Color(0xFFFFFFFF),
+        surfaceContainerLow = Color(0xFFF8F1FA),
+        surfaceContainer = Color(0xFFF2ECF4),
+        surfaceContainerHigh = Color(0xFFECE6EE),
+        surfaceContainerHighest = Color(0xFFE7E0E8),
+        outline = Color(0xFF7A757F),
+        outlineVariant = Color(0xFFCBC4CF),
+        inverseSurface = Color(0xFF323033),
+        inverseOnSurface = Color(0xFFF5EFF4),
+        inversePrimary = Color(0xFFD2BBFF),
+    )
 
-val StudioDarkColorScheme: ColorScheme = darkColorScheme(
-    primary = Color(0xFFD2BBFF),
-    onPrimary = Color(0xFF3F008E),
-    primaryContainer = Color(0xFF5A00C6),
-    onPrimaryContainer = Color(0xFFEADDFF),
-    secondary = Color(0xFFCDC2DB),
-    onSecondary = Color(0xFF342D40),
-    secondaryContainer = Color(0xFF4B4358),
-    onSecondaryContainer = Color(0xFFE9DEF8),
-    tertiary = Color(0xFFF0B7C5),
-    onTertiary = Color(0xFF4A2530),
-    tertiaryContainer = Color(0xFF643B46),
-    onTertiaryContainer = Color(0xFFFFD9E1),
-    error = Color(0xFFFFB4AB),
-    onError = Color(0xFF690005),
-    errorContainer = Color(0xFF93000A),
-    onErrorContainer = Color(0xFFFFB4AB),
-    background = Color(0xFF1D1B1E),
-    onBackground = Color(0xFFE6E1E6),
-    surface = Color(0xFF1D1B1E),
-    onSurface = Color(0xFFE6E1E6),
-    surfaceVariant = Color(0xFF49454E),
-    onSurfaceVariant = Color(0xFFCBC4CF),
-    surfaceDim = Color(0xFF151218),
-    surfaceBright = Color(0xFF3B383E),
-    surfaceContainerLowest = Color(0xFF0F0D13),
-    surfaceContainerLow = Color(0xFF1D1B20),
-    surfaceContainer = Color(0xFF211F24),
-    surfaceContainerHigh = Color(0xFF2B292F),
-    surfaceContainerHighest = Color(0xFF36343A),
-    outline = Color(0xFF948F99),
-    outlineVariant = Color(0xFF49454E),
-    inverseSurface = Color(0xFFE6E1E6),
-    inverseOnSurface = Color(0xFF323033),
-    inversePrimary = Color(0xFF732EE4),
-)
+val StudioDarkColorScheme: ColorScheme =
+    darkColorScheme(
+        primary = Color(0xFFD2BBFF),
+        onPrimary = Color(0xFF3F008E),
+        primaryContainer = Color(0xFF5A00C6),
+        onPrimaryContainer = Color(0xFFEADDFF),
+        secondary = Color(0xFFCDC2DB),
+        onSecondary = Color(0xFF342D40),
+        secondaryContainer = Color(0xFF4B4358),
+        onSecondaryContainer = Color(0xFFE9DEF8),
+        tertiary = Color(0xFFF0B7C5),
+        onTertiary = Color(0xFF4A2530),
+        tertiaryContainer = Color(0xFF643B46),
+        onTertiaryContainer = Color(0xFFFFD9E1),
+        error = Color(0xFFFFB4AB),
+        onError = Color(0xFF690005),
+        errorContainer = Color(0xFF93000A),
+        onErrorContainer = Color(0xFFFFB4AB),
+        background = Color(0xFF1D1B1E),
+        onBackground = Color(0xFFE6E1E6),
+        surface = Color(0xFF1D1B1E),
+        onSurface = Color(0xFFE6E1E6),
+        surfaceVariant = Color(0xFF49454E),
+        onSurfaceVariant = Color(0xFFCBC4CF),
+        surfaceDim = Color(0xFF151218),
+        surfaceBright = Color(0xFF3B383E),
+        surfaceContainerLowest = Color(0xFF0F0D13),
+        surfaceContainerLow = Color(0xFF1D1B20),
+        surfaceContainer = Color(0xFF211F24),
+        surfaceContainerHigh = Color(0xFF2B292F),
+        surfaceContainerHighest = Color(0xFF36343A),
+        outline = Color(0xFF948F99),
+        outlineVariant = Color(0xFF49454E),
+        inverseSurface = Color(0xFFE6E1E6),
+        inverseOnSurface = Color(0xFF323033),
+        inversePrimary = Color(0xFF732EE4),
+    )
 
 /**
  * Designed type scale: the Material 3 baseline sizes with a
@@ -108,120 +110,137 @@ val StudioDarkColorScheme: ColorScheme = darkColorScheme(
  * No bundled font file: the platform sans keeps every client
  * light and identical in structure.
  */
-val StudioTypography: Typography = Typography(
-    displayLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 57.sp,
-        lineHeight = 64.sp,
-        letterSpacing = (-0.25).sp,
-    ),
-    displayMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 45.sp,
-        lineHeight = 52.sp,
-    ),
-    displaySmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 36.sp,
-        lineHeight = 44.sp,
-    ),
-    headlineLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 32.sp,
-        lineHeight = 40.sp,
-    ),
-    headlineMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 28.sp,
-        lineHeight = 36.sp,
-    ),
-    headlineSmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 24.sp,
-        lineHeight = 32.sp,
-    ),
-    titleLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-    ),
-    titleMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.15.sp,
-    ),
-    titleSmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Medium,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.1.sp,
-    ),
-    bodyLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.5.sp,
-    ),
-    bodyMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.25.sp,
-    ),
-    bodySmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.4.sp,
-    ),
-    labelLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Medium,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.1.sp,
-    ),
-    labelMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Medium,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.5.sp,
-    ),
-    labelSmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.5.sp,
-    ),
-)
+val StudioTypography: Typography =
+    Typography(
+        displayLarge =
+            TextStyle(
+                fontFamily = FontFamily.SansSerif,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 57.sp,
+                lineHeight = 64.sp,
+                letterSpacing = (-0.25).sp,
+            ),
+        displayMedium =
+            TextStyle(
+                fontFamily = FontFamily.SansSerif,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 45.sp,
+                lineHeight = 52.sp,
+            ),
+        displaySmall =
+            TextStyle(
+                fontFamily = FontFamily.SansSerif,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 36.sp,
+                lineHeight = 44.sp,
+            ),
+        headlineLarge =
+            TextStyle(
+                fontFamily = FontFamily.SansSerif,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 32.sp,
+                lineHeight = 40.sp,
+            ),
+        headlineMedium =
+            TextStyle(
+                fontFamily = FontFamily.SansSerif,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 28.sp,
+                lineHeight = 36.sp,
+            ),
+        headlineSmall =
+            TextStyle(
+                fontFamily = FontFamily.SansSerif,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 24.sp,
+                lineHeight = 32.sp,
+            ),
+        titleLarge =
+            TextStyle(
+                fontFamily = FontFamily.SansSerif,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 22.sp,
+                lineHeight = 28.sp,
+            ),
+        titleMedium =
+            TextStyle(
+                fontFamily = FontFamily.SansSerif,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 16.sp,
+                lineHeight = 24.sp,
+                letterSpacing = 0.15.sp,
+            ),
+        titleSmall =
+            TextStyle(
+                fontFamily = FontFamily.SansSerif,
+                fontWeight = FontWeight.Medium,
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                letterSpacing = 0.1.sp,
+            ),
+        bodyLarge =
+            TextStyle(
+                fontFamily = FontFamily.SansSerif,
+                fontWeight = FontWeight.Normal,
+                fontSize = 16.sp,
+                lineHeight = 24.sp,
+                letterSpacing = 0.5.sp,
+            ),
+        bodyMedium =
+            TextStyle(
+                fontFamily = FontFamily.SansSerif,
+                fontWeight = FontWeight.Normal,
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                letterSpacing = 0.25.sp,
+            ),
+        bodySmall =
+            TextStyle(
+                fontFamily = FontFamily.SansSerif,
+                fontWeight = FontWeight.Normal,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                letterSpacing = 0.4.sp,
+            ),
+        labelLarge =
+            TextStyle(
+                fontFamily = FontFamily.SansSerif,
+                fontWeight = FontWeight.Medium,
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                letterSpacing = 0.1.sp,
+            ),
+        labelMedium =
+            TextStyle(
+                fontFamily = FontFamily.SansSerif,
+                fontWeight = FontWeight.Medium,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                letterSpacing = 0.5.sp,
+            ),
+        labelSmall =
+            TextStyle(
+                fontFamily = FontFamily.SansSerif,
+                fontWeight = FontWeight.Medium,
+                fontSize = 11.sp,
+                lineHeight = 16.sp,
+                letterSpacing = 0.5.sp,
+            ),
+    )
 
 /**
  * Designed shape scale: the Material 3 corner family, one step
  * softer on containers so cards, dialogs and sheets feel like
  * one product instead of default rectangles.
  */
-val StudioShapes: Shapes = Shapes(
-    extraSmall = RoundedCornerShape(4.dp),
-    small = RoundedCornerShape(8.dp),
-    medium = RoundedCornerShape(12.dp),
-    large = RoundedCornerShape(16.dp),
-    extraLarge = RoundedCornerShape(28.dp),
-)
+val StudioShapes: Shapes =
+    Shapes(
+        extraSmall = RoundedCornerShape(4.dp),
+        small = RoundedCornerShape(8.dp),
+        medium = RoundedCornerShape(12.dp),
+        large = RoundedCornerShape(16.dp),
+        extraLarge = RoundedCornerShape(28.dp),
+    )
 
 /**
  * The one studio theme. Every surface of every client wraps in

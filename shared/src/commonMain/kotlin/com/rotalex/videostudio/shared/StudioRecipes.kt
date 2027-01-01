@@ -10,7 +10,10 @@ import kotlin.math.roundToInt
  * cta stretched, window durations otherwise preserved so the
  * voice always fits) and default stacked cards.
  */
-fun recipeForAccount(account: String?, recipes: List<Recipe>): Recipe? {
+fun recipeForAccount(
+    account: String?,
+    recipes: List<Recipe>,
+): Recipe? {
     if (account.isNullOrBlank()) return null
     return recipes.firstOrNull { it.name == account }
 }
@@ -36,11 +39,12 @@ fun applyRecipeFrames(
     var cursor = 0
     sorted.forEachIndexed { index, cue ->
         val duration = cue.endFrame - cue.startFrame + 1
-        val extra = when (index) {
-            0 -> hookFrames
-            sorted.lastIndex -> ctaFrames
-            else -> 0
-        }
+        val extra =
+            when (index) {
+                0 -> hookFrames
+                sorted.lastIndex -> ctaFrames
+                else -> 0
+            }
         val start = cursor
         val end = start + duration + extra - 1
         retimed += cue.copy(startFrame = start, endFrame = end)
@@ -49,10 +53,11 @@ fun applyRecipeFrames(
 
     if (recipe.stacking.isEmpty()) return retimed
     return retimed.map { cue ->
-        val additions = recipe.stacking
-            .filter { it.target == "*" || it.target == cue.beatId }
-            .map { it.card }
-            .filter { it.isNotBlank() }
+        val additions =
+            recipe.stacking
+                .filter { it.target == "*" || it.target == cue.beatId }
+                .map { it.card }
+                .filter { it.isNotBlank() }
         if (additions.isEmpty()) {
             cue
         } else {

@@ -6,26 +6,27 @@ import com.rotalex.videostudio.core.engine.render.ThemeTokensLoader
 import com.rotalex.videostudio.shared.StudioState
 import com.rotalex.videostudio.shared.sceneFromState
 import com.rotalex.videostudio.shared.themeAccountFor
+import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import org.junit.jupiter.api.Test
 
 class DesktopSceneTest {
-
-    private fun project(account: String) = StudioProject(
-        id = "demo",
-        name = "Demo",
-        account = account,
-        cues = listOf(
-            SceneCue(
-                beatId = "definicion",
-                onScreen = "narrative/definition-card",
-                onText = "EL 92",
-                startFrame = 0,
-                endFrame = 59,
-            ),
-        ),
-    )
+    private fun project(account: String) =
+        StudioProject(
+            id = "demo",
+            name = "Demo",
+            account = account,
+            cues =
+                listOf(
+                    SceneCue(
+                        beatId = "definicion",
+                        onScreen = "narrative/definition-card",
+                        onText = "EL 92",
+                        startFrame = 0,
+                        endFrame = 59,
+                    ),
+                ),
+        )
 
     private fun sceneFor(account: String): com.rotalex.videostudio.render.Scene {
         val bundled = ThemeTokensLoader.bundledAccounts()

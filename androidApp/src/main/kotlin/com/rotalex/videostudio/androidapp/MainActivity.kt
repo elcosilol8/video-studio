@@ -9,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,10 +17,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -44,9 +44,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import com.rotalex.videostudio.shared.parsePairingCode
 import com.rotalex.videostudio.shared.StudioIcons
 import com.rotalex.videostudio.shared.StudioTheme
+import com.rotalex.videostudio.shared.parsePairingCode
 import java.util.concurrent.Executors
 
 /** Default API server address shown in configuration. */
@@ -125,7 +125,6 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-
 
     private companion object {
         const val PREFS_NAME = "studio-endpoint"
@@ -261,20 +260,27 @@ private fun probe(
 
 /** Status line on a tonal surface, with progress while probing. */
 @Composable
-private fun ConfigStatus(message: String, testing: Boolean) {
-    val failed = !testing && !message.startsWith("Conexión correcta") &&
-        !message.startsWith("Código")
+private fun ConfigStatus(
+    message: String,
+    testing: Boolean,
+) {
+    val failed =
+        !testing &&
+            !message.startsWith("Conexión correcta") &&
+            !message.startsWith("Código")
     Surface(
-        color = if (failed) {
-            MaterialTheme.colorScheme.errorContainer
-        } else {
-            MaterialTheme.colorScheme.secondaryContainer
-        },
-        contentColor = if (failed) {
-            MaterialTheme.colorScheme.onErrorContainer
-        } else {
-            MaterialTheme.colorScheme.onSecondaryContainer
-        },
+        color =
+            if (failed) {
+                MaterialTheme.colorScheme.errorContainer
+            } else {
+                MaterialTheme.colorScheme.secondaryContainer
+            },
+        contentColor =
+            if (failed) {
+                MaterialTheme.colorScheme.onErrorContainer
+            } else {
+                MaterialTheme.colorScheme.onSecondaryContainer
+            },
         shape = MaterialTheme.shapes.large,
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -297,9 +303,10 @@ private fun PairingCard(
     onChange: (String, com.rotalex.videostudio.shared.StudioConnection?) -> Unit,
 ) {
     Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+        colors =
+            CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            ),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(

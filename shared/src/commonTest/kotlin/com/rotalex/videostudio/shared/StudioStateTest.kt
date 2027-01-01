@@ -2,34 +2,35 @@ package com.rotalex.videostudio.shared
 
 import com.rotalex.videostudio.core.domain.SceneCue
 import com.rotalex.videostudio.core.domain.StudioProject
+import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlin.test.Test
 
 class StudioStateTest {
-
-    private fun project(name: String = "Demo") = StudioProject(
-        id = "demo",
-        name = name,
-        account = "riqueza_mental",
-        cues = listOf(
-            SceneCue(
-                beatId = "definicion",
-                onScreen = "narrative/definition-card",
-                onText = "EL 92",
-                startFrame = 0,
-                endFrame = 59,
-            ),
-            SceneCue(
-                beatId = "porque",
-                onScreen = "text/keyword-pop",
-                onText = "NO ES CAPACIDAD",
-                startFrame = 60,
-                endFrame = 119,
-            ),
-        ),
-    )
+    private fun project(name: String = "Demo") =
+        StudioProject(
+            id = "demo",
+            name = name,
+            account = "riqueza_mental",
+            cues =
+                listOf(
+                    SceneCue(
+                        beatId = "definicion",
+                        onScreen = "narrative/definition-card",
+                        onText = "EL 92",
+                        startFrame = 0,
+                        endFrame = 59,
+                    ),
+                    SceneCue(
+                        beatId = "porque",
+                        onScreen = "text/keyword-pop",
+                        onText = "NO ES CAPACIDAD",
+                        startFrame = 60,
+                        endFrame = 119,
+                    ),
+                ),
+        )
 
     @Test
     fun loadResetsSelectionPlayheadDirtyAndHistory() {
@@ -68,10 +69,23 @@ class StudioStateTest {
     fun editCueTextPushesUndoAndSetsDirty() {
         val state = StudioState().load(project()).editCueText("porque", "NUEVO TEXTO")
 
-        assertEquals("NUEVO TEXTO", state.project?.cues?.get(1)?.onText)
+        assertEquals(
+            "NUEVO TEXTO",
+            state.project
+                ?.cues
+                ?.get(1)
+                ?.onText,
+        )
         assertTrue(state.dirty)
         assertEquals(1, state.undoStack.size)
-        assertEquals("EL 92", state.undoStack.single().project.cues.first().onText)
+        assertEquals(
+            "EL 92",
+            state.undoStack
+                .single()
+                .project.cues
+                .first()
+                .onText,
+        )
     }
 
     @Test
@@ -88,14 +102,32 @@ class StudioStateTest {
     fun undoRedoRoundTripAndNewEditClearsRedo() {
         val edited = StudioState().load(project()).editCueText("definicion", "EL 93")
         val undone = edited.undo()
-        assertEquals("EL 92", undone.project?.cues?.first()?.onText)
+        assertEquals(
+            "EL 92",
+            undone.project
+                ?.cues
+                ?.first()
+                ?.onText,
+        )
         assertEquals(1, undone.redoStack.size)
 
         val redone = undone.redo()
-        assertEquals("EL 93", redone.project?.cues?.first()?.onText)
+        assertEquals(
+            "EL 93",
+            redone.project
+                ?.cues
+                ?.first()
+                ?.onText,
+        )
 
         val branched = undone.editCueText("definicion", "EL 94")
-        assertEquals("EL 94", branched.project?.cues?.first()?.onText)
+        assertEquals(
+            "EL 94",
+            branched.project
+                ?.cues
+                ?.first()
+                ?.onText,
+        )
         assertTrue(branched.redoStack.isEmpty())
         assertEquals(branched, branched.redo())
     }

@@ -12,19 +12,19 @@ import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
-import io.ktor.client.statement.bodyAsText
 import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
-import io.ktor.http.contentType
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
 
 /** The session token header every protected API route requires. */
 const val STUDIO_TOKEN_HEADER: String = "X-Studio-Token"
@@ -45,16 +45,18 @@ class StudioApiClient(
     private val baseUrl: String,
     private val tokenProvider: () -> String? = { null },
     private val client: HttpClient,
-    private val json: Json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-    },
+    private val json: Json =
+        Json {
+            ignoreUnknownKeys = true
+            encodeDefaults = true
+        },
 ) {
-    suspend fun health(): Boolean = try {
-        client.get(url("/api/health")) { authenticate() }.status.isSuccess()
-    } catch (_: Exception) {
-        false
-    }
+    suspend fun health(): Boolean =
+        try {
+            client.get(url("/api/health")) { authenticate() }.status.isSuccess()
+        } catch (_: Exception) {
+            false
+        }
 
     suspend fun listProjects(): List<StudioProject> {
         val body = client.get(url("/api/projects")) { authenticate() }.successText()
@@ -68,20 +70,22 @@ class StudioApiClient(
     }
 
     suspend fun createProject(draft: StudioProjectDraft): StudioProject {
-        val response = client.post(url("/api/projects")) {
-            authenticate()
-            contentType(ContentType.Application.Json)
-            setBody(json.encodeToString(draft))
-        }
+        val response =
+            client.post(url("/api/projects")) {
+                authenticate()
+                contentType(ContentType.Application.Json)
+                setBody(json.encodeToString(draft))
+            }
         return json.decodeFromString(StudioProject.serializer(), response.successText())
     }
 
     suspend fun saveProject(project: StudioProject): StudioProject {
-        val response = client.put(url("/api/projects/${project.id}")) {
-            authenticate()
-            contentType(ContentType.Application.Json)
-            setBody(json.encodeToString(project))
-        }
+        val response =
+            client.put(url("/api/projects/${project.id}")) {
+                authenticate()
+                contentType(ContentType.Application.Json)
+                setBody(json.encodeToString(project))
+            }
         return json.decodeFromString(StudioProject.serializer(), response.successText())
     }
 
@@ -106,20 +110,22 @@ class StudioApiClient(
     }
 
     suspend fun createAccount(bundle: AccountBundle): AccountBundle {
-        val response = client.post(url("/api/accounts")) {
-            authenticate()
-            contentType(ContentType.Application.Json)
-            setBody(json.encodeToString(bundle))
-        }
+        val response =
+            client.post(url("/api/accounts")) {
+                authenticate()
+                contentType(ContentType.Application.Json)
+                setBody(json.encodeToString(bundle))
+            }
         return json.decodeFromString(AccountBundle.serializer(), response.successText())
     }
 
     suspend fun updateAccount(bundle: AccountBundle): AccountBundle {
-        val response = client.put(url("/api/accounts/${bundle.account.id}")) {
-            authenticate()
-            contentType(ContentType.Application.Json)
-            setBody(json.encodeToString(bundle))
-        }
+        val response =
+            client.put(url("/api/accounts/${bundle.account.id}")) {
+                authenticate()
+                contentType(ContentType.Application.Json)
+                setBody(json.encodeToString(bundle))
+            }
         return json.decodeFromString(AccountBundle.serializer(), response.successText())
     }
 

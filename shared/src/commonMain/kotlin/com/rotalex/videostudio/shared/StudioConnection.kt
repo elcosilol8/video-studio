@@ -71,19 +71,31 @@ fun validateStudioConnection(
 fun parsePairingCode(raw: String): StudioConnection? {
     val text = raw.trim()
     val prefix = "videostudio://connect?"
-    if (!text.startsWith(prefix)) return null
-    val params = text.removePrefix(prefix).split('&')
-        .mapNotNull { part ->
-            val split = part.indexOf('=')
-            if (split <= 0) {
-                null
-            } else {
-                part.substring(0, split) to percentDecode(part.substring(split + 1))
-            }
-        }.toMap()
-    val url = params["url"]?.takeIf { it.isNotBlank() } ?: return null
-    return StudioConnection(serverUrl = url, token = params["token"]).normalized()
+    val params =
+        if (!text.startsWith(prefix)) {
+            emptyMap()
+        } else {
+            text
+                .removePrefix(prefix)
+                .split('&')
+                .mapNotNull { part ->
+                    val split = part.indexOf('=')
+                    if (split <= 0) {
+                        null
+                    } else {
+                        part.substring(0, split) to
+                            percentDecode(part.substring(split + 1))
+                    }
+                }.toMap()
+        }
+    val url = params["url"]?.takeIf { it.isNotBlank() }
+    return url?.let {
+        StudioConnection(serverUrl = it, token = params["token"]).normalized()
+    }
 }
+
+private const val HEX_RADIX: Int = 16
+private const val PERCENT_ESCAPE_LENGTH: Int = 3
 
 private fun percentDecode(value: String): String {
     val bytes = mutableListOf<Byte>()
@@ -91,10 +103,10 @@ private fun percentDecode(value: String): String {
     while (index < value.length) {
         val char = value[index]
         if (char == '%' && index + 2 < value.length) {
-            val hex = value.substring(index + 1, index + 3).toIntOrNull(16)
+            val hex = value.substring(index + 1, index + PERCENT_ESCAPE_LENGTH).toIntOrNull(HEX_RADIX)
             if (hex != null) {
                 bytes.add(hex.toByte())
-                index += 3
+                index += PERCENT_ESCAPE_LENGTH
                 continue
             }
         }

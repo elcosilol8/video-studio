@@ -44,11 +44,12 @@ import androidx.compose.ui.unit.dp
 internal fun CuesSectionContent(holder: EditorShellState) {
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp)
-            .widthIn(max = CONTENT_MAX_WIDTH_DP.dp),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp)
+                .widthIn(max = CONTENT_MAX_WIDTH_DP.dp),
     ) {
         Text("Escenas", style = MaterialTheme.typography.titleMedium)
         holder.state.project?.cues.orEmpty().forEach { cue ->
@@ -59,27 +60,32 @@ internal fun CuesSectionContent(holder: EditorShellState) {
                     Icon(
                         StudioIcons.PlayArrow,
                         contentDescription = null,
-                        tint = if (selected) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
+                        tint =
+                            if (selected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
                     )
                 },
-                colors = ListItemDefaults.colors(
-                    containerColor = if (selected) {
-                        MaterialTheme.colorScheme.secondaryContainer
-                    } else {
-                        Color.Transparent
-                    },
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable {
-                        holder.state = holder.state.selectCue(cue.beatId)
-                            .setPlayhead(cue.startFrame)
-                    }
-                    .testTag("cue-${cue.beatId}"),
+                colors =
+                    ListItemDefaults.colors(
+                        containerColor =
+                            if (selected) {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            } else {
+                                Color.Transparent
+                            },
+                    ),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            holder.state =
+                                holder.state
+                                    .selectCue(cue.beatId)
+                                    .setPlayhead(cue.startFrame)
+                        }.testTag("cue-${cue.beatId}"),
             )
         }
         Spacer(modifier = Modifier.height(8.dp))
@@ -148,11 +154,12 @@ internal fun CueActionRows(holder: EditorShellState) {
         OutlinedButton(
             onClick = {
                 holder.state.selectedBeatId?.let { beatId ->
-                    holder.state = if (selectedCue?.onScreen == null) {
-                        holder.state.showCue(beatId)
-                    } else {
-                        holder.state.hideCue(beatId)
-                    }
+                    holder.state =
+                        if (selectedCue?.onScreen == null) {
+                            holder.state.showCue(beatId)
+                        } else {
+                            holder.state.hideCue(beatId)
+                        }
                 }
             },
             enabled = selectedCue != null,
@@ -194,34 +201,7 @@ internal fun StyleFields(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = modifier.fillMaxWidth(),
     ) {
-        Text("Plataforma", style = MaterialTheme.typography.titleMedium)
-        val platforms = listOf(
-            "off" to "Ninguna",
-            "tiktok" to "TikTok",
-            "reels" to "Reels",
-            "shorts" to "Shorts",
-        )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            platforms.forEach { (value, label) ->
-                FilterChip(
-                    selected = holder.state.platform == value,
-                    onClick = { holder.state = holder.state.setPlatform(value) },
-                    label = { Text(label, maxLines = 1) },
-                    leadingIcon = if (holder.state.platform == value) {
-                        {
-                            Icon(
-                                StudioIcons.Check,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    } else {
-                        null
-                    },
-                    modifier = Modifier.testTag("platform-$value"),
-                )
-            }
-        }
+        PlatformChips(holder)
         HorizontalDivider()
         Text("Banda sonora", style = MaterialTheme.typography.titleMedium)
         ListItem(
@@ -249,27 +229,26 @@ internal fun StyleFields(
     }
 }
 
-/** Project switcher as filter chips in a scrolling row. */
+/** Platform safe-zone choices as single-choice filter chips. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ProjectStrip(holder: EditorShellState) {
-    if (holder.projects.isNotEmpty()) {
-        // Row (not LazyRow): a lazy container inside the editor's
-        // verticalScroll column receives infinite height and
-        // crashes measure - the same nested-scroll class of bug
-        // as the preview cards. Project counts are small.
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-        ) {
-            holder.projects.forEach { project ->
-                val selected = holder.state.project?.id == project.id
-                FilterChip(
-                    selected = selected,
-                    onClick = { holder.loadProject(project, holder.scope) },
-                    label = { Text(project.name) },
-                    leadingIcon = if (selected) {
+private fun PlatformChips(holder: EditorShellState) {
+    Text("Plataforma", style = MaterialTheme.typography.titleMedium)
+    val platforms =
+        listOf(
+            "off" to "Ninguna",
+            "tiktok" to "TikTok",
+            "reels" to "Reels",
+            "shorts" to "Shorts",
+        )
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        platforms.forEach { (value, label) ->
+            FilterChip(
+                selected = holder.state.platform == value,
+                onClick = { holder.state = holder.state.setPlatform(value) },
+                label = { Text(label, maxLines = 1) },
+                leadingIcon =
+                    if (holder.state.platform == value) {
                         {
                             Icon(
                                 StudioIcons.Check,
@@ -280,6 +259,45 @@ internal fun ProjectStrip(holder: EditorShellState) {
                     } else {
                         null
                     },
+                modifier = Modifier.testTag("platform-$value"),
+            )
+        }
+    }
+}
+
+/** Project switcher as filter chips in a scrolling row. */
+@Composable
+internal fun ProjectStrip(holder: EditorShellState) {
+    if (holder.projects.isNotEmpty()) {
+        // Row (not LazyRow): a lazy container inside the editor's
+        // verticalScroll column receives infinite height and
+        // crashes measure - the same nested-scroll class of bug
+        // as the preview cards. Project counts are small.
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+        ) {
+            holder.projects.forEach { project ->
+                val selected = holder.state.project?.id == project.id
+                FilterChip(
+                    selected = selected,
+                    onClick = { holder.loadProject(project, holder.scope) },
+                    label = { Text(project.name) },
+                    leadingIcon =
+                        if (selected) {
+                            {
+                                Icon(
+                                    StudioIcons.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        } else {
+                            null
+                        },
                 )
             }
         }
@@ -291,9 +309,10 @@ internal fun ProjectStrip(holder: EditorShellState) {
 internal fun SelectedCueCard(holder: EditorShellState) {
     val cue = holder.selectedCue
     Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ),
+        colors =
+            CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(

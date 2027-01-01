@@ -49,26 +49,27 @@ data class StudioState(
     val bandSfx: List<String> = listOf("hook", "cta"),
     val platform: String = "off",
 ) {
-    fun load(project: StudioProject): StudioState = copy(
-        project = project,
-        selectedBeatId = project.cues.firstOrNull()?.beatId,
-        playheadFrame = 0,
-        zoom = 1f,
-        dirty = false,
-        jobId = null,
-        undoStack = emptyList(),
-        redoStack = emptyList(),
-        revision = 0,
-        savedRevision = 0,
-        themeAccount = project.account,
-        bandEnabled = false,
-        bandStyle = "percusion",
-        bandGainDb = -18.0,
-        bandDuckDb = -4.0,
-        bandSfxDb = -12.0,
-        bandSfx = listOf("hook", "cta"),
-        platform = "off",
-    )
+    fun load(project: StudioProject): StudioState =
+        copy(
+            project = project,
+            selectedBeatId = project.cues.firstOrNull()?.beatId,
+            playheadFrame = 0,
+            zoom = 1f,
+            dirty = false,
+            jobId = null,
+            undoStack = emptyList(),
+            redoStack = emptyList(),
+            revision = 0,
+            savedRevision = 0,
+            themeAccount = project.account,
+            bandEnabled = false,
+            bandStyle = "percusion",
+            bandGainDb = -18.0,
+            bandDuckDb = -4.0,
+            bandSfxDb = -12.0,
+            bandSfx = listOf("hook", "cta"),
+            platform = "off",
+        )
 
     fun selectCue(beatId: String): StudioState {
         val current = project ?: return this
@@ -82,20 +83,22 @@ data class StudioState(
 
     fun zoomOut(): StudioState = copy(zoom = (zoom / ZOOM_STEP).coerceAtLeast(MIN_ZOOM))
 
-    private fun snapshot(): StateSnapshot? = project?.let {
-        StateSnapshot(it, themeAccount, bandEnabled, bandStyle, bandGainDb, bandDuckDb, bandSfxDb, bandSfx)
-    }
+    private fun snapshot(): StateSnapshot? =
+        project?.let {
+            StateSnapshot(it, themeAccount, bandEnabled, bandStyle, bandGainDb, bandDuckDb, bandSfxDb, bandSfx)
+        }
 
-    private fun withSnapshot(snapshot: StateSnapshot): StudioState = copy(
-        project = snapshot.project,
-        themeAccount = snapshot.themeAccount,
-        bandEnabled = snapshot.bandEnabled,
-        bandStyle = snapshot.bandStyle,
-        bandGainDb = snapshot.bandGainDb,
-        bandDuckDb = snapshot.bandDuckDb,
-        bandSfxDb = snapshot.bandSfxDb,
-        bandSfx = snapshot.bandSfx,
-    )
+    private fun withSnapshot(snapshot: StateSnapshot): StudioState =
+        copy(
+            project = snapshot.project,
+            themeAccount = snapshot.themeAccount,
+            bandEnabled = snapshot.bandEnabled,
+            bandStyle = snapshot.bandStyle,
+            bandGainDb = snapshot.bandGainDb,
+            bandDuckDb = snapshot.bandDuckDb,
+            bandSfxDb = snapshot.bandSfxDb,
+            bandSfx = snapshot.bandSfx,
+        )
 
     /**
      * Applies an edit as one undoable step: the previous
@@ -116,42 +119,67 @@ data class StudioState(
         )
     }
 
-    fun editCueText(beatId: String, text: String): StudioState = editProject { current ->
-        current.copy(
-            cues = current.cues.map { cue ->
-                if (cue.beatId == beatId) cue.copy(onText = text) else cue
-            },
-        )
-    }
+    fun editCueText(
+        beatId: String,
+        text: String,
+    ): StudioState =
+        editProject { current ->
+            current.copy(
+                cues =
+                    current.cues.map { cue ->
+                        if (cue.beatId == beatId) cue.copy(onText = text) else cue
+                    },
+            )
+        }
 
     /** Moves one cue so it starts at [newStart] (clamped by neighbors). */
-    fun moveCue(beatId: String, newStart: Int): StudioState = editProject { current ->
-        current.copy(cues = moveCueFrames(current.cues, beatId, newStart))
-    }
+    fun moveCue(
+        beatId: String,
+        newStart: Int,
+    ): StudioState =
+        editProject { current ->
+            current.copy(cues = moveCueFrames(current.cues, beatId, newStart))
+        }
 
     /** Resizes one cue from either edge (clamped, duration ≥ 1). */
-    fun resizeCue(beatId: String, newStart: Int? = null, newEnd: Int? = null): StudioState =
+    fun resizeCue(
+        beatId: String,
+        newStart: Int? = null,
+        newEnd: Int? = null,
+    ): StudioState =
         editProject { current ->
             current.copy(cues = resizeCueFrames(current.cues, beatId, newStart, newEnd))
         }
 
     /** Stacks [card] onto one cue (see [stackCardFrames]). */
-    fun stackCard(beatId: String, card: String): StudioState = editProject { current ->
-        current.copy(cues = stackCardFrames(current.cues, beatId, card))
-    }
+    fun stackCard(
+        beatId: String,
+        card: String,
+    ): StudioState =
+        editProject { current ->
+            current.copy(cues = stackCardFrames(current.cues, beatId, card))
+        }
 
     /** Removes the first matching stacked card from one cue. */
-    fun unstackCard(beatId: String, card: String): StudioState = editProject { current ->
-        current.copy(cues = unstackCardFrames(current.cues, beatId, card))
-    }
+    fun unstackCard(
+        beatId: String,
+        card: String,
+    ): StudioState =
+        editProject { current ->
+            current.copy(cues = unstackCardFrames(current.cues, beatId, card))
+        }
 
     /** Hides one cue so its frames render the quiet stage. */
-    fun hideCue(beatId: String): StudioState = editProject { current ->
-        current.copy(cues = setCueVisibleFrames(current.cues, beatId, visible = false))
-    }
+    fun hideCue(beatId: String): StudioState =
+        editProject { current ->
+            current.copy(cues = setCueVisibleFrames(current.cues, beatId, visible = false))
+        }
 
     /** Shows a hidden cue again on [screen]. */
-    fun showCue(beatId: String, screen: String = "text/keyword-pop"): StudioState =
+    fun showCue(
+        beatId: String,
+        screen: String = "text/keyword-pop",
+    ): StudioState =
         editProject { current ->
             current.copy(cues = setCueVisibleFrames(current.cues, beatId, visible = true, restoreScreen = screen))
         }
@@ -160,21 +188,25 @@ data class StudioState(
     fun duplicateCue(beatId: String): StudioState {
         val current = project ?: return this
         val before = current.cues.map { it.beatId }.toSet()
-        val edited = editProject { proj ->
-            proj.copy(cues = duplicateCueFrames(proj.cues, beatId))
-        }
-        val copyId = edited.project?.cues
-            ?.map { it.beatId }
-            ?.firstOrNull { it !in before }
-            ?: return edited
+        val edited =
+            editProject { proj ->
+                proj.copy(cues = duplicateCueFrames(proj.cues, beatId))
+            }
+        val copyId =
+            edited.project
+                ?.cues
+                ?.map { it.beatId }
+                ?.firstOrNull { it !in before }
+                ?: return edited
         return edited.copy(selectedBeatId = copyId)
     }
 
     /** Deletes one cue; selection moves to the next remaining cue. */
     fun deleteCue(beatId: String): StudioState {
-        val edited = editProject { current ->
-            current.copy(cues = deleteCueFrames(current.cues, beatId))
-        }
+        val edited =
+            editProject { current ->
+                current.copy(cues = deleteCueFrames(current.cues, beatId))
+            }
         if (edited.selectedBeatId != beatId) return edited
         val remaining = edited.project?.cues.orEmpty()
         val next = remaining.firstOrNull { it.beatId >= beatId } ?: remaining.lastOrNull()
@@ -208,10 +240,11 @@ data class StudioState(
      * completion for the current revision clears the dirty flag;
      * a stale completion leaves newer edits dirty.
      */
-    fun markSaved(savedRevisionValue: Int = revision): StudioState = copy(
-        dirty = savedRevisionValue < revision,
-        savedRevision = maxOf(this.savedRevision, savedRevisionValue),
-    )
+    fun markSaved(savedRevisionValue: Int = revision): StudioState =
+        copy(
+            dirty = savedRevisionValue < revision,
+            savedRevision = maxOf(this.savedRevision, savedRevisionValue),
+        )
 
     /** Enables or disables the soundtrack band (one undoable edit). */
     fun toggleBand(enabled: Boolean): StudioState {
@@ -229,8 +262,11 @@ data class StudioState(
     /** Replaces the whole band config (one undoable edit). */
     fun setBand(band: Band): StudioState {
         val current = project ?: return this
-        if (band.style == bandStyle && band.gainDb == bandGainDb &&
-            band.duckDb == bandDuckDb && band.sfxDb == bandSfxDb && band.sfx == bandSfx
+        if (band.style == bandStyle &&
+            band.gainDb == bandGainDb &&
+            band.duckDb == bandDuckDb &&
+            band.sfxDb == bandSfxDb &&
+            band.sfx == bandSfx
         ) {
             return this
         }
@@ -264,9 +300,10 @@ data class StudioState(
      * retimed/stacked frames plus the recipe's theme account.
      */
     fun applyRecipe(recipe: Recipe): StudioState {
-        val edited = editProject { current ->
-            current.copy(cues = applyRecipeFrames(current.cues, recipe))
-        }
+        val edited =
+            editProject { current ->
+                current.copy(cues = applyRecipeFrames(current.cues, recipe))
+            }
         return edited.copy(themeAccount = recipe.name)
     }
 

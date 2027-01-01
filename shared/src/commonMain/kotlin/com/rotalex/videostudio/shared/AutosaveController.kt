@@ -50,12 +50,13 @@ class AutosaveController(
         state.project ?: return
         pendingState = state
         timerJob?.cancel()
-        timerJob = workScope.launch {
-            delay(debounceMillis)
-            if (currentCoroutineContext().isActive) {
-                runPending()
+        timerJob =
+            workScope.launch {
+                delay(debounceMillis)
+                if (currentCoroutineContext().isActive) {
+                    runPending()
+                }
             }
-        }
     }
 
     /**
@@ -109,5 +110,4 @@ class AutosaveController(
             }
         }
     }
-
 }
