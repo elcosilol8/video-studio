@@ -2,7 +2,7 @@ name: Artifacts 300k
 on:
   workflow_dispatch:
   push:
-    branches: [integracion-300k]
+    branches: [integracion-300k, integracion-motor-f]
 jobs:
   artifacts:
     runs-on: ubuntu-latest
