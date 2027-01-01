@@ -19,9 +19,10 @@ internal fun activateAction(
                     actionId = action.id,
                     jobId =
                         if (action.id == "open-job" || action.id == "cancel-job") {
-                            snapshot.jobs.firstOrNull {
-                                it.state.lowercase() !in TERMINAL_JOB_STATES
-                            }?.id ?: snapshot.jobs.firstOrNull()?.id
+                            snapshot.jobs
+                                .firstOrNull {
+                                    it.state.lowercase() !in TERMINAL_JOB_STATES
+                                }?.id ?: snapshot.jobs.firstOrNull()?.id
                         } else {
                             null
                         },

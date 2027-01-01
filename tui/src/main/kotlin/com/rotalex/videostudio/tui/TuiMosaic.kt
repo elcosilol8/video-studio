@@ -11,8 +11,8 @@ import com.jakewharton.mosaic.modifier.Modifier
 import com.jakewharton.mosaic.runMosaicMain
 import com.jakewharton.mosaic.ui.Column
 import com.jakewharton.mosaic.ui.Text
-import kotlin.system.exitProcess
 import kotlinx.coroutines.awaitCancellation
+import kotlin.system.exitProcess
 
 /** The Mosaic main screen: the shared snapshot lines, one per row. */
 @Composable
