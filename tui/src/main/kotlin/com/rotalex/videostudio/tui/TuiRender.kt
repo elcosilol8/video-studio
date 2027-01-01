@@ -199,7 +199,7 @@ private fun sectionLines(
                 listOf("  (no jobs recorded)")
             } else {
                 snapshot.jobs.mapIndexed { index, job ->
-                    val session = job.session?.let { "  session=$it" } ?: ""
+                    val session = job.session?.let { "  session=$it" }.orEmpty()
                     "${cursor(index, state)}${job.id}  ${job.state}  ${job.target}$session"
                 }
             }
