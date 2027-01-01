@@ -2,10 +2,10 @@ package com.rotalex.videostudio.shared
 
 import com.rotalex.videostudio.core.domain.Account
 import com.rotalex.videostudio.core.domain.StudioProject
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.Test
 
 class StudioLibraryTest {
     @Test
