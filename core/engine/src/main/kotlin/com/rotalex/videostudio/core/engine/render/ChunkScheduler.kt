@@ -230,7 +230,8 @@ class ChunkScheduler(
             lock.withLock {
                 learnedBytesPerFrame = (actual / outcome.unit.chunk.frameCount).coerceAtLeast(1)
                 pending.replaceAll { entry ->
-                    Entry(entry.unit, entry.unit.chunk.frameCount.toLong() * learnedBytesPerFrame)
+                    val frames = entry.unit.chunk.frameCount.toLong()
+                    Entry(entry.unit, frames * learnedBytesPerFrame)
                 }
             }
         }

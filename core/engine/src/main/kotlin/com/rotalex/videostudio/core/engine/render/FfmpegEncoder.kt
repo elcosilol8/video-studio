@@ -38,23 +38,36 @@ class FfmpegEncoder(
     ): FfmpegResult {
         require(Files.isDirectory(framesDir)) { "Frames directory not found: $framesDir" }
         require(Files.isRegularFile(narrationWav)) { "Narration file not found: $narrationWav" }
-        val command = listOf(
-            (resolvedBinary ?: Path.of("ffmpeg")).toString(),
-            "-y",
-            "-framerate", "30",
-            "-i", framesDir.resolve("%05d.png").toString(),
-            "-i", narrationWav.toString(),
-            "-c:v", "libx264",
-            "-preset", preset,
-            "-crf", crf.toString(),
-            "-pix_fmt", "yuv420p",
-            "-g", "60",
-            "-c:a", "aac",
-            "-b:a", "192k",
-            "-ar", "48000",
-            "-movflags", "+faststart",
-            output.toString(),
-        )
+        val command =
+            listOf(
+                (resolvedBinary ?: Path.of("ffmpeg")).toString(),
+                "-y",
+                "-framerate",
+                "30",
+                "-i",
+                framesDir.resolve("%05d.png").toString(),
+                "-i",
+                narrationWav.toString(),
+                "-c:v",
+                "libx264",
+                "-preset",
+                preset,
+                "-crf",
+                crf.toString(),
+                "-pix_fmt",
+                "yuv420p",
+                "-g",
+                "60",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "192k",
+                "-ar",
+                "48000",
+                "-movflags",
+                "+faststart",
+                output.toString(),
+            )
         if (dryRun) {
             return FfmpegResult(command = command, output = output.toString(), executed = false)
         }
@@ -314,12 +327,15 @@ class FfmpegEncoder(
         const val GREEN_SHIFT: Int = 8
         const val NANOS_PER_MS: Long = 1_000_000L
 
-        fun locateDefaultBinary(): Path? = BinaryLocator.locate(
-            "ffmpeg",
-            configuredPath = System.getenv("FFMPEG_BIN")
-                ?.takeIf { it.isNotBlank() }
-                ?.let { Path.of(it) },
-        )
+        fun locateDefaultBinary(): Path? =
+            BinaryLocator.locate(
+                "ffmpeg",
+                configuredPath =
+                    System
+                        .getenv("FFMPEG_BIN")
+                        ?.takeIf { it.isNotBlank() }
+                        ?.let { Path.of(it) },
+            )
     }
 }
 

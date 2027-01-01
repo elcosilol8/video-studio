@@ -384,7 +384,9 @@ class ChunkContentCache(
         nowMs: Long,
     ): Boolean {
         val fields =
-            runCatching { Files.readString(pinFile) }.getOrNull().orEmpty()
+            runCatching { Files.readString(pinFile) }
+                .getOrNull()
+                .orEmpty()
                 .trim()
                 .split(Regex("\\s+"))
                 .mapNotNull { token ->
@@ -432,10 +434,12 @@ class ChunkContentCache(
                 val lines = runCatching { Files.readAllLines(file) }.getOrDefault(emptyList())
                 val header = lines.firstOrNull().orEmpty()
                 val fields =
-                    header.split(Regex("\\s+")).mapNotNull { token ->
-                        val parts = token.split("=", limit = 2)
-                        if (parts.size == 2) parts[0] to parts[1] else null
-                    }.toMap()
+                    header
+                        .split(Regex("\\s+"))
+                        .mapNotNull { token ->
+                            val parts = token.split("=", limit = 2)
+                            if (parts.size == 2) parts[0] to parts[1] else null
+                        }.toMap()
                 val expires = fields["expires"]?.toLongOrNull()
                 val pid = fields["pid"]?.toLongOrNull()
                 val live = expires != null && now < expires && (pid == null || pidAlive(pid))
@@ -580,7 +584,10 @@ class ChunkContentCache(
     private fun pinPath(
         key: String,
         owner: String,
-    ): Path = root.resolve(PINS_DIR).resolve(key + "." + sanitizeOwner(owner))
+    ): Path =
+        root
+            .resolve(PINS_DIR)
+            .resolve(key + "." + sanitizeOwner(owner))
 
     private fun sanitizeOwner(owner: String): String =
         owner.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { DEFAULT_PIN_OWNER }

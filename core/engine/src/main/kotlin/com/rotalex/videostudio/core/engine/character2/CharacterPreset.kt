@@ -9,7 +9,6 @@ package com.rotalex.videostudio.core.engine.character2
  * (66) and behaviours (67) stay in their modules; this is the
  * contract that makes them one usable preset.
  */
-
 /** One draw instruction of a resolved character frame. */
 public sealed interface CharacterDrawCommand {
     public val drawOrder: Int
@@ -100,7 +99,12 @@ public class CharacterPreset(
     public fun toCardParams(): Map<String, String> =
         mapOf(
             "character" to id,
-            "characterSkin" to skinStack.resolve().keys.sorted().joinToString(","),
+            "characterSkin" to
+                skinStack
+                    .resolve()
+                    .keys
+                    .sorted()
+                    .joinToString(","),
             "characterSeed" to seed.toString(),
         )
 

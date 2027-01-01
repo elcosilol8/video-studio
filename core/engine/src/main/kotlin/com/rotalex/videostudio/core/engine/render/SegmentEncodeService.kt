@@ -167,8 +167,10 @@ class SegmentEncodeService(
         Files.writeString(manifestPath(file), json.encodeToString(manifest) + "\n")
     }
 
-    private fun manifestPath(file: Path): Path =
-        file.resolveSibling(file.fileName.toString().removeSuffix(".mp4") + ".json")
+    private fun manifestPath(file: Path): Path {
+        val name = file.fileName.toString().removeSuffix(".mp4") + ".json"
+        return file.resolveSibling(name)
+    }
 
     private fun moveAtomic(
         source: Path,

@@ -617,7 +617,6 @@ class RenderVideoService(
         return ParallelRenderResult(assembled = assembled, timings = timings)
     }
 
-
     /** Stable per-job pin/live owner: slug + pid (one job per package lock). */
     private fun jobOwner(req: RenderVideoRequest): String = req.slug + "-" + seams.lockPid()
 
@@ -712,7 +711,9 @@ class RenderVideoService(
                 ) { block() },
             ),
             onAssembled = {},
-        ).single().value
+        )
+            .single()
+            .value
             ?: error("encode pool produced no result")
 
     /**

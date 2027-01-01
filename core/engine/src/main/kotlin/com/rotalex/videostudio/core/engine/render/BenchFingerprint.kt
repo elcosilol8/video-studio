@@ -42,7 +42,8 @@ object BenchFingerprintCollector {
                 version.stdout
                     .lineSequence()
                     .filter { line ->
-                        line.startsWith("ffmpeg version") || line.startsWith("built with") ||
+                        line.startsWith("ffmpeg version") ||
+                            line.startsWith("built with") ||
                             line.startsWith("configuration:")
                     }.joinToString(" | ")
                     .ifBlank { version.stdout.lineSequence().first() },
