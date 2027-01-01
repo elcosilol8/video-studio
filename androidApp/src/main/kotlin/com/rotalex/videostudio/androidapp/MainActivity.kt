@@ -246,11 +246,7 @@ private fun EndpointConfigScreen(
             }
         }
         status?.let { message ->
-            Text(
-                message,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(top = 16.dp),
-            )
+            Text(message, modifier = Modifier.padding(top = 16.dp))
         }
         Spacer(modifier = Modifier.height(24.dp))
         ConfigActions(
@@ -258,22 +254,12 @@ private fun EndpointConfigScreen(
             canCancel = canCancel,
             onCancel = onCancel,
             onSaveClick = {
-                probe(
-                    baseUrl = baseUrl,
-                    token = token,
-                    onStatus = { status = it },
-                    onTesting = { testing = it },
-                    onConnected = { url, value -> onSave(url, value) },
-                )
+                probe(baseUrl, token, { status = it }, { testing = it }) { url, value ->
+                    onSave(url, value)
+                }
             },
             onTestClick = {
-                probe(
-                    baseUrl = baseUrl,
-                    token = token,
-                    onStatus = { status = it },
-                    onTesting = { testing = it },
-                    onConnected = null,
-                )
+                probe(baseUrl, token, { status = it }, { testing = it }, null)
             },
         )
     }
