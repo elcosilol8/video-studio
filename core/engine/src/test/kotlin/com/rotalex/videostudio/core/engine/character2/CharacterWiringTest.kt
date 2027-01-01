@@ -5,11 +5,11 @@ import com.rotalex.videostudio.core.engine.engine2.engine.PresetRegistry
 import com.rotalex.videostudio.core.engine.scene.pull.EvalContext
 import com.rotalex.videostudio.core.engine.scene.pull.Graph
 import com.rotalex.videostudio.core.engine.scene.pull.MemoryImageCache
-import com.rotalex.videostudio.core.engine.scene.pull.imageCas
 import com.rotalex.videostudio.core.engine.scene.pull.NodeDef
 import com.rotalex.videostudio.core.engine.scene.pull.NodeId
 import com.rotalex.videostudio.core.engine.scene.pull.PullEvaluator
 import com.rotalex.videostudio.core.engine.scene.pull.Roi
+import com.rotalex.videostudio.core.engine.scene.pull.imageCas
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -104,8 +104,18 @@ class SeekableBehaviorTest {
             )
         val seekable =
             SeekableBehavior({ StandardBehaviors.machine(seed = 3) }, timeline)
-        assertEquals(Situation.WALKING, seekable.stepAt(1.0).step.state.situation)
-        assertEquals(Situation.SITTING, seekable.stepAt(3.0).step.state.situation)
+        assertEquals(
+            Situation.WALKING,
+            seekable
+                .stepAt(1.0)
+                .step.state.situation,
+        )
+        assertEquals(
+            Situation.SITTING,
+            seekable
+                .stepAt(3.0)
+                .step.state.situation,
+        )
     }
 }
 
