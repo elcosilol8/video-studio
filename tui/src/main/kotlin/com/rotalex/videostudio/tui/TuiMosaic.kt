@@ -125,13 +125,13 @@ private fun TuiMosaicHost(
 }
 
 /** Host-held values an effect can replace after a key press. */
-private data class TuiHostState(
+internal data class TuiHostState(
     val snapshot: TuiSnapshot,
     val connection: TuiConnection?,
     val state: TuiUiState,
 )
 
-private fun applyTuiEffect(
+internal fun applyTuiEffect(
     host: TuiHostState,
     effect: TuiEffect,
     onRefresh: () -> TuiSnapshot,
