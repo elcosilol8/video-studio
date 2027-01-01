@@ -73,7 +73,8 @@ open class ServeCommand(
 
     private val port by option("--port").int().default(StudioServer.DEFAULT_PORT)
     private val token by option("--token")
-    private val lan by option("--lan", "--public").flag().help("Bind the LAN (Wi-Fi devices, token required). --public is a deprecated alias.")
+    private val lan by option("--lan", "--public").flag()
+        .help("Bind the LAN (Wi-Fi, token required); --public is a deprecated alias.")
     private val concurrency by option("--concurrency").int().default(1)
     private val maxQueuedJobs by option("--max-queued-jobs").int().default(DEFAULT_MAX_QUEUED_JOBS)
     private val rateLimitIp by option("--rate-limit-ip").int().default(RateLimitConfig().perIpPerMinute)
