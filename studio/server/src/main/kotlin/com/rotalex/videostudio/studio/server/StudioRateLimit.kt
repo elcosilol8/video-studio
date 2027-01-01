@@ -240,7 +240,10 @@ private fun isParseableIp(value: String): Boolean {
     return valid
 }
 
-private val rateLimitJson = Json { encodeDefaults = true }
+private val rateLimitJson = Json {
+            encodeDefaults = true
+            explicitNulls = false
+        }
 
 /**
  * Decision order (fix-batch §3.1): exemption → per-IP bucket →

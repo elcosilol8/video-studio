@@ -252,7 +252,7 @@ class StudioOpenApiTest {
                 ),
                 propertyNames("TtsApiRequest"),
             )
-            assertEquals(setOf("error"), propertyNames("ApiError"))
+            assertEquals(setOf("error", "detail", "hint"), propertyNames("ApiError"))
         }
     }
 }
