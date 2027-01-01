@@ -12,30 +12,30 @@ import org.jetbrains.skia.EncodedImageFormat
 import org.junit.jupiter.api.Test
 
 class DesktopAppRenderTest {
-
-    private fun loadedState(): StudioState = StudioState().load(
-        StudioProject(
-            id = "demo",
-            name = "Demo",
-            account = "riqueza_mental",
-            cues = listOf(
-                SceneCue(
-                    beatId = "definicion",
-                    onScreen = "narrative/definition-card",
-                    onText = "EL 92",
-                    startFrame = 0,
-                    endFrame = 59,
-                ),
-                SceneCue(
-                    beatId = "porque",
-                    onScreen = "text/keyword-pop",
-                    onText = "NO ES CAPACIDAD",
-                    startFrame = 60,
-                    endFrame = 119,
+    private fun loadedState(): StudioState =
+        StudioState().load(
+            StudioProject(
+                id = "demo",
+                name = "Demo",
+                account = "riqueza_mental",
+                cues = listOf(
+                    SceneCue(
+                        beatId = "definicion",
+                        onScreen = "narrative/definition-card",
+                        onText = "EL 92",
+                        startFrame = 0,
+                        endFrame = 59,
+                    ),
+                    SceneCue(
+                        beatId = "porque",
+                        onScreen = "text/keyword-pop",
+                        onText = "NO ES CAPACIDAD",
+                        startFrame = 60,
+                        endFrame = 119,
+                    ),
                 ),
             ),
-        ),
-    )
+        )
 
     @Test
     fun `desktop app renders headlessly with a loaded project`() {

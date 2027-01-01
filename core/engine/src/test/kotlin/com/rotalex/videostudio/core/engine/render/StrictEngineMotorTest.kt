@@ -230,14 +230,20 @@ class StrictEngineMotorTest {
                 )
             }
         val first =
-            service.encode(SegmentEncodeRequest(framesDir, assembled(false), narration, temp.resolve("out.mp4"), "id-1"))
+            service.encode(
+                SegmentEncodeRequest(framesDir, assembled(false), narration, temp.resolve("out.mp4"), "id-1"),
+            )
         assertEquals(2, first.segmentsTotal)
         assertEquals(0, first.segmentsReused)
         val second =
-            service.encode(SegmentEncodeRequest(framesDir, assembled(false), narration, temp.resolve("out.mp4"), "id-1"))
+            service.encode(
+                SegmentEncodeRequest(framesDir, assembled(false), narration, temp.resolve("out.mp4"), "id-1"),
+            )
         assertEquals(2, second.segmentsReused, "unchanged re-render must reuse every segment")
         val third =
-            service.encode(SegmentEncodeRequest(framesDir, assembled(true), narration, temp.resolve("out.mp4"), "id-1"))
+            service.encode(
+                SegmentEncodeRequest(framesDir, assembled(true), narration, temp.resolve("out.mp4"), "id-1"),
+            )
         assertEquals(1, third.segmentsReused)
         assertEquals(1, third.segmentsEncoded, "only the edited GOP segment re-encodes")
         val draft =
