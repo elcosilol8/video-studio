@@ -223,21 +223,11 @@ private fun EndpointConfigScreen(
     var status by remember { mutableStateOf<String?>(null) }
     var pairing by remember { mutableStateOf("") }
     var testing by remember { mutableStateOf(false) }
-    val executor = remember { Executors.newSingleThreadExecutor() }
 
     Scaffold(
         topBar = { TopAppBar(title = { Text("Configuración") }) },
     ) { innerPadding ->
-    Column(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .consumeWindowInsets(innerPadding)
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-    ) {
+    Column(modifier = configColumnModifier(innerPadding)) {
         ConfigHeader()
         Spacer(modifier = Modifier.height(24.dp))
         ConfigFields(
@@ -271,7 +261,6 @@ private fun EndpointConfigScreen(
                 probe(
                     baseUrl = baseUrl,
                     token = token,
-                    executor = executor,
                     onStatus = { status = it },
                     onTesting = { testing = it },
                     onConnected = { url, value -> onSave(url, value) },
@@ -281,7 +270,6 @@ private fun EndpointConfigScreen(
                 probe(
                     baseUrl = baseUrl,
                     token = token,
-                    executor = executor,
                     onStatus = { status = it },
                     onTesting = { testing = it },
                     onConnected = null,
@@ -293,11 +281,21 @@ private fun EndpointConfigScreen(
 }
 
 
+/** Insets-aware scroll column for the connect gate. */
+@Composable
+private fun configColumnModifier(innerPadding: androidx.compose.foundation.layout.PaddingValues) =
+    Modifier
+        .fillMaxSize()
+        .padding(innerPadding)
+        .consumeWindowInsets(innerPadding)
+        .imePadding()
+        .verticalScroll(rememberScrollState())
+        .padding(24.dp)
+
 /** Probes the server; only a successful probe may enter the app. */
 private fun probe(
     baseUrl: String,
     token: String,
-    executor: java.util.concurrent.ExecutorService,
     onStatus: (String) -> Unit,
     onTesting: (Boolean) -> Unit,
     onConnected: ((String, String?) -> Unit)?,
@@ -307,7 +305,7 @@ private fun probe(
         is EndpointInputValidation.Valid -> {
             onTesting(true)
             onStatus("Conectando…")
-            executor.execute {
+            Executors.newSingleThreadExecutor().execute {
                 val result = probeStudioServer(validation.baseUrl, validation.token)
                 onTesting(false)
                 if (onConnected != null && result.startsWith("Conexión correcta")) {
