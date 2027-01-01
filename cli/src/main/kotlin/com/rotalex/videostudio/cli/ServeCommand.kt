@@ -205,7 +205,6 @@ open class ServeCommand(
                 colabEnabled = colab,
                 maxQueuedJobs = maxQueuedJobs,
                 webPort = port,
-                withWeb = serveWeb,
                 webOrigins = webOrigins.toSet(),
                 injectWebToken = if (injectWebToken) true else null,
                 rateLimit =

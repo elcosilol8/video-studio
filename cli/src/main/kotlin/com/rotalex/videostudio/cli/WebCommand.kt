@@ -122,7 +122,6 @@ class WebCommand : CliktCommand(name = "web") {
             colabEnabled = colab,
             maxQueuedJobs = maxQueuedJobs,
             webPort = port,
-            withWeb = true,
         ).start()
     }
 }

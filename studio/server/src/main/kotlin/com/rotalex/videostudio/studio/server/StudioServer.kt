@@ -39,9 +39,6 @@ import java.util.concurrent.atomic.AtomicReference
 
 const val STUDIO_TOKEN_HEADER = "X-Studio-Token"
 
-private const val WEB_STOP_GRACE_MS: Long = 500
-private const val WEB_STOP_TIMEOUT_MS: Long = 1000
-
 /**
  * Generates a per-session studio token: 32 random bytes from
  * [SecureRandom], hex-encoded (64 chars). Printed once by `serve`
@@ -705,7 +702,7 @@ private fun isSpaFallbackPath(relative: String): Boolean {
  * and injects `/config.js` (same-origin API base + token on
  * loopback), so `video-studio serve` alone is the whole
  * studio. Android and desktop clients use the same token.
- * [withWeb]/[webPort] are kept for call-site compatibility and
+ * [webPort] is kept for call-site compatibility and
  * no longer start a second server. [authToken] protects the
  * API routes when set. Projects persist under
  * `[workspaceRoot]/projects`, jobs under `[workspaceRoot]/jobs`.
@@ -722,7 +719,6 @@ class StudioServer(
     private val maxQueuedJobs: Int = DEFAULT_MAX_QUEUED_JOBS,
     private val rateLimit: RateLimitConfig = RateLimitConfig(),
     private val webPort: Int = DEFAULT_WEB_PORT,
-    private val withWeb: Boolean = false,
     private val webOrigins: Set<String> = emptySet(),
     private val injectWebToken: Boolean? = null,
 ) {

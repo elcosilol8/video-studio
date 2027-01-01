@@ -34,22 +34,27 @@ class StudioTokenStore(
         rotate: Boolean = false,
     ): ResolvedStudioToken {
         val supplied = explicit?.trim()?.takeIf { it.isNotEmpty() }
-        if (supplied != null && !rotate) {
-            return ResolvedStudioToken(supplied, StudioTokenSource.EXPLICIT)
-        }
-        if (!rotate && Files.isRegularFile(file)) {
-            val stored = Files.readString(file).trim()
-            if (stored.isNotEmpty()) {
-                return ResolvedStudioToken(stored, StudioTokenSource.STORED, file)
+        val stored =
+            if (!rotate && supplied == null && Files.isRegularFile(file)) {
+                Files.readString(file).trim().takeIf { it.isNotEmpty() }
+            } else {
+                null
+            }
+        return when {
+            supplied != null && !rotate ->
+                ResolvedStudioToken(supplied, StudioTokenSource.EXPLICIT)
+            stored != null ->
+                ResolvedStudioToken(stored, StudioTokenSource.STORED, file)
+            else -> {
+                val generated = supplied ?: generateStudioToken()
+                write(generated)
+                ResolvedStudioToken(
+                    generated,
+                    if (rotate) StudioTokenSource.ROTATED else StudioTokenSource.GENERATED,
+                    file,
+                )
             }
         }
-        val generated = supplied ?: generateStudioToken()
-        write(generated)
-        return ResolvedStudioToken(
-            generated,
-            if (rotate) StudioTokenSource.ROTATED else StudioTokenSource.GENERATED,
-            file,
-        )
     }
 
     private fun write(token: String) {
