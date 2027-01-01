@@ -18,8 +18,8 @@ import com.rotalex.videostudio.studio.server.RateLimitConfig
 import com.rotalex.videostudio.studio.server.StudioServer
 import com.rotalex.videostudio.studio.server.StudioTokenStore
 import com.rotalex.videostudio.studio.server.WebAppDelivery
-import java.nio.file.Path
 import kotlinx.coroutines.runBlocking
+import java.nio.file.Path
 
 /** Exit code for configuration errors (CLI contract). */
 internal const val EXIT_CONFIG_ERROR: Int = 5

@@ -709,7 +709,8 @@ class RenderVideoService(
                     pool = ChunkPool.ENCODE,
                 ) { block() },
             ),
-        ) { }.single().value
+            onAssembled = {},
+        ).single().value
             ?: error("encode pool produced no result")
 
     /**
