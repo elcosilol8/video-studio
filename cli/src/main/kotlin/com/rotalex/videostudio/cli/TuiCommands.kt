@@ -11,11 +11,13 @@ import com.rotalex.videostudio.core.accounts.FileAccountStore
 import com.rotalex.videostudio.core.data.Workspace
 import com.rotalex.videostudio.studio.server.StudioTokenStore
 import com.rotalex.videostudio.tui.TuiActionExecutor
+import com.rotalex.videostudio.tui.TuiSnapshot
 import com.rotalex.videostudio.tui.TuiSnapshotService
 import com.rotalex.videostudio.tui.printTuiPlain
 import com.rotalex.videostudio.tui.probeTuiConnection
 import com.rotalex.videostudio.tui.runTuiMosaic
 import java.nio.file.Files
+import java.nio.file.Path
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -61,29 +63,38 @@ class TuiCommand : CliktCommand(name = "tui") {
         val store = FileAccountStore(workspace.root)
         val requestedAction = action
         if (requestedAction != null) {
-            val result = TuiActionExecutor(
-                workspaceRoot = workspace.root,
-                accountStore = store,
-                payloadRoot = payload,
-            ).execute(requestedAction, job)
-            if (json) {
-                echo(
-                    Json { prettyPrint = true; encodeDefaults = true }
-                        .encodeToString(result),
-                )
-            } else {
-                echo(result.message)
-                if (result.detail.isNotBlank()) echo(result.detail)
-            }
-            if (!result.ok) throw ProgramResult(5)
+            runAction(workspace, payload, store, requestedAction)
             return
         }
-        val snapshot = TuiSnapshotService(
-            workspaceRoot = workspace.root,
-            accountStore = store,
-            payloadRoot = payload,
-        ).snapshot()
+        render(workspace, payload, store)
+    }
 
+    private fun runAction(
+        workspace: Workspace,
+        payload: Path,
+        store: FileAccountStore,
+        requestedAction: String,
+    ) {
+        val result = actionExecutor(workspace, payload, store)
+            .execute(requestedAction, job)
+        if (json) {
+            echo(
+                Json { prettyPrint = true; encodeDefaults = true }
+                    .encodeToString(result),
+            )
+        } else {
+            echo(result.message)
+            if (result.detail.isNotBlank()) echo(result.detail)
+        }
+        if (!result.ok) throw ProgramResult(5)
+    }
+
+    private fun render(
+        workspace: Workspace,
+        payload: Path,
+        store: FileAccountStore,
+    ) {
+        val snapshot = snapshotService(workspace, payload, store).snapshot()
         when {
             json -> echo(
                 Json { prettyPrint = true; encodeDefaults = true }
@@ -95,38 +106,63 @@ class TuiCommand : CliktCommand(name = "tui") {
                 }
                 printTuiPlain(snapshot)
             }
-            else -> {
-                val service = TuiSnapshotService(
-                    workspaceRoot = workspace.root,
-                    accountStore = store,
-                    payloadRoot = payload,
-                )
-                val executor = TuiActionExecutor(
-                    workspaceRoot = workspace.root,
-                    accountStore = store,
-                    payloadRoot = payload,
-                )
-                val serverUrl =
-                    url ?: System.getenv("VIDEO_STUDIO_API_URL")?.takeIf { it.isNotBlank() }
-                        ?: "http://127.0.0.1:8080"
-                val resolvedToken =
-                    token ?: System.getenv("VIDEO_STUDIO_TOKEN")?.takeIf { it.isNotBlank() }
-                        ?: StudioTokenStore().resolve(null).token
-                runTuiMosaic(
-                    initialSnapshot = snapshot,
-                    initialConnection =
-                        if (local) {
-                            null
-                        } else {
-                            probeTuiConnection(serverUrl, resolvedToken)
-                        },
-                    onRefresh = { service.snapshot() },
-                    onActivate = { actionId, jobId -> executor.execute(actionId, jobId) },
-                    onReconnect = { editedUrl, editedToken ->
-                        probeTuiConnection(editedUrl, editedToken)
-                    },
-                )
-            }
+            else -> runInteractive(workspace, payload, store, snapshot)
         }
     }
+
+    private fun runInteractive(
+        workspace: Workspace,
+        payload: Path,
+        store: FileAccountStore,
+        snapshot: TuiSnapshot,
+    ) {
+        val service = snapshotService(workspace, payload, store)
+        val executor = actionExecutor(workspace, payload, store)
+        val serverUrl = serverUrl()
+        val resolvedToken = resolvedToken()
+        runTuiMosaic(
+            initialSnapshot = snapshot,
+            initialConnection =
+                if (local) {
+                    null
+                } else {
+                    probeTuiConnection(serverUrl, resolvedToken)
+                },
+            onRefresh = { service.snapshot() },
+            onActivate = { actionId, jobId -> executor.execute(actionId, jobId) },
+            onReconnect = { editedUrl, editedToken ->
+                probeTuiConnection(editedUrl, editedToken)
+            },
+        )
+    }
+
+    private fun serverUrl(): String =
+        url ?: System.getenv("VIDEO_STUDIO_API_URL")?.takeIf { it.isNotBlank() }
+            ?: "http://127.0.0.1:8080"
+
+    private fun resolvedToken(): String =
+        token ?: System.getenv("VIDEO_STUDIO_TOKEN")?.takeIf { it.isNotBlank() }
+            ?: StudioTokenStore().resolve(null).token
+
+    private fun snapshotService(
+        workspace: Workspace,
+        payload: Path,
+        store: FileAccountStore,
+    ): TuiSnapshotService =
+        TuiSnapshotService(
+            workspaceRoot = workspace.root,
+            accountStore = store,
+            payloadRoot = payload,
+        )
+
+    private fun actionExecutor(
+        workspace: Workspace,
+        payload: Path,
+        store: FileAccountStore,
+    ): TuiActionExecutor =
+        TuiActionExecutor(
+            workspaceRoot = workspace.root,
+            accountStore = store,
+            payloadRoot = payload,
+        )
 }

@@ -85,8 +85,11 @@ public class VideoPixelSource(
     }
 }
 
-/** Flat vector shapes a VECTOR asset can rasterize as without a file. */
-public enum class VectorShape { ELLIPSE, RECT, ROUNDED_RECT, CAPSULE }
+/**
+ * Flat procedural shapes a VECTOR asset can rasterize as without a
+ * file. Distinct from the path-based [VectorShape] asset payload.
+ */
+public enum class ProceduralVectorShape { ELLIPSE, RECT, ROUNDED_RECT, CAPSULE }
 
 /**
  * Procedural source for VECTOR assets: one flat colour shape per asset id
@@ -94,9 +97,9 @@ public enum class VectorShape { ELLIPSE, RECT, ROUNDED_RECT, CAPSULE }
  * coverage. Palette swaps recolour it downstream like any other part.
  */
 public class VectorShapeSource(
-    private val shapeByAssetId: Map<String, VectorShape> = emptyMap(),
+    private val shapeByAssetId: Map<String, ProceduralVectorShape> = emptyMap(),
     private val colorByAssetId: Map<String, Int> = emptyMap(),
-    private val defaultShape: VectorShape = VectorShape.CAPSULE,
+    private val defaultShape: ProceduralVectorShape = ProceduralVectorShape.CAPSULE,
     private val defaultColorArgb: Int = 0xFFFFC300.toInt(),
     private val fallback: CharacterPixelSource? = null,
 ) : CharacterPixelSource {
@@ -128,7 +131,7 @@ public class VectorShapeSource(
     }
 
     private fun coverage(
-        shape: VectorShape,
+        shape: ProceduralVectorShape,
         u: Double,
         v: Double,
         w: Int,
@@ -137,15 +140,15 @@ public class VectorShapeSource(
         val edge = 2.0 / min(w, h)
         val d =
             when (shape) {
-                VectorShape.ELLIPSE -> kotlin.math.sqrt(u * u + v * v) - 1.0
-                VectorShape.RECT -> max(abs(u), abs(v)) - 1.0
-                VectorShape.ROUNDED_RECT -> {
+                ProceduralVectorShape.ELLIPSE -> kotlin.math.sqrt(u * u + v * v) - 1.0
+                ProceduralVectorShape.RECT -> max(abs(u), abs(v)) - 1.0
+                ProceduralVectorShape.ROUNDED_RECT -> {
                     val qx = abs(u) - 0.72
                     val qy = abs(v) - 0.72
                     kotlin.math.sqrt(max(qx, 0.0) * max(qx, 0.0) + max(qy, 0.0) * max(qy, 0.0)) +
                         min(max(qx, qy), 0.0) - 0.28
                 }
-                VectorShape.CAPSULE -> {
+                ProceduralVectorShape.CAPSULE -> {
                     val cy = v.coerceIn(-0.55, 0.55)
                     kotlin.math.sqrt(u * u + (v - cy) * (v - cy)) - 0.45
                 }
