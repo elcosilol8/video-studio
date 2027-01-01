@@ -83,14 +83,13 @@ object RenderLock {
         expectedContent: String,
     ): Path? {
         val claimed = lockPath.resolveSibling(lockPath.fileName.toString() + ".stale-" + UUID.randomUUID())
-        val moved =
-            runCatching { Files.move(lockPath, claimed) }.getOrNull() ?: return null
-        val movedContent = runCatching { Files.readString(moved) }.getOrNull().orEmpty()
-        if (movedContent != expectedContent) {
+        val moved = runCatching { Files.move(lockPath, claimed) }.getOrNull()
+        val movedContent =
+            moved?.let { runCatching { Files.readString(it) }.getOrNull().orEmpty() }
+        if (moved != null && movedContent != expectedContent) {
             runCatching { Files.move(moved, lockPath) }
-            return null
         }
-        return moved
+        return moved?.takeIf { movedContent == expectedContent }
     }
 
     private fun isStale(

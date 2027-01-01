@@ -143,7 +143,7 @@ private data class InstrumentationInputs(
  * Phase 4 adds the parallel scheduler wiring; the class stays the
  * single orchestrator for render/resume/cache hooks by design.
  */
-@Suppress("TooManyFunctions")
+@Suppress("TooManyFunctions", "LargeClass") // single orchestrator for render/resume/cache/encode hooks by design
 class RenderVideoService(
     private val fastCompose: FastComposeRunner,
     private val encoder: FfmpegEncoder,
@@ -324,12 +324,14 @@ class RenderVideoService(
                     if (seams.segmentEncode() && cacheRoot != null) {
                         SegmentEncodeService(encoder, cacheRoot)
                             .encode(
-                                framesDir = framesDir,
-                                assembled = assembled,
-                                narrationWav = encodeNarration,
-                                output = output,
-                                identity = segmentIdentity(context),
-                                draft = seams.draftEncode(),
+                                SegmentEncodeRequest(
+                                    framesDir = framesDir,
+                                    assembled = assembled,
+                                    narrationWav = encodeNarration,
+                                    output = output,
+                                    identity = segmentIdentity(context),
+                                    draft = seams.draftEncode(),
+                                ),
                             ).result
                     } else {
                         encoder.encode(framesDir, encodeNarration, output)

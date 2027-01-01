@@ -51,14 +51,13 @@ class SegmentEncodeService(
             encodeDefaults = true
         }
 
-    fun encode(
-        framesDir: Path,
-        assembled: List<AssembledFrame>,
-        narrationWav: Path,
-        output: Path,
-        identity: String,
-        draft: Boolean = false,
-    ): SegmentEncodeOutcome {
+    fun encode(request: SegmentEncodeRequest): SegmentEncodeOutcome {
+        val framesDir = request.framesDir
+        val assembled = request.assembled
+        val narrationWav = request.narrationWav
+        val output = request.output
+        val identity = request.identity
+        val draft = request.draft
         require(assembled.isNotEmpty()) { "segment encode needs assembled frames" }
         val ordered = assembled.sortedBy { it.frame }
         val segmentsDir = cacheRoot.resolve(SEGMENTS_DIR)
@@ -132,10 +131,13 @@ class SegmentEncodeService(
         draft: Boolean,
     ): Boolean {
         val manifestFile = manifestPath(file)
-        if (!Files.isRegularFile(file) || !Files.isRegularFile(manifestFile)) return false
         val manifest =
-            runCatching { json.decodeFromString<SegmentManifest>(Files.readString(manifestFile)) }
-                .getOrNull() ?: return false
+            if (Files.isRegularFile(file) && Files.isRegularFile(manifestFile)) {
+                runCatching { json.decodeFromString<SegmentManifest>(Files.readString(manifestFile)) }
+                    .getOrNull()
+            } else {
+                null
+            } ?: return false
         val bytes = Files.readAllBytes(file)
         return manifest.key == key &&
             manifest.startFrame == startFrame &&
@@ -183,3 +185,13 @@ class SegmentEncodeService(
         const val SEGMENTS_DIR: String = "segments"
     }
 }
+
+/** Segment encode inputs. */
+data class SegmentEncodeRequest(
+    val framesDir: Path,
+    val assembled: List<AssembledFrame>,
+    val narrationWav: Path,
+    val output: Path,
+    val identity: String,
+    val draft: Boolean = false,
+)

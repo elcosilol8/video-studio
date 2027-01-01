@@ -188,55 +188,10 @@ class FfmpegEncoder(
      * spent decoding+piping so callers can measure the PNG
      * fraction against the encode total (the idea-57 gate).
      */
-    fun encodeRawPipe(
-        framesDir: Path,
-        frameCount: Int,
-        width: Int,
-        height: Int,
-        narrationWav: Path,
-        output: Path,
-    ): RawPipeResult {
-        val binary = resolvedBinary ?: throw IllegalStateException("ffmpeg binary not found on PATH or FFMPEG_BIN")
-        val command =
-            listOf(
-                binary.toString(),
-                "-y",
-                "-f",
-                "rawvideo",
-                "-pix_fmt",
-                "rgb24",
-                "-s",
-                width.toString() + "x" + height.toString(),
-                "-r",
-                FPS.toString(),
-                "-i",
-                "-",
-                "-i",
-                narrationWav.toString(),
-                "-map",
-                "0:v:0",
-                "-map",
-                "1:a:0",
-                "-c:v",
-                "libx264",
-                "-preset",
-                preset,
-                "-crf",
-                crf.toString(),
-                "-pix_fmt",
-                "yuv420p",
-                "-g",
-                GOP_FRAMES.toString(),
-                "-c:a",
-                "aac",
-                "-b:a",
-                "192k",
-                "-ar",
-                "48000",
-                "-movflags",
-                "+faststart",
-                output.toString(),
-            )
+    fun encodeRawPipe(request: RawPipeRequest): RawPipeResult {
+        val binary = resolvedBinary
+        check(binary != null) { "ffmpeg binary not found on PATH or FFMPEG_BIN" }
+        val command = rawPipeCommand(binary, request)
         val startNs = System.nanoTime()
         val process =
             ProcessBuilder(command)
@@ -249,33 +204,88 @@ class FfmpegEncoder(
                 isDaemon = true
                 start()
             }
-        process.outputStream.use { stdin ->
-            val row = ByteArray(width * RGB_BYTES)
-            for (frame in 0 until frameCount) {
-                val file = framesDir.resolve(String.format(java.util.Locale.ROOT, "%05d.png", frame))
-                val image = ImageIO.read(file.toFile()) ?: error("unreadable PNG frame: $file")
-                require(image.width == width && image.height == height) {
-                    "frame $frame is ${image.width}x${image.height}, expected ${width}x$height"
-                }
-                for (y in 0 until height) {
-                    var offset = 0
-                    for (x in 0 until width) {
-                        val rgb = image.getRGB(x, y)
-                        row[offset++] = (rgb shr RED_SHIFT).toByte()
-                        row[offset++] = (rgb shr GREEN_SHIFT).toByte()
-                        row[offset++] = rgb.toByte()
-                    }
-                    stdin.write(row)
-                }
-            }
-        }
+        process.outputStream.use { stdin -> writeRawFrames(stdin, request) }
         val exit = process.waitFor()
         drain.join()
-        check(exit == 0 && Files.isRegularFile(output)) { "ffmpeg rawvideo pipe encode failed (exit $exit)" }
+        check(exit == 0 && Files.isRegularFile(request.output)) {
+            "ffmpeg rawvideo pipe encode failed (exit $exit)"
+        }
         return RawPipeResult(
-            result = FfmpegResult(command = command, output = output.toString(), executed = true),
+            result = FfmpegResult(command = command, output = request.output.toString(), executed = true),
             pipeMs = (System.nanoTime() - startNs) / NANOS_PER_MS,
         )
+    }
+
+    private fun rawPipeCommand(
+        binary: Path,
+        request: RawPipeRequest,
+    ): List<String> =
+        listOf(
+            binary.toString(),
+            "-y",
+            "-f",
+            "rawvideo",
+            "-pix_fmt",
+            "rgb24",
+            "-s",
+            request.width.toString() + "x" + request.height.toString(),
+            "-r",
+            FPS.toString(),
+            "-i",
+            "-",
+            "-i",
+            request.narrationWav.toString(),
+            "-map",
+            "0:v:0",
+            "-map",
+            "1:a:0",
+            "-c:v",
+            "libx264",
+            "-preset",
+            preset,
+            "-crf",
+            crf.toString(),
+            "-pix_fmt",
+            "yuv420p",
+            "-g",
+            GOP_FRAMES.toString(),
+            "-c:a",
+            "aac",
+            "-b:a",
+            "192k",
+            "-ar",
+            "48000",
+            "-movflags",
+            "+faststart",
+            request.output.toString(),
+        )
+
+    private fun writeRawFrames(
+        stdin: java.io.OutputStream,
+        request: RawPipeRequest,
+    ) {
+        val row = ByteArray(request.width * RGB_BYTES)
+        for (frame in 0 until request.frameCount) {
+            val file =
+                request.framesDir.resolve(
+                    String.format(java.util.Locale.ROOT, "%05d.png", frame),
+                )
+            val image = ImageIO.read(file.toFile()) ?: error("unreadable PNG frame: $file")
+            require(image.width == request.width && image.height == request.height) {
+                "frame $frame is ${image.width}x${image.height}, " +
+                    "expected ${request.width}x${request.height}"
+            }
+            for (y in 0 until request.height) {
+                var offset = 0
+                for (x in 0 until request.width) {
+                    val rgb = image.getRGB(x, y)
+                    row[offset++] = (rgb shr RED_SHIFT).toByte()
+                    row[offset++] = (rgb shr GREEN_SHIFT).toByte()
+                    row[offset++] = rgb.toByte()
+                }
+                stdin.write(row)
+            }
+        }
     }
 
     private fun runChecked(
@@ -283,13 +293,12 @@ class FfmpegEncoder(
         output: Path,
         label: String,
     ): FfmpegResult {
-        resolvedBinary
-            ?: throw IllegalStateException("ffmpeg binary not found on PATH or FFMPEG_BIN")
+        check(resolvedBinary != null) { "ffmpeg binary not found on PATH or FFMPEG_BIN" }
         Files.createDirectories(output.toAbsolutePath().parent)
         val outcome = commandRunner.run(command)
         if (outcome.exitCode != 0) {
             val detail = outcome.stderr.ifBlank { outcome.stdout }.trim()
-            throw IllegalStateException("$label failed (exit ${outcome.exitCode}): ${detail.take(ERROR_DETAIL_CHARS)}")
+            error("$label failed (exit ${outcome.exitCode}): ${detail.take(ERROR_DETAIL_CHARS)}")
         }
         check(Files.isRegularFile(output)) { "$label reported success but output is missing: $output" }
         return FfmpegResult(command = command, output = output.toString(), executed = true)
@@ -318,4 +327,14 @@ class FfmpegEncoder(
 data class RawPipeResult(
     val result: FfmpegResult,
     val pipeMs: Long,
+)
+
+/** Rawvideo pipe inputs. */
+data class RawPipeRequest(
+    val framesDir: Path,
+    val frameCount: Int,
+    val width: Int,
+    val height: Int,
+    val narrationWav: Path,
+    val output: Path,
 )

@@ -105,7 +105,13 @@ class ChunkScheduler(
             Executors.newFixedThreadPool(config.encodeParallel.coerceAtLeast(1), daemonFactory("chunk-encode"))
         val state = SchedulerState(units)
         try {
-            return drive(state, mapOf(ChunkPool.RENDER to renderPool, ChunkPool.IO to ioPool, ChunkPool.ENCODE to encodePool), onAssembled, actualBytes)
+            val pools =
+                mapOf(
+                    ChunkPool.RENDER to renderPool,
+                    ChunkPool.IO to ioPool,
+                    ChunkPool.ENCODE to encodePool,
+                )
+            return drive(state, pools, onAssembled, actualBytes)
         } catch (error: CancellationException) {
             throw error
         } catch (error: InterruptedException) {
@@ -157,6 +163,7 @@ class ChunkScheduler(
         val reservationBytes: Long,
     )
 
+    @Suppress("TooManyFunctions") // one cohesive scheduler state machine
     private inner class SchedulerState<T>(
         units: List<ScheduledUnit<T>>,
     ) {

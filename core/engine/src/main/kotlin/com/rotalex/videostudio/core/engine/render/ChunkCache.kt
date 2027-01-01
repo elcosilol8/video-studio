@@ -438,7 +438,8 @@ class ChunkContentCache(
                     }.toMap()
                 val expires = fields["expires"]?.toLongOrNull()
                 val pid = fields["pid"]?.toLongOrNull()
-                if (expires != null && now < expires && (pid == null || pidAlive(pid))) {
+                val live = expires != null && now < expires && (pid == null || pidAlive(pid))
+                if (live) {
                     keys += lines.drop(1).filter { it.isNotBlank() }
                 } else {
                     Files.deleteIfExists(file)

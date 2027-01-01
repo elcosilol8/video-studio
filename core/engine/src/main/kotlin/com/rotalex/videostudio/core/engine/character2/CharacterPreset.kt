@@ -56,6 +56,7 @@ public data class CharacterPresetFrame(
  * replays behaviour stepping from frame 0 at the preset fps
  * instead of depending on call order.
  */
+@Suppress("LongParameterList") // declarative preset config, built through the DSL
 public class CharacterPreset(
     public val id: String,
     public val displayName: String,
@@ -128,7 +129,14 @@ public class CharacterPreset(
                     slotName = part.slot.name,
                     assetId = part.asset.id,
                     kind = part.asset.kind,
-                    bounds = partBounds(part, Point2(state.bounds.x + state.bounds.width / 2, state.bounds.y + state.bounds.height / 2)),
+                    bounds =
+                        partBounds(
+                            part,
+                            Point2(
+                                state.bounds.x + state.bounds.width / 2,
+                                state.bounds.y + state.bounds.height / 2,
+                            ),
+                        ),
                     opacity = part.attachment.opacity,
                     flipX = part.attachment.flipX,
                 )
