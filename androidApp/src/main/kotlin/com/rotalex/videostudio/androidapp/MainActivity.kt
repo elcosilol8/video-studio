@@ -268,39 +268,55 @@ private fun EndpointConfigScreen(
             canCancel = canCancel,
             onCancel = onCancel,
             onSaveClick = {
-                when (val validation = validateEndpointInput(baseUrl, token)) {
-                    is EndpointInputValidation.Invalid -> status = validation.message
-                    is EndpointInputValidation.Valid -> {
-                        testing = true
-                        status = "Conectando…"
-                        executor.execute {
-                            val result = probeStudioServer(validation.baseUrl, validation.token)
-                            testing = false
-                            if (result.startsWith("Conexión correcta")) {
-                                onSave(validation.baseUrl, validation.token)
-                            } else {
-                                status = result
-                            }
-                        }
-                    }
-                }
+                probe(
+                    baseUrl = baseUrl,
+                    token = token,
+                    executor = executor,
+                    onStatus = { status = it },
+                    onTesting = { testing = it },
+                    onConnected = { url, value -> onSave(url, value) },
+                )
             },
             onTestClick = {
-                when (val validation = validateEndpointInput(baseUrl, token)) {
-                    is EndpointInputValidation.Invalid -> status = validation.message
-                    is EndpointInputValidation.Valid -> {
-                        testing = true
-                        status = "Probando conexión…"
-                        executor.execute {
-                            val result = probeStudioServer(validation.baseUrl, validation.token)
-                            testing = false
-                            status = result
-                        }
-                    }
-                }
+                probe(
+                    baseUrl = baseUrl,
+                    token = token,
+                    executor = executor,
+                    onStatus = { status = it },
+                    onTesting = { testing = it },
+                    onConnected = null,
+                )
             },
         )
     }
+    }
+}
+
+
+/** Probes the server; only a successful probe may enter the app. */
+private fun probe(
+    baseUrl: String,
+    token: String,
+    executor: java.util.concurrent.ExecutorService,
+    onStatus: (String) -> Unit,
+    onTesting: (Boolean) -> Unit,
+    onConnected: ((String, String?) -> Unit)?,
+) {
+    when (val validation = validateEndpointInput(baseUrl, token)) {
+        is EndpointInputValidation.Invalid -> onStatus(validation.message)
+        is EndpointInputValidation.Valid -> {
+            onTesting(true)
+            onStatus("Conectando…")
+            executor.execute {
+                val result = probeStudioServer(validation.baseUrl, validation.token)
+                onTesting(false)
+                if (onConnected != null && result.startsWith("Conexión correcta")) {
+                    onConnected(validation.baseUrl, validation.token)
+                } else {
+                    onStatus(result)
+                }
+            }
+        }
     }
 }
 
