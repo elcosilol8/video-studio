@@ -62,3 +62,48 @@ fun validateStudioConnection(
             )
     }
 }
+
+/**
+ * Parses a pairing link (`videostudio://connect?url=..&token=..`)
+ * as printed by `video-studio serve` for QR/manual pairing.
+ * Returns null for anything that is not a well-formed link.
+ */
+fun parsePairingCode(raw: String): StudioConnection? {
+    val text = raw.trim()
+    val prefix = "videostudio://connect?"
+    if (!text.startsWith(prefix)) return null
+    val params = text.removePrefix(prefix).split('&')
+        .mapNotNull { part ->
+            val split = part.indexOf('=')
+            if (split <= 0) {
+                null
+            } else {
+                part.substring(0, split) to percentDecode(part.substring(split + 1))
+            }
+        }.toMap()
+    val url = params["url"]?.takeIf { it.isNotBlank() } ?: return null
+    return StudioConnection(serverUrl = url, token = params["token"]).normalized()
+}
+
+private fun percentDecode(value: String): String {
+    val bytes = mutableListOf<Byte>()
+    var index = 0
+    while (index < value.length) {
+        val char = value[index]
+        if (char == '%' && index + 2 < value.length) {
+            val hex = value.substring(index + 1, index + 3).toIntOrNull(16)
+            if (hex != null) {
+                bytes.add(hex.toByte())
+                index += 3
+                continue
+            }
+        }
+        if (char == '+') {
+            bytes.add(' '.code.toByte())
+        } else {
+            char.toString().encodeToByteArray().forEach { bytes.add(it) }
+        }
+        index++
+    }
+    return bytes.toByteArray().decodeToString()
+}

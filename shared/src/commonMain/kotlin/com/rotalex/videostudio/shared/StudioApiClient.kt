@@ -1,6 +1,7 @@
 package com.rotalex.videostudio.shared
 
 import com.rotalex.videostudio.core.domain.Account
+import com.rotalex.videostudio.core.domain.AccountBundle
 import com.rotalex.videostudio.core.domain.StudioProject
 import com.rotalex.videostudio.core.domain.StudioProjectDraft
 import com.rotalex.videostudio.core.domain.ThemeTokens
@@ -96,6 +97,39 @@ class StudioApiClient(
     suspend fun listAccounts(): List<Account> {
         val body = client.get(url("/api/accounts")) { authenticate() }.successText()
         return json.decodeFromString(ListSerializer(Account.serializer()), body)
+    }
+
+    suspend fun getAccount(id: String): AccountBundle? {
+        val response = client.get(url("/api/accounts/$id")) { authenticate() }
+        if (response.status == HttpStatusCode.NotFound) return null
+        return json.decodeFromString(AccountBundle.serializer(), response.successText())
+    }
+
+    suspend fun createAccount(bundle: AccountBundle): AccountBundle {
+        val response = client.post(url("/api/accounts")) {
+            authenticate()
+            contentType(ContentType.Application.Json)
+            setBody(json.encodeToString(bundle))
+        }
+        return json.decodeFromString(AccountBundle.serializer(), response.successText())
+    }
+
+    suspend fun updateAccount(bundle: AccountBundle): AccountBundle {
+        val response = client.put(url("/api/accounts/${bundle.account.id}")) {
+            authenticate()
+            contentType(ContentType.Application.Json)
+            setBody(json.encodeToString(bundle))
+        }
+        return json.decodeFromString(AccountBundle.serializer(), response.successText())
+    }
+
+    suspend fun deleteAccount(id: String): Boolean {
+        val response = client.delete(url("/api/accounts/$id")) { authenticate() }
+        return when (response.status) {
+            HttpStatusCode.NoContent -> true
+            HttpStatusCode.NotFound -> false
+            else -> throw StudioApiException(response.status.value, response.bodyAsText())
+        }
     }
 
     /** The bundled M3 token pack for [account]; null when unknown (404). */

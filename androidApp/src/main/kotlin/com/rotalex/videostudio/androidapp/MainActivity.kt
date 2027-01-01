@@ -6,38 +6,41 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.rotalex.videostudio.shared.StudioDarkColorScheme
 import com.rotalex.videostudio.shared.StudioLightColorScheme
+import com.rotalex.videostudio.shared.parsePairingCode
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -61,6 +64,7 @@ private const val PROBE_TIMEOUT_MS: Int = 5000
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         val isDebuggable =
             (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
         val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -144,35 +148,17 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** Connected state: server identity, configuration entry, editor. */
+/** Connected state: the shared shell owns bars, navigation and CRUD. */
 @Composable
 private fun ConnectedShell(
     config: EndpointConfig,
     onOpenConfig: () -> Unit,
 ) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Video Studio", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    config.baseUrl,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            TextButton(onClick = onOpenConfig) { Text("Configuración") }
-        }
-        Box(modifier = Modifier.weight(1f)) {
-            AndroidStudioApp(baseUrl = config.baseUrl, token = config.token)
-        }
-    }
+    AndroidStudioApp(
+        baseUrl = config.baseUrl,
+        token = config.token,
+        onOpenSettings = onOpenConfig,
+    )
 }
 
 /**
@@ -223,6 +209,7 @@ private fun getStatus(
  * test as secondary, clear status line. Values persist only
  * on this device; the token is stored encrypted.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EndpointConfigScreen(
     initialBaseUrl: String,
@@ -234,13 +221,20 @@ private fun EndpointConfigScreen(
     var baseUrl by remember { mutableStateOf(initialBaseUrl) }
     var token by remember { mutableStateOf(initialToken) }
     var status by remember { mutableStateOf<String?>(null) }
+    var pairing by remember { mutableStateOf("") }
     var testing by remember { mutableStateOf(false) }
     val executor = remember { Executors.newSingleThreadExecutor() }
 
+    Scaffold(
+        topBar = { TopAppBar(title = { Text("Configuración") }) },
+    ) { innerPadding ->
     Column(
         modifier =
             Modifier
                 .fillMaxSize()
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(24.dp),
     ) {
@@ -251,6 +245,21 @@ private fun EndpointConfigScreen(
             token = token,
             onBaseUrlChange = { baseUrl = it },
             onTokenChange = { token = it },
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        OutlinedTextField(
+            value = pairing,
+            onValueChange = { value ->
+                pairing = value
+                parsePairingCode(value)?.let { parsed ->
+                    baseUrl = parsed.serverUrl
+                    token = parsed.token.orEmpty()
+                    status = "Código de emparejamiento leído. Tocá Conectar."
+                }
+            },
+            label = { Text("Código de emparejamiento (QR/manual)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
         )
         status?.let { message ->
             Text(
@@ -267,7 +276,19 @@ private fun EndpointConfigScreen(
             onSaveClick = {
                 when (val validation = validateEndpointInput(baseUrl, token)) {
                     is EndpointInputValidation.Invalid -> status = validation.message
-                    is EndpointInputValidation.Valid -> onSave(validation.baseUrl, validation.token)
+                    is EndpointInputValidation.Valid -> {
+                        testing = true
+                        status = "Conectando…"
+                        executor.execute {
+                            val result = probeStudioServer(validation.baseUrl, validation.token)
+                            testing = false
+                            if (result.startsWith("Conexión correcta")) {
+                                onSave(validation.baseUrl, validation.token)
+                            } else {
+                                status = result
+                            }
+                        }
+                    }
                 }
             },
             onTestClick = {
@@ -286,6 +307,7 @@ private fun EndpointConfigScreen(
             },
         )
     }
+    }
 }
 
 /** Configuration actions: one primary, test secondary, cancel tertiary. */
@@ -299,7 +321,7 @@ private fun ConfigActions(
 ) {
     Column {
         Button(onClick = onSaveClick, modifier = Modifier.fillMaxWidth()) {
-            Text("Guardar y conectar")
+            Text("Conectar")
         }
         Spacer(modifier = Modifier.height(12.dp))
         OutlinedButton(

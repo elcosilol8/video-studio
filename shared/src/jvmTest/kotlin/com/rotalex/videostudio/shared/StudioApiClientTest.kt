@@ -1,8 +1,10 @@
 package com.rotalex.videostudio.shared
 
 import com.rotalex.videostudio.core.domain.Account
+import com.rotalex.videostudio.core.domain.AccountBundle
 import com.rotalex.videostudio.core.domain.StudioProject
 import com.rotalex.videostudio.core.domain.StudioProjectDraft
+import com.rotalex.videostudio.core.domain.StyleBible
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -12,16 +14,16 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
-import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
+import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.test.Test
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 class StudioApiClientTest {
 
@@ -218,5 +220,34 @@ class StudioApiClientTest {
         val client = clientReturning(HttpStatusCode.OK, body)
 
         assertEquals(listOf(account), client.listAccounts())
+    }
+
+    @Test
+    fun accountCrudUsesBundleEndpoints() = runBlocking {
+        val bundle = AccountBundle(
+            account = Account(
+                id = "demo",
+                label = "Demo",
+                seed = "#112233",
+                variant = "dark",
+                voiceId = "helio",
+            ),
+            bible = StyleBible(account = "demo", name = "Demo"),
+        )
+        val body = Json { encodeDefaults = true }.encodeToString(bundle)
+        val captured = mutableListOf<HttpRequestData>()
+        val client = clientReturning(HttpStatusCode.Created, body, captured = captured)
+
+        assertEquals(bundle, client.createAccount(bundle))
+        assertEquals(HttpMethod.Post, captured.single().method)
+        assertTrue(captured.single().url.toString().endsWith("/api/accounts"))
+
+        val updating = clientReturning(HttpStatusCode.OK, body, captured = captured)
+        assertEquals(bundle, updating.updateAccount(bundle))
+        assertEquals(HttpMethod.Put, captured.last().method)
+        assertTrue(captured.last().url.toString().endsWith("/api/accounts/demo"))
+
+        assertTrue(clientReturning(HttpStatusCode.NoContent, "").deleteAccount("demo"))
+        assertNull(clientReturning(HttpStatusCode.NotFound, "{}").getAccount("nope"))
     }
 }

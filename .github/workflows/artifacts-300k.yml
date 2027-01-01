@@ -17,13 +17,14 @@ jobs:
       - name: Build CLI, web and Android debug APK
         run: |
           chmod +x gradlew
-          ./gradlew :cli:fatJar :webApp:wasmJsBrowserDistribution :androidApp:assembleDebug
+          ./gradlew :cli:fatJar :webApp:wasmJsBrowserDistribution :androidApp:assembleDebug :desktopApp:test
       - name: Collect artifacts
         run: |
-          mkdir -p dist/cli dist/web dist/android
+          mkdir -p dist/cli dist/web dist/android dist/screenshots
           cp cli/build/libs/*-all.jar dist/cli/ || cp cli/build/libs/*.jar dist/cli/
           cp -r webApp/build/dist/wasmJs/productionExecutable/. dist/web/
           cp androidApp/build/outputs/apk/debug/*.apk dist/android/
+          cp desktopApp/build/screenshots/*.png dist/screenshots/ || true
           find dist -type f | sort
       - uses: actions/upload-artifact@v4
         with:

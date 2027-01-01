@@ -3,6 +3,7 @@ package com.rotalex.videostudio.androidapp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import com.rotalex.videostudio.shared.StudioEditorShell
+import com.rotalex.videostudio.shared.StudioEditorShellConfig
 import com.rotalex.videostudio.shared.createStudioApiClient
 
 /**
@@ -16,10 +17,17 @@ import com.rotalex.videostudio.shared.createStudioApiClient
 fun AndroidStudioApp(
     baseUrl: String,
     token: String?,
+    onOpenSettings: () -> Unit,
 ) {
     val client =
         remember(baseUrl, token) {
             createStudioApiClient(baseUrl = baseUrl, tokenProvider = { token })
         }
-    StudioEditorShell(apiClient = client)
+    StudioEditorShell(
+        apiClient = client,
+        config = StudioEditorShellConfig(
+            serverLabel = baseUrl,
+            onOpenSettings = onOpenSettings,
+        ),
+    )
 }

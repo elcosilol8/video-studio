@@ -8,28 +8,35 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -37,10 +44,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.rotalex.videostudio.core.domain.Account
+import com.rotalex.videostudio.core.domain.AccountBundle
 import com.rotalex.videostudio.core.domain.StudioProject
+import com.rotalex.videostudio.core.domain.StudioProjectDraft
+import com.rotalex.videostudio.core.domain.StyleBible
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-
 
 private const val COMPACT_MAX_WIDTH_DP: Int = 600
 private const val EXPANDED_MIN_WIDTH_DP: Int = 1100
@@ -52,11 +61,11 @@ internal const val CONTENT_MAX_WIDTH_DP: Int = 720
 internal const val PREVIEW_MAX_WIDTH_DP: Int = 400
 internal const val PERCENT_FACTOR: Int = 100
 
-internal enum class EditorSection(val label: String) {
-    Editor("Editor"),
-    Cues("Cues"),
-    Projects("Projects"),
-    Style("Style"),
+internal enum class EditorSection(val label: String, val glyph: String) {
+    Projects("Proyectos", "▦"),
+    Accounts("Cuentas", "◎"),
+    Editor("Editor", "▶"),
+    Settings("Ajustes", "⚙"),
 }
 
 /** Optional knobs for [StudioEditorShell] beyond the API client. */
@@ -65,6 +74,8 @@ data class StudioEditorShellConfig(
     val loadOnStart: Boolean = true,
     val bundledAccounts: List<String> = listOf("estoico_diario"),
     val localThemeRoles: ((String) -> Map<String, String>)? = null,
+    val serverLabel: String? = null,
+    val onOpenSettings: (() -> Unit)? = null,
 )
 
 internal class EditorShellState(
@@ -78,7 +89,10 @@ internal class EditorShellState(
     var bundled by mutableStateOf(config.bundledAccounts)
     var themeRoles by mutableStateOf<Map<String, String>>(emptyMap())
     var errorText by mutableStateOf<String?>(null)
+    var noticeText by mutableStateOf<String?>(null)
     var draft by mutableStateOf("")
+    var loading by mutableStateOf(false)
+    var connected by mutableStateOf<Boolean?>(null)
 
     val autosave = AutosaveController(
         save = { proj -> apiClient.saveProject(proj) },
@@ -88,6 +102,107 @@ internal class EditorShellState(
 
     val selectedCue get() = state.project?.cues?.firstOrNull { it.beatId == state.selectedBeatId }
     val themeAccount get() = themeAccountFor(state.themeAccount ?: state.project?.account, bundled)
+
+    fun refresh() {
+        scope.launch {
+            loading = true
+            val accountsResult = runCatching { apiClient.listAccounts() }
+            val projectsResult = runCatching { apiClient.listProjects() }
+            accountsResult.onSuccess { accounts = it }
+            projectsResult.onSuccess { projects = it }
+            val failure = accountsResult.exceptionOrNull() ?: projectsResult.exceptionOrNull()
+            connected = failure == null
+            errorText = failure?.let { friendlyError(it) }
+            loading = false
+        }
+    }
+
+    private fun friendlyError(error: Throwable): String {
+        val api = error as? StudioApiException
+        return when (api?.status) {
+            401 -> "Token rechazado (401). Revisá el token en Ajustes."
+            409 -> "Ya existe un registro con ese id (409)."
+            else -> error.message ?: "No se pudo consultar el servidor."
+        }
+    }
+
+    private fun runCrud(notice: String, block: suspend () -> Unit) {
+        scope.launch {
+            loading = true
+            runCatching { block() }
+                .onSuccess {
+                    noticeText = notice
+                    errorText = null
+                    connected = true
+                }
+                .onFailure { errorText = friendlyError(it) }
+            loading = false
+            refresh()
+        }
+    }
+
+    fun createProject(name: String, account: String) {
+        runCrud("Proyecto creado.") {
+            val created = apiClient.createProject(StudioProjectDraft(name, account))
+            projects = projects + created
+            state = state.load(created)
+        }
+    }
+
+    fun updateProject(project: StudioProject, name: String, account: String) {
+        runCrud("Proyecto actualizado.") {
+            val saved = apiClient.saveProject(project.copy(name = name, account = account))
+            projects = projects.map { if (it.id == saved.id) saved else it }
+        }
+    }
+
+    fun deleteProject(project: StudioProject) {
+        runCrud("Proyecto eliminado.") {
+            apiClient.deleteProject(project.id)
+            projects = projects.filterNot { it.id == project.id }
+        }
+    }
+
+    fun createAccount(form: AccountForm) {
+        runCrud("Cuenta creada.") {
+            val account = Account(
+                id = form.id,
+                label = form.label,
+                seed = form.seed,
+                variant = form.variant,
+                voiceId = form.voiceId,
+                status = form.status,
+            )
+            val bundle = AccountBundle(
+                account = account,
+                bible = StyleBible(account = form.id, name = form.label),
+            )
+            accounts = accounts + apiClient.createAccount(bundle).account
+        }
+    }
+
+    fun updateAccount(account: Account, form: AccountForm) {
+        runCrud("Cuenta actualizada.") {
+            val existing = apiClient.getAccount(account.id)
+                ?: error("La cuenta ya no existe en el servidor.")
+            val updated = existing.account.copy(
+                label = form.label,
+                seed = form.seed,
+                variant = form.variant,
+                voiceId = form.voiceId,
+                status = form.status,
+            )
+            val saved = apiClient.updateAccount(existing.copy(account = updated)).account
+            accounts = accounts.map { if (it.id == saved.id) saved else it }
+        }
+    }
+
+    fun deleteAccount(account: Account) {
+        runCrud("Cuenta eliminada.") {
+            apiClient.deleteAccount(account.id)
+            accounts = accounts.filterNot { it.id == account.id }
+        }
+    }
 
     fun loadProject(project: StudioProject, scope: CoroutineScope) {
         scope.launch {
@@ -131,13 +246,7 @@ fun StudioEditorShell(
         holder.autosave.submit(holder.state)
     }
     LaunchedEffect(apiClient, config.loadOnStart) {
-        runCatching { apiClient.listAccounts() }
-            .onSuccess { holder.accounts = it }
-        if (config.loadOnStart) {
-            runCatching { apiClient.listProjects() }
-                .onSuccess { holder.projects = it }
-                .onFailure { holder.errorText = it.message }
-        }
+        if (config.loadOnStart) holder.refresh()
         if (config.localThemeRoles == null) {
             runCatching { apiClient.listThemeAccounts() }
                 .onSuccess { if (it.isNotEmpty()) holder.bundled = it }
@@ -158,122 +267,140 @@ fun StudioEditorShell(
         holder.draft = holder.selectedCue?.onText.orEmpty()
     }
 
-    var section by remember { mutableStateOf(EditorSection.Editor) }
+    var section by remember { mutableStateOf(EditorSection.Projects) }
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        ShellLayout(holder, scope, section, maxWidth) { section = it }
+        ShellLayout(holder, config, scope, section, maxWidth) { section = it }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ShellLayout(
     holder: EditorShellState,
+    config: StudioEditorShellConfig,
     scope: CoroutineScope,
     section: EditorSection,
     maxWidth: Dp,
     onSelect: (EditorSection) -> Unit,
 ) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        ShellTopBar(holder, scope)
-        holder.errorText?.let { message ->
-            Text(
-                message,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            )
-        }
-        when {
-            maxWidth >= EXPANDED_MIN_WIDTH_DP.dp ->
-                ExpandedLayout(holder, section, onSelect, Modifier.weight(1f))
-            maxWidth >= COMPACT_MAX_WIDTH_DP.dp ->
-                MediumLayout(holder, section, onSelect, Modifier.weight(1f))
-            else -> CompactLayout(holder, section, Modifier.weight(1f))
-        }
-        if (maxWidth < COMPACT_MAX_WIDTH_DP.dp) {
-            BottomNav(section, onSelect)
+    val compact = maxWidth < COMPACT_MAX_WIDTH_DP.dp
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        topBar = { ShellTopBar(holder, scope) },
+        bottomBar = {
+            if (compact) {
+                NavigationBar {
+                    EditorSection.entries.forEach { target ->
+                        NavigationBarItem(
+                            selected = section == target,
+                            onClick = { onSelect(target) },
+                            icon = { Text(target.glyph) },
+                            label = { Text(target.label) },
+                            modifier = Modifier.testTag("nav-${target.name}"),
+                        )
+                    }
+                }
+            }
+        },
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding),
+        ) {
+            ConnectionBanner(holder, config)
+            when {
+                maxWidth >= EXPANDED_MIN_WIDTH_DP.dp ->
+                    ExpandedLayout(holder, config, section, onSelect, Modifier.weight(1f))
+                maxWidth >= COMPACT_MAX_WIDTH_DP.dp ->
+                    MediumLayout(holder, config, section, onSelect, Modifier.weight(1f))
+                else -> CompactLayout(holder, config, section, onSelect, Modifier.weight(1f))
+            }
         }
     }
 }
 
 @Composable
-private fun ShellTopBar(holder: EditorShellState, scope: CoroutineScope) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth(),
+private fun ConnectionBanner(
+    holder: EditorShellState,
+    config: StudioEditorShellConfig,
+) {
+    val message = holder.errorText
+    val notice = holder.noticeText
+    if (message == null && notice == null) return
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(12.dp),
         ) {
             Text(
-                text = holder.state.project?.name ?: "Video Studio",
-                style = MaterialTheme.typography.titleLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).testTag("app-title"),
-            )
-            if (holder.state.dirty) {
-                Text("unsaved", color = MaterialTheme.colorScheme.error)
-                Spacer(modifier = Modifier.width(12.dp))
-            }
-            OutlinedButton(
-                onClick = { holder.state = holder.state.undo() },
-                enabled = holder.state.undoStack.isNotEmpty(),
-                modifier = Modifier.testTag("undo"),
-            ) { Text("Undo") }
-            Spacer(modifier = Modifier.width(8.dp))
-            OutlinedButton(
-                onClick = { holder.state = holder.state.redo() },
-                enabled = holder.state.redoStack.isNotEmpty(),
-                modifier = Modifier.testTag("redo"),
-            ) { Text("Redo") }
-            Spacer(modifier = Modifier.width(8.dp))
-            Button(
-                onClick = {
-                    if (holder.state.project != null) {
-                        scope.launch { holder.state = holder.autosave.flushNow(holder.state) }
-                    }
+                message ?: notice.orEmpty(),
+                color = if (message != null) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.primary
                 },
-                enabled = holder.state.project != null && holder.state.dirty,
-                modifier = Modifier.testTag("save"),
-            ) { Text("Save") }
+                modifier = Modifier.weight(1f),
+            )
+            if (message != null) {
+                OutlinedButton(onClick = { holder.refresh() }) { Text("Reintentar") }
+                config.onOpenSettings?.let { open ->
+                    Button(onClick = open) { Text("Ajustes") }
+                }
+            }
+            TextButton(onClick = {
+                holder.errorText = null
+                holder.noticeText = null
+            }) { Text("Cerrar") }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun NavButton(
-    target: EditorSection,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    if (selected) {
-        FilledTonalButton(onClick = onClick, modifier = modifier) { Text(target.label, maxLines = 1) }
-    } else {
-        OutlinedButton(onClick = onClick, modifier = modifier) { Text(target.label, maxLines = 1) }
-    }
-}
-
-@Composable
-private fun BottomNav(current: EditorSection, onSelect: (EditorSection) -> Unit) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-        ) {
-            EditorSection.entries.forEach { target ->
-                NavButton(
-                    target = target,
-                    selected = current == target,
-                    onClick = { onSelect(target) },
-                    modifier = Modifier.weight(1f),
+private fun ShellTopBar(holder: EditorShellState, scope: CoroutineScope) {
+    TopAppBar(
+        title = {
+            Column {
+                Text(
+                    text = holder.state.project?.name ?: "Video Studio",
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("app-title"),
+                )
+                Text(
+                    when (holder.connected) {
+                        true -> "Conectado al servidor"
+                        false -> "Sin conexión con el servidor"
+                        null -> "Consultando el servidor…"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-        }
-    }
+        },
+        actions = {
+            TextButton(onClick = { holder.refresh() }) { Text("Actualizar") }
+            if (holder.state.project != null) {
+                TextButton(
+                    onClick = { holder.state = holder.state.undo() },
+                    enabled = holder.state.undoStack.isNotEmpty(),
+                    modifier = Modifier.testTag("undo"),
+                ) { Text("Deshacer") }
+                Button(
+                    onClick = {
+                        scope.launch { holder.state = holder.autosave.flushNow(holder.state) }
+                    },
+                    enabled = holder.state.dirty,
+                    modifier = Modifier.testTag("save"),
+                ) { Text(if (holder.state.dirty) "Guardar" else "Guardado") }
+            }
+        },
+    )
 }
 
 @Composable
@@ -290,25 +417,78 @@ private fun SideNav(
             .padding(12.dp),
     ) {
         Text(
-            "Studio",
+            "Video Studio",
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(bottom = 8.dp),
         )
         EditorSection.entries.forEach { target ->
-            NavButton(
-                target = target,
-                selected = current == target,
-                onClick = { onSelect(target) },
-                modifier = Modifier.fillMaxWidth(),
-            )
+            val label = "${target.glyph}  ${target.label}"
+            if (current == target) {
+                FilledTonalButton(
+                    onClick = { onSelect(target) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(label) }
+            } else {
+                OutlinedButton(
+                    onClick = { onSelect(target) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(label) }
+            }
         }
+    }
+}
+
+@Composable
+internal fun SettingsSectionContent(
+    holder: EditorShellState,
+    config: StudioEditorShellConfig,
+) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp)
+            .widthIn(max = CONTENT_MAX_WIDTH_DP.dp),
+    ) {
+        Text("Ajustes", style = MaterialTheme.typography.headlineSmall)
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(16.dp),
+            ) {
+                Text("Conexión", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    config.serverLabel ?: "Servidor configurado en esta app",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    when (holder.connected) {
+                        true -> "Estado: conectado"
+                        false -> "Estado: sin conexión"
+                        null -> "Estado: consultando…"
+                    },
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { holder.refresh() }) { Text("Probar y actualizar") }
+                    config.onOpenSettings?.let { open ->
+                        OutlinedButton(onClick = open) { Text("Cambiar servidor y token") }
+                    }
+                }
+            }
+        }
+        StyleSectionContent(holder, scrollable = false)
+        Spacer(modifier = Modifier.height(72.dp))
     }
 }
 
 @Composable
 private fun CompactLayout(
     holder: EditorShellState,
+    config: StudioEditorShellConfig,
     section: EditorSection,
+    onSelect: (EditorSection) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (section == EditorSection.Editor) {
@@ -340,17 +520,12 @@ private fun CompactLayout(
             }
         }
     } else {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = modifier
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-        ) {
+        Box(modifier = modifier.fillMaxSize()) {
             when (section) {
                 EditorSection.Editor -> Unit
-                EditorSection.Cues -> CuesSectionContent(holder)
-                EditorSection.Projects -> ProjectsSectionContent(holder)
-                EditorSection.Style -> StyleSectionContent(holder)
+                EditorSection.Projects -> ProjectsLibrary(holder) { onSelect(EditorSection.Editor) }
+                EditorSection.Accounts -> AccountsLibrary(holder)
+                EditorSection.Settings -> SettingsSectionContent(holder, config)
             }
         }
     }
@@ -359,6 +534,7 @@ private fun CompactLayout(
 @Composable
 private fun MediumLayout(
     holder: EditorShellState,
+    config: StudioEditorShellConfig,
     section: EditorSection,
     onSelect: (EditorSection) -> Unit,
     modifier: Modifier = Modifier,
@@ -367,14 +543,15 @@ private fun MediumLayout(
         SideNav(section, onSelect)
         VerticalDivider()
         when (section) {
-            EditorSection.Editor,
-            EditorSection.Cues,
-            -> TwoPaneLayout(holder, Modifier.weight(1f))
+            EditorSection.Editor -> TwoPaneLayout(holder, Modifier.weight(1f))
             EditorSection.Projects -> Box(modifier = Modifier.weight(1f)) {
-                ProjectsSectionContent(holder)
+                ProjectsLibrary(holder) { onSelect(EditorSection.Editor) }
             }
-            EditorSection.Style -> Box(modifier = Modifier.weight(1f)) {
-                StyleSectionContent(holder)
+            EditorSection.Accounts -> Box(modifier = Modifier.weight(1f)) {
+                AccountsLibrary(holder)
+            }
+            EditorSection.Settings -> Box(modifier = Modifier.weight(1f)) {
+                SettingsSectionContent(holder, config)
             }
         }
     }
@@ -383,6 +560,7 @@ private fun MediumLayout(
 @Composable
 private fun ExpandedLayout(
     holder: EditorShellState,
+    config: StudioEditorShellConfig,
     section: EditorSection,
     onSelect: (EditorSection) -> Unit,
     modifier: Modifier = Modifier,
@@ -391,14 +569,15 @@ private fun ExpandedLayout(
         SideNav(section, onSelect, wide = true)
         VerticalDivider()
         when (section) {
-            EditorSection.Editor,
-            EditorSection.Cues,
-            -> TwoPaneLayout(holder, Modifier.weight(1f))
+            EditorSection.Editor -> TwoPaneLayout(holder, Modifier.weight(1f))
             EditorSection.Projects -> Box(modifier = Modifier.weight(1f)) {
-                ProjectsSectionContent(holder)
+                ProjectsLibrary(holder) { onSelect(EditorSection.Editor) }
             }
-            EditorSection.Style -> Box(modifier = Modifier.weight(1f)) {
-                StyleSectionContent(holder)
+            EditorSection.Accounts -> Box(modifier = Modifier.weight(1f)) {
+                AccountsLibrary(holder)
+            }
+            EditorSection.Settings -> Box(modifier = Modifier.weight(1f)) {
+                SettingsSectionContent(holder, config)
             }
         }
     }

@@ -5,6 +5,7 @@ import com.rotalex.videostudio.core.domain.SceneCue
 import com.rotalex.videostudio.core.domain.StudioProject
 import com.rotalex.videostudio.shared.StudioState
 import java.io.ByteArrayInputStream
+import java.io.File
 import javax.imageio.ImageIO
 import kotlin.test.assertTrue
 import org.jetbrains.skia.EncodedImageFormat
@@ -82,5 +83,24 @@ class DesktopAppRenderTest {
             y += 16
         }
         return if (total == 0L) 0.0 else sum.toDouble() / total / 3.0
+    }
+
+    @Test
+    fun `compact library shell renders and writes screenshot`() {
+        val scene = ImageComposeScene(width = 412, height = 915) {
+            DesktopStudioApp(initialState = loadedState(), loadOnStart = false)
+        }
+        var png: ByteArray? = null
+        val deadline = System.currentTimeMillis() + 30_000
+        while (System.currentTimeMillis() < deadline && png == null) {
+            val bytes = scene.render().encodeToData(EncodedImageFormat.PNG)?.bytes
+            if (bytes != null && meanBrightness(bytes) > 5.0) png = bytes
+            Thread.sleep(100)
+        }
+        scene.close()
+        assertTrue(png != null, "compact capture stayed blank")
+        val out = File("build/screenshots/projects-compact.png")
+        out.parentFile.mkdirs()
+        out.writeBytes(png)
     }
 }

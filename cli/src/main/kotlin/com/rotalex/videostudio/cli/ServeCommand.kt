@@ -18,8 +18,8 @@ import com.rotalex.videostudio.studio.server.RateLimitConfig
 import com.rotalex.videostudio.studio.server.StudioServer
 import com.rotalex.videostudio.studio.server.StudioTokenStore
 import com.rotalex.videostudio.studio.server.WebAppDelivery
-import kotlinx.coroutines.runBlocking
 import java.nio.file.Path
+import kotlinx.coroutines.runBlocking
 
 /** Exit code for configuration errors (CLI contract). */
 internal const val EXIT_CONFIG_ERROR: Int = 5
@@ -165,6 +165,9 @@ open class ServeCommand(
         }
         echo("studio API: http://127.0.0.1:$port/api (projects: $projectsDir, concurrency: $concurrency)")
         echo("studio token: $resolvedToken")
+        val pairingUrl = java.net.URLEncoder.encode("http://127.0.0.1:$port", "UTF-8")
+        val pairingToken = java.net.URLEncoder.encode(resolvedToken, "UTF-8")
+        echo("studio pairing: videostudio://connect?url=$pairingUrl&token=$pairingToken")
         echo(
             "studio token source: ${resolved.source.name.lowercase()}" +
                 (resolved.file?.let { " ($it)" } ?: " (--token, not stored)") +
