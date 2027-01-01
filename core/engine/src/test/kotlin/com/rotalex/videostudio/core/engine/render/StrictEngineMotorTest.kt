@@ -221,6 +221,7 @@ class StrictEngineMotorTest {
         Files.createDirectories(framesDir)
         val narration = temp.resolve("narration.wav")
         BenchFixtures.writeExactWav(narration, 4.0)
+
         fun assembled(edited: Boolean) =
             (0 until 120).map { frame ->
                 AssembledFrame(
@@ -353,5 +354,8 @@ class StrictEngineMotorTest {
 /** Duration probe via the production analyzer. */
 object WavAnalyzerProbe {
     fun durationSeconds(path: Path): Double =
-        com.rotalex.videostudio.core.engine.audio.WavAnalyzer().analyze(path).durationS
+        com.rotalex.videostudio.core.engine.audio
+            .WavAnalyzer()
+            .analyze(path)
+            .durationS
 }
