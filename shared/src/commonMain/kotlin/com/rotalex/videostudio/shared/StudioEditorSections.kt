@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -306,6 +307,45 @@ internal fun SelectedCueCard(holder: EditorShellState) {
                 )
             }
             CueEditorContent(holder)
+        }
+    }
+}
+
+/**
+ * Disconnected placeholder actions: retry as the primary
+ * Material action, manual server/token settings as secondary
+ * when the client offers them. Emitted as direct children of
+ * the placeholder column so its spacing and centering apply.
+ */
+@Composable
+internal fun ConnectionPlaceholderActions(
+    onRetry: () -> Unit,
+    onOpenSettings: (() -> Unit)?,
+) {
+    FilledTonalButton(
+        onClick = onRetry,
+        modifier = Modifier.widthIn(min = 220.dp).height(48.dp),
+    ) {
+        Icon(
+            StudioIcons.Refresh,
+            contentDescription = null,
+            modifier = Modifier.size(ButtonDefaults.IconSize),
+        )
+        Spacer(modifier = Modifier.size(ButtonDefaults.IconSpacing))
+        Text("Reintentar")
+    }
+    onOpenSettings?.let { open ->
+        OutlinedButton(
+            onClick = open,
+            modifier = Modifier.widthIn(min = 220.dp).height(48.dp),
+        ) {
+            Icon(
+                StudioIcons.Settings,
+                contentDescription = null,
+                modifier = Modifier.size(ButtonDefaults.IconSize),
+            )
+            Spacer(modifier = Modifier.size(ButtonDefaults.IconSpacing))
+            Text("Cambiar servidor y token")
         }
     }
 }

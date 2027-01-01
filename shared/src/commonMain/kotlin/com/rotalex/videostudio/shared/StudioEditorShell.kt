@@ -37,7 +37,6 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.PermanentDrawerSheet
 import androidx.compose.material3.PermanentNavigationDrawer
 import androidx.compose.material3.Scaffold
@@ -488,32 +487,10 @@ private fun ConnectionPlaceholder(
             modifier = Modifier.widthIn(max = CONTENT_MAX_WIDTH_DP.dp),
         )
         if (gate == ShellGate.Disconnected) {
-            FilledTonalButton(
-                onClick = { holder.refresh() },
-                modifier = Modifier.widthIn(min = 220.dp).height(48.dp),
-            ) {
-                Icon(
-                    StudioIcons.Refresh,
-                    contentDescription = null,
-                    modifier = Modifier.size(ButtonDefaults.IconSize),
-                )
-                Spacer(modifier = Modifier.size(ButtonDefaults.IconSpacing))
-                Text("Reintentar")
-            }
-            config.onOpenSettings?.let { open ->
-                OutlinedButton(
-                    onClick = open,
-                    modifier = Modifier.widthIn(min = 220.dp).height(48.dp),
-                ) {
-                    Icon(
-                        StudioIcons.Settings,
-                        contentDescription = null,
-                        modifier = Modifier.size(ButtonDefaults.IconSize),
-                    )
-                    Spacer(modifier = Modifier.size(ButtonDefaults.IconSpacing))
-                    Text("Cambiar servidor y token")
-                }
-            }
+            ConnectionPlaceholderActions(
+                onRetry = { holder.refresh() },
+                onOpenSettings = config.onOpenSettings,
+            )
         }
     }
 }
