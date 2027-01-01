@@ -23,7 +23,7 @@ import com.rotalex.videostudio.studio.server.StudioTokenStore
  * token in its settings. `--with-server` runs the whole
  * studio (API + web) in one process on `--port`, the same
  * shape as `video-studio serve`.
- * `--public` binds the web client (and the API server, when
+ * `--lan` binds the web client (and the API server, when
  * started) on all interfaces; the token is never injected
  * into a publicly served page.
  */
@@ -36,7 +36,7 @@ class WebCommand : CliktCommand(name = "web") {
         .int()
         .default(StudioServer.DEFAULT_WEB_PORT)
         .help("Port of the web client.")
-    private val public by option("--public").flag()
+    private val public by option("--lan", "--public").flag()
     private val apiUrl by option("--api-url")
         .help("API server the web client connects to (default http://127.0.0.1:8080).")
     private val token by option("--token")

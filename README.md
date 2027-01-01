@@ -409,7 +409,7 @@ Distribution modes (no VPS):
 | Mode | Command | Reach |
 |---|---|---|
 | Local (default) | `video-studio serve` | `127.0.0.1:8080`, this machine only |
-| LAN / Wi-Fi | `video-studio serve --public` | `0.0.0.0:8080`; other devices use `http://<machine-ip>:8080` + token (never injected on LAN) |
+| LAN / Wi-Fi | `video-studio serve --lan` | `0.0.0.0:8080`; other devices use `http://<machine-ip>:8080` + token (never injected on LAN) |
 | Internet | `video-studio serve --tunnel quick` | Cloudflare tunnel URL + token; server stays on loopback |
 | Docker | `docker compose up --build` | `127.0.0.1:8080` on the host |
 
@@ -429,11 +429,11 @@ client by itself:
 ```bash
 ./gradlew :cli:run --args="serve --port 8080"
 ./gradlew :cli:run --args="serve --port 8080 --token <secret>"
-./gradlew :cli:run --args="serve --port 8080 --public"
+./gradlew :cli:run --args="serve --port 8080 --lan"
 ./gradlew :cli:run --args="serve --port 8080 --concurrency 2"
 ./gradlew :cli:run --args="serve --port 8080 --rate-limit-ip 900 --trust-proxy"
 ./gradlew :cli:run --args="serve --port 8080 --colab"  # enable colab renders
-./gradlew :cli:run --args="serve --port 8080 --public --tunnel quick"
+./gradlew :cli:run --args="serve --port 8080 --lan --tunnel quick"
 ./gradlew :cli:run --args="studio serve --port 8080"
 ```
 
@@ -460,7 +460,7 @@ there is no off switch (0 is a configuration error).
 `GET/PUT/DELETE /api/projects/{id}` manage studio projects. The
 projects API requires the persistent studio token in the `X-Studio-Token`
 header: pass `--token <secret>` or let `serve` generate and store one
-(printed at every startup); `--public` binds all interfaces and always
+(printed at every startup); `--lan` binds all interfaces and always
 resolves a token. With `--tunnel quick` (or `--tunnel named
 --tunnel-name <name>`, credentials outside the repo) the studio
 also launches `cloudflared`, prints the public URL with a warning

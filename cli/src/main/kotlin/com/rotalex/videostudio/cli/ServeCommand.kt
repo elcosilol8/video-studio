@@ -61,7 +61,7 @@ internal fun ensureWebAssets(
  * printed with the URL so Android/desktop can copy it.
  * `--token` overrides without storing, `--rotate-token`
  * replaces the stored token, `--api-only` skips the web
- * client. `--public` binds all interfaces (token never
+ * client. `--lan` binds all interfaces (token never
  * injected into the page then); `--tunnel` stays on loopback
  * behind cloudflared. `--with-web`/`--web-port` are accepted
  * for compatibility; the web client shares `--port`.
@@ -73,7 +73,7 @@ open class ServeCommand(
 
     private val port by option("--port").int().default(StudioServer.DEFAULT_PORT)
     private val token by option("--token")
-    private val public by option("--public").flag()
+    private val lan by option("--lan", "--public").flag().help("Bind the LAN (Wi-Fi devices, token required). --public is a deprecated alias.")
     private val concurrency by option("--concurrency").int().default(1)
     private val maxQueuedJobs by option("--max-queued-jobs").int().default(DEFAULT_MAX_QUEUED_JOBS)
     private val rateLimitIp by option("--rate-limit-ip").int().default(RateLimitConfig().perIpPerMinute)
@@ -140,7 +140,7 @@ open class ServeCommand(
         }
         val workspaceRoot = Workspace.detect().root
         val projectsDir = workspaceRoot.resolve("projects")
-        val host = resolveServeHost(public = public, tunnel = tunnel != null)
+        val host = resolveServeHost(public = lan, tunnel = tunnel != null)
         val resolved =
             if (tokenFile != null) {
                 StudioTokenStore(tokenFile!!).resolve(token ?: System.getenv("VIDEO_STUDIO_TOKEN"), rotateToken)
@@ -149,7 +149,15 @@ open class ServeCommand(
             }
         val resolvedToken = resolved.token
         echo("studio: http://127.0.0.1:$port (API + web, one process)")
-        if (public && tunnel == null) {
+        echo(
+            "access: " +
+                when {
+                    tunnel != null -> "anyone with the tunnel link (token required)"
+                    lan -> "devices on your Wi-Fi network (token required)"
+                    else -> "only this machine"
+                },
+        )
+        if (lan && tunnel == null) {
             echo("studio LAN: http://<this-machine-ip>:$port (Wi-Fi devices; token required, not injected)")
         }
         echo("studio API: http://127.0.0.1:$port/api (projects: $projectsDir, concurrency: $concurrency)")
@@ -221,7 +229,7 @@ class StudioServeCommand : ServeCommand("serve") {
 
 /**
  * Distribution bind decision: local loopback by default,
- * `--public` binds the LAN (0.0.0.0) for Wi-Fi devices with
+ * `--lan` binds the LAN (0.0.0.0) for Wi-Fi devices with
  * the token, and `--tunnel` keeps loopback behind Cloudflare.
  * There is no VPS mode.
  */
