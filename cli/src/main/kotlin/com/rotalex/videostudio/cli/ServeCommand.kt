@@ -175,7 +175,7 @@ open class ServeCommand(
                     val info =
                         runner.start(mode, port, tunnelName) { url ->
                             echo("studio tunnel: $url")
-                            echo("warning: this URL is public; the studio token is required (--rotate-token replaces it)")
+                            echo("warning: public URL; studio token required (--rotate-token replaces it)")
                         }
                     if (info.url == null) {
                         echo("studio tunnel: started without a detected URL (mode=$mode)")

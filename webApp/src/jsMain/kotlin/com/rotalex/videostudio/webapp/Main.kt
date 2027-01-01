@@ -20,7 +20,11 @@ fun main() {
                 (config?.apiBase as? String)?.takeIf { it.isNotBlank() }
                     ?: window.localStorage.getItem("studio.apiBase")?.takeIf { it.isNotBlank() }
                     ?: StudioConnection.DEFAULT_SERVER_URL,
-            token = (config?.token as? String)?.takeIf { it.isNotBlank() } ?: window.localStorage.getItem("studio.token")?.takeIf { it.isNotBlank() },
+            token =
+
+                (config?.token as? String)?.takeIf { it.isNotBlank() }
+
+                    ?: window.localStorage.getItem("studio.token")?.takeIf { it.isNotBlank() },
         ).normalized()
     ComposeViewport(
         viewportContainerId = "composeApplication",
