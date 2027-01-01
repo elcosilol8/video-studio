@@ -65,12 +65,13 @@ data class ChunkResumeMetadata(
  * A chunk is reusable only when every key factor matches AND
  * every recorded PNG still hashes to its recorded bytes at the
  * expected dimensions (a truncated or corrupted PNG with a
- * correct count is re-rendered, never reused). Directories that
- * predate metadata fall back to the legacy check — generated
- * `Frames.kt` equality, exact PNG count and PNG dimensions —
- * which still blocks draft-geometry reuse; new renders always
- * write metadata. A present-but-unreadable metadata file is
- * never trusted.
+ * correct count is re-rendered, never reused). Directories
+ * without complete metadata are never reused: a legacy chunk
+ * directory (no `resume.json`) re-renders once and then carries
+ * metadata, because `Frames.kt` equality plus PNG count and
+ * IHDR dimensions cannot vouch for card/binary/font identity
+ * or for PNG bytes past the header. A present-but-unreadable
+ * metadata file is likewise never trusted.
  */
 object ChunkResumeStore {
     const val METADATA_FILE: String = "resume.json"
@@ -105,17 +106,9 @@ object ChunkResumeStore {
     ): Boolean {
         val framesSha256 = generatedFrames?.let { sha256Hex(it.encodeToByteArray()) }
         val dirPngs = pngFiles(dir)
+        val stored = if (metadataPresent(dir)) read(dir) else null
         val reusable =
-            if (metadataPresent(dir)) {
-                val stored = read(dir)
-                stored != null && stored.matches(factors) && pngsMatch(dir, stored.pngs, factors)
-            } else {
-                val existingFrames = dir.resolve("Frames.kt")
-                framesSha256 != null &&
-                    Files.isRegularFile(existingFrames) &&
-                    sha256Hex(Files.readAllBytes(existingFrames)) == framesSha256 &&
-                    dirPngs.all { pngDimensionsOrNull(it) == (factors.width to factors.height) }
-            }
+            stored != null && stored.matches(factors) && pngsMatch(dir, stored.pngs, factors)
         return framesSha256 == factors.framesSha256 && dirPngs.size == frameCount && reusable
     }
 

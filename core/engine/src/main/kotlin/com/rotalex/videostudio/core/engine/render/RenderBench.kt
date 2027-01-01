@@ -33,6 +33,12 @@ data class RenderBenchConfig(
     val workDir: Path,
     /** Chunk parallelism under measurement (Phase 4): 1, 2 or 4. */
     val parallelism: Int = 1,
+    /**
+     * Parallelism baselines require swap = 0 (Phase 4 deviation):
+     * with swap present the bench fails explicit unless the caller
+     * declares the contamination acceptable for a non-baseline run.
+     */
+    val allowSwapPresent: Boolean = false,
 )
 
 private const val REPS_W45: Int = 3
@@ -97,7 +103,7 @@ class RenderBench(
     private val serviceProvider: (RenderBenchConfig) -> RenderVideoService = { config ->
         RenderVideoService(
             config.workspaceRoot,
-            RenderSeams(maxParallelChunks = { config.parallelism }),
+            RenderSeams(maxParallelChunks = { config.parallelism }, contentCacheDir = { null }),
         )
     },
     private val ticker: () -> Long = { System.nanoTime() },
@@ -123,10 +129,14 @@ class RenderBench(
         }
         val ffmpeg = ffmpegBin()
         check(ffmpeg != null) { "bench requires an ffmpeg binary (PATH or FFMPEG_BIN)" }
+        Files.createDirectories(config.workDir)
         val fingerprint =
             fingerprintProvider?.invoke(fastComposeBin, ffmpeg)
                 ?: BenchFingerprintCollector.collect(fastComposeBin, ffmpeg, commandRunner, config.workDir)
-        Files.createDirectories(config.workDir)
+        check(config.parallelism <= 1 || fingerprint.swapBytes == 0L || config.allowSwapPresent) {
+            "parallelism bench requires swap = 0 (fingerprint swapBytes=${fingerprint.swapBytes}); " +
+                "rerun on a swap-free host or declare allowSwapPresent for a non-baseline run"
+        }
         val runs = config.fixtures.flatMap { fixture -> runFixture(service, config, fixture) }
         return RenderBenchReport(
             fingerprint = fingerprint,
@@ -144,7 +154,8 @@ class RenderBench(
                 "${fixture.id}:${config.chunkSizes(fixture.id).joinToString("/")}"
             }
         return "warmup=1/fixture; repetitions=W5/W15:5,W45:3; ABBA chunk order; " +
-            "chunkSizes=$sizes; density=${config.density}"
+            "chunkSizes=$sizes; density=${config.density}; cache=disabled; " +
+            "p99=reported only with >=100 samples per configuration, otherwise not produced"
     }
 
     private fun runFixture(
@@ -212,6 +223,7 @@ class RenderBench(
                         msPerFrame = timing.durationMs.toDouble() / timing.pngCount,
                         attempts = timing.attempts,
                         pngBytes = timing.pngBytes,
+                        cacheHit = timing.cacheHit,
                     )
                 },
             correctnessHash = correctnessHashOf(result),
@@ -339,7 +351,7 @@ object RenderBenchCsv {
             format(chunk.msPerFrame),
             chunk.attempts.toString(),
             chunk.pngBytes.toString(),
-            "",
+            chunk.cacheHit.toString(),
             run.wallMs.toString(),
             format(run.fps),
             format(run.rtf),

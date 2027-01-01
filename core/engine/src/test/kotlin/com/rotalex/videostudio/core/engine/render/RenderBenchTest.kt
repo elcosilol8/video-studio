@@ -192,7 +192,7 @@ class RenderBenchTest {
         assertTrue(measured.first().writeAmplification > 0.0)
 
         val percentiles = report.percentiles.single { it.chunkSize == 120 }
-        assertEquals(20, percentiles.samples)
+        assertEquals(40, percentiles.samples)
         assertNull(percentiles.p99MsPerFrame)
         assertTrue(percentiles.p50MsPerFrame >= 0.0)
     }
@@ -357,6 +357,6 @@ class RenderBenchTest {
         assertTrue(fingerprint.cpuModel.isNotBlank())
         assertTrue(fingerprint.ramBytes >= 0, "${fingerprint.ramBytes}")
         assertTrue(fingerprint.jdkVersion.isNotBlank() && fingerprint.filesystem.isNotBlank())
-        assertTrue(fingerprint.encoderThreads.startsWith("auto:"))
+        assertTrue(fingerprint.encoderThreads.startsWith("not-fixed:auto("))
     }
 }

@@ -34,6 +34,8 @@ data class BenchChunkSample(
     val msPerFrame: Double,
     val attempts: Int,
     val pngBytes: Long,
+    /** True when the chunk came from resume/CAS instead of rendering. */
+    val cacheHit: Boolean = false,
 )
 
 /**

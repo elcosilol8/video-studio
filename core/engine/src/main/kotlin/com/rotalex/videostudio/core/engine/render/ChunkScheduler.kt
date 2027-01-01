@@ -13,6 +13,23 @@ import kotlin.concurrent.withLock
 enum class ChunkPool {
     RENDER,
     IO,
+    ENCODE,
+}
+
+/**
+ * Canonical GOP-aligned partition (Phase 4 deviation fix, idea
+ * 54): chunk boundaries are a pure function of the timeline —
+ * every unit is at most [GOP_FRAMES] frames and interior
+ * boundaries sit on the GOP grid — never of measured durations.
+ * Sequential and parallel renders therefore share one partition
+ * and one pixel hash; timing-adaptive splitting, which changed
+ * boundary pixels, is not used in production.
+ */
+object CanonicalPartition {
+    const val GOP_FRAMES: Int = 60
+
+    fun chunkSizeFor(requestedChunkSize: Int): Int =
+        if (requestedChunkSize >= GOP_FRAMES) GOP_FRAMES else requestedChunkSize.coerceAtLeast(1)
 }
 
 /** One schedulable chunk of work. [id] is its stable identity in assembly order. */
@@ -35,6 +52,7 @@ data class ScheduledOutcome<T>(
 data class ChunkSchedulerConfig(
     val maxParallel: Int,
     val ioParallel: Int,
+    val encodeParallel: Int = 1,
     val budgetBytes: Long,
     val bytesPerFrame: Long,
     val splitThresholdMs: Long,
@@ -57,7 +75,9 @@ data class ChunkSchedulerConfig(
  *
  * A unit slower than [splitThresholdMs] splits the next
  * unstarted render unit of at least `2 * [minSplitFrames]` frames
- * into two halves. Transient `IllegalStateException` failures
+ * into two halves when a caller explicitly opts in with a finite
+ * threshold; production uses [CanonicalPartition] instead and
+ * never enables it. Transient `IllegalStateException` failures
  * requeue within a per-job retry budget ([maxChunkRetries]
  * total). Cancellation (via [isCancelled] polling or thread
  * interrupt of the calling thread) shuts both pools down and
@@ -74,15 +94,18 @@ class ChunkScheduler(
     fun <T> run(
         units: List<ScheduledUnit<T>>,
         onAssembled: (ScheduledOutcome<T>) -> Unit,
+        actualBytes: (ScheduledOutcome<T>) -> Long? = { null },
     ): List<ScheduledOutcome<T>> {
         if (units.isEmpty()) return emptyList()
         val renderPool =
             Executors.newFixedThreadPool(config.maxParallel.coerceAtLeast(1), daemonFactory("chunk-render"))
         val ioPool =
             Executors.newFixedThreadPool(config.ioParallel.coerceAtLeast(1), daemonFactory("chunk-io"))
+        val encodePool =
+            Executors.newFixedThreadPool(config.encodeParallel.coerceAtLeast(1), daemonFactory("chunk-encode"))
         val state = SchedulerState(units)
         try {
-            return drive(state, renderPool, ioPool, onAssembled)
+            return drive(state, mapOf(ChunkPool.RENDER to renderPool, ChunkPool.IO to ioPool, ChunkPool.ENCODE to encodePool), onAssembled, actualBytes)
         } catch (error: CancellationException) {
             throw error
         } catch (error: InterruptedException) {
@@ -91,24 +114,26 @@ class ChunkScheduler(
         } finally {
             renderPool.shutdownNow()
             ioPool.shutdownNow()
+            encodePool.shutdownNow()
         }
     }
 
     private fun <T> drive(
         state: SchedulerState<T>,
-        renderPool: ExecutorService,
-        ioPool: ExecutorService,
+        pools: Map<ChunkPool, ExecutorService>,
         onAssembled: (ScheduledOutcome<T>) -> Unit,
+        actualBytes: (ScheduledOutcome<T>) -> Long?,
     ): List<ScheduledOutcome<T>> {
         val outcomes = mutableListOf<ScheduledOutcome<T>>()
         while (state.assembledCount < state.expectedOrder.size) {
             checkCancelled()
-            state.tryStartNext(renderPool, ioPool)
+            state.tryStartNext(pools)
             val nextId = state.expectedOrder[state.assembleIndex]
             val outcome = state.awaitOutcome(nextId)
             if (outcome != null) {
                 if (outcome.error == null) {
                     onAssembled(outcome)
+                    state.learnActualBytes(outcome, actualBytes(outcome))
                     state.release(outcome)
                     outcomes += outcome
                     state.maybeSplitAfter(outcome)
@@ -144,17 +169,15 @@ class ChunkScheduler(
         var assembledCount: Int = 0
         var retriesUsed: Int = 0
         private var inFlightBytes: Long = 0
-        private var renderRunning: Int = 0
-        private var ioRunning: Int = 0
+        private val reservedById = mutableMapOf<String, Long>()
+        private val running = mutableMapOf<ChunkPool, Int>()
+        private var learnedBytesPerFrame: Long = config.bytesPerFrame
 
         init {
             units.forEach { unit -> pending += Entry(unit, reservationFor(unit.chunk)) }
         }
 
-        fun tryStartNext(
-            renderPool: ExecutorService,
-            ioPool: ExecutorService,
-        ) {
+        fun tryStartNext(pools: Map<ChunkPool, ExecutorService>) {
             lock.withLock {
                 var progressed = true
                 while (progressed && pending.isNotEmpty()) {
@@ -167,21 +190,43 @@ class ChunkScheduler(
                     if (index >= 0) {
                         val next = pending.removeAt(index)
                         inFlightBytes += next.reservationBytes
-                        if (next.unit.pool == ChunkPool.RENDER) renderRunning++ else ioRunning++
-                        val pool = if (next.unit.pool == ChunkPool.RENDER) renderPool else ioPool
-                        pool.execute { runEntry(next) }
+                        reservedById[next.unit.id] = next.reservationBytes
+                        running[next.unit.pool] = (running[next.unit.pool] ?: 0) + 1
+                        pools.getValue(next.unit.pool).execute { runEntry(next) }
                         progressed = true
                     }
                 }
             }
         }
 
-        private fun poolHasCapacity(pool: ChunkPool): Boolean =
-            if (pool == ChunkPool.RENDER) {
-                renderRunning < config.maxParallel
-            } else {
-                ioRunning < config.ioParallel
+        private fun poolHasCapacity(pool: ChunkPool): Boolean {
+            val capacity =
+                when (pool) {
+                    ChunkPool.RENDER -> config.maxParallel
+                    ChunkPool.IO -> config.ioParallel
+                    ChunkPool.ENCODE -> config.encodeParallel
+                }
+            return (running[pool] ?: 0) < capacity
+        }
+
+        /**
+         * Reservation learning (real bytes, not raw RGBA): after a
+         * unit assembles, its measured PNG bytes per frame replace
+         * the estimate for pending units, so the in-flight budget
+         * tracks disk/reorder bytes actually observed this job.
+         */
+        fun learnActualBytes(
+            outcome: ScheduledOutcome<T>,
+            actual: Long?,
+        ) {
+            if (actual == null || actual <= 0 || outcome.unit.chunk.frameCount <= 0) return
+            lock.withLock {
+                learnedBytesPerFrame = (actual / outcome.unit.chunk.frameCount).coerceAtLeast(1)
+                pending.replaceAll { entry ->
+                    Entry(entry.unit, entry.unit.chunk.frameCount.toLong() * learnedBytesPerFrame)
+                }
             }
+        }
 
         fun awaitOutcome(id: String): ScheduledOutcome<T>? =
             lock.withLock {
@@ -196,7 +241,7 @@ class ChunkScheduler(
 
         fun release(outcome: ScheduledOutcome<T>) {
             lock.withLock {
-                inFlightBytes -= reservationFor(outcome.unit.chunk)
+                inFlightBytes -= reservedById.remove(outcome.unit.id) ?: reservationFor(outcome.unit.chunk)
                 results.remove(outcome.unit.id)
                 assembleIndex++
                 assembledCount++
@@ -212,7 +257,7 @@ class ChunkScheduler(
             lock.withLock {
                 retriesUsed++
                 results.remove(outcome.unit.id)
-                inFlightBytes -= reservationFor(outcome.unit.chunk)
+                inFlightBytes -= reservedById.remove(outcome.unit.id) ?: reservationFor(outcome.unit.chunk)
                 pending.addFirst(Entry(outcome.unit, reservationFor(outcome.unit.chunk)))
             }
             return true
@@ -270,13 +315,13 @@ class ChunkScheduler(
                     ScheduledOutcome(entry.unit, null, error, elapsedMs(startNs))
                 }
             lock.withLock {
-                if (entry.unit.pool == ChunkPool.RENDER) renderRunning-- else ioRunning--
+                running[entry.unit.pool] = ((running[entry.unit.pool] ?: 1) - 1).coerceAtLeast(0)
                 results[entry.unit.id] = outcome
                 completed.signalAll()
             }
         }
 
-        private fun reservationFor(chunk: FrameChunk): Long = chunk.frameCount.toLong() * config.bytesPerFrame
+        private fun reservationFor(chunk: FrameChunk): Long = chunk.frameCount.toLong() * learnedBytesPerFrame
 
         private fun elapsedMs(startNs: Long): Long = (ticker() - startNs) / NANOS_PER_MS
     }

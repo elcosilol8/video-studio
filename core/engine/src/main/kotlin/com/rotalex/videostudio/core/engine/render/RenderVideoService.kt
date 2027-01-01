@@ -10,6 +10,7 @@ import com.rotalex.videostudio.core.domain.RenderVideoOutcome
 import com.rotalex.videostudio.core.domain.Scene
 import com.rotalex.videostudio.core.domain.SceneCue
 import com.rotalex.videostudio.core.domain.Script
+import com.rotalex.videostudio.core.engine.audio.SfxTrack
 import com.rotalex.videostudio.core.engine.audio.WavAnalyzer
 import com.rotalex.videostudio.core.engine.audio.sha256Hex
 import com.rotalex.videostudio.core.engine.script.ScriptValidator
@@ -71,6 +72,12 @@ data class RenderSeams(
     val splitThresholdMs: () -> Long = { DEFAULT_SPLIT_THRESHOLD_MS },
     val minSplitFrames: () -> Int = { MIN_SPLIT_FRAMES },
     val cancellationRequested: () -> Boolean = { false },
+    /** Encoded-segment CAS encode (idea 54); needs a content-cache root. */
+    val segmentEncode: () -> Boolean = { false },
+    /** Draft segment rung (idea 72) when segment encode is on. */
+    val draftEncode: () -> Boolean = { false },
+    /** Short semantic SFX mixed under narration (decision 9A). */
+    val sfxEnabled: () -> Boolean = { false },
 )
 
 private data class StageTimings(
@@ -149,6 +156,8 @@ class RenderVideoService(
         RenderSeams(
             contentCacheDir = { workspaceRoot.resolve("cache").resolve("renders") },
             maxParallelChunks = { DEFAULT_MAX_PARALLEL_CHUNKS },
+            segmentEncode = { true },
+            sfxEnabled = { true },
         ),
     )
 
@@ -210,7 +219,11 @@ class RenderVideoService(
         try {
             val generateStart = System.nanoTime()
             val plan = planned
-            val chunks = parts.chunkPlanner.plan(plan.totalFrames, chunkSize = req.chunkSize)
+            val chunks =
+                parts.chunkPlanner.plan(
+                    plan.totalFrames,
+                    chunkSize = CanonicalPartition.chunkSizeFor(req.chunkSize),
+                )
             val framesDir = req.packageDir.resolve("frames")
             val (sizeWidth, sizeHeight) = parseSize(req.size)
 
@@ -264,6 +277,13 @@ class RenderVideoService(
                 )
             val factorsByChunk = chunkFactors(files, chunks, context)
             val resumable = resumableChunks(files, chunks, framesDir, req.resume, factorsByChunk)
+            val jobOwner = jobOwner(req)
+            val liveKeys =
+                chunks
+                    .filter { it.index !in resumable }
+                    .map { chunk -> chunkKey(context, chunk, factorsByChunk.getValue(chunk.index)).key }
+                    .toSet()
+            contentCache?.registerLive(jobOwner, liveKeys, seams.lockPid())
             for ((relativePath, content) in files) {
                 val target = framesDir.resolve(relativePath)
                 Files.createDirectories(target.parent)
@@ -290,8 +310,34 @@ class RenderVideoService(
 
             val output = req.packageDir.resolve("render.mp4")
             val ffmpegStart = System.nanoTime()
-            val encode = encoder.encode(framesDir, req.narrationWav, output)
+            val encodeNarration =
+                if (seams.sfxEnabled()) {
+                    SfxTrack
+                        .mixIntoNarration(plan, req.narrationWav, req.packageDir.resolve("narration-sfx.wav"))
+                        .mixedWav
+                } else {
+                    req.narrationWav
+                }
+            val encode =
+                encodeOnEncodePool {
+                    val cacheRoot = seams.contentCacheDir()
+                    if (seams.segmentEncode() && cacheRoot != null) {
+                        SegmentEncodeService(encoder, cacheRoot)
+                            .encode(
+                                framesDir = framesDir,
+                                assembled = assembled,
+                                narrationWav = encodeNarration,
+                                output = output,
+                                identity = segmentIdentity(context),
+                                draft = seams.draftEncode(),
+                            ).result
+                    } else {
+                        encoder.encode(framesDir, encodeNarration, output)
+                    }
+                }
             val ffmpegMs = elapsedMs(ffmpegStart)
+            contentCache?.gcRegistered(liveKeys)
+            contentCache?.unregisterLive(jobOwner)
 
             val qaStart = System.nanoTime()
             val verified =
@@ -362,25 +408,9 @@ class RenderVideoService(
         val req = context.req
         val width = context.sizeWidth * req.density
         val height = context.sizeHeight * req.density
-        val irSha = ChunkIrBuilder.sha256(ChunkIrBuilder.irFor(context.plan, chunk))
-        val inputs =
-            ChunkKeyInputs(
-                irSha256 = irSha,
-                themeSha256 = context.themeSha,
-                cardSourcesSha256 = factors.cardSourcesSha256,
-                binarySha256 = factors.binarySha256,
-                fontsSha256 = factors.fontsSha256,
-                width = width,
-                height = height,
-                fpsRational = "${context.plan.fps}/1",
-                seed = seams.chunkSeed(),
-                engineVersion = seams.engineVersion(),
-                presetAbiVersion = seams.presetAbiVersion(),
-                encoderConfig = seams.encoderConfigLabel(),
-            )
-        val key = ChunkKeys.compute(inputs)
+        val (key, inputs) = chunkKey(context, chunk, factors)
         val cache = contentCache
-        cache?.pin(key)
+        cache?.pin(key, jobOwner(context.req), seams.lockPid())
         try {
             ensureFramesFile(context, chunk, chunkDir)
             ChunkResumeStore.cleanForRender(chunkDir)
@@ -399,7 +429,7 @@ class RenderVideoService(
                 renderAndStore(context, chunk, chunkDir, factors, ChunkKeyContext(key, inputs))
             }
         } finally {
-            cache?.unpin(key)
+            cache?.unpin(key, jobOwner(context.req))
         }
     }
 
@@ -541,7 +571,7 @@ class RenderVideoService(
                         maxParallel = seams.maxParallelChunks(),
                         ioParallel = seams.ioParallelChunks(),
                         budgetBytes = seams.inFlightBudgetBytes(),
-                        bytesPerFrame = width.toLong() * height * 4L * INTERMEDIATE_FACTOR,
+                        bytesPerFrame = initialBytesPerFrame(width, height, framesDir, resumable, chunks),
                         splitThresholdMs = seams.splitThresholdMs(),
                         minSplitFrames = seams.minSplitFrames(),
                     ),
@@ -572,13 +602,115 @@ class RenderVideoService(
             }
         val entries = mutableListOf<com.rotalex.videostudio.core.domain.AssembledFrame>()
         val timings = mutableListOf<RenderChunkTiming>()
-        scheduler.run(units) { outcome ->
-            timings += requireNotNull(outcome.value) { "no timing for ${outcome.unit.id}" }
-            entries += parts.assembler.assembleChunk(outcome.unit.chunk, framesDir.resolve(outcome.unit.id), framesDir)
-        }
+        scheduler.run(
+            units,
+            onAssembled = { outcome ->
+                timings += requireNotNull(outcome.value) { "no timing for ${outcome.unit.id}" }
+                entries +=
+                    parts.assembler.assembleChunk(outcome.unit.chunk, framesDir.resolve(outcome.unit.id), framesDir)
+            },
+            actualBytes = { outcome -> outcome.value?.pngBytes },
+        )
         val assembled = parts.assembler.writeIndex(entries, framesDir)
         return ParallelRenderResult(assembled = assembled, timings = timings)
     }
+
+
+    /** Stable per-job pin/live owner: slug + pid (one job per package lock). */
+    private fun jobOwner(req: RenderVideoRequest): String = req.slug + "-" + seams.lockPid()
+
+    /** Complete CAS key for one chunk (account/theme/slug/density/size included). */
+    private fun chunkKey(
+        context: ChunkRenderContext,
+        chunk: FrameChunk,
+        factors: ResumeKeyFactors,
+    ): ChunkKeyContext {
+        val req = context.req
+        val inputs =
+            ChunkKeyInputs(
+                irSha256 = ChunkIrBuilder.sha256(ChunkIrBuilder.irFor(context.plan, chunk)),
+                themeSha256 = context.themeSha,
+                cardSourcesSha256 = factors.cardSourcesSha256,
+                binarySha256 = factors.binarySha256,
+                fontsSha256 = factors.fontsSha256,
+                account = context.account,
+                themeAccount = context.themeAccount,
+                slug = req.slug,
+                density = req.density,
+                size = req.size,
+                width = context.sizeWidth * req.density,
+                height = context.sizeHeight * req.density,
+                fpsRational = "${context.plan.fps}/1",
+                seed = seams.chunkSeed(),
+                engineVersion = seams.engineVersion(),
+                presetAbiVersion = seams.presetAbiVersion(),
+                encoderConfig = seams.encoderConfigLabel(),
+            )
+        return ChunkKeyContext(ChunkKeys.compute(inputs), inputs)
+    }
+
+    /** Segment identity: every factor that changes encoded bytes. */
+    private fun segmentIdentity(context: ChunkRenderContext): String =
+        listOf(
+            "account=" + context.account,
+            "themeAccount=" + context.themeAccount,
+            "slug=" + context.req.slug,
+            "density=" + context.req.density,
+            "size=" + context.req.size,
+            "theme=" + context.themeSha,
+            "cards=" + context.sharedHashes.cardSourcesSha256,
+            "binary=" + context.sharedHashes.binarySha256,
+            "fonts=" + context.sharedHashes.fontsSha256,
+            "fps=" + context.plan.fps,
+            "encoder=" + (seams.encoderConfigLabel() ?: "x264-medium-crf18"),
+        ).joinToString("\n")
+
+    /**
+     * Initial reservation bytes/frame from real PNG bytes of
+     * resumable chunks when available, else a declared PNG
+     * estimate; the scheduler then learns measured bytes.
+     */
+    private fun initialBytesPerFrame(
+        width: Int,
+        height: Int,
+        framesDir: Path,
+        resumable: Set<Int>,
+        chunks: List<FrameChunk>,
+    ): Long {
+        val measured =
+            chunks
+                .filter { it.index in resumable && it.frameCount > 0 }
+                .map { chunk ->
+                    val dir = framesDir.resolve(String.format(Locale.ROOT, "chunk-%03d", chunk.index))
+                    chunkPngBytes(dir) / chunk.frameCount
+                }.filter { it > 0 }
+        return measured.maxOrNull() ?: (width.toLong() * height / PNG_ESTIMATE_DIVISOR).coerceAtLeast(1)
+    }
+
+    /** Runs the final encode on the scheduler ENCODE pool, never the caller thread. */
+    private fun encodeOnEncodePool(block: () -> com.rotalex.videostudio.core.domain.FfmpegResult) =
+        ChunkScheduler(
+            config =
+                ChunkSchedulerConfig(
+                    maxParallel = 1,
+                    ioParallel = 1,
+                    encodeParallel = 1,
+                    budgetBytes = Long.MAX_VALUE / 4,
+                    bytesPerFrame = 1,
+                    splitThresholdMs = Long.MAX_VALUE,
+                    minSplitFrames = CanonicalPartition.GOP_FRAMES,
+                ),
+            isCancelled = { isRenderCancelled() },
+        ).run(
+            listOf(
+                ScheduledUnit(
+                    id = "encode",
+                    chunk = FrameChunk(index = 0, startFrame = 0, frameCount = 1),
+                    pool = ChunkPool.ENCODE,
+                ) { block() },
+            ),
+        ) { }.single().value
+            ?: error("encode pool produced no result")
 
     /**
      * Complete resume-key factors per chunk (strict-engine Phase
@@ -616,8 +748,8 @@ class RenderVideoService(
     /**
      * Chunks reusable on resume: complete key factors match and
      * every recorded PNG still hashes correctly at the expected
-     * dimensions (legacy directories without metadata fall back
-     * to Frames.kt equality + count + dimensions). Checked
+     * dimensions; directories without complete metadata are
+     * never reused. Checked
      * before sources are rewritten; the assembler revalidates.
      */
     private fun resumableChunks(
@@ -770,13 +902,15 @@ private const val AUDIO_TOLERANCE_S: Double = 0.2
 private const val DEFAULT_IN_FLIGHT_BUDGET_BYTES: Long = 4L * 1024 * 1024 * 1024
 
 /**
- * Splitting is opt-in (Phase 4 measurement): Phase 2 proved pixel hashes differ
- * across chunk partitions, so adaptive splitting — which changes the partition —
- * must not run by default if identical hashes across parallelism levels are required.
+ * Timing-adaptive splitting stays disabled in production
+ * (Phase 4 deviation fix): the partition is canonical GOP
+ * ([CanonicalPartition]) for sequential and parallel renders
+ * alike, so hashes cannot depend on measured durations. The
+ * seam remains only for explicit experiments.
  */
 private const val DEFAULT_SPLIT_THRESHOLD_MS: Long = Long.MAX_VALUE
 private const val DEFAULT_MAX_PARALLEL_CHUNKS: Int = 4
-private const val INTERMEDIATE_FACTOR: Long = 2
+private const val PNG_ESTIMATE_DIVISOR: Long = 8
 private const val MIN_SPLIT_FRAMES: Int = 60
 
 private const val NANOS_PER_MS: Long = 1_000_000L

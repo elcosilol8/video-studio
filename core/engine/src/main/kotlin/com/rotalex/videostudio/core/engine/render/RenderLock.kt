@@ -3,6 +3,7 @@ package com.rotalex.videostudio.core.engine.render
 import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.UUID
 
 /** Outcome of acquiring the render lock: a recovery warning when a stale lock was taken over. */
 data class LockAcquisition(
@@ -19,6 +20,10 @@ data class LockAcquisition(
  * pid is dead, or when it is older than [MAX_LOCK_AGE_MS] even
  * if the pid still lives. Live locks and legacy/unparseable
  * lock files abort untouched: their owner may be a long render.
+ * Recovery renames the stale lock to a unique sibling before
+ * creating the new one, so a racing process that just recovered
+ * the same stale lock can never have its live lock deleted by
+ * this one: exactly one rename wins, the loser aborts.
  */
 object RenderLock {
     const val MAX_LOCK_AGE_MS: Long = 24L * 60L * 60L * 1000L
@@ -38,9 +43,16 @@ object RenderLock {
             "Render already in progress (lock exists): $lockPath"
         }
         val warning = recoveryWarning(existing, nowMs, lockPath)
-        Files.deleteIfExists(lockPath)
-        check(tryCreate(lockPath, content)) {
+        val claimed = claimStale(lockPath, existing)
+        check(claimed != null) {
             "Render already in progress (lock exists): $lockPath"
+        }
+        try {
+            check(tryCreate(lockPath, content)) {
+                "Render already in progress (lock exists): $lockPath"
+            }
+        } finally {
+            Files.deleteIfExists(claimed)
         }
         return LockAcquisition(recoveredWarning = warning)
     }
@@ -58,6 +70,28 @@ object RenderLock {
         } catch (error: FileAlreadyExistsException) {
             false
         }
+
+    /**
+     * Atomically renames the stale lock aside and verifies the
+     * renamed content is still the stale content we judged; a
+     * different content means another process recovered first
+     * and this lock is live, so it is restored best-effort and
+     * recovery aborts.
+     */
+    private fun claimStale(
+        lockPath: Path,
+        expectedContent: String,
+    ): Path? {
+        val claimed = lockPath.resolveSibling(lockPath.fileName.toString() + ".stale-" + UUID.randomUUID())
+        val moved =
+            runCatching { Files.move(lockPath, claimed) }.getOrNull() ?: return null
+        val movedContent = runCatching { Files.readString(moved) }.getOrNull().orEmpty()
+        if (movedContent != expectedContent) {
+            runCatching { Files.move(moved, lockPath) }
+            return null
+        }
+        return moved
+    }
 
     private fun isStale(
         content: String,

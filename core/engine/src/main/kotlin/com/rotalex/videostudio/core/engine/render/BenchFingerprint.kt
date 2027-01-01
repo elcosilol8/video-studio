@@ -38,8 +38,15 @@ object BenchFingerprintCollector {
                 } else {
                     null
                 },
-            ffmpegVersion = version.stdout.lineSequence().first(),
-            encoderThreads = "auto:${Runtime.getRuntime().availableProcessors()}",
+            ffmpegVersion =
+                version.stdout
+                    .lineSequence()
+                    .filter { line ->
+                        line.startsWith("ffmpeg version") || line.startsWith("built with") ||
+                            line.startsWith("configuration:")
+                    }.joinToString(" | ")
+                    .ifBlank { version.stdout.lineSequence().first() },
+            encoderThreads = "not-fixed:auto(${Runtime.getRuntime().availableProcessors()} cores)",
             maxHeapBytes = Runtime.getRuntime().maxMemory(),
             osName = System.getProperty("os.name") ?: "unknown",
             osArch = System.getProperty("os.arch") ?: "unknown",

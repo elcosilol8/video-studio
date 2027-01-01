@@ -217,7 +217,11 @@ class StrictRenderPhase4Test {
 
         assertEquals(240, outcome.assembled.size)
         val dirs = stub.renderOutputDirs()
-        assertTrue(dirs.any { it.endsWith("a") || it.endsWith("b") }, "expected split subdirs in $dirs")
+        assertTrue(
+            dirs.none { it.endsWith("a") || it.endsWith("b") },
+            "canonical GOP partition must not split by timing: $dirs",
+        )
+        assertEquals(4, dirs.size, "240 frames at canonical 60-frame units: $dirs")
         assertTrue(outcome.qa.gate, "${outcome.qa.items}")
     }
 
