@@ -131,11 +131,14 @@ class SegmentEncodeService(
         draft: Boolean,
     ): Boolean {
         val manifestFile = manifestPath(file)
-        if (!Files.isRegularFile(file) || !Files.isRegularFile(manifestFile)) return false
         val manifest =
-            runCatching { json.decodeFromString<SegmentManifest>(Files.readString(manifestFile)) }
-                .getOrNull()
-                ?: return false
+            if (Files.isRegularFile(file) && Files.isRegularFile(manifestFile)) {
+                runCatching {
+                    json.decodeFromString<SegmentManifest>(Files.readString(manifestFile))
+                }.getOrNull()
+            } else {
+                null
+            } ?: return false
         val bytes = Files.readAllBytes(file)
         val identityMatches =
             manifest.key == key && manifest.startFrame == startFrame && manifest.frameCount == frameCount
