@@ -247,20 +247,14 @@ private fun EndpointConfigScreen(
             onTokenChange = { token = it },
         )
         Spacer(modifier = Modifier.height(16.dp))
-        OutlinedTextField(
-            value = pairing,
-            onValueChange = { value ->
-                pairing = value
-                parsePairingCode(value)?.let { parsed ->
-                    baseUrl = parsed.serverUrl
-                    token = parsed.token.orEmpty()
-                    status = "Código de emparejamiento leído. Tocá Conectar."
-                }
-            },
-            label = { Text("Código de emparejamiento (QR/manual)") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        PairingField(pairing) { value, parsed ->
+            pairing = value
+            if (parsed != null) {
+                baseUrl = parsed.serverUrl
+                token = parsed.token.orEmpty()
+                status = "Código de emparejamiento leído. Tocá Conectar."
+            }
+        }
         status?.let { message ->
             Text(
                 message,
@@ -308,6 +302,21 @@ private fun EndpointConfigScreen(
         )
     }
     }
+}
+
+/** Pairing link input: fills server and token when a link is pasted. */
+@Composable
+private fun PairingField(
+    value: String,
+    onChange: (String, com.rotalex.videostudio.shared.StudioConnection?) -> Unit,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = { onChange(it, parsePairingCode(it)) },
+        label = { Text("Código de emparejamiento (QR/manual)") },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 /** Configuration actions: one primary, test secondary, cancel tertiary. */
