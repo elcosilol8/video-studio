@@ -192,7 +192,7 @@ internal fun probeStudioServer(
         }
         when (val projects = getStatus("$root/api/projects", token)) {
             HTTP_OK -> "Conexión correcta: el servidor aceptó el token."
-            HTTP_UNAUTHORIZED -> "Unauthorized: el servidor rechazó el token. Revisá el token de serve --token."
+            HTTP_UNAUTHORIZED -> "Unauthorized: el servidor rechazó el token. Usá el token que imprime video-studio serve (es el mismo entre reinicios)."
             else -> "El servidor respondió $projects en /api/projects."
         }
     } catch (error: IOException) {
@@ -352,9 +352,9 @@ private fun ConfigHeader() {
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             "La app consume el API server de video-studio. Ingresá su dirección " +
-                "y el token de acceso (el de serve --token). En el celular, " +
+                "y el token de acceso que imprime video-studio serve. En el celular, " +
                 "127.0.0.1 es el propio celular: para tu máquina usá su IP local, " +
-                "por ejemplo http://192.168.1.10:8080.",
+                "por ejemplo http://192.168.1.10:8080; un servidor público va con su URL https.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

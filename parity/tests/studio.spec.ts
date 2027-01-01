@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// Parity against the CMP webApp (served by the real backend).
+// Parity against the CMP webApp client (web origin) talking to
+// the separate API server origin, as in production.
 // Compose Canvas exposes an accessibility tree (roles/text)
 // but semantics nodes report a 0x0 bounding box in this
 // Compose version, and Playwright's element clicks land on
@@ -10,6 +11,7 @@ import { expect, test, type Page } from '@playwright/test';
 // assertions use attached text + the API as source of truth.
 
 const TOKEN = 'parity-token';
+const API_BASE = 'http://127.0.0.1:18080';
 
 const demoProject = {
   id: 'demo',
@@ -43,7 +45,7 @@ async function seedToken(page: Page): Promise<void> {
 }
 
 async function seedProject(page: Page): Promise<void> {
-  const res = await page.request.put(`/api/projects/${demoProject.id}`, {
+  const res = await page.request.put(`${API_BASE}/api/projects/${demoProject.id}`, {
     headers: {
       'Content-Type': 'application/json',
       'X-Studio-Token': TOKEN,
@@ -80,7 +82,7 @@ test('seeded project is served by the API the shell uses', async ({ page }) => {
   await page.getByText('Projects').first().click({ timeout: 3_000, force: true }).catch(() => {});
   await expect(byText(page, 'Parity Demo')).toBeAttached({ timeout: 15_000 });
 
-  const res = await page.request.get('/api/projects/demo', {
+  const res = await page.request.get(`${API_BASE}/api/projects/demo`, {
     headers: { 'X-Studio-Token': TOKEN },
   });
   expect(res.status()).toBe(200);

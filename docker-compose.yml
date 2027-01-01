@@ -1,0 +1,19 @@
+services:
+  video-studio:
+    build: .
+    image: video-studio:local
+    container_name: video-studio
+    restart: unless-stopped
+    ports:
+      # Localhost only: the web page receives the token via /config.js.
+      - "127.0.0.1:8080:8080"
+    environment:
+      # Optional. Empty = generated once and persisted in the volume;
+      # read it from `docker compose logs` (printed at startup).
+      VIDEO_STUDIO_TOKEN: "${VIDEO_STUDIO_TOKEN:-}"
+    volumes:
+      # Projects, jobs and the persistent token (~/.config) live here.
+      - video-studio-data:/data
+
+volumes:
+  video-studio-data:

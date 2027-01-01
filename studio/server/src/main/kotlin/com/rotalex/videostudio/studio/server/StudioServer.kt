@@ -72,8 +72,22 @@ internal suspend fun ApplicationCall.checkStudioToken(
     json: Json,
 ): Boolean {
     if (authToken != null && !tokenMatches(authToken, presentedStudioToken())) {
+        val presented = presentedStudioToken()
         respondText(
-            json.encodeToString(ApiError("unauthorized")),
+            json.encodeToString(
+                ApiError(
+                    error = "unauthorized",
+                    detail =
+                        if (presented == null) {
+                            "missing studio token: send X-Studio-Token or Authorization: Bearer"
+                        } else {
+                            "studio token mismatch: the presented token is not this server's token"
+                        },
+                    hint =
+                        "use the token printed by `video-studio serve` " +
+                            "(persistent across restarts; --rotate-token replaces it)",
+                ),
+            ),
             ContentType.Application.Json,
             HttpStatusCode.Unauthorized,
         )
@@ -85,6 +99,8 @@ internal suspend fun ApplicationCall.checkStudioToken(
 @Serializable
 internal data class ApiError(
     val error: String,
+    val detail: String? = null,
+    val hint: String? = null,
 )
 
 /** Maximum request body for the small JSON APIs (1 MiB). */
@@ -167,8 +183,10 @@ private data class Health(
 data class StudioRouteOptions(
     val rateLimit: RateLimitConfig = RateLimitConfig(),
     val limiter: StudioRateLimiter? = null,
-    /** Origin of the sibling web server allowed to call this API (CORS). */
-    val webOrigin: String? = null,
+    /** Web client origins allowed to call this API (CORS). */
+    val webOrigins: Set<String> = emptySet(),
+    /** Inject the token into /config.js for the same-origin web client. */
+    val injectWebToken: Boolean = true,
 )
 
 /**
@@ -204,7 +222,7 @@ private fun Application.registerStudioRoutesImpl(
     audio: StudioAudioServices?,
     options: StudioRouteOptions,
 ) {
-    options.webOrigin?.let { installStudioWebCors(it) }
+    if (options.webOrigins.isNotEmpty()) installStudioWebCors(options.webOrigins)
     installStudioRateLimit(options.rateLimit, authToken, options.limiter)
     val json =
         Json {
@@ -256,10 +274,22 @@ private fun Application.registerStudioRoutesImpl(
             }
         }
         if (assetsDir != null) {
+            get("/config.js") {
+                val local = call.request.local
+                val apiBase = "${local.scheme}://${local.serverHost}:${local.serverPort}"
+                call.response.headers.append("Cache-Control", "no-store")
+                call.respondText(
+                    studioWebConfigJs(apiBase, if (options.injectWebToken) authToken else null),
+                    ContentType("application", "javascript"),
+                )
+            }
             get("/") {
                 val index = assetsDir.resolve("index.html")
                 if (Files.isRegularFile(index)) {
-                    call.respondFile(index.toFile())
+                    call.respondText(
+                        injectStudioConfigScript(Files.readString(index)),
+                        ContentType.Text.Html,
+                    )
                 } else {
                     call.respondText(
                         json.encodeToString(ApiError("studio web shell not built yet")),
@@ -315,7 +345,10 @@ private fun Application.registerStudioRoutesImpl(
                     isSpaFallbackPath(relative) &&
                     Files.isRegularFile(index)
                 ) {
-                    call.respondFile(index.toFile())
+                    call.respondText(
+                        injectStudioConfigScript(Files.readString(index)),
+                        ContentType.Text.Html,
+                    )
                 } else {
                     call.respondText(
                         json.encodeToString(ApiError("asset not found: $relative")),
@@ -666,11 +699,16 @@ private fun isSpaFallbackPath(relative: String): Boolean {
 }
 
 /**
- * Blocking Ktor CIO server for the studio API, bound to localhost
- * by default (§14.6). [authToken] protects the API routes when set.
- * Projects persist under `[workspaceRoot]/projects`, jobs under
- * `[workspaceRoot]/jobs`; the tunnel mechanism lands in a later
- * unit.
+ * Blocking Ktor CIO studio server, bound to localhost by
+ * default (§14.6): one process, one port. When [assetsDir] is
+ * set it also serves the compiled web client on the same port
+ * and injects `/config.js` (same-origin API base + token on
+ * loopback), so `video-studio serve` alone is the whole
+ * studio. Android and desktop clients use the same token.
+ * [withWeb]/[webPort] are kept for call-site compatibility and
+ * no longer start a second server. [authToken] protects the
+ * API routes when set. Projects persist under
+ * `[workspaceRoot]/projects`, jobs under `[workspaceRoot]/jobs`.
  */
 @Suppress("LongParameterList") // pre-existing knobs plus the queue admission cap
 class StudioServer(
@@ -684,6 +722,9 @@ class StudioServer(
     private val maxQueuedJobs: Int = DEFAULT_MAX_QUEUED_JOBS,
     private val rateLimit: RateLimitConfig = RateLimitConfig(),
     private val webPort: Int = DEFAULT_WEB_PORT,
+    private val withWeb: Boolean = false,
+    private val webOrigins: Set<String> = emptySet(),
+    private val injectWebToken: Boolean? = null,
 ) {
     fun start() {
         requireTokenForHost(host, authToken)
@@ -707,19 +748,6 @@ class StudioServer(
         jobsRef.set(jobs)
         val audio = StudioAudioServices.defaults(workspaceRoot.resolve("cache").resolve("audio"))
         val loopback = host == DEFAULT_HOST || host.equals("localhost", ignoreCase = true)
-        val webServer =
-            if (assetsDir != null && webPort != port) {
-                startStudioWebServer(
-                    assetsDir = assetsDir,
-                    host = host,
-                    webPort = webPort,
-                    apiBase = "http://127.0.0.1:$port",
-                    token = if (loopback) authToken else null,
-                )
-            } else {
-                null
-            }
-        Runtime.getRuntime().addShutdownHook(Thread { webServer?.stop(WEB_STOP_GRACE_MS, WEB_STOP_TIMEOUT_MS) })
         embeddedServer(CIO, port = port, host = host) {
             registerStudioRoutes(
                 store,
@@ -732,12 +760,8 @@ class StudioServer(
                 options =
                     StudioRouteOptions(
                         rateLimit = rateLimit,
-                        webOrigin =
-                            if (assetsDir != null && webPort != port) {
-                                "http://127.0.0.1:$webPort"
-                            } else {
-                                null
-                            },
+                        webOrigins = webOrigins + "http://127.0.0.1:$webPort",
+                        injectWebToken = injectWebToken ?: loopback,
                     ),
             )
         }.start(wait = true)

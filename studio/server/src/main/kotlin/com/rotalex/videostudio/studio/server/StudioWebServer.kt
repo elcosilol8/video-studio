@@ -63,10 +63,14 @@ internal fun injectStudioConfigScript(indexHtml: String): String =
     }
 
 /**
- * The web half of the two-server studio: one `serve` execution
- * runs the backend API on its port and this static web server
- * on [webPort]. The page CSP allows connecting to the backend
- * origin; the backend answers CORS for this origin only.
+ * The web client server: static hosting for the Compose Wasm
+ * bundle, separate from the API server. `video-studio web`
+ * runs only this; `--with-server` additionally runs the API in
+ * the same execution. The page CSP allows connecting to the
+ * configured backend origin and to loopback servers the user
+ * may point the client at from settings; a public backend is
+ * configured at launch (`web --api-url https://...`) so it is
+ * the origin baked into the CSP.
  */
 internal fun Application.registerStudioWebRoutes(
     assetsDir: Path,
@@ -81,7 +85,7 @@ internal fun Application.registerStudioWebRoutes(
                 "style-src 'self' 'unsafe-inline'; " +
                 "img-src 'self' data: blob:; " +
                 "font-src 'self' data:; " +
-                "connect-src 'self' $apiBase; " +
+                "connect-src 'self' $apiBase http://127.0.0.1:* http://localhost:*; " +
                 "object-src 'none'; " +
                 "base-uri 'self'; " +
                 "frame-ancestors 'none'",
@@ -131,6 +135,29 @@ internal fun Application.registerStudioWebRoutes(
     }
 }
 
+/**
+ * Blocking web client server used by `video-studio web` when it
+ * runs without the API server: serves the bundle and injects
+ * [apiBase] (and [token] only when explicitly supplied) as the
+ * client connection defaults. The client still lets the user
+ * change server and token in settings.
+ */
+class StudioWebServer(
+    private val assetsDir: Path,
+    private val host: String = StudioServer.DEFAULT_HOST,
+    private val port: Int = StudioServer.DEFAULT_WEB_PORT,
+    private val apiBase: String = "http://127.0.0.1:${StudioServer.DEFAULT_PORT}",
+    private val token: String? = null,
+) {
+    fun start() {
+        val loopback =
+            host == StudioServer.DEFAULT_HOST || host.equals("localhost", ignoreCase = true)
+        embeddedServer(CIO, port = port, host = host) {
+            registerStudioWebRoutes(assetsDir, apiBase, if (loopback) token else null)
+        }.start(wait = true)
+    }
+}
+
 /** Starts the web server without blocking; caller owns shutdown. */
 internal fun startStudioWebServer(
     assetsDir: Path,
@@ -165,13 +192,18 @@ internal fun ApplicationCall.presentedStudioToken(): String? {
 private const val BEARER_PREFIX: String = "Bearer "
 
 /**
- * CORS for the sibling web server (two-server studio): only
- * [webOrigin] (and its localhost twin) may call the API from
- * the browser, with the studio token headers. Preflight
- * answers before auth; actual requests still require the token.
+ * CORS for web clients: only [webOrigins] (each with its
+ * localhost twin) may call the API from the browser, with the
+ * studio token headers. Preflight answers before auth; actual
+ * requests still require the token, so CORS never grants
+ * access by itself.
  */
-internal fun Application.installStudioWebCors(webOrigin: String) {
-    val allowed = setOf(webOrigin, webOrigin.replace("127.0.0.1", "localhost"))
+internal fun Application.installStudioWebCors(webOrigins: Set<String>) {
+    val allowed =
+        webOrigins
+            .flatMap { origin ->
+                listOf(origin, origin.replace("127.0.0.1", "localhost"))
+            }.toSet()
     intercept(io.ktor.server.application.ApplicationCallPipeline.Call) {
         val origin = call.request.headers[HttpHeaders.Origin]
         if (origin != null && origin in allowed) {

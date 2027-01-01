@@ -172,6 +172,7 @@ class ManualGenerator {
             "voice list" to "read-only listing",
             "voice show" to "read-only listing",
             "serve" to "long-running server surface",
+            "web" to "long-running web client surface",
             "studio serve" to "long-running server surface",
             "tui" to "interactive terminal surface",
             "manual" to "this generator (gate evaluates its own inventory)",

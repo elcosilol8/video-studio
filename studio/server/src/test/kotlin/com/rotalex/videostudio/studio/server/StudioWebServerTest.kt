@@ -39,13 +39,44 @@ class StudioWebServerTest {
         }
 
     @Test
+    fun `api and web share one application with injected config and diagnosed 401`() =
+        testApplication {
+            Files.writeString(
+                temp.resolve("index.html"),
+                "<html><body><script src=\"webApp.js\"></script></body></html>",
+            )
+            application {
+                registerStudioRoutes(
+                    ProjectStore(temp.resolve("projects")),
+                    authToken = "s3cret-token",
+                    assetsDir = temp,
+                )
+            }
+            val configBody = client.get("/config.js").bodyAsText()
+            assertTrue(configBody.contains("\"token\":\"s3cret-token\""), configBody)
+            assertTrue(client.get("/").bodyAsText().contains("config.js"))
+            val missing = client.get("/api/projects")
+            assertEquals(HttpStatusCode.Unauthorized, missing.status)
+            assertTrue(missing.bodyAsText().contains("missing studio token"))
+            val wrong =
+                client.get("/api/projects") { header("X-Studio-Token", "stale-token") }
+            assertEquals(HttpStatusCode.Unauthorized, wrong.status)
+            val wrongBody = wrong.bodyAsText()
+            assertTrue(wrongBody.contains("token mismatch"), wrongBody)
+            assertTrue(wrongBody.contains("video-studio serve"), wrongBody)
+            val ok =
+                client.get("/api/projects") { header("X-Studio-Token", "s3cret-token") }
+            assertEquals(HttpStatusCode.OK, ok.status)
+        }
+
+    @Test
     fun `backend answers CORS only for the web origin and still requires token`() =
         testApplication {
             application {
                 registerStudioRoutes(
                     ProjectStore(temp.resolve("projects")),
                     authToken = "s3cret-token",
-                    options = StudioRouteOptions(webOrigin = "http://127.0.0.1:8081"),
+                    options = StudioRouteOptions(webOrigins = setOf("http://127.0.0.1:8081")),
                 )
             }
 

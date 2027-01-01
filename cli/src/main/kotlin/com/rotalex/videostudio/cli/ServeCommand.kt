@@ -6,6 +6,7 @@ import com.github.ajalt.clikt.core.ProgramResult
 import com.github.ajalt.clikt.parameters.options.default
 import com.github.ajalt.clikt.parameters.options.flag
 import com.github.ajalt.clikt.parameters.options.help
+import com.github.ajalt.clikt.parameters.options.multiple
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.types.int
 import com.github.ajalt.clikt.parameters.types.path
@@ -16,24 +17,59 @@ import com.rotalex.videostudio.studio.server.ProcessTunnelLauncher
 import com.rotalex.videostudio.studio.server.RateLimitConfig
 import com.rotalex.videostudio.studio.server.StudioServer
 import com.rotalex.videostudio.studio.server.WebAppDelivery
-import com.rotalex.videostudio.studio.server.generateStudioToken
+import com.rotalex.videostudio.studio.server.StudioTokenStore
 import kotlinx.coroutines.runBlocking
+import java.nio.file.Path
+
+/** Exit code for configuration errors (CLI contract). */
+internal const val EXIT_CONFIG_ERROR: Int = 5
 
 /**
- * `serve [--port] [--token] [--public] [--concurrency] [--max-queued-jobs] [--rate-limit-ip] [--rate-limit-token] [--rate-limit-auth] [--trust-proxy] [--tunnel quick|named] [--tunnel-name <name>] [--web-assets <dir>]` — starts the studio server
- * (blocking) with a per-session auth token (§14.6): supplied via
- * `--token` or generated and printed once. `--public` binds all
- * interfaces; with `--tunnel` the server stays on loopback
- * behind cloudflared. The CLI always resolves a token. The webApp is ensured before serving:
- * a local developer build wins, then the per-version
- * cache, then a verified download from the matching GitHub
- * Release; without any bundle the API still runs and the root
- * answers JSON 404.
+ * Ensures the web client bundle (local developer build, then
+ * per-version cache, then verified Release download) and
+ * returns its directory, or null with the reason echoed.
+ * Delivery failures are reported, never fatal to the API.
+ */
+@Suppress("TooGenericExceptionCaught")
+internal fun ensureWebAssets(
+    workspaceRoot: Path,
+    webAssets: Path?,
+    echo: (String) -> Unit,
+): Path? {
+    val localAssets = webAssets ?: StudioAssets.findAssets(workspaceRoot)
+    val assetsDir =
+        try {
+            runBlocking {
+                WebAppDelivery.create(AppVersion.VERSION).ensureInstalled(localAssets)
+            }
+        } catch (error: Exception) {
+            echo("studio web unavailable: ${error.message}")
+            null
+        }
+    if (assetsDir != null) {
+        echo("studio web bundle: $assetsDir")
+    }
+    return assetsDir
+}
+
+/**
+ * `serve` — the whole studio in one process on one port
+ * (default http://127.0.0.1:8080): the API plus the compiled
+ * web client, which receives the same token via `/config.js`.
+ * The token is persistent: generated on first run, stored in
+ * the user config directory, reused on every restart, and
+ * printed with the URL so Android/desktop can copy it.
+ * `--token` overrides without storing, `--rotate-token`
+ * replaces the stored token, `--api-only` skips the web
+ * client. `--public` binds all interfaces (token never
+ * injected into the page then); `--tunnel` stays on loopback
+ * behind cloudflared. `--with-web`/`--web-port` are accepted
+ * for compatibility; the web client shares `--port`.
  */
 open class ServeCommand(
     name: String = "serve",
 ) : CliktCommand(name = name) {
-    override fun help(context: Context): String = "Serve the studio backend."
+    override fun help(context: Context): String = "Serve the studio: API + web client, one port."
 
     private val port by option("--port").int().default(StudioServer.DEFAULT_PORT)
     private val token by option("--token")
@@ -46,36 +82,61 @@ open class ServeCommand(
     private val trustProxy by option("--trust-proxy").flag().help("Trust a proxy that overwrites X-Forwarded-For.")
     private val tunnel by option("--tunnel").help("Cloudflare tunnel mode: quick or named.")
     private val tunnelName by option("--tunnel-name").help("Name of the named Cloudflare tunnel.")
-    private val webAssets by option("--web-assets").path().help("Web shell assets directory.")
+    private val withWeb by option("--with-web")
+        .flag()
+        .help("Compatibility no-op: the web client is served by default on --port.")
+    private val apiOnly by option("--api-only")
+        .flag()
+        .help("Serve only the API, without the web client.")
+    private val injectWebToken by option("--inject-web-token")
+        .flag()
+        .help("Inject the token into /config.js even on non-loopback binds (trusted local Docker only).")
+    private val rotateToken by option("--rotate-token")
+        .flag()
+        .help("Replace the stored studio token with a new one.")
+    private val tokenFile by option("--token-file").path()
+        .help("Studio token file (default: user config directory).")
+    private val webAssets by option("--web-assets").path().help("Web client assets directory.")
     private val webPort by option("--web-port")
         .int()
-        .default(StudioServer.DEFAULT_WEB_PORT)
-        .help("Port of the web server started alongside the backend API.")
+        .help("Deprecated: the web client shares --port; a different value is an error.")
+    private val webOrigins by option("--web-origin")
+        .multiple()
+        .help("Browser origin allowed to call this API (repeatable).")
     private val colab by option("--colab").flag()
 
     override fun run() {
         if (concurrency < 1) {
             echo("--concurrency must be >= 1: $concurrency")
-            throw ProgramResult(5)
+            throw ProgramResult(EXIT_CONFIG_ERROR)
         }
         if (maxQueuedJobs < 1) {
             echo("--max-queued-jobs must be >= 1: $maxQueuedJobs")
-            throw ProgramResult(5)
+            throw ProgramResult(EXIT_CONFIG_ERROR)
         }
         if (rateLimitIp < 1 || rateLimitToken < 1 || rateLimitAuth < 1) {
             echo(
                 "--rate-limit-ip/--rate-limit-token/--rate-limit-auth must be >= 1: " +
                     "ip=$rateLimitIp token=$rateLimitToken auth=$rateLimitAuth",
             )
-            throw ProgramResult(5)
+            throw ProgramResult(EXIT_CONFIG_ERROR)
         }
         if (tunnel != null && tunnel !in setOf("quick", "named")) {
             echo("--tunnel must be quick or named: $tunnel")
-            throw ProgramResult(5)
+            throw ProgramResult(EXIT_CONFIG_ERROR)
         }
         if (tunnel == "named" && tunnelName.isNullOrBlank()) {
             echo("--tunnel named requires --tunnel-name")
-            throw ProgramResult(5)
+            throw ProgramResult(EXIT_CONFIG_ERROR)
+        }
+        val serveWeb = !apiOnly || withWeb && !apiOnly
+        if (webPort != null && webPort != port) {
+            echo("--web-port is deprecated: web and API share one port; use --port $port only")
+            throw ProgramResult(EXIT_CONFIG_ERROR)
+        }
+        if (apiOnly && webAssets != null) {
+            echo("--api-only cannot be combined with --web-assets")
+            throw ProgramResult(EXIT_CONFIG_ERROR)
         }
         val workspaceRoot = Workspace.detect().root
         val projectsDir = workspaceRoot.resolve("projects")
@@ -87,33 +148,26 @@ open class ServeCommand(
             } else {
                 StudioServer.DEFAULT_HOST
             }
-        val generated = token == null
-        val resolvedToken = token ?: generateStudioToken()
+        val resolved =
+            if (tokenFile != null) {
+                StudioTokenStore(tokenFile!!).resolve(token ?: System.getenv("VIDEO_STUDIO_TOKEN"), rotateToken)
+            } else {
+                StudioTokenStore().resolve(token ?: System.getenv("VIDEO_STUDIO_TOKEN"), rotateToken)
+            }
+        val resolvedToken = resolved.token
+        echo("studio: http://127.0.0.1:$port (API + web, one process)")
+        echo("studio API: http://127.0.0.1:$port/api (projects: $projectsDir, concurrency: $concurrency)")
+        echo("studio token: $resolvedToken")
         echo(
-            "studio backend API: http://127.0.0.1:$port (projects: $projectsDir, " +
-                "concurrency: $concurrency, max queued jobs: $maxQueuedJobs)",
+            "studio token source: ${resolved.source.name.lowercase()}" +
+                (resolved.file?.let { " ($it)" } ?: " (--token, not stored)") +
+                "; same token for web, Android and desktop",
         )
-        echo("studio web: http://127.0.0.1:$webPort (consumes the backend API above)")
         echo(
             "studio rate limits per minute: ip=$rateLimitIp token=$rateLimitToken " +
                 "failedAuth=$rateLimitAuth trustProxy=$trustProxy",
         )
-        if (generated) {
-            echo("studio token: $resolvedToken")
-        }
-        val localAssets = webAssets ?: StudioAssets.findAssets(workspaceRoot)
-        val assetsDir =
-            try {
-                runBlocking {
-                    WebAppDelivery.create(AppVersion.VERSION).ensureInstalled(localAssets)
-                }
-            } catch (error: Exception) {
-                echo("studio web unavailable: ${error.message}")
-                null
-            }
-        if (assetsDir != null) {
-            echo("studio web: $assetsDir")
-        }
+        val assetsDir = if (serveWeb) ensureWebAssets(workspaceRoot, webAssets) { echo(it) } else null
         val tunnelRunner =
             tunnel?.let { mode ->
                 try {
@@ -121,7 +175,7 @@ open class ServeCommand(
                     val info =
                         runner.start(mode, port, tunnelName) { url ->
                             echo("studio tunnel: $url")
-                            echo("warning: this URL is public; the studio token is required and rotates every session")
+                            echo("warning: this URL is public; the studio token is required (--rotate-token replaces it)")
                         }
                     if (info.url == null) {
                         echo("studio tunnel: started without a detected URL (mode=$mode)")
@@ -143,7 +197,10 @@ open class ServeCommand(
                 jobConcurrency = concurrency,
                 colabEnabled = colab,
                 maxQueuedJobs = maxQueuedJobs,
-                webPort = webPort,
+                webPort = port,
+                withWeb = serveWeb,
+                webOrigins = webOrigins.toSet(),
+                injectWebToken = if (injectWebToken) true else null,
                 rateLimit =
                     RateLimitConfig(
                         perIpPerMinute = rateLimitIp,
@@ -159,9 +216,9 @@ open class ServeCommand(
 }
 
 /**
- * `studio serve` — same server as the top-level `serve` command,
- * grouped under `studio` per the §10.1 command tree.
+ * `studio serve` — same API server as the top-level `serve`
+ * command, grouped under `studio` per the §10.1 command tree.
  */
 class StudioServeCommand : ServeCommand("serve") {
-    override fun help(context: Context): String = "Serve the studio backend (studio group)."
+    override fun help(context: Context): String = "Serve the studio: API + web client, one port (studio group)."
 }

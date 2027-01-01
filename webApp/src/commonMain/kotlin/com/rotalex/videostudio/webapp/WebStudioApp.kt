@@ -21,55 +21,91 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.rotalex.videostudio.shared.StudioApiClient
+import com.rotalex.videostudio.shared.StudioConnection
+import com.rotalex.videostudio.shared.StudioConnectionValidation
 import com.rotalex.videostudio.shared.StudioEditorShell
+import com.rotalex.videostudio.shared.validateStudioConnection
 
 /**
  * Browser studio shell: the shared adaptive editor (see
- * StudioEditorShell) on the platform-injected API client
- * (same-origin by default), plus the access-token bar. The
- * token is the value passed to `serve --token`; it persists
- * through [onSaveToken] (localStorage on the web) and saving
- * remounts the shell so every API request reloads with it.
- * Without this bar the web client read a token nobody could
- * enter and every protected route answered unauthorized.
+ * StudioEditorShell) as a client of a separate API server.
+ * The connection bar is the web client's settings: server URL
+ * (local `video-studio serve` by default, or a public server)
+ * and access token, persisted through [onSaveConnection]
+ * (localStorage on the web); saving remounts the shell with a
+ * client for the new coordinates. A public server origin must
+ * also be the `--api-url` the page was launched with, because
+ * the page CSP only allows connecting there and to loopback.
  */
 @Composable
 fun WebStudioApp(
-    apiClient: StudioApiClient,
-    initialToken: String = "",
-    onSaveToken: (String) -> Unit = {},
+    initialConnection: StudioConnection = StudioConnection(),
+    onSaveConnection: (StudioConnection) -> Unit = {},
+    clientFactory: (StudioConnection) -> StudioApiClient,
 ) {
-    var draft by remember { mutableStateOf(initialToken) }
-    var savedVersion by remember { mutableStateOf(0) }
+    var connection by remember { mutableStateOf(initialConnection.normalized()) }
+    var error by remember { mutableStateOf<String?>(null) }
     Column(modifier = Modifier.fillMaxSize()) {
-        Surface(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+        WebConnectionBar(
+            initial = connection,
+            status = error ?: "Connected to ${connection.serverUrl}",
+            onConnect = { saved ->
+                error = null
+                connection = saved
+                onSaveConnection(saved)
+            },
+            onError = { error = it },
+        )
+        Box(modifier = Modifier.weight(1f)) {
+            key(connection) {
+                val client = remember(connection) { clientFactory(connection) }
+                StudioEditorShell(apiClient = client)
+            }
+        }
+    }
+}
+
+/** Connection settings bar: server URL, token, connect. */
+@Composable
+private fun WebConnectionBar(
+    initial: StudioConnection,
+    status: String,
+    onConnect: (StudioConnection) -> Unit,
+    onError: (String) -> Unit,
+) {
+    var serverDraft by remember(initial) { mutableStateOf(initial.serverUrl) }
+    var tokenDraft by remember(initial) { mutableStateOf(initial.token ?: "") }
+    Surface(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
-                    value = draft,
-                    onValueChange = { draft = it },
-                    label = { Text("Access token (serve --token)") },
+                    value = serverDraft,
+                    onValueChange = { serverDraft = it },
+                    label = { Text("Server URL") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                )
+                OutlinedTextField(
+                    value = tokenDraft,
+                    onValueChange = { tokenDraft = it },
+                    label = { Text("Access token") },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).padding(start = 12.dp),
                 )
                 Button(
                     onClick = {
-                        onSaveToken(draft.trim())
-                        savedVersion += 1
+                        when (val validation = validateStudioConnection(serverDraft, tokenDraft)) {
+                            is StudioConnectionValidation.Valid -> onConnect(validation.connection)
+                            is StudioConnectionValidation.Invalid -> onError(validation.message)
+                        }
                     },
                     modifier = Modifier.padding(start = 12.dp),
                 ) {
-                    Text("Save token")
+                    Text("Connect")
                 }
             }
-        }
-        Box(modifier = Modifier.weight(1f)) {
-            key(savedVersion) {
-                StudioEditorShell(apiClient = apiClient)
-            }
+            Text(status, modifier = Modifier.padding(top = 4.dp))
         }
     }
 }

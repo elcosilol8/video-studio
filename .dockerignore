@@ -1,0 +1,7 @@
+.git
+**/build
+.gradle
+.kotlin
+node_modules
+parity/node_modules
+e2e/**/node_modules

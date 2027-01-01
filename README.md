@@ -386,8 +386,36 @@ directory. Missing or malformed scripts and unknown theme accounts
 exit with code `5`; a missing or failing fast-compose binary exits
 with code `4`.
 
-Start the studio server (Ktor API on localhost; projects persist as
-`projects/<id>.json` under the workspace root):
+One command runs the whole studio: `video-studio serve` starts
+one process on one port (default `http://127.0.0.1:8080`) serving
+both the API and the compiled web client. The web page receives
+the token via `/config.js`; Android and desktop use the same
+token, printed at startup. The token is persistent: generated on
+first run, stored in the user config directory
+(`~/.config/video-studio/studio-token` on Linux), reused across
+restarts. `--token <secret>` overrides without storing,
+`--rotate-token` replaces the stored token, `--api-only` skips
+the web client, and `VIDEO_STUDIO_TOKEN` supplies the token from
+the environment (Docker).
+
+| Piece | Command / app | Default |
+|---|---|---|
+| Studio (API + web) | `video-studio serve` | `http://127.0.0.1:8080` |
+| Web client only (dev) | `video-studio web` | `http://127.0.0.1:8081`, connects to `--api-url` |
+| Android / desktop clients | app settings | server URL + same token, persisted on device |
+
+Docker (single image, one compose service, localhost only):
+
+```bash
+docker compose up --build
+# open http://127.0.0.1:8080 ; token is printed in the logs and
+# persisted in the video-studio-data volume with the projects.
+VIDEO_STUDIO_TOKEN=my-secret docker compose up --build  # fixed token
+```
+
+Start the API server (Ktor API on localhost; projects persist as
+`projects/<id>.json` under the workspace root). It serves no
+client by itself:
 
 ```bash
 ./gradlew :cli:run --args="serve --port 8080"
@@ -421,14 +449,14 @@ there is no off switch (0 is a configuration error).
 
 `GET /api/health` reports status; `GET/POST /api/projects` and
 `GET/PUT/DELETE /api/projects/{id}` manage studio projects. The
-projects API requires the per-session token in the `X-Studio-Token`
-header: pass `--token <secret>` or let `serve` generate one (printed
-once at startup); `--public` binds all interfaces and always
+projects API requires the persistent studio token in the `X-Studio-Token`
+header: pass `--token <secret>` or let `serve` generate and store one
+(printed at every startup); `--public` binds all interfaces and always
 resolves a token. With `--tunnel quick` (or `--tunnel named
 --tunnel-name <name>`, credentials outside the repo) the studio
 also launches `cloudflared`, prints the public URL with a warning
-(the per-session token is still required and rotates every
-session), records `jobs/tunnel.json`, and closes the tunnel on
+(the persistent token is still required;
+`--rotate-token` replaces it), records `jobs/tunnel.json`, and closes the tunnel on
 exit; the server itself stays bound to loopback behind it.
 Request bodies are capped (1 MiB JSON, 16 MiB
 audio, 10 MiB account-bundle imports with per-entry/total zip
@@ -451,27 +479,34 @@ curl -X POST -H 'X-Studio-Token: <token>' \
   'http://127.0.0.1:8080/api/accounts/import?force=true'
 ```
 
-Serve the studio (the webApp is downloaded from the matching
-GitHub Release and cached on first launch — see "Releases"):
+Serve the web client (the Compose Wasm bundle is downloaded from
+the matching GitHub Release and cached on first launch — see
+"Releases"). It is only a client: by default it connects to a
+separately started API server at `http://127.0.0.1:8080`, and
+server URL + token can be changed in its connection bar. A
+public API server is passed at launch (`--api-url https://...`)
+so the page CSP allows connecting to it; loopback servers can
+be changed in the UI. `--with-server` also starts the API
+server in the same execution, with the same token:
 
 ```bash
-./gradlew :cli:run --args="serve --port 8080"
-./gradlew :cli:run --args="studio serve --port 8080"
+./gradlew :cli:run --args="web"
+./gradlew :cli:run --args="web --with-server"
+./gradlew :cli:run --args="web --api-url https://studio.example.com"
 ```
 
-`serve` (or `studio serve`) ensures the webApp bundle — a local
-developer build wins, then the per-version cache, then the
-verified Release download — and serves the shell at `GET /` with
-its static assets under `GET /assets/*`; without any bundle, `/`
-answers a JSON 404 and the API still works. Developers build the
-bundle from source with `./gradlew :studio:web:build` (there is no
-dedicated build command).
+`web` ensures the webApp bundle — a local developer build wins
+(`webApp/build/dist/wasmJs/productionExecutable`), then the
+per-version cache, then the verified Release download.
+Developers build the bundle from source with
+`./gradlew :webApp:wasmJsBrowserDistribution`. The API server
+answers CORS for the default loopback web origin and for any
+`serve --web-origin <origin>` added; the token is still
+required on every protected route.
 
 Web app (Compose Multiplatform, js + wasmJs): the `:webApp` module
 builds the CMP browser client on the shared state/API client with
-the native card preview. It is compile/link-proven in CI; the
-served shell remains the Kotlin/JS distribution until the webApp
-reaches parity and the release asset switches.
+the native card preview.
 
 Multiplatform scope today: six product modules use the Kotlin
 Multiplatform plugin (`:core:domain`, `:render:cards`,
@@ -500,9 +535,11 @@ Desktop app (Compose Desktop, native card preview):
 ./gradlew :desktopApp:run --args="--url=http://127.0.0.1:8080 --token=<token>"
 ```
 
-It consumes the same studio API (projects/cues via `:shared`), with
-backend URL/token from `--url`/`--token` args or the
-`VIDEO_STUDIO_API_URL` / `VIDEO_STUDIO_TOKEN` env vars.
+It is only a client of the API server (projects/cues via
+`:shared`): server URL + token are edited, probed and persisted
+in its Settings, local or public. `--url`/`--token` args and the
+`VIDEO_STUDIO_API_URL` / `VIDEO_STUDIO_TOKEN` env vars override
+the stored settings for one launch.
 
 The shell loads the vendored legacy visual engines (`cuelib`,
 `captionkit`, `posterkit`, `m3kit`, `guionstyles`) plus the 35

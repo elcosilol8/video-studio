@@ -217,3 +217,26 @@ jobs:
             parity/test-results
             parity/playwright-report
             ${{ runner.temp }}/studio-server.log
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image and run the single service
+        env:
+          VIDEO_STUDIO_TOKEN: ci-docker-token
+        run: |
+          docker compose up --build -d
+          for i in $(seq 1 60); do
+            curl -fs http://127.0.0.1:8080/api/health && break
+            sleep 5
+          done
+          curl -fs http://127.0.0.1:8080/api/health
+          curl -fs -H "X-Studio-Token: ci-docker-token" http://127.0.0.1:8080/api/projects
+          curl -fs http://127.0.0.1:8080/config.js | grep -q ci-docker-token
+          curl -fs http://127.0.0.1:8080/ | grep -qi video
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/projects)" = 401
+      - name: Docker logs
+        if: always()
+        run: docker compose logs --tail 100; docker compose down -v
