@@ -589,8 +589,10 @@ class ChunkContentCache(
             .resolve(PINS_DIR)
             .resolve(key + "." + sanitizeOwner(owner))
 
-    private fun sanitizeOwner(owner: String): String =
-        owner.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { DEFAULT_PIN_OWNER }
+    private fun sanitizeOwner(owner: String): String {
+        val cleaned = owner.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        return cleaned.ifBlank { DEFAULT_PIN_OWNER }
+    }
 
     // The fallback move IS the handling when the filesystem cannot rename atomically.
     @Suppress("SwallowedException")

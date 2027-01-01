@@ -8,8 +8,10 @@ package com.rotalex.videostudio.core.engine.character2
  * later) can consume. Rig/IK (64), assets/skins (65), lip-sync
  * (66) and behaviours (67) stay in their modules; this is the
  * contract that makes them one usable preset.
+ *
+ * [CharacterDrawCommand] is one draw instruction of a resolved
+ * character frame.
  */
-/** One draw instruction of a resolved character frame. */
 public sealed interface CharacterDrawCommand {
     public val drawOrder: Int
 

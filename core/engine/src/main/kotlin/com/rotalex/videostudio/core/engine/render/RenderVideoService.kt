@@ -711,10 +711,7 @@ class RenderVideoService(
                 ) { block() },
             ),
             onAssembled = {},
-        )
-            .single()
-            .value
-            ?: error("encode pool produced no result")
+        ).single().value ?: error("encode pool produced no result")
 
     /**
      * Complete resume-key factors per chunk (strict-engine Phase
