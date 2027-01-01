@@ -142,9 +142,9 @@ class TuiConnectionProbeTest {
                         val reader =
                             BufferedReader(InputStreamReader(accepted.getInputStream()))
                         val requestLine = reader.readLine().orEmpty()
-                        while (true) {
-                            val header = reader.readLine()
-                            if (header.isNullOrEmpty()) break
+                        var header = reader.readLine()
+                        while (!header.isNullOrEmpty()) {
+                            header = reader.readLine()
                         }
                         if (requestLine.contains("/api/health")) {
                             accepted.getOutputStream().write(
