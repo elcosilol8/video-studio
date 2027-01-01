@@ -10,7 +10,7 @@ class EndpointInputValidationTest {
     fun `blank url asks for the url first`() {
         val result = validateEndpointInput(baseUrl = "   ", token = "s3cret")
 
-        assertEquals(EndpointInputValidation.Invalid("Enter the studio URL first."), result)
+        assertEquals(EndpointInputValidation.Invalid("Ingresá primero la dirección del servidor."), result)
     }
 
     @Test
@@ -19,7 +19,7 @@ class EndpointInputValidationTest {
         val bare = validateEndpointInput(baseUrl = "studio.example.com", token = "")
 
         assertEquals(
-            EndpointInputValidation.Invalid("The studio URL must start with http:// or https://."),
+            EndpointInputValidation.Invalid("La dirección del servidor debe empezar con http:// o https://."),
             ftp,
         )
         assertEquals(ftp, bare)

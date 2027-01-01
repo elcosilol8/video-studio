@@ -65,13 +65,13 @@ class DesktopConnectionTest {
         server.start()
         try {
             val connection = StudioConnection("http://127.0.0.1:${server.address.port}", "tok")
-            assertTrue(probeStudioServer(connection).startsWith("Connected"))
+            assertTrue(probeStudioServer(connection).startsWith("Conexión correcta"))
             projectsStatus = 401
-            assertTrue(probeStudioServer(connection).startsWith("Unauthorized"))
+            assertTrue(probeStudioServer(connection).startsWith("Token rechazado"))
             projectsStatus = 500
             assertTrue(probeStudioServer(connection).contains("500"))
             healthStatus = 404
-            assertTrue(probeStudioServer(connection).contains("/api/health"))
+            assertTrue(probeStudioServer(connection).contains("404"))
         } finally {
             server.stop(0)
         }
@@ -80,7 +80,7 @@ class DesktopConnectionTest {
     @Test
     fun `probe reports unreachable server with the serve hint`() {
         val message = probeStudioServer(StudioConnection("http://127.0.0.1:1", null))
-        assertTrue(message.startsWith("Could not connect"), message)
+        assertTrue(message.startsWith("No se pudo conectar"), message)
         assertTrue(message.contains("video-studio serve"), message)
     }
 }

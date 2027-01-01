@@ -40,7 +40,7 @@ class ProbeStudioServerTest {
     fun `probe reports unauthorized for a wrong token`() {
         withServer(expectedToken = "s3cret") { baseUrl ->
             val result = probeStudioServer(baseUrl, "wrong")
-            assertTrue(result.contains("Unauthorized"), result)
+            assertTrue(result.contains("Token rechazado"), result)
         }
     }
 

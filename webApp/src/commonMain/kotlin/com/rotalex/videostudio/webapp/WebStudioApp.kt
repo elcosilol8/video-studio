@@ -121,19 +121,19 @@ private fun WebConnectionSettings(
                 .padding(horizontal = 24.dp, vertical = 16.dp),
         ) {
             Text(
-                "Conectar al API server",
+                "Conectar al servidor",
                 style = MaterialTheme.typography.headlineSmall,
             )
             Text(
-                "Servidor local con video-studio serve o público con su URL " +
-                    "https. El token es el que imprime serve al arrancar.",
+                "Servidor local con video-studio serve o público con su " +
+                    "dirección https. El token es el que imprime el servidor al arrancar.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             OutlinedTextField(
                 value = serverDraft,
                 onValueChange = { serverDraft = it },
-                label = { Text("URL del API server") },
+                label = { Text("Dirección del servidor") },
                 leadingIcon = { Icon(StudioIcons.Link, contentDescription = null) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),

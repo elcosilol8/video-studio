@@ -53,12 +53,11 @@ internal fun CuesSectionContent(holder: EditorShellState) {
             .padding(16.dp)
             .widthIn(max = CONTENT_MAX_WIDTH_DP.dp),
     ) {
-        Text("Cues", style = MaterialTheme.typography.titleMedium)
+        Text("Escenas", style = MaterialTheme.typography.titleMedium)
         holder.state.project?.cues.orEmpty().forEach { cue ->
             val selected = cue.beatId == holder.state.selectedBeatId
             ListItem(
-                headlineContent = { Text(cue.onText) },
-                supportingContent = { Text(cue.beatId) },
+                headlineContent = { Text(cue.onText, maxLines = 2) },
                 leadingContent = {
                     Icon(
                         StudioIcons.PlayArrow,
@@ -106,7 +105,7 @@ internal fun CueTextEditor(holder: EditorShellState) {
     OutlinedTextField(
         value = holder.draft,
         onValueChange = { holder.draft = it },
-        label = { Text(holder.state.selectedBeatId ?: "no cue selected") },
+        label = { Text("Texto en pantalla") },
         modifier = Modifier.fillMaxWidth().testTag("cue-text"),
     )
     Button(
@@ -120,7 +119,7 @@ internal fun CueTextEditor(holder: EditorShellState) {
     ) {
         Icon(StudioIcons.Check, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(modifier = Modifier.size(8.dp))
-        Text("Apply text")
+        Text("Aplicar texto")
     }
 }
 
@@ -137,7 +136,7 @@ internal fun CueActionRows(holder: EditorShellState) {
             },
             enabled = selectedCue != null,
             modifier = Modifier.testTag("stack-card"),
-        ) { Text("Stack card") }
+        ) { Text("Apilar tarjeta") }
         OutlinedButton(
             onClick = {
                 holder.state.selectedBeatId?.let { beatId ->
@@ -146,7 +145,7 @@ internal fun CueActionRows(holder: EditorShellState) {
             },
             enabled = selectedCue != null && selectedCue.stack.isNotEmpty(),
             modifier = Modifier.testTag("unstack-card"),
-        ) { Text("Clear stack") }
+        ) { Text("Quitar pila") }
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(
@@ -161,7 +160,7 @@ internal fun CueActionRows(holder: EditorShellState) {
             },
             enabled = selectedCue != null,
             modifier = Modifier.testTag("toggle-cue"),
-        ) { Text(if (selectedCue?.onScreen == null) "Show cue" else "Hide cue") }
+        ) { Text(if (selectedCue?.onScreen == null) "Mostrar" else "Ocultar") }
         OutlinedButton(
             onClick = {
                 holder.state.selectedBeatId?.let { beatId ->
@@ -170,7 +169,7 @@ internal fun CueActionRows(holder: EditorShellState) {
             },
             enabled = selectedCue != null,
             modifier = Modifier.testTag("duplicate-cue"),
-        ) { Text("Duplicate") }
+        ) { Text("Duplicar") }
         OutlinedButton(
             onClick = {
                 holder.state.selectedBeatId?.let { beatId ->
@@ -179,7 +178,7 @@ internal fun CueActionRows(holder: EditorShellState) {
             },
             enabled = selectedCue != null,
             modifier = Modifier.testTag("delete-cue"),
-        ) { Text("Delete") }
+        ) { Text("Eliminar") }
     }
 }
 
@@ -198,9 +197,9 @@ internal fun StyleFields(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = modifier.fillMaxWidth(),
     ) {
-        Text("Platform", style = MaterialTheme.typography.titleMedium)
+        Text("Plataforma", style = MaterialTheme.typography.titleMedium)
         val platforms = listOf(
-            "off" to "Off",
+            "off" to "Ninguna",
             "tiktok" to "TikTok",
             "reels" to "Reels",
             "shorts" to "Shorts",
@@ -219,15 +218,18 @@ internal fun StyleFields(
             }
         }
         HorizontalDivider()
-        Text("Soundtrack", style = MaterialTheme.typography.titleMedium)
+        Text("Banda sonora", style = MaterialTheme.typography.titleMedium)
         ListItem(
-            headlineContent = { Text("Band") },
+            headlineContent = { Text("Música de fondo") },
             supportingContent = {
                 Text(
-                    "style=" + holder.state.bandStyle +
-                        " · gain " + holder.state.bandGainDb + " dB" +
-                        " · duck " + holder.state.bandDuckDb + " dB" +
-                        " · sfx " + holder.state.bandSfxDb + " dB",
+                    when (holder.state.bandStyle) {
+                        "percusion" -> "Percusión"
+                        "pad" -> "Ambiente"
+                        "piano" -> "Piano"
+                        "pulse" -> "Pulso"
+                        else -> holder.state.bandStyle.replaceFirstChar { it.uppercase() }
+                    },
                 )
             },
             trailingContent = {
@@ -304,7 +306,7 @@ internal fun SelectedCueCard(holder: EditorShellState) {
                     modifier = Modifier.size(20.dp),
                 )
                 Text(
-                    "Selected cue" + (cue?.beatId?.let { " · $it" } ?: ""),
+                    "Escena seleccionada",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                 )
@@ -317,7 +319,7 @@ internal fun SelectedCueCard(holder: EditorShellState) {
                 )
             } else {
                 Text(
-                    "No cue selected",
+                    "Sin escena seleccionada",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

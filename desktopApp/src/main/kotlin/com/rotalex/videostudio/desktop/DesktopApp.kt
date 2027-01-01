@@ -208,20 +208,20 @@ private fun DesktopConnectionSettings(
                 .padding(horizontal = 24.dp, vertical = 16.dp),
         ) {
             Text(
-                "Conectar al API server",
+                "Conectar al servidor",
                 style = MaterialTheme.typography.headlineSmall,
             )
             Text(
-                "La app es cliente de un servidor separado: local con " +
-                    "video-studio serve (http://127.0.0.1:8080) o público con su " +
-                    "URL https. El token es el que imprime serve al arrancar.",
+                "La app se conecta a un servidor separado: local con " +
+                    "video-studio serve o público con su dirección https. " +
+                    "El token es el que imprime el servidor al arrancar.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             OutlinedTextField(
                 value = serverDraft,
                 onValueChange = { serverDraft = it },
-                label = { Text("URL del API server") },
+                label = { Text("Dirección del servidor") },
                 leadingIcon = { Icon(StudioIcons.Link, contentDescription = null) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
@@ -276,7 +276,7 @@ private fun DesktopConnectionSettings(
                         is StudioConnectionValidation.Valid ->
                             scope.launch {
                                 probing = true
-                                status = "Probando ${validation.connection.serverUrl}…"
+                                status = "Probando la conexión…"
                                 status =
                                     withContext(ioDispatcher) {
                                         probeStudioServer(validation.connection)

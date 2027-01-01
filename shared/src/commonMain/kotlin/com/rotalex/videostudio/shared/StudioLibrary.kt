@@ -83,7 +83,7 @@ internal fun filterAccounts(
 }
 
 internal fun accountIdError(id: String): String? = when {
-    id.isBlank() -> "El id es obligatorio."
+    id.isBlank() -> "El identificador es obligatorio."
     !id.all { it.isLowerCase() || it.isDigit() || it == '_' || it == '-' } ->
         "Usá minúsculas, números, guión o guión bajo."
     else -> null
@@ -279,7 +279,7 @@ internal fun ProjectsLibrary(
                 .widthIn(max = CONTENT_MAX_WIDTH_DP.dp),
         ) {
             item {
-                SearchField(query, "Buscar por nombre, cuenta o id") { query = it }
+                SearchField(query, "Buscar proyectos") { query = it }
             }
             if (holder.loading) {
                 item {
@@ -409,7 +409,7 @@ private fun ProjectCard(
             },
             supportingContent = {
                 Text(
-                    "${project.cues.size} cues · ${project.id}",
+                    if (project.cues.size == 1) "1 escena" else "${project.cues.size} escenas",
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -450,7 +450,7 @@ private fun ProjectFormDialog(
                     OutlinedTextField(
                         value = account,
                         onValueChange = { account = it },
-                        label = { Text("Id de cuenta") },
+                        label = { Text("Identificador de cuenta") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -460,7 +460,7 @@ private fun ProjectFormDialog(
                         FilterChip(
                             selected = account == item.id,
                             onClick = { account = item.id },
-                            label = { Text("${item.label} (${item.id})") },
+                            label = { Text(item.label, maxLines = 1) },
                             leadingIcon = if (account == item.id) {
                                 {
                                     Icon(
@@ -513,7 +513,7 @@ internal fun AccountsLibrary(holder: EditorShellState) {
                 .widthIn(max = CONTENT_MAX_WIDTH_DP.dp),
         ) {
             item {
-                SearchField(query, "Buscar por nombre, id o seed") { query = it }
+                SearchField(query, "Buscar cuentas") { query = it }
             }
             if (holder.loading) {
                 item {
@@ -536,7 +536,7 @@ internal fun AccountsLibrary(holder: EditorShellState) {
                         } else {
                             "Sin resultados"
                         },
-                        body = "Una cuenta define seed, variante y voz para sus proyectos.",
+                        body = "Una cuenta define el color, la variante y la voz de sus proyectos.",
                         actionLabel = "Crear cuenta",
                         onAction = { creating = true },
                     )
@@ -585,7 +585,7 @@ internal fun AccountsLibrary(holder: EditorShellState) {
     deleting?.let { account ->
         ConfirmDeleteDialog(
             title = "Eliminar cuenta",
-            body = "Se elimina “${account.label}” (${account.id}) del servidor.",
+            body = "Se elimina “${account.label}” del servidor. No se puede deshacer.",
             onDismiss = { deleting = null },
             onConfirm = {
                 deleting = null
@@ -615,26 +615,25 @@ private fun AccountCard(
                 )
             },
             supportingContent = {
-                Column {
-                    Text(
-                        "${account.id} · seed ${account.seed} · ${account.variant} · " +
-                            "voz ${account.voiceId}",
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        "Estado: ${account.status.name.lowercase()} · " +
-                            "receta ${account.recipe.name}",
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                Text(
+                    accountStatusLabel(account.status) + " · Voz " +
+                        account.voiceId.replaceFirstChar { it.uppercase() },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             },
             leadingContent = { LibraryAvatar(StudioIcons.Person) },
             trailingContent = { ItemOverflowMenu(onEdit = onEdit, onDelete = onDelete) },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         )
     }
+}
+
+/** Account status as the Spanish label shown in the library. */
+internal fun accountStatusLabel(status: AccountStatus): String = when (status) {
+    AccountStatus.ACTIVE -> "Activa"
+    AccountStatus.PAUSED -> "Pausada"
+    AccountStatus.ARCHIVED -> "Archivada"
 }
 
 internal data class AccountForm(
@@ -671,7 +670,7 @@ private fun AccountFormDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.verticalScroll(rememberScrollState()),
             ) {
-                AccountTextField(id, "Id", initial == null) { id = it }
+                AccountTextField(id, "Identificador", initial == null) { id = it }
                 idError?.let {
                     Text(
                         it,
@@ -680,7 +679,7 @@ private fun AccountFormDialog(
                     )
                 }
                 AccountTextField(label, "Nombre visible", true) { label = it }
-                AccountTextField(seed, "Seed de color", true) { seed = it }
+                AccountTextField(seed, "Color base", true) { seed = it }
                 AccountTextField(variant, "Variante", true) { variant = it }
                 AccountTextField(voiceId, "Voz", true) { voiceId = it }
                 Text("Estado", style = MaterialTheme.typography.labelLarge)
@@ -689,7 +688,7 @@ private fun AccountFormDialog(
                         FilterChip(
                             selected = status == item,
                             onClick = { status = item },
-                            label = { Text(item.name.lowercase()) },
+                            label = { Text(accountStatusLabel(item)) },
                             leadingIcon = if (status == item) {
                                 {
                                     Icon(

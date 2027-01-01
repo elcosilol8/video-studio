@@ -47,17 +47,10 @@ import androidx.compose.ui.unit.dp
 import com.rotalex.videostudio.shared.parsePairingCode
 import com.rotalex.videostudio.shared.StudioIcons
 import com.rotalex.videostudio.shared.StudioTheme
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.concurrent.Executors
 
 /** Default API server address shown in configuration. */
 const val DEFAULT_API_BASE_URL: String = "http://127.0.0.1:8080"
-
-private const val HTTP_OK: Int = 200
-private const val HTTP_UNAUTHORIZED: Int = 401
-private const val PROBE_TIMEOUT_MS: Int = 5000
 
 /**
  * Android entry point. The app is a client of the studio API
@@ -151,49 +144,6 @@ private fun ConnectedShell(
         token = config.token,
         onOpenSettings = onOpenConfig,
     )
-}
-
-/**
- * Result of probing the API server with the entered token:
- * health first, then an authenticated projects request so a
- * wrong token reports unauthorized instead of a false success.
- */
-internal fun probeStudioServer(
-    baseUrl: String,
-    token: String?,
-): String {
-    val root = baseUrl.trim().trimEnd('/')
-    return try {
-        val health = getStatus("$root/api/health", token)
-        if (health != HTTP_OK) {
-            return "El servidor respondió $health en /api/health. Revisá la URL."
-        }
-        when (val projects = getStatus("$root/api/projects", token)) {
-            HTTP_OK -> "Conexión correcta: el servidor aceptó el token."
-            HTTP_UNAUTHORIZED -> "Unauthorized: token rechazado. Usá el que imprime video-studio serve."
-            else -> "El servidor respondió $projects en /api/projects."
-        }
-    } catch (error: IOException) {
-        "No se pudo conectar con $root (${error.message ?: error.javaClass.simpleName}). " +
-            "En el celular, 127.0.0.1 es el propio celular: usá la IP local de tu máquina."
-    }
-}
-
-private fun getStatus(
-    url: String,
-    token: String?,
-): Int {
-    val connection = URL(url).openConnection() as HttpURLConnection
-    connection.connectTimeout = PROBE_TIMEOUT_MS
-    connection.readTimeout = PROBE_TIMEOUT_MS
-    token?.trim()?.takeIf { it.isNotEmpty() }?.let {
-        connection.setRequestProperty("X-Studio-Token", it)
-    }
-    return try {
-        connection.responseCode
-    } finally {
-        connection.disconnect()
-    }
 }
 
 /**
@@ -359,7 +309,7 @@ private fun PairingCard(
             Text("Emparejar", style = MaterialTheme.typography.titleMedium)
             Text(
                 "Pegá el código que imprime video-studio serve y se completan " +
-                    "la URL y el token.",
+                    "la dirección y el token.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -435,7 +385,7 @@ private fun ConfigFields(
         OutlinedTextField(
             value = baseUrl,
             onValueChange = onBaseUrlChange,
-            label = { Text("URL del API server") },
+            label = { Text("Dirección del servidor") },
             supportingText = {
                 Text("En el celular usá la IP local de tu máquina, no 127.0.0.1")
             },
@@ -448,7 +398,7 @@ private fun ConfigFields(
             value = token,
             onValueChange = onTokenChange,
             label = { Text("Token de acceso") },
-            supportingText = { Text("El que imprime video-studio serve al arrancar") },
+            supportingText = { Text("El que imprime el servidor al arrancar") },
             leadingIcon = { Icon(StudioIcons.Lock, contentDescription = null) },
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
@@ -477,10 +427,9 @@ private fun ConfigHeader() {
         }
         Text("Video Studio", style = MaterialTheme.typography.headlineMedium)
         Text(
-            "La app consume el API server de video-studio. Ingresá su dirección " +
-                "y el token de acceso que imprime video-studio serve. Por ejemplo " +
-                "http://192.168.1.10:8080 en tu Wi-Fi; un servidor público va con " +
-                "su URL https.",
+            "Ingresá la dirección del servidor y el token de acceso que " +
+                "imprime video-studio serve. En tu Wi-Fi, por ejemplo, " +
+                "http://192.168.1.10:8080; un servidor público va con https.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

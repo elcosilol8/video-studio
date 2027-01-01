@@ -84,16 +84,16 @@ internal fun probeStudioServer(connection: StudioConnection): String {
     return try {
         val health = getStatus("$root/api/health", connection.token)
         if (health != HTTP_OK) {
-            return "Server answered $health on /api/health. Check the URL."
+            return "El servidor respondió $health. Revisá la dirección."
         }
         when (val projects = getStatus("$root/api/projects", connection.token)) {
-            HTTP_OK -> "Connected: the server accepted the token."
-            HTTP_UNAUTHORIZED -> "Unauthorized: the server rejected the token."
-            else -> "Server answered $projects on /api/projects."
+            HTTP_OK -> "Conexión correcta: el servidor aceptó el token."
+            HTTP_UNAUTHORIZED -> "Token rechazado. Usá el que imprime video-studio serve."
+            else -> "El servidor respondió $projects al consultar los proyectos."
         }
-    } catch (error: IOException) {
-        "Could not connect to $root (${error.message ?: error.javaClass.simpleName}). " +
-            "Start it with: video-studio serve"
+    } catch (_: IOException) {
+        "No se pudo conectar con $root. " +
+            "Iniciá el servidor con video-studio serve y revisá la dirección."
     }
 }
 

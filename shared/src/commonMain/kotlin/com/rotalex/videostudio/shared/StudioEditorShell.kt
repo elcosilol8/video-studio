@@ -124,7 +124,7 @@ internal class EditorShellState(
     val autosave = AutosaveController(
         save = { proj -> apiClient.saveProject(proj) },
         scope = scope,
-        onError = { errorText = it.message },
+        onError = { errorText = friendlyError(it) },
     )
 
     val selectedCue get() = state.project?.cues?.firstOrNull { it.beatId == state.selectedBeatId }
@@ -147,9 +147,9 @@ internal class EditorShellState(
     private fun friendlyError(error: Throwable): String {
         val api = error as? StudioApiException
         return when (api?.status) {
-            401 -> "Token rechazado (401). Revisá el token en Ajustes."
-            409 -> "Ya existe un registro con ese id (409)."
-            else -> error.message ?: "No se pudo consultar el servidor."
+            401 -> "Token rechazado. Revisá el token en Ajustes."
+            409 -> "Ya existe un registro con ese identificador."
+            else -> "No se pudo consultar el servidor. Revisá la conexión en Ajustes."
         }
     }
 
@@ -235,7 +235,7 @@ internal class EditorShellState(
         scope.launch {
             runCatching { apiClient.getProject(project.id) }
                 .onSuccess { loaded -> if (loaded != null) state = state.load(loaded) }
-                .onFailure { errorText = it.message }
+                .onFailure { errorText = friendlyError(it) }
         }
     }
 }
@@ -336,6 +336,7 @@ private fun ShellLayout(
             ShellTopBar(
                 holder = holder,
                 scope = scope,
+                section = section,
                 showSettings = showSettings,
                 onBack = { onShowSettings(false) },
                 onOpenSettings = { onShowSettings(true) },
@@ -440,6 +441,7 @@ private fun ConnectionBanner(holder: EditorShellState) {
 private fun ShellTopBar(
     holder: EditorShellState,
     scope: CoroutineScope,
+    section: EditorSection,
     showSettings: Boolean,
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -449,11 +451,7 @@ private fun ShellTopBar(
         title = {
             Column {
                 Text(
-                    text = if (showSettings) {
-                        "Ajustes"
-                    } else {
-                        holder.state.project?.name ?: "Video Studio"
-                    },
+                    text = if (showSettings) "Ajustes" else section.label,
                     style = MaterialTheme.typography.titleLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -485,7 +483,7 @@ private fun ShellTopBar(
                     Text("Guardar")
                 }
             }
-            Box {
+            if (!showSettings) Box {
                 IconButton(
                     onClick = { menuExpanded = true },
                     modifier = Modifier.testTag("overflow-menu"),
@@ -594,7 +592,7 @@ internal fun SettingsSectionContent(
         config.onOpenSettings?.let { open ->
             ListItem(
                 headlineContent = { Text("Cambiar servidor y token") },
-                supportingContent = { Text("Dirección del API server y token de acceso") },
+                supportingContent = { Text("Dirección del servidor y token de acceso") },
                 leadingContent = {
                     Icon(StudioIcons.Settings, contentDescription = null)
                 },
@@ -798,7 +796,7 @@ private fun TransportRow(holder: EditorShellState) {
             tint = MaterialTheme.colorScheme.primary,
         )
         Text(
-            "Frame ${holder.state.playheadFrame}",
+            "Fotograma ${holder.state.playheadFrame}",
             style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.weight(1f).testTag("playhead-label"),
         )
@@ -827,7 +825,7 @@ private fun SupportPanel(holder: EditorShellState, modifier: Modifier = Modifier
             .padding(16.dp),
     ) {
         SelectedCueCard(holder)
-        Text("Style", style = MaterialTheme.typography.titleMedium)
+        Text("Estilo", style = MaterialTheme.typography.titleMedium)
         StyleFields(holder)
     }
 }

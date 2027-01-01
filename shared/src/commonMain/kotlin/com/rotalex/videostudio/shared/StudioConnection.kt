@@ -49,13 +49,13 @@ fun validateStudioConnection(
     val trimmed = serverUrl.trim()
     return when {
         trimmed.isEmpty() ->
-            StudioConnectionValidation.Invalid("Enter the server URL first.")
+            StudioConnectionValidation.Invalid("Ingresá primero la dirección del servidor.")
         !trimmed.startsWith("http://") && !trimmed.startsWith("https://") ->
             StudioConnectionValidation.Invalid(
-                "The server URL must start with http:// or https://.",
+                "La dirección del servidor debe empezar con http:// o https://.",
             )
         trimmed.contains(' ') ->
-            StudioConnectionValidation.Invalid("The server URL must not contain spaces.")
+            StudioConnectionValidation.Invalid("La dirección del servidor no puede contener espacios.")
         else ->
             StudioConnectionValidation.Valid(
                 StudioConnection(serverUrl = trimmed, token = token).normalized(),

@@ -84,9 +84,9 @@ internal fun validateEndpointInput(
     val trimmed = baseUrl.trim()
     return when {
         trimmed.isEmpty() ->
-            EndpointInputValidation.Invalid("Enter the studio URL first.")
+            EndpointInputValidation.Invalid("Ingresá primero la dirección del servidor.")
         !trimmed.startsWith("http://") && !trimmed.startsWith("https://") ->
-            EndpointInputValidation.Invalid("The studio URL must start with http:// or https://.")
+            EndpointInputValidation.Invalid("La dirección del servidor debe empezar con http:// o https://.")
         else ->
             EndpointInputValidation.Valid(
                 baseUrl = trimmed.trimEnd('/'),
