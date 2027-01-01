@@ -1,5 +1,7 @@
 # syntax=docker/dockerfile:1
 FROM eclipse-temurin:21-jdk AS build
+RUN apt-get update && apt-get install -y --no-install-recommends nodejs npm \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY . .
 RUN chmod +x gradlew && ./gradlew :cli:fatJar :webApp:wasmJsBrowserDistribution --no-daemon

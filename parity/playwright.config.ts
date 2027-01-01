@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test';
 
-// The parity job starts the web client (port 18081) with API server (port 18080),
+// The parity job starts the web client (port 18080) with API server (port 18080),
 // token "parity-token") before invoking Playwright, so no
 // webServer block lives here.
 export default defineConfig({
@@ -9,7 +9,7 @@ export default defineConfig({
   workers: 1,
   reporter: [['list']],
   use: {
-    baseURL: 'http://127.0.0.1:18081',
+    baseURL: 'http://127.0.0.1:18080',
     viewport: { width: 1280, height: 720 },
     trace: 'retain-on-failure',
   },
