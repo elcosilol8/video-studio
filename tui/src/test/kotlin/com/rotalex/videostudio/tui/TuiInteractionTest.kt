@@ -8,7 +8,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class TuiInteractionTest {
-
     private fun snapshot(): TuiSnapshot =
         TuiSnapshot(
             workspaceRoot = "/ws",
@@ -49,8 +48,7 @@ class TuiInteractionTest {
         connected: Boolean = true,
         ctrl: Boolean = false,
         shift: Boolean = false,
-    ): TuiKeyResult =
-        handleTuiKey(state, snapshot(), connected, TuiKeyEvent(key, ctrl, shift))
+    ): TuiKeyResult = handleTuiKey(state, snapshot(), connected, TuiKeyEvent(key, ctrl, shift))
 
     @Test
     fun `arrows and vim keys move a clamped cursor`() {
