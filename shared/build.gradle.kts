@@ -84,6 +84,15 @@ tasks.matching { it.name.contains("TestDevelopmentExecutableKotlin") && (it.name
 // Soft coverage floor from measured CI coverage (43.2% LINE after the canvas-first shell), minus a 2-point margin.
 kover {
     reports {
+        filters {
+            excludes {
+                // Compose UI is verified by rendering/screenshots
+                // (desktopApp render tests), not JVM unit tests;
+                // the floor below covers the logic classes, same
+                // as androidApp and desktopApp.
+                annotatedBy("androidx.compose.runtime.Composable")
+            }
+        }
         verify {
             rule {
                 bound {
