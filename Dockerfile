@@ -9,7 +9,8 @@ RUN chmod +x gradlew && ./gradlew :cli:fatJar :webApp:wasmJsBrowserDistribution 
 FROM eclipse-temurin:21-jre
 RUN apt-get update && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/* \
-    && useradd --system --home /data video-studio
+    && useradd --system --home /data video-studio \
+    && mkdir -p /data && chown video-studio:video-studio /data
 COPY --from=build /src/cli/build/libs/*-all.jar /opt/video-studio/video-studio.jar
 COPY --from=build /src/webApp/build/dist/wasmJs/productionExecutable /opt/video-studio/web
 ENV XDG_CONFIG_HOME=/data/.config \
