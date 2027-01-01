@@ -3,15 +3,18 @@ package com.rotalex.videostudio.tui
 import com.rotalex.videostudio.core.domain.Account
 import com.rotalex.videostudio.core.domain.AccountBundle
 import com.rotalex.videostudio.core.domain.AccountValidation
+import com.rotalex.videostudio.core.domain.BoardReport
+import com.rotalex.videostudio.core.domain.HardwareProfile
 import com.rotalex.videostudio.core.domain.LegacyImportResult
+import com.rotalex.videostudio.core.domain.TandaStatusReport
 import com.rotalex.videostudio.core.domain.ports.AccountStore
+import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import org.junit.jupiter.api.io.TempDir
 
 class TuiSnapshotFailureTest {
     @TempDir
@@ -58,6 +61,14 @@ class TuiSnapshotFailureTest {
             voiceId = "voice-1",
         )
 
+    private fun failingBoardProvider(): () -> BoardReport = { throw IllegalStateException("board down") }
+
+    private fun failingTandaProvider(): () -> TandaStatusReport = { throw IllegalStateException("tanda down") }
+
+    private fun failingHardwareProvider(): () -> HardwareProfile = { throw IllegalStateException() }
+
+    private fun failingJobsProvider(): () -> List<TuiJob> = { throw IllegalStateException("jobs down") }
+
     @Test
     fun `every provider failure degrades to a recorded error line`() {
         val service =
@@ -65,10 +76,10 @@ class TuiSnapshotFailureTest {
                 workspaceRoot = root,
                 accountStore =
                     FakeAccountStore(failure = IllegalStateException("store down")),
-                boardProvider = { throw IllegalStateException("board down") },
-                tandaProvider = { throw IllegalStateException("tanda down") },
-                hardwareProvider = { throw IllegalStateException() },
-                jobsProvider = { throw IllegalStateException("jobs down") },
+                boardProvider = failingBoardProvider(),
+                tandaProvider = failingTandaProvider(),
+                hardwareProvider = failingHardwareProvider(),
+                jobsProvider = failingJobsProvider(),
                 clock = { 7L },
             )
 

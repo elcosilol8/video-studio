@@ -9,12 +9,10 @@ import kotlin.test.assertTrue
 class TuiInteractionBranchesTest {
     private fun key(
         state: TuiUiState,
-        key: String,
+        event: TuiKeyEvent,
         connected: Boolean = true,
-        ctrl: Boolean = false,
-        shift: Boolean = false,
         snapshot: TuiSnapshot = tuiFixtureSnapshot(),
-    ): TuiKeyResult = handleTuiKey(state, snapshot, connected, TuiKeyEvent(key, ctrl, shift))
+    ): TuiKeyResult = handleTuiKey(state, snapshot, connected, event)
 
     @Test
     fun `row counts follow the section contents`() {
@@ -32,20 +30,20 @@ class TuiInteractionBranchesTest {
 
     @Test
     fun `ctrl c quits from every mode and other ctrl keys fall through`() {
-        assertEquals(TuiEffect.Quit, key(TuiUiState(), "C", ctrl = true).effect)
+        assertEquals(TuiEffect.Quit, key(TuiUiState(), TuiKeyEvent("C", ctrl = true)).effect)
         assertEquals(
             TuiEffect.Quit,
-            key(TuiUiState(editing = TuiEditField.Token), "c", ctrl = true).effect,
+            key(TuiUiState(editing = TuiEditField.Token), TuiKeyEvent("c", ctrl = true)).effect,
         )
         assertEquals(
             TuiEffect.Quit,
-            key(TuiUiState(showHelp = true), "c", ctrl = true).effect,
+            key(TuiUiState(showHelp = true), TuiKeyEvent("c", ctrl = true)).effect,
         )
         assertEquals(
             TuiEffect.Quit,
-            key(TuiUiState(), "c", connected = false, ctrl = true).effect,
+            key(TuiUiState(), TuiKeyEvent("c", ctrl = true), connected = false).effect,
         )
-        assertEquals(TuiEffect.Refresh, key(TuiUiState(), "r", ctrl = true).effect)
+        assertEquals(TuiEffect.Refresh, key(TuiUiState(), TuiKeyEvent("r", ctrl = true)).effect)
     }
 
     @Test
@@ -53,11 +51,11 @@ class TuiInteractionBranchesTest {
         val help = TuiUiState(showHelp = true)
 
         for (closing in listOf("?", "Escape", "q")) {
-            val result = key(help, closing)
+            val result = key(help, TuiKeyEvent(closing))
             assertEquals(TuiEffect.None, result.effect, closing)
             assertFalse(result.state.showHelp, closing)
         }
-        val ignored = key(help, "ArrowDown")
+        val ignored = key(help, TuiKeyEvent("ArrowDown"))
         assertTrue(ignored.state.showHelp)
         assertEquals(0, ignored.state.selected)
     }
@@ -66,11 +64,11 @@ class TuiInteractionBranchesTest {
     fun `disconnected escape quits and retry names its status`() {
         val state = TuiUiState()
 
-        assertEquals(TuiEffect.Quit, key(state, "Escape", connected = false).effect)
-        val retry = key(state, "r", connected = false)
+        assertEquals(TuiEffect.Quit, key(state, TuiKeyEvent("Escape"), connected = false).effect)
+        val retry = key(state, TuiKeyEvent("r"), connected = false)
         assertEquals(TuiEffect.Refresh, retry.effect)
         assertEquals("Retrying…", retry.state.status)
-        val edit = key(state.copy(status = "old"), "c", connected = false)
+        val edit = key(state.copy(status = "old"), TuiKeyEvent("c"), connected = false)
         assertEquals(TuiEditField.Server, edit.state.editing)
         assertNull(edit.state.status)
     }
@@ -84,15 +82,15 @@ class TuiInteractionBranchesTest {
                 tokenDraft = "tok",
             )
 
-        state = key(state, "Tab", connected = false).state
+        state = key(state, TuiKeyEvent("Tab"), connected = false).state
         assertEquals(TuiEditField.Token, state.editing)
-        state = key(state, "Tab", connected = false).state
+        state = key(state, TuiKeyEvent("Tab"), connected = false).state
         assertEquals(TuiEditField.Server, state.editing)
 
         val deleting = state.copy(editing = TuiEditField.Token)
-        state = key(deleting, "Delete", connected = false).state
+        state = key(deleting, TuiKeyEvent("Delete"), connected = false).state
         assertEquals("to", state.tokenDraft)
-        state = key(state, "Backspace", connected = false).state
+        state = key(state, TuiKeyEvent("Backspace"), connected = false).state
         assertEquals("t", state.tokenDraft)
         assertEquals("http://x", state.serverDraft)
     }
@@ -101,11 +99,11 @@ class TuiInteractionBranchesTest {
     fun `edit ignores named keys and backspace on an empty draft is safe`() {
         val state = TuiUiState(editing = TuiEditField.Server)
 
-        assertEquals(state, key(state, "ArrowDown", connected = false).state)
-        assertEquals(state, key(state, "F1", connected = false).state)
-        assertEquals("", key(state, "Backspace", connected = false).state.serverDraft)
+        assertEquals(state, key(state, TuiKeyEvent("ArrowDown"), connected = false).state)
+        assertEquals(state, key(state, TuiKeyEvent("F1"), connected = false).state)
+        assertEquals("", key(state, TuiKeyEvent("Backspace"), connected = false).state.serverDraft)
 
-        val typed = key(state.copy(editing = TuiEditField.Token), "x", connected = false)
+        val typed = key(state.copy(editing = TuiEditField.Token), TuiKeyEvent("x"), connected = false)
         assertEquals("x", typed.state.tokenDraft)
         assertEquals("", typed.state.serverDraft)
     }
@@ -119,7 +117,7 @@ class TuiInteractionBranchesTest {
                 tokenDraft = "   ",
             )
 
-        val result = key(state, "Enter", connected = false)
+        val result = key(state, TuiKeyEvent("Enter"), connected = false)
 
         assertEquals(
             TuiEffect.Reconnect("http://127.0.0.1:8080", null),
@@ -131,7 +129,7 @@ class TuiInteractionBranchesTest {
         val blankServer =
             key(
                 TuiUiState(editing = TuiEditField.Server, serverDraft = "  "),
-                "Enter",
+                TuiKeyEvent("Enter"),
                 connected = false,
             )
         assertEquals(TuiEditField.Server, blankServer.state.editing)
@@ -143,12 +141,12 @@ class TuiInteractionBranchesTest {
         val state =
             TuiUiState(detail = "some detail", status = "some status")
 
-        val escaped = key(state, "Escape")
+        val escaped = key(state, TuiKeyEvent("Escape"))
         assertEquals(TuiEffect.None, escaped.effect)
         assertNull(escaped.state.detail)
         assertNull(escaped.state.status)
 
-        val editing = key(state, "c")
+        val editing = key(state, TuiKeyEvent("c"))
         assertEquals(TuiEditField.Server, editing.state.editing)
         assertNull(editing.state.status)
         assertEquals("some detail", editing.state.detail)
@@ -161,7 +159,7 @@ class TuiInteractionBranchesTest {
             TuiUiState(section = TuiSection.Accounts, selected = 3, detail = "old")
 
         for (movement in listOf("ArrowDown", "ArrowUp", "PageDown", "End", "g")) {
-            val result = key(state, movement, snapshot = empty)
+            val result = key(state, TuiKeyEvent(movement), snapshot = empty)
             assertEquals(0, result.state.selected, movement)
             assertNull(result.state.detail, movement)
         }
@@ -171,35 +169,35 @@ class TuiInteractionBranchesTest {
     fun `home and capital g jump to the ends of the list`() {
         val state = TuiUiState(section = TuiSection.Actions, selected = 1)
 
-        assertEquals(2, key(state, "G").state.selected)
-        assertEquals(0, key(state.copy(selected = 2), "Home").state.selected)
-        assertEquals(2, key(state, "PageDown").state.selected)
-        assertEquals(0, key(state.copy(selected = 2), "PageUp").state.selected)
+        assertEquals(2, key(state, TuiKeyEvent("G")).state.selected)
+        assertEquals(0, key(state.copy(selected = 2), TuiKeyEvent("Home")).state.selected)
+        assertEquals(2, key(state, TuiKeyEvent("PageDown")).state.selected)
+        assertEquals(0, key(state.copy(selected = 2), TuiKeyEvent("PageUp")).state.selected)
     }
 
     @Test
     fun `section keys wrap around and digits jump directly`() {
         assertEquals(
             TuiSection.Overview,
-            key(TuiUiState(section = TuiSection.Actions), "Tab").state.section,
+            key(TuiUiState(section = TuiSection.Actions), TuiKeyEvent("Tab")).state.section,
         )
         assertEquals(
             TuiSection.Actions,
-            key(TuiUiState(section = TuiSection.Overview), "Tab", shift = true)
+            key(TuiUiState(section = TuiSection.Overview), TuiKeyEvent("Tab", shift = true))
                 .state.section,
         )
         assertEquals(
             TuiSection.Actions,
-            key(TuiUiState(section = TuiSection.Overview), "h").state.section,
+            key(TuiUiState(section = TuiSection.Overview), TuiKeyEvent("h")).state.section,
         )
         assertEquals(
             TuiSection.Overview,
-            key(TuiUiState(section = TuiSection.Actions), "l").state.section,
+            key(TuiUiState(section = TuiSection.Actions), TuiKeyEvent("l")).state.section,
         )
-        assertEquals(TuiSection.Accounts, key(TuiUiState(), "2").state.section)
-        assertEquals(TuiSection.Jobs, key(TuiUiState(), "3").state.section)
+        assertEquals(TuiSection.Accounts, key(TuiUiState(), TuiKeyEvent("2")).state.section)
+        assertEquals(TuiSection.Jobs, key(TuiUiState(), TuiKeyEvent("3")).state.section)
         val jumped =
-            key(TuiUiState(section = TuiSection.Jobs, selected = 1, detail = "old"), "2")
+            key(TuiUiState(section = TuiSection.Jobs, selected = 1, detail = "old"), TuiKeyEvent("2"))
         assertEquals(0, jumped.state.selected)
         assertNull(jumped.state.detail)
     }
@@ -210,11 +208,11 @@ class TuiInteractionBranchesTest {
             tuiFixtureSnapshot().copy(accounts = emptyList(), jobs = emptyList())
 
         val account =
-            key(TuiUiState(section = TuiSection.Accounts), "Enter", snapshot = empty)
+            key(TuiUiState(section = TuiSection.Accounts), TuiKeyEvent("Enter"), snapshot = empty)
         assertEquals(TuiEffect.None, account.effect)
         assertEquals("No account selected", account.state.status)
 
-        val job = key(TuiUiState(section = TuiSection.Jobs), "Enter", snapshot = empty)
+        val job = key(TuiUiState(section = TuiSection.Jobs), TuiKeyEvent("Enter"), snapshot = empty)
         assertEquals(TuiEffect.None, job.effect)
         assertEquals("No job selected", job.state.status)
     }
@@ -223,7 +221,7 @@ class TuiInteractionBranchesTest {
     fun `unknown dashboard keys leave the state untouched`() {
         val state = TuiUiState(section = TuiSection.Jobs, selected = 1, status = "ok")
 
-        val result = key(state, "z")
+        val result = key(state, TuiKeyEvent("z"))
 
         assertEquals(TuiEffect.None, result.effect)
         assertEquals(state, result.state)
