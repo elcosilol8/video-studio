@@ -18,22 +18,23 @@ class DesktopAppRenderTest {
                 id = "demo",
                 name = "Demo",
                 account = "riqueza_mental",
-                cues = listOf(
-                    SceneCue(
-                        beatId = "definicion",
-                        onScreen = "narrative/definition-card",
-                        onText = "EL 92",
-                        startFrame = 0,
-                        endFrame = 59,
+                cues =
+                    listOf(
+                        SceneCue(
+                            beatId = "definicion",
+                            onScreen = "narrative/definition-card",
+                            onText = "EL 92",
+                            startFrame = 0,
+                            endFrame = 59,
+                        ),
+                        SceneCue(
+                            beatId = "porque",
+                            onScreen = "text/keyword-pop",
+                            onText = "NO ES CAPACIDAD",
+                            startFrame = 60,
+                            endFrame = 119,
+                        ),
                     ),
-                    SceneCue(
-                        beatId = "porque",
-                        onScreen = "text/keyword-pop",
-                        onText = "NO ES CAPACIDAD",
-                        startFrame = 60,
-                        endFrame = 119,
-                    ),
-                ),
             ),
         )
 
@@ -87,9 +88,10 @@ class DesktopAppRenderTest {
 
     @Test
     fun `compact library shell renders and writes screenshot`() {
-        val scene = ImageComposeScene(width = 412, height = 915) {
-            DesktopStudioApp(initialState = loadedState(), loadOnStart = false)
-        }
+        val scene =
+            ImageComposeScene(width = 412, height = 915) {
+                DesktopStudioApp(initialState = loadedState(), loadOnStart = false)
+            }
         var png: ByteArray? = null
         val deadline = System.currentTimeMillis() + 30_000
         while (System.currentTimeMillis() < deadline && png == null) {
