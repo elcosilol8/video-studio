@@ -29,6 +29,51 @@ import kotlin.math.sin
  * Pure function of its inputs: same parts/pose/time/roi, same pixels.
  */
 
+/** Offset from a pixel corner to its centre, in pixels. */
+private const val PIXEL_CENTER_OFFSET: Double = 0.5
+
+/** Added before truncating to an integer channel value (round half up). */
+private const val ROUNDING_OFFSET: Double = 0.5
+
+/** Coverage at the exact shape edge, before the analytic falloff. */
+private const val HALF_COVERAGE: Double = 0.5
+
+/** Largest value of one 8-bit colour channel. */
+private const val MAX_CHANNEL: Int = 255
+
+/** Mask isolating one 8-bit colour channel after shifting it down. */
+private const val CHANNEL_MASK: Int = 0xFF
+
+/** Mask keeping the RGB channels of a packed ARGB colour, dropping alpha. */
+private const val RGB_MASK: Int = 0x00FFFFFF
+
+private const val ALPHA_SHIFT: Int = 24
+private const val RED_SHIFT: Int = 16
+private const val GREEN_SHIFT: Int = 8
+
+/** Rounded-rect corner centre offset in normalised shape space. */
+private const val ROUNDED_RECT_INSET: Double = 0.72
+
+/** Rounded-rect corner radius in normalised shape space. */
+private const val ROUNDED_RECT_RADIUS: Double = 0.28
+
+/** Capsule spine half-length in normalised shape space. */
+private const val CAPSULE_CENTER_LIMIT: Double = 0.55
+
+/** Capsule radius in normalised shape space. */
+private const val CAPSULE_RADIUS: Double = 0.45
+
+/** Design height pose offsets are authored at, in pixels. */
+private const val POSE_DESIGN_HEIGHT: Double = 900.0
+
+private const val DEGREES_IN_HALF_CIRCLE: Double = 180.0
+
+/** Colour-key distance at or below which a pixel is fully transparent. */
+private const val COLOR_KEY_TRANSPARENT_DISTANCE: Double = 0.04
+
+/** Colour-key distance span over which alpha feathers from 0 to 1. */
+private const val COLOR_KEY_FEATHER_WIDTH: Double = 0.12
+
 /** Decoded source pixels for one asset frame, packed ARGB, row-major. */
 public class AssetPixels(
     public val width: Int,
@@ -78,10 +123,11 @@ public class VideoPixelSource(
         timeSeconds: Double,
     ): AssetPixels? {
         val frames = framesByAssetId[asset.id]
-            ?: return fallback?.pixels(asset, timeSeconds)
-        if (frames.isEmpty()) return null
-        val index = asset.frameAtTime(timeSeconds).coerceIn(0, frames.size - 1)
-        return frames[index]
+        return when {
+            frames == null -> fallback?.pixels(asset, timeSeconds)
+            frames.isEmpty() -> null
+            else -> frames[asset.frameAtTime(timeSeconds).coerceIn(0, frames.size - 1)]
+        }
     }
 }
 
@@ -114,16 +160,19 @@ public class VectorShapeSource(
         val h = max(1, asset.designHeight.toInt())
         val shape = shapeByAssetId[asset.id] ?: defaultShape
         val color = colorByAssetId[asset.id] ?: defaultColorArgb
-        val rgb = color and 0x00FFFFFF
+        val rgb = color and RGB_MASK
         val argb = IntArray(w * h)
         for (y in 0 until h) {
             for (x in 0 until w) {
-                val u = (x + 0.5) / w * 2.0 - 1.0
-                val v = (y + 0.5) / h * 2.0 - 1.0
+                val u = (x + PIXEL_CENTER_OFFSET) / w * 2.0 - 1.0
+                val v = (y + PIXEL_CENTER_OFFSET) / h * 2.0 - 1.0
                 val coverage = coverage(shape, u, v, w, h)
                 if (coverage > 0.0) {
-                    val a = (coverage * 255.0 + 0.5).toInt().coerceIn(0, 255)
-                    argb[y * w + x] = (a shl 24) or rgb
+                    val a =
+                        (coverage * MAX_CHANNEL + ROUNDING_OFFSET)
+                            .toInt()
+                            .coerceIn(0, MAX_CHANNEL)
+                    argb[y * w + x] = (a shl ALPHA_SHIFT) or rgb
                 }
             }
         }
@@ -143,17 +192,17 @@ public class VectorShapeSource(
                 ProceduralVectorShape.ELLIPSE -> kotlin.math.sqrt(u * u + v * v) - 1.0
                 ProceduralVectorShape.RECT -> max(abs(u), abs(v)) - 1.0
                 ProceduralVectorShape.ROUNDED_RECT -> {
-                    val qx = abs(u) - 0.72
-                    val qy = abs(v) - 0.72
+                    val qx = abs(u) - ROUNDED_RECT_INSET
+                    val qy = abs(v) - ROUNDED_RECT_INSET
                     kotlin.math.sqrt(max(qx, 0.0) * max(qx, 0.0) + max(qy, 0.0) * max(qy, 0.0)) +
-                        min(max(qx, qy), 0.0) - 0.28
+                        min(max(qx, qy), 0.0) - ROUNDED_RECT_RADIUS
                 }
                 ProceduralVectorShape.CAPSULE -> {
-                    val cy = v.coerceIn(-0.55, 0.55)
-                    kotlin.math.sqrt(u * u + (v - cy) * (v - cy)) - 0.45
+                    val cy = v.coerceIn(-CAPSULE_CENTER_LIMIT, CAPSULE_CENTER_LIMIT)
+                    kotlin.math.sqrt(u * u + (v - cy) * (v - cy)) - CAPSULE_RADIUS
                 }
             }
-        return (0.5 - d / edge).coerceIn(0.0, 1.0)
+        return (HALF_COVERAGE - d / edge).coerceIn(0.0, 1.0)
     }
 }
 
@@ -174,6 +223,23 @@ public data class MemberRenderSpec(
     }
 }
 
+/**
+ * One raster pass: [members] already in draw order (back to front),
+ * [placements] and [poses] keyed by character id, drawn into [roi] of a
+ * stage whose pixel (0,0) is the stage origin at [timeSeconds] over
+ * [backgroundArgb]. A member without a pose is drawn at rest, without a
+ * placement at the stage centre floor.
+ */
+public data class CharacterRasterRequest(
+    public val members: List<Pair<String, MemberRenderSpec>>,
+    public val placements: Map<String, CharacterPlacement>,
+    public val poses: Map<String, CharacterPose>,
+    public val stage: Stage,
+    public val roi: Roi,
+    public val backgroundArgb: Int,
+    public val timeSeconds: Double,
+)
+
 /** Raster outcome: pixels plus asset ids that had no source pixels. */
 public class CharacterRasterResult(
     public val image: ImageBuffer,
@@ -181,32 +247,21 @@ public class CharacterRasterResult(
 )
 
 public object CharacterRasterizer {
-    /**
-     * Draws [members] (already in draw order, back to front) into [roi] of
-     * a stage whose pixel (0,0) is the stage origin. [poses] and
-     * [placements] are keyed by character id; a member without a pose is
-     * drawn at rest, without a placement at the stage centre floor.
-     */
-    public fun render(
-        members: List<Pair<String, MemberRenderSpec>>,
-        placements: Map<String, CharacterPlacement>,
-        poses: Map<String, CharacterPose>,
-        stage: Stage,
-        roi: Roi,
-        backgroundArgb: Int,
-        timeSeconds: Double,
-    ): CharacterRasterResult {
-        val canvas = IntArray(roi.w * roi.h) { backgroundArgb }
+    /** Draws one [CharacterRasterRequest] into a fresh image. */
+    public fun render(request: CharacterRasterRequest): CharacterRasterResult {
+        val roi = request.roi
+        val canvas = IntArray(roi.w * roi.h) { request.backgroundArgb }
         val missing = ArrayList<String>()
-        for ((characterId, spec) in members) {
+        val context = MemberDrawContext(canvas, roi, request.timeSeconds, missing)
+        for ((characterId, spec) in request.members) {
             val placement =
-                placements[characterId]
+                request.placements[characterId]
                     ?: CharacterPlacement(
                         characterId,
-                        Point2(stage.width / 2.0, stage.floorY),
+                        Point2(request.stage.width / 2.0, request.stage.floorY),
                     )
-            val pose = poses[characterId] ?: CharacterPose("rest")
-            drawMember(canvas, roi, spec, placement, pose, timeSeconds, missing)
+            val pose = request.poses[characterId] ?: CharacterPose("rest")
+            drawMember(context, spec, placement, pose)
         }
         return CharacterRasterResult(
             ImageBuffer(roi.w, roi.h, canvas),
@@ -215,79 +270,95 @@ public object CharacterRasterizer {
     }
 
     private fun drawMember(
-        canvas: IntArray,
-        roi: Roi,
+        context: MemberDrawContext,
         spec: MemberRenderSpec,
         placement: CharacterPlacement,
         pose: CharacterPose,
-        timeSeconds: Double,
-        missing: MutableList<String>,
     ) {
-        val palette = spec.skinStack.resolvePalette()
-        val poseScale = spec.designHeight / 900.0
-        val facingSign = if (placement.facing == Facing.LEFT) -1.0 else 1.0
+        val state =
+            MemberDrawState(
+                spec = spec,
+                placement = placement,
+                pose = pose,
+                palette = spec.skinStack.resolvePalette(),
+                poseScale = spec.designHeight / POSE_DESIGN_HEIGHT,
+                facingSign = if (placement.facing == Facing.LEFT) -1.0 else 1.0,
+            )
         val parts = resolveSkinParts(spec.skinStack, spec.slots, spec.library)
         for (part in parts) {
-            val source = spec.pixelSource.pixels(part.asset, timeSeconds)
-            if (source == null) {
-                missing.add(part.asset.id)
-                continue
-            }
-            val slotRest = spec.slotPositions[part.slot.name] ?: Point2.ZERO
-            val slotPose = pose.slot(part.slot.name)
-            val localX =
-                slotRest.x + part.attachment.offset.x + slotPose.offset.x * poseScale
-            val localY =
-                slotRest.y + part.attachment.offset.y + slotPose.offset.y * poseScale
-            val pivotWorld =
-                Point2(
-                    placement.position.x + facingSign * localX * placement.scale,
-                    placement.position.y + localY * placement.scale,
-                )
-            val rotationDegrees =
-                (part.attachment.rotationDegrees + slotPose.rotationDegrees) * facingSign
-            val scaleX =
-                placement.scale * part.attachment.scale * slotPose.scaleX *
-                    (if (part.attachment.flipX) -1.0 else 1.0)
-            val scaleY =
-                placement.scale * part.attachment.scale * slotPose.scaleY *
-                    (if (part.attachment.flipY) -1.0 else 1.0)
-            val opacity = spec.opacity * part.attachment.opacity * slotPose.opacity
-            if (opacity <= 0.0) continue
-            drawPart(
-                canvas = canvas,
-                roi = roi,
-                part = part,
-                source = source,
-                palette = palette,
-                pivotWorld = pivotWorld,
-                rotationDegrees = rotationDegrees,
-                scaleX = facingSign * scaleX,
-                scaleY = scaleY,
-                opacity = opacity,
-            )
+            drawResolvedPart(context, state, part)
         }
     }
 
-    private fun drawPart(
-        canvas: IntArray,
-        roi: Roi,
+    private fun drawResolvedPart(
+        context: MemberDrawContext,
+        state: MemberDrawState,
         part: ResolvedPart,
-        source: AssetPixels,
-        palette: Map<Int, Int>,
-        pivotWorld: Point2,
-        rotationDegrees: Double,
-        scaleX: Double,
-        scaleY: Double,
-        opacity: Double,
     ) {
-        if (scaleX == 0.0 || scaleY == 0.0) return
-        val asset = part.asset
-        val pivotDesign = asset.pivotPixels()
-        val theta = rotationDegrees * Math.PI / 180.0
-        val cosT = cos(theta)
-        val sinT = sin(theta)
-        // World-space bounding box of the four design corners.
+        val spec = state.spec
+        val placement = state.placement
+        val source = spec.pixelSource.pixels(part.asset, context.timeSeconds)
+        if (source == null) {
+            context.missing.add(part.asset.id)
+            return
+        }
+        val slotRest = spec.slotPositions[part.slot.name] ?: Point2.ZERO
+        val slotPose = state.pose.slot(part.slot.name)
+        val localX =
+            slotRest.x + part.attachment.offset.x + slotPose.offset.x * state.poseScale
+        val localY =
+            slotRest.y + part.attachment.offset.y + slotPose.offset.y * state.poseScale
+        val pivotWorld =
+            Point2(
+                placement.position.x + state.facingSign * localX * placement.scale,
+                placement.position.y + localY * placement.scale,
+            )
+        val rotationDegrees =
+            (part.attachment.rotationDegrees + slotPose.rotationDegrees) * state.facingSign
+        val scaleX =
+            placement.scale * part.attachment.scale * slotPose.scaleX *
+                (if (part.attachment.flipX) -1.0 else 1.0)
+        val scaleY =
+            placement.scale * part.attachment.scale * slotPose.scaleY *
+                (if (part.attachment.flipY) -1.0 else 1.0)
+        val opacity = spec.opacity * part.attachment.opacity * slotPose.opacity
+        if (opacity <= 0.0) return
+        drawPart(
+            context,
+            PartDrawRequest(
+                part = part,
+                source = source,
+                palette = state.palette,
+                pivotWorld = pivotWorld,
+                rotationDegrees = rotationDegrees,
+                scaleX = state.facingSign * scaleX,
+                scaleY = scaleY,
+                opacity = opacity,
+            ),
+        )
+    }
+
+    private fun drawPart(
+        context: MemberDrawContext,
+        request: PartDrawRequest,
+    ) {
+        if (request.scaleX == 0.0 || request.scaleY == 0.0) return
+        val transform = PartTransform(request)
+        val bounds = partBounds(context.roi, request, transform) ?: return
+        for (py in bounds.y0..bounds.y1) {
+            for (px in bounds.x0..bounds.x1) {
+                compositePixel(context, request, transform, px, py)
+            }
+        }
+    }
+
+    /** World-space bounding box of the part's design corners, clipped to [roi]. */
+    private fun partBounds(
+        roi: Roi,
+        request: PartDrawRequest,
+        transform: PartTransform,
+    ): PixelBounds? {
+        val asset = request.part.asset
         var minX = Double.MAX_VALUE
         var minY = Double.MAX_VALUE
         var maxX = -Double.MAX_VALUE
@@ -300,58 +371,65 @@ public object CharacterRasterizer {
                 Point2(asset.designWidth, asset.designHeight),
             )
         for (corner in corners) {
-            val dx = (corner.x - pivotDesign.x) * scaleX
-            val dy = (corner.y - pivotDesign.y) * scaleY
-            val wx = pivotWorld.x + dx * cosT - dy * sinT
-            val wy = pivotWorld.y + dx * sinT + dy * cosT
+            val dx = (corner.x - transform.pivotDesign.x) * request.scaleX
+            val dy = (corner.y - transform.pivotDesign.y) * request.scaleY
+            val wx = request.pivotWorld.x + dx * transform.cosT - dy * transform.sinT
+            val wy = request.pivotWorld.y + dx * transform.sinT + dy * transform.cosT
             minX = min(minX, wx)
             minY = min(minY, wy)
             maxX = max(maxX, wx)
             maxY = max(maxY, wy)
         }
-        val x0 = max(roi.x, floor(minX).toInt())
-        val y0 = max(roi.y, floor(minY).toInt())
-        val x1 = min(roi.x + roi.w - 1, ceil(maxX).toInt())
-        val y1 = min(roi.y + roi.h - 1, ceil(maxY).toInt())
-        if (x1 < x0 || y1 < y0) return
+        val bounds =
+            PixelBounds(
+                x0 = max(roi.x, floor(minX).toInt()),
+                y0 = max(roi.y, floor(minY).toInt()),
+                x1 = min(roi.x + roi.w - 1, ceil(maxX).toInt()),
+                y1 = min(roi.y + roi.h - 1, ceil(maxY).toInt()),
+            )
+        return if (bounds.x1 < bounds.x0 || bounds.y1 < bounds.y0) null else bounds
+    }
 
-        val tint = part.attachment.tintArgb
-        val tintR = ((tint shr 16) and 0xFF) / 255.0
-        val tintG = ((tint shr 8) and 0xFF) / 255.0
-        val tintB = (tint and 0xFF) / 255.0
-        val srcScaleX = source.width / asset.designWidth
-        val srcScaleY = source.height / asset.designHeight
-
-        for (py in y0..y1) {
-            for (px in x0..x1) {
-                val relX = px + 0.5 - pivotWorld.x
-                val relY = py + 0.5 - pivotWorld.y
-                val unrotX = relX * cosT + relY * sinT
-                val unrotY = -relX * sinT + relY * cosT
-                val designX = pivotDesign.x + unrotX / scaleX
-                val designY = pivotDesign.y + unrotY / scaleY
-                if (designX < 0.0 || designY < 0.0 ||
-                    designX >= asset.designWidth || designY >= asset.designHeight
-                ) {
-                    continue
-                }
-                val sample =
-                    sampleBilinear(
-                        source,
-                        designX * srcScaleX - 0.5,
-                        designY * srcScaleY - 0.5,
-                        asset,
-                        palette,
-                    ) ?: continue
-                val srcA = sample[0] * opacity
-                if (srcA <= 0.0) continue
+    /** Composites one stage pixel of a part over the canvas, if covered. */
+    private fun compositePixel(
+        context: MemberDrawContext,
+        request: PartDrawRequest,
+        transform: PartTransform,
+        px: Int,
+        py: Int,
+    ) {
+        val asset = request.part.asset
+        val relX = px + PIXEL_CENTER_OFFSET - request.pivotWorld.x
+        val relY = py + PIXEL_CENTER_OFFSET - request.pivotWorld.y
+        val unrotX = relX * transform.cosT + relY * transform.sinT
+        val unrotY = -relX * transform.sinT + relY * transform.cosT
+        val designX = transform.pivotDesign.x + unrotX / request.scaleX
+        val designY = transform.pivotDesign.y + unrotY / request.scaleY
+        val insideX = designX in 0.0..<asset.designWidth
+        val insideY = designY in 0.0..<asset.designHeight
+        val sample =
+            if (insideX && insideY) {
+                sampleBilinear(
+                    request.source,
+                    designX * transform.srcScaleX - PIXEL_CENTER_OFFSET,
+                    designY * transform.srcScaleY - PIXEL_CENTER_OFFSET,
+                    asset,
+                    request.palette,
+                )
+            } else {
+                null
+            }
+        if (sample != null) {
+            val srcA = sample.a * request.opacity
+            if (srcA > 0.0) {
+                val roi = context.roi
                 val idx = (py - roi.y) * roi.w + (px - roi.x)
-                canvas[idx] =
+                context.canvas[idx] =
                     alphaOver(
-                        dst = canvas[idx],
-                        srcPremultR = sample[1] * tintR * opacity,
-                        srcPremultG = sample[2] * tintG * opacity,
-                        srcPremultB = sample[3] * tintB * opacity,
+                        dst = context.canvas[idx],
+                        srcPremultR = sample.r * transform.tintR * request.opacity,
+                        srcPremultG = sample.g * transform.tintG * request.opacity,
+                        srcPremultB = sample.b * transform.tintB * request.opacity,
                         srcA = srcA,
                     )
             }
@@ -359,8 +437,8 @@ public object CharacterRasterizer {
     }
 
     /**
-     * Bilinear sample in premultiplied space. Returns [a, r, g, b] with
-     * rgb premultiplied by a, each 0..1, or null when fully transparent.
+     * Bilinear sample in premultiplied space: rgb premultiplied by a,
+     * each 0..1, or null when fully transparent.
      */
     private fun sampleBilinear(
         source: AssetPixels,
@@ -368,7 +446,7 @@ public object CharacterRasterizer {
         sy: Double,
         asset: CharacterAsset,
         palette: Map<Int, Int>,
-    ): DoubleArray? {
+    ): PremultipliedColor? {
         val x0 = floor(sx).toInt()
         val y0 = floor(sy).toInt()
         val fx = sx - x0
@@ -386,24 +464,24 @@ public object CharacterRasterizer {
                 var pixel = source.argb[cy * source.width + cx]
                 if (palette.isNotEmpty()) pixel = palette[pixel] ?: pixel
                 val premult = toPremultiplied(pixel, asset)
-                a += premult[0] * weight
-                r += premult[1] * weight
-                g += premult[2] * weight
-                b += premult[3] * weight
+                a += premult.a * weight
+                r += premult.r * weight
+                g += premult.g * weight
+                b += premult.b * weight
             }
         }
         if (a <= 0.0) return null
-        return doubleArrayOf(a, r, g, b)
+        return PremultipliedColor(a, r, g, b)
     }
 
     private fun toPremultiplied(
         pixel: Int,
         asset: CharacterAsset,
-    ): DoubleArray {
-        var a = ((pixel ushr 24) and 0xFF) / 255.0
-        var r = ((pixel shr 16) and 0xFF) / 255.0
-        var g = ((pixel shr 8) and 0xFF) / 255.0
-        var b = (pixel and 0xFF) / 255.0
+    ): PremultipliedColor {
+        var a = channel(pixel, ALPHA_SHIFT)
+        var r = channel(pixel, RED_SHIFT)
+        var g = channel(pixel, GREEN_SHIFT)
+        var b = channel(pixel, 0)
         when (asset.alphaMode) {
             AlphaMode.STRAIGHT -> {
                 r *= a
@@ -414,18 +492,20 @@ public object CharacterRasterizer {
             AlphaMode.OPAQUE -> a = 1.0
             AlphaMode.COLOR_KEY -> {
                 val key = asset.keyColorArgb
-                val kr = ((key shr 16) and 0xFF) / 255.0
-                val kg = ((key shr 8) and 0xFF) / 255.0
-                val kb = (key and 0xFF) / 255.0
+                val kr = channel(key, RED_SHIFT)
+                val kg = channel(key, GREEN_SHIFT)
+                val kb = channel(key, 0)
                 val distance =
                     max(abs(r - kr), max(abs(g - kg), abs(b - kb)))
-                a = ((distance - 0.04) / 0.12).coerceIn(0.0, 1.0)
+                a =
+                    ((distance - COLOR_KEY_TRANSPARENT_DISTANCE) / COLOR_KEY_FEATHER_WIDTH)
+                        .coerceIn(0.0, 1.0)
                 r *= a
                 g *= a
                 b *= a
             }
         }
-        return doubleArrayOf(a, r, g, b)
+        return PremultipliedColor(a, r, g, b)
     }
 
     private fun alphaOver(
@@ -435,24 +515,96 @@ public object CharacterRasterizer {
         srcPremultB: Double,
         srcA: Double,
     ): Int {
-        val dstA = ((dst ushr 24) and 0xFF) / 255.0
-        val dstR = ((dst shr 16) and 0xFF) / 255.0 * dstA
-        val dstG = ((dst shr 8) and 0xFF) / 255.0 * dstA
-        val dstB = (dst and 0xFF) / 255.0 * dstA
+        val dstA = channel(dst, ALPHA_SHIFT)
+        val dstR = channel(dst, RED_SHIFT) * dstA
+        val dstG = channel(dst, GREEN_SHIFT) * dstA
+        val dstB = channel(dst, 0) * dstA
         val inv = 1.0 - srcA
         val outA = srcA + dstA * inv
         if (outA <= 0.0) return 0
-        fun channel(
+
+        fun channelByte(
             src: Double,
             dstPremult: Double,
         ): Int {
             val premult = src + dstPremult * inv
-            return (premult / outA * 255.0 + 0.5).toInt().coerceIn(0, 255)
+            return (premult / outA * MAX_CHANNEL + ROUNDING_OFFSET)
+                .toInt()
+                .coerceIn(0, MAX_CHANNEL)
         }
-        val a = (outA * 255.0 + 0.5).toInt().coerceIn(0, 255)
-        return (a shl 24) or
-            (channel(srcPremultR, dstR) shl 16) or
-            (channel(srcPremultG, dstG) shl 8) or
-            channel(srcPremultB, dstB)
+
+        val a = (outA * MAX_CHANNEL + ROUNDING_OFFSET).toInt().coerceIn(0, MAX_CHANNEL)
+        return (a shl ALPHA_SHIFT) or
+            (channelByte(srcPremultR, dstR) shl RED_SHIFT) or
+            (channelByte(srcPremultG, dstG) shl GREEN_SHIFT) or
+            channelByte(srcPremultB, dstB)
+    }
+
+    /** One packed-ARGB channel at [shift], normalised to 0..1. */
+    private fun channel(
+        pixel: Int,
+        shift: Int,
+    ): Double = ((pixel shr shift) and CHANNEL_MASK).toDouble() / MAX_CHANNEL
+
+    /** Colour with rgb premultiplied by alpha, each channel 0..1. */
+    private data class PremultipliedColor(
+        val a: Double,
+        val r: Double,
+        val g: Double,
+        val b: Double,
+    )
+
+    /** Canvas and bookkeeping shared by every member of one render pass. */
+    private class MemberDrawContext(
+        val canvas: IntArray,
+        val roi: Roi,
+        val timeSeconds: Double,
+        val missing: MutableList<String>,
+    )
+
+    /** Per-member values resolved once, before drawing its parts. */
+    private data class MemberDrawState(
+        val spec: MemberRenderSpec,
+        val placement: CharacterPlacement,
+        val pose: CharacterPose,
+        val palette: Map<Int, Int>,
+        val poseScale: Double,
+        val facingSign: Double,
+    )
+
+    /** Everything needed to draw one resolved part. */
+    private data class PartDrawRequest(
+        val part: ResolvedPart,
+        val source: AssetPixels,
+        val palette: Map<Int, Int>,
+        val pivotWorld: Point2,
+        val rotationDegrees: Double,
+        val scaleX: Double,
+        val scaleY: Double,
+        val opacity: Double,
+    )
+
+    /** Inclusive pixel bounds of a part on the stage. */
+    private data class PixelBounds(
+        val x0: Int,
+        val y0: Int,
+        val x1: Int,
+        val y1: Int,
+    )
+
+    /** Per-part values derived once, before the per-pixel loop. */
+    private class PartTransform(
+        request: PartDrawRequest,
+    ) {
+        val pivotDesign: Point2 = request.part.asset.pivotPixels()
+        private val theta: Double =
+            request.rotationDegrees * Math.PI / DEGREES_IN_HALF_CIRCLE
+        val cosT: Double = cos(theta)
+        val sinT: Double = sin(theta)
+        val tintR: Double = channel(request.part.attachment.tintArgb, RED_SHIFT)
+        val tintG: Double = channel(request.part.attachment.tintArgb, GREEN_SHIFT)
+        val tintB: Double = channel(request.part.attachment.tintArgb, 0)
+        val srcScaleX: Double = request.source.width / request.part.asset.designWidth
+        val srcScaleY: Double = request.source.height / request.part.asset.designHeight
     }
 }

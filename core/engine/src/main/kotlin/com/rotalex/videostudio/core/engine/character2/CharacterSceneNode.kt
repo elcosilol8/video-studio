@@ -2,6 +2,8 @@ package com.rotalex.videostudio.core.engine.character2
 
 import com.rotalex.videostudio.core.engine.character.BlinkConfig
 import com.rotalex.videostudio.core.engine.character.CharacterEvaluator
+import com.rotalex.videostudio.core.engine.character.CharacterFaceConfig
+import com.rotalex.videostudio.core.engine.character.CharacterPoseConfig
 import com.rotalex.videostudio.core.engine.character.CharacterRenderer
 import com.rotalex.videostudio.core.engine.character.Expression
 import com.rotalex.videostudio.core.engine.character.ExpressionKey
@@ -14,7 +16,30 @@ import com.rotalex.videostudio.core.engine.character.Rig
 import com.rotalex.videostudio.core.engine.character.SeekableAnimator
 import com.rotalex.videostudio.core.engine.character.Vec2
 import com.rotalex.videostudio.core.engine.scene.pull.ImageBuffer
+import com.rotalex.videostudio.core.engine.scene.pull.NodeDef
 import com.rotalex.videostudio.core.engine.scene.pull.NodeFn
+
+/** Node-param defaults for the `character` and `character_scene` kinds. */
+private const val DEFAULT_SEED: Long = 42L
+private const val DEFAULT_FPS: Double = 30.0
+private const val DEFAULT_SCALE: Double = 90.0
+private const val DEFAULT_ORIGIN_X: Double = 128.0
+private const val DEFAULT_ORIGIN_Y: Double = 220.0
+private val DEFAULT_BACKGROUND_ARGB: Int = 0xFF0A1128.toInt()
+
+/** Idle gaze pattern: glance right, glance left, return to centre. */
+private const val GAZE_FIRST_GLANCE_AT_SECONDS: Double = 2.4
+private const val GAZE_SECOND_GLANCE_AT_SECONDS: Double = 4.8
+private const val GAZE_RETURN_AT_SECONDS: Double = 7.2
+private const val GAZE_RIGHT_YAW: Double = 0.35
+private const val GAZE_RIGHT_PITCH: Double = -0.05
+private const val GAZE_LEFT_YAW: Double = -0.3
+private const val GAZE_LEFT_PITCH: Double = 0.08
+
+private const val RGB_HEX_LENGTH: Int = 6
+private const val ARGB_HEX_LENGTH: Int = 8
+private const val HEX_RADIX: Int = 16
+private const val OPAQUE_ALPHA_MASK: Long = 0xFF000000L
 
 /**
  * Pull-graph wiring for characters (numbers 64-67).
@@ -93,64 +118,117 @@ public object CharacterRigCatalog {
  */
 public fun characterKindNodeFn(): NodeFn =
     { node, _, frame, roi, _ ->
-        val params = node.params
-        val rigId =
-            params["rig"]
-                ?: throw IllegalArgumentException(
-                    "character node '${node.id}' is missing required param 'rig'",
-                )
-        val expressionName = (params["expression"] ?: "neutral").uppercase()
-        val expression =
-            Expression.entries.firstOrNull { it.name == expressionName }
+        val config = CharacterNodeConfig.from(node)
+        val evaluator = buildCharacterEvaluator(config)
+        val renderer =
+            CharacterRenderer(
+                scale = config.scale,
+                origin = config.origin,
+                background = config.background,
+            )
+        renderer.render(evaluator.evaluate(frame / config.fps + config.timeOffset), roi)
+    }
+
+/** Parsed `character` node params, with defaults already applied. */
+private data class CharacterNodeConfig(
+    val rigId: String,
+    val expression: Expression,
+    val clip: PoseClip?,
+    val seed: Long,
+    val fps: Double,
+    val timeOffset: Double,
+    val scale: Double,
+    val origin: Vec2,
+    val background: Int,
+) {
+    companion object {
+        fun from(node: NodeDef): CharacterNodeConfig {
+            val params = node.params
+            val rigId =
+                params["rig"]
+                    ?: throw IllegalArgumentException(
+                        "character node '${node.id}' is missing required param 'rig'",
+                    )
+            val fps = params.doubleParam("fps", DEFAULT_FPS)
+            require(fps > 0.0) { "fps must be positive: $fps" }
+            return CharacterNodeConfig(
+                rigId = rigId,
+                expression = parseExpression(params),
+                clip = CharacterRigCatalog.clip(rigId, params["clip"] ?: "idle"),
+                seed = params["seed"]?.toLongOrNull() ?: DEFAULT_SEED,
+                fps = fps,
+                timeOffset = params.doubleParam("timeOffset", 0.0),
+                scale = params.doubleParam("scale", DEFAULT_SCALE),
+                origin =
+                    Vec2(
+                        params.doubleParam("originX", DEFAULT_ORIGIN_X),
+                        params.doubleParam("originY", DEFAULT_ORIGIN_Y),
+                    ),
+                background =
+                    params["background"]?.let { parseArgb(it) } ?: DEFAULT_BACKGROUND_ARGB,
+            )
+        }
+
+        private fun parseExpression(params: Map<String, String>): Expression {
+            val expressionName = (params["expression"] ?: "neutral").uppercase()
+            return Expression.entries.firstOrNull { it.name == expressionName }
                 ?: throw IllegalArgumentException(
                     "unknown expression '${params["expression"]}' " +
                         "(known: ${Expression.entries.map { it.name.lowercase() }})",
                 )
-        val clip = CharacterRigCatalog.clip(rigId, params["clip"] ?: "idle")
-        val seed = params["seed"]?.toLongOrNull() ?: 42L
-        val fps = params["fps"]?.toDoubleOrNull() ?: 30.0
-        require(fps > 0.0) { "fps must be positive: $fps" }
-        val timeOffset = params["timeOffset"]?.toDoubleOrNull() ?: 0.0
-        val scale = params["scale"]?.toDoubleOrNull() ?: 90.0
-        val origin =
-            Vec2(
-                params["originX"]?.toDoubleOrNull() ?: 128.0,
-                params["originY"]?.toDoubleOrNull() ?: 220.0,
-            )
-        val background =
-            params["background"]?.let { parseArgb(it) } ?: 0xFF0A1128.toInt()
+        }
+    }
+}
 
-        val animator =
-            clip?.let {
-                SeekableAnimator(
-                    states = mapOf(it.name to it),
-                    initial = it.name,
-                )
-            }
-        val evaluator =
-            CharacterEvaluator(
-                rig = CharacterRigCatalog.rig(rigId),
-                poseSource = animator?.let { a -> { t: Double -> a.sample(t) } },
+/** Numeric node param, falling back to [default] when absent or unparsable. */
+private fun Map<String, String>.doubleParam(
+    name: String,
+    default: Double,
+): Double = this[name]?.toDoubleOrNull() ?: default
+
+/** Seek-pure evaluator for one parsed `character` node. */
+private fun buildCharacterEvaluator(config: CharacterNodeConfig): CharacterEvaluator {
+    val animator =
+        config.clip?.let {
+            SeekableAnimator(
+                states = mapOf(it.name to it),
+                initial = it.name,
+            )
+        }
+    return CharacterEvaluator(
+        rig = CharacterRigCatalog.rig(config.rigId),
+        poseConfig =
+            CharacterPoseConfig(
                 basePose = HumanoidPoses.idle,
+                poseSource = animator?.let { a -> { t: Double -> a.sample(t) } },
+            ),
+        faceConfig =
+            CharacterFaceConfig(
                 expressions =
-                    ExpressionTrack(listOf(ExpressionKey(0.0, expression))),
+                    ExpressionTrack(listOf(ExpressionKey(0.0, config.expression))),
                 gaze =
                     GazeTrack(
                         targets =
                             listOf(
                                 GazeTarget(0.0, 0.0, 0.0),
-                                GazeTarget(2.4, 0.35, -0.05),
-                                GazeTarget(4.8, -0.3, 0.08),
-                                GazeTarget(7.2, 0.0, 0.0),
+                                GazeTarget(
+                                    GAZE_FIRST_GLANCE_AT_SECONDS,
+                                    GAZE_RIGHT_YAW,
+                                    GAZE_RIGHT_PITCH,
+                                ),
+                                GazeTarget(
+                                    GAZE_SECOND_GLANCE_AT_SECONDS,
+                                    GAZE_LEFT_YAW,
+                                    GAZE_LEFT_PITCH,
+                                ),
+                                GazeTarget(GAZE_RETURN_AT_SECONDS, 0.0, 0.0),
                             ),
-                        seed = seed,
+                        seed = config.seed,
                     ),
-                blink = BlinkConfig(seed = seed),
-            )
-        val renderer =
-            CharacterRenderer(scale = scale, origin = origin, background = background)
-        renderer.render(evaluator.evaluate(frame / fps + timeOffset), roi)
-    }
+                blink = BlinkConfig(seed = config.seed),
+            ),
+    )
+}
 
 /**
  * Node function for a multi-character scene. [director] must be seekable
@@ -167,11 +245,11 @@ public fun multiCharacterNodeFn(
     require(cast.isNotEmpty()) { "multi-character node needs a cast" }
     val castCopy = LinkedHashMap(cast)
     return { node, _, frame, roi, _ ->
-        val fps = node.params["fps"]?.toDoubleOrNull() ?: 30.0
+        val fps = node.params.doubleParam("fps", DEFAULT_FPS)
         require(fps > 0.0) { "fps must be positive: $fps" }
-        val timeOffset = node.params["timeOffset"]?.toDoubleOrNull() ?: 0.0
+        val timeOffset = node.params.doubleParam("timeOffset", 0.0)
         val background =
-            node.params["background"]?.let { parseArgb(it) } ?: 0xFF0A1128.toInt()
+            node.params["background"]?.let { parseArgb(it) } ?: DEFAULT_BACKGROUND_ARGB
         val timeSeconds = frame / fps + timeOffset
         val sceneFrame = director.frameAt(timeSeconds)
         val placements = HashMap<String, CharacterPlacement>()
@@ -191,13 +269,15 @@ public fun multiCharacterNodeFn(
         }
         CharacterRasterizer
             .render(
-                members = orderedMembers,
-                placements = placements,
-                poses = poses,
-                stage = stage,
-                roi = roi,
-                backgroundArgb = background,
-                timeSeconds = timeSeconds,
+                CharacterRasterRequest(
+                    members = orderedMembers,
+                    placements = placements,
+                    poses = poses,
+                    stage = stage,
+                    roi = roi,
+                    backgroundArgb = background,
+                    timeSeconds = timeSeconds,
+                ),
             ).image
     }
 }
@@ -205,14 +285,14 @@ public fun multiCharacterNodeFn(
 /** Parses `AARRGGBB`, `#AARRGGBB` or `RRGGBB` (opaque) hex colours. */
 public fun parseArgb(text: String): Int {
     val cleaned = text.trim().removePrefix("#")
-    require(cleaned.length == 6 || cleaned.length == 8) {
+    require(cleaned.length == RGB_HEX_LENGTH || cleaned.length == ARGB_HEX_LENGTH) {
         "colour must be RRGGBB or AARRGGBB hex: '$text'"
     }
     val value =
-        cleaned.toLongOrNull(16)
+        cleaned.toLongOrNull(HEX_RADIX)
             ?: throw IllegalArgumentException("colour is not hex: '$text'")
-    return if (cleaned.length == 6) {
-        (0xFF000000L or value).toInt()
+    return if (cleaned.length == RGB_HEX_LENGTH) {
+        (OPAQUE_ALPHA_MASK or value).toInt()
     } else {
         value.toInt()
     }

@@ -10,8 +10,8 @@ class RenderTest {
     private fun evaluator(visemes: VisemeTrack? = null) =
         CharacterEvaluator(
             rig = Rig.humanoid(),
-            basePose = HumanoidPoses.idle,
-            visemes = visemes,
+            poseConfig = CharacterPoseConfig(basePose = HumanoidPoses.idle),
+            faceConfig = CharacterFaceConfig(visemes = visemes),
         )
 
     @Test fun `render dibuja personaje sobre fondo y es determinista`() {

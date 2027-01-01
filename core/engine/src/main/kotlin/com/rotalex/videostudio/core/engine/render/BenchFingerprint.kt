@@ -235,11 +235,16 @@ object ExtendedBenchFingerprintCollector {
 
     private fun swapFreeBytes(): Long {
         val meminfo = Path.of("/proc/meminfo")
-        if (!Files.isRegularFile(meminfo)) return 0L
         val line =
-            Files.readString(meminfo).lineSequence()
-                .firstOrNull { it.startsWith("SwapFree:") } ?: return 0L
-        val kb = line.split(Regex("\\s+")).getOrNull(1)?.toLongOrNull() ?: 0L
-        return kb * 1024L
+            if (Files.isRegularFile(meminfo)) {
+                Files.readString(meminfo).lineSequence()
+                    .firstOrNull { it.startsWith("SwapFree:") }
+            } else {
+                null
+            }
+        val kb = line?.split(Regex("\\s+"))?.getOrNull(1)?.toLongOrNull() ?: 0L
+        return kb * KB_TO_BYTES
     }
+
+    private const val KB_TO_BYTES: Long = 1024
 }

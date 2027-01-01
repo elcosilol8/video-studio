@@ -65,7 +65,8 @@ class SeekableAnimatorTest {
         val evaluator =
             CharacterEvaluator(
                 rig = Rig.humanoid(),
-                poseSource = { t -> animator.sample(t) },
+                poseConfig =
+                    CharacterPoseConfig(poseSource = { t -> animator.sample(t) }),
             )
         val late = evaluator.evaluate(2.0)
         val early = evaluator.evaluate(0.5)

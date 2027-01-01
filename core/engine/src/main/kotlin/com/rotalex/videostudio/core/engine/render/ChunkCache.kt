@@ -167,21 +167,44 @@ object ChunkIrBuilder {
     ): List<ChunkIrContinuityGroup> {
         val groups = mutableListOf<ChunkIrContinuityGroup>()
         for (index in firstCue..lastCue) {
-            val key = cues[index].first().continuityKey ?: continue
-            if (groups.any { it.key == key }) continue
-            var first = index
-            while (first > 0 && cues[first - 1].first().continuityKey == key) first--
-            var last = index
-            while (last < cues.lastIndex && cues[last + 1].first().continuityKey == key) last++
-            if (first == last) continue
-            groups +=
-                ChunkIrContinuityGroup(
-                    key = key,
-                    groupStartFrame = cueOf(cues[first]).cueStartFrame,
-                    groupEndFrame = cueOf(cues[last]).cueEndFrame,
-                )
+            continuityGroupAt(cues, index, groups.map { it.key }.toSet())?.let { groups += it }
         }
         return groups
+    }
+
+    /** Group starting at [index], or null when its key is absent, already grouped, or a singleton run. */
+    private fun continuityGroupAt(
+        cues: List<List<FrameSpec>>,
+        index: Int,
+        groupedKeys: Set<String>,
+    ): ChunkIrContinuityGroup? {
+        val key = cues[index].first().continuityKey
+        return if (key == null || key in groupedKeys) {
+            null
+        } else {
+            expandedContinuityGroup(cues, index, key)
+        }
+    }
+
+    /** [key]'s run expanded to its full extent; null when the run is a single cue. */
+    private fun expandedContinuityGroup(
+        cues: List<List<FrameSpec>>,
+        index: Int,
+        key: String,
+    ): ChunkIrContinuityGroup? {
+        var first = index
+        while (first > 0 && cues[first - 1].first().continuityKey == key) first--
+        var last = index
+        while (last < cues.lastIndex && cues[last + 1].first().continuityKey == key) last++
+        return if (first == last) {
+            null
+        } else {
+            ChunkIrContinuityGroup(
+                key = key,
+                groupStartFrame = cueOf(cues[first]).cueStartFrame,
+                groupEndFrame = cueOf(cues[last]).cueEndFrame,
+            )
+        }
     }
 
     fun sha256(ir: ChunkIr): String {
@@ -426,10 +449,12 @@ class ChunkContentCache(
     /** True only for a live pin; an expired pin is removed and reported unpinned. */
     fun isPinned(key: String): Boolean {
         val pin = pinPath(key)
-        if (!Files.isRegularFile(pin)) return false
-        if (pinAgeMs(pin) <= pinTtlMs) return true
-        runCatching { Files.deleteIfExists(pin) }
-        return false
+        val exists = Files.isRegularFile(pin)
+        val pinned = exists && pinAgeMs(pin) <= pinTtlMs
+        if (exists && !pinned) {
+            runCatching { Files.deleteIfExists(pin) }
+        }
+        return pinned
     }
 
     private fun pinAgeMs(pin: Path): Long {

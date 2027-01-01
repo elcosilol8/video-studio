@@ -547,22 +547,7 @@ class RenderVideoService(
         resumable: Set<Int>,
         factorsByChunk: Map<Int, ResumeKeyFactors>,
     ): ParallelRenderResult {
-        val req = context.req
-        val width = context.sizeWidth * req.density
-        val height = context.sizeHeight * req.density
-        val scheduler =
-            ChunkScheduler(
-                config =
-                    ChunkSchedulerConfig(
-                        maxParallel = seams.maxParallelChunks(),
-                        ioParallel = seams.ioParallelChunks(),
-                        budgetBytes = seams.inFlightBudgetBytes(),
-                        bytesPerFrame = width.toLong() * height * 4L * INTERMEDIATE_FACTOR,
-                        splitThresholdMs = seams.splitThresholdMs(),
-                        minSplitFrames = seams.minSplitFrames(),
-                    ),
-                isCancelled = { isRenderCancelled() },
-            )
+        val scheduler = chunkScheduler(context)
         val units =
             deterministicPreSplit(chunks, seams.maxParallelChunks()).map { chunk ->
                 val plainName = String.format(Locale.ROOT, "chunk-%03d", chunk.index)
@@ -612,6 +597,25 @@ class RenderVideoService(
         }
         val assembled = parts.assembler.writeIndex(entries, framesDir)
         return ParallelRenderResult(assembled = assembled, timings = timings)
+    }
+
+    /** Parallel chunk scheduler sized from the seams and the frame geometry. */
+    private fun chunkScheduler(context: ChunkRenderContext): ChunkScheduler {
+        val req = context.req
+        val width = context.sizeWidth * req.density
+        val height = context.sizeHeight * req.density
+        return ChunkScheduler(
+            config =
+                ChunkSchedulerConfig(
+                    maxParallel = seams.maxParallelChunks(),
+                    ioParallel = seams.ioParallelChunks(),
+                    budgetBytes = seams.inFlightBudgetBytes(),
+                    bytesPerFrame = width.toLong() * height * 4L * INTERMEDIATE_FACTOR,
+                    splitThresholdMs = seams.splitThresholdMs(),
+                    minSplitFrames = seams.minSplitFrames(),
+                ),
+            isCancelled = { isRenderCancelled() },
+        )
     }
 
     /**

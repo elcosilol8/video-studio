@@ -2,6 +2,16 @@ package com.rotalex.videostudio.core.engine.character2
 
 import com.rotalex.videostudio.core.engine.scene.pull.NodeFn
 
+/** Slot rest offsets as fractions of design height (y down, floor origin). */
+private const val HEAD_Y_FRACTION: Double = -0.88
+private const val TORSO_Y_FRACTION: Double = -0.62
+private const val HIPS_Y_FRACTION: Double = -0.46
+private const val ARM_X_FRACTION: Double = 0.17
+private const val ARM_Y_FRACTION: Double = -0.66
+private const val LEG_X_FRACTION: Double = 0.09
+private const val LEG_Y_FRACTION: Double = -0.24
+private const val DEFAULT_DESIGN_HEIGHT: Double = 900.0
+
 /**
  * Declarative DSL for a multi-character scene (number 67 surface).
  *
@@ -125,13 +135,13 @@ public fun standardSlotPositions(designHeight: Double): Map<String, Point2> {
     require(designHeight > 0.0) { "design height must be positive" }
     val h = designHeight
     return mapOf(
-        StandardPoses.SLOT_HEAD to Point2(0.0, -0.88 * h),
-        StandardPoses.SLOT_TORSO to Point2(0.0, -0.62 * h),
-        StandardPoses.SLOT_HIPS to Point2(0.0, -0.46 * h),
-        StandardPoses.SLOT_ARM_L to Point2(-0.17 * h, -0.66 * h),
-        StandardPoses.SLOT_ARM_R to Point2(0.17 * h, -0.66 * h),
-        StandardPoses.SLOT_LEG_L to Point2(-0.09 * h, -0.24 * h),
-        StandardPoses.SLOT_LEG_R to Point2(0.09 * h, -0.24 * h),
+        StandardPoses.SLOT_HEAD to Point2(0.0, HEAD_Y_FRACTION * h),
+        StandardPoses.SLOT_TORSO to Point2(0.0, TORSO_Y_FRACTION * h),
+        StandardPoses.SLOT_HIPS to Point2(0.0, HIPS_Y_FRACTION * h),
+        StandardPoses.SLOT_ARM_L to Point2(-ARM_X_FRACTION * h, ARM_Y_FRACTION * h),
+        StandardPoses.SLOT_ARM_R to Point2(ARM_X_FRACTION * h, ARM_Y_FRACTION * h),
+        StandardPoses.SLOT_LEG_L to Point2(-LEG_X_FRACTION * h, LEG_Y_FRACTION * h),
+        StandardPoses.SLOT_LEG_R to Point2(LEG_X_FRACTION * h, LEG_Y_FRACTION * h),
     )
 }
 
@@ -143,7 +153,7 @@ public class CharacterMemberBuilder(
     private val id: String,
 ) {
     public var displayName: String = id
-    public var designHeight: Double = 900.0
+    public var designHeight: Double = DEFAULT_DESIGN_HEIGHT
     public var seed: Long = 1L
     public var situation: Situation = Situation.IDLE
     public var emotion: EmotionState = EmotionState.NEUTRAL
@@ -176,12 +186,8 @@ public class CharacterMemberBuilder(
     }
 
     internal fun build(): CharacterMemberSpec {
-        val stack =
-            skinStack
-                ?: throw IllegalStateException("character '$id' declares no skin")
-        val assets =
-            library
-                ?: throw IllegalStateException("character '$id' declares no assets")
+        val stack = skinStack ?: error("character '$id' declares no skin")
+        val assets = library ?: error("character '$id' declares no assets")
         val positions =
             slotPositions.ifEmpty { standardSlotPositions(designHeight) }
         return CharacterMemberSpec(
@@ -210,17 +216,23 @@ public class CharacterMemberBuilder(
 public class DialogueBuilder {
     private val turns = ArrayList<DialogueTurn>()
 
+    /**
+     * Adds a talking turn; use the [DialogueTurn] overload to declare a
+     * non-talking [Situation] for the turn.
+     */
     public fun turn(
         characterId: String,
         startSeconds: Double,
         endSeconds: Double,
         text: String = "",
         emotion: EmotionState = EmotionState.NEUTRAL,
-        situation: Situation = Situation.TALKING,
     ) {
-        turns.add(
-            DialogueTurn(characterId, startSeconds, endSeconds, text, emotion, situation),
-        )
+        turn(DialogueTurn(characterId, startSeconds, endSeconds, text, emotion))
+    }
+
+    /** Adds a fully declared turn, including its [Situation]. */
+    public fun turn(turn: DialogueTurn) {
+        turns.add(turn)
     }
 
     internal fun build(): List<DialogueTurn> = turns.toList()

@@ -295,16 +295,22 @@ class CharacterEvaluatorTest {
         val ev =
             CharacterEvaluator(
                 rig = rig,
-                animator = sm,
-                visemes = VisemeTrack.fromPhonemes(listOf(0.0 to "m", 0.2 to "a", 0.4 to "o")),
-                expressions =
-                    ExpressionTrack(
-                        listOf(
-                            ExpressionKey(0.0, Expression.NEUTRAL),
-                            ExpressionKey(1.0, Expression.HAPPY),
-                        ),
+                poseConfig = CharacterPoseConfig(animator = sm),
+                faceConfig =
+                    CharacterFaceConfig(
+                        visemes =
+                            VisemeTrack.fromPhonemes(
+                                listOf(0.0 to "m", 0.2 to "a", 0.4 to "o"),
+                            ),
+                        expressions =
+                            ExpressionTrack(
+                                listOf(
+                                    ExpressionKey(0.0, Expression.NEUTRAL),
+                                    ExpressionKey(1.0, Expression.HAPPY),
+                                ),
+                            ),
+                        gaze = GazeTrack(listOf(GazeTarget(0.0, 0.3, 0.0))),
                     ),
-                gaze = GazeTrack(listOf(GazeTarget(0.0, 0.3, 0.0))),
             )
         val f1 = ev.evaluate(0.2)
         val f2 = ev.evaluate(0.2)
@@ -322,9 +328,12 @@ class CharacterEvaluatorTest {
         val ev =
             CharacterEvaluator(
                 rig = rig,
-                basePose = HumanoidPoses.idle,
-                lookAtTarget = Vec2(-3.0, 3.0),
-                constraints = listOf(AngleLimit("head", -0.3, 0.3)),
+                poseConfig =
+                    CharacterPoseConfig(
+                        basePose = HumanoidPoses.idle,
+                        constraints = listOf(AngleLimit("head", -0.3, 0.3)),
+                    ),
+                faceConfig = CharacterFaceConfig(lookAtTarget = Vec2(-3.0, 3.0)),
             )
         val f = ev.evaluate(0.5)
         assertTrue(f.pose.angles.getValue("head") in -0.3..0.3)
@@ -332,7 +341,11 @@ class CharacterEvaluatorTest {
 
     @Test fun `respiracion mueve el pecho en el tiempo`() {
         val rig = Rig.humanoid()
-        val ev = CharacterEvaluator(rig = rig, basePose = HumanoidPoses.idle)
+        val ev =
+            CharacterEvaluator(
+                rig = rig,
+                poseConfig = CharacterPoseConfig(basePose = HumanoidPoses.idle),
+            )
         val chestAngles = (0..40).map { ev.evaluate(it * 0.25).pose.angles["chest"] ?: 0.0 }
         assertTrue(
             chestAngles.max() - chestAngles.min() > 0.001,

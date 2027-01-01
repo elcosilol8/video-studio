@@ -42,6 +42,7 @@ private const val PERCENTILE_P50: Double = 50.0
 private const val PERCENTILE_P95: Double = 95.0
 private const val PERCENTILE_P99: Double = 99.0
 private const val FFMPEG_VERSION_TIMEOUT_S: Long = 60
+private const val ENV_DIGEST_PREFIX_LENGTH: Int = 16
 
 /** Measured repetitions per fixture id (warmup excluded): W45 costs 3, the rest 5. */
 internal fun benchRepetitionsFor(id: String): Int = if (id == "W45") REPS_W45 else REPS_STD
@@ -83,6 +84,18 @@ internal fun medianOf(values: List<Double>): Double {
 }
 
 /**
+ * Host-environment seams of [RenderBench]: how external commands
+ * run (fingerprint collection), where swap counters are read
+ * (null readings declare swap unknown), and which font
+ * directories fingerprint the environment.
+ */
+data class RenderBenchEnvironment(
+    val commandRunner: CommandRunner = ProcessCommandRunner(FFMPEG_VERSION_TIMEOUT_S),
+    val swapCounters: () -> SwapDelta? = { SwapActivitySampler.counters() },
+    val fontDirs: List<Path> = defaultRenderFontDirs(),
+)
+
+/**
  * Render benchmark harness (strict-engine Phase 2, `AudioBench`
  * pattern): runs [RenderVideoService] over the versioned
  * fixtures under the warmup/repetitions/ABBA protocol and
@@ -112,11 +125,8 @@ class RenderBench(
                     ?.let { Path.of(it) },
         )
     },
-    private val commandRunner: CommandRunner = ProcessCommandRunner(FFMPEG_VERSION_TIMEOUT_S),
     private val fingerprintProvider: ((Path?, Path?) -> BenchFingerprint)? = null,
-    /** Swap counters seam (Phase 4): null readings declare swap unknown. */
-    private val swapCounters: () -> SwapDelta? = { SwapActivitySampler.counters() },
-    private val fontDirs: List<Path> = defaultRenderFontDirs(),
+    private val environment: RenderBenchEnvironment = RenderBenchEnvironment(),
 ) {
     /** Swap delta per executed run, in run order; null = counters unavailable. */
     private val swapDeltas = mutableListOf<SwapDelta?>()
@@ -131,9 +141,9 @@ class RenderBench(
         check(ffmpeg != null) { "bench requires an ffmpeg binary (PATH or FFMPEG_BIN)" }
         val fingerprint =
             fingerprintProvider?.invoke(fastComposeBin, ffmpeg)
-                ?: BenchFingerprintCollector.collect(fastComposeBin, ffmpeg, commandRunner, config.workDir)
+                ?: BenchFingerprintCollector.collect(fastComposeBin, ffmpeg, environment.commandRunner, config.workDir)
         extendedFingerprint =
-            ExtendedBenchFingerprintCollector.collect(fingerprint, ffmpeg, fontDirs)
+            ExtendedBenchFingerprintCollector.collect(fingerprint, ffmpeg, environment.fontDirs)
         Files.createDirectories(config.workDir)
         swapDeltas.clear()
         val runs = config.fixtures.flatMap { fixture -> runFixture(service, config, fixture) }
@@ -155,7 +165,7 @@ class RenderBench(
             config.fixtures.joinToString(",") { fixture ->
                 "${fixture.id}:${config.chunkSizes(fixture.id).joinToString("/")}"
             }
-        val envDigest = extendedFingerprint?.digest()?.take(16) ?: "unknown"
+        val envDigest = extendedFingerprint?.digest()?.take(ENV_DIGEST_PREFIX_LENGTH) ?: "unknown"
         val swapNote =
             when {
                 swapDeltas.any { it == null } -> "swap=unknown"
@@ -189,7 +199,7 @@ class RenderBench(
         val suffix = if (spec.warmup) "warmup" else "r${spec.repetition}"
         val packageDir = config.workDir.resolve("${fixture.id}-c${spec.chunkSize}-$suffix")
         var outcome: RenderVideoOutcome? = null
-        val swapBefore = swapCounters()
+        val swapBefore = environment.swapCounters()
         val startNs = ticker()
         val peakRss =
             rssPeakDuring {
@@ -207,7 +217,7 @@ class RenderBench(
                     )
             }
         val wallMs = (ticker() - startNs) / NANOS_PER_MS
-        swapDeltas += SwapActivitySampler.delta(swapBefore, swapCounters())
+        swapDeltas += SwapActivitySampler.delta(swapBefore, environment.swapCounters())
         val result = outcome ?: error("render produced no outcome")
         val instrumentation =
             result.qa.instrumentation ?: error("render produced no instrumentation")

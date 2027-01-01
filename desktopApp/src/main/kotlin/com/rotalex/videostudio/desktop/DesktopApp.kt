@@ -49,6 +49,7 @@ import com.rotalex.videostudio.shared.createStudioApiClient
 import com.rotalex.videostudio.shared.parsePairingCode
 import com.rotalex.videostudio.shared.validateStudioConnection
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -193,12 +194,14 @@ private fun DesktopConnectionSettings(
     onSave: (StudioConnection) -> Unit,
     ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
-    var serverDraft by remember(initial) { mutableStateOf(initial.serverUrl) }
-    var tokenDraft by remember(initial) { mutableStateOf(initial.token.orEmpty()) }
-    var pairingDraft by remember { mutableStateOf("") }
-    var status by remember { mutableStateOf<String?>(null) }
-    var probing by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
+    var form by remember(initial) {
+        mutableStateOf(
+            ConnectionFormState(
+                serverDraft = initial.serverUrl,
+                tokenDraft = initial.token.orEmpty(),
+            ),
+        )
+    }
     Scaffold(topBar = { ConnectionTopBar(onBack) }) { innerPadding ->
         Column(
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -212,67 +215,129 @@ private fun DesktopConnectionSettings(
         ) {
             ConnectionHeader()
             ConnectionFields(
-                serverDraft = serverDraft,
-                tokenDraft = tokenDraft,
-                onServerChange = { serverDraft = it },
-                onTokenChange = { tokenDraft = it },
+                serverDraft = form.serverDraft,
+                tokenDraft = form.tokenDraft,
+                onServerChange = { value -> form = form.copy(serverDraft = value) },
+                onTokenChange = { value -> form = form.copy(tokenDraft = value) },
             )
-            OutlinedTextField(
-                value = pairingDraft,
-                onValueChange = { value ->
-                    pairingDraft = value
-                    parsePairingCode(value)?.let { parsed ->
-                        serverDraft = parsed.serverUrl
-                        tokenDraft = parsed.token.orEmpty()
-                        status = "Código de emparejamiento leído. Tocá Guardar y conectar."
-                    }
-                },
-                label = { Text("Código de emparejamiento") },
-                supportingText = { Text("Pegá el código que imprime video-studio serve.") },
-                leadingIcon = { Icon(StudioIcons.Link, contentDescription = null) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
+            PairingCodeField(
+                value = form.pairingDraft,
+                onValueChange = { value -> form = form.withPairingCode(value) },
             )
-            status?.let { message -> ConnectionStatus(message, probing) }
-            ConnectionActions(
-                probing = probing,
-                onSaveClick = {
-                    when (val validation = validateStudioConnection(serverDraft, tokenDraft)) {
-                        is StudioConnectionValidation.Valid ->
-                            scope.launch {
-                                probing = true
-                                status = "Conectando…"
-                                val result =
-                                    withContext(ioDispatcher) {
-                                        probeStudioServer(validation.connection)
-                                    }
-                                probing = false
-                                if (result.startsWith("Conexión correcta")) {
-                                    onSave(validation.connection)
-                                } else {
-                                    status = result
-                                }
-                            }
-                        is StudioConnectionValidation.Invalid -> status = validation.message
-                    }
-                },
-                onProbeClick = {
-                    when (val validation = validateStudioConnection(serverDraft, tokenDraft)) {
-                        is StudioConnectionValidation.Valid ->
-                            scope.launch {
-                                probing = true
-                                status = "Probando la conexión…"
-                                status =
-                                    withContext(ioDispatcher) {
-                                        probeStudioServer(validation.connection)
-                                    }
-                                probing = false
-                            }
-                        is StudioConnectionValidation.Invalid -> status = validation.message
-                    }
-                },
+            form.status?.let { message -> ConnectionStatus(message, form.probing) }
+            ConnectionProbeActions(
+                form = form,
+                ioDispatcher = ioDispatcher,
+                onFormChange = { transform -> form = transform(form) },
+                onSave = onSave,
             )
         }
+    }
+}
+
+/** Connection form drafts plus probe status, hoisted as one immutable state. */
+private data class ConnectionFormState(
+    val serverDraft: String,
+    val tokenDraft: String,
+    val pairingDraft: String = "",
+    val status: String? = null,
+    val probing: Boolean = false,
+) {
+    /** Applies a pasted pairing code, filling server/token when it parses. */
+    fun withPairingCode(value: String): ConnectionFormState {
+        val parsed = parsePairingCode(value)
+        return if (parsed == null) {
+            copy(pairingDraft = value)
+        } else {
+            copy(
+                pairingDraft = value,
+                serverDraft = parsed.serverUrl,
+                tokenDraft = parsed.token.orEmpty(),
+                status = "Código de emparejamiento leído. Tocá Guardar y conectar.",
+            )
+        }
+    }
+}
+
+/** Pairing-code paste field; a parsed code fills the server and token drafts. */
+@Composable
+private fun PairingCodeField(
+    value: String,
+    onValueChange: (String) -> Unit,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text("Código de emparejamiento") },
+        supportingText = { Text("Pegá el código que imprime video-studio serve.") },
+        leadingIcon = { Icon(StudioIcons.Link, contentDescription = null) },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+/** Save-and-connect / probe buttons wired to the validation and probe flow. */
+@Composable
+private fun ConnectionProbeActions(
+    form: ConnectionFormState,
+    ioDispatcher: CoroutineDispatcher,
+    onFormChange: ((ConnectionFormState) -> ConnectionFormState) -> Unit,
+    onSave: (StudioConnection) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    ConnectionActions(
+        probing = form.probing,
+        onSaveClick = {
+            scope.launchConnectionProbe(
+                form = form,
+                ioDispatcher = ioDispatcher,
+                connectingStatus = "Conectando…",
+                onFormChange = onFormChange,
+                onSave = onSave,
+            )
+        },
+        onProbeClick = {
+            scope.launchConnectionProbe(
+                form = form,
+                ioDispatcher = ioDispatcher,
+                connectingStatus = "Probando la conexión…",
+                onFormChange = onFormChange,
+                onSave = null,
+            )
+        },
+    )
+}
+
+/**
+ * Validates the drafts, probes the server off the UI thread, and
+ * either saves (save-and-connect, only when the server answers)
+ * or reports the probe result as the status. Form updates are
+ * transforms so edits made while probing are not reverted.
+ */
+private fun CoroutineScope.launchConnectionProbe(
+    form: ConnectionFormState,
+    ioDispatcher: CoroutineDispatcher,
+    connectingStatus: String,
+    onFormChange: ((ConnectionFormState) -> ConnectionFormState) -> Unit,
+    onSave: ((StudioConnection) -> Unit)?,
+) {
+    when (val validation = validateStudioConnection(form.serverDraft, form.tokenDraft)) {
+        is StudioConnectionValidation.Valid ->
+            launch {
+                onFormChange { it.copy(probing = true, status = connectingStatus) }
+                val result =
+                    withContext(ioDispatcher) {
+                        probeStudioServer(validation.connection)
+                    }
+                onFormChange { it.copy(probing = false) }
+                if (onSave != null && result.startsWith("Conexión correcta")) {
+                    onSave(validation.connection)
+                } else {
+                    onFormChange { it.copy(status = result) }
+                }
+            }
+        is StudioConnectionValidation.Invalid ->
+            onFormChange { it.copy(status = validation.message) }
     }
 }
 

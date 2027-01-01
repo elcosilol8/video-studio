@@ -152,24 +152,21 @@ class FfmpegEncoder(
         output: Path,
         label: String,
     ): FfmpegResult {
-        resolvedBinary
-            ?: throw IllegalStateException("ffmpeg binary not found on PATH or FFMPEG_BIN")
+        check(resolvedBinary != null) { "ffmpeg binary not found on PATH or FFMPEG_BIN" }
         val outcome = commandRunner.run(command)
-        if (outcome.exitCode != 0) {
+        check(outcome.exitCode == 0) {
             val detail = outcome.stderr.ifBlank { outcome.stdout }.trim()
-            throw IllegalStateException(
-                "$label failed (exit ${outcome.exitCode}): ${detail.take(200)}",
-            )
+            "$label failed (exit ${outcome.exitCode}): ${detail.take(ERROR_DETAIL_MAX_CHARS)}"
         }
-        if (!Files.isRegularFile(output)) {
-            throw IllegalStateException(
-                "$label reported success but output is missing: $output",
-            )
+        check(Files.isRegularFile(output)) {
+            "$label reported success but output is missing: $output"
         }
         return FfmpegResult(command = command, output = output.toString(), executed = true)
     }
 
     private companion object {
+        const val ERROR_DETAIL_MAX_CHARS: Int = 200
+
         fun locateDefaultBinary(): Path? = BinaryLocator.locate(
             "ffmpeg",
             configuredPath = System.getenv("FFMPEG_BIN")

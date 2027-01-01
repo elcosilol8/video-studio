@@ -84,16 +84,7 @@ object RenderLock {
                 StandardOpenOption.READ,
                 StandardOpenOption.WRITE,
             )
-        val fileLock =
-            try {
-                channel.tryLock()
-            } catch (error: OverlappingFileLockException) {
-                null
-            }
-        if (fileLock == null) {
-            runCatching { channel.close() }
-            error("Render already in progress (lock exists): $lockPath")
-        }
+        val fileLock = tryLock(channel, lockPath)
         try {
             val existing = readChannel(channel)
             val warning = legacyGuard(existing, pid, nowMs, lockPath, pidAlive)
@@ -119,6 +110,33 @@ object RenderLock {
             runCatching { channel.close() }
             throw error
         }
+    }
+
+    /**
+     * Takes the OS lock or aborts as already-in-progress, closing
+     * [channel] either way it fails. Same-JVM contention surfaces
+     * as [OverlappingFileLockException]; it is kept as the cause
+     * instead of being swallowed.
+     */
+    private fun tryLock(
+        channel: FileChannel,
+        lockPath: Path,
+    ): FileLock {
+        val fileLock =
+            try {
+                channel.tryLock()
+            } catch (error: OverlappingFileLockException) {
+                runCatching { channel.close() }
+                val failure =
+                    IllegalStateException("Render already in progress (lock exists): $lockPath")
+                failure.initCause(error)
+                throw failure
+            }
+        if (fileLock == null) {
+            runCatching { channel.close() }
+            error("Render already in progress (lock exists): $lockPath")
+        }
+        return fileLock
     }
 
     /**

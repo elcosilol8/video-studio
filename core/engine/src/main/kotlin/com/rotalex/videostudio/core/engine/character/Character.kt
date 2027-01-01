@@ -21,31 +21,52 @@ data class CharacterFrame(
     val idle: IdleMotion,
 )
 
-class CharacterEvaluator(
-    val rig: Rig,
-    private val animator: AnimatorStateMachine? = null,
-    private val basePose: Pose = Pose.REST,
-    private val layers: List<PoseLayer> = emptyList(),
-    private val constraints: List<Constraint> = emptyList(),
-    private val visemes: VisemeTrack? = null,
-    private val expressions: ExpressionTrack? = null,
-    private val gaze: GazeTrack? = null,
-    private val blink: BlinkConfig = BlinkConfig(),
-    private val lookAtTarget: Vec2? = null,
-    private val breathsPerMinute: Double = 13.0,
-    private val idleDepth: Double = 0.02,
+/**
+ * Pose inputs for [CharacterEvaluator]: where the base pose comes from,
+ * plus the layers and constraints applied on top of it.
+ */
+data class CharacterPoseConfig(
+    val animator: AnimatorStateMachine? = null,
+    val basePose: Pose = Pose.REST,
+    val layers: List<PoseLayer> = emptyList(),
+    val constraints: List<Constraint> = emptyList(),
     /**
      * Pure pose source (e.g. [SeekableAnimator.sample]). When present it
      * wins over [animator], whose imperative goTo history is not seekable;
-     * with it, [evaluate] is a pure function of t in any call order.
+     * with it, [CharacterEvaluator.evaluate] is a pure function of t in
+     * any call order.
      */
-    private val poseSource: ((Double) -> Pose)? = null,
+    val poseSource: ((Double) -> Pose)? = null,
+)
+
+/** Face inputs for [CharacterEvaluator]: mouth, expression, gaze, blink. */
+data class CharacterFaceConfig(
+    val visemes: VisemeTrack? = null,
+    val expressions: ExpressionTrack? = null,
+    val gaze: GazeTrack? = null,
+    val blink: BlinkConfig = BlinkConfig(),
+    val lookAtTarget: Vec2? = null,
+)
+
+/** Idle inputs for [CharacterEvaluator]: breathing rate and depth. */
+data class CharacterIdleConfig(
+    val breathsPerMinute: Double = 13.0,
+    val idleDepth: Double = 0.02,
+)
+
+class CharacterEvaluator(
+    val rig: Rig,
+    private val poseConfig: CharacterPoseConfig = CharacterPoseConfig(),
+    private val faceConfig: CharacterFaceConfig = CharacterFaceConfig(),
+    private val idleConfig: CharacterIdleConfig = CharacterIdleConfig(),
 ) {
     fun evaluate(t: Double): CharacterFrame {
-        var pose = poseSource?.invoke(t) ?: animator?.sample(t) ?: basePose
-        pose = applyLayers(pose, layers)
+        var pose =
+            poseConfig.poseSource?.invoke(t) ?: poseConfig.animator?.sample(t)
+                ?: poseConfig.basePose
+        pose = applyLayers(pose, poseConfig.layers)
 
-        val idle = idleAt(t, breathsPerMinute, idleDepth)
+        val idle = idleAt(t, idleConfig.breathsPerMinute, idleConfig.idleDepth)
         // Respiración como capa aditiva sobre pecho/hombros si existen.
         val breathDelta = HashMap<String, Double>()
         if (rig.contains("chest")) breathDelta["chest"] = (idle.chestScale - 1.0) * 0.8
@@ -53,7 +74,7 @@ class CharacterEvaluator(
         pose = additivePose(pose, Pose(breathDelta, root = Vec2(idle.swayX, idle.headBob)))
         pose = pose.copy(rootAngle = pose.rootAngle + idle.swayAngle)
 
-        val expr = expressions?.at(t) ?: Expression.NEUTRAL.params
+        val expr = faceConfig.expressions?.at(t) ?: Expression.NEUTRAL.params
         // Inclinación de cabeza de la expresión.
         if (rig.contains("head") && expr.headTilt != 0.0) {
             val cur = pose.angle("head", rig.bone("head").restAngle)
@@ -63,17 +84,19 @@ class CharacterEvaluator(
         // Gaze: la cabeza sigue con retardo si no hay look-at explícito.
         var gazeYaw = 0.0
         var gazePitch = 0.0
+        val gaze = faceConfig.gaze
         if (gaze != null) {
             val (gy, gp) = gaze.at(t)
             gazeYaw = gy
             gazePitch = gp
-            if (lookAtTarget == null && rig.contains("head")) {
+            if (faceConfig.lookAtTarget == null && rig.contains("head")) {
                 val (hy, _) = gaze.headAt(t)
                 val cur = pose.angle("head", rig.bone("head").restAngle)
                 pose = pose.withAngle("head", cur + hy * 0.5)
             }
         }
 
+        val lookAtTarget = faceConfig.lookAtTarget
         if (lookAtTarget != null && rig.contains("head")) {
             val r = rig.lookAt(pose, lookAtTarget)
             pose = r.pose
@@ -81,14 +104,15 @@ class CharacterEvaluator(
             gazePitch = r.eyePitch
         }
 
-        pose = rig.applyConstraints(pose, constraints)
+        pose = rig.applyConstraints(pose, poseConfig.constraints)
 
-        val eyeOpen = (expr.eyeOpen * blinkOpenAt(t, blink)).coerceIn(0.0, 1.0)
+        val eyeOpen =
+            (expr.eyeOpen * blinkOpenAt(t, faceConfig.blink)).coerceIn(0.0, 1.0)
         return CharacterFrame(
             time = t,
             pose = pose,
             joints = rig.fk(pose),
-            mouth = visemes?.mouthAt(t) ?: Viseme.REST.shape,
+            mouth = faceConfig.visemes?.mouthAt(t) ?: Viseme.REST.shape,
             expression = expr,
             eyeOpen = eyeOpen,
             gazeYaw = gazeYaw,

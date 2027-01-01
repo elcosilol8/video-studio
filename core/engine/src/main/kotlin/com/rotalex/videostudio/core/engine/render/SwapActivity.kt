@@ -33,11 +33,11 @@ data class SwapDelta(
 object SwapActivitySampler {
     private val vmstat: Path = Path.of("/proc/vmstat")
 
-    fun counters(): SwapDelta? {
-        if (!Files.isRegularFile(vmstat)) return null
-        val text = runCatching { Files.readString(vmstat) }.getOrNull() ?: return null
-        return parseVmstat(text)
-    }
+    fun counters(): SwapDelta? =
+        vmstat
+            .takeIf { Files.isRegularFile(it) }
+            ?.let { runCatching { Files.readString(it) }.getOrNull() }
+            ?.let { parseVmstat(it) }
 
     /** Delta between two cumulative readings; null when either is unknown. */
     fun delta(
@@ -65,8 +65,8 @@ object SwapActivitySampler {
                 "pswpout" -> swapOut = parts[1].toLongOrNull()
             }
         }
-        val inPages = swapIn ?: return null
-        val outPages = swapOut ?: return null
-        return SwapDelta(swapInPages = inPages, swapOutPages = outPages)
+        return swapIn?.let { inPages ->
+            swapOut?.let { outPages -> SwapDelta(swapInPages = inPages, swapOutPages = outPages) }
+        }
     }
 }

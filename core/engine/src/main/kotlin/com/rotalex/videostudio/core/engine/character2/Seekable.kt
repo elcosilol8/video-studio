@@ -2,6 +2,9 @@ package com.rotalex.videostudio.core.engine.character2
 
 import kotlin.math.floor
 
+/** Remainder below this many seconds counts as landing on a quantum. */
+private const val SEEK_EPSILON_SECONDS: Double = 1e-9
+
 /**
  * Seek purity for the stateful acting layer (numbers 64-67 wiring).
  *
@@ -119,7 +122,7 @@ public class SeekableBehavior(
             k++
         }
         val remainder = timeSeconds - wholeSteps * quantumSeconds
-        if (remainder > EPSILON) {
+        if (remainder > SEEK_EPSILON_SECONDS) {
             val step = machine.step(timeline.contextAt(timeSeconds))
             step.triggeredGesture?.let { gestures.add(GestureEvent(it, timeSeconds)) }
             last = step
@@ -132,7 +135,6 @@ public class SeekableBehavior(
 
     public companion object {
         public const val DEFAULT_QUANTUM_SECONDS: Double = 1.0 / 30.0
-        private const val EPSILON: Double = 1e-9
     }
 }
 
@@ -163,7 +165,7 @@ public class SeekableDirector(
             k++
         }
         val remainder = timeSeconds - wholeSteps * quantumSeconds
-        if (remainder > 1e-9) {
+        if (remainder > SEEK_EPSILON_SECONDS) {
             last = director.evaluateAt(timeSeconds)
         }
         return checkNotNull(last) { "replay produced no frame" }

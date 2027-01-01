@@ -115,17 +115,19 @@ class CharacterRasterTest {
         val roi = Roi(0, 0, 640, 480)
         val result =
             CharacterRasterizer.render(
-                members = spec.cast().entries.map { it.key to it.value },
-                placements =
-                    mapOf(
-                        "ana" to CharacterPlacement("ana", Point2(200.0, 420.0)),
-                        "beto" to CharacterPlacement("beto", Point2(440.0, 420.0)),
-                    ),
-                poses = mapOf("ana" to StandardPoses.pose("pose_wave")!!),
-                stage = spec.stage,
-                roi = roi,
-                backgroundArgb = 0xFF000000.toInt(),
-                timeSeconds = 0.0,
+                CharacterRasterRequest(
+                    members = spec.cast().entries.map { it.key to it.value },
+                    placements =
+                        mapOf(
+                            "ana" to CharacterPlacement("ana", Point2(200.0, 420.0)),
+                            "beto" to CharacterPlacement("beto", Point2(440.0, 420.0)),
+                        ),
+                    poses = mapOf("ana" to StandardPoses.pose("pose_wave")!!),
+                    stage = spec.stage,
+                    roi = roi,
+                    backgroundArgb = 0xFF000000.toInt(),
+                    timeSeconds = 0.0,
+                ),
             )
         assertTrue(result.missingAssetIds.isEmpty())
         val drawn = result.image.argb.count { it != 0xFF000000.toInt() }
@@ -145,13 +147,15 @@ class CharacterRasterTest {
             )
         val result =
             CharacterRasterizer.render(
-                members = listOf("ana" to member),
-                placements = emptyMap(),
-                poses = emptyMap(),
-                stage = Stage(320.0, 480.0, 420.0),
-                roi = Roi(0, 0, 320, 480),
-                backgroundArgb = 0xFF101010.toInt(),
-                timeSeconds = 0.0,
+                CharacterRasterRequest(
+                    members = listOf("ana" to member),
+                    placements = emptyMap(),
+                    poses = emptyMap(),
+                    stage = Stage(320.0, 480.0, 420.0),
+                    roi = Roi(0, 0, 320, 480),
+                    backgroundArgb = 0xFF101010.toInt(),
+                    timeSeconds = 0.0,
+                ),
             )
         assertEquals(7, result.missingAssetIds.size)
         assertTrue(result.image.argb.all { it == 0xFF101010.toInt() })
