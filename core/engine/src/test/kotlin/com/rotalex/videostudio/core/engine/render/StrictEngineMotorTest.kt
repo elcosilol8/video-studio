@@ -199,8 +199,9 @@ class StrictEngineMotorTest {
 
     @Test
     fun `canonical partition is gop aligned regardless of requested size`() {
-        assertEquals(60, CanonicalPartition.chunkSizeFor(120))
-        assertEquals(60, CanonicalPartition.chunkSizeFor(240))
+        assertEquals(120, CanonicalPartition.chunkSizeFor(120))
+        assertEquals(240, CanonicalPartition.chunkSizeFor(240))
+        assertEquals(60, CanonicalPartition.chunkSizeFor(90))
         assertEquals(60, CanonicalPartition.chunkSizeFor(60))
         assertEquals(30, CanonicalPartition.chunkSizeFor(30))
     }

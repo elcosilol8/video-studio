@@ -19,8 +19,10 @@ enum class ChunkPool {
 /**
  * Canonical GOP-aligned partition (Phase 4 deviation fix, idea
  * 54): chunk boundaries are a pure function of the timeline —
- * every unit is at most [GOP_FRAMES] frames and interior
- * boundaries sit on the GOP grid — never of measured durations.
+ * unit sizes are whole multiples of [GOP_FRAMES] (a requested
+ * size is rounded down to the grid, never below one GOP) and
+ * interior boundaries sit on the GOP grid — never of measured
+ * durations.
  * Sequential and parallel renders therefore share one partition
  * and one pixel hash; timing-adaptive splitting, which changed
  * boundary pixels, is not used in production.
@@ -29,7 +31,11 @@ object CanonicalPartition {
     const val GOP_FRAMES: Int = 60
 
     fun chunkSizeFor(requestedChunkSize: Int): Int =
-        if (requestedChunkSize >= GOP_FRAMES) GOP_FRAMES else requestedChunkSize.coerceAtLeast(1)
+        if (requestedChunkSize >= GOP_FRAMES) {
+            requestedChunkSize / GOP_FRAMES * GOP_FRAMES
+        } else {
+            requestedChunkSize.coerceAtLeast(1)
+        }
 }
 
 /** One schedulable chunk of work. [id] is its stable identity in assembly order. */
