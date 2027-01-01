@@ -93,8 +93,8 @@ class ChunkScheduler(
 ) {
     fun <T> run(
         units: List<ScheduledUnit<T>>,
-        onAssembled: (ScheduledOutcome<T>) -> Unit,
         actualBytes: (ScheduledOutcome<T>) -> Long? = { null },
+        onAssembled: (ScheduledOutcome<T>) -> Unit,
     ): List<ScheduledOutcome<T>> {
         if (units.isEmpty()) return emptyList()
         val renderPool =
