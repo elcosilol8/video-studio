@@ -123,11 +123,10 @@ private fun parseProject(root: JsonObject?): TuiProject? =
         )
     }
 
-private fun JsonObject.stringField(name: String): String? {
-    return ((this[name]) as? JsonPrimitive)
+private fun JsonObject.stringField(name: String): String? =
+    ((this[name]) as? JsonPrimitive)
         ?.contentOrNull
         ?.takeIf { it.isNotBlank() }
-}
 
 private data class ProjectResponse(
     val status: Int,

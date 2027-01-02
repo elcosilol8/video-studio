@@ -141,59 +141,64 @@ class TuiSnapshotService(
     fun snapshot(): TuiSnapshot {
         val errors = mutableListOf<String>()
 
-        val accounts = runCatching {
-            accountStore.list().map { account ->
-                TuiAccount(
-                    id = account.id,
-                    label = account.label,
-                    status = account.status.name.lowercase(),
-                )
-            }
-        }.onFailure { error -> errors += "accounts: ${error.message ?: error}" }
+        val accounts =
+            runCatching {
+                accountStore.list().map { account ->
+                    TuiAccount(
+                        id = account.id,
+                        label = account.label,
+                        status = account.status.name.lowercase(),
+                    )
+                }
+            }.onFailure { error -> errors += "accounts: ${error.message ?: error}" }
             .getOrDefault(emptyList())
 
-        val board = runCatching {
-            boardProvider().let { report ->
-                TuiBoard(
-                    accounts = report.matrix.accounts,
-                    scripts = report.matrix.scripts,
-                    currentPackages = report.matrix.current.size,
-                    withoutPackage = report.matrix.withoutPackage,
-                    protection = report.protection,
-                    findings = report.findings.map { finding ->
-                        TuiFinding(finding.severity, finding.rule, finding.detail)
-                    },
-                )
-            }
-        }.onFailure { error -> errors += "board: ${error.message ?: error}" }
+        val board =
+            runCatching {
+                boardProvider().let { report ->
+                    TuiBoard(
+                        accounts = report.matrix.accounts,
+                        scripts = report.matrix.scripts,
+                        currentPackages = report.matrix.current.size,
+                        withoutPackage = report.matrix.withoutPackage,
+                        protection = report.protection,
+                        findings = report.findings.map { finding ->
+                            TuiFinding(finding.severity, finding.rule, finding.detail)
+                        },
+                    )
+                }
+            }.onFailure { error -> errors += "board: ${error.message ?: error}" }
             .getOrNull()
 
-        val tanda = runCatching {
-            tandaProvider().let { report ->
-                TuiTanda(
-                    upToDate = report.upToDate.size,
-                    pending = report.pending.size,
-                    warnings = report.warnings,
-                )
-            }
-        }.onFailure { error -> errors += "tanda: ${error.message ?: error}" }
+        val tanda =
+            runCatching {
+                tandaProvider().let { report ->
+                    TuiTanda(
+                        upToDate = report.upToDate.size,
+                        pending = report.pending.size,
+                        warnings = report.warnings,
+                    )
+                }
+            }.onFailure { error -> errors += "tanda: ${error.message ?: error}" }
             .getOrNull()
 
-        val jobs = runCatching { jobsProvider() }
+        val jobs =
+            runCatching { jobsProvider() }
             .onFailure { error -> errors += "jobs: ${error.message ?: error}" }
             .getOrDefault(emptyList())
 
-        val hardware = runCatching {
-            hardwareProvider().let { profile ->
-                TuiHardware(
-                    os = profile.os,
-                    arch = profile.arch,
-                    cpuCores = profile.cpuCores,
-                    ramGb = profile.ramGb,
-                    devices = profile.devices.map { "${it.name} (${it.kind})" },
-                )
-            }
-        }.onFailure { error -> errors += "hardware: ${error.message ?: error}" }
+        val hardware =
+            runCatching {
+                hardwareProvider().let { profile ->
+                    TuiHardware(
+                        os = profile.os,
+                        arch = profile.arch,
+                        cpuCores = profile.cpuCores,
+                        ramGb = profile.ramGb,
+                        devices = profile.devices.map { "${it.name} (${it.kind})" },
+                    )
+                }
+            }.onFailure { error -> errors += "hardware: ${error.message ?: error}" }
             .getOrNull()
 
         val gateAlerts = board?.findings
@@ -270,18 +275,19 @@ object TuiJobReader {
     private fun parse(dir: Path): TuiJob? {
         val file = dir.resolve("job.json")
         if (!Files.isRegularFile(file)) return null
-        val root = runCatching {
-            Json.parseToJsonElement(Files.readString(file)) as? JsonObject
-        }.getOrNull() ?: return null
-        return TuiJob(
-            id = root.stringField("id") ?: dir.fileName.toString(),
-            // Remote CLI records carry `state`; studio server jobs carry `status`.
-            state = root.stringField("state") ?: root.stringField("status") ?: "unknown",
-            target = root.stringField("target") ?: "local",
-            session = root.stringField("session"),
-        )
-    }
+        val root =
+            runCatching {
+                Json.parseToJsonElement(Files.readString(file)) as? JsonObject
+            }.getOrNull() ?: return null
+            return TuiJob(
+                id = root.stringField("id") ?: dir.fileName.toString(),
+                // Remote CLI records carry `state`; studio server jobs carry `status`.
+                state = root.stringField("state") ?: root.stringField("status") ?: "unknown",
+                target = root.stringField("target") ?: "local",
+                session = root.stringField("session"),
+            )
+        }
 
-    private fun JsonObject.stringField(name: String): String? =
-        ((this[name]) as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
-}
+        private fun JsonObject.stringField(name: String): String? =
+            ((this[name]) as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+    }

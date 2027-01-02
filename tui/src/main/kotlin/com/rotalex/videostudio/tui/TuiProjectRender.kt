@@ -42,4 +42,3 @@ internal fun projectFormLines(state: TuiUiState): List<String> {
         add("Type to edit · Enter next/create · Tab switch field · Esc cancel")
     }
 }
-

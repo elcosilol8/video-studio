@@ -113,7 +113,10 @@ fun tuiLines(snapshot: TuiSnapshot): List<String> = buildList {
 fun renderTuiPlain(snapshot: TuiSnapshot): String = tuiLines(snapshot).joinToString("\n")
 
 /** Prints the plain rendering through Mordant (`--no-tui` / non-TTY path). */
-fun printTuiPlain(snapshot: TuiSnapshot, terminal: Terminal = Terminal()) {
+fun printTuiPlain(
+    snapshot: TuiSnapshot,
+    terminal: Terminal = Terminal(),
+) {
     terminal.println(renderTuiPlain(snapshot))
 }
 
