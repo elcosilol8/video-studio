@@ -4,7 +4,6 @@ import com.rotalex.videostudio.core.domain.FrameChunk
 import com.rotalex.videostudio.core.domain.FramePlan
 import com.rotalex.videostudio.core.domain.RenderChunkTiming
 import com.rotalex.videostudio.core.domain.RenderVideoOutcome
-import com.rotalex.videostudio.core.domain.SceneCue
 import com.rotalex.videostudio.core.domain.Script
 import com.rotalex.videostudio.core.engine.audio.WavAnalyzer
 import com.rotalex.videostudio.core.engine.audio.sha256Hex
@@ -871,4 +870,3 @@ private fun binarySha256(path: Path?): String =
     } else {
         "missing:$path"
     }
-
