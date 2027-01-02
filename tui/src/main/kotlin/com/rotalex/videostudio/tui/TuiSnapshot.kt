@@ -292,5 +292,8 @@ object TuiJobReader {
         )
     }
 
-    private fun JsonObject.stringField(name: String): String? = ((this[name]) as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+    private fun JsonObject.stringField(name: String): String? =
+        ((this[name]) as? JsonPrimitive)
+            ?.contentOrNull
+            ?.takeIf { it.isNotBlank() }
 }
