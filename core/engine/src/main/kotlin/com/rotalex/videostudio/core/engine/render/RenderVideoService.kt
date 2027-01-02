@@ -903,6 +903,14 @@ internal fun defaultRenderFontDirs(): List<Path> {
     dirs.add(Path.of("/usr/local/share/fonts"))
     dirs.add(Path.of("/Library/Fonts"))
     dirs.add(Path.of("/System/Library/Fonts"))
+    System
+        .getenv("SystemRoot")
+        ?.takeIf { it.isNotBlank() }
+        ?.let { dirs.add(Path.of(it, "Fonts")) }
+    System
+        .getenv("LOCALAPPDATA")
+        ?.takeIf { it.isNotBlank() }
+        ?.let { dirs.add(Path.of(it, "Microsoft", "Windows", "Fonts")) }
     return dirs.distinct()
 }
 

@@ -285,7 +285,11 @@ class StrictEngineResidualsTest {
 
     @Test
     fun `font identity covers system font directories`() {
-        val dirs = defaultRenderFontDirs().map { it.toString() }
-        assertTrue("/usr/share/fonts" in dirs, "system fonts must be in the identity: $dirs")
+        val dirs = defaultRenderFontDirs()
+        assertTrue(Path.of("/usr/share/fonts") in dirs, "system fonts must be in the identity: $dirs")
+        val systemRoot = System.getenv("SystemRoot")?.takeIf { it.isNotBlank() }
+        if (systemRoot != null) {
+            assertTrue(Path.of(systemRoot, "Fonts") in dirs, "windows fonts must be in the identity: $dirs")
+        }
     }
 }

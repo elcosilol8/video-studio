@@ -335,7 +335,7 @@ class RenderVideoServiceTest {
                 width = 1080,
                 height = 1920,
                 cardSourcesSha256 = "cards-test",
-                binarySha256 = "missing:/fake/fast-compose",
+                binarySha256 = "missing:" + Path.of("/fake/fast-compose"),
                 fontsSha256 = "none",
                 pngs =
                     ChunkResumeStore.pngEntries(
