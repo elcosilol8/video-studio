@@ -153,6 +153,12 @@ class RenderBenchTest {
             },
             ffmpegBin = ffmpeg,
             fingerprintProvider = { _, _ -> fakeFingerprint() },
+            environment =
+                RenderBenchEnvironment(
+                    commandRunner = stub,
+                    swapCounters = { SwapDelta.NONE },
+                    fontDirs = emptyList(),
+                ),
         )
     }
 
