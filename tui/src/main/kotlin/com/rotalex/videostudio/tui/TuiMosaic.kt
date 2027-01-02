@@ -302,8 +302,11 @@ private fun TuiHostState.refreshed(
                 connection?.takeIf { it.connected }?.serverUrl
                     ?: state.serverDraft,
             tokenDraft =
-                connection?.takeIf { it.connected }?.token.orEmpty()
-                    .ifEmpty { state.tokenDraft },
+                if (connection?.connected == true) {
+                    connection.token.orEmpty()
+                } else {
+                    state.tokenDraft
+                },
         )
     return copy(
         snapshot = nextSnapshot,
