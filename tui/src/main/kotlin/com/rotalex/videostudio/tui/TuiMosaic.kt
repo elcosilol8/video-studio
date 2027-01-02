@@ -52,7 +52,6 @@ fun TuiInteractiveScreen(
     }
 }
 
-
 /**
  * Host operations the interactive TUI performs on key effects:
  * [onRefresh] reloads the local snapshot, [onActivate]

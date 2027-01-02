@@ -1,7 +1,5 @@
 package com.rotalex.videostudio.tui
 
-import java.net.HttpURLConnection
-import java.net.URI
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -9,6 +7,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
+import java.net.HttpURLConnection
+import java.net.URI
 
 /**
  * Outcome of one create-project request. [projectId] is the id
@@ -65,7 +65,8 @@ fun createTuiProject(
             request(connection, "POST", "/api/projects", body, timeoutMs)
         }
     val project =
-        response.getOrNull()
+        response
+            .getOrNull()
             ?.takeIf { it.status in HTTP_SUCCESS }
             ?.let { ok ->
                 runCatching {
@@ -122,8 +123,11 @@ private fun parseProject(root: JsonObject?): TuiProject? =
         )
     }
 
-private fun JsonObject.stringField(name: String): String? =
-    ((this[name]) as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+private fun JsonObject.stringField(name: String): String? {
+    return ((this[name]) as? JsonPrimitive)
+        ?.contentOrNull
+        ?.takeIf { it.isNotBlank() }
+}
 
 private data class ProjectResponse(
     val status: Int,

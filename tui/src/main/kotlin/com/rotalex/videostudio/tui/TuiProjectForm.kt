@@ -113,11 +113,15 @@ internal fun openProjectForm(
                 state.copy(
                     creatingProject = TuiProjectField.Name,
                     projectNameDraft = "",
-                    projectAccountDraft = snapshot.accounts.firstOrNull()?.id.orEmpty(),
+                    projectAccountDraft =
+                        snapshot
+                            .accounts
+                            .firstOrNull()
+                            ?.id
+                            .orEmpty(),
                     status = null,
                     detail = null,
                 ),
             )
         }
     }
-
