@@ -247,7 +247,10 @@ class StrictEngineResidualsTest {
 
     @Test
     fun `extended fingerprint separates environments the base fingerprint conflates`() {
-        fun extended(cores: Int, ffmpegSha: String) =
+        fun extended(
+            cores: Int,
+            ffmpegSha: String,
+        ) =
             ExtendedBenchFingerprint(
                 base =
                     BenchFingerprint(
