@@ -194,8 +194,6 @@ internal fun applyTuiEffect(
                 host.refreshed(
                     connection = probed,
                     status = probed.message,
-                    serverDraft = probed.serverUrl,
-                    tokenDraft = probed.token.orEmpty(),
                     callbacks = callbacks,
                 )
             } else {
@@ -283,8 +281,6 @@ private fun TuiHostState.refreshed(
     connection: TuiConnection?,
     status: String,
     detail: String? = state.detail,
-    serverDraft: String = state.serverDraft,
-    tokenDraft: String = state.tokenDraft,
     callbacks: TuiHostCallbacks,
 ): TuiHostState {
     val (nextSnapshot, projectsError) =
@@ -302,8 +298,12 @@ private fun TuiHostState.refreshed(
                     "$status · projects: $projectsError"
                 },
             detail = detail,
-            serverDraft = serverDraft,
-            tokenDraft = tokenDraft,
+            serverDraft =
+                connection?.takeIf { it.connected }?.serverUrl
+                    ?: state.serverDraft,
+            tokenDraft =
+                connection?.takeIf { it.connected }?.token.orEmpty()
+                    .ifEmpty { state.tokenDraft },
         )
     return copy(
         snapshot = nextSnapshot,
