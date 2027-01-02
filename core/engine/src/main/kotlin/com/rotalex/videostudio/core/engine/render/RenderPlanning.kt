@@ -139,12 +139,12 @@ internal fun zeroFrameIssues(
 
 internal fun parseSize(size: String): Pair<Int, Int> {
     val parts = size.split('x')
-    val width = parts.getOrNull(0)?.toIntOrNull()
-    val height = parts.getOrNull(1)?.toIntOrNull()
-    require(parts.size == 2 && width != null && height != null && width > 0 && height > 0) {
+    val width = parts.getOrNull(0)?.toIntOrNull() ?: 0
+    val height = parts.getOrNull(1)?.toIntOrNull() ?: 0
+    require(parts.size == 2 && width > 0 && height > 0) {
         "Invalid render size: $size (expected <width>x<height>)"
     }
-    return width!! to height!!
+    return width to height
 }
 
 /**

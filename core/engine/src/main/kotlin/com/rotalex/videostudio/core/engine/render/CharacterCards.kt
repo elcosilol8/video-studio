@@ -120,7 +120,7 @@ class CharacterCardRenderer {
      */
     fun validateScript(script: Script): List<ValidationIssue> {
         val issues = mutableListOf<ValidationIssue>()
-        val registry = presetRegistry(issues, script.beats.firstOrNull()?.id ?: "")
+        val registry = presetRegistry(issues, script.beats.firstOrNull()?.id.orEmpty())
         for (beat in script.beats) {
             val presetId = CharacterCards.presetIdFor(beat.onScreen) ?: continue
             validateBeat(beat, presetId, registry, issues)
