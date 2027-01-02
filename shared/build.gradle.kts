@@ -79,8 +79,10 @@ tasks.matching { it.name.contains("BrowserTest") }.configureEach {
 // Browser test compilations OOM the CI runners and are never
 // executed (common tests run on JVM + Android host tests).
 tasks
-    .matching { it.name.contains("TestDevelopmentExecutableKotlin") && (it.name.endsWith("Js") || it.name.endsWith("WasmJs")) }
-    .configureEach { enabled = false }
+    .matching {
+        it.name.contains("TestDevelopmentExecutableKotlin") &&
+            (it.name.endsWith("Js") || it.name.endsWith("WasmJs"))
+    }.configureEach { enabled = false }
 
 // Soft coverage floor from measured CI coverage (43.2% LINE after the canvas-first shell), minus a 2-point margin.
 kover {

@@ -398,22 +398,7 @@ private fun ShellLayout(
         },
         bottomBar = {
             if (compact && !showSettings && gate == ShellGate.Content) {
-                NavigationBar {
-                    EditorSection.entries.forEach { target ->
-                        NavigationBarItem(
-                            selected = section == target,
-                            onClick = { onSelect(target) },
-                            icon = {
-                                Icon(
-                                    imageVector = target.icon,
-                                    contentDescription = target.label,
-                                )
-                            },
-                            label = { Text(target.label) },
-                            modifier = Modifier.testTag("nav-${target.name}"),
-                        )
-                    }
-                }
+                CompactNavigationBar(section = section, onSelect = onSelect)
             }
         },
     ) { innerPadding ->
@@ -448,6 +433,30 @@ private fun ShellLayout(
                     CompactLayout(holder, config, section, onSelect, Modifier.weight(1f))
                 }
             }
+        }
+    }
+}
+
+/** Compact widths: the Material 3 navigation bar over the primary destinations. */
+@Composable
+private fun CompactNavigationBar(
+    section: EditorSection,
+    onSelect: (EditorSection) -> Unit,
+) {
+    NavigationBar {
+        EditorSection.entries.forEach { target ->
+            NavigationBarItem(
+                selected = section == target,
+                onClick = { onSelect(target) },
+                icon = {
+                    Icon(
+                        imageVector = target.icon,
+                        contentDescription = target.label,
+                    )
+                },
+                label = { Text(target.label) },
+                modifier = Modifier.testTag("nav-${target.name}"),
+            )
         }
     }
 }
