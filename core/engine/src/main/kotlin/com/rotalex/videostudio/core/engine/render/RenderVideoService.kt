@@ -557,7 +557,8 @@ class RenderVideoService(
                 // Only an unsplit chunk may reuse resume metadata.
                 val original = chunks.firstOrNull { it.index == chunk.index }
                 val dirName =
-                    if (original != null && original.startFrame == chunk.startFrame &&
+                    if (original != null &&
+                        original.startFrame == chunk.startFrame &&
                         original.frameCount == chunk.frameCount
                     ) {
                         plainName
