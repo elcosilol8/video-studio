@@ -69,12 +69,11 @@ public fun dispatchNodeFn(byKind: Map<String, NodeFn>): NodeFn {
     require(byKind.isNotEmpty()) { "dispatch needs at least one kind" }
     val registry = byKind.toMap()
     return { node, inputs, frame, roi, ctx ->
-        val fn =
-            registry[node.kind]
-                ?: throw IllegalArgumentException(
-                    "no node function registered for kind '${node.kind}' " +
-                        "(registered: ${registry.keys.sorted()})",
-                )
+        val fn = registry[node.kind]
+        require(fn != null) {
+            "no node function registered for kind '${node.kind}' " +
+                "(registered: ${registry.keys.sorted()})"
+        }
         fn(node, inputs, frame, roi, ctx)
     }
 }
@@ -158,11 +157,10 @@ private data class CharacterNodeConfig(
     companion object {
         fun from(node: NodeDef): CharacterNodeConfig {
             val params = node.params
-            val rigId =
-                params["rig"]
-                    ?: throw IllegalArgumentException(
-                        "character node '${node.id}' is missing required param 'rig'",
-                    )
+            val rigId = params["rig"]
+            require(rigId != null) {
+                "character node '${node.id}' is missing required param 'rig'"
+            }
             val fps = params.doubleParam("fps", DEFAULT_FPS)
             require(fps > 0.0) { "fps must be positive: $fps" }
             return CharacterNodeConfig(
@@ -185,11 +183,12 @@ private data class CharacterNodeConfig(
 
         private fun parseExpression(params: Map<String, String>): Expression {
             val expressionName = (params["expression"] ?: "neutral").uppercase()
-            return Expression.entries.firstOrNull { it.name == expressionName }
-                ?: throw IllegalArgumentException(
-                    "unknown expression '${params["expression"]}' " +
-                        "(known: ${Expression.entries.map { it.name.lowercase() }})",
-                )
+            val expression = Expression.entries.firstOrNull { it.name == expressionName }
+            require(expression != null) {
+                "unknown expression '${params["expression"]}' " +
+                    "(known: ${Expression.entries.map { it.name.lowercase() }})"
+            }
+            return expression
         }
     }
 }
@@ -270,12 +269,11 @@ public fun multiCharacterNodeFn(
         val poses = HashMap<String, CharacterPose>()
         val orderedMembers = ArrayList<Pair<String, MemberRenderSpec>>()
         for (characterFrame in sceneFrame.characters) {
-            val spec =
-                castCopy[characterFrame.characterId]
-                    ?: throw IllegalArgumentException(
-                        "director character '${characterFrame.characterId}' " +
-                            "has no render spec (cast: ${castCopy.keys.sorted()})",
-                    )
+            val spec = castCopy[characterFrame.characterId]
+            require(spec != null) {
+                "director character '${characterFrame.characterId}' " +
+                    "has no render spec (cast: ${castCopy.keys.sorted()})"
+            }
             placements[characterFrame.characterId] = characterFrame.placement
             poses[characterFrame.characterId] =
                 StandardPoses.resolveStep(characterFrame.behavior)
@@ -302,9 +300,8 @@ public fun parseArgb(text: String): Int {
     require(cleaned.length == RGB_HEX_LENGTH || cleaned.length == ARGB_HEX_LENGTH) {
         "colour must be RRGGBB or AARRGGBB hex: '$text'"
     }
-    val value =
-        cleaned.toLongOrNull(HEX_RADIX)
-            ?: throw IllegalArgumentException("colour is not hex: '$text'")
+    val value = cleaned.toLongOrNull(HEX_RADIX)
+    require(value != null) { "colour is not hex: '$text'" }
     return if (cleaned.length == RGB_HEX_LENGTH) {
         (OPAQUE_ALPHA_MASK or value).toInt()
     } else {

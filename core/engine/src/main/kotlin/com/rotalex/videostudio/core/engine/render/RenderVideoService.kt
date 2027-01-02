@@ -118,10 +118,23 @@ private data class ChunkRenderContext(
 private data class InstrumentationInputs(
     val timings: StageTimings,
     val chunkTimings: List<RenderChunkTiming>,
-    val resumableCount: Int,
-    val totalChunks: Int,
     val narrationDurationS: Double,
     val plannedDurationS: Double,
+)
+
+/**
+ * One parallel render unit after deterministic pre-splitting, with
+ * its own directory, generated source, resume factors and resume
+ * verdict. Resume identity is per unit (exact frame range), never
+ * per parent chunk index: pre-split halves share the parent index,
+ * so an index-keyed verdict leaks the parent's resume metadata
+ * into halves whose directories hold no such PNGs.
+ */
+private data class PlannedChunkUnit(
+    val chunk: FrameChunk,
+    val dirName: String,
+    val factors: ResumeKeyFactors,
+    val resumable: Boolean,
 )
 
 /**
@@ -282,7 +295,7 @@ class RenderVideoService(
                 assembled = sequential.assembled
                 assembleMs = sequential.assembleMs
             } else {
-                val parallelResult = renderChunksParallel(context, chunks, framesDir, resumable, factorsByChunk)
+                val parallelResult = renderChunksParallel(context, chunks, framesDir)
                 chunkTimings += parallelResult.timings
                 assembled = parallelResult.assembled
                 // Assembly is interleaved with rendering on the scheduler callbacks; folded into fastCompose stage.
@@ -329,8 +342,6 @@ class RenderVideoService(
                                     qaMs = qaMs,
                                 ),
                             chunkTimings = chunkTimings,
-                            resumableCount = resumable.size,
-                            totalChunks = chunks.size,
                             narrationDurationS = narrationDurationS,
                             plannedDurationS = plannedDurationS,
                         ),
@@ -450,42 +461,44 @@ class RenderVideoService(
         )
     }
 
-    /** Writes the unit's Frames.kt when the upfront generation did not (split units). */
+    /**
+     * Writes the unit's generated Frames.kt unconditionally.
+     * Split-unit directories are not covered by the upfront
+     * generation, so a Frames.kt left by an earlier render of a
+     * different script would otherwise be rendered (and cached
+     * under the current chunk key) as if it were current.
+     */
     private fun ensureFramesFile(
         context: ChunkRenderContext,
         chunk: FrameChunk,
         chunkDir: Path,
     ) {
-        val framesFile = chunkDir.resolve("Frames.kt")
-        if (Files.isRegularFile(framesFile)) return
-        val generated =
-            context.generatedFrames[chunkDir.fileName.toString() + "/Frames.kt"]
-                ?: parts.framesGenerator.generate(
-                    context.plan,
-                    chunk,
-                    account = context.account,
-                    themeAccount = context.themeAccount,
-                    themeRoles = context.themeRoles,
-                )
+        val generated = generatedForUnit(context, chunkDir.fileName.toString(), chunk)
         Files.createDirectories(chunkDir)
-        Files.writeString(framesFile, generated)
+        Files.writeString(chunkDir.resolve("Frames.kt"), generated)
     }
 
-    /** Resume factors for a unit chunk (split halves included), from shared hashes. */
-    private fun factorsForUnit(
+    /** Generated Frames.kt content for one unit directory and frame range. */
+    private fun generatedForUnit(
         context: ChunkRenderContext,
-        unit: ScheduledUnit<RenderChunkTiming>,
-    ): ResumeKeyFactors {
-        val generated =
-            context.generatedFrames[unit.id + "/Frames.kt"]
-                ?: parts.framesGenerator.generate(
-                    context.plan,
-                    unit.chunk,
-                    account = context.account,
-                    themeAccount = context.themeAccount,
-                    themeRoles = context.themeRoles,
-                )
-        return ResumeKeyFactors(
+        dirName: String,
+        chunk: FrameChunk,
+    ): String =
+        context.generatedFrames[dirName + "/Frames.kt"]
+            ?: parts.framesGenerator.generate(
+                context.plan,
+                chunk,
+                account = context.account,
+                themeAccount = context.themeAccount,
+                themeRoles = context.themeRoles,
+            )
+
+    /** Resume factors for generated source [generated], from shared hashes. */
+    private fun factorsForGenerated(
+        context: ChunkRenderContext,
+        generated: String,
+    ): ResumeKeyFactors =
+        ResumeKeyFactors(
             framesSha256 = sha256Hex(generated.encodeToByteArray()),
             density = context.req.density,
             size = context.req.size,
@@ -495,6 +508,49 @@ class RenderVideoService(
             binarySha256 = context.sharedHashes.binarySha256,
             fontsSha256 = context.sharedHashes.fontsSha256,
         )
+
+    /** Resume factors for a scheduler unit (timing-split children included). */
+    private fun factorsForUnit(
+        context: ChunkRenderContext,
+        unit: ScheduledUnit<RenderChunkTiming>,
+    ): ResumeKeyFactors = factorsForGenerated(context, generatedForUnit(context, unit.id, unit.chunk))
+
+    /**
+     * Plans one pre-split unit with its own resume verdict: the
+     * directory, generated source and factors all describe the
+     * unit's exact frame range, so a half can resume from its own
+     * earlier render and can never inherit the parent chunk's.
+     * A partition change (worker count, chunk size) lands on
+     * different directories and simply re-renders or hits the CAS.
+     */
+    private fun plannedUnit(
+        context: ChunkRenderContext,
+        chunks: List<FrameChunk>,
+        chunk: FrameChunk,
+        framesDir: Path,
+    ): PlannedChunkUnit {
+        val plainName = String.format(Locale.ROOT, "chunk-%03d", chunk.index)
+        val original = chunks.firstOrNull { it.index == chunk.index }
+        val dirName =
+            if (original != null &&
+                original.startFrame == chunk.startFrame &&
+                original.frameCount == chunk.frameCount
+            ) {
+                plainName
+            } else {
+                plainName + "-s" + chunk.startFrame
+            }
+        val generated = generatedForUnit(context, dirName, chunk)
+        val factors = factorsForGenerated(context, generated)
+        val resumable =
+            context.req.resume &&
+                ChunkResumeStore.isResumable(
+                    dir = framesDir.resolve(dirName),
+                    generatedFrames = generated,
+                    factors = factors,
+                    frameCount = chunk.frameCount,
+                )
+        return PlannedChunkUnit(chunk = chunk, dirName = dirName, factors = factors, resumable = resumable)
     }
 
     /** Sequential chunk phase (parallelism 1): the Phase 1-3 loop, unchanged. */
@@ -544,36 +600,15 @@ class RenderVideoService(
         context: ChunkRenderContext,
         chunks: List<FrameChunk>,
         framesDir: Path,
-        resumable: Set<Int>,
-        factorsByChunk: Map<Int, ResumeKeyFactors>,
     ): ParallelRenderResult {
         val scheduler = chunkScheduler(context)
         val units =
             deterministicPreSplit(chunks, seams.maxParallelChunks()).map { chunk ->
-                val plainName = String.format(Locale.ROOT, "chunk-%03d", chunk.index)
-                // Pre-split halves share the parent index; their
-                // unit id carries the frame range so directories,
-                // scheduler order and resume identity stay unique.
-                // Only an unsplit chunk may reuse resume metadata.
-                val original = chunks.firstOrNull { it.index == chunk.index }
-                val dirName =
-                    if (original != null &&
-                        original.startFrame == chunk.startFrame &&
-                        original.frameCount == chunk.frameCount
-                    ) {
-                        plainName
-                    } else {
-                        plainName + "-s" + chunk.startFrame
-                    }
-                val pool =
-                    if (dirName == plainName && chunk.index in resumable) {
-                        ChunkPool.IO
-                    } else {
-                        ChunkPool.RENDER
-                    }
-                ScheduledUnit(id = dirName, chunk = chunk, pool = pool) { unit ->
+                val planned = plannedUnit(context, chunks, chunk, framesDir)
+                val pool = if (planned.resumable) ChunkPool.IO else ChunkPool.RENDER
+                ScheduledUnit(id = planned.dirName, chunk = planned.chunk, pool = pool) { unit ->
                     val unitDir = framesDir.resolve(unit.id)
-                    if (unit.id == dirName && unit.chunk.index in resumable) {
+                    if (unit.id == planned.dirName && planned.resumable) {
                         RenderChunkTiming(
                             chunkIndex = unit.chunk.index,
                             durationMs = 0,
@@ -584,7 +619,7 @@ class RenderVideoService(
                         )
                     } else {
                         val factors =
-                            factorsByChunk[unit.chunk.index]?.takeIf { unit.id == dirName }
+                            planned.factors.takeIf { unit.id == planned.dirName }
                                 ?: factorsForUnit(context, unit)
                         renderOrReuseChunk(context, unit.chunk, unitDir, factors)
                     }
@@ -704,8 +739,8 @@ class RenderVideoService(
                     binaryIdentity("fast-compose", fastCompose.resolveBinary()),
                     binaryIdentity("ffmpeg", encoder.binaryPath()),
                 ),
-            cacheHits = inputs.resumableCount,
-            cacheMisses = inputs.totalChunks - inputs.resumableCount,
+            cacheHits = inputs.chunkTimings.count { it.cacheHit },
+            cacheMisses = inputs.chunkTimings.count { !it.cacheHit },
             narrationDurationS = inputs.narrationDurationS,
             plannedDurationS = inputs.plannedDurationS,
             audioDeltaS = abs(inputs.narrationDurationS - inputs.plannedDurationS),
@@ -892,7 +927,7 @@ internal fun deterministicPreSplit(
             result
                 .filter { it.frameCount >= 2 * MIN_SPLIT_FRAMES }
                 .maxByOrNull { it.frameCount }
-                ?: break
+        if (candidate == null) break
         val firstCount = candidate.frameCount / 2
         val first = candidate.copy(frameCount = firstCount)
         val second =

@@ -53,6 +53,19 @@ data class TuiTanda(
     val warnings: List<String>,
 )
 
+/**
+ * One studio project as listed by the API server. Projects live
+ * on the server, so this list is only populated while the TUI
+ * is connected; local-workspace mode leaves it empty and says so.
+ */
+@Serializable
+data class TuiProject(
+    val id: String,
+    val name: String,
+    val account: String,
+    val cueCount: Int = 0,
+)
+
 @Serializable
 data class TuiJob(
     val id: String,
@@ -86,6 +99,7 @@ data class TuiSnapshot(
     val accounts: List<TuiAccount>,
     val board: TuiBoard? = null,
     val tanda: TuiTanda? = null,
+    val projects: List<TuiProject> = emptyList(),
     val jobs: List<TuiJob> = emptyList(),
     val hardware: TuiHardware? = null,
     val gateAlerts: List<String> = emptyList(),

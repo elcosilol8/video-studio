@@ -20,6 +20,11 @@ internal fun tuiFixtureSnapshot(): TuiSnapshot =
                 findings = listOf(TuiFinding("FAIL", "T-x", "broken")),
             ),
         tanda = TuiTanda(upToDate = 1, pending = 2, warnings = listOf("stale")),
+        projects =
+            listOf(
+                TuiProject("demo", "Demo", "a1", cueCount = 3),
+                TuiProject("launch", "Launch", "a2"),
+            ),
         jobs =
             listOf(
                 TuiJob("job-1", "running", "local", "s1"),

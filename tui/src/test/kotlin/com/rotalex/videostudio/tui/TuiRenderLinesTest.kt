@@ -109,7 +109,7 @@ class TuiRenderLinesTest {
             lines.contains("Server: http://127.0.0.1:8080 · Connected"),
             lines.toString(),
         )
-        assertTrue(lines.contains("Overview  [Accounts]  Jobs  Actions"), lines.toString())
+        assertTrue(lines.contains("Overview  Projects  [Accounts]  Jobs  Actions"), lines.toString())
         assertTrue(lines.contains("  a1  Alpha  [active]"), lines.toString())
         assertTrue(lines.contains("> a2  Beta  [paused]"), lines.toString())
         assertTrue(lines.contains("  a2 · Beta"), lines.toString())

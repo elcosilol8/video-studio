@@ -87,7 +87,7 @@ class TuiInteractionTest {
         assertEquals(TuiSection.Jobs, state.section)
         state = key(state, "ArrowLeft").state
         assertEquals(TuiSection.Accounts, state.section)
-        state = key(state, "4").state
+        state = key(state, "5").state
         assertEquals(TuiSection.Actions, state.section)
         state = key(state, "1").state
         assertEquals(TuiSection.Overview, state.section)

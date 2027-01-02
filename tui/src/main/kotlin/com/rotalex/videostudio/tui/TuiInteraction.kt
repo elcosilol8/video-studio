@@ -5,6 +5,7 @@ enum class TuiSection(
     val label: String,
 ) {
     Overview("Overview"),
+    Projects("Projects"),
     Accounts("Accounts"),
     Jobs("Jobs"),
     Actions("Actions"),
@@ -14,6 +15,12 @@ enum class TuiSection(
 enum class TuiEditField {
     Server,
     Token,
+}
+
+/** Project field being edited in the create-project form. */
+enum class TuiProjectField {
+    Name,
+    Account,
 }
 
 /**
@@ -32,6 +39,9 @@ data class TuiUiState(
     val editing: TuiEditField? = null,
     val serverDraft: String = "",
     val tokenDraft: String = "",
+    val creatingProject: TuiProjectField? = null,
+    val projectNameDraft: String = "",
+    val projectAccountDraft: String = "",
 )
 
 /** Side effect the terminal host must perform after a key. */
@@ -55,6 +65,12 @@ sealed interface TuiEffect {
     data class Reconnect(
         val serverUrl: String,
         val token: String?,
+    ) : TuiEffect
+
+    /** Create one project on the connected server. */
+    data class CreateProject(
+        val name: String,
+        val account: String,
     ) : TuiEffect
 }
 
@@ -83,6 +99,7 @@ fun tuiRowCount(
 ): Int =
     when (section) {
         TuiSection.Overview -> 1
+        TuiSection.Projects -> snapshot.projects.size
         TuiSection.Accounts -> snapshot.accounts.size
         TuiSection.Jobs -> snapshot.jobs.size
         TuiSection.Actions -> snapshot.actions.size
@@ -92,13 +109,17 @@ fun tuiRowCount(
  * Applies one key to the TUI state. When [connected] is
  * false the dashboard is replaced by the full connection
  * placeholder: only quit, retry, help, and manual
- * server/token editing respond.
+ * server/token editing respond. [localMode] is the explicit
+ * `--local` workspace dashboard: it counts as connected for
+ * navigation, but server-backed actions such as creating a
+ * project refuse instead of pretending to work offline.
  */
 fun handleTuiKey(
     state: TuiUiState,
     snapshot: TuiSnapshot,
     connected: Boolean,
     event: TuiKeyEvent,
+    localMode: Boolean = false,
 ): TuiKeyResult =
     when {
         event.ctrl && (event.key == "c" || event.key == "C") -> {
@@ -107,6 +128,10 @@ fun handleTuiKey(
 
         state.editing != null -> {
             handleEditKey(state, event.key)
+        }
+
+        state.creatingProject != null -> {
+            handleProjectFormKey(state, event.key)
         }
 
         state.showHelp -> {
@@ -121,7 +146,7 @@ fun handleTuiKey(
         }
 
         else -> {
-            handleDashboardKey(state, snapshot, event)
+            handleDashboardKey(state, snapshot, event, localMode)
         }
     }
 
@@ -220,16 +245,105 @@ private fun handleEditKey(
         }
     }
 
+private fun handleProjectFormKey(
+    state: TuiUiState,
+    key: String,
+): TuiKeyResult =
+    when (key) {
+        "Escape" -> {
+            TuiKeyResult(
+                state.copy(creatingProject = null, status = "Create project cancelled"),
+            )
+        }
+
+        "Tab" -> {
+            TuiKeyResult(
+                state.copy(
+                    creatingProject =
+                        if (state.creatingProject == TuiProjectField.Name) {
+                            TuiProjectField.Account
+                        } else {
+                            TuiProjectField.Name
+                        },
+                ),
+            )
+        }
+
+        "Enter" -> {
+            submitProjectForm(state)
+        }
+
+        "Backspace", "Delete" -> {
+            TuiKeyResult(
+                if (state.creatingProject == TuiProjectField.Name) {
+                    state.copy(projectNameDraft = state.projectNameDraft.dropLast(1))
+                } else {
+                    state.copy(projectAccountDraft = state.projectAccountDraft.dropLast(1))
+                },
+            )
+        }
+
+        else -> {
+            if (key.length == 1) {
+                TuiKeyResult(
+                    if (state.creatingProject == TuiProjectField.Name) {
+                        state.copy(projectNameDraft = state.projectNameDraft + key)
+                    } else {
+                        state.copy(projectAccountDraft = state.projectAccountDraft + key)
+                    },
+                )
+            } else {
+                TuiKeyResult(state)
+            }
+        }
+    }
+
+private fun submitProjectForm(state: TuiUiState): TuiKeyResult =
+    when {
+        state.projectNameDraft.isBlank() -> {
+            TuiKeyResult(
+                state.copy(
+                    creatingProject = TuiProjectField.Name,
+                    status = "Project name is required",
+                ),
+            )
+        }
+
+        state.creatingProject == TuiProjectField.Name -> {
+            TuiKeyResult(
+                state.copy(creatingProject = TuiProjectField.Account, status = null),
+            )
+        }
+
+        state.projectAccountDraft.isBlank() -> {
+            TuiKeyResult(state.copy(status = "Account is required"))
+        }
+
+        else -> {
+            TuiKeyResult(
+                state.copy(
+                    creatingProject = null,
+                    status = "Creating project…",
+                ),
+                TuiEffect.CreateProject(
+                    name = state.projectNameDraft.trim(),
+                    account = state.projectAccountDraft.trim(),
+                ),
+            )
+        }
+    }
+
 private fun handleDashboardKey(
     state: TuiUiState,
     snapshot: TuiSnapshot,
     event: TuiKeyEvent,
+    localMode: Boolean,
 ): TuiKeyResult {
     sectionTarget(state.section, event.key, event.shift)?.let { target ->
         return TuiKeyResult(state.copy(section = target, selected = 0, detail = null))
     }
     return movementResult(state, snapshot, event.key)
-        ?: commandResult(state, snapshot, event.key)
+        ?: commandResult(state, snapshot, event.key, localMode)
 }
 
 private fun movementResult(
@@ -261,6 +375,7 @@ private fun commandResult(
     state: TuiUiState,
     snapshot: TuiSnapshot,
     key: String,
+    localMode: Boolean,
 ): TuiKeyResult =
     when (key) {
         "q" -> TuiKeyResult(state, TuiEffect.Quit)
@@ -268,8 +383,42 @@ private fun commandResult(
         "?" -> TuiKeyResult(state.copy(showHelp = true))
         "Escape" -> TuiKeyResult(state.copy(detail = null, status = null))
         "c" -> TuiKeyResult(state.copy(editing = TuiEditField.Server, status = null))
+        "n" -> openProjectForm(state, snapshot, localMode)
         "Enter" -> activate(state, snapshot)
         else -> TuiKeyResult(state)
+    }
+
+private fun openProjectForm(
+    state: TuiUiState,
+    snapshot: TuiSnapshot,
+    localMode: Boolean,
+): TuiKeyResult =
+    when {
+        state.section != TuiSection.Projects -> {
+            TuiKeyResult(state)
+        }
+
+        localMode -> {
+            TuiKeyResult(
+                state.copy(
+                    status =
+                        "Projects live on the server — restart without --local " +
+                            "to create one",
+                ),
+            )
+        }
+
+        else -> {
+            TuiKeyResult(
+                state.copy(
+                    creatingProject = TuiProjectField.Name,
+                    projectNameDraft = "",
+                    projectAccountDraft = snapshot.accounts.firstOrNull()?.id.orEmpty(),
+                    status = null,
+                    detail = null,
+                ),
+            )
+        }
     }
 
 private fun sectionTarget(
@@ -292,7 +441,7 @@ private fun sectionTarget(
             sections[(index + sections.size - 1) % sections.size]
         }
 
-        "1", "2", "3", "4" -> {
+        "1", "2", "3", "4", "5" -> {
             sections[key.toInt() - 1]
         }
 
@@ -315,6 +464,21 @@ private fun activate(
             activateJob(state, snapshot)
         }
 
+        TuiSection.Projects -> {
+            val project = snapshot.projects.getOrNull(state.selected)
+            if (project == null) {
+                TuiKeyResult(state.copy(status = "No project selected — n creates one"))
+            } else {
+                TuiKeyResult(
+                    state.copy(
+                        detail =
+                            "${project.id} · ${project.name} · " +
+                                "account ${project.account} · ${project.cueCount} cues",
+                    ),
+                )
+            }
+        }
+
         TuiSection.Accounts -> {
             val account = snapshot.accounts.getOrNull(state.selected)
             if (account == null) {
@@ -332,7 +496,8 @@ private fun activate(
             TuiKeyResult(
                 state.copy(
                     detail =
-                        "${snapshot.accounts.size} accounts · " +
+                        "${snapshot.projects.size} projects · " +
+                            "${snapshot.accounts.size} accounts · " +
                             "${snapshot.jobs.size} jobs · " +
                             "${snapshot.gateAlerts.size} gate alerts",
                 ),

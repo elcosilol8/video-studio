@@ -194,8 +194,9 @@ class TuiInteractionBranchesTest {
             TuiSection.Overview,
             key(TuiUiState(section = TuiSection.Actions), TuiKeyEvent("l")).state.section,
         )
-        assertEquals(TuiSection.Accounts, key(TuiUiState(), TuiKeyEvent("2")).state.section)
-        assertEquals(TuiSection.Jobs, key(TuiUiState(), TuiKeyEvent("3")).state.section)
+        assertEquals(TuiSection.Projects, key(TuiUiState(), TuiKeyEvent("2")).state.section)
+        assertEquals(TuiSection.Accounts, key(TuiUiState(), TuiKeyEvent("3")).state.section)
+        assertEquals(TuiSection.Jobs, key(TuiUiState(), TuiKeyEvent("4")).state.section)
         val jumped =
             key(TuiUiState(section = TuiSection.Jobs, selected = 1, detail = "old"), TuiKeyEvent("2"))
         assertEquals(0, jumped.state.selected)

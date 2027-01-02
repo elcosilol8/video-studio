@@ -5,6 +5,7 @@ import com.rotalex.videostudio.core.domain.Script
 import com.rotalex.videostudio.core.engine.audio.CommandOutcome
 import com.rotalex.videostudio.core.engine.audio.CommandRunner
 import com.rotalex.videostudio.core.engine.audio.WavAnalyzer
+import com.rotalex.videostudio.core.engine.audio.sha256Hex
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -161,7 +162,10 @@ class RenderVideoServiceTest {
             """.trimIndent()
     }
 
-    private fun service(stub: ScriptedRunner): RenderVideoService =
+    private fun service(
+        stub: ScriptedRunner,
+        seams: RenderSeams = RenderSeams(),
+    ): RenderVideoService =
         RenderVideoService(
             fastCompose =
                 FastComposeRunner(
@@ -177,6 +181,7 @@ class RenderVideoServiceTest {
                     ffmpegBinary = Path.of("/fake/ffmpeg"),
                     runner = stub,
                 ),
+            seams = seams,
         )
 
     @Test
@@ -313,6 +318,34 @@ class RenderVideoServiceTest {
         assertTrue(!Files.exists(badDir.resolve("render.lock")))
     }
 
+    private fun seedResumableChunk(
+        chunkDir: Path,
+        expectedFrames: String,
+    ) {
+        Files.writeString(chunkDir.resolve("Frames.kt"), expectedFrames)
+        repeat(120) { index ->
+            Files.write(chunkDir.resolve("frame-%03d.png".format(index)), pngBytes(1080, 1920))
+        }
+        ChunkResumeStore.write(
+            chunkDir,
+            ChunkResumeMetadata(
+                framesSha256 = sha256Hex(expectedFrames.encodeToByteArray()),
+                density = 4,
+                size = "270x480",
+                width = 1080,
+                height = 1920,
+                cardSourcesSha256 = "cards-test",
+                binarySha256 = "missing:/fake/fast-compose",
+                fontsSha256 = "none",
+                pngs =
+                    ChunkResumeStore.pngEntries(
+                        chunkDir,
+                        (0 until 120).map { index -> "frame-%03d.png".format(index) },
+                    ),
+            ),
+        )
+    }
+
     @Test
     fun `resume skips chunks already rendered with matching sources`() {
         val (narrationWav, duration) = narration()
@@ -337,13 +370,17 @@ class RenderVideoServiceTest {
                 themeAccount = "riqueza_mental",
                 themeRoles = roles,
             )
-        Files.writeString(chunkDir.resolve("Frames.kt"), expected)
-        repeat(120) { index ->
-            Files.write(chunkDir.resolve("frame-%03d.png".format(index)), pngBytes(1080, 1920))
-        }
+        seedResumableChunk(chunkDir, expected)
 
         val outcome =
-            service(stub).renderVideo(
+            service(
+                stub,
+                seams =
+                    RenderSeams(
+                        cardSourcesHash = { "cards-test" },
+                        fontDirs = listOf(temp.resolve("fonts")),
+                    ),
+            ).renderVideo(
                 RenderVideoRequest(
                     script = script(),
                     slug = "concept-drop-mental",

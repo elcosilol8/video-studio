@@ -63,7 +63,9 @@ data class ChunkResumeMetadata(
  * Reads/writes chunk resume metadata and decides chunk reuse.
  *
  * A chunk is reusable only when every key factor matches AND
- * every recorded PNG still hashes to its recorded bytes at the
+ * the recorded PNG entries are exactly the PNG files present
+ * (same names, no duplicates, no unrecorded extras) AND every
+ * recorded PNG still hashes to its recorded bytes at the
  * expected dimensions (a truncated or corrupted PNG with a
  * correct count is re-rendered, never reused).
  *
@@ -111,8 +113,12 @@ object ChunkResumeStore {
         val dirPngs = pngFiles(dir)
         if (!metadataPresent(dir)) return false
         val stored = read(dir)
+        val recordedNames = stored?.pngs?.map { it.name }.orEmpty()
+        val exactPngSet =
+            recordedNames.size == frameCount &&
+                recordedNames.toSet() == dirPngs.map { it.fileName.toString() }.toSet()
         val reusable =
-            stored != null && stored.matches(factors) && pngsMatch(dir, stored.pngs, factors)
+            stored != null && stored.matches(factors) && exactPngSet && pngsMatch(dir, stored.pngs, factors)
         return framesSha256 == factors.framesSha256 && dirPngs.size == frameCount && reusable
     }
 

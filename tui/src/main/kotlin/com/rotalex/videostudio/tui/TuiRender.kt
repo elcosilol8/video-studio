@@ -43,6 +43,15 @@ fun tuiLines(snapshot: TuiSnapshot): List<String> = buildList {
         }
     }
     add("")
+    add("== Projects ==")
+    if (snapshot.projects.isEmpty()) {
+        add("  (none listed — projects come from the connected server)")
+    } else {
+        for (project in snapshot.projects) {
+            add("  ${project.id}  ${project.name}  account=${project.account}")
+        }
+    }
+    add("")
     add("== Jobs ==")
     if (snapshot.jobs.isEmpty()) {
         add("  (none)")
@@ -126,6 +135,10 @@ fun tuiInteractiveLines(
             editLines(state)
         }
 
+        state.creatingProject != null -> {
+            projectFormLines(state)
+        }
+
         connection != null && !connection.connected -> {
             placeholderLines(state, connection)
         }
@@ -158,7 +171,7 @@ private fun dashboardLines(
         if (state.showHelp) {
             addAll(helpLines())
         } else {
-            addAll(sectionLines(snapshot, state))
+            addAll(sectionLines(snapshot, state, connection))
         }
         state.detail?.let { detail ->
             add("")
@@ -171,15 +184,19 @@ private fun dashboardLines(
             add(status)
         }
         add("")
-        add("↑/↓ move · Tab section · Enter open/run · r refresh · c server · ? help · q quit")
+        add(
+            "↑/↓ move · Tab section · Enter open/run · n new project · " +
+                "r refresh · c server · ? help · q quit",
+        )
     }
 
 internal fun helpLines(): List<String> =
     listOf(
         "Keys",
         "  ↑/k, ↓/j     move the cursor",
-        "  Tab, ←/h, →/l  switch section (1-4 jump directly)",
-        "  Enter        open the selected job/account, run the selected action",
+        "  Tab, ←/h, →/l  switch section (1-5 jump directly)",
+        "  Enter        open the selected project/job/account, run the selected action",
+        "  n            create a project (Projects section, connected server)",
         "  r            refresh snapshot and connection",
         "  c            change server and token manually",
         "  ?            toggle this help",
@@ -190,10 +207,15 @@ internal fun helpLines(): List<String> =
 private fun sectionLines(
     snapshot: TuiSnapshot,
     state: TuiUiState,
+    connection: TuiConnection?,
 ): List<String> =
     when (state.section) {
         TuiSection.Overview -> {
             overviewLines(snapshot)
+        }
+
+        TuiSection.Projects -> {
+            projectLines(snapshot, state, connection)
         }
 
         TuiSection.Accounts -> {
@@ -246,6 +268,7 @@ private fun overviewLines(snapshot: TuiSnapshot): List<String> =
         snapshot.tanda?.let { tanda ->
             add("  Tanda: ${tanda.upToDate} up to date · ${tanda.pending} pending")
         }
+        add("  Projects: ${snapshot.projects.size}")
         add("  Jobs: ${snapshot.jobs.size}")
         add("  Accounts: ${snapshot.accounts.size}")
         if (snapshot.gateAlerts.isEmpty()) {
@@ -263,6 +286,49 @@ private fun overviewLines(snapshot: TuiSnapshot): List<String> =
             add("  ERROR $error")
         }
     }
+
+private fun projectLines(
+    snapshot: TuiSnapshot,
+    state: TuiUiState,
+    connection: TuiConnection?,
+): List<String> =
+    when {
+        connection == null -> {
+            listOf(
+                "  (projects live on the server — restart without --local)",
+            )
+        }
+
+        snapshot.projects.isEmpty() -> {
+            listOf("  (no projects yet — press n to create one)")
+        }
+
+        else -> {
+            snapshot.projects.mapIndexed { index, project ->
+                "${cursor(index, state)}${project.id}  ${project.name}  " +
+                    "account=${project.account}  cues=${project.cueCount}"
+            }
+        }
+    }
+
+internal fun projectFormLines(state: TuiUiState): List<String> {
+    val nameCursor = if (state.creatingProject == TuiProjectField.Name) ">" else " "
+    val accountCursor = if (state.creatingProject == TuiProjectField.Account) ">" else " "
+    return buildList {
+        add("Video Studio — TUI")
+        add("")
+        add("Create project")
+        add("")
+        add("$nameCursor Name:    ${state.projectNameDraft}")
+        add("$accountCursor Account: ${state.projectAccountDraft}")
+        state.status?.let { status ->
+            add("")
+            add(status)
+        }
+        add("")
+        add("Type to edit · Enter next/create · Tab switch field · Esc cancel")
+    }
+}
 
 private fun cursor(
     index: Int,

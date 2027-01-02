@@ -76,8 +76,12 @@ private const val STAGE_PANE_WEIGHT: Float = 1.15f
 internal const val CONTENT_MAX_WIDTH_DP: Int = 720
 internal const val PREVIEW_MAX_WIDTH_DP: Int = 400
 internal const val PERCENT_FACTOR: Int = 100
+private const val HTTP_BAD_REQUEST: Int = 400
 private const val HTTP_UNAUTHORIZED: Int = 401
+private const val HTTP_NOT_FOUND: Int = 404
 private const val HTTP_CONFLICT: Int = 409
+private const val HTTP_TOO_MANY_REQUESTS: Int = 429
+private const val HTTP_SERVICE_UNAVAILABLE: Int = 503
 
 /**
  * Primary destinations. Settings is deliberately not one of
@@ -157,49 +161,112 @@ internal class EditorShellState(
         AutosaveController(
             save = { proj -> apiClient.saveProject(proj) },
             scope = scope,
-            onError = { errorText = friendlyError(it) },
+            onError = { noteFailure(it) },
         )
 
     val selectedCue get() = state.project?.cues?.firstOrNull { it.beatId == state.selectedBeatId }
     val themeAccount get() = themeAccountFor(state.themeAccount ?: state.project?.account, bundled)
 
+    /**
+     * Manual reload: a successful list probe clears any earlier
+     * error, a failed one replaces the studio with the
+     * connection placeholder (see [shellGate]).
+     */
     fun refresh() {
-        scope.launch {
-            loading = true
+        scope.launch { refreshNow() }
+    }
+
+    /**
+     * Reloads accounts and projects and records whether the
+     * server answered. [preservedError] is a mutation failure
+     * the reload must not erase: listing can succeed right
+     * after a rejected create, update or delete (for example a
+     * duplicate account answering 409), and the user still has
+     * to see why the change did not happen. A failed reload
+     * wins over the preserved error, since it describes the
+     * current connection state.
+     */
+    private suspend fun refreshNow(preservedError: String? = null) {
+        loading = true
+        try {
             val accountsResult = runCatching { apiClient.listAccounts() }
             val projectsResult = runCatching { apiClient.listProjects() }
             accountsResult.onSuccess { accounts = it }
             projectsResult.onSuccess { projects = it }
             val failure = accountsResult.exceptionOrNull() ?: projectsResult.exceptionOrNull()
             connected = failure == null
-            errorText = failure?.let { friendlyError(it) }
+            if (failure != null) {
+                noticeText = null
+            }
+            errorText = failure?.let { friendlyError(it) } ?: preservedError
+        } finally {
             loading = false
         }
     }
 
+    /**
+     * Spanish, status-specific message for a failed call. Only
+     * transport failures blame the connection; an answered
+     * request says what the server decided, so a validation or
+     * conflict error never reads as a connectivity problem.
+     * Local [IllegalStateException] messages are already
+     * user-facing copy (for example a record deleted elsewhere).
+     */
     private fun friendlyError(error: Throwable): String {
         val api = error as? StudioApiException
         return when (api?.status) {
+            HTTP_BAD_REQUEST -> "El servidor rechazó los datos. Revisá los valores e intentá de nuevo."
             HTTP_UNAUTHORIZED -> "Token rechazado. Revisá el token en Ajustes."
+            HTTP_NOT_FOUND -> "Ese registro ya no existe en el servidor."
             HTTP_CONFLICT -> "Ya existe un registro con ese identificador."
-            else -> "No se pudo consultar el servidor. Revisá la conexión en Ajustes."
+            HTTP_TOO_MANY_REQUESTS -> "Demasiadas solicitudes. Esperá un momento e intentá de nuevo."
+            HTTP_SERVICE_UNAVAILABLE -> "El servidor no está disponible por ahora. Intentá de nuevo en un momento."
+            null ->
+                (error as? IllegalStateException)?.message?.takeIf { it.isNotBlank() }
+                    ?: "No se pudo consultar el servidor. Revisá la conexión en Ajustes."
+            else -> "El servidor respondió ${api?.status}. Intentá de nuevo."
         }
     }
 
+    /**
+     * Records a failed call outside the list probe (mutation,
+     * autosave, project load). An unauthorized answer flips the
+     * shell to the disconnected placeholder immediately, where
+     * retry and server/token settings are the actions, instead
+     * of leaving a stale studio behind a banner.
+     */
+    private fun noteFailure(error: Throwable) {
+        noticeText = null
+        errorText = friendlyError(error)
+        if ((error as? StudioApiException)?.status == HTTP_UNAUTHORIZED) {
+            connected = false
+        }
+    }
+
+    /**
+     * Runs one create, update or delete, then reloads the
+     * libraries from the server. The mutation outcome survives
+     * that reload: success shows [notice], failure keeps its
+     * message even when listing works again.
+     */
     private fun runCrud(
         notice: String,
         block: suspend () -> Unit,
     ) {
         scope.launch {
             loading = true
-            runCatching { block() }
-                .onSuccess {
-                    noticeText = notice
-                    errorText = null
-                    connected = true
-                }.onFailure { errorText = friendlyError(it) }
-            loading = false
-            refresh()
+            val result = runCatching { block() }
+            result.onSuccess {
+                noticeText = notice
+                errorText = null
+                connected = true
+            }
+            val preservedError =
+                result.exceptionOrNull()?.let { failure ->
+                    noteFailure(failure)
+                    friendlyError(failure)
+                }
+            refreshNow(preservedError)
         }
     }
 
@@ -227,7 +294,9 @@ internal class EditorShellState(
 
     fun deleteProject(project: StudioProject) {
         runCrud("Proyecto eliminado.") {
-            apiClient.deleteProject(project.id)
+            if (!apiClient.deleteProject(project.id)) {
+                error("El proyecto ya no existe en el servidor.")
+            }
             projects = projects.filterNot { it.id == project.id }
         }
     }
@@ -275,19 +344,42 @@ internal class EditorShellState(
 
     fun deleteAccount(account: Account) {
         runCrud("Cuenta eliminada.") {
-            apiClient.deleteAccount(account.id)
+            if (!apiClient.deleteAccount(account.id)) {
+                error("La cuenta ya no existe en el servidor.")
+            }
             accounts = accounts.filterNot { it.id == account.id }
         }
     }
 
+    /**
+     * Opens [project] from the server. A project deleted
+     * elsewhere answers 404: say so and reload the library
+     * instead of silently keeping the previous project open.
+     */
     fun loadProject(
         project: StudioProject,
         scope: CoroutineScope,
     ) {
         scope.launch {
-            runCatching { apiClient.getProject(project.id) }
-                .onSuccess { loaded -> if (loaded != null) state = state.load(loaded) }
-                .onFailure { errorText = friendlyError(it) }
+            val result = runCatching { apiClient.getProject(project.id) }
+            val failure = result.exceptionOrNull()
+            val loaded = result.getOrNull()
+            when {
+                failure != null -> {
+                    noteFailure(failure)
+                }
+
+                loaded != null -> {
+                    state = state.load(loaded)
+                }
+
+                else -> {
+                    val message = "El proyecto ya no existe en el servidor."
+                    noticeText = null
+                    errorText = message
+                    refreshNow(preservedError = message)
+                }
+            }
         }
     }
 }

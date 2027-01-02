@@ -17,6 +17,19 @@ class TuiMosaicEffectTest {
         var refreshCalls = 0
         var activateCalls = mutableListOf<Pair<String, String?>>()
         var reconnectCalls = mutableListOf<Pair<String, String?>>()
+        var listedProjects: List<TuiProject> = tuiFixtureSnapshot().projects
+        var listCalls = 0
+        var createCalls = mutableListOf<Pair<String, String>>()
+        var createOutcome: TuiProjectCreateOutcome =
+            TuiProjectCreateOutcome(
+                result =
+                    TuiActionResult(
+                        actionId = "create-project",
+                        ok = true,
+                        message = "Project created: fresh · Fresh",
+                    ),
+                projectId = "fresh",
+            )
 
         fun apply(
             host: TuiHostState,
@@ -36,6 +49,14 @@ class TuiMosaicEffectTest {
                 onReconnect = { serverUrl, token ->
                     reconnectCalls += serverUrl to token
                     probed
+                },
+                onListProjects = {
+                    listCalls++
+                    listedProjects
+                },
+                onCreateProject = { _, name, account ->
+                    createCalls += name to account
+                    createOutcome
                 },
             )
     }
