@@ -9,9 +9,8 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -27,7 +26,7 @@ import kotlin.test.assertTrue
 class StudioEditorShellCrudTest {
     private val jsonHeaders = headersOf(HttpHeaders.ContentType, "application/json")
 
-    private fun TestScope.holder(
+    private fun CoroutineScope.holder(
         mutationStatus: HttpStatusCode,
         listStatus: HttpStatusCode = HttpStatusCode.OK,
     ): EditorShellState {
@@ -37,11 +36,13 @@ class StudioEditorShellCrudTest {
                     val path = request.url.encodedPath
                     when {
                         request.method == HttpMethod.Get &&
-                            (path == "/api/accounts" || path == "/api/projects") ->
+                            (path == "/api/accounts" || path == "/api/projects") -> {
                             respond("[]", listStatus, jsonHeaders)
+                        }
 
-                        else ->
+                        else -> {
                             respond("""{"error":"rejected"}""", mutationStatus, jsonHeaders)
+                        }
                     }
                 }
             }
@@ -66,19 +67,17 @@ class StudioEditorShellCrudTest {
 
     @Test
     fun `duplicate account conflict survives the library reload`() =
-        runTest {
+        runBlocking {
             val holder = holder(HttpStatusCode.Conflict)
 
-            holder.createAccount(accountForm())
-            advanceUntilIdle()
+            holder.createAccount(accountForm()).join()
 
             assertEquals("Ya existe un registro con ese identificador.", holder.errorText)
             assertNull(holder.noticeText)
             assertEquals(true, holder.connected)
             assertFalse(holder.loading)
 
-            holder.refresh()
-            advanceUntilIdle()
+            holder.refresh().join()
 
             assertNull(holder.errorText)
             assertEquals(true, holder.connected)
@@ -86,15 +85,14 @@ class StudioEditorShellCrudTest {
 
     @Test
     fun `unauthorized mutation drops to the disconnected state`() =
-        runTest {
+        runBlocking {
             val holder =
                 holder(
                     mutationStatus = HttpStatusCode.Unauthorized,
                     listStatus = HttpStatusCode.Unauthorized,
                 )
 
-            holder.createAccount(accountForm())
-            advanceUntilIdle()
+            holder.createAccount(accountForm()).join()
 
             assertEquals(false, holder.connected)
             assertEquals("Token rechazado. Revisá el token en Ajustes.", holder.errorText)
@@ -103,11 +101,10 @@ class StudioEditorShellCrudTest {
 
     @Test
     fun `unauthorized mutation with a working reload keeps the message in the banner`() =
-        runTest {
+        runBlocking {
             val holder = holder(HttpStatusCode.Unauthorized)
 
-            holder.createAccount(accountForm())
-            advanceUntilIdle()
+            holder.createAccount(accountForm()).join()
 
             assertEquals(true, holder.connected)
             assertEquals("Token rechazado. Revisá el token en Ajustes.", holder.errorText)
@@ -115,11 +112,10 @@ class StudioEditorShellCrudTest {
 
     @Test
     fun `bad request is reported as rejected data, not as a connection problem`() =
-        runTest {
+        runBlocking {
             val holder = holder(HttpStatusCode.BadRequest)
 
-            holder.createProject("Demo", "demo")
-            advanceUntilIdle()
+            holder.createProject("Demo", "demo").join()
 
             val message = holder.errorText.orEmpty()
             assertTrue(message.contains("rechazó los datos"), message)
@@ -129,11 +125,10 @@ class StudioEditorShellCrudTest {
 
     @Test
     fun `deleting a project that is already gone is not a success notice`() =
-        runTest {
+        runBlocking {
             val holder = holder(HttpStatusCode.NotFound)
 
-            holder.deleteProject(StudioProject(id = "demo", name = "Demo", account = "demo"))
-            advanceUntilIdle()
+            holder.deleteProject(StudioProject(id = "demo", name = "Demo", account = "demo")).join()
 
             assertEquals("El proyecto ya no existe en el servidor.", holder.errorText)
             assertNull(holder.noticeText)
@@ -142,14 +137,14 @@ class StudioEditorShellCrudTest {
 
     @Test
     fun `opening a project that is already gone says so and reloads`() =
-        runTest {
+        runBlocking {
             val holder = holder(HttpStatusCode.NotFound)
 
-            holder.loadProject(
-                StudioProject(id = "demo", name = "Demo", account = "demo"),
-                this,
-            )
-            advanceUntilIdle()
+            holder
+                .loadProject(
+                    StudioProject(id = "demo", name = "Demo", account = "demo"),
+                    this,
+                ).join()
 
             assertEquals("El proyecto ya no existe en el servidor.", holder.errorText)
             assertEquals(true, holder.connected)

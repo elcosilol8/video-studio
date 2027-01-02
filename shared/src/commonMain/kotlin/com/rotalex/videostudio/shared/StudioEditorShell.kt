@@ -172,9 +172,7 @@ internal class EditorShellState(
      * error, a failed one replaces the studio with the
      * connection placeholder (see [shellGate]).
      */
-    fun refresh() {
-        scope.launch { refreshNow() }
-    }
+    fun refresh() = scope.launch { refreshNow() }
 
     /**
      * Reloads accounts and projects and records whether the
@@ -215,16 +213,38 @@ internal class EditorShellState(
     private fun friendlyError(error: Throwable): String {
         val api = error as? StudioApiException
         return when (api?.status) {
-            HTTP_BAD_REQUEST -> "El servidor rechazó los datos. Revisá los valores e intentá de nuevo."
-            HTTP_UNAUTHORIZED -> "Token rechazado. Revisá el token en Ajustes."
-            HTTP_NOT_FOUND -> "Ese registro ya no existe en el servidor."
-            HTTP_CONFLICT -> "Ya existe un registro con ese identificador."
-            HTTP_TOO_MANY_REQUESTS -> "Demasiadas solicitudes. Esperá un momento e intentá de nuevo."
-            HTTP_SERVICE_UNAVAILABLE -> "El servidor no está disponible por ahora. Intentá de nuevo en un momento."
-            null ->
+            HTTP_BAD_REQUEST -> {
+                "El servidor rechazó los datos. Revisá los valores e intentá de nuevo."
+            }
+
+            HTTP_UNAUTHORIZED -> {
+                "Token rechazado. Revisá el token en Ajustes."
+            }
+
+            HTTP_NOT_FOUND -> {
+                "Ese registro ya no existe en el servidor."
+            }
+
+            HTTP_CONFLICT -> {
+                "Ya existe un registro con ese identificador."
+            }
+
+            HTTP_TOO_MANY_REQUESTS -> {
+                "Demasiadas solicitudes. Esperá un momento e intentá de nuevo."
+            }
+
+            HTTP_SERVICE_UNAVAILABLE -> {
+                "El servidor no está disponible por ahora. Intentá de nuevo en un momento."
+            }
+
+            null -> {
                 (error as? IllegalStateException)?.message?.takeIf { it.isNotBlank() }
                     ?: "No se pudo consultar el servidor. Revisá la conexión en Ajustes."
-            else -> "El servidor respondió ${api?.status}. Intentá de nuevo."
+            }
+
+            else -> {
+                "El servidor respondió ${api?.status}. Intentá de nuevo."
+            }
         }
     }
 
@@ -252,56 +272,49 @@ internal class EditorShellState(
     private fun runCrud(
         notice: String,
         block: suspend () -> Unit,
-    ) {
-        scope.launch {
-            loading = true
-            val result = runCatching { block() }
-            result.onSuccess {
-                noticeText = notice
-                errorText = null
-                connected = true
-            }
-            val preservedError =
-                result.exceptionOrNull()?.let { failure ->
-                    noteFailure(failure)
-                    friendlyError(failure)
-                }
-            refreshNow(preservedError)
+    ) = scope.launch {
+        loading = true
+        val result = runCatching { block() }
+        result.onSuccess {
+            noticeText = notice
+            errorText = null
+            connected = true
         }
+        val preservedError =
+            result.exceptionOrNull()?.let { failure ->
+                noteFailure(failure)
+                friendlyError(failure)
+            }
+        refreshNow(preservedError)
     }
 
     fun createProject(
         name: String,
         account: String,
-    ) {
-        runCrud("Proyecto creado.") {
-            val created = apiClient.createProject(StudioProjectDraft(name, account))
-            projects = projects + created
-            state = state.load(created)
-        }
+    ) = runCrud("Proyecto creado.") {
+        val created = apiClient.createProject(StudioProjectDraft(name, account))
+        projects = projects + created
+        state = state.load(created)
     }
 
     fun updateProject(
         project: StudioProject,
         name: String,
         account: String,
-    ) {
-        runCrud("Proyecto actualizado.") {
-            val saved = apiClient.saveProject(project.copy(name = name, account = account))
-            projects = projects.map { if (it.id == saved.id) saved else it }
-        }
+    ) = runCrud("Proyecto actualizado.") {
+        val saved = apiClient.saveProject(project.copy(name = name, account = account))
+        projects = projects.map { if (it.id == saved.id) saved else it }
     }
 
-    fun deleteProject(project: StudioProject) {
+    fun deleteProject(project: StudioProject) =
         runCrud("Proyecto eliminado.") {
             if (!apiClient.deleteProject(project.id)) {
                 error("El proyecto ya no existe en el servidor.")
             }
             projects = projects.filterNot { it.id == project.id }
         }
-    }
 
-    fun createAccount(form: AccountForm) {
+    fun createAccount(form: AccountForm) =
         runCrud("Cuenta creada.") {
             val account =
                 Account(
@@ -319,37 +332,33 @@ internal class EditorShellState(
                 )
             accounts = accounts + apiClient.createAccount(bundle).account
         }
-    }
 
     fun updateAccount(
         account: Account,
         form: AccountForm,
-    ) {
-        runCrud("Cuenta actualizada.") {
-            val existing =
-                apiClient.getAccount(account.id)
-                    ?: error("La cuenta ya no existe en el servidor.")
-            val updated =
-                existing.account.copy(
-                    label = form.label,
-                    seed = form.seed,
-                    variant = form.variant,
-                    voiceId = form.voiceId,
-                    status = form.status,
-                )
-            val saved = apiClient.updateAccount(existing.copy(account = updated)).account
-            accounts = accounts.map { if (it.id == saved.id) saved else it }
-        }
+    ) = runCrud("Cuenta actualizada.") {
+        val existing =
+            apiClient.getAccount(account.id)
+                ?: error("La cuenta ya no existe en el servidor.")
+        val updated =
+            existing.account.copy(
+                label = form.label,
+                seed = form.seed,
+                variant = form.variant,
+                voiceId = form.voiceId,
+                status = form.status,
+            )
+        val saved = apiClient.updateAccount(existing.copy(account = updated)).account
+        accounts = accounts.map { if (it.id == saved.id) saved else it }
     }
 
-    fun deleteAccount(account: Account) {
+    fun deleteAccount(account: Account) =
         runCrud("Cuenta eliminada.") {
             if (!apiClient.deleteAccount(account.id)) {
                 error("La cuenta ya no existe en el servidor.")
             }
             accounts = accounts.filterNot { it.id == account.id }
         }
-    }
 
     /**
      * Opens [project] from the server. A project deleted
@@ -359,26 +368,24 @@ internal class EditorShellState(
     fun loadProject(
         project: StudioProject,
         scope: CoroutineScope,
-    ) {
-        scope.launch {
-            val result = runCatching { apiClient.getProject(project.id) }
-            val failure = result.exceptionOrNull()
-            val loaded = result.getOrNull()
-            when {
-                failure != null -> {
-                    noteFailure(failure)
-                }
+    ) = scope.launch {
+        val result = runCatching { apiClient.getProject(project.id) }
+        val failure = result.exceptionOrNull()
+        val loaded = result.getOrNull()
+        when {
+            failure != null -> {
+                noteFailure(failure)
+            }
 
-                loaded != null -> {
-                    state = state.load(loaded)
-                }
+            loaded != null -> {
+                state = state.load(loaded)
+            }
 
-                else -> {
-                    val message = "El proyecto ya no existe en el servidor."
-                    noticeText = null
-                    errorText = message
-                    refreshNow(preservedError = message)
-                }
+            else -> {
+                val message = "El proyecto ya no existe en el servidor."
+                noticeText = null
+                errorText = message
+                refreshNow(preservedError = message)
             }
         }
     }

@@ -151,7 +151,7 @@ class TuiSnapshotService(
                     )
                 }
             }.onFailure { error -> errors += "accounts: ${error.message ?: error}" }
-            .getOrDefault(emptyList())
+                .getOrDefault(emptyList())
 
         val board =
             runCatching {
@@ -162,13 +162,14 @@ class TuiSnapshotService(
                         currentPackages = report.matrix.current.size,
                         withoutPackage = report.matrix.withoutPackage,
                         protection = report.protection,
-                        findings = report.findings.map { finding ->
-                            TuiFinding(finding.severity, finding.rule, finding.detail)
-                        },
+                        findings =
+                            report.findings.map { finding ->
+                                TuiFinding(finding.severity, finding.rule, finding.detail)
+                            },
                     )
                 }
             }.onFailure { error -> errors += "board: ${error.message ?: error}" }
-            .getOrNull()
+                .getOrNull()
 
         val tanda =
             runCatching {
@@ -180,12 +181,12 @@ class TuiSnapshotService(
                     )
                 }
             }.onFailure { error -> errors += "tanda: ${error.message ?: error}" }
-            .getOrNull()
+                .getOrNull()
 
         val jobs =
             runCatching { jobsProvider() }
-            .onFailure { error -> errors += "jobs: ${error.message ?: error}" }
-            .getOrDefault(emptyList())
+                .onFailure { error -> errors += "jobs: ${error.message ?: error}" }
+                .getOrDefault(emptyList())
 
         val hardware =
             runCatching {
@@ -199,12 +200,14 @@ class TuiSnapshotService(
                     )
                 }
             }.onFailure { error -> errors += "hardware: ${error.message ?: error}" }
-            .getOrNull()
+                .getOrNull()
 
-        val gateAlerts = board?.findings
-            ?.filter { it.severity.equals("FAIL", ignoreCase = true) }
-            ?.map { "${it.rule} — ${it.detail}" }
-            ?: emptyList()
+        val gateAlerts =
+            board
+                ?.findings
+                ?.filter { it.severity.equals("FAIL", ignoreCase = true) }
+                ?.map { "${it.rule} — ${it.detail}" }
+                ?: emptyList()
 
         val activeJob = jobs.firstOrNull { it.state.lowercase() !in TERMINAL_JOB_STATES }
 
@@ -218,38 +221,39 @@ class TuiSnapshotService(
             hardware = hardware,
             gateAlerts = gateAlerts,
             errors = errors,
-            actions = listOf(
-                TuiAction(
-                    id = "pipeline-daily",
-                    label = "Start pipeline daily",
-                    enabled = true,
-                    detail = "video-studio pipeline daily",
+            actions =
+                listOf(
+                    TuiAction(
+                        id = "pipeline-daily",
+                        label = "Start pipeline daily",
+                        enabled = true,
+                        detail = "video-studio pipeline daily",
+                    ),
+                    TuiAction(
+                        id = "board",
+                        label = "View board",
+                        enabled = true,
+                        detail = "video-studio board",
+                    ),
+                    TuiAction(
+                        id = "open-job",
+                        label = "Open job",
+                        enabled = jobs.isNotEmpty(),
+                        detail = jobs.firstOrNull()?.id ?: "no jobs recorded",
+                    ),
+                    TuiAction(
+                        id = "cancel-job",
+                        label = "Cancel job",
+                        enabled = activeJob != null,
+                        detail = activeJob?.id ?: "no active job selected",
+                    ),
+                    TuiAction(
+                        id = "open-studio",
+                        label = "Open studio in browser",
+                        enabled = true,
+                        detail = "video-studio studio serve",
+                    ),
                 ),
-                TuiAction(
-                    id = "board",
-                    label = "View board",
-                    enabled = true,
-                    detail = "video-studio board",
-                ),
-                TuiAction(
-                    id = "open-job",
-                    label = "Open job",
-                    enabled = jobs.isNotEmpty(),
-                    detail = jobs.firstOrNull()?.id ?: "no jobs recorded",
-                ),
-                TuiAction(
-                    id = "cancel-job",
-                    label = "Cancel job",
-                    enabled = activeJob != null,
-                    detail = activeJob?.id ?: "no active job selected",
-                ),
-                TuiAction(
-                    id = "open-studio",
-                    label = "Open studio in browser",
-                    enabled = true,
-                    detail = "video-studio studio serve",
-                ),
-            ),
         )
     }
 }
@@ -279,15 +283,14 @@ object TuiJobReader {
             runCatching {
                 Json.parseToJsonElement(Files.readString(file)) as? JsonObject
             }.getOrNull() ?: return null
-            return TuiJob(
-                id = root.stringField("id") ?: dir.fileName.toString(),
-                // Remote CLI records carry `state`; studio server jobs carry `status`.
-                state = root.stringField("state") ?: root.stringField("status") ?: "unknown",
-                target = root.stringField("target") ?: "local",
-                session = root.stringField("session"),
-            )
-        }
-
-        private fun JsonObject.stringField(name: String): String? =
-            ((this[name]) as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+        return TuiJob(
+            id = root.stringField("id") ?: dir.fileName.toString(),
+            // Remote CLI records carry `state`; studio server jobs carry `status`.
+            state = root.stringField("state") ?: root.stringField("status") ?: "unknown",
+            target = root.stringField("target") ?: "local",
+            session = root.stringField("session"),
+        )
     }
+
+    private fun JsonObject.stringField(name: String): String? = ((this[name]) as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+}
