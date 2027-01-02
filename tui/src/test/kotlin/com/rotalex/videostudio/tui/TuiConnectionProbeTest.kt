@@ -2,10 +2,12 @@ package com.rotalex.videostudio.tui
 
 import com.sun.net.httpserver.HttpServer
 import java.io.BufferedReader
+import java.io.IOException
 import java.io.InputStreamReader
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
+import java.net.Socket
 import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -137,7 +139,7 @@ class TuiConnectionProbeTest {
         val worker =
             thread(isDaemon = true) {
                 while (!socket.isClosed) {
-                    val client = runCatching { socket.accept() }.getOrNull() ?: break
+                    val client = acceptOrNull(socket) ?: break
                     client.use { accepted ->
                         val reader =
                             BufferedReader(InputStreamReader(accepted.getInputStream()))
@@ -187,3 +189,10 @@ class TuiConnectionProbeTest {
         }
     }
 }
+
+private fun acceptOrNull(server: ServerSocket): Socket? =
+    try {
+        server.accept()
+    } catch (_: IOException) {
+        null
+    }
