@@ -37,6 +37,12 @@ class LockAcquisition(
         }
         runCatching { fileLock?.release() }
         runCatching { channel?.close() }
+        if (path != null && token != null) {
+            val current = runCatching { Files.readString(path) }.getOrNull()
+            if (current != null && current.contains("token=$token")) {
+                runCatching { Files.deleteIfExists(path) }
+            }
+        }
     }
 }
 
@@ -95,7 +101,13 @@ object RenderLock {
             channel.write(ByteBuffer.wrap(content.encodeToByteArray()))
             channel.force(true)
             val throughPath = runCatching { Files.readString(lockPath) }.getOrNull()
-            check(throughPath != null && throughPath.contains("token=$token")) {
+            val visible =
+                if (throughPath != null) {
+                    throughPath.contains("token=$token")
+                } else {
+                    Files.exists(lockPath) && readChannel(channel).contains("token=$token")
+                }
+            check(visible) {
                 "Render already in progress (lock exists): $lockPath"
             }
             return LockAcquisition(
