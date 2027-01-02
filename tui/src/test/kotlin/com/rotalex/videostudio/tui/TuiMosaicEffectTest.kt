@@ -38,26 +38,29 @@ class TuiMosaicEffectTest {
             applyTuiEffect(
                 host = host,
                 effect = effect,
-                onRefresh = {
-                    refreshCalls++
-                    refreshed
-                },
-                onActivate = { actionId, jobId ->
-                    activateCalls += actionId to jobId
-                    outcome
-                },
-                onReconnect = { serverUrl, token ->
-                    reconnectCalls += serverUrl to token
-                    probed
-                },
-                onListProjects = {
-                    listCalls++
-                    listedProjects
-                },
-                onCreateProject = { _, name, account ->
-                    createCalls += name to account
-                    createOutcome
-                },
+                callbacks =
+                    TuiHostCallbacks(
+                        onRefresh = {
+                            refreshCalls++
+                            refreshed
+                        },
+                        onActivate = { actionId, jobId ->
+                            activateCalls += actionId to jobId
+                            outcome
+                        },
+                        onReconnect = { serverUrl, token ->
+                            reconnectCalls += serverUrl to token
+                            probed
+                        },
+                        onListProjects = {
+                            listCalls++
+                            listedProjects
+                        },
+                        onCreateProject = { _, name, account ->
+                            createCalls += name to account
+                            createOutcome
+                        },
+                    ),
             )
     }
 

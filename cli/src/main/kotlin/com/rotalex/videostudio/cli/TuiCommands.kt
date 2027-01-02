@@ -11,6 +11,7 @@ import com.rotalex.videostudio.core.accounts.FileAccountStore
 import com.rotalex.videostudio.core.data.Workspace
 import com.rotalex.videostudio.studio.server.StudioTokenStore
 import com.rotalex.videostudio.tui.TuiActionExecutor
+import com.rotalex.videostudio.tui.TuiHostCallbacks
 import com.rotalex.videostudio.tui.TuiSnapshot
 import com.rotalex.videostudio.tui.TuiSnapshotService
 import com.rotalex.videostudio.tui.printTuiPlain
@@ -135,11 +136,14 @@ class TuiCommand : CliktCommand(name = "tui") {
                 } else {
                     probeTuiConnection(serverUrl, resolvedToken)
                 },
-            onRefresh = { service.snapshot() },
-            onActivate = { actionId, jobId -> executor.execute(actionId, jobId) },
-            onReconnect = { editedUrl, editedToken ->
-                probeTuiConnection(editedUrl, editedToken)
-            },
+            callbacks =
+                TuiHostCallbacks(
+                    onRefresh = { service.snapshot() },
+                    onActivate = { actionId, jobId -> executor.execute(actionId, jobId) },
+                    onReconnect = { editedUrl, editedToken ->
+                        probeTuiConnection(editedUrl, editedToken)
+                    },
+                ),
         )
     }
 

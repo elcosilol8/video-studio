@@ -172,23 +172,26 @@ class TuiProjectsTest {
             applyTuiEffect(
                 host = hostState,
                 effect = TuiEffect.CreateProject("Fresh", "a1"),
-                onRefresh = { tuiFixtureSnapshot().copy(projects = emptyList()) },
-                onActivate = { _, _ -> error("unused") },
-                onReconnect = { _, _ -> error("unused") },
-                onListProjects = { tuiFixtureSnapshot().projects + created },
-                onCreateProject = { _, name, account ->
-                    assertEquals("Fresh" to "a1", name to account)
-                    TuiProjectCreateOutcome(
-                        result =
-                            TuiActionResult(
-                                actionId = "create-project",
-                                ok = true,
-                                message = "Project created: fresh · Fresh",
-                                detail = "account a1",
-                            ),
-                        projectId = "fresh",
-                    )
-                },
+                callbacks =
+                    TuiHostCallbacks(
+                        onRefresh = { tuiFixtureSnapshot().copy(projects = emptyList()) },
+                        onActivate = { _, _ -> error("unused") },
+                        onReconnect = { _, _ -> error("unused") },
+                        onListProjects = { tuiFixtureSnapshot().projects + created },
+                        onCreateProject = { _, name, account ->
+                            assertEquals("Fresh" to "a1", name to account)
+                            TuiProjectCreateOutcome(
+                                result =
+                                    TuiActionResult(
+                                        actionId = "create-project",
+                                        ok = true,
+                                        message = "Project created: fresh · Fresh",
+                                        detail = "account a1",
+                                    ),
+                                projectId = "fresh",
+                            )
+                        },
+                    ),
             )
 
         assertEquals("Project created: fresh · Fresh", after.state.status)
@@ -209,20 +212,23 @@ class TuiProjectsTest {
             applyTuiEffect(
                 host = hostState,
                 effect = TuiEffect.CreateProject("Fresh", "ghost"),
-                onRefresh = { error("must not refresh on failure") },
-                onActivate = { _, _ -> error("unused") },
-                onReconnect = { _, _ -> error("unused") },
-                onListProjects = { error("must not list on failure") },
-                onCreateProject = { _, _, _ ->
-                    TuiProjectCreateOutcome(
-                        result =
-                            TuiActionResult(
-                                actionId = "create-project",
-                                ok = false,
-                                message = "Could not create project: account not found",
-                            ),
-                    )
-                },
+                callbacks =
+                    TuiHostCallbacks(
+                        onRefresh = { error("must not refresh on failure") },
+                        onActivate = { _, _ -> error("unused") },
+                        onReconnect = { _, _ -> error("unused") },
+                        onListProjects = { error("must not list on failure") },
+                        onCreateProject = { _, _, _ ->
+                            TuiProjectCreateOutcome(
+                                result =
+                                    TuiActionResult(
+                                        actionId = "create-project",
+                                        ok = false,
+                                        message = "Could not create project: account not found",
+                                    ),
+                            )
+                        },
+                    ),
             )
 
         assertEquals(TuiProjectField.Name, after.state.creatingProject)
@@ -244,11 +250,14 @@ class TuiProjectsTest {
             applyTuiEffect(
                 host = hostState,
                 effect = TuiEffect.Refresh,
-                onRefresh = { tuiFixtureSnapshot() },
-                onActivate = { _, _ -> error("unused") },
-                onReconnect = { _, _ -> tuiFixtureConnection(connected = true) },
-                onListProjects = { throw IllegalStateException("list exploded") },
-                onCreateProject = { _, _, _ -> error("unused") },
+                callbacks =
+                    TuiHostCallbacks(
+                        onRefresh = { tuiFixtureSnapshot() },
+                        onActivate = { _, _ -> error("unused") },
+                        onReconnect = { _, _ -> tuiFixtureConnection(connected = true) },
+                        onListProjects = { throw IllegalStateException("list exploded") },
+                        onCreateProject = { _, _, _ -> error("unused") },
+                    ),
             )
 
         assertEquals(1, after.state.selected)

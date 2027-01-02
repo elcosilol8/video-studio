@@ -52,42 +52,48 @@ fun TuiInteractiveScreen(
     }
 }
 
+
+/**
+ * Host operations the interactive TUI performs on key effects:
+ * [onRefresh] reloads the local snapshot, [onActivate]
+ * executes a catalog action, [onReconnect] probes edited
+ * server coordinates, and projects are listed/created through
+ * [onListProjects]/[onCreateProject], both defaulting to the
+ * real studio API.
+ */
+public data class TuiHostCallbacks(
+    val onRefresh: () -> TuiSnapshot,
+    val onActivate: (actionId: String, jobId: String?) -> TuiActionResult,
+    val onReconnect: (serverUrl: String, token: String?) -> TuiConnection,
+    val onListProjects: (connection: TuiConnection) -> List<TuiProject> =
+        { connection -> fetchTuiProjects(connection) },
+    val onCreateProject: (
+        connection: TuiConnection,
+        name: String,
+        account: String,
+    ) -> TuiProjectCreateOutcome =
+        { connection, name, account -> createTuiProject(connection, name, account) },
+)
+
 /**
  * Runs the interactive TUI against the current terminal.
- * [onRefresh] reloads the local snapshot, [onActivate]
- * executes a catalog action, and [onReconnect] probes edited
- * server coordinates. Projects are server state: while
- * connected they are listed through [onListProjects] and
- * created through [onCreateProject], both defaulting to the
- * real studio API. A null [initialConnection] is the explicit
+ * [callbacks] reloads the local snapshot, executes catalog
+ * actions, probes edited server coordinates, and lists or
+ * creates server projects through the real studio API. A null [initialConnection] is the explicit
  * local-workspace mode; otherwise a disconnected connection
  * shows only the placeholder until a probe succeeds.
  */
 fun runTuiMosaic(
     initialSnapshot: TuiSnapshot,
     initialConnection: TuiConnection?,
-    onRefresh: () -> TuiSnapshot,
-    onActivate: (actionId: String, jobId: String?) -> TuiActionResult,
-    onReconnect: (serverUrl: String, token: String?) -> TuiConnection,
-    onListProjects: (connection: TuiConnection) -> List<TuiProject> =
-        { connection -> fetchTuiProjects(connection) },
-    onCreateProject: (
-        connection: TuiConnection,
-        name: String,
-        account: String,
-    ) -> TuiProjectCreateOutcome =
-        { connection, name, account -> createTuiProject(connection, name, account) },
+    callbacks: TuiHostCallbacks,
 ) {
     runMosaicMain {
         LaunchedEffect(Unit) { awaitCancellation() }
         TuiMosaicHost(
             initialSnapshot = initialSnapshot,
             initialConnection = initialConnection,
-            onRefresh = onRefresh,
-            onActivate = onActivate,
-            onReconnect = onReconnect,
-            onListProjects = onListProjects,
-            onCreateProject = onCreateProject,
+            callbacks = callbacks,
         )
     }
 }
@@ -96,18 +102,10 @@ fun runTuiMosaic(
 private fun TuiMosaicHost(
     initialSnapshot: TuiSnapshot,
     initialConnection: TuiConnection?,
-    onRefresh: () -> TuiSnapshot,
-    onActivate: (actionId: String, jobId: String?) -> TuiActionResult,
-    onReconnect: (serverUrl: String, token: String?) -> TuiConnection,
-    onListProjects: (connection: TuiConnection) -> List<TuiProject>,
-    onCreateProject: (
-        connection: TuiConnection,
-        name: String,
-        account: String,
-    ) -> TuiProjectCreateOutcome,
+    callbacks: TuiHostCallbacks,
 ) {
     val initial by remember {
-        mutableStateOf(initialSnapshot.withProjects(initialConnection, onListProjects))
+        mutableStateOf(initialSnapshot.withProjects(initialConnection, callbacks.onListProjects))
     }
     var snapshot by remember { mutableStateOf(initial.first) }
     var connection by remember { mutableStateOf(initialConnection) }
@@ -137,11 +135,7 @@ private fun TuiMosaicHost(
                 applyTuiEffect(
                     host = TuiHostState(snapshot, connection, result.state),
                     effect = result.effect,
-                    onRefresh = onRefresh,
-                    onActivate = onActivate,
-                    onReconnect = onReconnect,
-                    onListProjects = onListProjects,
-                    onCreateProject = onCreateProject,
+                    callbacks = callbacks,
                 )
             snapshot = applied.snapshot
             connection = applied.connection
@@ -160,17 +154,7 @@ internal data class TuiHostState(
 internal fun applyTuiEffect(
     host: TuiHostState,
     effect: TuiEffect,
-    onRefresh: () -> TuiSnapshot,
-    onActivate: (actionId: String, jobId: String?) -> TuiActionResult,
-    onReconnect: (serverUrl: String, token: String?) -> TuiConnection,
-    onListProjects: (connection: TuiConnection) -> List<TuiProject> =
-        { connection -> fetchTuiProjects(connection) },
-    onCreateProject: (
-        connection: TuiConnection,
-        name: String,
-        account: String,
-    ) -> TuiProjectCreateOutcome =
-        { connection, name, account -> createTuiProject(connection, name, account) },
+    callbacks: TuiHostCallbacks,
 ): TuiHostState =
     when (effect) {
         TuiEffect.None -> {
@@ -184,38 +168,38 @@ internal fun applyTuiEffect(
         TuiEffect.Refresh -> {
             val probed =
                 host.connection?.let { current ->
-                    onReconnect(current.serverUrl, current.token)
+                    callbacks.onReconnect(current.serverUrl, current.token)
                 }
             host.refreshed(
                 connection = probed,
                 status =
                     probed?.takeIf { !it.connected }?.message ?: "Refreshed",
-                onRefresh = onRefresh,
-                onListProjects = onListProjects,
+                onRefresh = callbacks.onRefresh,
+                onListProjects = callbacks.onListProjects,
             )
         }
 
         is TuiEffect.Activate -> {
-            val outcome = onActivate(effect.actionId, effect.jobId)
+            val outcome = callbacks.onActivate(effect.actionId, effect.jobId)
             host.refreshed(
                 connection = host.connection,
                 status = outcome.message,
                 detail = outcome.detail.takeIf { it.isNotBlank() },
-                onRefresh = onRefresh,
-                onListProjects = onListProjects,
+                onRefresh = callbacks.onRefresh,
+                onListProjects = callbacks.onListProjects,
             )
         }
 
         is TuiEffect.Reconnect -> {
-            val probed = onReconnect(effect.serverUrl, effect.token)
+            val probed = callbacks.onReconnect(effect.serverUrl, effect.token)
             if (probed.connected) {
                 host.refreshed(
                     connection = probed,
                     status = probed.message,
                     serverDraft = probed.serverUrl,
                     tokenDraft = probed.token.orEmpty(),
-                    onRefresh = onRefresh,
-                    onListProjects = onListProjects,
+                    onRefresh = callbacks.onRefresh,
+                    onListProjects = callbacks.onListProjects,
                 )
             } else {
                 host.copy(
@@ -231,19 +215,13 @@ internal fun applyTuiEffect(
         }
 
         is TuiEffect.CreateProject -> {
-            host.createProject(effect, onRefresh, onListProjects, onCreateProject)
+            host.createProject(effect, callbacks)
         }
     }
 
 private fun TuiHostState.createProject(
     effect: TuiEffect.CreateProject,
-    onRefresh: () -> TuiSnapshot,
-    onListProjects: (connection: TuiConnection) -> List<TuiProject>,
-    onCreateProject: (
-        connection: TuiConnection,
-        name: String,
-        account: String,
-    ) -> TuiProjectCreateOutcome,
+    callbacks: TuiHostCallbacks,
 ): TuiHostState {
     val current = connection
     if (current == null || !current.connected) {
@@ -255,7 +233,7 @@ private fun TuiHostState.createProject(
         )
     }
     val outcome =
-        runCatching { onCreateProject(current, effect.name, effect.account) }
+        runCatching { callbacks.onCreateProject(current, effect.name, effect.account) }
             .getOrElse { error ->
                 TuiProjectCreateOutcome(
                     result =
@@ -282,8 +260,8 @@ private fun TuiHostState.createProject(
             connection = current,
             status = outcome.result.message,
             detail = outcome.result.detail.takeIf { it.isNotBlank() },
-            onRefresh = onRefresh,
-            onListProjects = onListProjects,
+            onRefresh = callbacks.onRefresh,
+            onListProjects = callbacks.onListProjects,
         )
     val index =
         refreshed.snapshot.projects.indexOfFirst { it.id == outcome.projectId }
@@ -357,14 +335,17 @@ fun runTuiMosaic(snapshot: TuiSnapshot) {
     runTuiMosaic(
         initialSnapshot = snapshot,
         initialConnection = null,
-        onRefresh = { snapshot },
-        onActivate = { actionId, _ ->
-            TuiActionResult(
-                actionId = actionId,
-                ok = false,
-                message = "Actions need the full CLI wiring: video-studio tui",
-            )
-        },
-        onReconnect = { serverUrl, token -> probeTuiConnection(serverUrl, token) },
+        callbacks =
+            TuiHostCallbacks(
+                onRefresh = { snapshot },
+                onActivate = { actionId, _ ->
+                    TuiActionResult(
+                        actionId = actionId,
+                        ok = false,
+                        message = "Actions need the full CLI wiring: video-studio tui",
+                    )
+                },
+                onReconnect = { serverUrl, token -> probeTuiConnection(serverUrl, token) },
+            ),
     )
 }
