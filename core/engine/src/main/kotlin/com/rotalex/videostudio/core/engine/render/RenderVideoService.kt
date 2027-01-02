@@ -2,12 +2,8 @@ package com.rotalex.videostudio.core.engine.render
 
 import com.rotalex.videostudio.core.domain.FrameChunk
 import com.rotalex.videostudio.core.domain.FramePlan
-import com.rotalex.videostudio.core.domain.RenderBinaryIdentity
 import com.rotalex.videostudio.core.domain.RenderChunkTiming
-import com.rotalex.videostudio.core.domain.RenderInstrumentation
-import com.rotalex.videostudio.core.domain.RenderStageTiming
 import com.rotalex.videostudio.core.domain.RenderVideoOutcome
-import com.rotalex.videostudio.core.domain.Scene
 import com.rotalex.videostudio.core.domain.SceneCue
 import com.rotalex.videostudio.core.domain.Script
 import com.rotalex.videostudio.core.engine.audio.WavAnalyzer
