@@ -118,7 +118,7 @@ private fun parseProject(root: JsonObject?): TuiProject? =
         TuiProject(
             id = id,
             name = root.stringField("name") ?: id,
-            account = root.stringField("account") ?: "",
+            account = root.stringField("account").orEmpty(),
             cueCount = (root["cues"] as? JsonArray)?.size ?: 0,
         )
     }
