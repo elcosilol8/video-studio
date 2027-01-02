@@ -250,31 +250,30 @@ class StrictEngineResidualsTest {
         fun extended(
             cores: Int,
             ffmpegSha: String,
-        ) =
-            ExtendedBenchFingerprint(
-                base =
-                    BenchFingerprint(
-                        cpuModel = "CPU",
-                        ramBytes = 1024,
-                        filesystem = "ext4",
-                        kernel = "Linux 6",
-                        jdkVersion = "21",
-                        fastComposeSha256 = "fc",
-                        ffmpegVersion = "ffmpeg version 7",
-                        encoderThreads = "auto:8",
-                        maxHeapBytes = 1024,
-                        osName = "Linux",
-                        osArch = "amd64",
-                    ),
-                cores = cores,
-                ffmpegSha256 = ffmpegSha,
-                cardSourcesSha256 = "cards",
-                fontsSha256 = "fonts",
-                engineVersion = "strict-engine-1",
-                javaVendor = "Temurin",
-                javaVmName = "OpenJDK",
-                swapFreeBytes = 0L,
-            )
+        ) = ExtendedBenchFingerprint(
+            base =
+                BenchFingerprint(
+                    cpuModel = "CPU",
+                    ramBytes = 1024,
+                    filesystem = "ext4",
+                    kernel = "Linux 6",
+                    jdkVersion = "21",
+                    fastComposeSha256 = "fc",
+                    ffmpegVersion = "ffmpeg version 7",
+                    encoderThreads = "auto:8",
+                    maxHeapBytes = 1024,
+                    osName = "Linux",
+                    osArch = "amd64",
+                ),
+            cores = cores,
+            ffmpegSha256 = ffmpegSha,
+            cardSourcesSha256 = "cards",
+            fontsSha256 = "fonts",
+            engineVersion = "strict-engine-1",
+            javaVendor = "Temurin",
+            javaVmName = "OpenJDK",
+            swapFreeBytes = 0L,
+        )
         val a = extended(cores = 8, ffmpegSha = "ff-a")
         val b = extended(cores = 4, ffmpegSha = "ff-b")
         assertNotEquals(a.digest(), b.digest())
