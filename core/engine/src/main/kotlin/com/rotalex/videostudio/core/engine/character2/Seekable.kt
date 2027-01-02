@@ -5,7 +5,7 @@ import kotlin.math.floor
 /** Remainder below this many seconds counts as landing on a quantum. */
 private const val SEEK_EPSILON_SECONDS: Double = 1e-9
 
-/**
+/*
  * Seek purity for the stateful acting layer (numbers 64-67 wiring).
  *
  * [BehaviorMachine], [EmotionDrift] and [SceneDirector.evaluateAt] advance
@@ -89,8 +89,7 @@ public data class SeekableBehaviorFrame(
     public fun activeGesture(
         timeSeconds: Double,
         windowSeconds: Double = 0.9,
-    ): GestureEvent? =
-        gestures.lastOrNull { timeSeconds - it.atSeconds in 0.0..windowSeconds }
+    ): GestureEvent? = gestures.lastOrNull { timeSeconds - it.atSeconds in 0.0..windowSeconds }
 }
 
 /**

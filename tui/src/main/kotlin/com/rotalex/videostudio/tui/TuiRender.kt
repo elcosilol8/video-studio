@@ -122,10 +122,17 @@ fun tuiInteractiveLines(
     connection: TuiConnection?,
 ): List<String> =
     when {
-        state.editing != null -> editLines(state)
-        connection != null && !connection.connected ->
+        state.editing != null -> {
+            editLines(state)
+        }
+
+        connection != null && !connection.connected -> {
             placeholderLines(state, connection)
-        else -> dashboardLines(snapshot, state, connection)
+        }
+
+        else -> {
+            dashboardLines(snapshot, state, connection)
+        }
     }
 
 private fun dashboardLines(
@@ -185,8 +192,11 @@ private fun sectionLines(
     state: TuiUiState,
 ): List<String> =
     when (state.section) {
-        TuiSection.Overview -> overviewLines(snapshot)
-        TuiSection.Accounts ->
+        TuiSection.Overview -> {
+            overviewLines(snapshot)
+        }
+
+        TuiSection.Accounts -> {
             if (snapshot.accounts.isEmpty()) {
                 listOf("  (no accounts yet — create one with: account add ID)")
             } else {
@@ -194,7 +204,9 @@ private fun sectionLines(
                     "${cursor(index, state)}${account.id}  ${account.label}  [${account.status}]"
                 }
             }
-        TuiSection.Jobs ->
+        }
+
+        TuiSection.Jobs -> {
             if (snapshot.jobs.isEmpty()) {
                 listOf("  (no jobs recorded)")
             } else {
@@ -203,11 +215,14 @@ private fun sectionLines(
                     "${cursor(index, state)}${job.id}  ${job.state}  ${job.target}$session"
                 }
             }
-        TuiSection.Actions ->
+        }
+
+        TuiSection.Actions -> {
             snapshot.actions.mapIndexed { index, action ->
                 val marker = if (action.enabled) "[x]" else "[ ]"
                 "${cursor(index, state)}$marker ${action.label} — ${action.detail}"
             }
+        }
     }
 
 private fun overviewLines(snapshot: TuiSnapshot): List<String> =

@@ -132,7 +132,7 @@ open class ServeCommand(
             echo("--tunnel named requires --tunnel-name")
             throw ProgramResult(EXIT_CONFIG_ERROR)
         }
-        val serveWeb = !apiOnly || withWeb && !apiOnly
+        val serveWeb = !apiOnly || (withWeb && !apiOnly)
         if (webPort != null && webPort != port) {
             echo("--web-port is deprecated: web and API share one port; use --port $port only")
             throw ProgramResult(EXIT_CONFIG_ERROR)

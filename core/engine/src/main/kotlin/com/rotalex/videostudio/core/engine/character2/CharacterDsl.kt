@@ -12,7 +12,7 @@ private const val LEG_X_FRACTION: Double = 0.09
 private const val LEG_Y_FRACTION: Double = -0.24
 private const val DEFAULT_DESIGN_HEIGHT: Double = 900.0
 
-/**
+/*
  * Declarative DSL for a multi-character scene (number 67 surface).
  *
  * The scene compiler DSL could declare a `character` layer but had no way
@@ -111,20 +111,16 @@ public class CharacterSceneSpec(
         return director
     }
 
-    public fun seekableDirector(
-        quantumSeconds: Double = SeekableBehavior.DEFAULT_QUANTUM_SECONDS,
-    ): SeekableDirector = SeekableDirector({ buildDirector() }, quantumSeconds)
+    public fun seekableDirector(quantumSeconds: Double = SeekableBehavior.DEFAULT_QUANTUM_SECONDS): SeekableDirector =
+        SeekableDirector({ buildDirector() }, quantumSeconds)
 
-    public fun cast(): Map<String, MemberRenderSpec> =
-        members.associate { it.id to it.render }
+    public fun cast(): Map<String, MemberRenderSpec> = members.associate { it.id to it.render }
 
     /** Pull node function rendering this scene, seek-pure. */
-    public fun nodeFn(): NodeFn =
-        multiCharacterNodeFn(seekableDirector(), cast(), stage)
+    public fun nodeFn(): NodeFn = multiCharacterNodeFn(seekableDirector(), cast(), stage)
 
     /** Dialogue/script problems, empty when the scene is well formed. */
-    public fun validate(): List<String> =
-        validateDialogue(dialogue, members.map { it.id }.toSet())
+    public fun validate(): List<String> = validateDialogue(dialogue, members.map { it.id }.toSet())
 }
 
 /**
@@ -261,8 +257,7 @@ public class CharacterSceneBuilder {
         dialogue = builder.build()
     }
 
-    internal fun build(): CharacterSceneSpec =
-        CharacterSceneSpec(stage, members.toList(), dialogue, directorSeed)
+    internal fun build(): CharacterSceneSpec = CharacterSceneSpec(stage, members.toList(), dialogue, directorSeed)
 }
 
 /** Builds an immutable [CharacterSceneSpec] from the DSL. */

@@ -428,14 +428,25 @@ private fun ShellLayout(
                 ConnectionBanner(holder)
             }
             when {
-                gate != ShellGate.Content ->
+                gate != ShellGate.Content -> {
                     ConnectionPlaceholder(holder, config, gate, Modifier.weight(1f))
-                showSettings -> SettingsSectionContent(holder, config, Modifier.weight(1f))
-                maxWidth >= EXPANDED_MIN_WIDTH_DP.dp ->
+                }
+
+                showSettings -> {
+                    SettingsSectionContent(holder, config, Modifier.weight(1f))
+                }
+
+                maxWidth >= EXPANDED_MIN_WIDTH_DP.dp -> {
                     ExpandedLayout(holder, config, section, onSelect, Modifier.weight(1f))
-                maxWidth >= COMPACT_MAX_WIDTH_DP.dp ->
+                }
+
+                maxWidth >= COMPACT_MAX_WIDTH_DP.dp -> {
                     MediumLayout(holder, config, section, onSelect, Modifier.weight(1f))
-                else -> CompactLayout(holder, config, section, onSelect, Modifier.weight(1f))
+                }
+
+                else -> {
+                    CompactLayout(holder, config, section, onSelect, Modifier.weight(1f))
+                }
             }
         }
     }
@@ -797,13 +808,20 @@ private fun CompactLayout(
     } else {
         Box(modifier = modifier.fillMaxSize()) {
             when (section) {
-                EditorSection.Editor -> Unit
-                EditorSection.Projects ->
+                EditorSection.Editor -> {
+                    Unit
+                }
+
+                EditorSection.Projects -> {
                     ProjectsLibrary(
                         holder,
                         openCreateOnStart = config.openCreateProject,
                     ) { onSelect(EditorSection.Editor) }
-                EditorSection.Accounts -> AccountsLibrary(holder)
+                }
+
+                EditorSection.Accounts -> {
+                    AccountsLibrary(holder)
+                }
             }
         }
     }
@@ -872,13 +890,20 @@ private fun SectionContent(
 ) {
     Box(modifier = modifier) {
         when (section) {
-            EditorSection.Editor -> TwoPaneLayout(holder, Modifier.fillMaxSize())
-            EditorSection.Projects ->
+            EditorSection.Editor -> {
+                TwoPaneLayout(holder, Modifier.fillMaxSize())
+            }
+
+            EditorSection.Projects -> {
                 ProjectsLibrary(
                     holder,
                     openCreateOnStart = config.openCreateProject,
                 ) { onSelect(EditorSection.Editor) }
-            EditorSection.Accounts -> AccountsLibrary(holder)
+            }
+
+            EditorSection.Accounts -> {
+                AccountsLibrary(holder)
+            }
         }
     }
 }

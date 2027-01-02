@@ -47,11 +47,17 @@ private fun probeEndpoints(
 ): TuiConnection {
     val health = getStatus("$root/api/health", token, timeoutMs)
     return when {
-        health == null || health <= 0 ->
+        health == null || health <= 0 -> {
             disconnected(root, token, UNREACHABLE_MESSAGE)
-        health !in HTTP_SUCCESS ->
+        }
+
+        health !in HTTP_SUCCESS -> {
             disconnected(root, token, "Server answered HTTP $health on /api/health")
-        else -> projectsResult(root, token, timeoutMs)
+        }
+
+        else -> {
+            projectsResult(root, token, timeoutMs)
+        }
     }
 }
 
@@ -62,26 +68,34 @@ private fun projectsResult(
 ): TuiConnection {
     val projects = getStatus("$root/api/projects", token, timeoutMs)?.takeIf { it > 0 }
     return when (projects) {
-        null -> disconnected(root, token, UNREACHABLE_MESSAGE)
-        in HTTP_SUCCESS ->
+        null -> {
+            disconnected(root, token, UNREACHABLE_MESSAGE)
+        }
+
+        in HTTP_SUCCESS -> {
             TuiConnection(
                 serverUrl = root,
                 token = token,
                 connected = true,
                 message = "Connected",
             )
-        HTTP_UNAUTHORIZED, HTTP_FORBIDDEN ->
+        }
+
+        HTTP_UNAUTHORIZED, HTTP_FORBIDDEN -> {
             disconnected(
                 root,
                 token,
                 "Token rejected. Press c and enter the token printed by serve.",
             )
-        else ->
+        }
+
+        else -> {
             disconnected(
                 root,
                 token,
                 "Server answered HTTP $projects on /api/projects",
             )
+        }
     }
 }
 

@@ -139,8 +139,14 @@ internal fun applyTuiEffect(
     onReconnect: (serverUrl: String, token: String?) -> TuiConnection,
 ): TuiHostState =
     when (effect) {
-        TuiEffect.None -> host
-        TuiEffect.Quit -> exitProcess(0)
+        TuiEffect.None -> {
+            host
+        }
+
+        TuiEffect.Quit -> {
+            exitProcess(0)
+        }
+
         TuiEffect.Refresh -> {
             val probed =
                 host.connection?.let { current ->
@@ -156,6 +162,7 @@ internal fun applyTuiEffect(
                     ),
             )
         }
+
         is TuiEffect.Activate -> {
             val outcome = onActivate(effect.actionId, effect.jobId)
             host.copy(
@@ -167,6 +174,7 @@ internal fun applyTuiEffect(
                     ),
             )
         }
+
         is TuiEffect.Reconnect -> {
             val probed = onReconnect(effect.serverUrl, effect.token)
             host.copy(

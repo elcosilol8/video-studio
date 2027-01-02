@@ -41,7 +41,7 @@ private const val ARGB_HEX_LENGTH: Int = 8
 private const val HEX_RADIX: Int = 16
 private const val OPAQUE_ALPHA_MASK: Long = 0xFF000000L
 
-/**
+/*
  * Pull-graph wiring for characters (numbers 64-67).
  *
  * Before this file the character packages were unreachable: the scene DSL
@@ -85,11 +85,15 @@ public object CharacterRigCatalog {
 
     public fun rig(rigId: String): Rig =
         when (rigId) {
-            "humanoid" -> Rig.humanoid()
-            else ->
+            "humanoid" -> {
+                Rig.humanoid()
+            }
+
+            else -> {
                 throw IllegalArgumentException(
                     "unknown rig '$rigId' (known: ${rigIds()})",
                 )
+            }
         }
 
     /** Animation clips addressable by the `clip` param, per rig. */
@@ -98,13 +102,23 @@ public object CharacterRigCatalog {
         clipId: String,
     ): PoseClip? =
         when (rigId to clipId) {
-            "humanoid" to "idle" -> HumanoidPoses.idleClip()
-            "humanoid" to "wave" -> HumanoidPoses.waveClip()
-            "humanoid" to "none" -> null
-            else ->
+            "humanoid" to "idle" -> {
+                HumanoidPoses.idleClip()
+            }
+
+            "humanoid" to "wave" -> {
+                HumanoidPoses.waveClip()
+            }
+
+            "humanoid" to "none" -> {
+                null
+            }
+
+            else -> {
                 throw IllegalArgumentException(
                     "unknown clip '$clipId' for rig '$rigId' (known: idle, wave, none)",
                 )
+            }
         }
 }
 

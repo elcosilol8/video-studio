@@ -45,9 +45,7 @@ public object CharacterPresets {
             ),
         )
 
-    private fun singleCharacterParams(
-        clipDefault: String,
-    ): List<ParamSpec> =
+    private fun singleCharacterParams(clipDefault: String): List<ParamSpec> =
         listOf(
             ParamSpec(
                 name = "rig",
@@ -112,8 +110,7 @@ public object CharacterPresets {
         )
 
     /** Registers every character contract; conflicts surface as [Outcome.Err]. */
-    public fun registerInto(registry: PresetRegistry): List<Outcome<PresetContract>> =
-        contracts().map { registry.register(it) }
+    public fun registerInto(registry: PresetRegistry): List<Outcome<PresetContract>> = contracts().map { registry.register(it) }
 
     /**
      * Pull node params for a validated single-character preset. Only
@@ -132,11 +129,18 @@ public object CharacterPresets {
     /** Stage for a validated two-shot preset. */
     public fun stageFor(validated: PresetContract.Validated): Stage =
         when (validated.values["stage"] ?: "vertical") {
-            "vertical" -> Stage.VERTICAL
-            "horizontal" -> Stage.HORIZONTAL
-            else ->
+            "vertical" -> {
+                Stage.VERTICAL
+            }
+
+            "horizontal" -> {
+                Stage.HORIZONTAL
+            }
+
+            else -> {
                 throw IllegalArgumentException(
                     "unknown stage '${validated.values["stage"]}'",
                 )
+            }
         }
 }

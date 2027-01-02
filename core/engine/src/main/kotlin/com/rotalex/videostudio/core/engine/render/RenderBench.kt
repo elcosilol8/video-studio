@@ -131,6 +131,7 @@ class RenderBench(
     /** Swap delta per executed run, in run order; null = counters unavailable. */
     private val swapDeltas = mutableListOf<SwapDelta?>()
     private var extendedFingerprint: ExtendedBenchFingerprint? = null
+
     fun run(config: RenderBenchConfig): RenderBenchReport {
         val service = serviceProvider(config)
         val fastComposeBin = service.fastComposeBinary()
@@ -168,11 +169,18 @@ class RenderBench(
         val envDigest = extendedFingerprint?.digest()?.take(ENV_DIGEST_PREFIX_LENGTH) ?: "unknown"
         val swapNote =
             when {
-                swapDeltas.any { it == null } -> "swap=unknown"
-                swapDeltas.any { it?.contaminated == true } ->
+                swapDeltas.any { it == null } -> {
+                    "swap=unknown"
+                }
+
+                swapDeltas.any { it?.contaminated == true } -> {
                     "swap=contaminated(in=${swapDeltas.sumOf { it?.swapInPages ?: 0L }}," +
                         "out=${swapDeltas.sumOf { it?.swapOutPages ?: 0L }})"
-                else -> "swap=clean"
+                }
+
+                else -> {
+                    "swap=clean"
+                }
             }
         return "warmup=1/fixture; repetitions=W5/W15:5,W45:3; ABBA chunk order; " +
             "chunkSizes=$sizes; density=${config.density}; env=$envDigest; $swapNote"

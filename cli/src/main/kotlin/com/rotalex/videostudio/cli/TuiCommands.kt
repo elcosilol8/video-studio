@@ -100,14 +100,20 @@ class TuiCommand : CliktCommand(name = "tui") {
     ) {
         val snapshot = snapshotService(workspace, payload, store).snapshot()
         when {
-            json -> echo(prettyJson.encodeToString(snapshot))
+            json -> {
+                echo(prettyJson.encodeToString(snapshot))
+            }
+
             noTui || System.console() == null -> {
                 if (!noTui) {
                     echo("(non-interactive terminal — plain rendering)")
                 }
                 printTuiPlain(snapshot)
             }
-            else -> runInteractive(workspace, payload, store, snapshot)
+
+            else -> {
+                runInteractive(workspace, payload, store, snapshot)
+            }
         }
     }
 

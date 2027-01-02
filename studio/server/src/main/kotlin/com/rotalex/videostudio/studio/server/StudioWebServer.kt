@@ -121,15 +121,20 @@ internal fun Application.registerStudioWebRoutes(
             val target = root.resolve(relative).normalize()
             val index = assetsDir.resolve("index.html")
             when {
-                relative.isNotEmpty() && target.startsWith(root) && Files.isRegularFile(target) ->
+                relative.isNotEmpty() && target.startsWith(root) && Files.isRegularFile(target) -> {
                     call.respondFile(target.toFile())
-                target.startsWith(root) && Files.isRegularFile(index) ->
+                }
+
+                target.startsWith(root) && Files.isRegularFile(index) -> {
                     call.respondText(
                         injectStudioConfigScript(Files.readString(index)),
                         ContentType.Text.Html,
                     )
-                else ->
+                }
+
+                else -> {
                     call.respondText("asset not found: $relative", ContentType.Text.Plain)
+                }
             }
         }
     }

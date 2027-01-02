@@ -95,7 +95,7 @@ internal fun WebConnectionSettings(
                 probing = probing,
                 onClick = {
                     when (val validation = validateStudioConnection(serverDraft, tokenDraft)) {
-                        is StudioConnectionValidation.Valid ->
+                        is StudioConnectionValidation.Valid -> {
                             scope.launch {
                                 probing = true
                                 error = null
@@ -107,7 +107,11 @@ internal fun WebConnectionSettings(
                                     error = failure
                                 }
                             }
-                        is StudioConnectionValidation.Invalid -> error = validation.message
+                        }
+
+                        is StudioConnectionValidation.Invalid -> {
+                            error = validation.message
+                        }
                     }
                 },
             )

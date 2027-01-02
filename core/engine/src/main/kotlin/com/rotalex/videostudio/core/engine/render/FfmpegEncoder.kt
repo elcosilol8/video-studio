@@ -89,21 +89,31 @@ class FfmpegEncoder(
     ): FfmpegResult {
         require(Files.isDirectory(framesDir)) { "Frames directory not found: $framesDir" }
         require(frameCount > 0) { "segment frame count must be positive: $frameCount" }
-        val command = listOf(
-            (resolvedBinary ?: Path.of("ffmpeg")).toString(),
-            "-y",
-            "-framerate", "30",
-            "-start_number", startFrame.toString(),
-            "-i", framesDir.resolve("%05d.png").toString(),
-            "-frames:v", frameCount.toString(),
-            "-c:v", "libx264",
-            "-preset", preset,
-            "-crf", crf.toString(),
-            "-pix_fmt", "yuv420p",
-            "-g", "60",
-            "-an",
-            output.toString(),
-        )
+        val command =
+            listOf(
+                (resolvedBinary ?: Path.of("ffmpeg")).toString(),
+                "-y",
+                "-framerate",
+                "30",
+                "-start_number",
+                startFrame.toString(),
+                "-i",
+                framesDir.resolve("%05d.png").toString(),
+                "-frames:v",
+                frameCount.toString(),
+                "-c:v",
+                "libx264",
+                "-preset",
+                preset,
+                "-crf",
+                crf.toString(),
+                "-pix_fmt",
+                "yuv420p",
+                "-g",
+                "60",
+                "-an",
+                output.toString(),
+            )
         return runChecked(command, output, "ffmpeg segment encode")
     }
 
@@ -127,20 +137,30 @@ class FfmpegEncoder(
             } + "\n",
         )
         try {
-            val command = listOf(
-                (resolvedBinary ?: Path.of("ffmpeg")).toString(),
-                "-y",
-                "-f", "concat",
-                "-safe", "0",
-                "-i", listFile.toString(),
-                "-i", narrationWav.toString(),
-                "-c:v", "copy",
-                "-c:a", "aac",
-                "-b:a", "192k",
-                "-ar", "48000",
-                "-movflags", "+faststart",
-                output.toString(),
-            )
+            val command =
+                listOf(
+                    (resolvedBinary ?: Path.of("ffmpeg")).toString(),
+                    "-y",
+                    "-f",
+                    "concat",
+                    "-safe",
+                    "0",
+                    "-i",
+                    listFile.toString(),
+                    "-i",
+                    narrationWav.toString(),
+                    "-c:v",
+                    "copy",
+                    "-c:a",
+                    "aac",
+                    "-b:a",
+                    "192k",
+                    "-ar",
+                    "48000",
+                    "-movflags",
+                    "+faststart",
+                    output.toString(),
+                )
             return runChecked(command, output, "ffmpeg concat")
         } finally {
             runCatching { Files.deleteIfExists(listFile) }
@@ -167,11 +187,14 @@ class FfmpegEncoder(
     private companion object {
         const val ERROR_DETAIL_MAX_CHARS: Int = 200
 
-        fun locateDefaultBinary(): Path? = BinaryLocator.locate(
-            "ffmpeg",
-            configuredPath = System.getenv("FFMPEG_BIN")
-                ?.takeIf { it.isNotBlank() }
-                ?.let { Path.of(it) },
-        )
+        fun locateDefaultBinary(): Path? =
+            BinaryLocator.locate(
+                "ffmpeg",
+                configuredPath =
+                    System
+                        .getenv("FFMPEG_BIN")
+                        ?.takeIf { it.isNotBlank() }
+                        ?.let { Path.of(it) },
+            )
     }
 }

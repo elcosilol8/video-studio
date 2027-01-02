@@ -62,6 +62,5 @@ class SeekableAnimator(
     }
 
     /** True while a crossfade declared in [events] is active at [tSeconds]. */
-    fun isTransitioning(tSeconds: Double): Boolean =
-        events.any { tSeconds >= it.atSeconds && tSeconds < it.atSeconds + it.fadeSeconds }
+    fun isTransitioning(tSeconds: Double): Boolean = events.any { tSeconds >= it.atSeconds && tSeconds < it.atSeconds + it.fadeSeconds }
 }

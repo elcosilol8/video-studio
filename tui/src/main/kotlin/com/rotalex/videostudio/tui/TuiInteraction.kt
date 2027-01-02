@@ -101,16 +101,28 @@ fun handleTuiKey(
     event: TuiKeyEvent,
 ): TuiKeyResult =
     when {
-        event.ctrl && (event.key == "c" || event.key == "C") ->
+        event.ctrl && (event.key == "c" || event.key == "C") -> {
             TuiKeyResult(state, TuiEffect.Quit)
-        state.editing != null -> handleEditKey(state, event.key)
-        state.showHelp ->
+        }
+
+        state.editing != null -> {
+            handleEditKey(state, event.key)
+        }
+
+        state.showHelp -> {
             when (event.key) {
                 "Escape", "?", "q" -> TuiKeyResult(state.copy(showHelp = false))
                 else -> TuiKeyResult(state)
             }
-        !connected -> handleDisconnectedKey(state, event.key)
-        else -> handleDashboardKey(state, snapshot, event)
+        }
+
+        !connected -> {
+            handleDisconnectedKey(state, event.key)
+        }
+
+        else -> {
+            handleDashboardKey(state, snapshot, event)
+        }
     }
 
 private fun handleDisconnectedKey(
@@ -118,17 +130,29 @@ private fun handleDisconnectedKey(
     key: String,
 ): TuiKeyResult =
     when (key) {
-        "q", "Escape" -> TuiKeyResult(state, TuiEffect.Quit)
-        "r" -> TuiKeyResult(state.copy(status = "Retrying…"), TuiEffect.Refresh)
-        "c" ->
+        "q", "Escape" -> {
+            TuiKeyResult(state, TuiEffect.Quit)
+        }
+
+        "r" -> {
+            TuiKeyResult(state.copy(status = "Retrying…"), TuiEffect.Refresh)
+        }
+
+        "c" -> {
             TuiKeyResult(
                 state.copy(editing = TuiEditField.Server, status = null),
             )
-        "?" -> TuiKeyResult(state.copy(showHelp = true))
-        else ->
+        }
+
+        "?" -> {
+            TuiKeyResult(state.copy(showHelp = true))
+        }
+
+        else -> {
             TuiKeyResult(
                 state.copy(status = "Not connected — r retry · c change server · q quit"),
             )
+        }
     }
 
 private fun handleEditKey(
@@ -136,8 +160,11 @@ private fun handleEditKey(
     key: String,
 ): TuiKeyResult =
     when (key) {
-        "Escape" -> TuiKeyResult(state.copy(editing = null, status = "Edit cancelled"))
-        "Tab" ->
+        "Escape" -> {
+            TuiKeyResult(state.copy(editing = null, status = "Edit cancelled"))
+        }
+
+        "Tab" -> {
             TuiKeyResult(
                 state.copy(
                     editing =
@@ -148,7 +175,9 @@ private fun handleEditKey(
                         },
                 ),
             )
-        "Enter" ->
+        }
+
+        "Enter" -> {
             if (state.editing == TuiEditField.Server) {
                 if (state.serverDraft.isBlank()) {
                     TuiKeyResult(state.copy(status = "Server address is required"))
@@ -164,7 +193,9 @@ private fun handleEditKey(
                     ),
                 )
             }
-        "Backspace", "Delete" ->
+        }
+
+        "Backspace", "Delete" -> {
             TuiKeyResult(
                 if (state.editing == TuiEditField.Server) {
                     state.copy(serverDraft = state.serverDraft.dropLast(1))
@@ -172,7 +203,9 @@ private fun handleEditKey(
                     state.copy(tokenDraft = state.tokenDraft.dropLast(1))
                 },
             )
-        else ->
+        }
+
+        else -> {
             if (key.length == 1) {
                 TuiKeyResult(
                     if (state.editing == TuiEditField.Server) {
@@ -184,6 +217,7 @@ private fun handleEditKey(
             } else {
                 TuiKeyResult(state)
             }
+        }
     }
 
 private fun handleDashboardKey(
@@ -246,12 +280,25 @@ private fun sectionTarget(
     val sections = TuiSection.entries
     val index = sections.indexOf(current)
     return when (key) {
-        "Tab" ->
+        "Tab" -> {
             sections[(index + if (shift) sections.size - 1 else 1) % sections.size]
-        "ArrowRight", "l" -> sections[(index + 1) % sections.size]
-        "ArrowLeft", "h" -> sections[(index + sections.size - 1) % sections.size]
-        "1", "2", "3", "4" -> sections[key.toInt() - 1]
-        else -> null
+        }
+
+        "ArrowRight", "l" -> {
+            sections[(index + 1) % sections.size]
+        }
+
+        "ArrowLeft", "h" -> {
+            sections[(index + sections.size - 1) % sections.size]
+        }
+
+        "1", "2", "3", "4" -> {
+            sections[key.toInt() - 1]
+        }
+
+        else -> {
+            null
+        }
     }
 }
 
@@ -260,8 +307,14 @@ private fun activate(
     snapshot: TuiSnapshot,
 ): TuiKeyResult =
     when (state.section) {
-        TuiSection.Actions -> activateAction(state, snapshot)
-        TuiSection.Jobs -> activateJob(state, snapshot)
+        TuiSection.Actions -> {
+            activateAction(state, snapshot)
+        }
+
+        TuiSection.Jobs -> {
+            activateJob(state, snapshot)
+        }
+
         TuiSection.Accounts -> {
             val account = snapshot.accounts.getOrNull(state.selected)
             if (account == null) {
@@ -274,7 +327,8 @@ private fun activate(
                 )
             }
         }
-        TuiSection.Overview ->
+
+        TuiSection.Overview -> {
             TuiKeyResult(
                 state.copy(
                     detail =
@@ -283,6 +337,7 @@ private fun activate(
                             "${snapshot.gateAlerts.size} gate alerts",
                 ),
             )
+        }
     }
 
 private const val PAGE_STEP: Int = 5

@@ -237,7 +237,9 @@ object ExtendedBenchFingerprintCollector {
         val meminfo = Path.of("/proc/meminfo")
         val line =
             if (Files.isRegularFile(meminfo)) {
-                Files.readString(meminfo).lineSequence()
+                Files
+                    .readString(meminfo)
+                    .lineSequence()
                     .firstOrNull { it.startsWith("SwapFree:") }
             } else {
                 null

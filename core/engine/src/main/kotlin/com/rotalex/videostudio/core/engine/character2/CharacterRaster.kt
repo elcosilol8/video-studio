@@ -10,7 +10,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
-/**
+/*
  * Rasterizer for resolved skin parts (numbers 65 + 67 wiring).
  *
  * Assets/skins/poses/director resolved *what* to draw, but nothing turned
@@ -189,14 +189,21 @@ public class VectorShapeSource(
         val edge = 2.0 / min(w, h)
         val d =
             when (shape) {
-                ProceduralVectorShape.ELLIPSE -> kotlin.math.sqrt(u * u + v * v) - 1.0
-                ProceduralVectorShape.RECT -> max(abs(u), abs(v)) - 1.0
+                ProceduralVectorShape.ELLIPSE -> {
+                    kotlin.math.sqrt(u * u + v * v) - 1.0
+                }
+
+                ProceduralVectorShape.RECT -> {
+                    max(abs(u), abs(v)) - 1.0
+                }
+
                 ProceduralVectorShape.ROUNDED_RECT -> {
                     val qx = abs(u) - ROUNDED_RECT_INSET
                     val qy = abs(v) - ROUNDED_RECT_INSET
                     kotlin.math.sqrt(max(qx, 0.0) * max(qx, 0.0) + max(qy, 0.0) * max(qy, 0.0)) +
                         min(max(qx, qy), 0.0) - ROUNDED_RECT_RADIUS
                 }
+
                 ProceduralVectorShape.CAPSULE -> {
                     val cy = v.coerceIn(-CAPSULE_CENTER_LIMIT, CAPSULE_CENTER_LIMIT)
                     kotlin.math.sqrt(u * u + (v - cy) * (v - cy)) - CAPSULE_RADIUS
@@ -488,8 +495,15 @@ public object CharacterRasterizer {
                 g *= a
                 b *= a
             }
-            AlphaMode.PREMULTIPLIED -> Unit
-            AlphaMode.OPAQUE -> a = 1.0
+
+            AlphaMode.PREMULTIPLIED -> {
+                Unit
+            }
+
+            AlphaMode.OPAQUE -> {
+                a = 1.0
+            }
+
             AlphaMode.COLOR_KEY -> {
                 val key = asset.keyColorArgb
                 val kr = channel(key, RED_SHIFT)

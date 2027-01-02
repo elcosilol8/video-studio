@@ -187,7 +187,7 @@ private fun CoroutineScope.launchConnectionProbe(
     onSave: ((StudioConnection) -> Unit)?,
 ) {
     when (val validation = validateStudioConnection(form.serverDraft, form.tokenDraft)) {
-        is StudioConnectionValidation.Valid ->
+        is StudioConnectionValidation.Valid -> {
             launch {
                 onFormChange { it.copy(probing = true, status = connectingStatus) }
                 val result =
@@ -201,8 +201,11 @@ private fun CoroutineScope.launchConnectionProbe(
                     onFormChange { it.copy(status = result) }
                 }
             }
-        is StudioConnectionValidation.Invalid ->
+        }
+
+        is StudioConnectionValidation.Invalid -> {
             onFormChange { it.copy(status = validation.message) }
+        }
     }
 }
 

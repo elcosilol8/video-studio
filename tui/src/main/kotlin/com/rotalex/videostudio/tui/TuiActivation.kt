@@ -6,13 +6,17 @@ internal fun activateAction(
 ): TuiKeyResult {
     val action = snapshot.actions.getOrNull(state.selected)
     return when {
-        action == null ->
+        action == null -> {
             TuiKeyResult(state.copy(status = "No action selected"))
-        !action.enabled ->
+        }
+
+        !action.enabled -> {
             TuiKeyResult(
                 state.copy(status = "${action.label} is unavailable: ${action.detail}"),
             )
-        else ->
+        }
+
+        else -> {
             TuiKeyResult(
                 state.copy(status = "Running ${action.label}…"),
                 TuiEffect.Activate(
@@ -28,6 +32,7 @@ internal fun activateAction(
                         },
                 ),
             )
+        }
     }
 }
 

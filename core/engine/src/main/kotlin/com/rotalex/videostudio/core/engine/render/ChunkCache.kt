@@ -463,7 +463,9 @@ class ChunkContentCache(
                 .getOrNull()
                 ?.split(Regex("\\s+"))
                 ?.firstNotNullOfOrNull { token ->
-                    token.removePrefix("started=").toLongOrNull()
+                    token
+                        .removePrefix("started=")
+                        .toLongOrNull()
                         .takeIf { token.startsWith("started=") }
                 }
         // Legacy empty pins carry no timestamp: their mtime is
@@ -651,6 +653,7 @@ class ChunkContentCache(
 
     companion object {
         const val DEFAULT_QUOTA_BYTES: Long = 2L * 1024 * 1024 * 1024
+
         /** Pins (and staging dirs) older than this are crash residue, not live work. */
         const val DEFAULT_PIN_TTL_MS: Long = 24L * 60L * 60L * 1000L
         private const val MAX_EVICTION_ROUNDS: Int = 1000
