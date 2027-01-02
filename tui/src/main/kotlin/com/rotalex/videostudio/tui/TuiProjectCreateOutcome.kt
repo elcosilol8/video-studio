@@ -33,12 +33,12 @@ fun fetchTuiProjects(
 ): List<TuiProject> {
     val response = request(connection, "GET", "/api/projects", null, timeoutMs)
     if (response.status !in HTTP_SUCCESS) {
-        throw IllegalStateException(projectsError("list projects", response))
+        error(projectsError("list projects", response))
     }
     val root =
         runCatching { Json.parseToJsonElement(response.body) as? JsonArray }
             .getOrNull()
-            ?: throw IllegalStateException("Server returned a malformed project list")
+            ?: error("Server returned a malformed project list")
     return root.mapNotNull { element -> parseProject(element as? JsonObject) }
 }
 
@@ -63,27 +63,43 @@ fun createTuiProject(
     val response =
         runCatching {
             request(connection, "POST", "/api/projects", body, timeoutMs)
-        }.getOrElse { error ->
-            return failedCreate(error.message ?: "Server unreachable")
         }
-    if (response.status !in HTTP_SUCCESS) {
-        return failedCreate(projectsError("create project", response))
-    }
     val project =
-        runCatching {
-            parseProject(Json.parseToJsonElement(response.body) as? JsonObject)
-        }.getOrNull()
-            ?: return failedCreate("Server returned a malformed created project")
-    return TuiProjectCreateOutcome(
-        result =
-            TuiActionResult(
-                actionId = "create-project",
-                ok = true,
-                message = "Project created: ${project.id} · ${project.name}",
-                detail = "account ${project.account}",
-            ),
-        projectId = project.id,
-    )
+        response.getOrNull()
+            ?.takeIf { it.status in HTTP_SUCCESS }
+            ?.let { ok ->
+                runCatching {
+                    parseProject(Json.parseToJsonElement(ok.body) as? JsonObject)
+                }.getOrNull()
+            }
+    return when {
+        response.isFailure -> {
+            failedCreate(
+                response.exceptionOrNull()?.message ?: "Server unreachable",
+            )
+        }
+
+        response.getOrThrow().status !in HTTP_SUCCESS -> {
+            failedCreate(projectsError("create project", response.getOrThrow()))
+        }
+
+        project == null -> {
+            failedCreate("Server returned a malformed created project")
+        }
+
+        else -> {
+            TuiProjectCreateOutcome(
+                result =
+                    TuiActionResult(
+                        actionId = "create-project",
+                        ok = true,
+                        message = "Project created: ${project.id} · ${project.name}",
+                        detail = "account ${project.account}",
+                    ),
+                projectId = project.id,
+            )
+        }
+    }
 }
 
 private fun failedCreate(message: String): TuiProjectCreateOutcome =
@@ -96,16 +112,15 @@ private fun failedCreate(message: String): TuiProjectCreateOutcome =
             ),
     )
 
-private fun parseProject(root: JsonObject?): TuiProject? {
-    if (root == null) return null
-    val id = root.stringField("id") ?: return null
-    return TuiProject(
-        id = id,
-        name = root.stringField("name") ?: id,
-        account = root.stringField("account") ?: "",
-        cueCount = (root["cues"] as? JsonArray)?.size ?: 0,
-    )
-}
+private fun parseProject(root: JsonObject?): TuiProject? =
+    root?.stringField("id")?.let { id ->
+        TuiProject(
+            id = id,
+            name = root.stringField("name") ?: id,
+            account = root.stringField("account") ?: "",
+            cueCount = (root["cues"] as? JsonArray)?.size ?: 0,
+        )
+    }
 
 private fun JsonObject.stringField(name: String): String? =
     ((this[name]) as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }

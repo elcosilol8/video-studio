@@ -174,8 +174,7 @@ internal fun applyTuiEffect(
                 connection = probed,
                 status =
                     probed?.takeIf { !it.connected }?.message ?: "Refreshed",
-                onRefresh = callbacks.onRefresh,
-                onListProjects = callbacks.onListProjects,
+                callbacks = callbacks,
             )
         }
 
@@ -185,8 +184,7 @@ internal fun applyTuiEffect(
                 connection = host.connection,
                 status = outcome.message,
                 detail = outcome.detail.takeIf { it.isNotBlank() },
-                onRefresh = callbacks.onRefresh,
-                onListProjects = callbacks.onListProjects,
+                callbacks = callbacks,
             )
         }
 
@@ -198,8 +196,7 @@ internal fun applyTuiEffect(
                     status = probed.message,
                     serverDraft = probed.serverUrl,
                     tokenDraft = probed.token.orEmpty(),
-                    onRefresh = callbacks.onRefresh,
-                    onListProjects = callbacks.onListProjects,
+                    callbacks = callbacks,
                 )
             } else {
                 host.copy(
@@ -224,17 +221,18 @@ private fun TuiHostState.createProject(
     callbacks: TuiHostCallbacks,
 ): TuiHostState {
     val current = connection
-    if (current == null || !current.connected) {
-        return copy(
+    return if (current == null || !current.connected) {
+        copy(
             state =
                 state.copy(
                     status = "Not connected — projects are created on the server",
                 ),
         )
-    }
-    val outcome =
-        runCatching { callbacks.onCreateProject(current, effect.name, effect.account) }
-            .getOrElse { error ->
+    } else {
+        val outcome =
+            runCatching {
+                callbacks.onCreateProject(current, effect.name, effect.account)
+            }.getOrElse { error ->
                 TuiProjectCreateOutcome(
                     result =
                         TuiActionResult(
@@ -244,37 +242,40 @@ private fun TuiHostState.createProject(
                         ),
                 )
             }
-    if (!outcome.result.ok) {
-        return copy(
-            state =
-                state.copy(
-                    creatingProject = TuiProjectField.Name,
-                    projectNameDraft = effect.name,
-                    projectAccountDraft = effect.account,
+        if (!outcome.result.ok) {
+            copy(
+                state =
+                    state.copy(
+                        creatingProject = TuiProjectField.Name,
+                        projectNameDraft = effect.name,
+                        projectAccountDraft = effect.account,
+                        status = outcome.result.message,
+                    ),
+            )
+        } else {
+            val refreshed =
+                refreshed(
+                    connection = current,
                     status = outcome.result.message,
-                ),
-        )
-    }
-    val refreshed =
-        refreshed(
-            connection = current,
-            status = outcome.result.message,
-            detail = outcome.result.detail.takeIf { it.isNotBlank() },
-            onRefresh = callbacks.onRefresh,
-            onListProjects = callbacks.onListProjects,
-        )
-    val index =
-        refreshed.snapshot.projects.indexOfFirst { it.id == outcome.projectId }
-    return if (index >= 0) {
-        refreshed.copy(
-            state =
-                refreshed.state.copy(
-                    section = TuiSection.Projects,
-                    selected = index,
-                ),
-        )
-    } else {
-        refreshed
+                    detail = outcome.result.detail.takeIf { it.isNotBlank() },
+                    callbacks = callbacks,
+                )
+            val index =
+                refreshed.snapshot.projects.indexOfFirst {
+                    it.id == outcome.projectId
+                }
+            if (index >= 0) {
+                refreshed.copy(
+                    state =
+                        refreshed.state.copy(
+                            section = TuiSection.Projects,
+                            selected = index,
+                        ),
+                )
+            } else {
+                refreshed
+            }
+        }
     }
 }
 
@@ -284,11 +285,14 @@ private fun TuiHostState.refreshed(
     detail: String? = state.detail,
     serverDraft: String = state.serverDraft,
     tokenDraft: String = state.tokenDraft,
-    onRefresh: () -> TuiSnapshot,
-    onListProjects: (connection: TuiConnection) -> List<TuiProject>,
+    callbacks: TuiHostCallbacks,
 ): TuiHostState {
     val (nextSnapshot, projectsError) =
-        onRefresh().withProjects(connection, onListProjects, snapshot.projects)
+        callbacks.onRefresh().withProjects(
+            connection,
+            callbacks.onListProjects,
+            snapshot.projects,
+        )
     val nextState =
         state.copy(
             status =
