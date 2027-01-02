@@ -77,21 +77,7 @@ internal fun Application.registerStudioWebRoutes(
     apiBase: String,
     token: String?,
 ) {
-    install(DefaultHeaders) {
-        header(
-            "Content-Security-Policy",
-            "default-src 'self'; " +
-                "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:; " +
-                "style-src 'self' 'unsafe-inline'; " +
-                "img-src 'self' data: blob:; " +
-                "font-src 'self' data:; " +
-                "connect-src 'self' $apiBase https: http://127.0.0.1:* http://localhost:*; " +
-                "object-src 'none'; " +
-                "base-uri 'self'; " +
-                "frame-ancestors 'none'",
-        )
-        header("X-Content-Type-Options", "nosniff")
-    }
+    installStudioWebSecurityHeaders(apiBase)
     routing {
         get("/config.js") {
             call.response.headers.append("Cache-Control", "no-store")
@@ -137,6 +123,25 @@ internal fun Application.registerStudioWebRoutes(
                 }
             }
         }
+    }
+}
+
+/** Security headers for every web client response; CSP connect-src covers [apiBase]. */
+private fun Application.installStudioWebSecurityHeaders(apiBase: String) {
+    install(DefaultHeaders) {
+        header(
+            "Content-Security-Policy",
+            "default-src 'self'; " +
+                "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:; " +
+                "style-src 'self' 'unsafe-inline'; " +
+                "img-src 'self' data: blob:; " +
+                "font-src 'self' data:; " +
+                "connect-src 'self' $apiBase https: http://127.0.0.1:* http://localhost:*; " +
+                "object-src 'none'; " +
+                "base-uri 'self'; " +
+                "frame-ancestors 'none'",
+        )
+        header("X-Content-Type-Options", "nosniff")
     }
 }
 

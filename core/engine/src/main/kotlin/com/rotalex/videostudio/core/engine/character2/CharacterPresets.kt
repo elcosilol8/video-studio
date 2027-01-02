@@ -110,7 +110,10 @@ public object CharacterPresets {
         )
 
     /** Registers every character contract; conflicts surface as [Outcome.Err]. */
-    public fun registerInto(registry: PresetRegistry): List<Outcome<PresetContract>> = contracts().map { registry.register(it) }
+    public fun registerInto(registry: PresetRegistry): List<Outcome<PresetContract>> =
+        contracts().map {
+            registry.register(it)
+        }
 
     /**
      * Pull node params for a validated single-character preset. Only
