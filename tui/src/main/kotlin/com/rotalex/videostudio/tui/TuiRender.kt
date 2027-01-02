@@ -188,8 +188,12 @@ private fun dashboardLines(
         }
         add("")
         add(
-            "↑/↓ move · Tab section · Enter open/run · n new project · " +
-                "r refresh · c server · ? help · q quit",
+            if (state.pendingCancelJobId != null) {
+                "y confirm cancel · n/Esc keep job"
+            } else {
+                "↑/↓ move · Tab section · Enter open/run · x cancel job · " +
+                    "n new project · r refresh · c server · ? help · q quit"
+            },
         )
     }
 
@@ -199,11 +203,13 @@ internal fun helpLines(): List<String> =
         "  ↑/k, ↓/j     move the cursor",
         "  Tab, ←/h, →/l  switch section (1-5 jump directly)",
         "  Enter        open the selected project/job/account, run the selected action",
+        "  x            cancel the job under the cursor (Jobs; asks to confirm)",
+        "  y / n, Esc   confirm / abort a pending job cancel",
         "  n            create a project (Projects section, connected server)",
         "  r            refresh snapshot and connection",
         "  c            change server and token manually",
         "  ?            toggle this help",
-        "  Esc          close help/detail, or cancel editing",
+        "  Esc          close help/detail, cancel editing, abort pending cancel",
         "  q, Ctrl-C    quit",
     )
 
@@ -245,7 +251,16 @@ private fun sectionLines(
         TuiSection.Actions -> {
             snapshot.actions.mapIndexed { index, action ->
                 val marker = if (action.enabled) "[x]" else "[ ]"
-                "${cursor(index, state)}$marker ${action.label} — ${action.detail}"
+                val selected =
+                    if (
+                        (action.id == "open-job" || action.id == "cancel-job") &&
+                        state.selectedJobId != null
+                    ) {
+                        " · selected: ${state.selectedJobId}"
+                    } else {
+                        ""
+                    }
+                "${cursor(index, state)}$marker ${action.label} — ${action.detail}$selected"
             }
         }
     }

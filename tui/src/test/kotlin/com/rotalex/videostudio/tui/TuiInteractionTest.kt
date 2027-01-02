@@ -37,8 +37,13 @@ class TuiInteractionTest {
             actions =
                 listOf(
                     TuiAction("board", "View board", true, "video-studio board"),
-                    TuiAction("cancel-job", "Cancel job", true, "job-1"),
-                    TuiAction("open-job", "Open job", false, "no jobs recorded"),
+                    TuiAction(
+                        "cancel-job",
+                        "Cancel selected job",
+                        true,
+                        "job selected in Jobs · asks to confirm",
+                    ),
+                    TuiAction("open-job", "Open selected job", false, "no jobs recorded"),
                 ),
         )
 
@@ -112,8 +117,18 @@ class TuiInteractionTest {
             key(TuiUiState(section = TuiSection.Actions, selected = 0), "Enter")
         assertEquals(TuiEffect.Activate("board", null), board.effect)
         val cancel =
-            key(TuiUiState(section = TuiSection.Actions, selected = 1), "Enter")
-        assertEquals(TuiEffect.Activate("cancel-job", "job-1"), cancel.effect)
+            key(
+                TuiUiState(
+                    section = TuiSection.Actions,
+                    selected = 1,
+                    selectedJobId = "job-1",
+                ),
+                "Enter",
+            )
+        assertEquals(TuiEffect.None, cancel.effect)
+        assertEquals("job-1", cancel.state.pendingCancelJobId)
+        val confirmed = key(cancel.state, "y")
+        assertEquals(TuiEffect.Activate("cancel-job", "job-1"), confirmed.effect)
         val disabled =
             key(TuiUiState(section = TuiSection.Actions, selected = 2), "Enter")
         assertEquals(TuiEffect.None, disabled.effect)
@@ -205,7 +220,7 @@ class TuiInteractionTest {
                 TuiUiState(section = TuiSection.Actions, selected = 2),
                 null,
             )
-        assertTrue(actions.any { it.contains("[ ] Open job") }, actions.toString())
+        assertTrue(actions.any { it.contains("[ ] Open selected job") }, actions.toString())
     }
 
     @Test

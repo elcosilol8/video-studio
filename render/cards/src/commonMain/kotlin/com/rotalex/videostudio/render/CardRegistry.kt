@@ -20,7 +20,7 @@ data class CardMeta(
 )
 
 /**
- * Maps each of the 89 card ids (§13.9) to its `@Composable`.
+ * Maps each of the 92 card ids (§13.9) to its `@Composable`.
  *
  * Dispatch reads parameters from the cue's `onText`: structured text
  * uses `|` segments (and `:` inside a segment); plain text falls back
@@ -28,6 +28,10 @@ data class CardMeta(
  * A trailing `|params:key=value;...` segment overrides per-card
  * parameters; unknown keys are ignored.
  * Unknown ids throw — a failing card is never silenced (§13.5).
+ * Character cards draw only the empty stage here: the character
+ * rasterizer lives in the engine module, which overwrites those
+ * frames with real character pixels during production rendering.
+ * Editor previews of a character cue therefore show the stage.
  * Stacked cards are drawn by `SceneRenderer` as layers above the
  * main card, in cue order.
  */
@@ -124,6 +128,9 @@ object CardRegistry {
             "narrative/depth-stack",
             "narrative/route-draw",
             "emphasis/back-pop",
+            "character/talking-head",
+            "character/wave-intro",
+            "character/two-shot-dialogue",
         )
 
     private const val EXIT_PROOF_CARD_ID: String = "transition/fade-veil"
@@ -157,7 +164,7 @@ object CardRegistry {
             )
         }
 
-    // 89-branch dispatch table: length/complexity are inherent to the
+    // 92-branch dispatch table: length/complexity are inherent to the
     // registry shape (previously carried in the detekt baseline).
     @Suppress("LongMethod", "CyclomaticComplexMethod", "LongParameterList")
     @Composable
@@ -1475,6 +1482,10 @@ object CardRegistry {
                         phase = phase,
                         overlay = overlay,
                     )
+                }
+
+                "character/talking-head", "character/wave-intro", "character/two-shot-dialogue" -> {
+                    QuietStageCard(palette = palette, phase = phase)
                 }
 
                 else -> {

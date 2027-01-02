@@ -25,6 +25,69 @@ data class StudioConnection(
     }
 }
 
+/**
+ * Outcome of resolving which connection a client starts with:
+ * either coordinates it may connect with right away, or no
+ * usable connection yet, in which case the UI shows the
+ * connection form prefilled with [NeedsConnection.prefill]
+ * instead of the studio (or a doomed attempt against a server
+ * with another server's token).
+ */
+sealed interface StudioConnectionResolution {
+    data class Configured(
+        val connection: StudioConnection,
+    ) : StudioConnectionResolution
+
+    data class NeedsConnection(
+        val prefill: StudioConnection,
+    ) : StudioConnectionResolution
+}
+
+/**
+ * Resolves the starting connection from server-injected
+ * coordinates (the web bundle's `__STUDIO_CONFIG__`: apiBase
+ * always, token only when the serving process may hand it to
+ * the page, e.g. loopback) and the connection stored on this
+ * device.
+ *
+ * A stored token belongs to the stored server only: when the
+ * injected apiBase names a different server and no token was
+ * injected, the stored token must never be sent to it, so the
+ * result is [StudioConnectionResolution.NeedsConnection]
+ * prefilled with the injected server and no token. The stored
+ * token is reused only when the stored server matches the
+ * injected one. An injected token without an injected apiBase
+ * is ignored, since its server is unknown. With nothing
+ * injected, the stored connection wins; with neither, the
+ * client starts on the connection form like Android.
+ */
+fun resolveStudioConnection(
+    injectedApiBase: String?,
+    injectedToken: String?,
+    stored: StudioConnection?,
+): StudioConnectionResolution {
+    val injectedBase = injectedApiBase?.trim()?.trimEnd('/')?.takeIf { it.isNotEmpty() }
+    val storedConnection =
+        stored?.normalized()?.takeIf { it.serverUrl.isNotEmpty() }
+    return when {
+        injectedBase == null ->
+            storedConnection?.let { StudioConnectionResolution.Configured(it) }
+                ?: StudioConnectionResolution.NeedsConnection(StudioConnection())
+        !injectedToken.isNullOrBlank() ->
+            StudioConnectionResolution.Configured(
+                StudioConnection(injectedBase, injectedToken).normalized(),
+            )
+        storedConnection != null && storedConnection.serverUrl == injectedBase ->
+            StudioConnectionResolution.Configured(
+                StudioConnection(injectedBase, storedConnection.token).normalized(),
+            )
+        else ->
+            StudioConnectionResolution.NeedsConnection(
+                StudioConnection(serverUrl = injectedBase),
+            )
+    }
+}
+
 /** Outcome of validating the connection settings form. */
 sealed interface StudioConnectionValidation {
     data class Valid(

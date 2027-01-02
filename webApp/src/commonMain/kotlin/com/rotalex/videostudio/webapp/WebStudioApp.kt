@@ -26,24 +26,40 @@ import com.rotalex.videostudio.shared.StudioTheme
  * client for the new coordinates. The page CSP allows
  * connecting to the launch origin, loopback, and any https
  * server entered here (for example a Cloudflare tunnel).
+ *
+ * When [initialNeedsConnection] is set (nothing stored, or the
+ * injected server differs from the stored one and no token was
+ * injected; see resolveStudioConnection), the app starts on
+ * the connection form with no way back, like Android: nothing
+ * of the studio shows, and no request is sent, until the user
+ * connects. With a usable connection the shell shows first and
+ * its full placeholder covers a server that is down.
  */
 @Composable
 fun WebStudioApp(
     initialConnection: StudioConnection = StudioConnection(),
+    initialNeedsConnection: Boolean = false,
     onSaveConnection: (StudioConnection) -> Unit = {},
     clientFactory: (StudioConnection) -> StudioApiClient,
 ) {
     var connection by remember { mutableStateOf(initialConnection.normalized()) }
-    var showConnection by remember { mutableStateOf(false) }
+    var hasConnection by remember { mutableStateOf(!initialNeedsConnection) }
+    var showConnection by remember { mutableStateOf(initialNeedsConnection) }
     StudioTheme {
         Surface(modifier = Modifier.fillMaxSize()) {
             if (showConnection) {
                 WebConnectionSettings(
                     initial = connection,
                     clientFactory = clientFactory,
-                    onBack = { showConnection = false },
+                    onBack =
+                        if (hasConnection) {
+                            { showConnection = false }
+                        } else {
+                            null
+                        },
                     onConnect = { saved ->
                         connection = saved
+                        hasConnection = true
                         onSaveConnection(saved)
                         showConnection = false
                     },

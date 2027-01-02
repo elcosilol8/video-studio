@@ -1,6 +1,7 @@
 package com.rotalex.videostudio.core.engine.render
 
 import com.rotalex.videostudio.core.domain.Beat
+import com.rotalex.videostudio.core.domain.CardParamValue
 import com.rotalex.videostudio.core.domain.Script
 import com.rotalex.videostudio.core.engine.audio.CommandOutcome
 import com.rotalex.videostudio.core.engine.audio.CommandRunner
@@ -16,6 +17,7 @@ import java.nio.ByteOrder
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.Locale
+import javax.imageio.ImageIO
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -515,6 +517,112 @@ class RenderVideoServiceTest {
             }
 
         assertTrue(error.message.orEmpty().contains("tiny"), error.message)
+        assertFalse(Files.exists(packageDir))
+    }
+
+    @Test
+    fun `character beat renders real character pixels through the production path`() {
+        val (narrationWav, duration) = narration()
+        val stub = ScriptedRunner(pngCount = 120, probeJson = probeJson(duration))
+        val packageDir = temp.resolve("pkg-character")
+        val characterScript =
+            script().copy(
+                beats =
+                    listOf(
+                        Beat(
+                            id = "hero",
+                            role = "Definición",
+                            tIn = 0.0,
+                            tOut = 2.5,
+                            onScreen = CharacterCards.TALKING_HEAD,
+                            onText = "",
+                            voice = "El noventa y dos por ciento abandona antes temprano",
+                            cardParams =
+                                mapOf(
+                                    "rig" to CardParamValue.Text("humanoid"),
+                                    "expression" to CardParamValue.Text("happy"),
+                                ),
+                        ),
+                        Beat(
+                            id = "porque",
+                            role = "Por qué",
+                            tIn = 2.5,
+                            tOut = 4.0,
+                            onScreen = "text/keyword-pop",
+                            onText = "NO ES CAPACIDAD",
+                            voice = "Solo tres de diez",
+                        ),
+                    ),
+            )
+
+        val outcome =
+            service(stub).renderVideo(
+                RenderVideoRequest(
+                    script = characterScript,
+                    slug = "concept-drop-mental",
+                    narrationWav = narrationWav,
+                    packageDir = packageDir,
+                    chunkSize = 120,
+                ),
+            )
+
+        assertEquals(120, outcome.assembled.size)
+        val framesDir = packageDir.resolve("frames")
+        val characterFrame = ImageIO.read(framesDir.resolve("00030.png").toFile())
+        assertEquals(1080, characterFrame.width)
+        assertEquals(1920, characterFrame.height)
+        val background = characterFrame.getRGB(0, 0)
+        var nonBackground = 0
+        for (y in 0 until characterFrame.height step 4) {
+            for (x in 0 until characterFrame.width step 4) {
+                if (characterFrame.getRGB(x, y) != background) nonBackground++
+            }
+        }
+        assertTrue(nonBackground > 100, "nonBackground=$nonBackground")
+        val cardFrameBytes = Files.readAllBytes(framesDir.resolve("00100.png"))
+        assertTrue(cardFrameBytes.contentEquals(pngBytes(1080, 1920)))
+    }
+
+    @Test
+    fun `character beat without rig fails validation before writing anything`() {
+        val (narrationWav, duration) = narration()
+        val stub = ScriptedRunner(pngCount = 120, probeJson = probeJson(duration))
+        val packageDir = temp.resolve("pkg-character-invalid")
+        val invalidScript =
+            script().copy(
+                beats =
+                    listOf(
+                        Beat(
+                            id = "hero",
+                            role = "Definición",
+                            tIn = 0.0,
+                            tOut = 4.0,
+                            onScreen = CharacterCards.TALKING_HEAD,
+                            onText = "",
+                            voice = "El noventa y dos por ciento abandona antes temprano",
+                            cardParams =
+                                mapOf(
+                                    "expression" to CardParamValue.Text("happy"),
+                                ),
+                        ),
+                    ),
+            )
+
+        val error =
+            assertFailsWith<IllegalArgumentException> {
+                service(stub).renderVideo(
+                    RenderVideoRequest(
+                        script = invalidScript,
+                        slug = "concept-drop-mental",
+                        narrationWav = narrationWav,
+                        packageDir = packageDir,
+                        chunkSize = 120,
+                    ),
+                )
+            }
+
+        assertTrue(error.message.orEmpty().contains("hero"), error.message)
+        assertTrue(error.message.orEmpty().contains("rig"), error.message)
         assertFalse(Files.exists(packageDir))
     }
 }

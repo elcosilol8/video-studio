@@ -225,9 +225,9 @@ class TuiSnapshotService(
                 listOf(
                     TuiAction(
                         id = "pipeline-daily",
-                        label = "Start pipeline daily",
+                        label = "Plan pipeline daily (dry-run)",
                         enabled = true,
-                        detail = "video-studio pipeline daily",
+                        detail = "dry-run only — plans steps, runs nothing",
                     ),
                     TuiAction(
                         id = "board",
@@ -237,21 +237,31 @@ class TuiSnapshotService(
                     ),
                     TuiAction(
                         id = "open-job",
-                        label = "Open job",
+                        label = "Open selected job",
                         enabled = jobs.isNotEmpty(),
-                        detail = jobs.firstOrNull()?.id ?: "no jobs recorded",
+                        detail =
+                            if (jobs.isEmpty()) {
+                                "no jobs recorded"
+                            } else {
+                                "job selected in Jobs"
+                            },
                     ),
                     TuiAction(
                         id = "cancel-job",
-                        label = "Cancel job",
+                        label = "Cancel selected job",
                         enabled = activeJob != null,
-                        detail = activeJob?.id ?: "no active job selected",
+                        detail =
+                            if (activeJob == null) {
+                                "no active job to cancel"
+                            } else {
+                                "job selected in Jobs · asks to confirm"
+                            },
                     ),
                     TuiAction(
                         id = "open-studio",
-                        label = "Open studio in browser",
+                        label = "Show studio server start command",
                         enabled = true,
-                        detail = "video-studio studio serve",
+                        detail = "prints instructions only — opens no browser",
                     ),
                 ),
         )

@@ -59,6 +59,16 @@ internal object CueValidator {
             }
         }
         for (entry in cue.stack) {
+            if (CharacterCards.isCharacterCard(entry)) {
+                issues +=
+                    issue(
+                        cue,
+                        Severity.ERROR,
+                        "character card $entry cannot be a stack layer; " +
+                            "character cards render as the main card only",
+                    )
+                continue
+            }
             val stackSpec = CardRegistry.find(entry)
             if (stackSpec == null) {
                 issues += issue(cue, Severity.ERROR, "unknown stack card $entry")

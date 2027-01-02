@@ -11,17 +11,17 @@ import kotlin.test.assertTrue
 
 class CardRegistryTest {
     @Test
-    fun `registry carries the 89 cards across eight categories`() {
-        assertEquals(89, CardRegistry.specs.size)
+    fun `registry carries the 92 cards across nine categories`() {
+        assertEquals(92, CardRegistry.specs.size)
         assertEquals(
-            89,
+            92,
             CardRegistry.specs
                 .map { it.id }
                 .toSet()
                 .size,
         )
         assertEquals(
-            setOf("bg", "camera", "data", "emphasis", "host", "narrative", "text", "transition"),
+            setOf("bg", "camera", "character", "data", "emphasis", "host", "narrative", "text", "transition"),
             CardRegistry.specs.map { it.category }.toSet(),
         )
         assertEquals("text", CardRegistry.find("text/impact-open")?.category)
@@ -160,7 +160,7 @@ class CardRegistryTest {
 
     @Test
     fun `every spec carries description suggested duration and preview`() {
-        assertEquals(89, CardRegistry.specs.size)
+        assertEquals(92, CardRegistry.specs.size)
         for (spec in CardRegistry.specs) {
             assertTrue(spec.description.isNotBlank(), spec.id)
             assertTrue(

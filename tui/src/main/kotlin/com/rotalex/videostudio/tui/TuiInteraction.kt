@@ -26,9 +26,13 @@ enum class TuiProjectField {
 /**
  * Immutable interaction state of the interactive TUI: current
  * section, row cursor, help overlay, last status/detail, and
- * the manual connection edit drafts. Every key press produces
- * a new state through [handleTuiKey]; rendering is a pure
- * function of state plus snapshot.
+ * the manual connection edit drafts. [selectedJobId] is the job
+ * under the Jobs cursor, remembered across sections so job
+ * actions target it instead of the first active job;
+ * [pendingCancelJobId] is a cancel awaiting its explicit
+ * confirmation key. Every key press produces a new state
+ * through [handleTuiKey]; rendering is a pure function of
+ * state plus snapshot.
  */
 data class TuiUiState(
     val section: TuiSection = TuiSection.Overview,
@@ -42,6 +46,8 @@ data class TuiUiState(
     val creatingProject: TuiProjectField? = null,
     val projectNameDraft: String = "",
     val projectAccountDraft: String = "",
+    val selectedJobId: String? = null,
+    val pendingCancelJobId: String? = null,
 )
 
 /** Side effect the terminal host must perform after a key. */
@@ -132,6 +138,10 @@ fun handleTuiKey(
 
         state.creatingProject != null -> {
             handleProjectFormKey(state, event.key)
+        }
+
+        state.pendingCancelJobId != null -> {
+            handleCancelConfirmation(state, event.key)
         }
 
         state.showHelp -> {
@@ -252,7 +262,27 @@ private fun handleDashboardKey(
     localMode: Boolean,
 ): TuiKeyResult {
     sectionTarget(state.section, event.key, event.shift)?.let { target ->
-        return TuiKeyResult(state.copy(section = target, selected = 0, detail = null))
+        val jobIndex =
+            if (target == TuiSection.Jobs) {
+                snapshot.jobs
+                    .indexOfFirst { it.id == state.selectedJobId }
+                    .takeIf { it >= 0 } ?: 0
+            } else {
+                0
+            }
+        return TuiKeyResult(
+            state.copy(
+                section = target,
+                selected = jobIndex,
+                detail = null,
+                selectedJobId =
+                    if (target == TuiSection.Jobs) {
+                        snapshot.jobs.getOrNull(jobIndex)?.id
+                    } else {
+                        state.selectedJobId
+                    },
+            ),
+        )
     }
     return movementResult(state, snapshot, event.key)
         ?: commandResult(state, snapshot, event.key, localMode)
@@ -280,7 +310,18 @@ private fun movementResult(
         } else {
             (state.selected + delta).coerceIn(0, rows - 1)
         }
-    return TuiKeyResult(state.copy(selected = target, detail = null))
+    return TuiKeyResult(
+        state.copy(
+            selected = target,
+            detail = null,
+            selectedJobId =
+                if (state.section == TuiSection.Jobs) {
+                    snapshot.jobs.getOrNull(target)?.id
+                } else {
+                    state.selectedJobId
+                },
+        ),
+    )
 }
 
 private fun commandResult(
@@ -296,6 +337,7 @@ private fun commandResult(
         "Escape" -> TuiKeyResult(state.copy(detail = null, status = null))
         "c" -> TuiKeyResult(state.copy(editing = TuiEditField.Server, status = null))
         "n" -> openProjectForm(state, snapshot, localMode)
+        "x" -> if (state.section == TuiSection.Jobs) requestJobCancel(state, snapshot) else TuiKeyResult(state)
         "Enter" -> activate(state, snapshot)
         else -> TuiKeyResult(state)
     }

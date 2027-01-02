@@ -45,18 +45,21 @@ import kotlinx.coroutines.launch
 private const val HTTP_UNAUTHORIZED: Int = 401
 
 /**
- * Connection settings as a full Material screen with back
- * navigation. Guardar y conectar probes the server with the
- * entered token first and only enters the studio when it
- * answers, like Android and desktop; a pairing code pasted
- * from `serve` fills server and token.
+ * Connection settings as a full Material screen. Back
+ * navigation shows only when a connection already exists
+ * ([onBack] non-null); as the starting gate there is no way
+ * back into a studio that never connected. Guardar y conectar
+ * probes the server with the entered token first and only
+ * enters the studio when it answers, like Android and
+ * desktop; a pairing code pasted from `serve` fills server
+ * and token.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun WebConnectionSettings(
     initial: StudioConnection,
     clientFactory: (StudioConnection) -> StudioApiClient,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     onConnect: (StudioConnection) -> Unit,
 ) {
     var serverDraft by remember(initial) { mutableStateOf(initial.serverUrl) }
@@ -141,15 +144,17 @@ private suspend fun probeStudioConnection(
         },
     )
 
-/** Top app bar with back navigation. */
+/** Top app bar; back navigation only when [onBack] is set. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun WebConnectionTopBar(onBack: () -> Unit) {
+private fun WebConnectionTopBar(onBack: (() -> Unit)?) {
     TopAppBar(
         title = { Text("Video Studio") },
         navigationIcon = {
-            IconButton(onClick = onBack) {
-                Icon(StudioIcons.ArrowBack, contentDescription = "Volver")
+            if (onBack != null) {
+                IconButton(onClick = onBack) {
+                    Icon(StudioIcons.ArrowBack, contentDescription = "Volver")
+                }
             }
         },
     )

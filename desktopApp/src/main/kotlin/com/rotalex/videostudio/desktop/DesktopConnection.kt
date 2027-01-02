@@ -48,7 +48,11 @@ class DesktopConnectionStore(
 
 /**
  * Launch precedence: explicit argument, then environment, then
- * stored settings, then the local default server.
+ * stored settings, then the local default server. The stored
+ * token belongs to the stored server only: when an argument
+ * or environment URL names a different server and no token
+ * came with it, the stored token is not inherited, so it is
+ * never sent to another server.
  */
 internal fun resolveDesktopConnection(
     argUrl: String?,
@@ -56,18 +60,39 @@ internal fun resolveDesktopConnection(
     envUrl: String?,
     envToken: String?,
     stored: StudioConnection?,
-): StudioConnection =
-    StudioConnection(
-        serverUrl =
-            argUrl?.takeIf { it.isNotBlank() }
-                ?: envUrl?.takeIf { it.isNotBlank() }
-                ?: stored?.serverUrl
-                ?: StudioConnection.DEFAULT_SERVER_URL,
+): StudioConnection {
+    val serverUrl =
+        argUrl?.takeIf { it.isNotBlank() }
+            ?: envUrl?.takeIf { it.isNotBlank() }
+            ?: stored?.serverUrl
+            ?: StudioConnection.DEFAULT_SERVER_URL
+    val storedToken =
+        stored?.takeIf { it.normalized().serverUrl == serverUrl.trim().trimEnd('/') }?.token
+    return StudioConnection(
+        serverUrl = serverUrl,
         token =
             argToken?.takeIf { it.isNotBlank() }
                 ?: envToken?.takeIf { it.isNotBlank() }
-                ?: stored?.token,
+                ?: storedToken,
     ).normalized()
+}
+
+/**
+ * Whether the desktop app starts on the connection form, like
+ * Android: only when nothing is stored and no argument or
+ * environment coordinate was given for this launch. With a
+ * stored connection the shell shows first and its full
+ * placeholder covers a server that is down.
+ */
+internal fun desktopNeedsConnection(
+    argUrl: String?,
+    argToken: String?,
+    envUrl: String?,
+    envToken: String?,
+    stored: StudioConnection?,
+): Boolean =
+    stored == null &&
+        listOf(argUrl, argToken, envUrl, envToken).all { it.isNullOrBlank() }
 
 private const val HTTP_OK: Int = 200
 private const val HTTP_UNAUTHORIZED: Int = 401

@@ -9,7 +9,7 @@ import com.rotalex.videostudio.core.domain.ParamSpec
 import com.rotalex.videostudio.core.domain.ParamType
 
 /**
- * The 89 rendered card specifications with v2 metadata
+ * The 92 rendered card specifications with v2 metadata
  * (descriptions, suggested durations, preview examples, schemas
  * for the migrated sample set). This is a declarative data table:
  * its numbers are durations and percentages, hence the file-level
@@ -1050,6 +1050,170 @@ internal val CARD_SPECS: List<CardSpec> =
                         description = "Quantization steps per beat, 1..24.",
                         min = 1.0,
                         max = 24.0,
+                    ),
+                ),
+        ),
+        spec(
+            id = "character/talking-head",
+            category = "character",
+            text = false,
+            description = "Single character talking to camera, rendered by the character engine.",
+            suggestedDurationS = 3.0,
+            previewParams =
+                mapOf(
+                    "rig" to CardParamValue.Text("humanoid"),
+                    "clip" to CardParamValue.Text("idle"),
+                ),
+            params =
+                listOf(
+                    ParamSpec(
+                        name = "rig",
+                        type = ParamType.TEXT,
+                        required = true,
+                        description = "Character rig id.",
+                        allowedValues = listOf("humanoid"),
+                    ),
+                    ParamSpec(
+                        name = "expression",
+                        type = ParamType.TEXT,
+                        description = "Face expression.",
+                        allowedValues =
+                            listOf(
+                                "neutral",
+                                "happy",
+                                "sad",
+                                "angry",
+                                "surprised",
+                                "fear",
+                                "disgust",
+                                "thinking",
+                            ),
+                    ),
+                    ParamSpec(
+                        name = "clip",
+                        type = ParamType.TEXT,
+                        description = "Animation clip.",
+                        allowedValues = listOf("idle", "wave", "none"),
+                    ),
+                    ParamSpec(
+                        name = "scale",
+                        type = ParamType.FLOAT,
+                        description = "Design pixels per world unit at 270x480, 10..600.",
+                        min = 10.0,
+                        max = 600.0,
+                    ),
+                    ParamSpec(
+                        name = "seed",
+                        type = ParamType.INT,
+                        description = "Blink/gaze seed, 0..1000000.",
+                        min = 0.0,
+                        max = 1000000.0,
+                    ),
+                    ParamSpec(
+                        name = "background",
+                        type = ParamType.TEXT,
+                        description = "Background colour, #RRGGBB.",
+                    ),
+                ),
+        ),
+        spec(
+            id = "character/wave-intro",
+            category = "character",
+            text = false,
+            description = "Single character waving an intro, rendered by the character engine.",
+            suggestedDurationS = 3.0,
+            previewParams =
+                mapOf(
+                    "rig" to CardParamValue.Text("humanoid"),
+                    "clip" to CardParamValue.Text("wave"),
+                ),
+            params =
+                listOf(
+                    ParamSpec(
+                        name = "rig",
+                        type = ParamType.TEXT,
+                        required = true,
+                        description = "Character rig id.",
+                        allowedValues = listOf("humanoid"),
+                    ),
+                    ParamSpec(
+                        name = "expression",
+                        type = ParamType.TEXT,
+                        description = "Face expression.",
+                        allowedValues =
+                            listOf(
+                                "neutral",
+                                "happy",
+                                "sad",
+                                "angry",
+                                "surprised",
+                                "fear",
+                                "disgust",
+                                "thinking",
+                            ),
+                    ),
+                    ParamSpec(
+                        name = "clip",
+                        type = ParamType.TEXT,
+                        description = "Animation clip.",
+                        allowedValues = listOf("idle", "wave", "none"),
+                    ),
+                    ParamSpec(
+                        name = "scale",
+                        type = ParamType.FLOAT,
+                        description = "Design pixels per world unit at 270x480, 10..600.",
+                        min = 10.0,
+                        max = 600.0,
+                    ),
+                    ParamSpec(
+                        name = "seed",
+                        type = ParamType.INT,
+                        description = "Blink/gaze seed, 0..1000000.",
+                        min = 0.0,
+                        max = 1000000.0,
+                    ),
+                    ParamSpec(
+                        name = "background",
+                        type = ParamType.TEXT,
+                        description = "Background colour, #RRGGBB.",
+                    ),
+                ),
+        ),
+        spec(
+            id = "character/two-shot-dialogue",
+            category = "character",
+            text = false,
+            description = "Two or more characters acting a dialogue on stage, rendered by the character engine.",
+            suggestedDurationS = 3.0,
+            previewParams =
+                mapOf(
+                    "cast" to CardParamValue.Text("ana,beto"),
+                ),
+            params =
+                listOf(
+                    ParamSpec(
+                        name = "cast",
+                        type = ParamType.TEXT,
+                        required = true,
+                        description = "Comma-separated character names, at least two.",
+                    ),
+                    ParamSpec(
+                        name = "stage",
+                        type = ParamType.TEXT,
+                        description = "Stage orientation.",
+                        allowedValues = listOf("vertical", "horizontal"),
+                    ),
+                    ParamSpec(
+                        name = "seed",
+                        type = ParamType.INT,
+                        description = "Acting seed, 0..1000000.",
+                        min = 0.0,
+                        max = 1000000.0,
+                    ),
+                    ParamSpec(
+                        name = "background",
+                        type = ParamType.TEXT,
+                        description = "Background colour, #RRGGBB.",
                     ),
                 ),
         ),

@@ -74,7 +74,7 @@ class TuiRenderLinesTest {
         assertTrue(lines.contains("  ALERT T-x — broken"), lines.toString())
         assertTrue(lines.contains("  a1  Alpha  [active]"), lines.toString())
         assertTrue(lines.contains("  [x] View board — video-studio board"), lines.toString())
-        assertTrue(lines.contains("  [ ] Open job — no jobs recorded"), lines.toString())
+        assertTrue(lines.contains("  [ ] Open selected job — no jobs recorded"), lines.toString())
         assertTrue(lines.contains("== Errors =="), lines.toString())
         assertTrue(lines.contains("  ERROR board: boom"), lines.toString())
     }
@@ -155,7 +155,7 @@ class TuiRenderLinesTest {
             actions.toString(),
         )
         assertTrue(
-            actions.contains("  [ ] Open job — no jobs recorded"),
+            actions.contains("  [ ] Open selected job — no jobs recorded"),
             actions.toString(),
         )
     }
@@ -304,5 +304,39 @@ class TuiRenderLinesTest {
             )
         assertTrue(dashboard.containsAll(lines), dashboard.toString())
         assertFalse(dashboard.any { it.contains("FAIL T-x") }, dashboard.toString())
+    }
+
+    @Test
+    fun `actions name the selected job and pending cancel owns the footer`() {
+        val actions =
+            tuiInteractiveLines(
+                tuiFixtureSnapshot(),
+                TuiUiState(section = TuiSection.Actions, selectedJobId = "job-1"),
+                connection = null,
+            )
+        assertTrue(
+            actions.any {
+                it.contains("Cancel selected job") && it.contains("selected: job-1")
+            },
+            actions.toString(),
+        )
+
+        val pending =
+            tuiInteractiveLines(
+                tuiFixtureSnapshot(),
+                TuiUiState(
+                    section = TuiSection.Actions,
+                    selectedJobId = "job-1",
+                    pendingCancelJobId = "job-1",
+                    status = "Cancel job job-1 (running)? y confirm · n/Esc keep it",
+                ),
+                connection = null,
+            )
+        assertTrue(pending.any { it.contains("Cancel job job-1 (running)?") }, pending.toString())
+        assertEquals("y confirm cancel · n/Esc keep job", pending.last())
+
+        val help = helpLines()
+        assertTrue(help.any { it.contains("x            cancel the job") }, help.toString())
+        assertTrue(help.any { it.contains("confirm / abort a pending job cancel") }, help.toString())
     }
 }

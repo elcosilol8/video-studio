@@ -35,8 +35,13 @@ internal fun tuiFixtureSnapshot(): TuiSnapshot =
         actions =
             listOf(
                 TuiAction("board", "View board", true, "video-studio board"),
-                TuiAction("cancel-job", "Cancel job", true, "job-1"),
-                TuiAction("open-job", "Open job", false, "no jobs recorded"),
+                TuiAction(
+                    "cancel-job",
+                    "Cancel selected job",
+                    true,
+                    "job selected in Jobs · asks to confirm",
+                ),
+                TuiAction("open-job", "Open selected job", false, "no jobs recorded"),
             ),
     )
 

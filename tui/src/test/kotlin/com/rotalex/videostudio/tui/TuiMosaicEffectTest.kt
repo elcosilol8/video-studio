@@ -149,7 +149,7 @@ class TuiMosaicEffectTest {
                         detail = "frame 10",
                     ),
             )
-        val before = hostState(state = TuiUiState(status = "Running Open job…"))
+        val before = hostState(state = TuiUiState(status = "Running Open selected job…"))
 
         val after = host.apply(before, TuiEffect.Activate("open-job", "job-1"))
 
@@ -246,5 +246,37 @@ class TuiMosaicEffectTest {
         assertTrue(after.state.status!!.contains("Token rejected"))
         assertEquals("http://127.0.0.1:9999", after.state.serverDraft)
         assertEquals("", after.state.tokenDraft)
+    }
+
+    @Test
+    fun `confirmed cancel reaches the host with the selected job id`() {
+        val host =
+            Host(
+                outcome =
+                    TuiActionResult(
+                        actionId = "cancel-job",
+                        ok = true,
+                        message = "job job-2: cancelled",
+                    ),
+            )
+        val before =
+            hostState(
+                state =
+                    TuiUiState(
+                        section = TuiSection.Actions,
+                        selectedJobId = "job-2",
+                        status = "Cancelling job job-2…",
+                    ),
+            )
+
+        val after = host.apply(before, TuiEffect.Activate("cancel-job", "job-2"))
+
+        assertEquals(
+            listOf<Pair<String, String?>>("cancel-job" to "job-2"),
+            host.activateCalls,
+        )
+        assertEquals("job job-2: cancelled", after.state.status)
+        assertEquals("job-2", after.state.selectedJobId)
+        assertNull(after.state.pendingCancelJobId)
     }
 }

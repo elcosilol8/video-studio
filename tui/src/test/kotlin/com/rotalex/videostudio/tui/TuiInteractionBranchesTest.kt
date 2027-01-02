@@ -227,4 +227,75 @@ class TuiInteractionBranchesTest {
         assertEquals(TuiEffect.None, result.effect)
         assertEquals(state, result.state)
     }
+
+    @Test
+    fun `jobs cursor is remembered and cancel confirms that job from actions`() {
+        val snapshot =
+            tuiFixtureSnapshot().copy(
+                jobs =
+                    listOf(
+                        TuiJob("job-1", "running", "local"),
+                        TuiJob("job-2", "queued", "colab"),
+                        TuiJob("job-3", "running", "colab"),
+                    ),
+            )
+        var state = TuiUiState()
+        state = key(state, TuiKeyEvent("4"), snapshot = snapshot).state
+        assertEquals(TuiSection.Jobs, state.section)
+        assertEquals("job-1", state.selectedJobId)
+        state = key(state, TuiKeyEvent("ArrowDown"), snapshot = snapshot).state
+        assertEquals(1, state.selected)
+        assertEquals("job-2", state.selectedJobId)
+
+        state = key(state, TuiKeyEvent("5"), snapshot = snapshot).state
+        assertEquals(TuiSection.Actions, state.section)
+        assertEquals("job-2", state.selectedJobId)
+        state = key(state, TuiKeyEvent("ArrowDown"), snapshot = snapshot).state
+
+        val asked = key(state, TuiKeyEvent("Enter"), snapshot = snapshot)
+        assertEquals(TuiEffect.None, asked.effect)
+        assertEquals("job-2", asked.state.pendingCancelJobId)
+
+        val stray = key(asked.state, TuiKeyEvent("q"), snapshot = snapshot)
+        assertEquals(TuiEffect.None, stray.effect)
+        assertEquals("job-2", stray.state.pendingCancelJobId)
+
+        val aborted = key(stray.state, TuiKeyEvent("Escape"), snapshot = snapshot)
+        assertEquals(TuiEffect.None, aborted.effect)
+        assertNull(aborted.state.pendingCancelJobId)
+        assertTrue(aborted.state.status!!.contains("Kept job job-2"))
+
+        val askedAgain = key(aborted.state, TuiKeyEvent("Enter"), snapshot = snapshot)
+        val confirmed = key(askedAgain.state, TuiKeyEvent("y"), snapshot = snapshot)
+        assertEquals(TuiEffect.Activate("cancel-job", "job-2"), confirmed.effect)
+        assertNull(confirmed.state.pendingCancelJobId)
+
+        val backInJobs = key(confirmed.state, TuiKeyEvent("4"), snapshot = snapshot)
+        assertEquals(TuiSection.Jobs, backInJobs.state.section)
+        assertEquals(1, backInJobs.state.selected)
+        assertEquals("job-2", backInJobs.state.selectedJobId)
+    }
+
+    @Test
+    fun `x asks to cancel the cursor job only inside jobs`() {
+        val inJobs =
+            key(
+                TuiUiState(section = TuiSection.Jobs, selected = 0),
+                TuiKeyEvent("x"),
+            )
+        assertEquals(TuiEffect.None, inJobs.effect)
+        assertEquals("job-1", inJobs.state.pendingCancelJobId)
+
+        val aborted = key(inJobs.state, TuiKeyEvent("n"))
+        assertEquals(TuiEffect.None, aborted.effect)
+        assertNull(aborted.state.pendingCancelJobId)
+
+        val outside =
+            key(
+                TuiUiState(section = TuiSection.Actions, selectedJobId = "job-1"),
+                TuiKeyEvent("x"),
+            )
+        assertEquals(TuiEffect.None, outside.effect)
+        assertNull(outside.state.pendingCancelJobId)
+    }
 }

@@ -10,18 +10,25 @@ import androidx.compose.ui.window.rememberWindowState
  * `video-studio-desktop [--url=<api-url>] [--token=<token>]`;
  * env vars `VIDEO_STUDIO_API_URL` / `VIDEO_STUDIO_TOKEN` and
  * then the stored settings (edited in the app) act as
- * defaults. Start the server separately with
- * `video-studio serve`, local or public.
+ * defaults. With nothing stored and no launch coordinates the
+ * app starts on the connection form, like Android. Start the
+ * server separately with `video-studio serve`, local or
+ * public.
  */
 fun main(args: Array<String>) {
     val store = DesktopConnectionStore()
+    val argUrl = args.firstOrNull { it.startsWith("--url=") }?.removePrefix("--url=")
+    val argToken = args.firstOrNull { it.startsWith("--token=") }?.removePrefix("--token=")
+    val envUrl = System.getenv("VIDEO_STUDIO_API_URL")
+    val envToken = System.getenv("VIDEO_STUDIO_TOKEN")
+    val stored = store.load()
     val connection =
         resolveDesktopConnection(
-            argUrl = args.firstOrNull { it.startsWith("--url=") }?.removePrefix("--url="),
-            argToken = args.firstOrNull { it.startsWith("--token=") }?.removePrefix("--token="),
-            envUrl = System.getenv("VIDEO_STUDIO_API_URL"),
-            envToken = System.getenv("VIDEO_STUDIO_TOKEN"),
-            stored = store.load(),
+            argUrl = argUrl,
+            argToken = argToken,
+            envUrl = envUrl,
+            envToken = envToken,
+            stored = stored,
         )
     application {
         Window(
@@ -33,6 +40,8 @@ fun main(args: Array<String>) {
                 baseUrl = connection.serverUrl,
                 token = connection.token,
                 connectionStore = store,
+                initialShowConnection =
+                    desktopNeedsConnection(argUrl, argToken, envUrl, envToken, stored),
             )
         }
     }

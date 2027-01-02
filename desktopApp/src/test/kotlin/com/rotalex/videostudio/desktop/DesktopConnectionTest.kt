@@ -6,6 +6,7 @@ import java.net.InetSocketAddress
 import java.util.prefs.Preferences
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -47,6 +48,43 @@ class DesktopConnectionTest {
             StudioConnection.DEFAULT_SERVER_URL,
             resolveDesktopConnection(null, null, null, null, null).serverUrl,
         )
+    }
+
+    @Test
+    fun `stored token is not inherited by a different launch server`() {
+        val stored = StudioConnection("http://192.168.1.10:8080", "stored")
+        assertNull(
+            resolveDesktopConnection("http://arg:1", null, null, null, stored).token,
+        )
+        assertNull(
+            resolveDesktopConnection(null, null, "http://env:2", null, stored).token,
+        )
+        assertEquals(
+            "stored",
+            resolveDesktopConnection(
+                "http://192.168.1.10:8080/",
+                null,
+                null,
+                null,
+                stored,
+            ).token,
+        )
+        assertEquals(
+            "arg",
+            resolveDesktopConnection("http://arg:1", "arg", null, null, stored).token,
+        )
+    }
+
+    @Test
+    fun `connection form starts only with nothing stored or launched`() {
+        val stored = StudioConnection("http://192.168.1.10:8080", "stored")
+        assertTrue(desktopNeedsConnection(null, null, null, null, null))
+        assertTrue(desktopNeedsConnection(" ", null, null, " ", null))
+        assertFalse(desktopNeedsConnection(null, null, null, null, stored))
+        assertFalse(desktopNeedsConnection("http://arg:1", null, null, null, null))
+        assertFalse(desktopNeedsConnection(null, "arg", null, null, null))
+        assertFalse(desktopNeedsConnection(null, null, "http://env:2", null, null))
+        assertFalse(desktopNeedsConnection(null, null, null, "env", null))
     }
 
     @Test

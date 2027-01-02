@@ -100,7 +100,7 @@ class TuiActionsTest {
     }
 
     @Test
-    fun `pipeline-daily board and open-studio execute through providers`() {
+    fun `pipeline-daily and board execute and open-studio only prints instructions`() {
         val exec = executor(pipeline = { throw IllegalStateException("no accounts") })
 
         val failed = exec.execute("pipeline-daily")
@@ -117,8 +117,10 @@ class TuiActionsTest {
         assertTrue(board.message.contains("1 open failures"), board.message)
 
         val studio = executor().execute("open-studio")
-        assertTrue(studio.ok)
+        assertFalse(studio.ok)
+        assertTrue(studio.message.contains("Studio not opened"), studio.message)
         assertTrue(studio.message.contains("studio serve"), studio.message)
+        assertTrue(studio.detail.contains("opens nothing"), studio.detail)
 
         val unknown = executor().execute("bogus")
         assertFalse(unknown.ok)

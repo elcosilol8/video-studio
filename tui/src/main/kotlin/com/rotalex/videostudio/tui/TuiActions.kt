@@ -26,9 +26,10 @@ private val TERMINAL_STATES = setOf("done", "failed", "cancelled", "canceled")
  * `:remote` so CLI, studio and TUI operate on the same records, mirroring
  * `job cancel`/`job show` semantics). `pipeline-daily` runs the same
  * planner the CLI exposes — pipeline execution is plan/dry-run only
- * today, exactly like `pipeline daily` itself. `open-studio` reports how
- * to start the server; opening a browser needs the serve lifecycle and
- * stays a follow-up.
+ * today, exactly like `pipeline daily` itself, and its label and
+ * message say so. `open-studio` only prints how to start the
+ * server; it opens no browser, so it reports `ok = false` rather
+ * than claiming a success that never happened.
  */
 class TuiActionExecutor(
     private val workspaceRoot: Path,
@@ -49,7 +50,7 @@ class TuiActionExecutor(
                 dryRun = true,
             )
             val available = report.steps.count { it.available }
-            "Pipeline plan (dry-run): ${report.steps.size} steps " +
+            "Pipeline plan (dry-run, nothing run): ${report.steps.size} steps " +
                 "($available available, ${report.steps.size - available} planned) · $accounts accounts"
         },
         boardProvider = { BoardBuilder().build(payloadRoot) },
@@ -67,9 +68,13 @@ class TuiActionExecutor(
         "cancel-job" -> cancelJob(jobId)
         "open-studio" -> TuiActionResult(
             actionId = actionId,
-            ok = true,
-            message = "Studio server: start it with: video-studio studio serve",
-            detail = "Then open the printed URL in your browser.",
+            ok = false,
+            message =
+                "Studio not opened — start the server with: " +
+                    "video-studio studio serve",
+            detail =
+                "Then open the URL it prints in your browser. " +
+                    "This action opens nothing.",
         )
         else -> TuiActionResult(
             actionId = actionId,

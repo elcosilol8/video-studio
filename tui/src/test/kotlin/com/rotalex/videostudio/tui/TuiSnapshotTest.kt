@@ -128,7 +128,14 @@ class TuiSnapshotTest {
         assertTrue(snapshot.errors.isEmpty())
         val cancel = snapshot.actions.single { it.id == "cancel-job" }
         assertTrue(cancel.enabled)
-        assertEquals("job-1", cancel.detail)
+        assertEquals("Cancel selected job", cancel.label)
+        assertEquals("job selected in Jobs · asks to confirm", cancel.detail)
+        val pipeline = snapshot.actions.single { it.id == "pipeline-daily" }
+        assertEquals("Plan pipeline daily (dry-run)", pipeline.label)
+        assertEquals("dry-run only — plans steps, runs nothing", pipeline.detail)
+        val studio = snapshot.actions.single { it.id == "open-studio" }
+        assertEquals("Show studio server start command", studio.label)
+        assertEquals("prints instructions only — opens no browser", studio.detail)
     }
 
     @Test
@@ -142,7 +149,7 @@ class TuiSnapshotTest {
         assertTrue(snapshot.accounts.isEmpty())
         val cancel = snapshot.actions.single { it.id == "cancel-job" }
         assertFalse(cancel.enabled)
-        assertEquals("no active job selected", cancel.detail)
+        assertEquals("no active job to cancel", cancel.detail)
 
         val plain = renderTuiPlain(snapshot)
         assertTrue(plain.contains("account add ID"), plain)

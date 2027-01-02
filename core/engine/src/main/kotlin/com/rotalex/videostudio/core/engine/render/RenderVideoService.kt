@@ -204,6 +204,7 @@ class RenderVideoService(
         val plannedScene = planned.toDomainScene(req.script, req.themeAccount)
         val issues =
             CardRegistry.validateSceneStructured(plannedScene) +
+                CharacterCardRenderer().validateScript(req.script) +
                 zeroFrameIssues(req.script, planned.fps)
         val errors = issues.filter { it.severity == Severity.ERROR }
         require(errors.isEmpty()) {
@@ -430,6 +431,13 @@ class RenderVideoService(
         }
     }
 
+    /**
+     * Renders one chunk with fast-compose, overwrites character-cue
+     * frames with pull-rendered character pixels (see
+     * [CharacterCardRenderer]), then records resume metadata and
+     * stores the chunk in the content cache — in that order, so
+     * cached and resumed chunks already carry character pixels.
+     */
     private fun renderAndStore(
         context: ChunkRenderContext,
         chunk: FrameChunk,
@@ -448,6 +456,17 @@ class RenderVideoService(
                 size = req.size,
                 sourceRoots = context.sourceRoots,
             )
+        CharacterCardRenderer().overwriteChunkFrames(
+            CharacterChunkRequest(
+                plan = context.plan,
+                chunk = chunk,
+                chunkDir = chunkDir,
+                pngNames = result.files.sorted(),
+                width = context.sizeWidth * req.density,
+                height = context.sizeHeight * req.density,
+                account = context.account,
+            ),
+        )
         val entries = ChunkResumeStore.pngEntries(chunkDir, result.files)
         writeChunkMetadata(chunkDir, factors, entries)
         contentCache?.put(chunkManifest(keyContext.key, keyContext.inputs, factors, entries), chunkDir)

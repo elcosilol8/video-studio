@@ -137,7 +137,7 @@ class TuiSnapshotFailureTest {
         val pipeline = executor.execute("pipeline-daily")
         assertEquals("pipeline-daily", pipeline.actionId)
         assertTrue(pipeline.ok, pipeline.message)
-        assertTrue(pipeline.message.contains("Pipeline plan (dry-run)"), pipeline.message)
+        assertTrue(pipeline.message.contains("Pipeline plan (dry-run, nothing run)"), pipeline.message)
         assertTrue(pipeline.message.contains("1 accounts"), pipeline.message)
 
         val board = executor.execute("board")
